@@ -195,6 +195,33 @@ export async function publishConsentPolicy(installationId: string): Promise<Cons
   }));
 }
 
+export interface DayEventStats {
+  name: string;
+  count: number;
+  uniqueVisitors: number;
+}
+
+export interface DayStats {
+  day: string;
+  events: DayEventStats[];
+}
+
+export interface EventsStatsView {
+  installationId: string;
+  from: string;
+  to: string;
+  days: DayStats[];
+}
+
+/** Daily event rollups for one installation, from the engage.website_event_daily_stats table. `from`/`to` are `YYYY-MM-DD`; the server defaults to the last 30 days and refuses a span over 92 days. */
+export async function getWebsiteEventsStats(installationId: string, range: { from?: string; to?: string } = {}): Promise<EventsStatsView> {
+  const sp = new URLSearchParams();
+  if (range.from) sp.set('from', range.from);
+  if (range.to) sp.set('to', range.to);
+  const qs = sp.toString();
+  return fetchAPI<EventsStatsView>(`/engage/website/installations/${encodeURIComponent(installationId)}/events/stats${qs ? `?${qs}` : ''}`);
+}
+
 /** Revoke one visitor. A repeated call reports the original actor and time. */
 export async function revokeWebsiteVisitor(id: string): Promise<VisitorRevokeResult> {
   const body = await fetchAPI<VisitorRevokeResult>(`/engage/website/visitors/${encodeURIComponent(id)}/revoke`, {
