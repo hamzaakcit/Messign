@@ -13,8 +13,22 @@ export const SITE_KEY_PATTERN = '^msk_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{32,}$';
  */
 export const BROWSER_ID_PATTERN = '^mbt_[A-Za-z0-9_-]{43}$';
 
+/**
+ * Server-issued visitor credential. Same shape as `VISITOR_TOKEN_RE` in
+ * `server/src/engage/website/tokens.ts`. The SDK never generates one.
+ */
+export const VISITOR_TOKEN_PATTERN = '^mvi_[A-Za-z0-9_-]{43}$';
+
+/**
+ * Creation attempt id. A UUID version 4, not a visitor. Same shape as
+ * `CREATION_ID_RE` in `server/src/engage/website/tokens.ts`.
+ */
+export const CREATION_ID_PATTERN = '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
+
 export const SITE_KEY_RE: RegExp = new RegExp(SITE_KEY_PATTERN);
 export const BROWSER_ID_RE: RegExp = new RegExp(BROWSER_ID_PATTERN);
+export const VISITOR_TOKEN_RE: RegExp = new RegExp(VISITOR_TOKEN_PATTERN);
+export const CREATION_ID_RE: RegExp = new RegExp(CREATION_ID_PATTERN);
 
 /**
  * The public prefix stored beside the site-key hash: `msk_` plus 8 characters.

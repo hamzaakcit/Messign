@@ -1,0 +1,101 @@
+import type { Request } from 'express';
+
+/**
+ * In-process counters, same shape as the ingestion limiter: N replicas each allow N times the limit.
+ * Explicit environment overrides are the actual cap. Development multiplies only the defaults.
+ */
+
+interface Bucket { start: number; count: number }
+const buckets = new Map<string, Bucket>();
+
+export function clearWebsiteLimits(): void {
+  buckets.clear();
+}
+
+function cap(raw: string | undefined, productionDefault: number): number {
+  const parsed = Number(raw);
+  if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  return process.env.NODE_ENV === 'production' ? productionDefault : productionDefault * 10;
+}
+
+export function resolveIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_IP, 60); }
+export function optionsIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_OPTIONS_PER_IP, 30); }
+export function failureIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_FAIL_PER_IP, 30); }
+export function resolveInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_MIN, 120); }
+export function resolveInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_DAY, 20_000); }
+export function visitorCreateIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_IP, 30); }
+export function visitorCreateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_INSTALL_MIN, 60); }
+export function visitorInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_PER_INSTALL_DAY, 5_000); }
+export function visitorValidateIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_VALIDATE_PER_IP, 60); }
+export function visitorValidateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_VALIDATE_PER_INSTALL_MIN, 120); }
+export function consentReadIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_IP, 60); }
+export function consentReadInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_INSTALL_MIN, 120); }
+export function consentWriteIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_WRITE_PER_IP, 30); }
+export function consentWriteInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_WRITE_PER_INSTALL_MIN, 60); }
+
+function allow(key: string, limit: number, now = Date.now()): boolean {
+  if (buckets.size > 20_000) {
+    for (const [k, v] of buckets) if (now - v.start >= 60_000) buckets.delete(k);
+  }
+  const cur = buckets.get(key);
+  if (!cur || now - cur.start >= 60_000) {
+    buckets.set(key, { start: now, count: 1 });
+    return true;
+  }
+  cur.count += 1;
+  return cur.count <= limit;
+}
+
+export function clientIp(req: Pick<Request, 'ip' | 'socket'>): string {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  return ip.replace(/^::ffff:/, '');
+}
+
+export function allowResolveIp(ip: string): boolean {
+  return allow(`resolve:${ip}`, resolveIpLimit());
+}
+
+export function allowOptionsIp(ip: string): boolean {
+  return allow(`options:${ip}`, optionsIpLimit());
+}
+
+/** Counts a failed key attempt. Returns false when this failure crosses the cap. */
+export function noteKeyFailure(ip: string): boolean {
+  return allow(`fail:${ip}`, failureIpLimit());
+}
+
+export function allowInstallMinute(installationId: string): boolean {
+  return allow(`inst:${installationId}`, resolveInstallMinuteLimit());
+}
+
+export function allowVisitorCreateIp(ip: string): boolean {
+  return allow(`visitor-create:${ip}`, visitorCreateIpLimit());
+}
+
+export function allowVisitorValidateIp(ip: string): boolean {
+  return allow(`visitor-validate:${ip}`, visitorValidateIpLimit());
+}
+
+export function allowVisitorCreateInstall(installationId: string): boolean {
+  return allow(`visitor-inst-create:${installationId}`, visitorCreateInstallMinuteLimit());
+}
+
+export function allowVisitorValidateInstall(installationId: string): boolean {
+  return allow(`visitor-inst-validate:${installationId}`, visitorValidateInstallMinuteLimit());
+}
+
+export function allowConsentReadIp(ip: string): boolean {
+  return allow(`consent-read:${ip}`, consentReadIpLimit());
+}
+
+export function allowConsentWriteIp(ip: string): boolean {
+  return allow(`consent-write:${ip}`, consentWriteIpLimit());
+}
+
+export function allowConsentReadInstall(installationId: string): boolean {
+  return allow(`consent-inst-read:${installationId}`, consentReadInstallMinuteLimit());
+}
+
+export function allowConsentWriteInstall(installationId: string): boolean {
+  return allow(`consent-inst-write:${installationId}`, consentWriteInstallMinuteLimit());
+}

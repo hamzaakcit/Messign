@@ -1,3 +1,5 @@
+import { CREATION_ID_RE, VISITOR_TOKEN_RE } from './ids.js';
+
 export interface ResolveBody {
   installationId: string;
   environment: 'development' | 'staging' | 'production';
@@ -26,4 +28,129 @@ export function parseResolveBody(value: unknown): ResolveBody | null {
     mode: body.mode,
     audience: body.audience,
   };
+}
+
+export interface VisitorIssued {
+  visitorToken: string;
+  expiresAt: string;
+  creationId: string;
+}
+
+export interface VisitorActive {
+  status: 'active';
+  expiresAt: string;
+}
+
+function expiresAt(value: unknown): string | null {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
+  return value;
+}
+
+/**
+ * A create or recovery body. The token is the server's `mvi_` credential.
+ * A body without that token is not this result.
+ */
+export function parseVisitorIssued(value: unknown): VisitorIssued | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.visitorToken !== 'string' || !VISITOR_TOKEN_RE.test(body.visitorToken)) return null;
+  if (typeof body.creationId !== 'string' || !CREATION_ID_RE.test(body.creationId)) return null;
+  const expires = expiresAt(body.expiresAt);
+  if (!expires) return null;
+  return { visitorToken: body.visitorToken, expiresAt: expires, creationId: body.creationId };
+}
+
+export interface ConsentPolicyBody {
+  version: number;
+  categories: string[];
+  textHash: string;
+  policyText: string;
+}
+
+export interface ConsentReceiptBody {
+  receiptId: string;
+  recordedAt: string;
+}
+
+const CATEGORIES = ['essential', 'analytics', 'personalization', 'website_marketing'] as const;
+
+/**
+ * A published policy. The text is kept for a later banner and is not logged.
+ * Extra fields, including an organization id, are dropped.
+ */
+export function parseConsentPolicy(value: unknown): ConsentPolicyBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.version !== 'number' || !Number.isInteger(body.version) || body.version < 1) return null;
+  if (!Array.isArray(body.categories) || body.categories.length < 1 || body.categories.length > CATEGORIES.length) return null;
+  const categories: string[] = [];
+  for (const category of body.categories) {
+    if (typeof category !== 'string' || !(CATEGORIES as readonly string[]).includes(category) || categories.includes(category)) return null;
+    categories.push(category);
+  }
+  if (typeof body.textHash !== 'string' || !/^[0-9a-f]{64}$/.test(body.textHash)) return null;
+  if (typeof body.policyText !== 'string' || body.policyText.trim() === '' || body.policyText.length > 20000) return null;
+  return { version: body.version, categories, textHash: body.textHash, policyText: body.policyText };
+}
+
+/** A consent submission result. It carries no visitor token. */
+export function parseConsentReceipt(value: unknown): ConsentReceiptBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.receiptId !== 'string' || !UUID_RE.test(body.receiptId)) return null;
+  if (typeof body.recordedAt !== 'string' || !Number.isFinite(Date.parse(body.recordedAt))) return null;
+  return { receiptId: body.receiptId.toLowerCase(), recordedAt: body.recordedAt };
+}
+
+/**
+ * `Messign('consent', payload)` argument.
+ * `get` has no other fields. `set` requires `choices`. `withdraw` takes no choices.
+ * `policyVersion`, when present, must be a positive integer. Unknown fields are rejected.
+ */
+export type ConsentCommand =
+  | { action: 'get' }
+  | { action: 'set'; choices: Array<{ category: string; decision: 'granted' | 'denied' }>; policyVersion: number | null }
+  | { action: 'withdraw'; policyVersion: number | null };
+
+export function parseConsentCommand(value: unknown): ConsentCommand | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  const version = record.policyVersion;
+  const policyVersion = version === undefined ? null : typeof version === 'number' && Number.isInteger(version) && version >= 1 ? version : undefined;
+  if (policyVersion === undefined) return null;
+  if (record.action === 'get') {
+    if (keys.length !== 1 || keys[0] !== 'action') return null;
+    return { action: 'get' };
+  }
+  if (record.action === 'withdraw') {
+    if (keys.some((key) => key !== 'action' && key !== 'policyVersion')) return null;
+    return { action: 'withdraw', policyVersion };
+  }
+  if (record.action !== 'set') return null;
+  if (keys.some((key) => key !== 'action' && key !== 'choices' && key !== 'policyVersion')) return null;
+  if (!Array.isArray(record.choices) || record.choices.length < 1 || record.choices.length > CATEGORIES.length) return null;
+  const choices: Array<{ category: string; decision: 'granted' | 'denied' }> = [];
+  const seen = new Set<string>();
+  for (const item of record.choices) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const choice = item as Record<string, unknown>;
+    if (Object.keys(choice).length !== 2 || typeof choice.category !== 'string' || typeof choice.decision !== 'string') return null;
+    if (!(CATEGORIES as readonly string[]).includes(choice.category) || seen.has(choice.category)) return null;
+    if (choice.decision !== 'granted' && choice.decision !== 'denied') return null;
+    seen.add(choice.category);
+    choices.push({ category: choice.category, decision: choice.decision });
+  }
+  return { action: 'set', choices, policyVersion };
+}
+
+/** A validate body. It carries no visitor token. */
+export function parseVisitorActive(value: unknown): VisitorActive | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (body.status !== 'active') return null;
+  const expires = expiresAt(body.expiresAt);
+  if (!expires) return null;
+  if (typeof body.visitorToken === 'string') return null;
+  return { status: 'active', expiresAt: expires };
 }

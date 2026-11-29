@@ -212,7 +212,122 @@ export const SEEDERS: Record<string, Seeder> = {
       `INSERT INTO engage.copy_drafts (organization_id, journey_id, step_id, template_id, purpose, language, brief, subject, text_body)
        VALUES ($1, $2, 's1', $3, 'marketing', 'tr', 'seed brief text', 's', 't')`, [org, j, t]);
   },
+  website_installations: async (c, org) => {
+    await seedWebsiteInstallation(c, org);
+  },
+  site_keys: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    const hash = randomHash();
+    await c.query(
+      `INSERT INTO engage.site_keys (organization_id, installation_id, key_prefix, key_hash)
+       VALUES ($1, $2, 'msk_seedkey1', $3)`, [org, id, hash]);
+  },
+  installation_test_enrollments: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.installation_test_enrollments (organization_id, installation_id, browser_prefix, browser_id_hash)
+       VALUES ($1, $2, 'mbt_seedbrow', $3)`, [org, id, randomHash()]);
+  },
+  website_verification_checks: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_verification_checks (organization_id, installation_id, method, passed, code)
+       VALUES ($1, $2, 'dns', false, 'seed')`, [org, id]);
+  },
+  website_quota_buckets: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_quota_buckets (organization_id, installation_id, day, resolve_count, event_count)
+       VALUES ($1, $2, current_date, 0, 0)`, [org, id]);
+  },
+  website_visitors: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_visitors (
+         id, organization_id, installation_id, token_prefix, visitor_hash, environment, expires_at, creation_id
+       ) VALUES (gen_random_uuid(), $1, $2, 'mvi_seedtok1', $3, 'production', now() + interval '180 days', gen_random_uuid())`,
+      [org, id, randomHash()]);
+  },
+  website_consent_policies: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_consent_policies (organization_id, installation_id, policy_text, categories)
+       VALUES ($1, $2, 'seed policy', ARRAY['essential']::text[])`,
+      [org, id]);
+  },
+  website_consent_events: async (c, org) => {
+    const seeded = await seedPublishedConsent(c, org);
+    await c.query(
+      `INSERT INTO engage.website_consent_events (
+         organization_id, installation_id, client_consent_id, request_id, receipt_id,
+         policy_version, category, decision, source
+       ) VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), $3, 'essential', 'granted', 'api')`,
+      [org, seeded.installationId, seeded.version]);
+  },
+  website_consent_state: async (c, org) => {
+    const seeded = await seedPublishedConsent(c, org);
+    await c.query(
+      `INSERT INTO engage.website_consent_state (
+         organization_id, installation_id, client_consent_id, policy_version, category, decision, recorded_at, event_seq
+       ) VALUES ($1, $2, gen_random_uuid(), $3, 'essential', 'granted', now(), 1)`,
+      [org, seeded.installationId, seeded.version]);
+  },
+  website_consent_links: async (c, org) => {
+    const seeded = await seedPublishedConsent(c, org);
+    const visitor = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_visitors (
+         id, organization_id, installation_id, token_prefix, visitor_hash, environment, expires_at, creation_id
+       ) VALUES (gen_random_uuid(), $1, $2, 'mvi_seedtok1', $3, 'production', now() + interval '180 days', gen_random_uuid())
+       RETURNING id`,
+      [org, seeded.installationId, randomHash()]);
+    await c.query(
+      `INSERT INTO engage.website_consent_links (
+         organization_id, installation_id, client_consent_id, visitor_id, receipt_id, policy_version
+       ) VALUES ($1, $2, gen_random_uuid(), $3, gen_random_uuid(), $4)`,
+      [org, seeded.installationId, visitor.rows[0]!.id, seeded.version]);
+  },
+  website_consent_requests: async (c, org) => {
+    const seeded = await seedPublishedConsent(c, org);
+    await c.query(
+      `INSERT INTO engage.website_consent_requests (
+         organization_id, installation_id, request_id, client_consent_id, policy_version, payload_hash, receipt_id
+       ) VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, gen_random_uuid())`,
+      [org, seeded.installationId, seeded.version, 'ab'.repeat(32)]);
+  },
 };
+
+/** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */
+async function seedPublishedConsent(c: pg.PoolClient, org: string): Promise<{ installationId: string; version: number }> {
+  const installationId = await seedWebsiteInstallation(c, org);
+  await c.query('BEGIN');
+  try {
+    await c.query(`SELECT set_config('app.current_tenant', $1, true)`, [org]);
+    const draft = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_consent_policies (organization_id, installation_id, policy_text, categories)
+       VALUES ($1, $2, 'seed policy', ARRAY['essential']::text[]) RETURNING id`,
+      [org, installationId]);
+    const published = await c.query<{ version: number }>(
+      `SELECT engage.publish_website_consent_policy($1::uuid) AS version`,
+      [draft.rows[0]!.id]);
+    await c.query('COMMIT');
+    return { installationId, version: Number(published.rows[0]!.version) };
+  } catch (err) {
+    await c.query('ROLLBACK');
+    throw err;
+  }
+}
+
+async function seedWebsiteInstallation(c: pg.PoolClient, org: string): Promise<string> {
+  const origin = `https://seed-${Math.random().toString(36).slice(2, 12)}.example.com`;
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO engage.website_installations (organization_id, origin, environment) VALUES ($1, $2, 'production') RETURNING id`,
+    [org, origin]);
+  return r.rows[0]!.id;
+}
+
+function randomHash(): string {
+  return Math.random().toString(16).slice(2).padEnd(64, 'a').slice(0, 64);
+}
 
 async function seedTemplate(c: pg.PoolClient, org: string): Promise<string> {
   const r = await c.query<{ id: string }>(

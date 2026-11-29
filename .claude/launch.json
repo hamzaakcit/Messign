@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "messign-client",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:client"],
+      "port": 3000
+    },
+    {
+      "name": "messign-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:server"],
+      "port": 3001
+    },
+    {
+      "name": "messign-server-all",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["PRODUCT_SURFACE=all", "npm", "run", "dev:server"],
+      "port": 3001
+    },
+    {
+      "name": "messign-client-all",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["VITE_PRODUCT_SURFACE=all", "npm", "run", "dev:client"],
+      "port": 3000
+    },
+    {
+      "name": "messign-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    }
+  ]
+}

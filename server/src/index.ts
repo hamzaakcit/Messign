@@ -64,6 +64,7 @@ import { responseTimer } from './middleware/responseTimer.js';
 import { initializeAuthRecords } from './services/initAuth.js';
 import { initNewTables } from './db/initNewTables.js';
 import { isOriginAllowed } from './config/corsOrigins.js';
+import { mountHttpCors } from './config/httpCors.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -87,6 +88,8 @@ const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Id'],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 };
+
+const globalCors = cors(corsOptions);
 
 /**
  * Long-polling uses multiple HTTP requests; without a sticky load balancer, different replicas
@@ -147,9 +150,8 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
-// Middleware
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
+// The resolve path answers its own CORS (no credentials). Every other route keeps the global middleware.
+mountHttpCors(app, globalCors);
 app.use(cookieParser());
 app.use(
   compression({
@@ -471,6 +473,8 @@ if (pgBossEnabled) {
           await registerEngageOpsJob();
           const { registerEngageWhatsappTemplateJob } = await import('./engage/whatsapp/templateJob.js');
           await registerEngageWhatsappTemplateJob();
+          const { registerEngageVisitorRetentionJob } = await import('./engage/website/visitorJob.js');
+          await registerEngageVisitorRetentionJob();
         } catch (importErr) {
           console.warn('[Server] Engage import handler failed (non-fatal):', importErr instanceof Error ? importErr.message : importErr);
         }

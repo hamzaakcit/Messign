@@ -1,0 +1,91 @@
+# Website SDK installation
+
+The SDK loads Messign on a customer site and resolves one website installation. It does not record visitors, send events, ask for notification permission, or register a service worker.
+
+The snippet below is the stable install. Minor releases change the hashed runtime behind this URL. They do not change the snippet.
+
+```html
+<script
+  async
+  src="https://www.messign.com/sdk/v1/loader.js"
+  data-site-key="msk_..."
+></script>
+```
+
+Put the publishable site key in `data-site-key`. The loader reads it from its own script element while that script is running. The page does not need an inline script. A strict Content Security Policy needs `script-src` to allow `https://www.messign.com` and `connect-src` to allow `https://server-production-7283.up.railway.app`. It does not need `script-src 'unsafe-inline'`.
+
+The files are not on `www.messign.com` until a production deploy is approved. The deployment that is live today still rewrites every unknown path, including `/sdk/v1/loader.js`, to `index.html`. After the rewrite in `client/vercel.json` is deployed, a real SDK file is served as JavaScript and a missing `/sdk/` path returns 404.
+
+## What the loader does
+
+1. It validates the site key. A key that does not match `msk_` plus an 8-character prefix, an underscore, and at least 32 more characters is ignored. No request is made.
+2. It reads a stored test-browser id for this origin and this site-key prefix, if one exists and matches the server’s format.
+3. It sends `POST /api/engage/website/v1/resolve` with `Content-Type: application/json`, `X-Site-Key`, and `credentials: "omit"`. The body is `{}`, or `{ "browserId": "mbt_..." }` when a valid enrollment is stored. The browser sets `Origin`. The page cannot choose a different API host.
+4. It keeps `installationId`, `environment`, `mode`, and `audience` in memory and stops. `audience: "none"` is a successful stop.
+
+A second `init`, and a second copy of the script tag, do not send another request or load the runtime twice.
+
+## Commands
+
+Two commands exist. Anything else is ignored.
+
+| Command | What it does |
+| --- | --- |
+| `Messign('init', { siteKey })` | Validates the key and starts resolve. A caller-supplied audience or organization id is ignored. |
+| `Messign('enroll', { browserId })` | Stores a valid test enrollment for the next resolve. It does not create an id and it does not call the API. |
+
+The external script already calls `init` from `data-site-key`. Call `enroll` from the browser console after the script has loaded, then reload the page. That path still needs no inline script.
+
+If a page must enroll before the loader runs, it can define the queue first. This is optional, and it is the only case that uses inline JavaScript:
+
+```html
+<script>
+  window.Messign = window.Messign || function () {
+    (Messign.q = Messign.q || []).push(arguments);
+  };
+  Messign('enroll', { browserId: 'mbt_...' });
+</script>
+<script
+  async
+  src="https://www.messign.com/sdk/v1/loader.js"
+  data-site-key="msk_..."
+></script>
+```
+
+The loader leaves an existing `Messign` function in place and appends its own `init`. The runtime runs the queued calls in order, so an `enroll` before `init` is included in that resolve. An `enroll` after resolve has started is stored for the following one.
+
+## Test-browser enrollment
+
+The SDK never generates a browser id. A tenant admin creates one on the existing API:
+
+`POST /api/engage/website/installations/:installationId/enrollments`
+
+The body is `{}` or `{ "label": "..." }`. The response includes `browserId` once. It looks like `mbt_` plus 43 base64url characters, which is 32 random bytes. A shorter value is rejected and is not stored.
+
+The installation has to be in test mode, active, and inside its verification window before resolve can return `audience: "test"`. The SDK only sends the id. The server decides the audience.
+
+## Development build
+
+From the repository root:
+
+```bash
+npm run build:dev --workspace=sdk
+```
+
+This writes `client/public/sdk/v1-dev/`. The client dev server is `http://127.0.0.1:3000` (`client/vite.config.ts` uses port 3000). The development runtime calls `http://127.0.0.1:3001`, which is the local API. The production build deletes `v1-dev`, so those files are not published.
+
+```html
+<script
+  async
+  src="http://127.0.0.1:3000/sdk/v1-dev/loader.js"
+  data-site-key="msk_..."
+></script>
+```
+
+The installation’s registered origin must be exactly the page origin. `http://localhost:3000` and `http://127.0.0.1:3000` are not the same origin. The API process needs `ENGAGE_WEBSITE_ENVIRONMENT=development` for a development installation.
+
+Set `localStorage.messign_debug = '1'` to print status logs. Logs include the site-key prefix, never the full site key.
+
+## Cache
+
+A successful resolve can be reused for 30 seconds. A 403 can be reused for 5 seconds. A 401 is not cached. The cache is keyed by the page origin, the site-key prefix, and SDK major version. It is not proof that a later campaign may run. A stored test enrollment skips the cache and is sent on the next resolve. If `localStorage` is blocked, the SDK still calls resolve.

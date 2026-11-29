@@ -10,6 +10,7 @@
     "test": "vitest run",
     "start": "node dist/index.js",
     "db:migrate": "tsx src/migrations/runner.ts",
+    "db:migrate:local": "MESSIGN_MIGRATE_LOCAL=1 tsx src/migrations/runner.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "db:fix-columns": "tsx src/db/fixMissingColumns.ts",
     "db:seed": "tsx src/db/seed.ts",

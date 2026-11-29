@@ -6,13 +6,21 @@
  * existing database it is recorded as applied without running, but only after every table it defines is confirmed
  * present, so a database that is behind is rejected instead of silently adopted.
  *
- * Migrations need an admin role (CREATE TABLE, CREATE EXTENSION, CREATE ROLE). URL resolution:
+ * Migrations need an admin role (CREATE TABLE, CREATE EXTENSION, CREATE ROLE). URL resolution for
+ * `npm run db:migrate` is unchanged:
  *   DATABASE_MIGRATE_URL → DATABASE_ADMIN_URL → DATABASE_PUBLIC_URL → DATABASE_URL
  *   → local fallback `postgresql://$USER@localhost:5432/messign` when NODE_ENV !== 'production'
+ * That chain is how a release is applied to the remote database. It can select a production URL.
+ *
+ * Local validation uses `npm run db:migrate:local` (`MESSIGN_MIGRATE_LOCAL=1`). That mode reads
+ * DATABASE_MIGRATE_URL only, checks the host resolves to loopback, checks the database name, and
+ * refuses every other URL. It does not fall back.
  * PgBouncer is deliberately not used: DDL needs a direct connection.
  */
+import { lookup } from 'dns/promises';
 import dotenv from 'dotenv';
 import { readdirSync, readFileSync } from 'fs';
+import { isIP } from 'net';
 import os from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -113,9 +121,100 @@ export async function runMigrations(opts: RunOptions): Promise<RunResult> {
   }
 }
 
-function resolveCliOptions(): RunOptions {
+const REMOTE_HOST = /railway|rlwy\.net|neon\.tech|supabase\.co|amazonaws\.com|messign\.com/i;
+
+export interface LocalMigrateTarget {
+  connectionString: string;
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  addresses: string[];
+}
+
+function isLoopback(address: string): boolean {
+  const value = address.toLowerCase();
+  return value === '::1' || value.startsWith('127.') || value.startsWith('::ffff:127.');
+}
+
+/**
+ * The only database `npm run db:migrate:local` will use. A missing URL, a remote host, a name
+ * that does not match, or a hostname that does not resolve to loopback throws. Other URL
+ * variables are not read.
+ */
+export async function verifyLocalMigrateTarget(
+  env: NodeJS.ProcessEnv,
+  resolveHost: (hostname: string) => Promise<string[]> = async (hostname) => {
+    if (isIP(hostname)) return [hostname];
+    const found = await lookup(hostname, { all: true, verbatim: true });
+    return found.map((row) => row.address);
+  },
+): Promise<LocalMigrateTarget> {
+  if (env.MESSIGN_MIGRATE_LOCAL !== '1') {
+    throw new Error(
+      'Local migration mode is off. Set MESSIGN_MIGRATE_LOCAL=1. npm run db:migrate is unchanged and can use a remote database. This mode does not fall back.',
+    );
+  }
+  const raw = env.DATABASE_MIGRATE_URL?.trim();
+  if (!raw) {
+    throw new Error(
+      'DATABASE_MIGRATE_URL is required for local migration mode. DATABASE_ADMIN_URL, DATABASE_PUBLIC_URL, and DATABASE_URL are not used.',
+    );
+  }
+  const expected = env.MESSIGN_MIGRATE_LOCAL_DATABASE?.trim() ?? '';
+  if (!/^[A-Za-z0-9_]+$/.test(expected)) {
+    throw new Error('MESSIGN_MIGRATE_LOCAL_DATABASE must name the local database (letters, digits, underscore).');
+  }
+  if (REMOTE_HOST.test(raw)) {
+    throw new Error('DATABASE_MIGRATE_URL names a remote host. Local migration mode refuses it.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.replace(/^postgresql:/, 'http:'));
+  } catch {
+    throw new Error('DATABASE_MIGRATE_URL is not a valid URL. Local migration mode does not try another database.');
+  }
+  const host = parsed.hostname;
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+  if (!host || !database) {
+    throw new Error('DATABASE_MIGRATE_URL needs a host and a database name.');
+  }
+  if (database !== expected) {
+    throw new Error(`DATABASE_MIGRATE_URL database is "${database}", expected "${expected}".`);
+  }
+  let addresses: string[];
+  try {
+    addresses = await resolveHost(host);
+  } catch {
+    throw new Error(`Could not resolve "${host}". Local migration mode stops.`);
+  }
+  if (addresses.length === 0 || addresses.some((address) => !isLoopback(address))) {
+    throw new Error(`Host "${host}" resolves to ${addresses.join(', ') || 'nothing'}. Local migration mode allows only loopback.`);
+  }
+  return {
+    connectionString: raw,
+    host,
+    port: parsed.port ? Number(parsed.port) : 5432,
+    database,
+    user: parsed.username ? decodeURIComponent(parsed.username) : '(default)',
+    addresses,
+  };
+}
+
+/** One line for the operator. The password and the full URL stay out of the log. */
+export function formatLocalMigrateTarget(target: LocalMigrateTarget): string {
+  return `host=${target.host} resolved=${target.addresses.join(',')} port=${target.port} database=${target.database} user=${target.user} source=DATABASE_MIGRATE_URL`;
+}
+
+async function resolveCliOptions(): Promise<RunOptions> {
   dotenv.config({ path: join(__dirname, '..', '..', '..', '.env') });
   dotenv.config({ path: join(__dirname, '..', '..', '.env') });
+
+  if (process.env.MESSIGN_MIGRATE_LOCAL === '1') {
+    const target = await verifyLocalMigrateTarget(process.env);
+    console.log('[Migration Runner] Local target verified:', formatLocalMigrateTarget(target));
+    return { connectionString: target.connectionString, ssl: false };
+  }
 
   const localUser = process.env.USER || os.userInfo().username || 'postgres';
   let url =
@@ -153,7 +252,8 @@ function resolveCliOptions(): RunOptions {
 const isMain = process.argv[1]?.replace(/\\/g, '/').endsWith('migrations/runner.ts') ?? false;
 if (isMain) {
   Promise.resolve()
-    .then(() => runMigrations(resolveCliOptions()))
+    .then(() => resolveCliOptions())
+    .then((opts) => runMigrations(opts))
     .then(() => process.exit(0))
     .catch((err) => {
       console.error(err instanceof Error ? err.message : err);

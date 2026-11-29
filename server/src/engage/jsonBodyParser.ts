@@ -1,5 +1,6 @@
 import express, { type RequestHandler } from 'express';
 import type { IncomingMessage } from 'http';
+import { isWebsitePublicPath } from './website/publicCors.js';
 
 /**
  * The server's JSON body parser, with one exception: provider webhooks. A provider proves itself with a signature over the
@@ -15,5 +16,27 @@ export function isJsonRequest(req: IncomingMessage): boolean {
 }
 
 export function appJsonParser(): RequestHandler {
-  return express.json({ limit: '1mb', type: (req) => isJsonRequest(req) && !(req.url ?? '').startsWith(ENGAGE_WEBHOOK_PATH) });
+  const standard = express.json({
+    limit: '1mb',
+    type: (req) => isJsonRequest(req) && !isWebhook(req) && !isPublicWebsite(req),
+  });
+  const resolve = express.json({ limit: '4kb', type: (req) => isJsonRequest(req) && isPublicWebsite(req) });
+  return (req, res, next) => {
+    if (!isPublicWebsite(req)) return standard(req, res, next);
+    return resolve(req, res, (err) => {
+      if (err && (err as { status?: number; type?: string }).status === 413) {
+        res.status(413).json({ error: 'Payload too large' });
+        return;
+      }
+      next(err);
+    });
+  };
+}
+
+function isWebhook(req: IncomingMessage): boolean {
+  return (req.url ?? '').startsWith(ENGAGE_WEBHOOK_PATH);
+}
+
+function isPublicWebsite(req: IncomingMessage): boolean {
+  return isWebsitePublicPath(req.url);
 }

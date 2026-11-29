@@ -29,6 +29,8 @@ export const JOB_NAMES = {
   /** Engage: the ops check (WP-29): measure every tenant that can be sending, keep alerts in line, tell the operators (every five minutes). */
   ENGAGE_OPS_CHECK: 'engage/ops-check',
   ENGAGE_WHATSAPP_TEMPLATE_CHECK: 'engage/whatsapp-template-check',
+  /** Engage: wipe expired visitor recovery ciphertext and delete visitors 30 days after they became invalid. */
+  ENGAGE_VISITOR_RETENTION: 'engage/visitor-retention',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];

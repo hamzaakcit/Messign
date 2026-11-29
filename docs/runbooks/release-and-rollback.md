@@ -30,6 +30,10 @@ You can also run it from GitHub: **Actions → Post-deploy smoke → Run workflo
 - Schema changes are files in `server/src/migrations/NNN_name.sql`, applied with `npm run db:migrate` (see ADR-010).
 - **Migrations are not applied by a deploy.** Run `npm run db:migrate` against production yourself, using the admin
   URL (`DATABASE_ADMIN_URL` / the public Postgres URL), **before or right after** merging code that needs it.
+- That production command is unchanged. It may still select `DATABASE_ADMIN_URL`, `DATABASE_PUBLIC_URL`, or
+  `DATABASE_URL`. Local validation uses `npm run db:migrate:local` instead. That command refuses every URL except
+  `DATABASE_MIGRATE_URL` when the host resolves to loopback and the database name matches
+  `MESSIGN_MIGRATE_LOCAL_DATABASE`. It does not fall back to the production URLs.
 - They are additive on purpose, so old code keeps working against the new schema. Apply the migration first, then
   deploy the code that uses it.
 - The runner records what it applied in `schema_migrations`, takes an advisory lock, and rolls a failing migration back.

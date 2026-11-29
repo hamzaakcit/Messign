@@ -1,0 +1,74 @@
+import type { Request, Response } from 'express';
+import { withOriginLookup } from '../db.js';
+import { logError } from '../log.js';
+import { processWebsiteEnvironment } from './environment.js';
+import { allowOptionsIp, clientIp } from './limits.js';
+
+export const WEBSITE_RESOLVE_PATH = '/api/engage/website/v1/resolve';
+export const WEBSITE_VISITORS_PATH = '/api/engage/website/v1/visitors';
+export const WEBSITE_CONSENT_POLICY_PATH = '/api/engage/website/v1/consent/policy';
+export const WEBSITE_CONSENT_PATH = '/api/engage/website/v1/consent';
+
+export function isWebsiteResolvePath(url: string | undefined): boolean {
+  return websitePath(url) === WEBSITE_RESOLVE_PATH;
+}
+
+/** Public website paths share CORS and the small JSON body limit. No credentials. */
+export function isWebsitePublicPath(url: string | undefined): boolean {
+  const path = websitePath(url);
+  return path === WEBSITE_RESOLVE_PATH || path === WEBSITE_VISITORS_PATH
+    || path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_CONSENT_PATH;
+}
+
+function websitePath(url: string | undefined): string {
+  return (url ?? '').split('?')[0]?.toLowerCase() ?? '';
+}
+
+/** CORS for the resolve path only. No credentials. Not authentication. */
+export function setWebsiteCors(res: Response, origin: string): void {
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cache-Control', 'no-store');
+}
+
+/**
+ * OPTIONS has no site key. Reflect the origin only when a non-disabled installation
+ * for this process environment has that exact origin.
+ */
+export async function handleWebsitePreflight(req: Request, res: Response): Promise<void> {
+  try {
+    const origin = req.header('origin');
+    const environment = processWebsiteEnvironment();
+    if (!origin || !environment) {
+      res.status(204).end();
+      return;
+    }
+    if (!allowOptionsIp(clientIp(req))) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(429).end();
+      return;
+    }
+    const registered = await withOriginLookup(origin, environment, async (c) => {
+      const r = await c.query(
+        `SELECT 1 FROM engage.website_installations
+          WHERE origin = $1 AND environment = $2 AND status <> 'disabled' LIMIT 1`,
+        [origin, environment],
+      );
+      return (r.rowCount ?? 0) > 0;
+    });
+    if (!registered) {
+      res.status(204).end();
+      return;
+    }
+    setWebsiteCors(res, origin);
+    const path = websitePath(req.originalUrl ?? req.url);
+    res.setHeader('Access-Control-Allow-Methods', path === WEBSITE_CONSENT_POLICY_PATH ? 'GET' : 'POST');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Site-Key');
+    res.setHeader('Access-Control-Max-Age', '600');
+    res.status(204).end();
+  } catch (err) {
+    logError('website preflight failed', { code: (err as { code?: string }).code ?? 'error' });
+    if (!res.headersSent) res.status(204).end();
+  }
+}

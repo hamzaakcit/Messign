@@ -5,13 +5,15 @@ import type { Issue } from './builderApi';
 
 export const formatTime = (v: string | null | undefined): string => (v ? new Date(v).toLocaleString() : '—');
 
-export function Button({ children, onClick, kind = 'secondary', disabled, type = 'button', testId }: {
+export function Button({ children, onClick, kind = 'secondary', disabled, type = 'button', testId, autoFocus, describedBy }: {
   children: ReactNode; onClick?: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; type?: 'button' | 'submit'; testId?: string;
+  autoFocus?: boolean; describedBy?: string;
 }): JSX.Element {
   const style = kind === 'primary' ? 'bg-blue-600 text-white hover:bg-blue-700 border-blue-600'
     : kind === 'danger' ? 'border-red-500/60 text-red-600 hover:bg-red-500/10' : 'border-app-border text-app-text hover:bg-app-muted/10';
   return (
-    <button type={type} onClick={onClick} disabled={disabled} data-testid={testId}
+    <button type={type} onClick={onClick} disabled={disabled} data-testid={testId} autoFocus={autoFocus}
+      {...(describedBy ? { 'aria-describedby': describedBy } : {})}
       className={`rounded-md border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${style}`}>
       {children}
     </button>

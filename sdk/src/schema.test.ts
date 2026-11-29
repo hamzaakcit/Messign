@@ -1,4 +1,4 @@
-import { parseResolveBody } from './schema.js';
+import { parseConsentCommand, parseConsentPolicy, parseConsentReceipt, parseResolveBody, parseVisitorActive, parseVisitorIssued } from './schema.js';
 
 const valid = {
   installationId: '11111111-1111-4111-8111-111111111111',
@@ -21,5 +21,58 @@ describe('resolve schema', () => {
     expect(parseResolveBody({ ...valid, mode: 'preview' })).toBeNull();
     expect(parseResolveBody({ ...valid, environment: 'local' })).toBeNull();
     expect(parseResolveBody({ ...valid, installationId: 'not-a-uuid' })).toBeNull();
+  });
+});
+
+const issued = {
+  visitorToken: `mvi_${'a'.repeat(43)}`,
+  expiresAt: '2099-01-01T00:00:00.000Z',
+  creationId: '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f',
+};
+
+describe('visitor response schema', () => {
+  it('accepts a create or recovery body and a validate body without a token', () => {
+    expect(parseVisitorIssued(issued)).toEqual(issued);
+    expect(parseVisitorActive({ status: 'active', expiresAt: issued.expiresAt })).toEqual({
+      status: 'active',
+      expiresAt: issued.expiresAt,
+    });
+    expect(parseVisitorActive({ ...issued, status: 'active' })).toBeNull();
+    expect(parseVisitorIssued({ status: 'active', expiresAt: issued.expiresAt })).toBeNull();
+    expect(parseVisitorIssued({ ...issued, visitorToken: `mbt_${'a'.repeat(43)}` })).toBeNull();
+    expect(parseVisitorIssued({ ...issued, creationId: 'not-a-uuid' })).toBeNull();
+  });
+});
+
+describe('consent command', () => {
+  const policy = {
+    version: 1,
+    categories: ['essential', 'analytics'],
+    textHash: 'a'.repeat(64),
+    policyText: 'Store a visitor identifier on this browser.',
+  };
+
+  it('accepts get, set, and withdraw, and rejects unknown fields', () => {
+    expect(parseConsentCommand({ action: 'get' })).toEqual({ action: 'get' });
+    expect(parseConsentCommand({ action: 'withdraw' })).toEqual({ action: 'withdraw', policyVersion: null });
+    expect(parseConsentCommand({
+      action: 'set',
+      choices: [{ category: 'essential', decision: 'granted' }],
+    })).toEqual({
+      action: 'set',
+      choices: [{ category: 'essential', decision: 'granted' }],
+      policyVersion: null,
+    });
+    expect(parseConsentCommand({ action: 'get', siteKey: 'msk_abcdefgh_secret' })).toBeNull();
+    expect(parseConsentCommand({ action: 'set', choices: [{ category: 'essential', decision: 'withdrawn' }] })).toBeNull();
+    expect(parseConsentCommand({ action: 'set', choices: [{ category: 'unknown', decision: 'granted' }] })).toBeNull();
+    expect(parseConsentCommand({ action: 'withdraw', choices: [] })).toBeNull();
+    expect(parseConsentPolicy({ ...policy, organizationId: 'org' })).toEqual(policy);
+    expect(parseConsentPolicy({ ...policy, policyText: '  ' })).toBeNull();
+    expect(parseConsentReceipt({
+      receiptId: '6F1C2C2E-7B1A-4E3A-9C2D-1A2B3C4D5E6F',
+      recordedAt: '2099-01-01T00:00:00.000Z',
+      visitorToken: 'mvi_secret',
+    })?.receiptId).toBe('6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f');
   });
 });

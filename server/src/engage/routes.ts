@@ -5,6 +5,7 @@ import { requireApiKey, requireEngageUser, requirePlatformAdmin } from './middle
 import {
   ProvisionConflictError,
   ProvisionValidationError,
+  isEngageProductOrg,
   provisionWithAdminPool,
   validateProvisionInput,
 } from './bootstrap/provisionOrganization.js';
@@ -22,7 +23,8 @@ import { copyDraftRouter } from './copyDraftRoutes.js';
 import { settingsRouter } from './settingsRoutes.js';
 import { whatsappRouter } from './whatsappRoutes.js';
 import { errorFields, logError, logInfo } from './log.js';
-import './types.js';
+import { websiteAdminRouter, websitePublicRouter, createInstallationForOrg } from './website/websiteRoutes.js';
+import { WebsiteError } from './website/errors.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,6 +41,8 @@ engageRouter.use('/campaigns', campaignRouter);
 engageRouter.use('/copy-drafts', copyDraftRouter);
 engageRouter.use('/segments', segmentRouter);
 engageRouter.use('/settings', settingsRouter);
+engageRouter.use('/website/v1', websitePublicRouter);
+engageRouter.use('/website', websiteAdminRouter);
 engageRouter.use('/whatsapp', whatsappRouter);
 
 engageRouter.get('/me', requireEngageUser, (req, res) => {
@@ -91,5 +95,26 @@ engageRouter.post('/admin/organizations/:orgId/api-keys', requirePlatformAdmin, 
   } catch (err) {
     logError('api key creation failed', errorFields(err));
     res.status(500).json({ error: 'API key creation failed' });
+  }
+});
+
+engageRouter.post('/admin/organizations/:orgId/website-installations', requirePlatformAdmin, async (req, res) => {
+  const orgId = req.params.orgId ?? '';
+  if (!UUID_RE.test(orgId)) return void res.status(400).json({ error: 'orgId must be a UUID' });
+  try {
+    if (!(await isEngageProductOrg(orgId))) return void res.status(404).json({ error: 'Engage organization not found' });
+    const ready = await withEngageTenant(orgId, async (client) => {
+      const settings = await client.query('SELECT 1 FROM engage.tenant_settings WHERE organization_id = $1', [orgId]);
+      return (settings.rowCount ?? 0) > 0;
+    });
+    if (!ready) return void res.status(404).json({ error: 'Engage organization not found' });
+    const view = await createInstallationForOrg(orgId, req.engageUser!.userId, req.body);
+    logInfo('website installation created', { organizationId: orgId, installationId: view.id });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(view);
+  } catch (err) {
+    if (err instanceof WebsiteError) return void res.status(err.status).json({ error: err.message, code: err.code });
+    logError('website installation creation failed', errorFields(err));
+    res.status(500).json({ error: 'Installation creation failed' });
   }
 });
