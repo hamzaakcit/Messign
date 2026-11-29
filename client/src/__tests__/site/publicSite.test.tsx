@@ -184,16 +184,20 @@ describe('navigation', () => {
     ]);
   });
 
-  it('gives every menu button a controls target that exists, open or closed', () => {
+  it('points aria-controls only at a panel that exists, and only while the trigger is expanded', () => {
     render(
       <MemoryRouter>
         <SiteNav isAuthenticated={false} />
       </MemoryRouter>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Products' }));
     for (const button of screen.getAllByRole('button')) {
       const id = button.getAttribute('aria-controls');
-      if (!id) continue;
-      expect(document.getElementById(id), `${button.textContent} controls ${id}`).not.toBeNull();
+      if (button.getAttribute('aria-expanded') === 'true') {
+        expect(document.getElementById(id ?? ''), `${button.textContent} controls ${id}`).not.toBeNull();
+      } else if (button.getAttribute('aria-expanded') === 'false') {
+        expect(id, `${button.textContent} is collapsed`).toBeNull();
+      }
     }
   });
 
@@ -483,5 +487,111 @@ describe('palette contrast', () => {
       expect(ratio('#5c6b80', ground), `#5c6b80 on ${ground}`).toBeGreaterThanOrEqual(4.5);
       expect(ratio('#1a56db', ground), `#1a56db on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('desktop navigation keyboard access', () => {
+  // Real focus() calls and document.activeElement. jsdom does not simulate the Tab key, and the project does not have
+  // @testing-library/user-event, so the Tab walk itself is checked in the browser (see the session report).
+  function renderNav(): void {
+    render(
+      <MemoryRouter>
+        <SiteNav isAuthenticated={false} />
+        <button type="button">Outside control</button>
+      </MemoryRouter>,
+    );
+  }
+  const trigger = (label: string): HTMLElement => screen.getByRole('button', { name: label });
+  const panelOf = (button: HTMLElement): HTMLElement | null => {
+    const id = button.getAttribute('aria-controls');
+    return id ? document.getElementById(id) : null;
+  };
+  const focusNow = (element: HTMLElement): void => {
+    act(() => {
+      element.focus();
+    });
+  };
+
+  it.each(['Products', 'Developers', 'Company'])('%s: the panel sits right after its trigger in the same list item', (label) => {
+    renderNav();
+    const button = trigger(label);
+    focusNow(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const panel = panelOf(button);
+    expect(panel).not.toBeNull();
+    expect(panel?.parentElement).toBe(button.parentElement);
+    expect(button.compareDocumentPosition(panel as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it.each(['Products', 'Developers', 'Company'])('%s: focus reaches its links and the panel stays open', (label) => {
+    renderNav();
+    const button = trigger(label);
+    focusNow(button);
+    const panel = panelOf(button) as HTMLElement;
+    const links = within(panel).getAllByRole('link');
+    expect(links.length).toBeGreaterThan(1);
+    for (const link of links) {
+      focusNow(link);
+      expect(document.activeElement).toBe(link);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(panelOf(button)).toBe(panel);
+    }
+    focusNow(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('moves on to the next header control after the last panel link, and opens only one panel at a time', () => {
+    renderNav();
+    const products = trigger('Products');
+    focusNow(products);
+    const links = within(panelOf(products) as HTMLElement).getAllByRole('link');
+    focusNow(links[links.length - 1]);
+    focusNow(trigger('Developers'));
+    expect(trigger('Developers')).toHaveAttribute('aria-expanded', 'true');
+    expect(products).toHaveAttribute('aria-expanded', 'false');
+    expect(products.getAttribute('aria-controls')).toBeNull();
+  });
+
+  it('keeps the open panel while focus moves to Login or Explore Engage inside the header', () => {
+    renderNav();
+    const products = trigger('Products');
+    focusNow(products);
+    focusNow(screen.getAllByRole('link', { name: 'Explore Engage' })[0]);
+    expect(products).toHaveAttribute('aria-expanded', 'true');
+    focusNow(screen.getByRole('button', { name: 'Open menu' }));
+    expect(products).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('closes the panel when focus leaves the header', () => {
+    renderNav();
+    const products = trigger('Products');
+    focusNow(products);
+    focusNow(within(panelOf(products) as HTMLElement).getAllByRole('link')[0]);
+    focusNow(screen.getByRole('button', { name: 'Outside control' }));
+    expect(products).toHaveAttribute('aria-expanded', 'false');
+    expect(panelOf(products)).toBeNull();
+  });
+
+  it('Escape closes the panel, returns focus to its trigger, and does not reopen it', () => {
+    renderNav();
+    const products = trigger('Products');
+    focusNow(products);
+    focusNow(within(panelOf(products) as HTMLElement).getAllByRole('link')[0]);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(products).toHaveAttribute('aria-expanded', 'false');
+    expect(panelOf(products)).toBeNull();
+    expect(document.activeElement).toBe(products);
+  });
+
+  it('hover opens a panel, and leaving the header closes it', () => {
+    renderNav();
+    const products = trigger('Products');
+    fireEvent.mouseEnter(products);
+    expect(products).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseLeave(products.closest('header') as HTMLElement);
+    expect(products).toHaveAttribute('aria-expanded', 'false');
   });
 });

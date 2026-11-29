@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -14,24 +21,44 @@ type MenuId = SiteMenu['id'];
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
- * Primary navigation. Desktop opens a panel from the header on hover, focus, or click.
- * Small screens use a full-height dialog with the same links.
+ * Primary navigation.
+ *
+ * Desktop: each trigger (Products, Developers, Company) opens its panel on hover, on focus, or on click. The panel is
+ * rendered inside its own list item, directly after its trigger, so Tab from the trigger reaches the panel's first link,
+ * and the links follow in order. The panel is positioned across the full header width, so the layout stays a mega menu.
+ * Only one panel is open at a time.
+ *
+ * Small screens: a full-height dialog with the same links.
  *
  * Keyboard and focus:
- * - Escape closes the open desktop panel or the mobile dialog and returns focus to the control that opened it.
- * - Moving focus out of the header closes the desktop panel.
- * - Opening the mobile dialog moves focus into it; Tab cycles inside it while it is open; closing it returns focus
- *   to the menu button.
- * - The body does not scroll behind the mobile dialog.
+ * - Escape closes the open desktop panel or the mobile dialog. Focus returns to the trigger that owns the panel, and the
+ *   return does not reopen it.
+ * - The focus boundary is the header. Moving focus between the header's controls (triggers, panel links, Login, Explore
+ *   Engage, the mobile toggle) keeps the open panel open. Focus leaving the header closes it.
+ * - Leaving the header with the pointer closes the open panel.
+ * - Opening the mobile dialog moves focus into it; Tab cycles inside it while it is open; closing it returns focus to
+ *   the menu toggle. The body does not scroll behind the dialog.
  */
 export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
   const [open, setOpen] = useState<MenuId | null>(null);
   const [mobile, setMobile] = useState(false);
-  const panelId = useId();
+  const baseId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const menuButtonRefs = useRef<Partial<Record<MenuId, HTMLButtonElement | null>>>({});
-  const active = SITE_MENUS.find((menu) => menu.id === open) ?? null;
+  /** True only while Escape hands focus back to a trigger, so that focus event does not reopen its panel. */
+  const suppressOpenOnFocus = useRef(false);
+
+  const panelIdFor = (menuId: MenuId): string => `${baseId}-menu-${menuId}`;
+
+  const returnFocusTo = (menuId: MenuId): void => {
+    suppressOpenOnFocus.current = true;
+    try {
+      menuButtonRefs.current[menuId]?.focus();
+    } finally {
+      suppressOpenOnFocus.current = false;
+    }
+  };
 
   // Escape closes whatever is open and returns focus to the control that owns it.
   useEffect(() => {
@@ -41,7 +68,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
       if (mobile) {
         setMobile(false);
       } else if (open) {
-        menuButtonRefs.current[open]?.focus();
+        returnFocusTo(open);
         setOpen(null);
       }
     };
@@ -84,10 +111,18 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
     }
   };
 
+  /** The header is the focus boundary: focus that stays inside it keeps the open panel open. */
+  const onHeaderBlur = (event: ReactFocusEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setOpen(null);
+  };
+
   return (
     <header
       className="sticky top-0 z-40 border-b border-[#101828]/10 bg-[#f3f5f8]/90 backdrop-blur-md"
       onMouseLeave={() => setOpen(null)}
+      onBlur={onHeaderBlur}
     >
       <SiteContainer>
         <div className="flex h-16 items-center justify-between gap-4">
@@ -96,36 +131,60 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
             <span className="text-[16px] font-medium tracking-[-0.02em]">Messign</span>
           </Link>
 
-          <nav
-            className="hidden items-center gap-1 lg:flex"
-            aria-label="Primary"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(null);
-            }}
-          >
-            {SITE_MENUS.map((menu) => {
-              const expanded = open === menu.id;
-              return (
-                <button
-                  key={menu.id}
-                  ref={(element) => {
-                    menuButtonRefs.current[menu.id] = element;
-                  }}
-                  type="button"
-                  className={cn(
-                    'rounded-full px-3 py-2 text-[14px] text-[#3d4d63] transition-colors hover:bg-[#e7edf5] hover:text-[#101828]',
-                    expanded && 'bg-[#e7edf5] text-[#101828]',
-                  )}
-                  aria-expanded={expanded}
-                  aria-controls={panelId}
-                  onMouseEnter={() => setOpen(menu.id)}
-                  onFocus={() => setOpen(menu.id)}
-                  onClick={() => setOpen(expanded ? null : menu.id)}
-                >
-                  {menu.label}
-                </button>
-              );
-            })}
+          <nav className="hidden lg:block" aria-label="Primary">
+            <ul className="flex items-center gap-1">
+              {SITE_MENUS.map((menu) => {
+                const expanded = open === menu.id;
+                const panelId = panelIdFor(menu.id);
+                return (
+                  <li key={menu.id}>
+                    <button
+                      ref={(element) => {
+                        menuButtonRefs.current[menu.id] = element;
+                      }}
+                      type="button"
+                      className={cn(
+                        'rounded-full px-3 py-2 text-[14px] text-[#3d4d63] transition-colors hover:bg-[#e7edf5] hover:text-[#101828]',
+                        expanded && 'bg-[#e7edf5] text-[#101828]',
+                      )}
+                      aria-expanded={expanded}
+                      aria-controls={expanded ? panelId : undefined}
+                      onMouseEnter={() => setOpen(menu.id)}
+                      onFocus={() => {
+                        if (!suppressOpenOnFocus.current) setOpen(menu.id);
+                      }}
+                      onClick={() => setOpen(menu.id)}
+                    >
+                      {menu.label}
+                    </button>
+                    {expanded ? (
+                      <div
+                        id={panelId}
+                        className="ms-menu absolute inset-x-0 top-full border-t border-[#101828]/10 bg-white"
+                      >
+                        <SiteContainer className="py-8">
+                          <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{menu.label}</p>
+                          <ul className="mt-4 grid gap-1 sm:grid-cols-2">
+                            {menu.links.map((link) => (
+                              <li key={`${menu.id}-${link.href}`}>
+                                <NavLink
+                                  to={link.href}
+                                  onClick={() => setOpen(null)}
+                                  className="block rounded-xl px-3 py-2.5 hover:bg-[#f3f5f8]"
+                                >
+                                  <span className="block text-[15px] font-medium text-[#101828]">{link.label}</span>
+                                  <span className="mt-1 block text-[13px] leading-5 text-[#3d4d63]">{link.detail}</span>
+                                </NavLink>
+                              </li>
+                            ))}
+                          </ul>
+                        </SiteContainer>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -165,27 +224,6 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
           </div>
         </div>
       </SiteContainer>
-
-      {/* The wrapper always exists, so every menu button's aria-controls points at a real element. */}
-      <div id={panelId}>
-        {active ? (
-          <div className="ms-menu hidden border-t border-[#101828]/10 bg-white lg:block">
-          <SiteContainer className="py-8">
-            <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{active.label}</p>
-            <ul className="mt-4 grid gap-1 sm:grid-cols-2">
-              {active.links.map((link) => (
-                <li key={`${active.id}-${link.href}`}>
-                  <NavLink to={link.href} onClick={() => setOpen(null)} className="block rounded-xl px-3 py-2.5 hover:bg-[#f3f5f8]">
-                    <span className="block text-[15px] font-medium text-[#101828]">{link.label}</span>
-                    <span className="mt-1 block text-[13px] leading-5 text-[#3d4d63]">{link.detail}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </SiteContainer>
-          </div>
-        ) : null}
-      </div>
 
       {mobile ? (
         <div
