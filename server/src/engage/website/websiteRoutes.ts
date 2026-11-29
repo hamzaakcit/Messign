@@ -10,6 +10,7 @@ import { handleWebsiteResolve } from './resolve.js';
 import { getVisitor, listVisitors, parseVisitorListQuery, revokeVisitor } from './visitorAdmin.js';
 import { CONSENT_CATEGORIES, handleWebsiteConsent, handleWebsiteConsentPolicy } from './consent.js';
 import { handleWebsiteEvents } from './events.js';
+import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
@@ -200,6 +201,15 @@ websiteAdminRouter.post('/visitors/:id/revoke', requireEngageUser, requireEngage
   void run(res, async () => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(await revokeVisitor(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id ?? ''));
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/events/stats', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const range = parseStatsRangeQuery(req.query as Record<string, unknown>);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getEventsStats(req.engageUser!.organizationId, req.params.id!, range.from, range.to));
   });
 });
 

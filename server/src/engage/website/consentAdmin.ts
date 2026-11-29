@@ -108,7 +108,7 @@ export async function publishConsentDraft(orgId: string, installationId: string)
   });
 }
 
-async function assertInstallation(c: PoolClient, orgId: string, installationId: string): Promise<void> {
+export async function assertInstallation(c: PoolClient, orgId: string, installationId: string): Promise<void> {
   const found = await c.query(
     `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2`,
     [orgId, installationId],
