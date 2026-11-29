@@ -294,6 +294,22 @@ export const SEEDERS: Record<string, Seeder> = {
        ) VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, gen_random_uuid())`,
       [org, seeded.installationId, seeded.version, 'ab'.repeat(32)]);
   },
+  website_event_keys: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_event_keys (organization_id, installation_id, client_event_id, event_id, occurred_at)
+       VALUES ($1, $2, $3, gen_random_uuid(), now())`,
+      [org, id, `seed-${Math.random()}`]);
+  },
+  website_events: async (c, org) => {
+    const seeded = await seedPublishedConsent(c, org);
+    await c.query('SELECT engage.ensure_website_event_partition(now())');
+    await c.query(
+      `INSERT INTO engage.website_events (
+         organization_id, installation_id, client_consent_id, client_event_id, name, category, policy_version, occurred_at
+       ) VALUES ($1, $2, gen_random_uuid(), $3, 'seed_event', 'analytics', $4, now())`,
+      [org, seeded.installationId, `seed-${Math.random()}`, seeded.version]);
+  },
 };
 
 /** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */

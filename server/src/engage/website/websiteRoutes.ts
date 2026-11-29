@@ -9,6 +9,7 @@ import { activateInstallation, createInstallation, disableInstallation, getInsta
 import { handleWebsiteResolve } from './resolve.js';
 import { getVisitor, listVisitors, parseVisitorListQuery, revokeVisitor } from './visitorAdmin.js';
 import { CONSENT_CATEGORIES, handleWebsiteConsent, handleWebsiteConsentPolicy } from './consent.js';
+import { handleWebsiteEvents } from './events.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
@@ -51,6 +52,7 @@ websitePublicRouter.post('/resolve', handleWebsiteResolve);
 websitePublicRouter.post('/visitors', handleWebsiteVisitor);
 websitePublicRouter.get('/consent/policy', handleWebsiteConsentPolicy);
 websitePublicRouter.post('/consent', handleWebsiteConsent);
+websitePublicRouter.post('/events', handleWebsiteEvents);
 
 export const websiteAdminRouter = Router();
 

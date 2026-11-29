@@ -13,7 +13,9 @@ import { tracked } from './ops/errors.js';
 export async function ensureUpcomingEventPartitions(): Promise<void> {
   await withEngageScheduler((c) => c.query(
     `SELECT engage.ensure_event_partition(now() + interval '1 day'),
-            engage.ensure_event_partition(now() + interval '2 days' - interval '1 minute')`));
+            engage.ensure_event_partition(now() + interval '2 days' - interval '1 minute'),
+            engage.ensure_website_event_partition(now() + interval '1 day'),
+            engage.ensure_website_event_partition(now() + interval '2 days' - interval '1 minute')`));
 }
 
 export async function registerEngagePartitionJob(): Promise<void> {
