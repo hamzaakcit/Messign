@@ -26,12 +26,16 @@ import {
   parseConsentPolicy,
   type ConsentCommand,
   parseConsentReceipt,
+  parseEventsResult,
   parseResolveBody,
+  parseTrackCommand,
   parseVisitorActive,
   parseVisitorIssued,
   type ConsentPolicyBody,
   type ConsentReceiptBody,
+  type EventOutcome,
   type ResolveBody,
+  type TrackCommand,
   type VisitorIssued,
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
@@ -45,8 +49,13 @@ const RESOLVE_PATH = '/api/engage/website/v1/resolve';
 const VISITOR_PATH = '/api/engage/website/v1/visitors';
 const POLICY_PATH = '/api/engage/website/v1/consent/policy';
 const CONSENT_PATH = '/api/engage/website/v1/consent';
+const EVENTS_PATH = '/api/engage/website/v1/events';
 const TIMEOUT_MS = 8000;
 const MAX_ATTEMPTS = 3;
+const MAX_QUEUED_EVENTS = 100;
+const EVENTS_BATCH_MAX = 20;
+const EVENTS_FLUSH_DELAY_MS = 2000;
+const MAX_EVENT_PROPERTIES_JSON = 4000;
 
 interface MessignFn {
   (...args: unknown[]): void;
@@ -56,7 +65,8 @@ interface MessignFn {
 interface Host {
   Messign?: MessignFn;
   __messignRuntimeV1?: boolean;
-  location?: { origin?: string };
+  location?: { origin?: string; href?: string };
+  document?: { referrer?: string; title?: string; visibilityState?: string; addEventListener?: (type: string, listener: () => void) => void };
   localStorage?: Storage;
   fetch?: typeof fetch;
 }
@@ -86,6 +96,7 @@ function boot(): void {
     if (host.__messignRuntimeV1) return;
     host.__messignRuntimeV1 = true;
     watchStorage();
+    watchUnload();
     const queued = queueOf(host.Messign);
     const live: MessignFn = (...args: unknown[]) => {
       dispatch(args);
@@ -123,6 +134,8 @@ function dispatch(args: unknown[]): void {
     else if (name === 'visitor') onVisitor();
     else if (name === 'consent') onConsent(args[1]);
     else if (name === 'consentBanner') onConsentBanner(args[1]);
+    else if (name === 'track') onTrack(args[1]);
+    else if (name === 'page') onPage(args[1]);
     else debug('unsupported command', { command: commandName(name) });
   } catch {
     debug('command failed');
@@ -1353,6 +1366,303 @@ function watchStorage(): void {
     });
   } catch {
     /* The next command still reads localStorage under the consent lock. */
+  }
+}
+
+/**
+ * Website events (Phase 6a server, 6b here). `track`/`page` never fire before `init`, same convention
+ * as `visitor`/`consent`/`consentBanner`. The consent check happens once, at enqueue time, against the
+ * same policy fetch and consent record the banner already reads — a browser-side check is a courtesy
+ * (avoids a network call the server would refuse anyway), not the authorization: server/src/engage/website/events.ts
+ * re-checks the same category, and essential, independently.
+ */
+
+interface QueuedEvent {
+  clientEventId: string;
+  name: string;
+  category: NonNullable<TrackCommand['category']>;
+  properties: Record<string, unknown>;
+  occurredAt: string;
+  clientConsentId: string;
+  policyVersion: number;
+}
+
+let eventQueue: QueuedEvent[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushInFlight = false;
+let eventsPolicyPromise: Promise<PolicyFetch> | null = null;
+
+function onTrack(payload: unknown): void {
+  const command = parseTrackCommand(payload);
+  if (!command || !started || !activeSiteKey || !activePrefix) {
+    debug('ignored track');
+    return;
+  }
+  void enqueueEvent(command.name, command.category, command.properties);
+}
+
+function onPage(payload: unknown): void {
+  if (!started || !activeSiteKey || !activePrefix) {
+    debug('ignored page');
+    return;
+  }
+  const extra = readPageProperties(payload);
+  if (extra === undefined) {
+    debug('ignored page');
+    return;
+  }
+  const properties: Record<string, unknown> = {
+    url: pageUrl(),
+    referrer: pageReferrer(),
+    title: pageTitle(),
+    ...extra,
+  };
+  void enqueueEvent('page_view', null, properties);
+}
+
+function readPageProperties(payload: unknown): Record<string, unknown> | undefined {
+  if (payload === undefined) return {};
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return undefined;
+  const record = payload as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.length > 1 || (keys.length === 1 && keys[0] !== 'properties')) return undefined;
+  if (!('properties' in record)) return {};
+  const properties = record.properties;
+  if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return undefined;
+  return properties as Record<string, unknown>;
+}
+
+function pageUrl(): string | undefined {
+  try {
+    return (globalThis as Host).location?.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function pageReferrer(): string | undefined {
+  try {
+    return (globalThis as Host).document?.referrer;
+  } catch {
+    return undefined;
+  }
+}
+
+function pageTitle(): string | undefined {
+  try {
+    return (globalThis as Host).document?.title;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Every standard event name defaults to 'analytics' ("measures how this website is used" is exactly
+ * what this does) — there is no per-name taxonomy table to keep in sync with the server, because the
+ * server never infers category from name (server/src/engage/website/events.ts). personalization and
+ * website_marketing are reached only by an explicit category on Messign('track', ...), for a tenant's
+ * own custom events.
+ */
+function classifyEvent(_name: string): 'analytics' | 'personalization' | 'website_marketing' {
+  return 'analytics';
+}
+
+function loadEventsPolicy(siteKey: string): Promise<PolicyFetch> {
+  if (!eventsPolicyPromise) eventsPolicyPromise = fetchPolicy(siteKey);
+  return eventsPolicyPromise;
+}
+
+async function enqueueEvent(
+  name: string,
+  explicitCategory: TrackCommand['category'],
+  properties: Record<string, unknown>,
+): Promise<void> {
+  if (!propertiesFit(properties)) {
+    debug('track', { result: 'invalid' });
+    return;
+  }
+  const siteKey = activeSiteKey;
+  const prefix = activePrefix;
+  const origin = pageOrigin();
+  if (!siteKey || !prefix || !origin) {
+    debug('track', { result: 'unavailable' });
+    return;
+  }
+  const policy = await loadEventsPolicy(siteKey);
+  if (policy.kind !== 'published') {
+    debug('track', { result: policy.kind === 'absent' ? 'unpublished' : 'unavailable' });
+    return;
+  }
+  const key = consentStorageKey(SDK_MAJOR, origin, prefix);
+  const slot = readConsentSlot(key);
+  if (slot.kind === 'unavailable') {
+    debug('track', { result: 'unavailable' });
+    return;
+  }
+  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
+  const category = explicitCategory ?? classifyEvent(name);
+  const essentialOk = record?.decisions.essential === 'granted';
+  const categoryOk = record ? record.decisions[category] === 'granted' : false;
+  if (!essentialOk || !categoryOk) {
+    debug('track', { result: 'consent_required', name });
+    return;
+  }
+  const clientEventId = newCreationId();
+  if (!clientEventId) {
+    debug('track', { result: 'unavailable' });
+    return;
+  }
+  if (eventQueue.length >= MAX_QUEUED_EVENTS) eventQueue.shift();
+  eventQueue.push({
+    clientEventId, name, category, properties, occurredAt: new Date().toISOString(),
+    clientConsentId: record!.clientConsentId, policyVersion: policy.policy.version,
+  });
+  scheduleFlush();
+}
+
+function propertiesFit(properties: Record<string, unknown>): boolean {
+  try {
+    return JSON.stringify(properties).length <= MAX_EVENT_PROPERTIES_JSON;
+  } catch {
+    return false;
+  }
+}
+
+function scheduleFlush(): void {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    void flushEvents();
+  }, EVENTS_FLUSH_DELAY_MS);
+}
+
+/** Bypasses the debounce timer for an immediate, best-effort send (tab hidden, page unloading). */
+function flushNow(): void {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  void flushEvents();
+}
+
+async function flushEvents(): Promise<void> {
+  if (flushInFlight || eventQueue.length === 0) return;
+  const siteKey = activeSiteKey;
+  const prefix = activePrefix;
+  const origin = pageOrigin();
+  if (!siteKey || !prefix || !origin) return;
+  const first = eventQueue[0]!;
+  const batch: QueuedEvent[] = [];
+  // A batch is one (clientConsentId, policyVersion) pair, matching the wire format. Events enqueued
+  // under a different pair (consent changed mid-queue) wait for their own, later flush.
+  while (
+    eventQueue.length > 0 && batch.length < EVENTS_BATCH_MAX
+    && eventQueue[0]!.clientConsentId === first.clientConsentId && eventQueue[0]!.policyVersion === first.policyVersion
+  ) {
+    batch.push(eventQueue.shift()!);
+  }
+  flushInFlight = true;
+  try {
+    const visitorToken = currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, prefix));
+    const outcome = await sendEvents(siteKey, first.clientConsentId, first.policyVersion, visitorToken, batch);
+    if (outcome.type === 'ok') {
+      debug('track', { result: 'sent', count: batch.length });
+      return;
+    }
+    if (outcome.type === 'http' && outcome.code === 'stale_policy') {
+      eventsPolicyPromise = null;
+      debug('track', { result: 'stale_policy' });
+      return;
+    }
+    const retryable = outcome.type === 'network' || outcome.type === 'timeout'
+      || (outcome.type === 'http' && (outcome.status === 429 || outcome.status === 503));
+    debug('track', { result: outcome.type === 'http' ? `http_${outcome.status}` : outcome.type });
+    if (retryable) eventQueue = batch.concat(eventQueue).slice(0, MAX_QUEUED_EVENTS);
+  } finally {
+    flushInFlight = false;
+    if (eventQueue.length > 0) scheduleFlush();
+  }
+}
+
+type EventsCall =
+  | { type: 'ok'; outcomes: EventOutcome[] }
+  | { type: 'malformed' }
+  | { type: 'timeout' }
+  | { type: 'network' }
+  | { type: 'http'; status: number; code: string | null; retryAfter: number | null };
+
+async function sendEvents(
+  siteKey: string, clientConsentId: string, policyVersion: number, visitorToken: string, batch: QueuedEvent[],
+): Promise<EventsCall> {
+  let last: EventsCall = { type: 'network' };
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const outcome = await postEvents(siteKey, clientConsentId, policyVersion, visitorToken, batch);
+    last = outcome;
+    const retry = outcome.type === 'timeout' || outcome.type === 'network' || (outcome.type === 'http' && outcome.status === 429);
+    if (!retry || attempt === MAX_ATTEMPTS) return outcome;
+    const delay = outcome.type === 'http' && outcome.retryAfter != null ? outcome.retryAfter : 200 * attempt;
+    await wait(delay);
+  }
+  return last;
+}
+
+async function postEvents(
+  siteKey: string, clientConsentId: string, policyVersion: number, visitorToken: string, batch: QueuedEvent[],
+): Promise<EventsCall> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { type: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const body: Record<string, unknown> = {
+      clientConsentId,
+      policyVersion,
+      events: batch.map((event) => ({
+        clientEventId: event.clientEventId, name: event.name, category: event.category,
+        properties: event.properties, occurredAt: event.occurredAt,
+      })),
+    };
+    if (visitorToken) body.visitorToken = visitorToken;
+    const response = await host.fetch(`${API_ORIGIN}${EVENTS_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      keepalive: true,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status === 200) {
+      const outcomes = parseEventsResult(parsed);
+      return outcomes ? { type: 'ok', outcomes } : { type: 'malformed' };
+    }
+    return { type: 'http', status: response.status, code: errorCode(parsed), retryAfter: retryAfterMs(response) };
+  } catch (err) {
+    return isAbort(err) ? { type: 'timeout' } : { type: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Flushes immediately when the tab is hidden or the page is unloading; `keepalive` keeps the request
+ * alive past that point in evergreen browsers, without the complexity (and no-response-parsing limit)
+ * of a separate sendBeacon path. */
+function watchUnload(): void {
+  try {
+    const target = globalThis as Host & { addEventListener?: (type: string, listener: () => void) => void };
+    if (typeof target.addEventListener === 'function') {
+      target.addEventListener('pagehide', flushNow);
+    }
+    const doc = (globalThis as Host).document;
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('visibilitychange', () => {
+        if (doc.visibilityState === 'hidden') flushNow();
+      });
+    }
+  } catch {
+    /* Best effort: the next scheduled flush still runs if the page stays open. */
   }
 }
 
