@@ -144,6 +144,64 @@ export function parseConsentCommand(value: unknown): ConsentCommand | null {
   return { action: 'set', choices, policyVersion };
 }
 
+const NON_ESSENTIAL_CATEGORIES = ['analytics', 'personalization', 'website_marketing'] as const;
+const EVENT_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/;
+const MAX_PROPERTIES_JSON = 4000;
+
+/**
+ * `Messign('track', payload)` argument. `category` is optional: when absent the runtime fills in a
+ * default from the event name (the SDK's own taxonomy convenience — see runtime.ts's classifyEvent).
+ * Server-side, server/src/engage/website/events.ts enforces whatever category is actually submitted;
+ * this parser only has to agree with the server on shape (name pattern, properties size), the same way
+ * CONSENT_CATEGORIES already has to agree on category ids — both are checked by
+ * server/src/__tests__/engage/engageWebsiteCategoriesSync.test.ts.
+ */
+export interface TrackCommand {
+  name: string;
+  properties: Record<string, unknown>;
+  category: (typeof NON_ESSENTIAL_CATEGORIES)[number] | null;
+}
+
+export function parseTrackCommand(value: unknown): TrackCommand | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (!keys.includes('name') || keys.some((key) => key !== 'name' && key !== 'properties' && key !== 'category')) return null;
+  if (typeof record.name !== 'string' || !EVENT_NAME_RE.test(record.name)) return null;
+  const properties = record.properties === undefined ? {} : record.properties;
+  if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return null;
+  if (JSON.stringify(properties).length > MAX_PROPERTIES_JSON) return null;
+  let category: TrackCommand['category'] = null;
+  if (record.category !== undefined) {
+    if (typeof record.category !== 'string' || !(NON_ESSENTIAL_CATEGORIES as readonly string[]).includes(record.category)) return null;
+    category = record.category as TrackCommand['category'];
+  }
+  return { name: record.name, properties: properties as Record<string, unknown>, category };
+}
+
+export interface EventOutcome {
+  clientEventId: string;
+  accepted: boolean;
+  code: string | null;
+}
+
+/** POST /events response. An unknown shape yields null, the same as every other wire parser here. */
+export function parseEventsResult(value: unknown): EventOutcome[] | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (!Array.isArray(body.results)) return null;
+  const out: EventOutcome[] = [];
+  for (const item of body.results) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const row = item as Record<string, unknown>;
+    if (typeof row.clientEventId !== 'string') return null;
+    if (typeof row.accepted !== 'boolean') return null;
+    if (row.code !== undefined && typeof row.code !== 'string') return null;
+    out.push({ clientEventId: row.clientEventId, accepted: row.accepted, code: typeof row.code === 'string' ? row.code : null });
+  }
+  return out;
+}
+
 /** A validate body. It carries no visitor token. */
 export function parseVisitorActive(value: unknown): VisitorActive | null {
   if (!value || typeof value !== 'object') return null;
