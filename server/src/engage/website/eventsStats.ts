@@ -2,9 +2,15 @@ import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { WebsiteError } from './errors.js';
 import { assertInstallation } from './consentAdmin.js';
-import { toDateOnly } from '../../utils/dateOnly.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** node-pg returns a DATE column as a JS Date at local midnight; toISOString() would convert to UTC
+ * and roll the day back whenever the server's local offset is positive, so read the fields directly. */
+function dayOnly(value: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+}
 const MAX_RANGE_DAYS = 92;
 const DEFAULT_RANGE_DAYS = 30;
 
@@ -47,9 +53,7 @@ export async function getEventsStats(orgId: string, installationId: string, from
     );
     const byDay = new Map<string, DayStats['events']>();
     for (const row of r.rows) {
-      // node-pg returns a DATE as a JS Date at local midnight (toDateOnly's own doc comment); toISOString
-      // would convert to UTC and roll the day back whenever the server's local offset is positive.
-      const day = toDateOnly(row.day)!;
+      const day = dayOnly(row.day);
       const list = byDay.get(day) ?? [];
       list.push({ name: row.event_name, count: row.event_count, uniqueVisitors: row.unique_visitors });
       byDay.set(day, list);
