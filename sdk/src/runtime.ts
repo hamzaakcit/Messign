@@ -34,6 +34,7 @@ import {
   type ResolveBody,
   type VisitorIssued,
 } from './schema.js';
+import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
@@ -121,6 +122,7 @@ function dispatch(args: unknown[]): void {
     else if (name === 'enroll') onEnroll(args[1]);
     else if (name === 'visitor') onVisitor();
     else if (name === 'consent') onConsent(args[1]);
+    else if (name === 'consentBanner') onConsentBanner(args[1]);
     else debug('unsupported command', { command: commandName(name) });
   } catch {
     debug('command failed');
@@ -827,12 +829,12 @@ function debug(message: string, fields?: Record<string, string | number | null>)
   }
 }
 
-type PolicyFetch =
+export type PolicyFetch =
   | { kind: 'absent' }
   | { kind: 'unavailable' }
   | { kind: 'published'; policy: ConsentPolicyBody };
 
-type ConsentSlot =
+export type ConsentSlot =
   | { kind: 'unavailable' }
   | { kind: 'empty' }
   | { kind: 'corrupt' }
@@ -866,16 +868,72 @@ function receiptForCreate(origin: string, prefix: string, policy: PolicyFetch): 
 }
 
 function onConsent(payload: unknown): void {
+  void runConsentCommand(payload);
+}
+
+/**
+ * Same path as the public `consent` command, awaitable. The banner uses this
+ * to know when a submission has settled, instead of a second state machine.
+ */
+export function runConsentCommand(payload: unknown): Promise<void> {
   const command = parseConsentCommand(payload);
   const siteKey = activeSiteKey;
   const prefix = activePrefix;
   const origin = pageOrigin();
   if (!command || !started || !siteKey || !prefix || !origin) {
     debug('ignored consent');
-    return;
+    return Promise.resolve();
   }
   const key = consentStorageKey(SDK_MAJOR, origin, prefix);
-  void withConsentLock(key, () => consentTurn(siteKey, origin, prefix, key, command));
+  return withConsentLock(key, () => consentTurn(siteKey, origin, prefix, key, command));
+}
+
+/**
+ * Context for the explicit `consentBanner` command. Null before `init`, so the
+ * banner never mounts without a resolved site, just like `visitor` and `consent`.
+ */
+function bannerContext(): { siteKey: string; origin: string; prefix: string } | null {
+  const siteKey = activeSiteKey;
+  const prefix = activePrefix;
+  const origin = pageOrigin();
+  if (!started || !siteKey || !prefix || !origin) return null;
+  return { siteKey, origin, prefix };
+}
+
+let bannerMounted = false;
+let bannerStorageRefresh: (() => void) | null = null;
+
+/**
+ * Explicit integration point, same convention as `visitor`: the loader, `init`,
+ * and `enroll` never call it. A second call is ignored, like a second `init`.
+ * All reads and writes go through the existing policy fetch and consent command;
+ * this only adds presentation on top.
+ */
+function onConsentBanner(payload: unknown): void {
+  const ctx = bannerContext();
+  if (!ctx) {
+    debug('ignored consentBanner');
+    return;
+  }
+  if (bannerMounted) {
+    debug('ignored duplicate consentBanner');
+    return;
+  }
+  bannerMounted = true;
+  const options = parseBannerOptions(payload);
+  const key = consentStorageKey(SDK_MAJOR, ctx.origin, ctx.prefix);
+  const host: BannerHost = {
+    fetchPolicy: () => fetchPolicy(ctx.siteKey),
+    readConsentSlot: () => readConsentSlot(key),
+    alignConsent,
+    runCommand: (command) => runConsentCommand(command),
+    essentialDeniedInMemory: () => essentialDenied,
+    onStorageChange: (cb) => {
+      bannerStorageRefresh = cb;
+    },
+    debug,
+  };
+  void mountConsentBanner(host, options);
 }
 
 async function consentTurn(
@@ -1288,6 +1346,7 @@ function watchStorage(): void {
         const prefix = activePrefix;
         if (!origin || !prefix || event.key !== consentStorageKey(SDK_MAJOR, origin, prefix)) return;
         essentialDenied = false;
+        bannerStorageRefresh?.();
       } catch {
         /* Another tab's write must not throw on this page. */
       }
