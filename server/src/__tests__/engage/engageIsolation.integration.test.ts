@@ -94,6 +94,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'due_segment_work', result: 'TABLE(organization_id uuid, journey_id uuid)' }, // migration 124: ids only
         { proname: 'email_domain_recheck_work', result: 'TABLE(organization_id uuid)' }, // migration 132: ids only
         { proname: 'ensure_event_partition', result: 'void' }, // migration 114: creates event partitions only
+        { proname: 'ensure_website_event_partition', result: 'void' }, // migration 148: creates website_events partitions only
         { proname: 'iys_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 134: ids only
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only
@@ -297,6 +298,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       const { handleWebsiteResolve } = await import('../../engage/website/resolve.js');
       const { handleWebsiteVisitor } = await import('../../engage/website/visitors.js');
       const { handleWebsiteConsent, handleWebsiteConsentPolicy } = await import('../../engage/website/consent.js');
+      const { handleWebsiteEvents } = await import('../../engage/website/events.js');
       for (const r of found) {
         const ok = guards.includes(r.first as never)
           || (r.first === requireWebhookAccount && r.path === '(nested)/:accountId')
@@ -304,13 +306,15 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           || (r.first === handleWebsiteResolve && r.path === '(nested)/resolve')
           || (r.first === handleWebsiteVisitor && r.path === '(nested)/visitors')
           || (r.first === handleWebsiteConsentPolicy && r.path === '(nested)/consent/policy')
-          || (r.first === handleWebsiteConsent && r.path === '(nested)/consent');
+          || (r.first === handleWebsiteConsent && r.path === '(nested)/consent')
+          || (r.first === handleWebsiteEvents && r.path === '(nested)/events');
         expect(ok, `${r.path} must start with an auth middleware`).toBe(true);
       }
       expect(found.filter((r) => r.first === requireWebhookAccount)).toHaveLength(2); // POST (signed delivery) and GET (handshake)
       expect(found.filter((r) => r.first === requireUnsubscribeToken)).toHaveLength(2); // GET and POST
       expect(found.filter((r) => r.first === handleWebsiteResolve)).toHaveLength(1);
       expect(found.filter((r) => r.first === handleWebsiteVisitor)).toHaveLength(1);
+      expect(found.filter((r) => r.first === handleWebsiteEvents)).toHaveLength(1);
     });
 
     it('test 7: secrets are never logged or returned after creation', async () => {

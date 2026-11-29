@@ -1,6 +1,6 @@
 import express, { type RequestHandler } from 'express';
 import type { IncomingMessage } from 'http';
-import { isWebsitePublicPath } from './website/publicCors.js';
+import { isWebsiteEventsPath, isWebsitePublicPath } from './website/publicCors.js';
 
 /**
  * The server's JSON body parser, with one exception: provider webhooks. A provider proves itself with a signature over the
@@ -20,10 +20,13 @@ export function appJsonParser(): RequestHandler {
     limit: '1mb',
     type: (req) => isJsonRequest(req) && !isWebhook(req) && !isPublicWebsite(req),
   });
-  const resolve = express.json({ limit: '4kb', type: (req) => isJsonRequest(req) && isPublicWebsite(req) });
+  // resolve/visitors/consent are a single small object; events is a batch, so it gets its own, still
+  // bounded, limit rather than sharing the 4kb meant for the others.
+  const resolve = express.json({ limit: '4kb', type: (req) => isJsonRequest(req) && isPublicWebsite(req) && !isWebsiteEventsPath(req.url) });
+  const events = express.json({ limit: '16kb', type: (req) => isJsonRequest(req) && isWebsiteEventsPath(req.url) });
   return (req, res, next) => {
-    if (!isPublicWebsite(req)) return standard(req, res, next);
-    return resolve(req, res, (err) => {
+    const parser = isWebsiteEventsPath(req.url) ? events : isPublicWebsite(req) ? resolve : standard;
+    return parser(req, res, (err) => {
       if (err && (err as { status?: number; type?: string }).status === 413) {
         res.status(413).json({ error: 'Payload too large' });
         return;

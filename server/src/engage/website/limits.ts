@@ -32,6 +32,9 @@ export function consentReadIpLimit(): number { return cap(process.env.ENGAGE_WEB
 export function consentReadInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_INSTALL_MIN, 120); }
 export function consentWriteIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_WRITE_PER_IP, 30); }
 export function consentWriteInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_WRITE_PER_INSTALL_MIN, 60); }
+export function eventsWriteIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_IP, 60); }
+export function eventsWriteInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_INSTALL_MIN, 600); }
+export function eventsInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_INSTALL_DAY, 200_000); }
 
 function allow(key: string, limit: number, now = Date.now()): boolean {
   if (buckets.size > 20_000) {
@@ -98,4 +101,12 @@ export function allowConsentReadInstall(installationId: string): boolean {
 
 export function allowConsentWriteInstall(installationId: string): boolean {
   return allow(`consent-inst-write:${installationId}`, consentWriteInstallMinuteLimit());
+}
+
+export function allowEventsWriteIp(ip: string): boolean {
+  return allow(`events-write:${ip}`, eventsWriteIpLimit());
+}
+
+export function allowEventsWriteInstall(installationId: string): boolean {
+  return allow(`events-inst-write:${installationId}`, eventsWriteInstallMinuteLimit());
 }

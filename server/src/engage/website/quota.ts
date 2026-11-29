@@ -32,6 +32,31 @@ export async function consumeResolveQuota(orgId: string, installationId: string,
 }
 
 /**
+ * Reserves `count` events against the daily cap, on the caller's transaction, all or nothing: a batch
+ * that would cross the cap is rejected whole, before any event is inserted, so a 429 never leaves a
+ * partial batch committed. A rollback of that transaction undoes the increment. Replays (already-deduplicated
+ * events) must not be counted here — the caller passes only the count of events not yet in website_event_keys.
+ */
+export async function consumeEventQuotaOn(c: PoolClient, orgId: string, installationId: string, day: string, count: number, limit: number): Promise<boolean> {
+  if (count <= 0) return true;
+  if (!Number.isInteger(limit) || limit < 1) return false;
+  await c.query(
+    `INSERT INTO engage.website_quota_buckets (organization_id, installation_id, day, resolve_count, event_count)
+     VALUES ($1, $2, $3::date, 0, 0)
+     ON CONFLICT (installation_id, day) DO NOTHING`,
+    [orgId, installationId, day],
+  );
+  const r = await c.query(
+    `UPDATE engage.website_quota_buckets
+        SET event_count = event_count + $4
+      WHERE organization_id = $1 AND installation_id = $2 AND day = $3::date AND event_count + $4 <= $5
+      RETURNING event_count`,
+    [orgId, installationId, day, count, limit],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
+/**
  * Consume one visitor create against the daily cap, on the caller's transaction.
  * A rollback of that transaction undoes the increment. Replays must not call this.
  */

@@ -8,6 +8,7 @@ export const WEBSITE_RESOLVE_PATH = '/api/engage/website/v1/resolve';
 export const WEBSITE_VISITORS_PATH = '/api/engage/website/v1/visitors';
 export const WEBSITE_CONSENT_POLICY_PATH = '/api/engage/website/v1/consent/policy';
 export const WEBSITE_CONSENT_PATH = '/api/engage/website/v1/consent';
+export const WEBSITE_EVENTS_PATH = '/api/engage/website/v1/events';
 
 export function isWebsiteResolvePath(url: string | undefined): boolean {
   return websitePath(url) === WEBSITE_RESOLVE_PATH;
@@ -17,7 +18,12 @@ export function isWebsiteResolvePath(url: string | undefined): boolean {
 export function isWebsitePublicPath(url: string | undefined): boolean {
   const path = websitePath(url);
   return path === WEBSITE_RESOLVE_PATH || path === WEBSITE_VISITORS_PATH
-    || path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_CONSENT_PATH;
+    || path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_CONSENT_PATH
+    || path === WEBSITE_EVENTS_PATH;
+}
+
+export function isWebsiteEventsPath(url: string | undefined): boolean {
+  return websitePath(url) === WEBSITE_EVENTS_PATH;
 }
 
 function websitePath(url: string | undefined): string {

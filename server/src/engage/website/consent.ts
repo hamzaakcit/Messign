@@ -14,7 +14,7 @@ import { sha256Hex } from './tokens.js';
 export const CONSENT_CATEGORIES = ['essential', 'analytics', 'personalization', 'website_marketing'] as const;
 export const CONSENT_DECISIONS = ['granted', 'denied', 'withdrawn'] as const;
 
-type ConsentCategory = (typeof CONSENT_CATEGORIES)[number];
+export type ConsentCategory = (typeof CONSENT_CATEGORIES)[number];
 type ConsentDecision = (typeof CONSENT_DECISIONS)[number];
 type EffectiveDecision = ConsentDecision | 'unset';
 
@@ -232,6 +232,27 @@ export async function handleWebsiteConsent(req: Request, res: Response): Promise
     logInfo('website consent', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
   }
+}
+
+/**
+ * True only when both `category` and `essential` are currently `granted` for this subject at this
+ * policy version. Essential is checked too: withdrawing it is "stop remembering anything about this
+ * browser for this site," and a category's own row in website_consent_state is a historical ledger
+ * entry, not a live authorization cache that withdrawal retroactively clears. Used by the events gate
+ * (server/src/engage/website/events.ts); not by visitor creation, which has its own receipt-bound path.
+ */
+export async function categoryGranted(
+  c: PoolClient, organizationId: string, installationId: string, clientConsentId: string,
+  category: Exclude<ConsentCategory, 'essential'>, policyVersion: number,
+): Promise<boolean> {
+  const r = await c.query<{ category: ConsentCategory }>(
+    `SELECT category FROM engage.website_consent_state
+      WHERE organization_id = $1 AND installation_id = $2 AND client_consent_id = $3
+        AND policy_version = $4 AND category = ANY($5::text[]) AND decision = 'granted'`,
+    [organizationId, installationId, clientConsentId, policyVersion, ['essential', category]],
+  );
+  const granted = new Set(r.rows.map((row) => row.category));
+  return granted.has('essential') && granted.has(category);
 }
 
 /** The installation's published version, or null when visitors keep today's create contract. */
