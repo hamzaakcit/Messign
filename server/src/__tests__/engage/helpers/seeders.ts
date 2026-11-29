@@ -310,6 +310,13 @@ export const SEEDERS: Record<string, Seeder> = {
        ) VALUES ($1, $2, gen_random_uuid(), $3, 'seed_event', 'analytics', $4, now())`,
       [org, seeded.installationId, `seed-${Math.random()}`, seeded.version]);
   },
+  website_event_daily_stats: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_event_daily_stats (organization_id, installation_id, day, event_name, event_count, unique_visitors)
+       VALUES ($1, $2, current_date, 'seed_event', 1, 1)`,
+      [org, id]);
+  },
 };
 
 /** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */

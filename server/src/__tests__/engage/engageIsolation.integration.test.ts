@@ -102,6 +102,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'publish_website_consent_policy', result: 'integer' }, // migration 145: one draft of the current tenant
         { proname: 'set_app_tenant', result: 'void' }, // legacy baseline: sets a setting, reads nothing
         { proname: 'visitor_retention_work', result: 'TABLE(organization_id uuid)' }, // migration 142: ids only
+        { proname: 'website_events_rollup_work', result: 'TABLE(organization_id uuid)' }, // migration 149: ids only
         { proname: 'whatsapp_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 137: ids only
       ]);
     });

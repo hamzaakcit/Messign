@@ -475,6 +475,8 @@ if (pgBossEnabled) {
           await registerEngageWhatsappTemplateJob();
           const { registerEngageVisitorRetentionJob } = await import('./engage/website/visitorJob.js');
           await registerEngageVisitorRetentionJob();
+          const { registerEngageWebsiteEventsRollupJob } = await import('./engage/website/eventsRollup.js');
+          await registerEngageWebsiteEventsRollupJob();
         } catch (importErr) {
           console.warn('[Server] Engage import handler failed (non-fatal):', importErr instanceof Error ? importErr.message : importErr);
         }

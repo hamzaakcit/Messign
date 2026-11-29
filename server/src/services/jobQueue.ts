@@ -31,6 +31,8 @@ export const JOB_NAMES = {
   ENGAGE_WHATSAPP_TEMPLATE_CHECK: 'engage/whatsapp-template-check',
   /** Engage: wipe expired visitor recovery ciphertext and delete visitors 30 days after they became invalid. */
   ENGAGE_VISITOR_RETENTION: 'engage/visitor-retention',
+  /** Engage: aggregate website_events into website_event_daily_stats for today, and finalize yesterday once (hourly). */
+  ENGAGE_WEBSITE_EVENTS_ROLLUP: 'engage/website-events-rollup',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];
