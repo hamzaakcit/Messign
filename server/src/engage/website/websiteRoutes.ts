@@ -1,0 +1,247 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { errorFields, logError } from '../log.js';
+import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
+import { WEBSITE_ENVIRONMENTS } from './environment.js';
+import { WebsiteError } from './errors.js';
+import { createEnrollment, listEnrollments, revokeEnrollment } from './enrollments.js';
+import { activateInstallation, createInstallation, disableInstallation, getInstallation, listInstallations, setInstallationMode } from './installations.js';
+import { handleWebsiteResolve } from './resolve.js';
+import { getVisitor, listVisitors, parseVisitorListQuery, revokeVisitor } from './visitorAdmin.js';
+import { CONSENT_CATEGORIES, handleWebsiteConsent, handleWebsiteConsentPolicy } from './consent.js';
+import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
+import { handleWebsiteVisitor } from './visitors.js';
+import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
+import { checkVerification, issueChallenge, listChecks } from './verification.js';
+import '../types.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function fail(res: import('express').Response, err: unknown): void {
+  if (err instanceof WebsiteError) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(err.status).json({ error: err.message, code: err.code });
+    return;
+  }
+  logError('website request failed', errorFields(err));
+  res.status(500).json({ error: 'Request failed' });
+}
+
+async function run(res: import('express').Response, fn: () => Promise<void>): Promise<void> {
+  try { await fn(); } catch (err) { fail(res, err); }
+}
+
+const createBody = z.object({
+  origin: z.string(),
+  environment: z.enum(WEBSITE_ENVIRONMENTS),
+  label: z.string().optional(),
+}).strict();
+
+const modeBody = z.object({ mode: z.enum(['test', 'live']) }).strict();
+const checkBody = z.object({ method: z.enum(['dns', 'file']) }).strict();
+const enrollBody = z.object({ label: z.string().optional() }).strict();
+
+const consentDraftBody = z.object({
+  policyText: z.string().max(20_000),
+  categories: z.array(z.enum(CONSENT_CATEGORIES)).max(CONSENT_CATEGORIES.length),
+}).strict();
+
+export const websitePublicRouter = Router();
+websitePublicRouter.post('/resolve', handleWebsiteResolve);
+websitePublicRouter.post('/visitors', handleWebsiteVisitor);
+websitePublicRouter.get('/consent/policy', handleWebsiteConsentPolicy);
+websitePublicRouter.post('/consent', handleWebsiteConsent);
+
+export const websiteAdminRouter = Router();
+
+websiteAdminRouter.post('/installations', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    const body = createBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const view = await createInstallation(req.engageUser!.organizationId, req.engageUser!.userId, body.data);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(view);
+  });
+});
+
+websiteAdminRouter.get('/installations', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ installations: await listInstallations(req.engageUser!.organizationId) });
+  });
+});
+
+websiteAdminRouter.get('/installations/:id', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getInstallation(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/activate', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await activateInstallation(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/disable', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await disableInstallation(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/mode', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const body = modeBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid mode', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await setInstallationMode(req.engageUser!.organizationId, req.params.id!, body.data.mode));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/keys', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const created = await createSiteKey(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ ...created.view, siteKey: created.plaintext });
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/keys/rotate', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const created = await rotateSiteKey(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ ...created.view, siteKey: created.plaintext, revokedIds: created.revokedIds });
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/keys/:keyId/revoke', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.keyId ?? '')) throw new WebsiteError(400, 'Invalid site key', 'invalid');
+    await revokeSiteKey(req.engageUser!.organizationId, req.params.id!, req.params.keyId!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ revoked: true });
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/verification', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const issued = await issueChallenge(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(issued);
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/verification/check', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const body = checkBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid verification check', 'invalid');
+    const check = await checkVerification(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!, body.data.method);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(check);
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/verification', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ checks: await listChecks(req.engageUser!.organizationId, req.params.id!) });
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/enrollments', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const body = enrollBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid enrollment', 'invalid');
+    const created = await createEnrollment(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!, body.data.label);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(created);
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/enrollments', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ enrollments: await listEnrollments(req.engageUser!.organizationId, req.params.id!) });
+  });
+});
+
+websiteAdminRouter.get('/visitors', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    const parsed = parseVisitorListQuery(req.query as Record<string, unknown>);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await listVisitors(req.engageUser!.organizationId, parsed));
+  });
+});
+
+websiteAdminRouter.get('/visitors/:id', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getVisitor(req.engageUser!.organizationId, req.params.id ?? ''));
+  });
+});
+
+websiteAdminRouter.post('/visitors/:id/revoke', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await revokeVisitor(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id ?? ''));
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/consent-policy', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getConsentPolicy(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/consent-policy', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const body = consentDraftBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid policy', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await saveConsentDraft(req.engageUser!.organizationId, req.params.id!, body.data.policyText, body.data.categories));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/consent-policy/publish', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    if (req.body && typeof req.body === 'object' && !Array.isArray(req.body) && Object.keys(req.body as object).length > 0) {
+      throw new WebsiteError(400, 'Invalid policy', 'invalid');
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await publishConsentDraft(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/enrollments/:enrollmentId/revoke', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.enrollmentId ?? '')) throw new WebsiteError(400, 'Invalid enrollment', 'invalid');
+    await revokeEnrollment(req.engageUser!.organizationId, req.params.id!, req.params.enrollmentId!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ revoked: true });
+  });
+});
+
+/** Platform admin bootstrap: the first installation for a tenant organization. */
+export async function createInstallationForOrg(orgId: string, userId: string, body: unknown): Promise<import('./installations.js').InstallationView> {
+  const parsed = createBody.safeParse(body ?? {});
+  if (!parsed.success) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+  return createInstallation(orgId, userId, parsed.data);
+}

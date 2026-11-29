@@ -2,14 +2,85 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-11-29 · Website consent preferences, Phase 5 (public consent banner)
+- **Done:** The Phase 1-4 work (database, backend API, SDK visitor/consent commands, admin UI) had accumulated uncommitted on `fix/messign-sharp-sign`, an unrelated branch, and was never committed. Recovered it onto a fresh branch, `feat/website-consent-banner`, cut from `main`. The recovery surfaced that `main` had independently gained an earlier SDK snapshot (loader + resolve only, no visitor or consent commands); the Cursor copy's `runtime.ts`, `ids.ts`, `cache.ts`, and `schema.ts` are the newer, complete versions and are what is now committed. The public consent banner and preferences center are built as plain DOM inside the SDK bundle (`sdk/src/banner.ts`), in a Shadow DOM root, with no second consent state: every read goes through the same `fetchPolicy`/`readConsentSlot`/`alignConsent` the runtime already had, and every write goes through the existing `consent` command (`runConsentCommand`, an awaitable wrapper around the same `consentTurn` the queue-driven command already used). A new explicit command, `Messign('consentBanner', options?)`, mounts it; `init`, `enroll`, and `visitor` still never touch it. The banner shows Accept all / Reject non-essential / Preferences when there is no valid decision for the current policy version, and collapses to a small persistent control (a floating button) once one exists, matching admin's own category wording (`ConsentPolicyView.tsx`). Essential is never silently granted or denied: "Accept all" and "Reject non-essential" both grant it (disclosed in the preferences copy — remembering anything requires it), and a separate, explicit "decline essential" path in Preferences persists nothing and sends no request, matching the backend's existing semantics exactly. Withdrawal, policy-version changes, and the storage-unavailable state all reuse the existing contract with no new backend code. Options: `placement`, `theme`, `accent` (validated hex), `compact`, `persistentControl`.
+- **Found and fixed during live browser verification (not caught by the jsdom suite):** (1) the FAB icon used `innerHTML`, which the SDK's own build guard forbids — replaced with DOM `createElementNS` calls. (2) The preferences dialog's CSS custom properties (`--ms-bg`, `--ms-fg`, `--ms-accent`, etc.) were declared on `.ms-root`, but the dialog overlay is a sibling of `.ms-root` in the shadow tree, not a descendant, so the dialog rendered with a transparent background over live page content. Moved the variables to `:host`, which both branches inherit from. (3) The banner bar stayed visible, interactive, and in the accessibility tree behind the open preferences dialog; it is now hidden and `aria-hidden` while the dialog is open.
+- **Verified live:** a local Postgres `engage_scratch` (already migrated to 147 from earlier Cursor sessions) with a fresh test tenant, installation, site key, and published policy, served through the real server (`PRODUCT_SURFACE=all` was required for `/api/engage` to mount at all — the project's default `workspace` surface does not mount engage routes, which is also why an earlier attempt 404'd). The built-in Claude browser pane could not reach a second loopback port from a page's own `fetch` (a sandbox limit, confirmed symmetric in both directions and unrelated to the server); the same flow in the user's real Chrome, through the actual loader and built runtime, round-tripped for real: resolve, the banner rendering, Accept all/Reject/Preferences, a save recorded in `website_consent_events`, an explicit `Messign('visitor')` issuing a real `website_visitors` row, a withdrawal that set `storage_withdrawn_at` and removed the local token (confirmed: the stored record carries no `visitorToken` or `creationId`), and a reload asking again afterward. Escape closed the dialog without a network call. Tenant policy text containing `<img onerror=...>` rendered as literal text (verified in the jsdom suite as well) and never executed.
+- **SDK bundle:** 47,510 bytes / 12,863 bytes gzipped (production build), up from roughly 6.6 KB before visitor, consent, and the banner existed. No source maps, consistent with the existing build guard.
+- **Tests:** 76 SDK tests (62 existing + 14 new, in `sdk/src/banner.test.ts`, against the actual built bundle via jsdom — initial states, accept/reject/save, essential denial persisting nothing, withdrawal, Escape-without-saving, and the hostile-markup check); `sdk`, `server`, and `client` typecheck clean. 1,428 of 1,429 server tests pass against real Postgres (`engage_scratch`); the one failure (`engageJourneyAnalytics.integration.test.ts`, a missing `engage.events` partition for the test's date range) is pre-existing and unrelated to website consent — a local partition-maintenance gap, not touched by this session.
+- **Not done:** the full accessibility pass is semantic-markup-only (real `<button>`/`<input>`, `role="dialog"`, `aria-modal`, `aria-label`, Escape, a working focus trap and restore, all confirmed by hand and by Chrome's own focus/hit-testing) — no automated screen-reader pass, since this session's tools do not traverse open Shadow DOM for a screen-reader-equivalent check. No visual theme builder, matching the spec. Browser verification used a throwaway local tenant and installation with the installation's verification bypassed by direct SQL (the same convention `engageWebsiteConsentApi.integration.test.ts` already uses), not a completed DNS/file verification walkthrough.
+- **Local only:** `engage_scratch` on `127.0.0.1:5432`. Production was not read, migrated, or deployed to. A new local-only `.claude/launch.json` entry (`messign-server-local-db`) points the server at this database and sets `PRODUCT_SURFACE=all`.
+- **Next:** Phase 6 (Website Events & Analytics) waits for approval, as the Phase 5 spec requires. Within Phase 5 itself, worth a look next session: a full verification-walkthrough (DNS/file challenge, not the SQL bypass), and a real screen-reader pass.
+- **Blockers:** none for this phase.
+
 ## 2026-11-27 · Public site logo
 - **Done:** The public site mark is Dora's paper plane with the face left off. Header and the Engage sample use that mark. No server change and no migration.
 - **Next:** Consent preferences are not started.
 - **Blockers:** none.
 
+## 2026-11-27 · Website consent preferences, Phase 4 (policy admin UI)
+- **Done:** Tenant admins can draft, save, and publish a website consent policy from the existing Website section. Members do not see the controls. The policy API does not return a consent-subject count, so the screen says that instead of inventing one. No banner, no migration, no production change. Visitor issuance was not turned on.
+- **Next:** Phase 5, the public consent banner and preferences center, waits for approval.
+- **Blockers:** none for this admin UI. The open local marketing tab showed an internal server error and the company tour, and the local API was not running, so the Website screen was not clicked through in the browser.
+
+## 2026-11-27 · Website consent preferences, Phase 3 receipt check
+- **Done:** Visitor creation now requires the receipt's own essential grant, not only the subject's current state. An analytics receipt is `403 consent_required` and leaves no visitor, link, or quota. Checked on local `engage_scratch` only. Issuance stays off.
+- **Next:** The consent banner and admin policy UI wait for approval.
+- **Blockers:** none.
+
+## 2026-11-27 · Website consent preferences, Phase 3 (SDK and visitor gate)
+- **Done:** The website SDK can read a published policy, store a consent subject, and submit decisions. `Messign('visitor')` sends a receipt only when a policy is published. Essential withdrawal clears the local token first and sets `storage_withdrawn_at` in the same transaction as the consent event. Migration 147 was applied only to local `engage_scratch`. No banner, no admin UI, no production change. Visitor issuance stays off.
+- **Next:** The consent banner and admin policy UI wait for approval.
+- **Blockers:** none for this gate.
+
+## 2026-11-27 · Website consent preferences, Phase 2 (backend API)
+- **Done:** Public policy read and consent submission, plus tenant-admin draft and publish, on local `engage_scratch` only. Migration 146 stores the submission payload hash so a repeated request id returns the original receipt and a changed payload is rejected. No SDK, banner, or production change. Visitor issuance stays off.
+- **Next:** SDK integration waits for approval.
+- **Blockers:** none for the API.
+
+## 2026-11-27 · Website consent preferences, Phase 1 hardening
+- **Done:** Migration `145_engage_website_consent_hardening.sql` closes two gaps on local `engage_scratch` only. A published policy can be retired only by `publish_website_consent_policy`, and a consent link cannot be detached or rebound by the application role. Deleting the visitor still nulls `visitor_id`. No API, SDK, or production change.
+- **Next:** Phase 2, the consent backend API, waits for approval.
+- **Blockers:** none for this hardening.
+
+## 2026-11-27 · Website consent preferences, Phase 1 (database)
+- **Done:** Migration `144_engage_website_consent.sql` adds the four website consent tables and `storage_withdrawn_at` on `engage.website_visitors`. It was applied only to local `engage_scratch` on `127.0.0.1` through `npm run db:migrate:local`. No API, SDK, banner, or retention-code change. Production was not migrated. `WEBSITE_VISITOR_ISSUANCE` was not turned on.
+- **Next:** Phase 2 waits for approval. It is not the public consent API yet.
+- **Blockers:** none for the schema. Consent retention duration and banner copy stay open.
+
 ## 2026-11-27 · Public marketing site at `/`
-- **Done:** `/` is the public Messign homepage. Login stays at `/login`. After sign-in, the workspace opens at `/dashboard`. No server change and no migration in this commit.
+- **Done:** `/` is the public Messign homepage. Login stays at `/login`. After sign-in, and from the admin “back” link, the workspace opens at `/dashboard` (engage sessions still continue to `/marketing`). SDK rewrite and `/sdk/` files were not changed. No migration, no deploy.
 - **Next:** Consent preferences are not started.
+- **Blockers:** none for this page. A local API was not running, so a signed-in workspace pass was not repeated in the browser.
+
+## 2026-11-26 · Website visitors, Session 3.4 (local validation)
+- **Done:** Local migration now requires `MESSIGN_MIGRATE_LOCAL=1` and a loopback `DATABASE_MIGRATE_URL`. It does not fall through to the production URLs. `npm run db:migrate` is unchanged. Migrations 142 and 143 were applied only to local `engage_scratch` on `127.0.0.1`. The visitor lifecycle, admin Website tab, and RLS checks ran against that database. Production was not contacted.
+- **Next:** Consent preferences are not started. Staging still needs approval before any hosted environment is created.
+- **Blockers:** none for local validation. No isolated staging environment.
+
+## 2026-11-26 · Website visitors, Session 3.4 (staging audit)
+- **Done:** Checked Railway, Vercel, GitHub, the SDK build, and the local env files. There is no isolated staging environment. The only hosted database wired in `server/.env` is the production Railway database. No migration was run, nothing was deployed, and visitor issuance was not turned on.
+- **Next:** Staging setup needs approval before any database, service, or credential is created. Consent preferences are not started.
+- **Blockers:** No staging project, database, API host, or frontend environment exists yet.
+
+## 2026-11-26 · Website visitors, Session C phase 2 (admin UI)
+- **Done:** Tenant admins have a Website tab on the engage hub. It lists installations, filters visitors, opens one visitor in the existing slide-over, and revokes that visitor after a two-step confirmation. Members do not see the tab. The screen does not show tokens, hashes, prefixes, creation ids, or recovery keys. Creates stay off unless the server flag is on. No backend change, no migration, no deploy.
+- **Next:** Consent preferences are not started. Bulk revoke stays deferred.
+- **Blockers:** none.
+
+## 2026-11-26 · Website visitors, Session C phase 1 (admin API)
+- **Done:** Tenant admins can list, open, and revoke one website visitor. The list uses keyset pages ordered `column DESC NULLS LAST, id DESC`. Revoke sets `revoked_at` and `revoked_by` only while the row is still active, so a second caller keeps the first actor and the retention clock. Responses omit the token, the hash, the prefix, the creation id, and the recovery key. Creates stay off unless `WEBSITE_VISITOR_ISSUANCE=on`. Migration `143_engage_visitor_admin.sql` is in the repo and was not applied to production. No admin UI, no deploy.
+- **Next:** Phase 2, the Website tab, after review. Bulk revoke stays deferred.
+- **Blockers:** none.
+
+## 2026-11-26 · Website visitors, Session B (SDK command)
+- **Done:** The website SDK now has an explicit `Messign('visitor')` command. `init`, `enroll`, and the loader do not create a visitor, and nothing creates one on page load. The command stores a pending creation id before the request, reuses it after timeout, and keeps the server's `mvi_` token only after a successful response. Two tabs share one Web Lock when the browser has one. A disabled, unknown, expired, or unrecoverable answer follows the Session A codes and does not loop. Creates stay off unless the server flag `WEBSITE_VISITOR_ISSUANCE=on`. No production migration, no deploy.
+- **Next:** Session C is not started. Admin revoke stays for a later session.
+- **Blockers:** none.
+
+## 2026-11-26 · Website visitors, Session A (server only)
+- **Done:** Anonymous visitor rows, server-issued `mvi_` tokens stored as SHA-256, one-hour recovery sealed with the existing AES-256-GCM helper, and an hourly pg-boss cleanup. Creates stay off unless `WEBSITE_VISITOR_ISSUANCE=on`. Expired recovery, a missing key, and a bad ciphertext are three different responses. No SDK, no production migration, no deploy.
+- **Next:** Session B, the SDK command, after review. It must not run from `init`.
 - **Blockers:** none.
 
 ## 2026-11-26 · Messign stills: sharp name and logo, not blank and not painted

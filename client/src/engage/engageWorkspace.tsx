@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Filter, Mail, Send, Settings, Users, Workflow } from 'lucide-react';
+import { Filter, Globe, Mail, Send, Settings, Users, Workflow } from 'lucide-react';
 import { SlideOverPanel } from '@/components/ui/SlideOverPanel';
 import { cn } from '@/lib/utils';
 import { getProductSurface, type ProductSurface } from '@/lib/productSurface';
@@ -16,15 +16,17 @@ import { NewTemplatePanel, TemplatePanel, TemplatesSection } from './TemplatesVi
 import { CopyDraftsPanel } from './CopyDraftsView';
 import { SettingsSection } from './SettingsView';
 import { useAttention } from './useAttention';
+import { allowEngageLeave } from './leaveGuard';
+import { VisitorDetail, WebsiteSection } from './WebsiteView';
 
 /**
- * The engage parts of the Lucy page (ADR-015, ADR-016): the four sections as tabs, the "Go to" tiles and quick actions,
+ * The engage parts of the Lucy page (ADR-015, ADR-016): the sections as tabs, the "Go to" tiles and quick actions,
  * and the panels that records and editors open in. Two hosts use them: the engage hub (engage surface, tenants) and the
  * Lucy page itself (all surface, where the Lucy chat is one more tab). The state lives in {@link useEngageWorkspace};
  * the host decides where each part goes.
  */
 
-export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'settings';
+export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'website' | 'settings';
 /** `lucy` is the Company-OS chat; only the Lucy page has it. */
 export type Tab = 'lucy' | Section;
 export type Panel =
@@ -40,6 +42,7 @@ export type Panel =
   | { kind: 'template'; id: string }
   | { kind: 'template-new' }
   | { kind: 'copy-drafts' }
+  | { kind: 'visitor'; id: string }
   | null;
 
 export const SECTIONS: Array<{ id: Section; label: string; icon: typeof Users; tint: string }> = [
@@ -49,12 +52,15 @@ export const SECTIONS: Array<{ id: Section; label: string; icon: typeof Users; t
   { id: 'segments', label: 'Segments', icon: Filter, tint: 'text-violet-400/90' },
   { id: 'templates', label: 'Templates', icon: Mail, tint: 'text-emerald-400/90' },
 ];
-/** Tenant admins only (WP-22): sending, readiness, quiet hours, caps and channel accounts. */
-const ADMIN_SECTION: { id: Section; label: string; icon: typeof Users; tint: string } = { id: 'settings', label: 'Settings', icon: Settings, tint: 'text-slate-300/90' };
+/** Tenant admins only: website visitors, then sending settings. */
+const ADMIN_SECTIONS: Array<{ id: Section; label: string; icon: typeof Users; tint: string }> = [
+  { id: 'website', label: 'Website', icon: Globe, tint: 'text-cyan-300/90' },
+  { id: 'settings', label: 'Settings', icon: Settings, tint: 'text-slate-300/90' },
+];
 
-/** The sections this user sees: the four for everyone, settings for a tenant admin. */
+/** The sections this user sees: the shared sections for everyone, website and settings for a tenant admin. */
 export function sectionsFor(isAdmin: boolean): Array<{ id: Section; label: string; icon: typeof Users; tint: string }> {
-  return isAdmin ? [...SECTIONS, ADMIN_SECTION] : SECTIONS;
+  return isAdmin ? [...SECTIONS, ...ADMIN_SECTIONS] : SECTIONS;
 }
 
 const TITLES: Record<Exclude<Panel, null>['kind'], string> = {
@@ -70,9 +76,10 @@ const TITLES: Record<Exclude<Panel, null>['kind'], string> = {
   template: 'Email template',
   'template-new': 'New template',
   'copy-drafts': 'AI copy drafts',
+  visitor: 'Visitor',
 };
 const PANEL_WIDTH: Record<Exclude<Panel, null>['kind'], number> = {
-  customer: 900, 'customer-new': 760, journey: 900, 'journey-new': 960, 'journey-version': 960, campaign: 900, 'campaign-new': 860, segment: 900, 'segment-new': 900, template: 900, 'template-new': 800, 'copy-drafts': 860,
+  customer: 900, 'customer-new': 760, journey: 900, 'journey-new': 960, 'journey-version': 960, campaign: 900, 'campaign-new': 860, segment: 900, 'segment-new': 900, template: 900, 'template-new': 800, 'copy-drafts': 860, visitor: 760,
 };
 
 export const TILE_BTN =
@@ -124,8 +131,8 @@ export interface EngageWorkspace {
 export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorkspace {
   const [tab, setTab] = useState<Tab>(initial);
   const [panel, setPanel] = useState<Panel>(null);
-  const goTo = useCallback((t: Tab) => { setTab(t); setPanel(null); }, []);
-  const show = useCallback((t: Tab, p: Panel) => { setTab(t); setPanel(p); }, []);
+  const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(null); }, []);
+  const show = useCallback((t: Tab, p: Panel) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(p); }, []);
   const close = useCallback(() => setPanel(null), []);
   return { tab, panel, isAdmin, goTo, show, open: setPanel, close };
 }
@@ -168,6 +175,7 @@ export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace })
   if (tab === 'campaigns') return <CampaignsSection onOpen={(id) => open({ kind: 'campaign', id })} onNew={() => open({ kind: 'campaign-new' })} />;
   if (tab === 'segments') return <SegmentsSection onOpen={(id) => open({ kind: 'segment', id })} onNew={() => open({ kind: 'segment-new' })} />;
   if (tab === 'templates') return <TemplatesSection onOpen={(id) => open({ kind: 'template', id })} onNew={() => open({ kind: 'template-new' })} onDrafts={() => open({ kind: 'copy-drafts' })} />;
+  if (tab === 'website' && workspace.isAdmin) return <WebsiteSection onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} />;
   if (tab === 'settings' && workspace.isAdmin) return <SettingsSection />;
   return null;
 }
@@ -219,6 +227,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
     qc.invalidateQueries({ queryKey: ['engage', 'campaigns'] }),
     qc.invalidateQueries({ queryKey: ['engage', 'segments'] }),
     qc.invalidateQueries({ queryKey: ['engage', 'templates'] }),
+    qc.invalidateQueries({ queryKey: ['engage', 'website'] }),
   ]);
 
   const render = (p: NonNullable<Panel>): JSX.Element => {
@@ -235,6 +244,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       case 'template': return <TemplatePanel id={p.id} />;
       case 'template-new': return <NewTemplatePanel onSaved={(id) => { void refreshAll(); show('templates', { kind: 'template', id }); }} />;
       case 'copy-drafts': return <CopyDraftsPanel isAdmin={workspace.isAdmin} />;
+      case 'visitor': return <VisitorDetail id={p.id} />;
     }
   };
 

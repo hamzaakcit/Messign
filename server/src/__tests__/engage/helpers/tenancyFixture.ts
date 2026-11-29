@@ -40,8 +40,11 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
   // Every monthly event partition of the retention window exists before any test runs. Creating one needs an exclusive
   // lock on engage.events, which waits for other files' long transactions while every other query on events queues
   // behind it: under a fully parallel suite that turned into random timeouts far from the cause.
+  // The upper bound matches ensure_event_partition's own accepted window (now() + 2 days, migration 114). A fixture
+  // that backdates a "future" event right up to that limit (engageSegments.integration.test.ts) needs next month's
+  // partition to already exist near a month boundary; "+1 day" was one day short of that and failed only then.
   await admin.query(`SELECT engage.ensure_event_partition(GREATEST(m, now() - interval '399 days'))
-                       FROM generate_series(date_trunc('month', now() - interval '399 days'), now() + interval '1 day', interval '1 month') AS m`);
+                       FROM generate_series(date_trunc('month', now() - interval '399 days'), now() + interval '2 days', interval '1 month') AS m`);
   // ALTER ROLE updates a shared catalog row; two test files doing it at once fail with "tuple concurrently updated".
   const lock = await admin.connect();
   try {

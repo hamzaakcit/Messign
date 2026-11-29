@@ -104,6 +104,23 @@ export function withApiKeyLookup<T>(keyHash: string, fn: (client: pg.PoolClient)
   );
 }
 
+/** Runs fn with no tenant but permission to read the site_keys row whose hash is given. */
+export function withSiteKeyLookup<T>(keyHash: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  if (!/^[0-9a-f]{64}$/.test(keyHash)) throw new Error('withSiteKeyLookup requires a sha256 hex hash.');
+  return inTransaction(
+    (client) => client.query("SELECT set_config('engage.lookup_site_key_hash', $1, true)", [keyHash]).then(() => undefined),
+    fn,
+  );
+}
+
+/** Runs fn with no tenant but permission to see non-disabled installations for one exact origin and environment. */
+export function withOriginLookup<T>(origin: string, environment: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  return inTransaction(async (client) => {
+    await client.query("SELECT set_config('engage.lookup_origin', $1, true)", [origin]);
+    await client.query("SELECT set_config('engage.lookup_environment', $1, true)", [environment]);
+  }, fn);
+}
+
 /** Runs fn with no tenant but permission to read the one channel_accounts row with this id (provider webhooks). */
 export function withAccountLookup<T>(accountId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   if (!UUID_RE.test(accountId)) throw new Error('withAccountLookup requires a UUID account id.');

@@ -145,6 +145,74 @@ export function decryptSecrets(stored: StoredSecrets, binding: Binding, keyring:
   return parsed as Record<string, string>;
 }
 
+/**
+ * Short-lived visitor-token recovery. Same AES-256-GCM seal as credentials, sealed directly under the
+ * master key. Not the credential envelope: that helper binds a channel account and can keep a hint of the secret.
+ * Additional data is the visitor row, so a ciphertext moved to another row does not open.
+ */
+export interface VisitorRecoveryBinding {
+  organizationId: string;
+  installationId: string;
+  visitorId: string;
+}
+
+/** The master key id for this ciphertext is not in the keyring. Retry later. The ciphertext stays. */
+export class VisitorRecoveryKeyUnavailableError extends Error {
+  constructor() {
+    super('Visitor recovery key is not available.');
+    this.name = 'VisitorRecoveryKeyUnavailableError';
+  }
+}
+
+/** The blob failed authentication, the format is wrong, or the plaintext is not an mvi_ token. */
+export class VisitorRecoveryInvalidError extends Error {
+  constructor() {
+    super('Visitor recovery ciphertext is invalid.');
+    this.name = 'VisitorRecoveryInvalidError';
+  }
+}
+
+const VISITOR_TOKEN_RE = /^mvi_[A-Za-z0-9_-]{43}$/;
+
+const visitorRecoveryAad = (b: VisitorRecoveryBinding): string =>
+  `engage:visitor-recovery:v1:${b.organizationId}:${b.installationId}:${b.visitorId}`;
+
+/** Seals an mvi_ token for the one-hour recovery window. The caller stores the ciphertext and the key id, never the token. */
+export function encryptVisitorRecovery(
+  token: string,
+  binding: VisitorRecoveryBinding,
+  keyring: Keyring = loadKeyring(),
+): { ciphertext: Buffer; keyId: string } {
+  if (!VISITOR_TOKEN_RE.test(token)) throw new VisitorRecoveryInvalidError();
+  const masterKey = keyring.keys.get(keyring.currentId);
+  if (!masterKey) throw new VisitorRecoveryKeyUnavailableError();
+  return { ciphertext: seal(masterKey, Buffer.from(token, 'utf8'), visitorRecoveryAad(binding)), keyId: keyring.currentId };
+}
+
+/**
+ * Opens a recovery blob. A missing key is VisitorRecoveryKeyUnavailableError (temporary).
+ * A tag failure, a wrong additional-data binding, or a bad format is VisitorRecoveryInvalidError (permanent).
+ */
+export function decryptVisitorRecovery(
+  ciphertext: Buffer,
+  keyId: string,
+  binding: VisitorRecoveryBinding,
+  keyring: Keyring = loadKeyring(),
+): string {
+  const masterKey = keyring.keys.get(keyId);
+  if (!masterKey) throw new VisitorRecoveryKeyUnavailableError();
+  let plaintext: Buffer;
+  try {
+    plaintext = open(masterKey, ciphertext, visitorRecoveryAad(binding));
+  } catch (err) {
+    if (err instanceof CredentialDecryptError) throw new VisitorRecoveryInvalidError();
+    throw err;
+  }
+  const token = plaintext.toString('utf8');
+  if (!VISITOR_TOKEN_RE.test(token)) throw new VisitorRecoveryInvalidError();
+  return token;
+}
+
 /** Re-wraps the data key under the current master key. The secret ciphertext is untouched. */
 export function rewrapDataKey(stored: StoredSecrets, binding: Binding, keyring: Keyring = loadKeyring()): { wrappedDataKey: Buffer; keyId: string } {
   const dataKey = unwrapDataKey(stored, binding, keyring);

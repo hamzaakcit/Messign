@@ -122,9 +122,13 @@ describe('redaction', () => {
     expect(out.apiKey).toBe(REDACTED);
   });
   it('redacts credential-shaped values inside free text', () => {
-    const text = 'failed with key mke_abcd1234_' + 'x'.repeat(40) + ' and Bearer abcdefghijkl and ' + 'AKIA' + 'ABCDEFGHIJKLMNOP' + ' and ' + 'ab'.repeat(32) + ' at postgresql://user:hunter2pw@host:5432/db';
+    const site = 'msk_abcd1234_' + 'x'.repeat(40);
+    const browser = 'mbt_' + 'y'.repeat(43);
+    const challenge = 'msv_' + 'z'.repeat(43);
+    const visitor = 'mvi_' + 'w'.repeat(43);
+    const text = 'failed with key mke_abcd1234_' + 'x'.repeat(40) + ' and ' + site + ' and ' + browser + ' and ' + challenge + ' and ' + visitor + ' and Bearer abcdefghijkl and ' + 'AKIA' + 'ABCDEFGHIJKLMNOP' + ' and ' + 'ab'.repeat(32) + ' at postgresql://user:hunter2pw@host:5432/db';
     const out = redactString(text);
-    for (const leak of ['mke_abcd1234', 'abcdefghijkl', 'AKIA' + 'ABCDEFGHIJKLMNOP', 'ab'.repeat(32), 'hunter2pw']) expect(out, leak).not.toContain(leak);
+    for (const leak of ['mke_abcd1234', site, browser, challenge, visitor, 'abcdefghijkl', 'AKIA' + 'ABCDEFGHIJKLMNOP', 'ab'.repeat(32), 'hunter2pw']) expect(out, leak).not.toContain(leak);
   });
   it('reduces Error objects to name and redacted message, without a stack', () => {
     const out = redact(new Error('boom with Bearer abcdefghijkl')) as { message: string; stack?: string };

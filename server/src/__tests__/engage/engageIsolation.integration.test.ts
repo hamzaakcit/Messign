@@ -66,7 +66,13 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       for (const t of tables) expect(r.rows.filter((p) => p.tablename === t).length, `${t} has no policy`).toBeGreaterThan(0);
       for (const p of r.rows) {
         // The only non-tenant reads: the API-key lookup by hash, and (WP-12) the webhook lookup of ONE channel account by id.
-        const bound = p.tablename === 'channel_accounts' && p.cmd === 'SELECT' ? /current_org_id|lookup_account_id/ : /current_org_id|lookup_key_hash/;
+        const bound = p.tablename === 'channel_accounts' && p.cmd === 'SELECT'
+          ? /current_org_id|lookup_account_id/
+          : p.tablename === 'website_installations' && p.cmd === 'SELECT'
+            ? /current_org_id|lookup_origin/
+            : p.tablename === 'site_keys' && p.cmd === 'SELECT'
+              ? /current_org_id|lookup_site_key_hash/
+              : /current_org_id|lookup_key_hash/;
         expect(p.qual ?? '', `${p.tablename}.${p.policyname} USING`).toMatch(bound);
         if (p.cmd !== 'SELECT') expect(p.with_check ?? '', `${p.tablename}.${p.policyname} WITH CHECK`).toMatch(/current_org_id/);
         expect(p.cmd === 'SELECT' || /current_org_id/.test(p.qual ?? ''), `${p.tablename}.${p.policyname} writes must use the tenant`).toBe(true);
@@ -92,7 +98,9 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only
         { proname: 'pending_trigger_work', result: 'TABLE(organization_id uuid, outbox_id bigint)' }, // migration 121: ids only
+        { proname: 'publish_website_consent_policy', result: 'integer' }, // migration 145: one draft of the current tenant
         { proname: 'set_app_tenant', result: 'void' }, // legacy baseline: sets a setting, reads nothing
+        { proname: 'visitor_retention_work', result: 'TABLE(organization_id uuid)' }, // migration 142: ids only
         { proname: 'whatsapp_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 137: ids only
       ]);
     });
@@ -281,17 +289,28 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       expect(found.some((r) => r.path.startsWith('(nested)')), 'nested routers must be inspected').toBe(true);
       // Provider webhooks authenticate by signature (POST) or, for a provider's handshake, by its verify token (GET, WhatsApp,
       // WP-27); their guard is accepted on the two /webhooks/:accountId routes only. Unsubscribe links (WP-13) authenticate
-      // by a signed token; that guard is accepted on the two /unsubscribe/:token routes only.
+      // by a signed token; that guard is accepted on the two /unsubscribe/:token routes only. The website resolve and
+      // visitor and consent routes authenticate inside their handlers with the publishable site key and the stored origin.
+      // CORS is not that check.
       const { requireWebhookAccount } = await import('../../engage/webhookRoutes.js');
       const { requireUnsubscribeToken } = await import('../../engage/unsubscribeRoutes.js');
+      const { handleWebsiteResolve } = await import('../../engage/website/resolve.js');
+      const { handleWebsiteVisitor } = await import('../../engage/website/visitors.js');
+      const { handleWebsiteConsent, handleWebsiteConsentPolicy } = await import('../../engage/website/consent.js');
       for (const r of found) {
         const ok = guards.includes(r.first as never)
           || (r.first === requireWebhookAccount && r.path === '(nested)/:accountId')
-          || (r.first === requireUnsubscribeToken && r.path === '(nested)/:token');
+          || (r.first === requireUnsubscribeToken && r.path === '(nested)/:token')
+          || (r.first === handleWebsiteResolve && r.path === '(nested)/resolve')
+          || (r.first === handleWebsiteVisitor && r.path === '(nested)/visitors')
+          || (r.first === handleWebsiteConsentPolicy && r.path === '(nested)/consent/policy')
+          || (r.first === handleWebsiteConsent && r.path === '(nested)/consent');
         expect(ok, `${r.path} must start with an auth middleware`).toBe(true);
       }
       expect(found.filter((r) => r.first === requireWebhookAccount)).toHaveLength(2); // POST (signed delivery) and GET (handshake)
       expect(found.filter((r) => r.first === requireUnsubscribeToken)).toHaveLength(2); // GET and POST
+      expect(found.filter((r) => r.first === handleWebsiteResolve)).toHaveLength(1);
+      expect(found.filter((r) => r.first === handleWebsiteVisitor)).toHaveLength(1);
     });
 
     it('test 7: secrets are never logged or returned after creation', async () => {

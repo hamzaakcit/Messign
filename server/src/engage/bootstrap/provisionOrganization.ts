@@ -25,6 +25,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export class ProvisionValidationError extends Error {}
 export class ProvisionConflictError extends Error {}
 
+/** The engage role cannot read organizations. Platform bootstrap uses the admin pool for this one lookup. */
+export async function isEngageProductOrg(orgId: string): Promise<boolean> {
+  const { pool } = await import('../../db/index.js');
+  const org = await pool.query<{ product: string }>('SELECT product FROM organizations WHERE id = $1', [orgId]);
+  return org.rows[0]?.product === 'engage';
+}
+
 export function validateProvisionInput(body: unknown): ProvisionInput {
   const b = (body ?? {}) as Record<string, unknown>;
   const name = typeof b.name === 'string' ? b.name.trim() : '';

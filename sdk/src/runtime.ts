@@ -1,14 +1,40 @@
 import {
   cacheStorageKey,
+  consentStorageKey,
   denyRecord,
   enrollmentRecord,
   enrollmentStorageKey,
   parseCacheEntry,
   parseEnrollment,
+  readConsentRecord,
+  readVisitorRecord,
+  serializeConsentRecord,
+  serializeVisitorRecord,
   successRecord,
+  VISITOR_DISABLED_MS,
+  visitorStorageKey,
+  type ConsentChoice,
+  type ConsentDecisions,
+  type ConsentPending,
+  type ConsentRecord,
+  type VisitorRead,
+  type VisitorRecord,
 } from './cache.js';
-import { BROWSER_ID_RE, siteKeyPrefix } from './ids.js';
-import { parseResolveBody, type ResolveBody } from './schema.js';
+import { BROWSER_ID_RE, CREATION_ID_RE, siteKeyPrefix } from './ids.js';
+import {
+  parseConsentCommand,
+  parseConsentPolicy,
+  type ConsentCommand,
+  parseConsentReceipt,
+  parseResolveBody,
+  parseVisitorActive,
+  parseVisitorIssued,
+  type ConsentPolicyBody,
+  type ConsentReceiptBody,
+  type ResolveBody,
+  type VisitorIssued,
+} from './schema.js';
+import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
@@ -16,6 +42,9 @@ declare const __MESSIGN_SDK_MAJOR__: string;
 const API_ORIGIN: string = __MESSIGN_API_ORIGIN__;
 const SDK_MAJOR: string = __MESSIGN_SDK_MAJOR__;
 const RESOLVE_PATH = '/api/engage/website/v1/resolve';
+const VISITOR_PATH = '/api/engage/website/v1/visitors';
+const POLICY_PATH = '/api/engage/website/v1/consent/policy';
+const CONSENT_PATH = '/api/engage/website/v1/consent';
 const TIMEOUT_MS = 8000;
 const MAX_ATTEMPTS = 3;
 
@@ -42,17 +71,21 @@ type Outcome =
 const memory: { current: ResolveBody | null } = { current: null };
 let started = false;
 let activePrefix: string | null = null;
+let activeSiteKey: string | null = null;
 let pendingBrowserId: string | null = null;
+let essentialDenied = false;
 
 /**
- * Boots the command queue. `init` and `enroll` are the only commands.
- * Anything else is ignored. A second copy of the runtime returns immediately.
+ * Boots the command queue. `init`, `enroll`, and the explicit `visitor`
+ * command are recognized. `init` and `enroll` do not create a visitor.
+ * A second copy of the runtime returns immediately.
  */
 function boot(): void {
   try {
     const host = globalThis as Host;
     if (host.__messignRuntimeV1) return;
     host.__messignRuntimeV1 = true;
+    watchStorage();
     const queued = queueOf(host.Messign);
     const live: MessignFn = (...args: unknown[]) => {
       dispatch(args);
@@ -87,6 +120,9 @@ function dispatch(args: unknown[]): void {
     const name = args[0];
     if (name === 'init') onInit(args[1]);
     else if (name === 'enroll') onEnroll(args[1]);
+    else if (name === 'visitor') onVisitor();
+    else if (name === 'consent') onConsent(args[1]);
+    else if (name === 'consentBanner') onConsentBanner(args[1]);
     else debug('unsupported command', { command: commandName(name) });
   } catch {
     debug('command failed');
@@ -111,6 +147,7 @@ function onInit(payload: unknown): void {
   }
   started = true;
   activePrefix = prefix;
+  activeSiteKey = siteKey;
   const origin = pageOrigin();
   const stored = pendingBrowserId ?? (origin ? readStoredEnrollment(origin, prefix) : null);
   const browserId = stored && BROWSER_ID_RE.test(stored) ? stored : null;
@@ -287,7 +324,15 @@ function errorLabel(err: unknown): string {
   if (!err || typeof err !== 'object') return 'unknown';
   const name = (err as { name?: string }).name ?? 'error';
   const message = (err as { message?: string }).message ?? '';
-  return `${name}:${message.replace(/msk_[A-Za-z0-9_-]+/g, 'msk_redacted').slice(0, 80)}`;
+  return `${name}:${redact(message).slice(0, 80)}`;
+}
+
+function redact(value: string): string {
+  return value
+    .replace(/mvi_[A-Za-z0-9_-]+/g, 'mvi_redacted')
+    .replace(/msk_[A-Za-z0-9_-]+/g, 'msk_redacted')
+    .replace(/mbt_[A-Za-z0-9_-]+/g, 'mbt_redacted')
+    .replace(/mke_[A-Za-z0-9_-]+/g, 'mke_redacted');
 }
 
 function readSiteKey(payload: unknown): string | null {
@@ -374,19 +419,940 @@ function commandName(value: unknown): string {
   return value.slice(0, 32);
 }
 
+/**
+ * Explicit visitor command. The loader, `init`, and `enroll` never call it,
+ * and a payload from the page is ignored. Nothing here schedules a later
+ * request. An `issuance_disabled` answer waits an hour, then the next
+ * explicit call may ask again. A stored visitor token is left in place.
+ */
+function onVisitor(): void {
+  const siteKey = activeSiteKey;
+  const prefix = activePrefix;
+  const origin = pageOrigin();
+  if (!started || !siteKey || !prefix || !origin) {
+    debug('ignored visitor');
+    return;
+  }
+  const key = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  const consentKey = consentStorageKey(SDK_MAJOR, origin, prefix);
+  void withConsentLock(consentKey, () => withVisitorLock(key, () => visitorTurn(siteKey, key, origin, prefix)));
+}
+
+interface LockRequest {
+  request(name: string, options: { mode: 'exclusive' }, callback: () => Promise<void>): Promise<unknown>;
+}
+
+function withVisitorLock(name: string, body: () => Promise<void>): Promise<void> {
+  return withLock(name, body, 'visitor failed', 'visitor lock failed');
+}
+
+function withConsentLock(name: string, body: () => Promise<void>): Promise<void> {
+  return withLock(name, body, 'consent failed', 'consent lock failed');
+}
+
+function withLock(name: string, body: () => Promise<void>, failed: string, lockFailed: string): Promise<void> {
+  const run = (): Promise<void> => body().then(
+    () => undefined,
+    () => {
+      debug(failed);
+    },
+  );
+  const locks = locksOf();
+  if (!locks) return run();
+  return locks.request(name, { mode: 'exclusive' }, () => run()).then(
+    () => undefined,
+    () => {
+      debug(lockFailed);
+    },
+  );
+}
+
+function locksOf(): LockRequest | null {
+  try {
+    const nav = globalThis.navigator as Navigator & { locks?: LockRequest };
+    if (!nav.locks || typeof nav.locks.request !== 'function') return null;
+    return nav.locks;
+  } catch {
+    return null;
+  }
+}
+
+async function visitorTurn(siteKey: string, key: string, origin: string, prefix: string): Promise<void> {
+  const policy = await fetchPolicy(siteKey);
+  const read = readCurrent(key);
+  if (read.kind === 'unavailable') {
+    debug('visitor', { result: 'unavailable' });
+    return;
+  }
+  if (read.kind === 'corrupt') {
+    commitVisitor(key, { v: 1, state: 'blocked' });
+    debug('visitor', { result: 'blocked' });
+    return;
+  }
+  if (read.kind === 'empty') {
+    await createVisitor(siteKey, key, origin, prefix, 0, policy);
+    return;
+  }
+  const record = read.record;
+  if (record.state === 'withdrawn') {
+    debug('visitor', { result: 'withdrawn' });
+    return;
+  }
+  if (record.state === 'blocked') {
+    debug('visitor', { result: 'blocked' });
+    return;
+  }
+  if (record.state === 'disabled') {
+    if (record.until > Date.now()) {
+      debug('visitor', { result: 'disabled' });
+      return;
+    }
+    await recheckDisabled(siteKey, key, origin, prefix, record, policy);
+    return;
+  }
+  if (record.state === 'stored') {
+    if (Date.parse(record.expiresAt) <= Date.now()) {
+      commitVisitor(key, { v: 1, state: 'blocked' });
+      debug('visitor', { result: 'blocked' });
+      return;
+    }
+    await validateVisitor(siteKey, key, record);
+    return;
+  }
+  await resumeVisitor(siteKey, key, origin, prefix, record, policy);
+}
+
+async function createVisitor(
+  siteKey: string,
+  key: string,
+  origin: string,
+  prefix: string,
+  reissues: number,
+  policy: PolicyFetch,
+): Promise<void> {
+  const receiptId = receiptForCreate(origin, prefix, policy);
+  if (receiptId === false) return;
+  const creationId = newCreationId();
+  if (!creationId) {
+    debug('visitor', { result: 'unavailable' });
+    return;
+  }
+  const pending: VisitorRecord = { v: 1, state: 'pending', creationId, reissues };
+  if (!commitVisitor(key, pending)) {
+    debug('visitor', { result: 'unpersisted' });
+    return;
+  }
+  const confirmed = readCurrent(key);
+  if (confirmed.kind !== 'record' || confirmed.record.state !== 'pending' || confirmed.record.creationId !== creationId) {
+    debug('visitor', { result: 'unpersisted' });
+    return;
+  }
+  await resumeVisitor(siteKey, key, origin, prefix, confirmed.record, policy);
+}
+
+async function resumeVisitor(
+  siteKey: string,
+  key: string,
+  origin: string,
+  prefix: string,
+  pending: Extract<VisitorRecord, { state: 'pending' }>,
+  policy: PolicyFetch,
+): Promise<void> {
+  const receiptId = receiptForCreate(origin, prefix, policy);
+  if (receiptId === false) return;
+  const outcome = await visitorCall(siteKey, receiptId ? { creationId: pending.creationId, receiptId } : { creationId: pending.creationId });
+  if (outcome.type === 'issued') {
+    if (outcome.body.creationId !== pending.creationId) {
+      debug('visitor', { result: 'pending' });
+      return;
+    }
+    persistIssued(key, pending, outcome.body);
+    return;
+  }
+  if (outcome.type === 'http' && outcome.status === 409 && (outcome.code === 'creation_expired' || outcome.code === 'creation_unrecoverable')) {
+    await reissueOnce(siteKey, key, origin, prefix, pending, policy);
+    return;
+  }
+  if (outcome.type === 'http' && outcome.status === 403 && outcome.code === 'issuance_disabled') {
+    rememberDisabled(key, pending);
+    return;
+  }
+  if (outcome.type === 'http' && outcome.status === 403 && outcome.code === 'visitor_unknown') {
+    commitVisitor(key, { v: 1, state: 'blocked' });
+    debug('visitor', { result: 'blocked' });
+    return;
+  }
+  debug('visitor', { result: 'pending' });
+}
+
+async function reissueOnce(
+  siteKey: string,
+  key: string,
+  origin: string,
+  prefix: string,
+  previous: Extract<VisitorRecord, { state: 'pending' }>,
+  policy: PolicyFetch,
+): Promise<void> {
+  if (previous.reissues >= 1) {
+    commitVisitor(key, { v: 1, state: 'blocked' });
+    debug('visitor', { result: 'blocked' });
+    return;
+  }
+  await createVisitor(siteKey, key, origin, prefix, previous.reissues + 1, policy);
+}
+
+async function validateVisitor(
+  siteKey: string,
+  key: string,
+  stored: Extract<VisitorRecord, { state: 'stored' }>,
+): Promise<void> {
+  const outcome = await visitorCall(siteKey, { visitorToken: stored.visitorToken });
+  if (outcome.type === 'active') {
+    const next: VisitorRecord = { ...stored, expiresAt: outcome.expiresAt };
+    if (!commitVisitor(key, next)) commitVisitor(key, stored);
+    debug('visitor', { result: 'active' });
+    return;
+  }
+  if (outcome.type === 'issued' && outcome.body.creationId === stored.creationId) {
+    persistIssued(key, { v: 1, state: 'pending', creationId: stored.creationId, reissues: 1 }, outcome.body);
+    return;
+  }
+  if (outcome.type === 'http' && outcome.status === 403 && outcome.code === 'visitor_unknown') {
+    commitVisitor(key, { v: 1, state: 'blocked' });
+    debug('visitor', { result: 'blocked' });
+    return;
+  }
+  debug('visitor', { result: 'stored' });
+}
+
+/**
+ * Asks again after the cooldown. The saved creation id is posted when there
+ * is one, so a refused attempt stays idempotent. No timer calls this.
+ */
+async function recheckDisabled(
+  siteKey: string,
+  key: string,
+  origin: string,
+  prefix: string,
+  disabled: Extract<VisitorRecord, { state: 'disabled' }>,
+  policy: PolicyFetch,
+): Promise<void> {
+  if (!disabled.creationId) {
+    await createVisitor(siteKey, key, origin, prefix, 0, policy);
+    return;
+  }
+  const pending: VisitorRecord = {
+    v: 1,
+    state: 'pending',
+    creationId: disabled.creationId,
+    reissues: disabled.reissues === 1 ? 1 : 0,
+  };
+  if (!commitVisitor(key, pending)) {
+    debug('visitor', { result: 'unpersisted' });
+    return;
+  }
+  const confirmed = readCurrent(key);
+  if (confirmed.kind !== 'record' || confirmed.record.state !== 'pending' || confirmed.record.creationId !== pending.creationId) {
+    debug('visitor', { result: 'unpersisted' });
+    return;
+  }
+  await resumeVisitor(siteKey, key, origin, prefix, confirmed.record, policy);
+}
+
+function rememberDisabled(key: string, pending: Extract<VisitorRecord, { state: 'pending' }>): void {
+  const disabled: VisitorRecord = {
+    v: 1,
+    state: 'disabled',
+    until: Date.now() + VISITOR_DISABLED_MS,
+    creationId: pending.creationId,
+    reissues: pending.reissues,
+  };
+  commitVisitor(key, disabled);
+  debug('visitor', { result: 'disabled' });
+}
+
+function persistIssued(
+  key: string,
+  pending: Extract<VisitorRecord, { state: 'pending' }>,
+  issued: VisitorIssued,
+): void {
+  const stored: VisitorRecord = {
+    v: 1,
+    state: 'stored',
+    creationId: issued.creationId,
+    visitorToken: issued.visitorToken,
+    expiresAt: issued.expiresAt,
+  };
+  if (commitVisitor(key, stored)) {
+    debug('visitor', { result: 'stored' });
+    return;
+  }
+  commitVisitor(key, pending);
+  debug('visitor', { result: 'pending' });
+}
+
+type VisitorCall =
+  | { type: 'issued'; body: VisitorIssued }
+  | { type: 'active'; expiresAt: string }
+  | { type: 'malformed' }
+  | { type: 'timeout' }
+  | { type: 'network' }
+  | { type: 'http'; status: number; code: string | null; retryAfter: number | null };
+
+async function visitorCall(
+  siteKey: string,
+  body: { creationId: string; receiptId?: string } | { visitorToken: string },
+): Promise<VisitorCall> {
+  let last: VisitorCall = { type: 'network' };
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const outcome = await postVisitor(siteKey, body);
+    last = outcome;
+    const retry = outcome.type === 'timeout' || outcome.type === 'network' || (outcome.type === 'http' && outcome.status === 429);
+    if (!retry || attempt === MAX_ATTEMPTS) return outcome;
+    const delay = outcome.type === 'http' && outcome.retryAfter != null ? outcome.retryAfter : 200 * attempt;
+    await wait(delay);
+  }
+  return last;
+}
+
+async function postVisitor(
+  siteKey: string,
+  body: { creationId: string; receiptId?: string } | { visitorToken: string },
+): Promise<VisitorCall> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { type: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${VISITOR_PATH}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Site-Key': siteKey,
+      },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status === 201 || response.status === 200) {
+      const issued = parseVisitorIssued(parsed);
+      if (issued) return { type: 'issued', body: issued };
+      if (response.status === 200) {
+        const active = parseVisitorActive(parsed);
+        if (active) return { type: 'active', expiresAt: active.expiresAt };
+      }
+      return { type: 'malformed' };
+    }
+    return { type: 'http', status: response.status, code: errorCode(parsed), retryAfter: retryAfterMs(response) };
+  } catch (err) {
+    debug('visitor failed', { error: redact(errorLabel(err)) });
+    return isAbort(err) ? { type: 'timeout' } : { type: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readCurrent(key: string): VisitorRead | { kind: 'unavailable' } {
+  const storage = store();
+  if (!storage) return { kind: 'unavailable' };
+  try {
+    return readVisitorRecord(storage.getItem(key));
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+function commitVisitor(key: string, record: VisitorRecord): boolean {
+  const storage = store();
+  if (!storage) return false;
+  const raw = serializeVisitorRecord(record);
+  try {
+    storage.setItem(key, raw);
+    return storage.getItem(key) === raw;
+  } catch {
+    return false;
+  }
+}
+
+function newCreationId(): string | null {
+  try {
+    const cryptoObj = globalThis.crypto;
+    if (cryptoObj && typeof cryptoObj.randomUUID === 'function') {
+      const id = cryptoObj.randomUUID().toLowerCase();
+      return CREATION_ID_RE.test(id) ? id : null;
+    }
+    if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') return null;
+    const bytes = new Uint8Array(16);
+    cryptoObj.getRandomValues(bytes);
+    const sixth = bytes[6] ?? 0;
+    const eighth = bytes[8] ?? 0;
+    bytes[6] = (sixth & 0x0f) | 0x40;
+    bytes[8] = (eighth & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (part) => part.toString(16).padStart(2, '0')).join('');
+    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    return CREATION_ID_RE.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 function debug(message: string, fields?: Record<string, string | number | null>): void {
   try {
     if (store()?.getItem('messign_debug') !== '1') return;
     const safe: Record<string, string | number | null> = {};
     if (fields) {
       for (const [key, value] of Object.entries(fields)) {
-        if (key === 'siteKey' || key === 'browserId' || key === 'organizationId' || key === 'installationId') continue;
-        safe[key] = value;
+        if (
+          key === 'siteKey' ||
+          key === 'browserId' ||
+          key === 'visitorToken' ||
+          key === 'creationId' ||
+          key === 'organizationId' ||
+          key === 'installationId' ||
+          key === 'clientConsentId' ||
+          key === 'receiptId' ||
+          key === 'requestId' ||
+          key === 'policyText' ||
+          key === 'choices'
+        ) {
+          continue;
+        }
+        safe[key] = typeof value === 'string' ? redact(value) : value;
       }
     }
-    console.info('[messign]', message, safe);
+    console.info('[messign]', redact(message), safe);
   } catch {
     /* Logging is optional. */
+  }
+}
+
+export type PolicyFetch =
+  | { kind: 'absent' }
+  | { kind: 'unavailable' }
+  | { kind: 'published'; policy: ConsentPolicyBody };
+
+export type ConsentSlot =
+  | { kind: 'unavailable' }
+  | { kind: 'empty' }
+  | { kind: 'corrupt' }
+  | { kind: 'record'; record: ConsentRecord };
+
+/**
+ * A published policy supplies the receipt for a new visitor. No published policy
+ * keeps the create body as `{ creationId }` only. A failed policy read does not create one.
+ */
+function receiptForCreate(origin: string, prefix: string, policy: PolicyFetch): string | null | false {
+  if (policy.kind === 'absent') return null;
+  if (policy.kind === 'unavailable') {
+    debug('visitor', { result: 'policy_unavailable' });
+    return false;
+  }
+  if (essentialDenied) {
+    debug('visitor', { result: 'consent_required' });
+    return false;
+  }
+  const slot = readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix));
+  if (slot.kind === 'unavailable') {
+    debug('visitor', { result: 'unavailable' });
+    return false;
+  }
+  const record = slot.kind === 'record' ? slot.record : null;
+  if (!record || record.policyVersion !== policy.policy.version || record.decisions.essential !== 'granted' || record.pending || !record.receiptId) {
+    debug('visitor', { result: 'consent_required' });
+    return false;
+  }
+  return record.receiptId;
+}
+
+function onConsent(payload: unknown): void {
+  void runConsentCommand(payload);
+}
+
+/**
+ * Same path as the public `consent` command, awaitable. The banner uses this
+ * to know when a submission has settled, instead of a second state machine.
+ */
+export function runConsentCommand(payload: unknown): Promise<void> {
+  const command = parseConsentCommand(payload);
+  const siteKey = activeSiteKey;
+  const prefix = activePrefix;
+  const origin = pageOrigin();
+  if (!command || !started || !siteKey || !prefix || !origin) {
+    debug('ignored consent');
+    return Promise.resolve();
+  }
+  const key = consentStorageKey(SDK_MAJOR, origin, prefix);
+  return withConsentLock(key, () => consentTurn(siteKey, origin, prefix, key, command));
+}
+
+/**
+ * Context for the explicit `consentBanner` command. Null before `init`, so the
+ * banner never mounts without a resolved site, just like `visitor` and `consent`.
+ */
+function bannerContext(): { siteKey: string; origin: string; prefix: string } | null {
+  const siteKey = activeSiteKey;
+  const prefix = activePrefix;
+  const origin = pageOrigin();
+  if (!started || !siteKey || !prefix || !origin) return null;
+  return { siteKey, origin, prefix };
+}
+
+let bannerMounted = false;
+let bannerStorageRefresh: (() => void) | null = null;
+
+/**
+ * Explicit integration point, same convention as `visitor`: the loader, `init`,
+ * and `enroll` never call it. A second call is ignored, like a second `init`.
+ * All reads and writes go through the existing policy fetch and consent command;
+ * this only adds presentation on top.
+ */
+function onConsentBanner(payload: unknown): void {
+  const ctx = bannerContext();
+  if (!ctx) {
+    debug('ignored consentBanner');
+    return;
+  }
+  if (bannerMounted) {
+    debug('ignored duplicate consentBanner');
+    return;
+  }
+  bannerMounted = true;
+  const options = parseBannerOptions(payload);
+  const key = consentStorageKey(SDK_MAJOR, ctx.origin, ctx.prefix);
+  const host: BannerHost = {
+    fetchPolicy: () => fetchPolicy(ctx.siteKey),
+    readConsentSlot: () => readConsentSlot(key),
+    alignConsent,
+    runCommand: (command) => runConsentCommand(command),
+    essentialDeniedInMemory: () => essentialDenied,
+    onStorageChange: (cb) => {
+      bannerStorageRefresh = cb;
+    },
+    debug,
+  };
+  void mountConsentBanner(host, options);
+}
+
+async function consentTurn(
+  siteKey: string,
+  origin: string,
+  prefix: string,
+  key: string,
+  command: ConsentCommand,
+): Promise<void> {
+  if (command.action === 'get') {
+    await showConsent(siteKey, key);
+    return;
+  }
+  const policy = await fetchPolicy(siteKey);
+  if (policy.kind === 'unavailable') {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  if (policy.kind === 'absent') {
+    debug('consent', { result: 'unpublished' });
+    return;
+  }
+  if (command.policyVersion != null && command.policyVersion !== policy.policy.version) {
+    debug('consent', { result: 'stale_policy' });
+    return;
+  }
+  if (command.action === 'withdraw') {
+    await withdrawEssential(siteKey, origin, prefix, key, policy.policy);
+    return;
+  }
+  if (command.choices.some((choice) => choice.category === 'essential' && choice.decision === 'denied')) {
+    denyEssential(key, policy.policy.version);
+    return;
+  }
+  const choices = acceptedChoices(command.choices, policy.policy.categories);
+  if (!choices) {
+    debug('consent', { result: 'invalid' });
+    return;
+  }
+  await submitChoices(siteKey, key, policy.policy, choices);
+}
+
+async function showConsent(siteKey: string, key: string): Promise<void> {
+  const policy = await fetchPolicy(siteKey);
+  const slot = readConsentSlot(key);
+  if (slot.kind === 'unavailable' || policy.kind === 'unavailable') {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  if (policy.kind === 'absent') {
+    debug('consent', { result: 'unpublished' });
+    return;
+  }
+  if (essentialDenied) {
+    debug('consent', { result: 'denied', version: policy.policy.version });
+    return;
+  }
+  const record = slot.kind === 'record' ? slot.record : null;
+  const current = record && record.policyVersion === policy.policy.version ? record.decisions.essential ?? 'unset' : 'unset';
+  debug('consent', { result: current, version: policy.policy.version });
+}
+
+function denyEssential(key: string, version: number): void {
+  if (!store()) {
+    essentialDenied = true;
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const slot = readConsentSlot(key);
+  if (slot.kind === 'unavailable') {
+    essentialDenied = true;
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  if (slot.kind === 'record' && slot.record.policyVersion === version && slot.record.decisions.essential === 'granted') {
+    debug('consent', { result: 'invalid_transition' });
+    return;
+  }
+  essentialDenied = true;
+  debug('consent', { result: 'denied', version });
+}
+
+async function submitChoices(siteKey: string, key: string, policy: ConsentPolicyBody, choices: ConsentChoice[]): Promise<void> {
+  if (!store()) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const slot = readConsentSlot(key);
+  if (slot.kind === 'unavailable') {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  let record = slot.kind === 'record' ? alignConsent(slot.record, policy.version) : null;
+  if (record?.pending && record.pending.policyVersion === policy.version) {
+    if (!sameChoices(record.pending.choices, choices)) debug('consent', { result: 'pending' });
+    await sendConsent(siteKey, key, record);
+    return;
+  }
+  const grantsEssential = choices.some((choice) => choice.category === 'essential' && choice.decision === 'granted');
+  if ((!record || record.decisions.essential !== 'granted') && !grantsEssential) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const clientConsentId = record?.clientConsentId ?? newCreationId();
+  const requestId = newCreationId();
+  if (!clientConsentId || !requestId) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const next: ConsentRecord = {
+    v: 1,
+    clientConsentId,
+    policyVersion: policy.version,
+    decisions: record?.decisions ?? {},
+    pending: { requestId, policyVersion: policy.version, choices },
+    receiptId: record?.receiptId ?? null,
+    recordedAt: record?.recordedAt ?? null,
+    previous: record?.previous ?? null,
+  };
+  if (!commitConsent(key, next)) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const confirmed = readConsentSlot(key);
+  if (confirmed.kind !== 'record' || confirmed.record.pending?.requestId !== requestId) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  await sendConsent(siteKey, key, confirmed.record);
+}
+
+async function withdrawEssential(
+  siteKey: string,
+  origin: string,
+  prefix: string,
+  key: string,
+  policy: ConsentPolicyBody,
+): Promise<void> {
+  if (!store()) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const slot = readConsentSlot(key);
+  if (slot.kind === 'unavailable') {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.version) : null;
+  if (!record || record.policyVersion !== policy.version || record.decisions.essential !== 'granted') {
+    debug('consent', { result: 'invalid_transition' });
+    return;
+  }
+  if (record.pending) {
+    await sendConsent(siteKey, key, record);
+    return;
+  }
+  const requestId = newCreationId();
+  if (!requestId) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  const heldToken = currentVisitorToken(visitorKey);
+  const marker: VisitorRecord = {
+    v: 1,
+    state: 'withdrawn',
+    clientConsentId: record.clientConsentId,
+    requestId,
+    policyVersion: policy.version,
+  };
+  if (!commitVisitor(visitorKey, marker)) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  if (heldToken.length < 0) return;
+  const pending: ConsentPending = {
+    requestId,
+    policyVersion: policy.version,
+    choices: [{ category: 'essential', decision: 'withdrawn' }],
+  };
+  const next: ConsentRecord = { ...record, pending };
+  if (!commitConsent(key, next)) {
+    debug('consent', { result: 'unavailable' });
+    return;
+  }
+  await sendConsent(siteKey, key, next);
+}
+
+async function sendConsent(siteKey: string, key: string, record: ConsentRecord): Promise<void> {
+  const pending = record.pending;
+  if (!pending) {
+    debug('consent', { result: 'invalid' });
+    return;
+  }
+  const outcome = await consentCall(siteKey, {
+    requestId: pending.requestId,
+    clientConsentId: record.clientConsentId,
+    policyVersion: pending.policyVersion,
+    choices: pending.choices,
+  });
+  if (outcome.type === 'ok') {
+    if (pending.policyVersion !== record.policyVersion) {
+      debug('consent', { result: 'stale_policy' });
+      return;
+    }
+    const saved: ConsentRecord = {
+      ...record,
+      decisions: applyChoices(record.decisions, pending.choices),
+      pending: null,
+      receiptId: outcome.body.receiptId,
+      recordedAt: outcome.body.recordedAt,
+    };
+    commitConsent(key, saved);
+    debug('consent', { result: 'recorded', version: saved.policyVersion });
+    return;
+  }
+  if (outcome.type === 'http' && outcome.code === 'stale_policy') {
+    const again = await fetchPolicy(siteKey);
+    const version = again.kind === 'published' ? again.policy.version : record.policyVersion + 1;
+    const cleared: ConsentRecord = {
+      ...record,
+      policyVersion: version,
+      decisions: {},
+      pending: null,
+      receiptId: null,
+      recordedAt: null,
+      previous: Object.keys(record.decisions).length > 0
+        ? { policyVersion: record.policyVersion, decisions: record.decisions }
+        : record.previous,
+    };
+    commitConsent(key, cleared);
+    debug('consent', { result: 'stale_policy', version });
+    return;
+  }
+  if (outcome.type === 'http' && outcome.code === 'request_mismatch') {
+    debug('consent', { result: 'integrity' });
+    return;
+  }
+  if (outcome.type === 'http' && outcome.code === 'invalid_transition') {
+    commitConsent(key, { ...record, pending: null });
+    debug('consent', { result: 'invalid_transition' });
+    return;
+  }
+  debug('consent', { result: 'pending' });
+}
+
+function alignConsent(record: ConsentRecord, version: number): ConsentRecord {
+  if (record.policyVersion === version) return record;
+  return {
+    ...record,
+    policyVersion: version,
+    decisions: {},
+    pending: record.pending && record.pending.policyVersion === version ? record.pending : null,
+    receiptId: null,
+    recordedAt: null,
+    previous: { policyVersion: record.policyVersion, decisions: record.decisions },
+  };
+}
+
+function acceptedChoices(
+  choices: Array<{ category: string; decision: 'granted' | 'denied' }>,
+  enabled: string[],
+): ConsentChoice[] | null {
+  if (choices.some((choice) => !enabled.includes(choice.category))) return null;
+  return [...choices]
+    .map((choice) => ({ category: choice.category as ConsentChoice['category'], decision: choice.decision }))
+    .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+}
+
+function sameChoices(left: ConsentChoice[], right: ConsentChoice[]): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function applyChoices(decisions: ConsentDecisions, choices: ConsentChoice[]): ConsentDecisions {
+  const next: ConsentDecisions = { ...decisions };
+  for (const choice of choices) {
+    if (choice.category === 'essential') {
+      if (choice.decision === 'granted' || choice.decision === 'withdrawn') next.essential = choice.decision;
+    } else {
+      next[choice.category] = choice.decision;
+    }
+  }
+  return next;
+}
+
+function currentVisitorToken(key: string): string {
+  const read = readCurrent(key);
+  if (read.kind === 'record' && read.record.state === 'stored') return read.record.visitorToken;
+  return '';
+}
+
+function readConsentSlot(key: string): ConsentSlot {
+  const storage = store();
+  if (!storage) return { kind: 'unavailable' };
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return { kind: 'empty' };
+    const record = readConsentRecord(raw);
+    return record ? { kind: 'record', record } : { kind: 'corrupt' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+function commitConsent(key: string, record: ConsentRecord): boolean {
+  const storage = store();
+  if (!storage) return false;
+  const raw = serializeConsentRecord(record);
+  try {
+    storage.setItem(key, raw);
+    return storage.getItem(key) === raw;
+  } catch {
+    return false;
+  }
+}
+
+type ConsentCall =
+  | { type: 'ok'; body: ConsentReceiptBody }
+  | { type: 'malformed' }
+  | { type: 'timeout' }
+  | { type: 'network' }
+  | { type: 'http'; status: number; code: string | null; retryAfter: number | null };
+
+async function consentCall(siteKey: string, body: {
+  requestId: string;
+  clientConsentId: string;
+  policyVersion: number;
+  choices: ConsentChoice[];
+}): Promise<ConsentCall> {
+  let last: ConsentCall = { type: 'network' };
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const outcome = await postConsent(siteKey, body);
+    last = outcome;
+    const retry = outcome.type === 'timeout' || outcome.type === 'network' || (outcome.type === 'http' && outcome.status === 429);
+    if (!retry || attempt === MAX_ATTEMPTS) return outcome;
+    const delay = outcome.type === 'http' && outcome.retryAfter != null ? outcome.retryAfter : 200 * attempt;
+    await wait(delay);
+  }
+  return last;
+}
+
+async function postConsent(siteKey: string, body: {
+  requestId: string;
+  clientConsentId: string;
+  policyVersion: number;
+  choices: ConsentChoice[];
+}): Promise<ConsentCall> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { type: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${CONSENT_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status === 200) {
+      const receipt = parseConsentReceipt(parsed);
+      return receipt ? { type: 'ok', body: receipt } : { type: 'malformed' };
+    }
+    return { type: 'http', status: response.status, code: errorCode(parsed), retryAfter: retryAfterMs(response) };
+  } catch (err) {
+    return isAbort(err) ? { type: 'timeout' } : { type: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchPolicy(siteKey: string): Promise<PolicyFetch> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { kind: 'unavailable' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${POLICY_PATH}`, {
+      method: 'GET',
+      headers: { 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status === 404 && errorCode(parsed) === 'policy_unpublished') return { kind: 'absent' };
+    if (response.status !== 200) return { kind: 'unavailable' };
+    const policy = parseConsentPolicy(parsed);
+    return policy ? { kind: 'published', policy } : { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function watchStorage(): void {
+  try {
+    const target = globalThis as Host & {
+      addEventListener?: (type: string, listener: (event: StorageEvent) => void) => void;
+    };
+    if (typeof target.addEventListener !== 'function') return;
+    target.addEventListener('storage', (event) => {
+      try {
+        const origin = pageOrigin();
+        const prefix = activePrefix;
+        if (!origin || !prefix || event.key !== consentStorageKey(SDK_MAJOR, origin, prefix)) return;
+        essentialDenied = false;
+        bannerStorageRefresh?.();
+      } catch {
+        /* Another tab's write must not throw on this page. */
+      }
+    });
+  } catch {
+    /* The next command still reads localStorage under the consent lock. */
   }
 }
 
