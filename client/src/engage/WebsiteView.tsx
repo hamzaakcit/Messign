@@ -5,6 +5,7 @@ import {
   type VisitorDetail, type VisitorSort, type VisitorStatus, type WebsiteEnvironment, type WebsiteInstallation,
 } from './websiteApi';
 import { ConsentPolicies } from './ConsentPolicyView';
+import { WebsiteAnalytics } from './WebsiteAnalytics';
 import { setEngageLeaveGuard, type EngageLeaveTab } from './leaveGuard';
 import { Button, Empty, ErrorLine, Select, formatTime } from './ui';
 
@@ -132,14 +133,15 @@ export function VisitorDetail({ id }: { id: string }): JSX.Element {
   );
 }
 
+type WebsiteArea = 'visitors' | 'consent' | 'analytics';
 type PendingMove =
-  | { kind: 'section'; area: 'visitors' | 'consent'; installationId: string }
+  | { kind: 'section'; area: WebsiteArea; installationId: string }
   | { kind: 'hub'; tab: EngageLeaveTab };
 
 /** The Website section: installation cards, filters, and the visitor table. */
 export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) => void; onHubLeave?: (tab: EngageLeaveTab) => void }): JSX.Element {
   const [installationId, setInstallationId] = useState('');
-  const [area, setArea] = useState<'visitors' | 'consent'>('visitors');
+  const [area, setArea] = useState<WebsiteArea>('visitors');
   const [consentDirty, setConsentDirty] = useState(false);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [environment, setEnvironment] = useState<'' | WebsiteEnvironment>('');
@@ -173,7 +175,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
     getNextPageParam: (last) => last.nextCursor,
   });
 
-  function requestMove(next: { area: 'visitors' | 'consent'; installationId: string }): void {
+  function requestMove(next: { area: WebsiteArea; installationId: string }): void {
     if (pendingMove) return;
     const leaving = area === 'consent' && consentDirty && (next.area !== 'consent' || next.installationId !== installationId);
     if (leaving) {
@@ -226,6 +228,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       <div role="tablist" aria-label="Website" className="mt-4 flex flex-wrap gap-1.5">
         <button type="button" role="tab" aria-selected={area === 'visitors'} data-testid="website-area-visitors" onClick={() => requestMove({ area: 'visitors', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'visitors' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Visitors</button>
         <button type="button" role="tab" aria-selected={area === 'consent'} data-testid="website-area-consent" onClick={() => requestMove({ area: 'consent', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'consent' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Consent policies</button>
+        <button type="button" role="tab" aria-selected={area === 'analytics'} data-testid="website-area-analytics" onClick={() => requestMove({ area: 'analytics', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'analytics' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Analytics</button>
       </div>
 
       {installations.isPending && <SkeletonRows testId="installations-loading" label="Loading installations" />}
@@ -279,6 +282,13 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       )}
       {area === 'consent' && selectedSite && (
         <ConsentPolicies key={selectedSite.id} installation={selectedSite} onDirtyChange={setConsentDirty} />
+      )}
+
+      {area === 'analytics' && sites.length > 0 && !selectedSite && (
+        <p className="mt-4 text-sm text-app-muted" data-testid="analytics-choose-installation">Select an installation to see its analytics.</p>
+      )}
+      {area === 'analytics' && selectedSite && (
+        <div className="mt-4"><WebsiteAnalytics key={selectedSite.id} installation={selectedSite} /></div>
       )}
 
       {area === 'visitors' && <>
