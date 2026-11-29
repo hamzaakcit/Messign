@@ -17,6 +17,7 @@ import { DevelopersPage } from '@/site/DevelopersPage';
 import { CompanyPage } from '@/site/CompanyPage';
 import { ContactPage } from '@/site/ContactPage';
 import { SolutionPage } from '@/site/SolutionPage';
+import { SiteNotFound } from '@/site/NotFoundPage';
 import { skipsDevLoginScreen } from '@/site/paths';
 import { ForcePasswordChangePage } from '@/pages/ForcePasswordChangePage';
 import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/productSurface';
@@ -175,6 +176,14 @@ function App() {
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/company" element={<CompanyPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          {/* Public not-found: the public address spaces and the bare solutions address. Workspace paths are not listed here. */}
+          <Route path="/not-found" element={<SiteNotFound />} />
+          <Route path="/solutions" element={<SiteNotFound />} />
+          <Route path="/engage/*" element={<SiteNotFound />} />
+          <Route path="/developers/*" element={<SiteNotFound />} />
+          <Route path="/company/*" element={<SiteNotFound />} />
+          <Route path="/contact/*" element={<SiteNotFound />} />
+          <Route path="/infrastructure/*" element={<SiteNotFound />} />
         </Route>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />

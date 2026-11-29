@@ -1,31 +1,20 @@
 import { Link, useParams } from 'react-router-dom';
-import { SOLUTIONS, SOLUTION_SLUGS, type SolutionSlug } from './content';
-import { PageHeader, SiteContainer, useSiteTitle } from './ui';
+import { SOLUTIONS, SOLUTION_SLUGS, type SolutionPageContent, type SolutionSlug } from './content';
+import { SiteNotFound } from './NotFoundPage';
+import { PageHeader, SiteContainer, useSiteMeta } from './ui';
 
 function isSolutionSlug(value: string | undefined): value is SolutionSlug {
   return SOLUTION_SLUGS.some((slug) => slug === value);
 }
 
-/** One page per solution in the menu. An unknown slug stays on the public site. */
+/** One page per solution slug. An unknown slug renders the public not-found page instead. */
 export function SolutionPage(): JSX.Element {
   const { slug } = useParams();
-  const content = isSolutionSlug(slug) ? SOLUTIONS[slug] : null;
-  useSiteTitle(content ? `${content.kicker} — Messign` : 'Not on this site');
+  return isSolutionSlug(slug) ? <SolutionContent content={SOLUTIONS[slug]} /> : <SiteNotFound />;
+}
 
-  if (!content) {
-    return (
-      <SiteContainer>
-        <PageHeader
-          kicker="Solutions"
-          title="This page is not on the site."
-          lede="The solution pages are customer engagement, marketing automation, enterprise messaging and wholesale messaging."
-        />
-        <Link to="/" className="mb-20 inline-flex text-[15px] font-medium text-[#1a56db] hover:underline">
-          Back to the homepage
-        </Link>
-      </SiteContainer>
-    );
-  }
+function SolutionContent({ content }: { content: SolutionPageContent }): JSX.Element {
+  useSiteMeta(`${content.title}: Messign`, content.description);
 
   return (
     <SiteContainer>

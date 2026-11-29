@@ -1,42 +1,88 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SITE_MENUS, type SiteMenu } from './content';
-import { SiteContainer, SiteMark, StatusMark } from './ui';
+import { SiteContainer, SiteMark } from './ui';
 
 interface SiteNavProps {
   isAuthenticated: boolean;
 }
 
+type MenuId = SiteMenu['id'];
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 /**
- * Product navigation. Desktop opens a panel from the header.
- * Small screens use the same links in a full-height menu.
+ * Primary navigation. Desktop opens a panel from the header on hover, focus, or click.
+ * Small screens use a full-height dialog with the same links.
+ *
+ * Keyboard and focus:
+ * - Escape closes the open desktop panel or the mobile dialog and returns focus to the control that opened it.
+ * - Moving focus out of the header closes the desktop panel.
+ * - Opening the mobile dialog moves focus into it; Tab cycles inside it while it is open; closing it returns focus
+ *   to the menu button.
+ * - The body does not scroll behind the mobile dialog.
  */
 export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
-  const [open, setOpen] = useState<SiteMenu['id'] | null>(null);
+  const [open, setOpen] = useState<MenuId | null>(null);
   const [mobile, setMobile] = useState(false);
   const panelId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const menuButtonRefs = useRef<Partial<Record<MenuId, HTMLButtonElement | null>>>({});
   const active = SITE_MENUS.find((menu) => menu.id === open) ?? null;
 
+  // Escape closes whatever is open and returns focus to the control that owns it.
   useEffect(() => {
     if (!mobile && !open) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(null);
+      if (event.key !== 'Escape') return;
+      if (mobile) {
         setMobile(false);
+      } else if (open) {
+        menuButtonRefs.current[open]?.focus();
+        setOpen(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mobile, open]);
 
+  // Lock the page behind the mobile dialog.
   useEffect(() => {
     document.body.style.overflow = mobile ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
   }, [mobile]);
+
+  // Focus moves into the mobile dialog when it opens, and back to its toggle when it closes.
+  const wasMobile = useRef(false);
+  useEffect(() => {
+    if (mobile) {
+      const first = dialogRef.current?.querySelector<HTMLElement>('a[href], button');
+      first?.focus();
+    } else if (wasMobile.current) {
+      mobileToggleRef.current?.focus();
+    }
+    wasMobile.current = mobile;
+  }, [mobile]);
+
+  const onDialogKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab' || !dialogRef.current) return;
+    const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   return (
     <header
@@ -45,17 +91,26 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
     >
       <SiteContainer>
         <div className="flex h-16 items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 text-[#101828]" aria-label="Messign home">
+          <Link to="/" className="flex items-center gap-2.5 rounded-md text-[#101828]" aria-label="Messign home">
             <SiteMark size={32} />
             <span className="text-[16px] font-medium tracking-[-0.02em]">Messign</span>
           </Link>
 
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+          <nav
+            className="hidden items-center gap-1 lg:flex"
+            aria-label="Primary"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(null);
+            }}
+          >
             {SITE_MENUS.map((menu) => {
               const expanded = open === menu.id;
               return (
                 <button
                   key={menu.id}
+                  ref={(element) => {
+                    menuButtonRefs.current[menu.id] = element;
+                  }}
                   type="button"
                   className={cn(
                     'rounded-full px-3 py-2 text-[14px] text-[#3d4d63] transition-colors hover:bg-[#e7edf5] hover:text-[#101828]',
@@ -75,10 +130,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
 
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
-              <Link
-                to="/dashboard"
-                className="hidden text-[14px] font-medium text-[#101828] lg:inline"
-              >
+              <Link to="/dashboard" className="hidden text-[14px] font-medium text-[#101828] lg:inline">
                 Workspace
               </Link>
             ) : (
@@ -91,88 +143,95 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
               </Link>
             )}
             <Link
-              to="/signup"
+              to="/engage"
               className="rounded-full bg-[#101828] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#1c283d] sm:px-4"
             >
-              Get Started
+              Explore Engage
             </Link>
             <button
+              ref={mobileToggleRef}
               type="button"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#101828]/10 lg:hidden"
               aria-expanded={mobile}
+              aria-controls={mobile ? 'site-mobile-menu' : undefined}
               aria-label={mobile ? 'Close menu' : 'Open menu'}
               onClick={() => {
                 setMobile((value) => !value);
                 setOpen(null);
               }}
             >
-              {mobile ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobile ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </button>
           </div>
         </div>
       </SiteContainer>
 
-      {active ? (
-        <div id={panelId} className="ms-menu hidden border-t border-[#101828]/10 bg-white lg:block">
-          <SiteContainer className="grid gap-10 py-8 lg:grid-cols-[1fr_16rem]">
-            <div className={cn('grid gap-10', active.groups.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1')}>
-              {active.groups.map((group) => (
-                <div key={group.title}>
-                  <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{group.title}</p>
-                  <ul className="mt-4 space-y-1">
-                    {group.links.map((link) => (
-                      <li key={`${group.title}-${link.label}`}>
-                        <NavLink
-                          to={link.href}
-                          onClick={() => setOpen(null)}
-                          className="block rounded-xl px-3 py-2.5 hover:bg-[#f3f5f8]"
-                        >
-                          <span className="flex items-center justify-between gap-3">
-                            <span className="text-[15px] font-medium text-[#101828]">{link.label}</span>
-                            <StatusMark status={link.status} />
-                          </span>
-                          <span className="mt-1 block text-[13px] leading-5 text-[#3d4d63]">{link.detail}</span>
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+      {/* The wrapper always exists, so every menu button's aria-controls points at a real element. */}
+      <div id={panelId}>
+        {active ? (
+          <div className="ms-menu hidden border-t border-[#101828]/10 bg-white lg:block">
+          <SiteContainer className="py-8">
+            <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{active.label}</p>
+            <ul className="mt-4 grid gap-1 sm:grid-cols-2">
+              {active.links.map((link) => (
+                <li key={`${active.id}-${link.href}`}>
+                  <NavLink to={link.href} onClick={() => setOpen(null)} className="block rounded-xl px-3 py-2.5 hover:bg-[#f3f5f8]">
+                    <span className="block text-[15px] font-medium text-[#101828]">{link.label}</span>
+                    <span className="mt-1 block text-[13px] leading-5 text-[#3d4d63]">{link.detail}</span>
+                  </NavLink>
+                </li>
               ))}
-            </div>
-            <p className="text-[14px] leading-6 text-[#3d4d63]">{active.note}</p>
+            </ul>
           </SiteContainer>
-        </div>
-      ) : null}
+          </div>
+        ) : null}
+      </div>
 
       {mobile ? (
-        <div className="fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto bg-[#f3f5f8] lg:hidden" role="dialog" aria-label="Menu">
+        <div
+          id="site-mobile-menu"
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          onKeyDown={onDialogKeyDown}
+          className="fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto bg-[#f3f5f8] lg:hidden"
+        >
           <SiteContainer className="py-6">
-            <div className="mb-6 flex gap-3">
+            <div className="mb-6 flex flex-wrap gap-3">
+              <Link
+                to="/engage"
+                onClick={() => setMobile(false)}
+                className="rounded-full bg-[#101828] px-4 py-2 text-[14px] text-white"
+              >
+                Explore Engage
+              </Link>
               {isAuthenticated ? (
-                <Link to="/dashboard" onClick={() => setMobile(false)} className="rounded-full bg-[#101828] px-4 py-2 text-[14px] text-white">
+                <Link to="/dashboard" onClick={() => setMobile(false)} className="rounded-full border border-[#101828]/15 px-4 py-2 text-[14px]">
                   Workspace
                 </Link>
               ) : (
-                <Link to="/login" data-testid="site-login-mobile" onClick={() => setMobile(false)} className="rounded-full border border-[#101828]/15 px-4 py-2 text-[14px]">
+                <Link
+                  to="/login"
+                  data-testid="site-login-mobile"
+                  onClick={() => setMobile(false)}
+                  className="rounded-full border border-[#101828]/15 px-4 py-2 text-[14px]"
+                >
                   Login
                 </Link>
               )}
-              <Link to="/signup" onClick={() => setMobile(false)} className="rounded-full bg-[#1a56db] px-4 py-2 text-[14px] text-white">
-                Get Started
-              </Link>
             </div>
             {SITE_MENUS.map((menu) => (
-              <section key={menu.id} className="border-t border-[#101828]/10 py-5">
-                <h2 className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{menu.label}</h2>
+              <section key={menu.id} aria-labelledby={`mobile-${menu.id}`} className="border-t border-[#101828]/10 py-5">
+                <h2 id={`mobile-${menu.id}`} className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">
+                  {menu.label}
+                </h2>
                 <ul className="mt-3 space-y-3">
-                  {menu.groups.flatMap((group) => group.links).map((link) => (
-                    <li key={`${menu.id}-${link.href}-${link.label}`}>
+                  {menu.links.map((link) => (
+                    <li key={`${menu.id}-${link.href}`}>
                       <Link to={link.href} onClick={() => setMobile(false)} className="block">
                         <span className="text-[16px] text-[#101828]">{link.label}</span>
-                        <span className="mt-1 flex items-center gap-2 text-[13px] text-[#3d4d63]">
-                          <StatusMark status={link.status} />
-                          {link.detail}
-                        </span>
+                        <span className="mt-1 block text-[13px] text-[#3d4d63]">{link.detail}</span>
                       </Link>
                     </li>
                   ))}

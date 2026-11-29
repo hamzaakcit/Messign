@@ -1,148 +1,53 @@
 import { useState } from 'react';
 import { SiteMark } from './ui';
 
-const TABS = ['Customers', 'Journeys', 'Campaigns', 'Segments', 'Templates'] as const;
-type WorkspaceTab = (typeof TABS)[number];
-
 /**
- * Hero composition: the real Engage section names, a send-gate reminder, and the paper-plane mark.
- * Sample layout only. It is not a screenshot and it shows no metrics.
+ * Hero composition: one customer, one consent record, one approved journey, and the send decision.
+ * It is an illustration with example data. It is labelled as a sample and shows no metrics.
+ *
+ * Contrast: every text colour here is a solid colour that passes 4.5:1 on its navy background (measured in
+ * docs/public-site, Session 3). Hierarchy comes from weight, size and surface, not from fading the text.
  */
 export function HeroStage(): JSX.Element {
   return (
     <div className="ms-rise" style={{ animationDelay: '80ms' }}>
       <div className="overflow-hidden rounded-[28px] border border-[#d5deea] bg-[#0c1733] text-white shadow-[0_24px_60px_rgba(16,24,40,0.16)]">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
+        <div className="flex items-center justify-between border-b border-[#2a3a5c] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
             <SiteMark size={30} />
             <div>
               <p className="text-[12px] font-medium tracking-wide text-white">Engage</p>
-              <p className="text-[11px] text-white/50">Workspace sections</p>
+              <p className="text-[11px] text-[#a8b6cc]">Example workspace</p>
             </div>
           </div>
-          <p className="text-[11px] text-white/45">Sample layout</p>
+          <p className="rounded-full bg-[#1b2b4d] px-2.5 py-1 text-[11px] text-[#c9d3e3]">Sample layout</p>
         </div>
-        <div className="flex flex-wrap gap-1 px-3 py-3 sm:px-4">
-          {TABS.map((tab, index) => (
-            <span
-              key={tab}
-              className={
-                index === 0
-                  ? 'shrink-0 rounded-full bg-white/12 px-3 py-1 text-[12px] text-white'
-                  : 'shrink-0 rounded-full px-3 py-1 text-[12px] text-white/55'
-              }
-            >
-              {tab}
-            </span>
-          ))}
-        </div>
-        <div className="grid gap-px bg-white/10 sm:grid-cols-5">
+        <div className="grid gap-px bg-[#2a3a5c] sm:grid-cols-5">
           {[
-            ['Customer', 'Sample reader'],
-            ['Address', 'reader@example.com'],
-            ['Email consent', 'On the ledger'],
+            ['Customer', 'Example customer'],
+            ['Email', 'One active address'],
+            ['Consent', 'Recorded with its source'],
             ['Journey', 'Approved, then active'],
-            ['Campaign', 'One step, same gate'],
+            ['Send decision', 'Allowed or held, with reason'],
           ].map(([label, value]) => (
             <div key={label} className="bg-[#0c1733] px-4 py-5 sm:py-6">
-              <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">{label}</p>
-              <p className="mt-2 text-[14px] leading-5 text-white/90">{value}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#9fb0cc]">{label}</p>
+              <p className="mt-2 text-[14px] leading-5 text-[#e6ecf5]">{value}</p>
             </div>
           ))}
         </div>
-        <div className="grid gap-px border-t border-white/10 bg-white/10 md:grid-cols-[1.3fr_0.7fr]">
+        <div className="grid gap-px border-t border-[#2a3a5c] bg-[#2a3a5c] md:grid-cols-[1.3fr_0.7fr]">
           <div className="bg-[#0c1733] px-5 py-5 sm:px-6">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">Marketing email</p>
-            <p className="mt-2 text-[15px] text-white/90">Subject line stays in the template. The address is the tenant’s.</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#9fb0cc]">Marketing email</p>
+            <p className="mt-2 text-[15px] text-[#e6ecf5]">The subject and body come from the template. The unsubscribe link is required.</p>
           </div>
           <div className="bg-[#132044] px-5 py-5 sm:px-6">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-[#9db7ff]">Send gate</p>
-            <p className="mt-2 text-[14px] leading-5 text-white/80">Consent, suppression, quiet hours and the budget cap run before a message exists.</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#9db7ff]">Send decision</p>
+            <p className="mt-2 text-[14px] leading-5 text-[#c9d3e3]">
+              Consent and suppression are checked before a marketing message is created.
+            </p>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-const PANELS: Record<WorkspaceTab, { title: string; rows: string[]; note: string }> = {
-  Customers: {
-    title: 'Profiles, with history',
-    rows: ['One active email and one active phone', 'Older addresses kept for matching', 'Consent stored as a ledger, not a checkbox'],
-    note: 'A hand-added customer uses the same write path as the ingestion API.',
-  },
-  Journeys: {
-    title: 'A definition, then a version',
-    rows: ['Trigger: event, API call, or date', 'Wait, branch, holdout, exit', 'Email step. WhatsApp step on the tenant account'],
-    note: 'An unapproved version cannot be activated. There is no SMS step.',
-  },
-  Campaigns: {
-    title: 'One send, one step',
-    rows: ['A segment, a template, a person who presses send', 'The audience is consent-only', 'The same gate as a journey message'],
-    note: 'A campaign is a one-step journey plus a record. It can be resumed if it stops.',
-  },
-  Segments: {
-    title: 'Rules you can count',
-    rows: ['Attributes and order history', 'A preview before the segment is saved', 'A scheduled run enrolls once per profile'],
-    note: 'Counts come from the tenant’s own data. This page has none.',
-  },
-  Templates: {
-    title: 'Email HTML, and WhatsApp mappings',
-    rows: ['Email is edited as Unlayer HTML', 'Missing variables fail the render', 'WhatsApp maps onto a template the tenant registered'],
-    note: 'Marketing email must carry a one-click unsubscribe link.',
-  },
-};
-
-/**
- * Tabbed layout of the Engage workspace. Labels match the product.
- * The rows describe behavior, not a tenant’s numbers.
- */
-export function WorkspaceStage(): JSX.Element {
-  const [tab, setTab] = useState<WorkspaceTab>('Customers');
-  const panel = PANELS[tab];
-
-  return (
-    <div className="overflow-hidden rounded-[28px] border border-[#d5deea] bg-[#0c1733] text-white">
-      <div className="flex flex-col gap-3 border-b border-white/10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div>
-          <p className="text-[12px] uppercase tracking-[0.16em] text-white/45">Workspace</p>
-          <p className="mt-1 text-[15px] text-white">The Engage sections a signed-in tenant sees</p>
-        </div>
-        <p className="text-[12px] text-white/45">Sample structure. No live data.</p>
-      </div>
-      <div className="flex flex-wrap gap-1 px-3 py-3 sm:px-5" role="tablist" aria-label="Workspace sections">
-        {TABS.map((item) => {
-          const selected = item === tab;
-          return (
-            <button
-              key={item}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setTab(item)}
-              className={
-                selected
-                  ? 'shrink-0 rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-[#0c1733]'
-                  : 'shrink-0 rounded-full px-3 py-1.5 text-[13px] text-white/65 hover:text-white'
-              }
-            >
-              {item}
-            </button>
-          );
-        })}
-      </div>
-      <div className="grid gap-8 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.1fr_0.9fr]" role="tabpanel">
-        <div>
-          <h3 className="text-[1.6rem] font-medium tracking-[-0.03em]">{panel.title}</h3>
-          <ul className="mt-5 space-y-3">
-            {panel.rows.map((row) => (
-              <li key={row} className="border-t border-white/10 pt-3 text-[15px] leading-6 text-white/85">
-                {row}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="self-end text-[14px] leading-6 text-white/60">{panel.note}</p>
       </div>
     </div>
   );
@@ -151,9 +56,9 @@ export function WorkspaceStage(): JSX.Element {
 const CODE_TABS = [
   {
     id: 'http',
-    label: 'Ingestion API',
+    label: 'Profile upsert',
     code: `POST /api/engage/v1/profiles:upsert
-x-api-key: <tenant api key>
+x-api-key: <your tenant key>
 Content-Type: application/json
 
 {
@@ -163,19 +68,28 @@ Content-Type: application/json
 }`,
   },
   {
-    id: 'sdk',
-    label: 'Website SDK',
-    code: `<script
-  async
-  src="https://www.messign.com/sdk/v1/loader.js"
-  data-site-key="msk_..."
-></script>`,
+    id: 'track',
+    label: 'Record events',
+    code: `POST /api/engage/v1/events:track
+x-api-key: <your tenant key>
+Content-Type: application/json
+
+{
+  "events": [
+    {
+      "client_event_id": "order-88121",
+      "external_id": "customer-1001",
+      "name": "order_placed",
+      "occurred_at": "2026-11-30T10:00:00Z"
+    }
+  ]
+}`,
   },
 ] as const;
 
 /**
- * Two real surfaces: the ingestion API and the website loader.
- * The loader does not create a visitor and does not record events.
+ * Request examples for the developer page. Paths only: the API host is not published here, and no key is shown.
+ * The tab state lives in the page. The examples match the request contract in server/src/engage/openapi.ts.
  */
 export function CodeStage(): JSX.Element {
   const [current, setCurrent] = useState<(typeof CODE_TABS)[number]['id']>('http');
@@ -183,7 +97,7 @@ export function CodeStage(): JSX.Element {
 
   return (
     <div className="overflow-hidden rounded-[28px] border border-[#d5deea] bg-[#101828]">
-      <div className="flex gap-1 border-b border-white/10 px-3 py-3" role="tablist" aria-label="Developer surfaces">
+      <div className="flex flex-wrap gap-1 border-b border-[#2a3a5c] px-3 py-3" role="tablist" aria-label="Request examples">
         {CODE_TABS.map((item) => {
           const selected = item.id === current;
           return (
@@ -191,12 +105,14 @@ export function CodeStage(): JSX.Element {
               key={item.id}
               type="button"
               role="tab"
+              id={`code-tab-${item.id}`}
               aria-selected={selected}
+              aria-controls="code-panel"
               onClick={() => setCurrent(item.id)}
               className={
                 selected
                   ? 'rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-[#101828]'
-                  : 'rounded-full px-3 py-1.5 text-[13px] text-white/60 hover:text-white'
+                  : 'rounded-full px-3 py-1.5 text-[13px] text-[#c9d3e3] hover:text-white'
               }
             >
               {item.label}
@@ -204,9 +120,11 @@ export function CodeStage(): JSX.Element {
           );
         })}
       </div>
-      <pre className="overflow-x-auto p-5 text-[13px] leading-6 text-[#d6e4ff] sm:p-6">
-        <code>{tab.code}</code>
-      </pre>
+      <div id="code-panel" role="tabpanel" aria-labelledby={`code-tab-${tab.id}`}>
+        <pre className="overflow-x-auto p-5 text-[13px] leading-6 text-[#d6e4ff] sm:p-6">
+          <code>{tab.code}</code>
+        </pre>
+      </div>
     </div>
   );
 }

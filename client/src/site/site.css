@@ -45,6 +45,19 @@
   }
 }
 
+/* Keyboard focus is visible on interactive controls. Focus that the page moves to a section after a hash link is not
+   outlined: it only marks where the keyboard continues. */
+.ms-site a:focus-visible,
+.ms-site button:focus-visible,
+.ms-site [role="tab"]:focus-visible {
+  outline: 2px solid #1a56db;
+  outline-offset: 2px;
+}
+
+.ms-site [tabindex="-1"]:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ms-site,
   .ms-site *,

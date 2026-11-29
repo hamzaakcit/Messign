@@ -1,4 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CompanyPage } from '@/site/CompanyPage';
 import { ContactPage } from '@/site/ContactPage';
@@ -6,27 +9,90 @@ import { DevelopersPage } from '@/site/DevelopersPage';
 import { EngagePage } from '@/site/EngagePage';
 import { HomePage } from '@/site/HomePage';
 import { InfrastructurePage } from '@/site/InfrastructurePage';
+import { SiteFooter } from '@/site/SiteFooter';
 import { SiteNav } from '@/site/SiteNav';
 import { SiteShell } from '@/site/SiteShell';
 import { SolutionPage } from '@/site/SolutionPage';
+import { SiteNotFound } from '@/site/NotFoundPage';
 import { skipsDevLoginScreen } from '@/site/paths';
+import { SignUpPage } from '@/pages/SignUpPage';
 
-const BANNED = [/SOC\s*2/i, /ISO\s*\d/i, /GDPR/i, /KVKK/i, /Kitapyurdu/i, /Lilyana/i, /trusted by/i, /\d+\s*%/, /\d+\s+countries/i];
+/** Public copy must not contain any of these: readiness words, unverified reach, compliance, sales or sign-up CTAs. */
+const BANNED = [
+  /not built/i,
+  /partly available/i,
+  /in the workspace/i,
+  /by partnership/i,
+  /every channel/i,
+  /global/i,
+  /second line/i,
+  /contact sales/i,
+  /get started/i,
+  /\bSMS\b/,
+  /push notification/i,
+  /pop-?ups?/i,
+  /wholesale/i,
+  /\bAI\b/,
+  /agentic/i,
+  /autonomous/i,
+  /self-improving/i,
+  /compliant/i,
+  /compliance/i,
+  /certif/i,
+  /\bGDPR\b/,
+  /\bKVKK\b/,
+  /\bISO\s*\d/i,
+  /SOC\s*2/i,
+  /trusted by/i,
+  /coming soon/i,
+  /roadmap/i,
+  /\bbeta\b/i,
+  /\d+\s*%/,
+  /\d+\s+countries/i,
+  /Kitapyurdu/i,
+  /Lilyana/i,
+  /\bmock\b/i,
+  /feature flag/i,
+  /production gate/i,
+];
 
-function renderAt(path: string, page: JSX.Element): void {
-  render(
+function renderPublic(path: string, page: JSX.Element, routePath = path): ReturnType<typeof render> {
+  return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<SiteShell />}>
-          <Route path={path} element={page} />
+          <Route path={routePath} element={page} />
         </Route>
       </Routes>
     </MemoryRouter>,
   );
 }
 
-describe('public site', () => {
-  it('keeps the marketing homepage outside the dev sign-in screen', () => {
+function setReducedMotion(matches: boolean): void {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('reduce') ? matches : false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+  setReducedMotion(false);
+});
+
+afterEach(() => {
+  document.body.style.overflow = '';
+});
+
+describe('public site: routing', () => {
+  it('keeps the public pages outside the dev sign-in screen', () => {
     expect(skipsDevLoginScreen('/')).toBe(true);
     expect(skipsDevLoginScreen('/engage')).toBe(true);
     expect(skipsDevLoginScreen('/solutions/wholesale')).toBe(true);
@@ -35,61 +101,387 @@ describe('public site', () => {
     expect(skipsDevLoginScreen('/dashboard')).toBe(false);
     expect(skipsDevLoginScreen('/marketing')).toBe(false);
   });
+});
 
-  it('opens with the positioning line and a login destination', () => {
-    renderAt('/', <HomePage />);
-    expect(screen.getByRole('heading', { level: 1, name: /Every message/i })).toBeInTheDocument();
-    const login = screen.getAllByRole('link', { name: 'Login' });
-    expect(login.length).toBeGreaterThan(0);
-    for (const link of login) expect(link).toHaveAttribute('href', '/login');
-    const home = screen.getByRole('link', { name: 'Messign home' });
-    const mark = home.querySelector('svg');
-    expect(mark?.innerHTML ?? '').toContain('M10 32L52 14L44 32L52 50L10 32Z');
-    expect(mark?.innerHTML ?? '').not.toContain('M28 27Q31 30.5 34 27');
-    expect(screen.getByRole('link', { name: 'Explore Messign' })).toHaveAttribute('href', '/engage');
-    expect(screen.getAllByRole('link', { name: 'Contact Sales' })[0]).toHaveAttribute('href', '/contact');
+describe('homepage', () => {
+  it('opens with the approved headline, subhead and CTA destinations', () => {
+    renderPublic('/', <HomePage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Build journeys for your customers, have your team approve them, and see the reason for every message that is sent or held.',
+      ),
+    ).toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', { name: 'Explore Engage' })) {
+      expect(link).toHaveAttribute('href', '/engage');
+    }
+    expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/#workflow');
   });
 
-  it('opens the product menu', () => {
+  it('removes the account-creation note and every dead conversion CTA', () => {
+    const { container } = renderPublic('/', <HomePage />);
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/does not register a company/i);
+    expect(text).not.toMatch(/Take the product tour/i);
+    expect(screen.queryByRole('link', { name: /contact sales/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /get started/i })).toBeNull();
+  });
+
+  it('tells one workflow story with no channel matrix', () => {
+    const { container } = renderPublic('/', <HomePage />);
+    expect(container.querySelector('#channels')).toBeNull();
+    expect(container.querySelector('#website')).toBeNull();
+    expect(container.querySelector('#wholesale')).toBeNull();
+    const steps = within(container.querySelector('#workflow') as HTMLElement).getAllByRole('link');
+    expect(steps.map((link) => link.getAttribute('href'))).toEqual([
+      '/engage#profiles',
+      '/engage#consent',
+      '/engage#segments',
+      '/engage#templates',
+      '/engage#journeys',
+      '/engage#approval',
+      '/engage#send-decisions',
+    ]);
+  });
+
+  it('keeps the Login destination', () => {
+    renderPublic('/', <HomePage />);
+    for (const link of screen.getAllByRole('link', { name: 'Login' })) {
+      expect(link).toHaveAttribute('href', '/login');
+    }
+  });
+});
+
+describe('navigation', () => {
+  it('shows the three product menus, with no readiness words and no removed items', () => {
+    render(
+      <MemoryRouter>
+        <SiteNav isAuthenticated={false} />
+      </MemoryRouter>,
+    );
+    const labels = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['Products', 'Developers', 'Company']));
+    expect(labels).not.toContain('Solutions');
+    expect(screen.queryByRole('link', { name: 'Get Started' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Contact' })).toBeNull();
+  });
+
+  it('opens the products menu with the approved links only', () => {
     render(
       <MemoryRouter>
         <SiteNav isAuthenticated={false} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Products' }));
-    expect(screen.getByRole('link', { name: /Email marketing/i })).toHaveAttribute('href', '/engage#email');
-    expect(screen.getByRole('link', { name: /A2P wholesale SMS/i })).toHaveAttribute('href', '/infrastructure#wholesale');
+    const menu = document.getElementById(screen.getByRole('button', { name: 'Products' }).getAttribute('aria-controls') ?? '');
+    expect(menu).not.toBeNull();
+    const links = within(menu as HTMLElement).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/engage',
+      '/engage#email',
+      '/engage#journeys',
+      '/engage#profiles',
+    ]);
   });
 
-  it('states that live SMS campaigns are not in Engage', () => {
-    renderAt('/engage', <EngagePage />);
-    expect(screen.getByRole('heading', { name: 'SMS campaigns' })).toBeInTheDocument();
-    expect(screen.getByText(/There is no live SMS campaign in Engage/i)).toBeInTheDocument();
+  it('gives every menu button a controls target that exists, open or closed', () => {
+    render(
+      <MemoryRouter>
+        <SiteNav isAuthenticated={false} />
+      </MemoryRouter>,
+    );
+    for (const button of screen.getAllByRole('button')) {
+      const id = button.getAttribute('aria-controls');
+      if (!id) continue;
+      expect(document.getElementById(id), `${button.textContent} controls ${id}`).not.toBeNull();
+    }
   });
 
-  it('does not publish coverage, certifications or customer names', () => {
-    const pages: Array<[string, JSX.Element]> = [
-      ['/', <HomePage />],
-      ['/engage', <EngagePage />],
-      ['/infrastructure', <InfrastructurePage />],
-      ['/developers', <DevelopersPage />],
-      ['/company', <CompanyPage />],
-      ['/contact', <ContactPage />],
-      ['/solutions/wholesale', <SolutionPage />],
+  it('lists only the approved links in the footer', () => {
+    render(
+      <MemoryRouter>
+        <SiteFooter />
+      </MemoryRouter>,
+    );
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual(
+      expect.arrayContaining(['/engage', '/engage#email', '/engage#journeys', '/engage#profiles', '/developers#api', '/developers#integrations', '/company', '/login']),
+    );
+    expect(hrefs).not.toContain('/contact');
+    expect(hrefs).not.toContain('/signup');
+    expect(hrefs.some((href) => href?.startsWith('/solutions'))).toBe(false);
+  });
+
+  it('closes the open products menu with Escape and returns focus to its button', () => {
+    render(
+      <MemoryRouter>
+        <SiteNav isAuthenticated={false} />
+      </MemoryRouter>,
+    );
+    const button = screen.getByRole('button', { name: 'Products' });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('opens the mobile dialog, moves focus into it, locks scroll, and closes with Escape back to the toggle', () => {
+    render(
+      <MemoryRouter>
+        <SiteNav isAuthenticated={false} />
+      </MemoryRouter>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Open menu' });
+    fireEvent.click(toggle);
+    const dialog = screen.getByRole('dialog', { name: 'Menu' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open menu' }));
+  });
+});
+
+describe('hash navigation', () => {
+  it('scrolls to a section named in the address on direct load and focuses it without a second scroll', () => {
+    renderPublic('/engage#journeys', <EngagePage />, '/engage');
+    const target = document.getElementById('journeys') as HTMLElement;
+    expect(target.scrollIntoView).toBeDefined();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    expect(document.activeElement).toBe(target);
+  });
+
+  it('scrolls instantly under reduced motion', () => {
+    setReducedMotion(true);
+    renderPublic('/engage#approval', <EngagePage />, '/engage');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
+  });
+
+  it('follows an in-page link to its section', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<SiteShell />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/engage" element={<EngagePage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const workflowLink = screen.getByRole('link', { name: 'Read how it works' });
+    fireEvent.click(workflowLink);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.getElementById('workflow'));
+  });
+
+  it('does nothing for an address whose section does not exist', () => {
+    renderPublic('/engage#sms', <EngagePage />, '/engage');
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    expect(document.getElementById('sms')).toBeNull();
+  });
+
+  it('keeps the removed channel anchors out of the Engage page', () => {
+    const { container } = renderPublic('/engage', <EngagePage />);
+    for (const id of ['sms', 'whatsapp', 'website', 'push', 'popup', 'wholesale']) {
+      expect(container.querySelector(`#${id}`), id).toBeNull();
+    }
+  });
+});
+
+describe('Engage page', () => {
+  it('answers the workflow question in the approved order', () => {
+    const { container } = renderPublic('/engage', <EngagePage />);
+    const order = Array.from(container.querySelectorAll('section[id]')).map((section) => section.id);
+    expect(order).toEqual(['profiles', 'consent', 'segments', 'templates', 'journeys', 'approval', 'send-decisions', 'email']);
+    expect(container.textContent ?? '').not.toMatch(/Website SDK|event tracking|loader/i);
+  });
+});
+
+describe('developer page', () => {
+  it('lists the verified endpoints and does not publish an API host or the public OpenAPI path', () => {
+    const { container } = renderPublic('/developers', <DevelopersPage />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('POST /api/engage/v1/profiles:upsert');
+    expect(text).toContain('POST /api/engage/v1/events:track');
+    expect(text).toContain('POST /api/engage/v1/journeys/{key}/trigger');
+    expect(text).toContain('x-api-key');
+    expect(text).not.toMatch(/openapi\.json/i);
+    expect(text).not.toMatch(/https?:\/\//);
+    expect(text).not.toMatch(/loader\.js/i);
+  });
+});
+
+describe('solution slugs and not-found', () => {
+  it('renders the public not-found page for an unknown solution slug', () => {
+    renderPublic('/solutions/unknown', <SolutionPage />, '/solutions/:slug');
+    expect(screen.getByRole('heading', { level: 1, name: 'This page has moved or does not exist.' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Explore Engage' })[0]).toHaveAttribute('href', '/engage');
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    expect(document.body.textContent).not.toMatch(/Not on this site/);
+  });
+
+  it('keeps the four solution pages reachable with their own title', () => {
+    for (const slug of ['engagement', 'automation', 'enterprise', 'wholesale']) {
+      const view = renderPublic(`/solutions/${slug}`, <SolutionPage />, '/solutions/:slug');
+      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+      expect(document.title).toMatch(/Messign$/);
+      view.unmount();
+    }
+  });
+
+  it('renders the not-found page directly', () => {
+    render(
+      <MemoryRouter>
+        <SiteNotFound />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'This page has moved or does not exist.' })).toBeInTheDocument();
+  });
+});
+
+describe('route metadata', () => {
+  const pages: Array<[string, JSX.Element, string]> = [
+    ['/', <HomePage />, '/'],
+    ['/engage', <EngagePage />, '/engage'],
+    ['/developers', <DevelopersPage />, '/developers'],
+    ['/company', <CompanyPage />, '/company'],
+    ['/contact', <ContactPage />, '/contact'],
+    ['/infrastructure', <InfrastructurePage />, '/infrastructure'],
+  ];
+
+  it('gives each public route its own title and description, with no generic title', () => {
+    const titles = new Set<string>();
+    for (const [path, page, routePath] of pages) {
+      const view = renderPublic(path, page, routePath);
+      const description = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
+      expect(document.title, path).not.toMatch(/Messign Workspace/);
+      expect(document.title.length, path).toBeGreaterThan(5);
+      expect(description.length, path).toBeGreaterThan(40);
+      for (const pattern of BANNED) {
+        expect(description, `${path} description matched ${pattern}`).not.toMatch(pattern);
+      }
+      titles.add(document.title);
+      view.unmount();
+    }
+    expect(titles.size).toBe(pages.length);
+  });
+
+  it('restores the previous document title when a page unmounts', () => {
+    document.title = 'Before';
+    const view = renderPublic('/company', <CompanyPage />, '/company');
+    expect(document.title).toBe('About Messign');
+    view.unmount();
+    expect(document.title).toBe('Before');
+  });
+
+  it('gives the sign-up address an honest title and description', () => {
+    render(
+      <MemoryRouter>
+        <SignUpPage />
+      </MemoryRouter>,
+    );
+    expect(document.title).toBe('Messign accounts');
+    expect(screen.getByText(/provisioned by the Messign team/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Contact them/i)).toBeNull();
+  });
+});
+
+describe('contact and access', () => {
+  it('states how access works and offers no contact form, address or request action', () => {
+    const { container } = renderPublic('/contact', <ContactPage />, '/contact');
+    expect(container.querySelectorAll('form, input, textarea')).toHaveLength(0);
+    expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(container.textContent ?? '').toMatch(/provisioned by the Messign team/i);
+    for (const link of screen.getAllByRole('link', { name: 'Login' })) expect(link).toHaveAttribute('href', '/login');
+    expect(screen.getAllByRole('link', { name: 'Explore Engage' })[0]).toHaveAttribute('href', '/engage');
+    expect(container.textContent ?? '').not.toMatch(/contact us|request access|contact your administrator/i);
+  });
+});
+
+describe('public copy', () => {
+  it('does not publish coverage, certifications, customer names, readiness words, or channels that are not public', () => {
+    const pages: Array<[string, JSX.Element, string]> = [
+      ['/', <HomePage />, '/'],
+      ['/engage', <EngagePage />, '/engage'],
+      ['/infrastructure', <InfrastructurePage />, '/infrastructure'],
+      ['/developers', <DevelopersPage />, '/developers'],
+      ['/company', <CompanyPage />, '/company'],
+      ['/contact', <ContactPage />, '/contact'],
+      ['/solutions/wholesale', <SolutionPage />, '/solutions/:slug'],
+      ['/solutions/enterprise', <SolutionPage />, '/solutions/:slug'],
+      ['/solutions/automation', <SolutionPage />, '/solutions/:slug'],
+      ['/solutions/engagement', <SolutionPage />, '/solutions/:slug'],
     ];
-    for (const [path, page] of pages) {
-      const view = render(
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path={path.startsWith('/solutions') ? '/solutions/:slug' : path} element={page} />
-          </Routes>
-        </MemoryRouter>,
-      );
+    for (const [path, page, routePath] of pages) {
+      const view = renderPublic(path, page, routePath);
       const text = view.container.textContent ?? '';
       for (const pattern of BANNED) {
         expect(text, `${path} matched ${pattern}`).not.toMatch(pattern);
       }
       view.unmount();
+    }
+  });
+});
+
+describe('crawl files', () => {
+  // Vitest runs from the client package root, where the static public folder lives.
+  const read = (name: string) => readFileSync(resolve(process.cwd(), 'public', name), 'utf8');
+
+  it('ships a robots.txt that allows the public site and points at the sitemap', () => {
+    const robots = read('robots.txt');
+    expect(robots).toMatch(/User-agent:\s*\*/);
+    expect(robots).toMatch(/Allow:\s*\//);
+    expect(robots).toMatch(/Sitemap:\s*https:\/\/www\.messign\.com\/sitemap\.xml/);
+  });
+
+  it('lists only the launch-ready routes in the sitemap', () => {
+    const sitemap = read('sitemap.xml');
+    const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((match) => match[1]);
+    expect(locs).toEqual([
+      'https://www.messign.com/',
+      'https://www.messign.com/engage',
+      'https://www.messign.com/developers',
+      'https://www.messign.com/company',
+      'https://www.messign.com/login',
+      'https://www.messign.com/signup',
+    ]);
+  });
+});
+
+describe('palette contrast', () => {
+  function luminance(hex: string): number {
+    const value = hex.replace('#', '');
+    const channels = [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16) / 255);
+    const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function ratio(a: string, b: string): number {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  it('keeps the text colours used on navy at 4.5:1 or more', () => {
+    const navy = '#0c1733';
+    const panel = '#132044';
+    for (const colour of ['#9db7ff', '#9fb0cc', '#a8b6cc', '#c9d3e3', '#e6ecf5']) {
+      expect(ratio(colour, navy), `${colour} on ${navy}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(colour, panel), `${colour} on ${panel}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps the muted text on the paper and band grounds at 4.5:1 or more', () => {
+    for (const ground of ['#f3f5f8', '#e7edf5']) {
+      expect(ratio('#5c6b80', ground), `#5c6b80 on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio('#1a56db', ground), `#1a56db on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
