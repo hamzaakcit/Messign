@@ -222,6 +222,81 @@ export async function getWebsiteEventsStats(installationId: string, range: { fro
   return fetchAPI<EventsStatsView>(`/engage/website/installations/${encodeURIComponent(installationId)}/events/stats${qs ? `?${qs}` : ''}`);
 }
 
+export interface PushAction { action: string; title: string }
+
+export type AudienceRule =
+  | { all: true }
+  | { new_visitors: { sinceDays: number } }
+  | { returning_visitors: true }
+  | { viewed_page: { pattern: string; withinDays: number } }
+  | { performed_event: { name: string; withinDays: number } }
+  | { did_not_perform_event: { name: string; withinDays: number } }
+  | { and: AudienceRule[] }
+  | { or: AudienceRule[] };
+
+export interface PushSendCounts { queued: number; sending: number; accepted: number; failed: number; clicked: number }
+
+export type PushCampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'completed' | 'canceled';
+
+export interface PushCampaign {
+  id: string;
+  name: string;
+  title: string;
+  body: string | null;
+  iconUrl: string | null;
+  imageUrl: string | null;
+  destinationUrl: string | null;
+  actions: PushAction[];
+  audienceRule: AudienceRule;
+  status: PushCampaignStatus;
+  scheduledAt: string;
+  timezone: string;
+  createdAt: string;
+  sendCounts: PushSendCounts;
+}
+
+export interface CreatePushCampaignInput {
+  name: string;
+  title: string;
+  body?: string;
+  iconUrl?: string;
+  imageUrl?: string;
+  destinationUrl?: string;
+  actions?: PushAction[];
+  audienceRule?: AudienceRule;
+  scheduledAt?: string;
+  timezone?: string;
+  idempotencyKey?: string;
+}
+
+/** The installation's push campaigns, newest first. */
+export async function listPushCampaigns(installationId: string): Promise<PushCampaign[]> {
+  const body = await fetchAPI<{ campaigns: PushCampaign[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns`);
+  return body.campaigns;
+}
+
+/** One campaign with its current, live send counts. */
+export async function getPushCampaign(installationId: string, campaignId: string): Promise<PushCampaign> {
+  return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}`);
+}
+
+/** Creates and immediately schedules a campaign — the audience is resolved and sends are queued in the
+ * same call. `recipientsQueued` is how many subscriptions actually matched. */
+export async function createPushCampaign(installationId: string, input: CreatePushCampaignInput): Promise<{ campaign: PushCampaign; recipientsQueued: number }> {
+  return fetchAPI<{ campaign: PushCampaign; recipientsQueued: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
+export async function cancelPushCampaign(installationId: string, campaignId: string): Promise<PushCampaign> {
+  return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
 /** Revoke one visitor. A repeated call reports the original actor and time. */
 export async function revokeWebsiteVisitor(id: string): Promise<VisitorRevokeResult> {
   const body = await fetchAPI<VisitorRevokeResult>(`/engage/website/visitors/${encodeURIComponent(id)}/revoke`, {
