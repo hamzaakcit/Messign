@@ -334,17 +334,154 @@ describe('Engage page', () => {
   });
 });
 
+/**
+ * The Developers page. Each test works the page the way a visitor does: buttons by name, visible text, and the selected
+ * state read from aria-pressed. The examples are checked against the server contract in ./developers/examples.ts.
+ */
 describe('developer page', () => {
-  it('lists the verified endpoints and does not publish an API host or the public OpenAPI path', () => {
+  const PLACEHOLDER = 'https://api.example.com';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  const explorer = (): HTMLElement => screen.getByRole('group', { name: 'Operation' }).parentElement as HTMLElement;
+  const choose = (name: string): void => {
+    fireEvent.click(within(explorer()).getByRole('button', { name }));
+  };
+
+  it('lists the verified endpoints, one at a time, and does not publish an API origin or the public OpenAPI path', () => {
     const { container } = renderPublic('/developers', <DevelopersPage />);
+    const expected: Array<[string, string]> = [
+      ['Profile', '/api/engage/v1/profiles:upsert'],
+      ['Event', '/api/engage/v1/events:track'],
+      ['Journey trigger', '/api/engage/v1/journeys/{key}/trigger'],
+    ];
+    for (const [name, path] of expected) {
+      choose(name);
+      expect(within(explorer()).getByText(`${PLACEHOLDER}${path}`)).toBeInTheDocument();
+    }
     const text = container.textContent ?? '';
-    expect(text).toContain('POST /api/engage/v1/profiles:upsert');
-    expect(text).toContain('POST /api/engage/v1/events:track');
-    expect(text).toContain('POST /api/engage/v1/journeys/{key}/trigger');
     expect(text).toContain('x-api-key');
     expect(text).not.toMatch(/openapi\.json/i);
-    expect(text).not.toMatch(/https?:\/\//);
     expect(text).not.toMatch(/loader\.js/i);
+    // Every address on the page is the labelled placeholder. No real API host is named.
+    const addresses = text.match(/https?:\/\/[^\s"<)]+/g) ?? [];
+    expect(addresses.length).toBeGreaterThan(0);
+    for (const address of addresses) expect(address.startsWith(`${PLACEHOLDER}/`), address).toBe(true);
+  });
+
+  it('labels every example as illustrative and says that nothing on the page calls the API', () => {
+    renderPublic('/developers', <DevelopersPage />);
+    expect(screen.getByText(/Illustrative examples · nothing here calls the API/)).toBeInTheDocument();
+    expect(screen.getByText(/Placeholder host for illustration/)).toBeInTheDocument();
+    expect(screen.getByText(/Illustrative request path · example data/)).toBeInTheDocument();
+  });
+
+  it('marks the selected operation with aria-pressed, and the purpose, request and responses change with it', () => {
+    renderPublic('/developers', <DevelopersPage />);
+    const profile = within(explorer()).getByRole('button', { name: 'Profile' });
+    const event = within(explorer()).getByRole('button', { name: 'Event' });
+    expect(profile).toHaveAttribute('aria-pressed', 'true');
+    expect(event).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Creates or updates one customer profile, identified by your own customer ID.')).toBeInTheDocument();
+
+    fireEvent.click(event);
+    expect(event).toHaveAttribute('aria-pressed', 'true');
+    expect(profile).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(/Records up to 500 customer events in one request/)).toBeInTheDocument();
+    expect(screen.queryByText(/Creates or updates one customer profile/)).toBeNull();
+    expect(screen.getByText(/"name": "order_placed"/)).toBeInTheDocument();
+  });
+
+  it('shows each trigger response with its status, from the contract', () => {
+    renderPublic('/developers', <DevelopersPage />);
+    choose('Journey trigger');
+    expect(within(explorer()).getByText('202')).toBeInTheDocument();
+    expect(within(explorer()).getByText('Enrolled')).toBeInTheDocument();
+    expect(within(explorer()).getByText(/"reason": "already_in_journey"/)).toBeInTheDocument();
+    expect(within(explorer()).getByText('409')).toBeInTheDocument();
+    expect(within(explorer()).getByText(/This idempotency key was already used for a different request/)).toBeInTheDocument();
+  });
+
+  it('makes no network request when the visitor switches between examples', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    renderPublic('/developers', <DevelopersPage />);
+    choose('Event');
+    choose('Journey trigger');
+    choose('Profile');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('copies the visible request, and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copied the request example.')).toBeInTheDocument();
+    const copied = String(writeText.mock.calls[0]?.[0]);
+    expect(copied.startsWith(`POST ${PLACEHOLDER}/api/engage/v1/profiles:upsert\n`)).toBe(true);
+    expect(copied).toContain('x-api-key: <your API key>');
+    expect(copied).toContain('"external_id": "customer-1001"');
+  });
+
+  it('copies the example that is visible, not the one that was shown first', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    choose('Journey trigger');
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    await screen.findByText('Copied the request example.');
+    expect(String(writeText.mock.calls[0]?.[0])).toContain('POST ' + PLACEHOLDER + '/api/engage/v1/journeys/{key}/trigger');
+  });
+
+  it('reports a failed copy and asks the visitor to select the text', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copying did not work in this browser. Select the text to copy it.')).toBeInTheDocument();
+  });
+
+  it('reports that copying is unavailable where the clipboard does not exist', async () => {
+    Reflect.deleteProperty(navigator, 'clipboard');
+    renderPublic('/developers', <DevelopersPage />);
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copying is not available in this browser. Select the text to copy it.')).toBeInTheDocument();
+  });
+
+  it('keeps focus on the operation the visitor chose, and on the copy button after it is pressed', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    const event = within(explorer()).getByRole('button', { name: 'Event' });
+    event.focus();
+    fireEvent.click(event);
+    expect(document.activeElement).toBe(event);
+    const copy = within(explorer()).getByRole('button', { name: 'Copy request' });
+    copy.focus();
+    fireEvent.click(copy);
+    expect(document.activeElement).toBe(copy);
+    await screen.findByText('Copied the request example.');
+    expect(document.activeElement).toBe(copy);
+  });
+
+  it('keeps the anchors used by navigation, and links only to destinations that exist', () => {
+    const { container } = renderPublic('/developers', <DevelopersPage />);
+    for (const id of ['api', 'integrations', 'docs', 'tenant']) expect(container.querySelector(`#${id}`), `#${id}`).not.toBeNull();
+    // Only the page's own links; the shared navigation and footer are covered by their own tests.
+    const page = container.querySelector('[data-testid="site-developers"]') as HTMLElement;
+    const hrefs = Array.from(page.querySelectorAll('a')).map((link) => link.getAttribute('href'));
+    for (const href of hrefs) expect(['/developers#api', '/engage', '/engage#journeys', '/company', '/login']).toContain(href);
+  });
+
+  it('states the tenant and key rules the middleware and tests support, without claims beyond them', () => {
+    const { container } = renderPublic('/developers', <DevelopersPage />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('The tenant comes from the key record. It never comes from the body or the headers.');
+    expect(text).toContain('Keys are issued for a tenant by a platform administrator.');
+    expect(text).not.toMatch(/\b(certified|certification|compliant|compliance|complete isolation|production-ready|SLA|uptime)\b/i);
+    expect(text).not.toMatch(/\bencrypt(ed|ion)\b/i);
   });
 });
 
@@ -657,8 +794,8 @@ describe('homepage: approved hero and workflow', () => {
 });
 
 describe('interactive approval preview', () => {
-  // Behaviour is tested through accessible roles, names and visible text. Inactive stages are aria-hidden, so
-  // getByRole finds only the stage the visitor can see.
+  // Behaviour is tested through accessible roles, names and visible text. Only the current stage is in the page, so
+  // every query below sees what the visitor can see.
   const preview = (): HTMLElement => screen.getByRole('region', { name: 'Journey: Follow-up message' });
   const stageButton = (name: string): HTMLElement => within(preview()).getByRole('button', { name });
   const nextButton = (): HTMLElement => within(preview()).getByRole('button', { name: 'Next' });
@@ -668,20 +805,7 @@ describe('interactive approval preview', () => {
     const current = ['Prepare', 'Approve', 'Decision'].find((name) => stageButton(name).getAttribute('aria-current') === 'step');
     return current ?? null;
   };
-  /**
-   * Text is shown when no element on its path is hidden with visibility, the hidden attribute, or aria-hidden. Hidden states
-   * stay in the DOM (they hold their place in the layout), so a plain text query would also find them.
-   */
-  const isShown = (element: HTMLElement): boolean => {
-    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-      if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true' || node.style.visibility === 'hidden') {
-        return false;
-      }
-    }
-    return true;
-  };
-  const shownText = (text: string | RegExp): HTMLElement[] => within(preview()).queryAllByText(text).filter(isShown);
-  const decisionShown = (): boolean => shownText('Blocked').length > 0;
+  const decisionShown = (): boolean => within(preview()).queryByText('Blocked') !== null;
   const approveExample = (): void => {
     fireEvent.click(stageButton('Approve'));
     fireEvent.click(within(preview()).getByRole('button', { name: 'View approval' }));
@@ -743,7 +867,7 @@ describe('interactive approval preview', () => {
     fireEvent.click(stageButton('Decision'));
     expect(decisionShown()).toBe(false);
     expect(within(preview()).getByText(/not reached yet/i)).toBeInTheDocument();
-    expect(shownText(/Marketing consent is required/)).toHaveLength(0);
+    expect(within(preview()).queryByText(/Marketing consent is required/)).toBeNull();
   });
 
   it('shows the decision only after the example is approved, and it explains the missing consent', () => {
@@ -785,24 +909,38 @@ describe('interactive approval preview', () => {
     expect(within(preview()).getByText('Version status: Approved (example). Stage 3 is now available.')).toBeInTheDocument();
   });
 
-  it('makes every stage except the current one inert, so only the visible stage can take focus', () => {
-    expect(preview().querySelectorAll('[inert]')).toHaveLength(2);
-    fireEvent.click(stageButton('Decision'));
-    expect(preview().querySelectorAll('[inert]')).toHaveLength(2);
-    expect(preview().querySelector('[aria-labelledby="preview-stage-3"]')?.hasAttribute('inert')).toBe(false);
-    expect(preview().querySelector('[aria-labelledby="preview-stage-2"]')?.hasAttribute('inert')).toBe(true);
+  it('renders only the current stage, so content from other stages cannot take focus or be read', () => {
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Approve' })).toBeNull();
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Decision' })).toBeNull();
+    expect(within(preview()).queryByRole('button', { name: 'View approval' })).toBeNull();
+    fireEvent.click(stageButton('Approve'));
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Prepare' })).toBeNull();
+    expect(within(preview()).getByRole('button', { name: 'View approval' })).toBeInTheDocument();
+    expect(within(preview()).queryByText('Not reached yet.')).toBeNull();
   });
 
-  it('keeps every state in the layout and hides it with visibility, so a stage change cannot move the page', () => {
-    // Removing a state would change the preview's height; hiding it keeps its place. Checked here on the markup; the
-    // measured heights are in the report.
-    const details = preview().querySelector('#preview-approval-details') as HTMLElement;
-    expect(details.hasAttribute('hidden')).toBe(false);
-    expect(details.style.visibility).toBe('hidden');
+  it('shows approval details only after View approval is pressed, and removes them when it is pressed again', () => {
     fireEvent.click(stageButton('Approve'));
-    expect(within(preview()).getByRole('button', { name: 'View approval' })).toHaveAttribute('aria-expanded', 'false');
-    expect(preview().querySelectorAll('.ms-preview__variant')).toHaveLength(2);
-    expect(shownText(/Marketing consent is required/)).toHaveLength(0);
+    const toggle = within(preview()).getByRole('button', { name: 'View approval' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(preview()).queryByText('What is recorded')).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(preview()).getByText('What is recorded')).toBeInTheDocument();
+    // aria-controls always names an element that exists, open or closed.
+    expect(preview().querySelector(`#${toggle.getAttribute('aria-controls') ?? ''}`)).not.toBeNull();
+    fireEvent.click(toggle);
+    expect(within(preview()).queryByText('What is recorded')).toBeNull();
+  });
+
+  it('keeps focus on View approval while the details open and close, so the visitor can continue from the same control', () => {
+    fireEvent.click(stageButton('Approve'));
+    const toggle = within(preview()).getByRole('button', { name: 'View approval' });
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(toggle);
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(toggle);
   });
 
   it('describes the journey in Prepare with the trigger types and the message step the engine supports', () => {
@@ -834,7 +972,8 @@ describe('send-decision copy matches the dispatch flow', () => {
     expect(text).toContain('A message that fails a check is blocked.');
     expect(text).toContain('Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.');
     expect(text).toContain('The customer’s trail records each decision, with reasons for any block or wait.');
-    expect(text).toContain('While sending is off, no decision is recorded.');
+    expect(text).toContain('While sending is switched off, nothing is dispatched and no decision row is written.');
+    expect(text).toContain('A business can switch its sending off at any time.');
     expect(text).toContain('A marketing message is sent only after a send decision allows it.');
     expect(text).not.toMatch(/before a message is created/i);
     expect(text).not.toMatch(/\bheld\b/i);
@@ -895,6 +1034,240 @@ describe('send-decision copy matches the dispatch flow', () => {
   });
 });
 
+/**
+ * The Engage product story. Each test drives the page the way a visitor does: by role, name and visible text. Selected
+ * state is read from aria-selected and aria-pressed, not from classes.
+ */
+describe('Engage product story', () => {
+  const ANCHORS = ['profiles', 'consent', 'segments', 'templates', 'journeys', 'approval', 'send-decisions', 'email'];
+
+  beforeEach(() => {
+    renderPublic('/engage', <EngagePage />);
+  });
+
+  it('opens with the hero heading and a labelled illustration that says it is example data', () => {
+    expect(screen.getByRole('heading', { level: 1, name: 'From context to a controlled send.' })).toBeInTheDocument();
+    expect(screen.getByText(/Teams work with customer context and consent/)).toBeInTheDocument();
+    // The hero's figure is the first figure on the page; it is named by its caption, not by its label.
+    const stage = screen.getAllByRole('figure')[0]!;
+    expect(within(stage).getByText(/Illustrative preview · example data/)).toBeInTheDocument();
+    expect(within(stage).getByText(/The order is approval, then activation, then the send decision at dispatch/)).toBeInTheDocument();
+  });
+
+  it('keeps every retained anchor on a heading, in the reading order', () => {
+    for (const id of ANCHORS) {
+      const section = document.getElementById(id);
+      expect(section, `#${id} exists`).not.toBeNull();
+      expect(section!.querySelector('h2'), `#${id} has a heading`).not.toBeNull();
+    }
+    const order = Array.from(document.querySelectorAll('section[id]')).map((section) => section.id);
+    expect(order).toEqual(ANCHORS);
+  });
+
+  it('is reached from the homepage workflow links and from the direct address', () => {
+    const home = renderPublic('/', <HomePage />);
+    const workflowLinks = Array.from(home.container.querySelectorAll('#workflow a')).map((link) => link.getAttribute('href'));
+    for (const id of ['profiles', 'consent', 'segments', 'templates', 'journeys', 'approval', 'send-decisions']) {
+      expect(workflowLinks, `homepage links to #${id}`).toContain(`/engage#${id}`);
+    }
+    home.unmount();
+    // The direct address renders the same sections, so the links land on them.
+    for (const id of ANCHORS) expect(document.getElementById(id), id).not.toBeNull();
+  });
+
+  it('shows the profile by default, and the consent history on request, with the selected tab announced', () => {
+    const profileTab = screen.getByRole('tab', { name: 'Profile' });
+    const consentTab = screen.getByRole('tab', { name: 'Consent history' });
+    expect(profileTab).toHaveAttribute('aria-selected', 'true');
+    expect(consentTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tabpanel', { name: 'Profile' })).toHaveTextContent('Earlier addresses');
+
+    fireEvent.click(consentTab);
+    expect(consentTab).toHaveAttribute('aria-selected', 'true');
+    expect(profileTab).toHaveAttribute('aria-selected', 'false');
+    const panel = screen.getByRole('tabpanel', { name: 'Consent history' });
+    expect(panel).toHaveTextContent('Source: Unsubscribe link');
+    expect(panel).toHaveTextContent('The current state is the newest entry.');
+  });
+
+  it('moves between the two consent views with the arrow keys, and keeps focus on the tab', () => {
+    const profileTab = screen.getByRole('tab', { name: 'Profile' });
+    profileTab.focus();
+    fireEvent.keyDown(profileTab, { key: 'ArrowRight' });
+    const consentTab = screen.getByRole('tab', { name: 'Consent history' });
+    expect(consentTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(consentTab);
+    fireEvent.keyDown(consentTab, { key: 'Home' });
+    expect(profileTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(profileTab);
+  });
+
+  it('shows the journey step the visitor selects, in any order, and marks it as pressed', () => {
+    const journey = document.getElementById('journeys') as HTMLElement;
+    const trigger = within(journey).getByRole('button', { name: 'Trigger' });
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
+    expect(within(journey).getByText('Decides which customers start the journey.')).toBeInTheDocument();
+    expect(within(journey).getByText(/One illustrated path, read in order/)).toBeInTheDocument();
+
+    fireEvent.click(within(journey).getByRole('button', { name: 'Exit' }));
+    expect(within(journey).getByRole('button', { name: 'Exit' })).toHaveAttribute('aria-pressed', 'true');
+    expect(trigger).toHaveAttribute('aria-pressed', 'false');
+    expect(within(journey).getByText('Ends the customer’s run in this journey.')).toBeInTheDocument();
+
+    fireEvent.click(within(journey).getByRole('button', { name: 'Message' }));
+    expect(within(journey).getByText(/Creating the message does not send it/)).toBeInTheDocument();
+    expect(within(journey).getByText(/uses the business’s one active account for that channel/i)).toBeInTheDocument();
+  });
+
+  it('defaults the outcome to the blocked decision, and shows the code and reason for it', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    expect(outcomes.getByRole('button', { name: 'Blocked: no marketing consent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(outcomes.getByText('Code: no_consent')).toBeInTheDocument();
+    expect(outcomes.getByText(/Consent: no marketing consent is recorded/)).toBeInTheDocument();
+    expect(outcomes.getByText(/Blocked\. The message is not sent\./)).toBeInTheDocument();
+  });
+
+  it('shows a deferred decision with its retry time, and an allowed decision with no invented reason', () => {
+    const decisions = document.getElementById('send-decisions') as HTMLElement;
+    const outcomes = within(decisions);
+
+    fireEvent.click(outcomes.getByRole('button', { name: 'Made to wait: quiet hours' }));
+    expect(outcomes.getByRole('button', { name: 'Made to wait: quiet hours' })).toHaveAttribute('aria-pressed', 'true');
+    expect(outcomes.getByText('Code: quiet_hours')).toBeInTheDocument();
+    expect(outcomes.getByText(/Retry time: the end of quiet hours, recorded with the decision\./)).toBeInTheDocument();
+    expect(outcomes.getByText(/Still queued\. It is checked again at the retry time\./)).toBeInTheDocument();
+
+    fireEvent.click(outcomes.getByRole('button', { name: 'Allowed: every check passes' }));
+    expect(outcomes.getByText('Code: allowed')).toBeInTheDocument();
+    expect(outcomes.getByText(/No reasons are listed\. The decision carries the code allowed/)).toBeInTheDocument();
+    expect(outcomes.getByText(/Allowed to send\. The send is attempted next/)).toBeInTheDocument();
+  });
+
+  it('keeps focus on the outcome the visitor pressed, and lists what the team can inspect for it', () => {
+    const decisions = document.getElementById('send-decisions') as HTMLElement;
+    const defer = within(decisions).getByRole('button', { name: 'Made to wait: quiet hours' });
+    defer.focus();
+    fireEvent.click(defer);
+    expect(document.activeElement).toBe(defer);
+    expect(within(decisions).getByText('Decision: defer, code quiet_hours, with the retry time recorded')).toBeInTheDocument();
+  });
+
+  it('treats the allowed decision as a gate result only: no provider acceptance, no delivery, and no invented reason', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    fireEvent.click(outcomes.getByRole('button', { name: 'Allowed: every check passes' }));
+    // The result's message line is the paragraph that starts with "Message:".
+    const status = outcomes.getByText((_, element) => element?.tagName === 'P' && (element.textContent ?? '').startsWith('Message:'));
+    expect(status).toHaveTextContent('Allowed to send. The send is attempted next, and its outcome is recorded separately.');
+    expect(status.textContent ?? '').not.toMatch(/\b(sent|delivered|accepted|bounced)\b/i);
+    expect(outcomes.getByText('Code: allowed')).toBeInTheDocument();
+    expect(outcomes.getByText('No reasons are listed. The decision carries the code allowed and an empty reasons list.')).toBeInTheDocument();
+    // The sent event depends on the provider accepting the request; delivery comes from a later, separate report.
+    expect(outcomes.getByText(/recorded as sent only if the provider accepts\./)).toBeInTheDocument();
+    expect(outcomes.getByText(/Delivery report: a separate provider report, if one arrives later/)).toBeInTheDocument();
+    expect(
+      outcomes.getByText(/An allowed decision is not proof that the provider accepted the message, or that it was delivered\./),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the blocked and the deferred reasons with their own decisions', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    // Blocked is the default: a missing consent, recorded as deny with the consent reason.
+    expect(outcomes.getByText('Code: no_consent')).toBeInTheDocument();
+    expect(outcomes.getByText('Consent: no marketing consent is recorded for this customer and channel.')).toBeInTheDocument();
+    expect(outcomes.getByText('Decision: deny, code no_consent, with its reason listed')).toBeInTheDocument();
+
+    fireEvent.click(outcomes.getByRole('button', { name: 'Made to wait: quiet hours' }));
+    expect(outcomes.getByText('Quiet hours: the business’s quiet hours are running, in its time zone.')).toBeInTheDocument();
+    expect(outcomes.getByText('Decision: defer, code quiet_hours, with the retry time recorded')).toBeInTheDocument();
+    expect(outcomes.queryByText('Consent: no marketing consent is recorded for this customer and channel.')).toBeNull();
+  });
+
+  it('reads the send decision in one order: introduction, selector, result, checks, then the hold note', () => {
+    const section = document.getElementById('send-decisions') as HTMLElement;
+    const intro = within(section).getByRole('heading', { level: 2 });
+    const selector = within(section).getByRole('group', { name: 'Outcome to inspect' });
+    const checks = within(section).getByRole('heading', { name: 'What the send decision checks' });
+    const hold = within(section).getByText(/While sending is switched off/);
+    const follows = (a: Node, b: Node): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(intro, selector)).toBe(true);
+    expect(follows(selector, checks)).toBe(true);
+    expect(follows(checks, hold)).toBe(true);
+    // The checks are a plain list that is always in view: no control has to be opened to read them.
+    expect(within(section).getAllByRole('listitem').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('keeps focus on the allowed outcome after it is pressed, and exposes it as the pressed one', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    const allowed = outcomes.getByRole('button', { name: 'Allowed: every check passes' });
+    allowed.focus();
+    fireEvent.click(allowed);
+    expect(document.activeElement).toBe(allowed);
+    expect(allowed).toHaveAttribute('aria-pressed', 'true');
+    expect(outcomes.getByRole('button', { name: 'Blocked: no marketing consent' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('shows the approval sequence in the order the product runs it, with the decision after activation', () => {
+    const approval = document.getElementById('approval') as HTMLElement;
+    const steps = within(approval)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent ?? '');
+    expect(steps.map((text) => text.split(':')[0]?.trim())).toEqual([
+      'Draft version',
+      'Approval',
+      'Activation',
+      'Message dispatch',
+      'Send decision',
+    ]);
+    expect(within(approval).getByText(/Activation is refused while the version is still a draft\./)).toBeInTheDocument();
+    expect(
+      within(approval).getByText(/For this journey version, nothing runs before activation, so its message steps have no decisions yet\./),
+    ).toBeInTheDocument();
+  });
+
+  it('labels every illustration as example data', () => {
+    const labelled = screen.getAllByText(/example data/i);
+    expect(labelled.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('makes no product request while the illustrations are used', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      fireEvent.click(screen.getByRole('tab', { name: 'Consent history' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Made to wait: quiet hours' }));
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('makes no unsupported product claim: no delivery statistics, no universal decision claim, no live-sending promise', () => {
+    const text = document.body.textContent ?? '';
+    const unsupported = [
+      /\bevery (marketing )?message (has|gets|receives|carries) a (decision|reason)/i,
+      /\ball messages (have|get) a (decision|reason)/i,
+      /\b(open|click|delivery) rate/i,
+      /\b\d+(\.\d+)?\s?%\s+(delivered|opened|clicked)/i,
+      /\bdelivered to (the )?(inbox|customer)/i,
+      /\bguaranteed\b/i,
+      /customer results?/i,
+      // A positive statement only; the page's own negation ("does not claim that live sending is available") is allowed.
+      /(?<!not claim that )live sending is available/i,
+      /\bcompliant\b|\bcompliance\b/i,
+    ];
+    for (const pattern of unsupported) expect(text, pattern.toString()).not.toMatch(pattern);
+    expect(text).toContain('This page does not claim that live sending is available.');
+  });
+
+  it('names the verified sequence and the non-live email status without promising a send', () => {
+    const email = document.getElementById('email') as HTMLElement;
+    expect(within(email).getByRole('heading', { level: 2 })).toHaveTextContent('Email goes out from the business’s own account');
+    expect(within(email).getByText(/Bounce and complaint reports arrive on a signed webhook|signed webhook/i)).toBeInTheDocument();
+    expect(within(email).getByText(/a marketing email without the link is refused/i)).toBeInTheDocument();
+  });
+});
+
 describe('visual system rules', () => {
   const raw = readFileSync(resolve(process.cwd(), 'src/site/site.css'), 'utf8');
   // Comments may name what the sheet avoids; the rules themselves are what the visitor gets.
@@ -913,14 +1286,25 @@ describe('visual system rules', () => {
     for (const name of keyframes) {
       expect(css, `${name} is used`).toMatch(new RegExp(`animation:\\s*${name}\\b`));
     }
-    // The one entrance animation stays within the brief's limit.
-    expect(css).toMatch(/\.ms-preview-enter\s*\{\s*animation:\s*ms-preview-enter\s+360ms/);
-    // Stage changes take at most 250 ms.
-    const stageTransition = css.match(/\.ms-preview__panel\s*\{[^}]*transition:\s*opacity\s+(\d+)ms/);
-    expect(Number(stageTransition?.[1])).toBeGreaterThan(0);
-    expect(Number(stageTransition?.[1])).toBeLessThanOrEqual(250);
+    // The one entrance animation and the stage change each stay within the brief's 250 ms limit.
+    const entrance = css.match(/\.ms-preview-enter\s*\{\s*animation:\s*ms-preview-enter\s+(\d+)ms/);
+    expect(Number(entrance?.[1])).toBeGreaterThan(0);
+    expect(Number(entrance?.[1])).toBeLessThanOrEqual(250);
+    const stageChange = css.match(/\.ms-preview__panel\s*\{\s*animation:\s*ms-preview-stage\s+(\d+)ms/);
+    expect(Number(stageChange?.[1])).toBeGreaterThan(0);
+    expect(Number(stageChange?.[1])).toBeLessThanOrEqual(250);
     // The navigation panel stays under 180 ms.
     expect(css).toMatch(/\.ms-menu\s*\{\s*animation:\s*ms-menu\s+0\.18s/);
+  });
+
+  it('sets no fixed height and no clipping on the preview, so enlarged text grows the card instead of being cut off', () => {
+    const previewRules = css.match(/\.ms-preview[^{]*\{[^}]*\}/g) ?? [];
+    expect(previewRules.length).toBeGreaterThan(0);
+    for (const rule of previewRules) {
+      expect(rule, rule).not.toMatch(/overflow:\s*hidden/);
+      expect(rule, rule).not.toMatch(/max-height/);
+      expect(rule, rule).not.toMatch(/(?:^|[\s;{])height:\s*\d/);
+    }
   });
 
   it('uses no gradients, glow, remote fonts, or stock imagery', () => {
