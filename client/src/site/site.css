@@ -917,11 +917,36 @@
 }
 
 .story-track {
+  position: relative;
   list-style: none;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* Connectors show the order the steps are read in: a short line from each step to the next in its row. They are plain
+   lines, not arrows, and they do not join rows, so they do not suggest a branch. The step numbers and the caption carry
+   the same meaning without colour or motion. */
+.story-track__item {
+  position: relative;
+}
+
+.story-track__item:nth-child(odd)::after {
+  content: '';
+  position: absolute;
+  top: 28px;
+  left: 100%;
+  width: 12px;
+  height: 2px;
+  background: #4a5d80;
+}
+
+.story-track-note {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #c9d3e3;
 }
 
 .story-node {
@@ -1072,6 +1097,35 @@
 .story-decision {
   display: grid;
   gap: 40px;
+}
+
+/* The checks the send decision runs. A plain list: no control to open, so every check is in view. */
+.story-decision__checks {
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid #d5deea;
+  background: #ffffff;
+}
+
+.story-decision__checks-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-decision__list {
+  margin-top: 10px;
+  padding-left: 20px;
+  list-style: disc;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #3d4d63;
+}
+
+.story-nowrap {
+  white-space: nowrap;
 }
 
 .story-outcome {
@@ -1349,6 +1403,30 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  /* One line through the centre of the four steps. The steps have opaque backgrounds, so the line passes behind them. */
+  .story-track::before {
+    content: '';
+    position: absolute;
+    top: 28px;
+    left: 12.5%;
+    right: 12.5%;
+    height: 2px;
+    background: #4a5d80;
+  }
+
+  .story-track__item::after {
+    display: none;
+  }
+
+  .story-track .story-node {
+    position: relative;
+    background: #0c1733;
+  }
+
+  .story-track .story-node[aria-pressed="true"] {
+    background: #ffffff;
+  }
+
   .story-approval {
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     align-items: start;
@@ -1359,10 +1437,34 @@
     grid-column: 1 / -1;
   }
 
+  /* Wide screens: the introduction and the checks sit beside the selector and result, so the outcomes compare side by side.
+     The DOM order is the same as on a phone, where these blocks simply stack. */
   .story-decision {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      "intro outcome"
+      "checks outcome"
+      "hold outcome";
+    grid-template-rows: auto auto auto;
     align-items: start;
-    gap: 64px;
+    gap: 40px 64px;
+  }
+
+  .story-decision__intro {
+    grid-area: intro;
+  }
+
+  .story-outcome {
+    grid-area: outcome;
+  }
+
+  .story-decision__checks {
+    grid-area: checks;
+  }
+
+  .story-decision .story-note--hold {
+    grid-area: hold;
+    margin-top: 0;
   }
 
   .story-closing__grid {

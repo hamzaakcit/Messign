@@ -20,7 +20,9 @@ export function HeroStage(): JSX.Element {
             Customer profile
           </h3>
           <p className="story-stage__value">Example customer</p>
-          <p className="story-stage__meta">External ID customer-1001</p>
+          <p className="story-stage__meta">
+            External ID <span className="story-nowrap">customer-1001</span>
+          </p>
           <p className="story-stage__line">
             Marketing consent, email: <strong>Not recorded</strong>
           </p>

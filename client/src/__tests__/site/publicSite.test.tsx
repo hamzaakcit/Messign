@@ -970,6 +970,7 @@ describe('Engage product story', () => {
     const trigger = within(journey).getByRole('button', { name: 'Trigger' });
     expect(trigger).toHaveAttribute('aria-pressed', 'true');
     expect(within(journey).getByText('Decides which customers start the journey.')).toBeInTheDocument();
+    expect(within(journey).getByText(/One illustrated path, read in order/)).toBeInTheDocument();
 
     fireEvent.click(within(journey).getByRole('button', { name: 'Exit' }));
     expect(within(journey).getByRole('button', { name: 'Exit' })).toHaveAttribute('aria-pressed', 'true');
@@ -1001,11 +1002,8 @@ describe('Engage product story', () => {
 
     fireEvent.click(outcomes.getByRole('button', { name: 'Allowed: every check passes' }));
     expect(outcomes.getByText('Code: allowed')).toBeInTheDocument();
-    expect(outcomes.getByText(/No reasons are listed\. An allowed decision carries the code allowed/)).toBeInTheDocument();
-    expect(outcomes.getByText(/Handed to the sending account\. The sent event is recorded\./)).toBeInTheDocument();
-    expect(decisions).toHaveTextContent('An allowed decision is not proof of delivery.');
-    // "delivered" appears in the page only inside the negation "not proof of delivery".
-    expect(decisions.textContent ?? '').not.toMatch(/\bdelivered\b/i);
+    expect(outcomes.getByText(/No reasons are listed\. The decision carries the code allowed/)).toBeInTheDocument();
+    expect(outcomes.getByText(/Allowed to send\. The send is attempted next/)).toBeInTheDocument();
   });
 
   it('keeps focus on the outcome the visitor pressed, and lists what the team can inspect for it', () => {
@@ -1015,6 +1013,60 @@ describe('Engage product story', () => {
     fireEvent.click(defer);
     expect(document.activeElement).toBe(defer);
     expect(within(decisions).getByText('Decision: defer, code quiet_hours, with the retry time recorded')).toBeInTheDocument();
+  });
+
+  it('treats the allowed decision as a gate result only: no provider acceptance, no delivery, and no invented reason', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    fireEvent.click(outcomes.getByRole('button', { name: 'Allowed: every check passes' }));
+    // The result's message line is the paragraph that starts with "Message:".
+    const status = outcomes.getByText((_, element) => element?.tagName === 'P' && (element.textContent ?? '').startsWith('Message:'));
+    expect(status).toHaveTextContent('Allowed to send. The send is attempted next, and its outcome is recorded separately.');
+    expect(status.textContent ?? '').not.toMatch(/\b(sent|delivered|accepted|bounced)\b/i);
+    expect(outcomes.getByText('Code: allowed')).toBeInTheDocument();
+    expect(outcomes.getByText('No reasons are listed. The decision carries the code allowed and an empty reasons list.')).toBeInTheDocument();
+    // The sent event depends on the provider accepting the request; delivery comes from a later, separate report.
+    expect(outcomes.getByText(/recorded as sent only if the provider accepts\./)).toBeInTheDocument();
+    expect(outcomes.getByText(/Delivery report: a separate provider report, if one arrives later/)).toBeInTheDocument();
+    expect(
+      outcomes.getByText(/An allowed decision is not proof that the provider accepted the message, or that it was delivered\./),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the blocked and the deferred reasons with their own decisions', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    // Blocked is the default: a missing consent, recorded as deny with the consent reason.
+    expect(outcomes.getByText('Code: no_consent')).toBeInTheDocument();
+    expect(outcomes.getByText('Consent: no marketing consent is recorded for this customer and channel.')).toBeInTheDocument();
+    expect(outcomes.getByText('Decision: deny, code no_consent, with its reason listed')).toBeInTheDocument();
+
+    fireEvent.click(outcomes.getByRole('button', { name: 'Made to wait: quiet hours' }));
+    expect(outcomes.getByText('Quiet hours: the business’s quiet hours are running, in its time zone.')).toBeInTheDocument();
+    expect(outcomes.getByText('Decision: defer, code quiet_hours, with the retry time recorded')).toBeInTheDocument();
+    expect(outcomes.queryByText('Consent: no marketing consent is recorded for this customer and channel.')).toBeNull();
+  });
+
+  it('reads the send decision in one order: introduction, selector, result, checks, then the hold note', () => {
+    const section = document.getElementById('send-decisions') as HTMLElement;
+    const intro = within(section).getByRole('heading', { level: 2 });
+    const selector = within(section).getByRole('group', { name: 'Outcome to inspect' });
+    const checks = within(section).getByRole('heading', { name: 'What the send decision checks' });
+    const hold = within(section).getByText(/While sending is switched off/);
+    const follows = (a: Node, b: Node): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(intro, selector)).toBe(true);
+    expect(follows(selector, checks)).toBe(true);
+    expect(follows(checks, hold)).toBe(true);
+    // The checks are a plain list that is always in view: no control has to be opened to read them.
+    expect(within(section).getAllByRole('listitem').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('keeps focus on the allowed outcome after it is pressed, and exposes it as the pressed one', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    const allowed = outcomes.getByRole('button', { name: 'Allowed: every check passes' });
+    allowed.focus();
+    fireEvent.click(allowed);
+    expect(document.activeElement).toBe(allowed);
+    expect(allowed).toHaveAttribute('aria-pressed', 'true');
+    expect(outcomes.getByRole('button', { name: 'Blocked: no marketing consent' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('shows the approval sequence in the order the product runs it, with the decision after activation', () => {
@@ -1030,7 +1082,9 @@ describe('Engage product story', () => {
       'Send decision',
     ]);
     expect(within(approval).getByText(/Activation is refused while the version is still a draft\./)).toBeInTheDocument();
-    expect(within(approval).getByText(/Before activation, no message step runs and no decision exists\./)).toBeInTheDocument();
+    expect(
+      within(approval).getByText(/For this journey version, nothing runs before activation, so its message steps have no decisions yet\./),
+    ).toBeInTheDocument();
   });
 
   it('labels every illustration as example data', () => {

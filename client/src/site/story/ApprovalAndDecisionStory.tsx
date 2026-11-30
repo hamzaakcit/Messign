@@ -3,14 +3,15 @@ import { CircleSlash, Clock, Send } from 'lucide-react';
 import { Kicker, SiteContainer } from '../ui';
 
 /**
- * Approval, activation, dispatch and the send decision: the strongest composition on the page. It has two anchors,
- * #approval (the sequence) and #send-decisions (the outcomes and what the team can inspect afterwards).
+ * Approval, activation, dispatch and the send decision. It has two anchors, #approval (the sequence) and #send-decisions
+ * (the outcomes, what the gate checks, and what the team can inspect afterwards).
  *
  * Question it answers: who approves a journey before it runs, and what happens when a message reaches the send gate?
  * Default: the blocked outcome is selected, because it is the check a visitor most needs to see explained.
  *
- * The moments are shown in the order the product runs them. A send decision is only ever shown after the journey version
- * has been approved and activated, so no outcome appears before activation.
+ * Reading order is the same on every width: the send-decisions section reads introduction, selector, the selected result
+ * and its trail, the list of checks, then the hold note. On a wide screen the selector and result sit beside the
+ * introduction and the checks, so the outcomes can be compared without scrolling.
  *
  * Verified behaviour it illustrates (repository evidence):
  * - Approve and activate are administrator actions (server/src/engage/journeyRoutes.ts: requireEngageAdmin). Approval
@@ -18,13 +19,16 @@ import { Kicker, SiteContainer } from '../ui';
  *   (journeys/journeys.ts: "is not approved"). Deactivation is an administrator action (journeyRoutes.ts).
  * - A message step runs only for an active version; the message is created queued (journeys/engine.ts).
  * - The gate runs at dispatch, before any send (messaging/dispatch.ts: dispatchMessage calls evaluateGate first).
- * - An allow decision is recorded with code "allowed" and an empty reasons list (messaging/gate.ts: recordDecision with
- *   reasons = [] on the allow path). A missing marketing consent is a deny: decision "deny", code "no_consent", reason
- *   "consent", message event "blocked" (gate.ts; dispatch.ts). Quiet hours are a defer: decision "defer", code
- *   "quiet_hours", a retry time, and next_attempt_at set on the message (gate.ts: DEFERRING_RULES, retryAt).
+ * - Allow: the gate records decision "allow", code "allowed", and an empty reasons list (messaging/gate.ts, the allow path).
+ *   After an allow, the application attempts the send. The attempt is recorded as "sent" only when the provider accepts the
+ *   request; a transient error is recorded as retry_scheduled, and a permanent one as failed (messaging/dispatch.ts).
+ *   Delivery and bounce are recorded only from later provider reports (messaging/messages.ts: ingestProviderEvents).
+ * - Deny: a missing marketing consent is decision "deny", code "no_consent", reason "consent", and a "blocked" message event
+ *   (gate.ts; dispatch.ts).
+ * - Defer: quiet hours are decision "defer", code "quiet_hours", with a retry time. The message stays queued, and no message
+ *   event is written (gate.ts: DEFERRING_RULES, retryAt; dispatch.ts).
  * - A switched-off send returns a hold before any row is read or written (gate.ts: evaluateGate; dispatch.ts).
  * - The customer's trail lists each decision with its reasons and the consent record in force (profileTrail.ts).
- * - Provider delivery reports are recorded separately from the decision (messaging/messages.ts: ingestProviderEvents).
  */
 
 type ScenarioId = 'blocked' | 'defer' | 'allow';
@@ -37,6 +41,7 @@ const SCENARIOS: Array<{
   reasons: string[];
   retry: string | null;
   messageStatus: string;
+  note: string | null;
   consent: string;
   trail: string[];
 }> = [
@@ -48,6 +53,7 @@ const SCENARIOS: Array<{
     reasons: ['Consent: no marketing consent is recorded for this customer and channel.'],
     retry: null,
     messageStatus: 'Blocked. The message is not sent.',
+    note: null,
     consent: 'None recorded',
     trail: [
       'Decision: deny, code no_consent, with its reason listed',
@@ -63,6 +69,7 @@ const SCENARIOS: Array<{
     reasons: ['Quiet hours: the business’s quiet hours are running, in its time zone.'],
     retry: 'Retry time: the end of quiet hours, recorded with the decision.',
     messageStatus: 'Still queued. It is checked again at the retry time.',
+    note: null,
     consent: 'Granted (example entry)',
     trail: [
       'Decision: defer, code quiet_hours, with the retry time recorded',
@@ -77,12 +84,13 @@ const SCENARIOS: Array<{
     code: 'allowed',
     reasons: [],
     retry: null,
-    messageStatus: 'Handed to the sending account. The sent event is recorded.',
+    messageStatus: 'Allowed to send. The send is attempted next, and its outcome is recorded separately.',
+    note: 'An allowed decision is not proof that the provider accepted the message, or that it was delivered.',
     consent: 'Granted (example entry)',
     trail: [
       'Decision: allow, code allowed, with an empty reasons list',
-      'Message event: sent, recorded when the provider accepts the request',
-      'Delivery reports, if any, arrive separately. An allowed decision is not proof of delivery.',
+      'Send attempt: recorded as sent only if the provider accepts. Otherwise a retry or a failure is recorded',
+      'Delivery report: a separate provider report, if one arrives later',
     ],
   },
 ];
@@ -114,6 +122,15 @@ const MOMENTS = [
     text: 'The gate records the outcome for this message.',
   },
 ] as const;
+
+/** The checks the send decision runs, in the order the product applies them. Each line restates verified behaviour. */
+const CHECKS = [
+  'Before a message is sent, the send decision checks suppression and the budget cap.',
+  'Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap.',
+  'For live sending, it also checks the readiness items.',
+  'A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.',
+  'The customer’s trail records each decision, with reasons for any block or wait. A business can switch its sending off at any time.',
+];
 
 export function ApprovalAndDecisionStory(): JSX.Element {
   const [scenarioId, setScenarioId] = useState<ScenarioId>('blocked');
@@ -170,8 +187,8 @@ export function ApprovalAndDecisionStory(): JSX.Element {
             </ol>
           </div>
           <p className="story-note story-note--wide">
-            Before activation, no message step runs and no decision exists. The outcomes below are for a message that reached dispatch
-            after activation.
+            For this journey version, nothing runs before activation, so its message steps have no decisions yet. Other journeys
+            and messages have their own decisions.
           </p>
         </SiteContainer>
       </section>
@@ -183,16 +200,7 @@ export function ApprovalAndDecisionStory(): JSX.Element {
             <h2 id="send-decisions-heading" className="story-heading">
               A marketing message is sent only after a send decision allows it.
             </h2>
-            <p className="story-copy">
-              Before a message is sent, the send decision checks suppression and the budget cap. Before a marketing message is sent,
-              it also checks the customer’s consent, quiet hours and the frequency cap. For live sending, it also checks the
-              readiness items.
-            </p>
-            <p className="story-copy">
-              A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.
-              The customer’s trail records each decision, with reasons for any block or wait. A business can switch its sending off at
-              any time.
-            </p>
+            <p className="story-copy">Choose an outcome to see what the gate records for one example message.</p>
           </div>
 
           <div className="story-outcome">
@@ -226,31 +234,38 @@ export function ApprovalAndDecisionStory(): JSX.Element {
                   ))}
                 </ul>
               ) : (
-                <p className="story-note">
-                  No reasons are listed. An allowed decision carries the code allowed and an empty reasons list.
-                </p>
+                <p className="story-note">No reasons are listed. The decision carries the code allowed and an empty reasons list.</p>
               )}
               {scenario.retry ? <p className="story-result__retry">{scenario.retry}</p> : null}
               <p className="story-result__status">
                 <strong>Message:</strong> {scenario.messageStatus}
               </p>
+              {scenario.note ? <p className="story-note">{scenario.note}</p> : null}
             </div>
 
             <div className="story-inspect">
               <h3 className="story-inspect__title">What the team can inspect afterwards</h3>
-              <p className="story-note">The customer’s trail for this example:</p>
               <ul className="story-inspect__list">
                 {scenario.trail.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
+                <li>Consent in force at the decision: {scenario.consent}</li>
               </ul>
-              <p className="story-note">Consent in force at the decision: {scenario.consent}.</p>
             </div>
-
-            <p className="story-note story-note--hold">
-              While sending is switched off, nothing is dispatched and no decision row is written. That is a hold, not a decision.
-            </p>
           </div>
+
+          <div className="story-decision__checks">
+            <h3 className="story-decision__checks-title">What the send decision checks</h3>
+            <ul className="story-decision__list">
+              {CHECKS.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="story-note story-note--hold">
+            While sending is switched off, nothing is dispatched and no decision row is written. That is a hold, not a decision.
+          </p>
         </SiteContainer>
       </section>
     </>

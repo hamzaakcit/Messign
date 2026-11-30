@@ -112,6 +112,10 @@ export function JourneyStory(): JSX.Element {
             })}
           </ol>
 
+          <p className="story-track-note">
+            One illustrated path, read in order. Branches, waits for events and holdout groups are not shown in this sequence.
+          </p>
+
           <div key={current.id} className="story-explain">
             <p className="story-explain__example">{current.example}</p>
             <h3 className="story-explain__title">{current.label}</h3>
