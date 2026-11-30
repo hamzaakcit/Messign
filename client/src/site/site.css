@@ -163,11 +163,13 @@
   color: #ffffff;
 }
 
+/*
+ * Every stage sits in one grid cell, and each stage keeps all of its states in the layout (hidden ones use visibility).
+ * The cell is therefore as tall as the tallest state, at every width and text size, and no choice moves the page.
+ * Measured at 1440px and 375px: the card height is the same in every state. Content grows with the text; nothing is clipped.
+ */
 .ms-preview__body {
   display: grid;
-  /* Sized to the tallest stage (approved, with the approval detail open), so the page does not move when the visitor
-     approves the example or changes stage. */
-  min-height: 29rem;
   padding: 20px 24px;
 }
 
@@ -175,6 +177,14 @@
 .ms-preview__panel {
   grid-area: 1 / 1;
   transition: opacity 200ms ease;
+}
+
+.ms-preview__variants {
+  display: grid;
+}
+
+.ms-preview__variant {
+  grid-area: 1 / 1;
 }
 
 .ms-preview__panel[data-active="false"] {
@@ -193,7 +203,9 @@
 .ms-preview__facts {
   margin-top: 14px;
   display: grid;
-  gap: 10px;
+  /* Two columns where the card is wide enough, so the approval detail is shorter; one column on a narrow card. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 10px 20px;
 }
 
 .ms-preview__facts > div {
@@ -366,11 +378,6 @@
 }
 
 @media (max-width: 480px) {
-  /* Narrow widths wrap the approved state further; the minimum covers it so the page does not move. */
-  .ms-preview__body {
-    min-height: 34rem;
-  }
-
   .ms-preview__restart {
     margin-left: 0;
   }

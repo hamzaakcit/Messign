@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, CircleSlash, Clock, RotateCcw } from 'lucide-react';
 
 /**
@@ -34,6 +34,13 @@ type StageId = (typeof STAGES)[number]['id'];
 const inertWhen = (inert: boolean) => (element: HTMLElement | null): void => {
   element?.toggleAttribute('inert', inert);
 };
+
+/**
+ * Content that is not shown is hidden with visibility, never removed. It keeps its place in the layout, so the preview is
+ * as tall as its tallest state at every width and text size, and no state change moves the page. Hidden content is not
+ * focusable and is not announced.
+ */
+const hiddenWhen = (hide: boolean): CSSProperties | undefined => (hide ? { visibility: 'hidden' } : undefined);
 
 export function ApprovalPreview(): JSX.Element {
   const [stage, setStage] = useState<StageId>(1);
@@ -115,6 +122,14 @@ export function ApprovalPreview(): JSX.Element {
               <dt>Version status</dt>
               <dd>Draft, not approved</dd>
             </div>
+            <div>
+              <dt>Trigger</dt>
+              <dd>An event, an API call, a date, or a segment</dd>
+            </div>
+            <div>
+              <dt>Message step</dt>
+              <dd>A template, with variables filled in when the message is created</dd>
+            </div>
           </dl>
           <p className="ms-preview__text">
             <strong>Next step:</strong> an administrator approves this version. Activation is refused until it is approved.
@@ -145,7 +160,7 @@ export function ApprovalPreview(): JSX.Element {
           >
             View approval
           </button>
-          <div id="preview-approval-details" className="ms-preview__details" hidden={!detailsOpen}>
+          <div id="preview-approval-details" className="ms-preview__details" style={hiddenWhen(!detailsOpen)}>
             <dl className="ms-preview__facts">
               <div>
                 <dt>What is recorded</dt>
@@ -165,11 +180,9 @@ export function ApprovalPreview(): JSX.Element {
             >
               {approved ? 'Approved example shown' : 'Show an approved example'}
             </button>
-            {approved ? (
-              <p className="ms-preview__status" data-state="approved">
-                <span>Version status: Approved (example). Stage 3 is now available.</span>
-              </p>
-            ) : null}
+            <p className="ms-preview__status" style={hiddenWhen(!approved)}>
+              <span>Version status: Approved (example). Stage 3 is now available.</span>
+            </p>
           </div>
         </section>
 
@@ -184,8 +197,9 @@ export function ApprovalPreview(): JSX.Element {
           <h3 id="preview-stage-3" className="ms-preview__heading">
             Decision
           </h3>
-          {approved ? (
-            <>
+          {/* Both outcomes occupy the same cell; only the one that matches the example is shown. */}
+          <div className="ms-preview__variants">
+            <div className="ms-preview__variant" style={hiddenWhen(!approved)}>
               <p className="ms-decision" data-state="blocked">
                 <CircleSlash className="h-4 w-4 shrink-0" aria-hidden />
                 <span>Blocked</span>
@@ -208,14 +222,15 @@ export function ApprovalPreview(): JSX.Element {
                 </div>
               </dl>
               <p className="ms-preview__note">A blocked message is not sent.</p>
-            </>
-          ) : (
-            <p className="ms-preview__text">
-              <Clock className="inline h-4 w-4 align-[-2px]" aria-hidden />{' '}
-              <strong>Not reached yet.</strong> A message step runs only for an active version, so this example has no decision
-              until its journey is approved in stage 2.
-            </p>
-          )}
+            </div>
+            <div className="ms-preview__variant" style={hiddenWhen(approved)}>
+              <p className="ms-preview__text">
+                <Clock className="inline h-4 w-4 align-[-2px]" aria-hidden />{' '}
+                <strong>Not reached yet.</strong> A message step runs only for an active version, so this example has no decision
+                until its journey is approved in stage 2.
+              </p>
+            </div>
+          </div>
         </section>
       </div>
 

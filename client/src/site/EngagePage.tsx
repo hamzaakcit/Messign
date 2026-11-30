@@ -64,8 +64,8 @@ const STEPS: Array<{ id: string; title: string; paragraphs: string[]; points?: s
     id: 'send-decisions',
     title: 'Send decision and message controls',
     paragraphs: [
-      'Before a message is created, the send decision checks the customer’s consent, suppression, quiet hours, the frequency cap, the budget cap, and, for live sending, the readiness items.',
-      'A message that fails a check is held or refused. The customer’s trail records the reason. A business can switch its sending off at any time.',
+      'Before a message is sent, the send decision checks suppression and the budget cap. Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap. For live sending, it also checks the readiness items.',
+      'A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead. The customer’s trail records each decision and its reasons. A business can switch its sending off at any time.',
     ],
   },
   {
@@ -90,7 +90,7 @@ export function EngagePage(): JSX.Element {
       <PageHeader
         kicker="Messign Engage"
         title="From customer profile to approved message."
-        lede="A team keeps each customer’s profile and consent in one place, builds segments and templates, and runs journeys that wait for approval. Each marketing message is checked before it is created."
+        lede="A team keeps each customer’s profile and consent in one place, builds segments and templates, and runs journeys that wait for approval. Each marketing message is checked before it is sent."
       />
       <div className="pb-20">
         {STEPS.map((step, index) => (

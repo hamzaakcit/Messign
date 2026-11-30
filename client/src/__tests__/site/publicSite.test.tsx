@@ -70,6 +70,11 @@ const BANNED = [
   /preference center/i,
   /take the product tour/i,
   /book a demo/i,
+  // The gate records a consent denial as blocked (decision "deny"). It writes no decision row when sending is switched off,
+  // so public copy must not describe a decision as "held", nor place the checks before a message exists.
+  /\bheld\b/i,
+  /before (a |the )?(marketing )?messages? (is|are) created/i,
+  /created before (a |the )?(marketing )?messages?/i,
   /pricing/i,
   /AI-powered/i,
   /whatsapp live/i,
@@ -128,7 +133,7 @@ describe('homepage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Build journeys for your customers, have your team approve them, and see the reason for every message that is sent or held.',
+        'Build journeys for your customers, have your team approve them, and see why each marketing message is allowed, blocked, or made to wait.',
       ),
     ).toBeInTheDocument();
     for (const link of screen.getAllByRole('link', { name: 'Explore Engage' })) {
@@ -644,7 +649,9 @@ describe('homepage: approved hero and workflow', () => {
     expect(within(principles).getByRole('heading', { level: 3, name: 'Prepare' })).toBeInTheDocument();
     expect(within(principles).getByText('A journey waits for an administrator before it can be activated.')).toBeInTheDocument();
     expect(
-      within(principles).getByText('A send decision says whether a marketing message can proceed and why it was held.'),
+      within(principles).getByText(
+        'A send decision says whether a marketing message can proceed, and gives the reason when it is blocked or made to wait.',
+      ),
     ).toBeInTheDocument();
   });
 });
@@ -661,7 +668,20 @@ describe('interactive approval preview', () => {
     const current = ['Prepare', 'Approve', 'Decision'].find((name) => stageButton(name).getAttribute('aria-current') === 'step');
     return current ?? null;
   };
-  const decisionShown = (): boolean => within(preview()).queryByText('Blocked') !== null;
+  /**
+   * Text is shown when no element on its path is hidden with visibility, the hidden attribute, or aria-hidden. Hidden states
+   * stay in the DOM (they hold their place in the layout), so a plain text query would also find them.
+   */
+  const isShown = (element: HTMLElement): boolean => {
+    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+      if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true' || node.style.visibility === 'hidden') {
+        return false;
+      }
+    }
+    return true;
+  };
+  const shownText = (text: string | RegExp): HTMLElement[] => within(preview()).queryAllByText(text).filter(isShown);
+  const decisionShown = (): boolean => shownText('Blocked').length > 0;
   const approveExample = (): void => {
     fireEvent.click(stageButton('Approve'));
     fireEvent.click(within(preview()).getByRole('button', { name: 'View approval' }));
@@ -723,7 +743,7 @@ describe('interactive approval preview', () => {
     fireEvent.click(stageButton('Decision'));
     expect(decisionShown()).toBe(false);
     expect(within(preview()).getByText(/not reached yet/i)).toBeInTheDocument();
-    expect(within(preview()).queryByText(/Marketing consent is required/)).toBeNull();
+    expect(shownText(/Marketing consent is required/)).toHaveLength(0);
   });
 
   it('shows the decision only after the example is approved, and it explains the missing consent', () => {
@@ -773,10 +793,66 @@ describe('interactive approval preview', () => {
     expect(preview().querySelector('[aria-labelledby="preview-stage-2"]')?.hasAttribute('inert')).toBe(true);
   });
 
+  it('keeps every state in the layout and hides it with visibility, so a stage change cannot move the page', () => {
+    // Removing a state would change the preview's height; hiding it keeps its place. Checked here on the markup; the
+    // measured heights are in the report.
+    const details = preview().querySelector('#preview-approval-details') as HTMLElement;
+    expect(details.hasAttribute('hidden')).toBe(false);
+    expect(details.style.visibility).toBe('hidden');
+    fireEvent.click(stageButton('Approve'));
+    expect(within(preview()).getByRole('button', { name: 'View approval' })).toHaveAttribute('aria-expanded', 'false');
+    expect(preview().querySelectorAll('.ms-preview__variant')).toHaveLength(2);
+    expect(shownText(/Marketing consent is required/)).toHaveLength(0);
+  });
+
+  it('describes the journey in Prepare with the trigger types and the message step the engine supports', () => {
+    expect(within(preview()).getByText('An event, an API call, a date, or a segment')).toBeInTheDocument();
+    expect(within(preview()).getByText('A template, with variables filled in when the message is created')).toBeInTheDocument();
+  });
+
   it('keeps every control a real button with a visible name', () => {
     for (const name of ['Prepare', 'Approve', 'Decision', 'Previous', 'Next', 'Restart example']) {
       expect(within(preview()).getByRole('button', { name }).tagName).toBe('BUTTON');
     }
+  });
+});
+
+/**
+ * Send-decision copy. Each sentence below restates a path in the dispatch flow:
+ * - Message rows are created by createMessageOn (server/src/engage/messaging/messages.ts) with no consent, suppression, quiet-hours
+ *   or budget check. Template variables are filled in at creation, and a failed fill is recorded for the gate to deny.
+ * - evaluateGate (server/src/engage/messaging/gate.ts) runs in dispatchMessage (server/src/engage/messaging/dispatch.ts), before send.
+ * - A deny is recorded as a decision and a "blocked" message event. A defer is recorded with a retry time. A hold (sending switched
+ *   off) returns before any row is read or written.
+ */
+describe('send-decision copy matches the dispatch flow', () => {
+  it('places the send checks before a message is sent, not before it is created', () => {
+    const { container } = renderPublic('/engage', <EngagePage />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('Before a message is sent, the send decision checks suppression and the budget cap.');
+    expect(text).toContain('Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap.');
+    expect(text).toContain('A message that fails a check is blocked.');
+    expect(text).toContain('Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.');
+    expect(text).toContain('The customer’s trail records each decision and its reasons.');
+    expect(text).toContain('Each marketing message is checked before it is sent.');
+    expect(text).not.toMatch(/before a message is created/i);
+    expect(text).not.toMatch(/\bheld\b/i);
+  });
+
+  it('describes the homepage workflow with the three recorded outcomes and the template behaviour', () => {
+    const { container } = renderPublic('/', <HomePage />);
+    const workflow = container.querySelector('#workflow') as HTMLElement;
+    expect(workflow).toHaveTextContent('Variables are filled in when a message is created. A message that cannot be filled is blocked, not sent blank.');
+    expect(workflow).toHaveTextContent('Allowed, blocked, or made to wait. Each decision is recorded.');
+    expect(workflow).not.toHaveTextContent(/held/i);
+    expect(container.querySelector('#enterprise')?.textContent ?? '').toContain('before a marketing message is sent.');
+    expect(container.querySelector('#enterprise')?.textContent ?? '').not.toMatch(/before a marketing message is created/i);
+  });
+
+  it('describes the company page decision as a recorded reason, not a held message', () => {
+    const { container } = renderPublic('/company', <CompanyPage />);
+    expect(container.textContent ?? '').toContain('a recorded reason for each send decision on a marketing message.');
+    expect(container.textContent ?? '').not.toMatch(/\bheld\b/i);
   });
 });
 

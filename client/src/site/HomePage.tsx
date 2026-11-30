@@ -8,10 +8,14 @@ const WORKFLOW = [
   { id: 'profiles', title: 'Profile', text: 'One record per customer, with its history.' },
   { id: 'consent', title: 'Consent', text: 'Recorded for each channel and purpose.' },
   { id: 'segments', title: 'Segment', text: 'Rules over attributes and order history.' },
-  { id: 'templates', title: 'Template', text: 'Variables checked before a message is created.' },
+  {
+    id: 'templates',
+    title: 'Template',
+    text: 'Variables are filled in when a message is created. A message that cannot be filled is blocked, not sent blank.',
+  },
   { id: 'journeys', title: 'Journey', text: 'Versions, triggers, waits and branches.' },
   { id: 'approval', title: 'Approval', text: 'Required before a journey can be activated.' },
-  { id: 'send-decisions', title: 'Send decision', text: 'Allowed or held, with a stated reason.' },
+  { id: 'send-decisions', title: 'Send decision', text: 'Allowed, blocked, or made to wait. Each decision is recorded.' },
 ];
 
 /** Three operational principles. Each one restates behaviour the product verifies; none is a new claim. */
@@ -26,7 +30,7 @@ const PRINCIPLES = [
   },
   {
     title: 'Explain',
-    text: 'A send decision says whether a marketing message can proceed and why it was held.',
+    text: 'A send decision says whether a marketing message can proceed, and gives the reason when it is blocked or made to wait.',
   },
 ];
 
@@ -37,7 +41,7 @@ const PRINCIPLES = [
 export function HomePage(): JSX.Element {
   useSiteMeta(
     'Messign: customer messages, approved before they run',
-    'Build customer journeys, have your team approve them, and see the reason for every message that is sent or held.',
+    'Build customer journeys, have your team approve them, and see why each marketing message is allowed, blocked, or made to wait.',
   );
 
   return (
@@ -50,8 +54,8 @@ export function HomePage(): JSX.Element {
               Customer messages, approved before they run.
             </h1>
             <p className="mt-6 max-w-[34rem] text-[17px] leading-8 text-[#3d4d63]">
-              Build journeys for your customers, have your team approve them, and see the reason for every message that is
-              sent or held.
+              Build journeys for your customers, have your team approve them, and see why each marketing message is allowed,
+              blocked, or made to wait.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-2">
               <PrimaryLink href="/engage">Explore Engage</PrimaryLink>
@@ -145,7 +149,7 @@ export function HomePage(): JSX.Element {
           <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
             {[
               ['Tenant separation', 'Each API key belongs to one tenant. Tenant data is separated by design.'],
-              ['Sending controls', 'Consent, suppression, quiet hours, frequency and budget caps are checked before a marketing message is created.'],
+              ['Sending controls', 'Consent, suppression, quiet hours, frequency and budget caps are checked before a marketing message is sent.'],
               ['Roles', 'Administrators manage sending settings, templates and journeys. Members can view profiles and results.'],
             ].map(([title, body], index) => (
               <li key={title} className="ms-principle">

@@ -6,6 +6,14 @@
 **Input:** `docs/public-site/product-truth-matrix.md` (Session 1). Its maturity labels and evidence paths are used here unchanged.
 **Changed in this session:** this file only. No application code, styles, routes, configuration, dependencies, tests, public copy, environment files, or deployment settings were changed.
 
+**Correction (Session 5, send-decision timing and outcomes).** Verified in `server/src/engage/messaging/messages.ts`, `messaging/dispatch.ts`, `messaging/gate.ts` and `journeys/engine.ts`:
+- The send checks run in `dispatchMessage`, after the message row exists. Consent, suppression, quiet hours and the budget cap are not checked when a message is created. Template variables are filled in at creation, and a failed fill is recorded for the gate to deny.
+- A missing marketing consent is a **deny** (decision `deny`, code `no_consent`, message event `blocked`). It is not a hold.
+- A **hold** (sending switched off, or the tenant's sending disabled) returns before any row is read or written, so it records no decision.
+- A **defer** (quiet hours, or the WhatsApp recipient limit) is recorded with a retry time.
+
+The public copy has been corrected to match. Where sections 5 to 9 below say "held" for a consent denial, or "checked before a message is created", read them as corrected here. They are kept as the design record, not rewritten.
+
 Evidence tags: **[F]** fact from repository or live site · **[C]** conclusion drawn here · **[A]** assumption · **[D]** owner, legal, or production decision still open (see Section 12).
 
 ---

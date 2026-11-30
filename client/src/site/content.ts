@@ -72,7 +72,7 @@ export const SOLUTIONS: Record<SolutionSlug, SolutionPageContent> = {
     kicker: 'Solutions',
     title: 'Customer engagement for teams that approve their own messages',
     description: 'Profiles, consent, segments, templates and journeys, with approval before a journey runs and a send decision on each marketing message.',
-    lede: 'Engage keeps customer profiles, consent and journeys in one workspace. Marketing messages wait for approval and pass a send decision before they are created.',
+    lede: 'Engage keeps customer profiles, consent and journeys in one workspace. Journeys wait for approval, and each marketing message passes a send decision before it is sent.',
     sections: [
       {
         heading: 'Who it is for',
@@ -126,7 +126,7 @@ export const SOLUTIONS: Record<SolutionSlug, SolutionPageContent> = {
       },
       {
         heading: 'Sending controls',
-        body: 'Consent, suppression, quiet hours, frequency and budget caps are checked before a marketing message is created. For live sending, the readiness items must also be recorded. Sending for a tenant starts off and can be switched off at any time.',
+        body: 'Consent, suppression, quiet hours, frequency and budget caps are checked before a marketing message is sent. For live sending, the readiness items must also be recorded. Sending for a tenant starts off and can be switched off at any time.',
       },
       {
         heading: 'Who can change what',
