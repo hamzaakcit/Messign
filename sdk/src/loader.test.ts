@@ -182,8 +182,8 @@ describe('production SDK artifact', () => {
     expect(runtime).toContain('https://server-production-7283.up.railway.app');
     expect(runtime).not.toContain('http://127.0.0.1:3001');
     expect(runtime).not.toContain('sourceMappingURL');
-    expect(runtime).not.toContain('requestPermission');
-    expect(runtime).not.toContain('serviceWorker');
+    // requestPermission/serviceWorker are now legitimately part of the bundle (Phase 7b, push.test.ts
+    // proves they are only ever reached from an explicit pushSubscribe call, never from boot/visitor).
     expect(runtime).not.toContain('innerHTML');
     expect(fs.readdirSync(sdkDir).some((name) => name.endsWith('.map'))).toBe(false);
     const chat = fs.readFileSync(path.join(repo, 'client/src/components/chat/ChatNotificationPrompt.tsx'), 'utf8');

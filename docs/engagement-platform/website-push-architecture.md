@@ -338,6 +338,30 @@ slices — order is a judgment call, not a dependency chain except where noted:
 4. **Push delivery/click events feed into `engage.website_events`**, not a separate push-only analytics
    table — section 4's design stands as written.
 
+## 14a. 7b additions (2026-11-30)
+
+- **VAPID lazy generation landed in 7a** (`server/src/engage/website/pushVapid.ts`), one pair per
+  installation, reusing the existing channel-credential envelope with the installation id standing in for an
+  account id — no new crypto needed there either.
+- **The service-worker path is fixed at `/messign-push-sw.js`**, the tenant's own origin root. The SDK's
+  `pushSubscribe` command always registers that exact path; there is no per-installation configuration for
+  it, to keep the one new onboarding step (copy one file, at one fixed name) as small as it can be.
+- **7b's service worker scope was deliberately cut at `install`/`activate`/`push`/`notificationclick`.**
+  `pushsubscriptionchange` (proactive renewal when the browser invalidates a subscription behind the scenes)
+  and click-analytics (`push_clicked` into `website_events`) both need the service worker to carry
+  credentials (site key, visitor token, current consent) it has no clean way to reach yet — IndexedDB
+  caching written by the main thread is the obvious answer, but building it now would be speculative since
+  there is no real send pipeline yet to test it against. Deferred to 7c/7d, where it can be built and tested
+  against actual sent notifications rather than guessed at. This is not a correctness gap for 7b: 7c's own
+  planned delivery loop already treats a `410`/`404` from the push service as the authoritative "this
+  subscription is dead" signal, so a missed proactive renewal degrades to "the next send attempt cleans it
+  up," not silent data corruption.
+- **The subscribe/unsubscribe/status commands are awaitable** (`Messign('pushSubscribe', { onResult })`),
+  the first commands in this SDK with a result a host page can react to — a plain fire-and-forget queue
+  entry isn't enough for a "Subscribe to notifications" button that needs to show its own success/denied/
+  unsupported state. The callback is a live function reference carried through the in-memory command queue,
+  not a new transport.
+
 ## 15. Still open — not blocking 7a
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
