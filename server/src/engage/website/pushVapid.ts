@@ -13,6 +13,22 @@ function bindingFor(organizationId: string, installationId: string): Binding {
   return { organizationId, accountId: installationId };
 }
 
+export class VapidSubjectUnsetError extends Error {
+  constructor() {
+    super('ENGAGE_VAPID_SUBJECT is not set.');
+    this.name = 'VapidSubjectUnsetError';
+  }
+}
+
+/** A `mailto:` or `https:` URL, as the Web Push subject (RFC 8292). Used by Phase 7c's dispatch job to
+ * identify this deployment to push services — never per-tenant, since it's the sender of the protocol
+ * message, not the tenant's own brand. */
+export function vapidSubject(env: NodeJS.ProcessEnv = process.env): string {
+  const subject = env.ENGAGE_VAPID_SUBJECT?.trim();
+  if (!subject || !/^(mailto:|https:)/.test(subject)) throw new VapidSubjectUnsetError();
+  return subject;
+}
+
 /**
  * The installation's VAPID public key, generating the pair on first use. The insert runs under a savepoint
  * (same idempotency pattern as events.ts's insertOne): a concurrent caller losing the primary-key race rolls

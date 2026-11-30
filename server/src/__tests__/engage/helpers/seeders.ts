@@ -337,6 +337,34 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, $3, $4, $5, 'k1')`,
       [org, id, visitor.rows[0]!.id, randomHash(), Buffer.from([0])]);
   },
+  website_push_campaigns: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_push_campaigns (organization_id, installation_id, name, title)
+       VALUES ($1, $2, 'Seed campaign', 'Seed title')`,
+      [org, id]);
+  },
+  website_push_sends: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    const visitor = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_visitors (
+         id, organization_id, installation_id, token_prefix, visitor_hash, environment, expires_at, creation_id
+       ) VALUES (gen_random_uuid(), $1, $2, 'mvi_seedtok1', $3, 'production', now() + interval '180 days', gen_random_uuid())
+       RETURNING id`,
+      [org, id, randomHash()]);
+    const sub = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_push_subscriptions (organization_id, installation_id, visitor_id, endpoint_hash, secret_ciphertext, key_id)
+       VALUES ($1, $2, $3, $4, $5, 'k1') RETURNING id`,
+      [org, id, visitor.rows[0]!.id, randomHash(), Buffer.from([0])]);
+    const campaign = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_push_campaigns (organization_id, installation_id, name, title)
+       VALUES ($1, $2, 'Seed campaign', 'Seed title') RETURNING id`,
+      [org, id]);
+    await c.query(
+      `INSERT INTO engage.website_push_sends (organization_id, campaign_id, subscription_id)
+       VALUES ($1, $2, $3)`,
+      [org, campaign.rows[0]!.id, sub.rows[0]!.id]);
+  },
 };
 
 /** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */

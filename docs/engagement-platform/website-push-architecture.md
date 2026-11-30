@@ -362,11 +362,54 @@ slices — order is a judgment call, not a dependency chain except where noted:
   unsupported state. The callback is a live function reference carried through the in-memory command queue,
   not a new transport.
 
-## 15. Still open — not blocking 7a
+## 14b. 7c additions (2026-11-30)
+
+- **Delivery landed:** `server/src/engage/website/pushDispatch.ts`, a pg-boss job (every minute —
+  `services/jobQueue.ts`'s `ENGAGE_WEBSITE_PUSH_DISPATCH`) that claims due rows from the new
+  `engage.website_push_sends` table and sends them via `web-push`, using the `engage.website_push_dispatch_work`
+  work-list function (same shape as `website_events_rollup_work`) rather than messaging's own
+  `claim_message` — push dispatch is a per-organization scan with ordinary `FOR UPDATE SKIP LOCKED` claims
+  inside each tenant's own RLS context, not a cross-tenant gate-decision claim, since push has no send-gate
+  concept (quiet hours, budget caps, frequency caps) to check against.
+- **A real design gap in 7a, fixed here, not worked around:** revalidating consent at send time needs the
+  subscribing clientConsentId, which 7a's subscribe endpoint received but never stored. Added
+  `client_consent_id` to `engage.website_push_subscriptions` (migration 151) and had `/push/subscribe`
+  store it on every (re)subscribe, so dispatch always rereads live state — the subscription's current
+  `status` and its `client_consent_id`'s current `categoryGranted(..., 'website_marketing')` — never a
+  snapshot taken when the send was queued, per the spec's own "revalidate at send time" requirement.
+- **Migration 151** also adds `engage.website_push_campaigns` (full schema per §4, but no CRUD API — that's
+  7d) so `website_push_sends` has something real to reference; 7c's own tests insert campaign/send rows
+  directly, same as every phase in this track has tested the layer below before the layer above exists.
+- **Error classification, from the Web Push protocol's own signals:** a `404`/`410` means the subscription
+  will never work again — invalidated immediately, no retry. `429` and `5xx` are transient, retried with
+  doubling backoff (honoring a `Retry-After` header when the push service sent one). Anything else, and
+  anything that isn't even a `WebPushError` (a bug, a network blip), is treated as a transient retry too —
+  dispatch never lets an unexpected exception from the actual send escape uncaught.
+- **A real correctness bug caught before it shipped, not after:** processing several claimed sends for one
+  organization inside a single transaction meant one throwing send would roll back every other send already
+  finished in that same tick — including one whose push the external service had *already accepted*,
+  which would have sent it again on retry. Fixed by giving each send its own savepoint; a failure rolls back
+  only that send's own writes, leaving it claimed for the lease-expiry recovery path (the same recovery
+  `dispatch.ts` already relies on for a crashed worker) instead of undoing a sibling's real, already-sent
+  outcome.
+- **`push_delivered` lands in `engage.website_events`** on acceptance (§4's decision), dedup-keyed through
+  `website_event_keys` the same way every other events writer is, keyed by the send's own id so a replayed
+  dispatch tick can never double-record it.
+- **`push_clicked` is not in this phase**, on purpose, even though the session-split table named it here. A
+  clean design exists — a per-send HMAC token embedded in the notification payload (so the service worker
+  never needs the site key, which the server doesn't retain in plaintext to give it anyway), verified by a
+  new endpoint — but it needs its own CORS exception (no registered-origin check is possible for a call with
+  no site key) and its own test coverage. Rushing a new public, token-only auth surface in alongside the
+  delivery engine was the wrong trade — it is a clean, fast follow-up once there is a real campaign to click
+  through.
+
+## 15. Still open — not blocking delivery
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
-  (Erasure + export) once that's scheduled. 7a can proceed without this decided — nothing is deleted
-  automatically yet, matching the project's existing "mark, never auto-delete" posture.
+  (Erasure + export) once that's scheduled. Nothing is deleted automatically yet, matching the project's
+  existing "mark, never auto-delete" posture.
+- **`push_clicked`** (§14b): designed, not built. Next natural pairing is with 7d, once a campaign exists to
+  click through for real.
 
-No code, dependency, or migration has been added for Phase 7. Nothing has been pushed, merged, or deployed.
-7a may begin.
+7a, 7b and 7c are done. 7d (campaign CRUD, scheduling, the visitor/event audience compiler, send-time
+revalidation reusing this phase's own consent/subscription recheck) is next.

@@ -285,13 +285,14 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
 
   const row = await c.query<{ id: string }>(
     `INSERT INTO engage.website_push_subscriptions
-       (organization_id, installation_id, visitor_id, endpoint_hash, secret_ciphertext, key_id, browser_hint, status, revoked_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'active', NULL)
+       (organization_id, installation_id, visitor_id, client_consent_id, endpoint_hash, secret_ciphertext, key_id, browser_hint, status, revoked_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', NULL)
      ON CONFLICT (installation_id, endpoint_hash) DO UPDATE SET
-       visitor_id = EXCLUDED.visitor_id, secret_ciphertext = EXCLUDED.secret_ciphertext, key_id = EXCLUDED.key_id,
+       visitor_id = EXCLUDED.visitor_id, client_consent_id = EXCLUDED.client_consent_id,
+       secret_ciphertext = EXCLUDED.secret_ciphertext, key_id = EXCLUDED.key_id,
        browser_hint = EXCLUDED.browser_hint, status = 'active', revoked_at = NULL, updated_at = now()
      RETURNING id`,
-    [site.organizationId, site.installationId, visitorId, endpointHash, sealed.ciphertext, sealed.keyId, hint],
+    [site.organizationId, site.installationId, visitorId, payload.clientConsentId, endpointHash, sealed.ciphertext, sealed.keyId, hint],
   );
 
   return { status: 200, body: { subscriptionId: row.rows[0]!.id, status: 'active' } };
