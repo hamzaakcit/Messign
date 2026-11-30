@@ -615,14 +615,7 @@ describe('desktop navigation keyboard access', () => {
   });
 });
 
-describe('approval desk homepage', () => {
-  // The desk is the homepage's one visual idea. These tests check its words and structure, not its styling.
-  function deskText(container: HTMLElement): string {
-    const desk = container.querySelector('section[aria-labelledby="approval-desk-title"]');
-    expect(desk).not.toBeNull();
-    return desk?.textContent ?? '';
-  }
-
+describe('homepage: approved hero and workflow', () => {
   it('keeps the approved headline and the two hero CTAs with their destinations', () => {
     renderPublic('/', <HomePage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' })).toBeInTheDocument();
@@ -630,40 +623,6 @@ describe('approval desk homepage', () => {
       expect(link).toHaveAttribute('href', '/engage');
     }
     expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/#workflow');
-  });
-
-  it('labels the preview as illustrative', () => {
-    renderPublic('/', <HomePage />);
-    expect(screen.getByText('Illustrative workflow')).toBeInTheDocument();
-  });
-
-  it('shows the decision and its plain-language reason as ordinary text', () => {
-    const { container } = renderPublic('/', <HomePage />);
-    const text = deskText(container);
-    expect(text).toContain('Journey: Follow-up message');
-    expect(text).toContain('Status: Approval required');
-    expect(text).toContain('Example customer');
-    expect(text).toContain('Marketing consent: Not recorded');
-    expect(screen.getByText('Held')).toBeInTheDocument();
-    expect(screen.getByText('Reason: Marketing consent is required before this message can be created.')).toBeInTheDocument();
-  });
-
-  it('lists the decision trail in order', () => {
-    const { container } = renderPublic('/', <HomePage />);
-    const trail = container.querySelector('section[aria-labelledby="approval-desk-title"] ol');
-    expect(Array.from(trail?.querySelectorAll('li') ?? []).map((item) => item.textContent)).toEqual([
-      'Journey prepared',
-      'Approval required',
-      'Message held',
-    ]);
-  });
-
-  it('uses example data only: no digits, no links or buttons inside the preview', () => {
-    const { container } = renderPublic('/', <HomePage />);
-    expect(deskText(container)).not.toMatch(/\d/);
-    const desk = container.querySelector('section[aria-labelledby="approval-desk-title"]') as HTMLElement;
-    expect(within(desk).queryAllByRole('link')).toHaveLength(0);
-    expect(within(desk).queryAllByRole('button')).toHaveLength(0);
   });
 
   it('keeps the workflow in the approved order in the DOM', () => {
@@ -681,11 +640,143 @@ describe('approval desk homepage', () => {
 
   it('gives the control principles their approved wording', () => {
     renderPublic('/', <HomePage />);
-    expect(screen.getByRole('heading', { level: 3, name: 'Prepare' })).toBeInTheDocument();
-    expect(screen.getByText('A journey waits for an administrator before it can be activated.')).toBeInTheDocument();
+    const principles = document.getElementById('principles') as HTMLElement;
+    expect(within(principles).getByRole('heading', { level: 3, name: 'Prepare' })).toBeInTheDocument();
+    expect(within(principles).getByText('A journey waits for an administrator before it can be activated.')).toBeInTheDocument();
     expect(
-      screen.getByText('A send decision says whether a marketing message can proceed and why it was held.'),
+      within(principles).getByText('A send decision says whether a marketing message can proceed and why it was held.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('interactive approval preview', () => {
+  // Behaviour is tested through accessible roles, names and visible text. Inactive stages are aria-hidden, so
+  // getByRole finds only the stage the visitor can see.
+  const preview = (): HTMLElement => screen.getByRole('region', { name: 'Journey: Follow-up message' });
+  const stageButton = (name: string): HTMLElement => within(preview()).getByRole('button', { name });
+  const nextButton = (): HTMLElement => within(preview()).getByRole('button', { name: 'Next' });
+  const previousButton = (): HTMLElement => within(preview()).getByRole('button', { name: 'Previous' });
+  const restartButton = (): HTMLElement => within(preview()).getByRole('button', { name: 'Restart example' });
+  const currentStage = (): string | null => {
+    const current = ['Prepare', 'Approve', 'Decision'].find((name) => stageButton(name).getAttribute('aria-current') === 'step');
+    return current ?? null;
+  };
+  const decisionShown = (): boolean => within(preview()).queryByText('Blocked') !== null;
+  const approveExample = (): void => {
+    fireEvent.click(stageButton('Approve'));
+    fireEvent.click(within(preview()).getByRole('button', { name: 'View approval' }));
+    fireEvent.click(within(preview()).getByRole('button', { name: 'Show an approved example' }));
+  };
+
+  beforeEach(() => {
+    renderPublic('/', <HomePage />);
+  });
+
+  it('is labelled as an interactive example and says it does not change a live workspace', () => {
+    expect(screen.getByText('Interactive preview · example data')).toBeInTheDocument();
+    expect(screen.getByText('Interactions do not change a live workspace.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /publish|save|activate journey/i })).toBeNull();
+    expect(within(preview()).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('explains the first stage without any interaction', () => {
+    expect(currentStage()).toBe('Prepare');
+    expect(within(preview()).getByRole('heading', { level: 3, name: 'Prepare' })).toBeInTheDocument();
+    expect(within(preview()).getByText('Draft, not approved')).toBeInTheDocument();
+    expect(within(preview()).getByText(/an administrator approves this version/i)).toBeInTheDocument();
+    expect(decisionShown()).toBe(false);
+  });
+
+  it('moves forward and back with Next and Previous, and disables Previous on the first stage', () => {
+    fireEvent.click(nextButton());
+    expect(currentStage()).toBe('Approve');
+    expect(within(preview()).getByRole('heading', { level: 3, name: 'Approve' })).toBeInTheDocument();
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Prepare' })).toBeNull();
+
+    fireEvent.click(previousButton());
+    expect(currentStage()).toBe('Prepare');
+
+    fireEvent.click(previousButton());
+    expect(currentStage()).toBe('Prepare');
+    expect(previousButton()).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('selects a stage directly, and Restart returns to the first stage with the example reset', () => {
+    fireEvent.click(stageButton('Decision'));
+    expect(currentStage()).toBe('Decision');
+    fireEvent.click(restartButton());
+    expect(currentStage()).toBe('Prepare');
+    approveExample();
+    fireEvent.click(stageButton('Decision'));
+    expect(decisionShown()).toBe(true);
+    fireEvent.click(restartButton());
+    expect(currentStage()).toBe('Prepare');
+    expect(decisionShown()).toBe(false);
+    fireEvent.click(stageButton('Approve'));
+    expect(within(preview()).getByRole('button', { name: 'View approval' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('never shows a decision while the journey is still waiting for approval', () => {
+    expect(decisionShown()).toBe(false);
+    fireEvent.click(stageButton('Approve'));
+    expect(decisionShown()).toBe(false);
+    fireEvent.click(stageButton('Decision'));
+    expect(decisionShown()).toBe(false);
+    expect(within(preview()).getByText(/not reached yet/i)).toBeInTheDocument();
+    expect(within(preview()).queryByText(/Marketing consent is required/)).toBeNull();
+  });
+
+  it('shows the decision only after the example is approved, and it explains the missing consent', () => {
+    approveExample();
+    expect(within(preview()).getByText('Version status: Approved (example). Stage 3 is now available.')).toBeInTheDocument();
+    fireEvent.click(stageButton('Decision'));
+    expect(within(preview()).getByText('Blocked')).toBeInTheDocument();
+    expect(preview()).toHaveTextContent('Reason: Marketing consent is required before this message can be sent.');
+    expect(within(preview()).getByText('Not recorded')).toBeInTheDocument();
+    expect(within(preview()).getByText('A blocked message is not sent.')).toBeInTheDocument();
+  });
+
+  it('exposes the current stage to assistive technology and announces each stage change once', () => {
+    fireEvent.click(nextButton());
+    expect(stageButton('Approve')).toHaveAttribute('aria-current', 'step');
+    expect(stageButton('Prepare')).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('status')).toHaveTextContent('Stage 2 of 3: Approve');
+    fireEvent.click(nextButton());
+    expect(screen.getByRole('status')).toHaveTextContent('Stage 3 of 3: Decision');
+  });
+
+  it('keeps focus on the control the visitor used, so focus is never lost when a stage changes', () => {
+    nextButton().focus();
+    fireEvent.click(nextButton());
+    expect(document.activeElement).toBe(nextButton());
+    stageButton('Prepare').focus();
+    fireEvent.click(stageButton('Prepare'));
+    expect(document.activeElement).toBe(stageButton('Prepare'));
+  });
+
+  it('keeps focus on the approval button after the example is approved, so focus is not lost', () => {
+    fireEvent.click(stageButton('Approve'));
+    fireEvent.click(within(preview()).getByRole('button', { name: 'View approval' }));
+    const approval = within(preview()).getByRole('button', { name: 'Show an approved example' });
+    approval.focus();
+    fireEvent.click(approval);
+    expect(document.activeElement).toBe(approval);
+    expect(within(preview()).getByRole('button', { name: 'Approved example shown' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(preview()).getByText('Version status: Approved (example). Stage 3 is now available.')).toBeInTheDocument();
+  });
+
+  it('makes every stage except the current one inert, so only the visible stage can take focus', () => {
+    expect(preview().querySelectorAll('[inert]')).toHaveLength(2);
+    fireEvent.click(stageButton('Decision'));
+    expect(preview().querySelectorAll('[inert]')).toHaveLength(2);
+    expect(preview().querySelector('[aria-labelledby="preview-stage-3"]')?.hasAttribute('inert')).toBe(false);
+    expect(preview().querySelector('[aria-labelledby="preview-stage-2"]')?.hasAttribute('inert')).toBe(true);
+  });
+
+  it('keeps every control a real button with a visible name', () => {
+    for (const name of ['Prepare', 'Approve', 'Decision', 'Previous', 'Next', 'Restart example']) {
+      expect(within(preview()).getByRole('button', { name }).tagName).toBe('BUTTON');
+    }
   });
 });
 
@@ -708,7 +799,11 @@ describe('visual system rules', () => {
       expect(css, `${name} is used`).toMatch(new RegExp(`animation:\\s*${name}\\b`));
     }
     // The one entrance animation stays within the brief's limit.
-    expect(css).toMatch(/\.ms-desk-enter\s*\{\s*animation:\s*ms-desk-enter\s+360ms/);
+    expect(css).toMatch(/\.ms-preview-enter\s*\{\s*animation:\s*ms-preview-enter\s+360ms/);
+    // Stage changes take at most 250 ms.
+    const stageTransition = css.match(/\.ms-preview__panel\s*\{[^}]*transition:\s*opacity\s+(\d+)ms/);
+    expect(Number(stageTransition?.[1])).toBeGreaterThan(0);
+    expect(Number(stageTransition?.[1])).toBeLessThanOrEqual(250);
     // The navigation panel stays under 180 ms.
     expect(css).toMatch(/\.ms-menu\s*\{\s*animation:\s*ms-menu\s+0\.18s/);
   });

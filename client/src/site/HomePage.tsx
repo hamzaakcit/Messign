@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ApprovalDesk, CodeStage } from './compositions';
+import { ApprovalPreview } from './ApprovalPreview';
+import { CodeStage } from './compositions';
 import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
 
 /** The workflow, in the order a team uses it. Each step opens its section of the Engage page. */
@@ -58,7 +59,7 @@ export function HomePage(): JSX.Element {
             </div>
           </div>
           <div className="flex justify-start lg:justify-end">
-            <ApprovalDesk />
+            <ApprovalPreview />
           </div>
         </SiteContainer>
       </section>

@@ -57,12 +57,12 @@
   }
 }
 
-/* The approval desk enters once, with a small rise (360 ms). It is the only entrance animation on the site. */
-.ms-desk-enter {
-  animation: ms-desk-enter 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+/* The preview enters once with a small rise (360 ms). Stage changes are separate and use the preview transition below. */
+.ms-preview-enter {
+  animation: ms-preview-enter 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-@keyframes ms-desk-enter {
+@keyframes ms-preview-enter {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -74,12 +74,14 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
- * Approval desk: an illustrative workflow card with example data. Real text in the DOM, no canvas, no image.
+ * Interactive approval preview: three stages (Prepare, Approve, Decision) with example data. The panels share one grid
+ * cell, so the block keeps its height when the stage changes. Inactive panels are hidden from view, from assistive
+ * technology, and from the tab order.
  * ------------------------------------------------------------------------------------------------------------------ */
 
-.ms-desk {
+.ms-preview {
   width: 100%;
-  max-width: 34rem;
+  max-width: 36rem;
   overflow: hidden;
   border: 1px solid var(--ms-rule);
   border-radius: 20px;
@@ -87,13 +89,13 @@
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 12px 32px rgba(16, 24, 40, 0.07);
 }
 
-.ms-desk__bar {
+.ms-preview__bar {
   background: var(--ms-navy);
   color: var(--ms-on-navy);
-  padding: 20px 24px 20px;
+  padding: 18px 24px;
 }
 
-.ms-desk__label {
+.ms-preview__label {
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.12em;
@@ -101,7 +103,7 @@
   color: var(--ms-on-navy-accent);
 }
 
-.ms-desk__title {
+.ms-preview__title {
   margin-top: 10px;
   font-size: 20px;
   font-weight: 500;
@@ -110,55 +112,245 @@
   color: #ffffff;
 }
 
-.ms-desk__status {
-  margin-top: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.ms-preview__explain {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ms-on-navy-body);
+}
+
+.ms-preview__disclosure {
+  margin-top: 10px;
   font-size: 14px;
-  color: var(--ms-on-navy);
+  line-height: 1.5;
+  color: var(--ms-on-navy-muted);
 }
 
-.ms-desk__section {
-  padding: 18px 24px;
-  border-top: 1px solid var(--ms-rule);
+.ms-preview__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--ms-rule);
+  background: var(--ms-band);
 }
 
-.ms-desk__heading {
-  font-size: 13px;
+.ms-preview__stage {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--ms-navy);
+  border-radius: 999px;
+  background: var(--ms-card);
+  color: var(--ms-navy);
+  font-size: 15px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ms-preview__stage:hover {
+  background: #eef3fb;
+}
+
+.ms-preview__stage:active {
+  background: #dde6f3;
+}
+
+/* The current stage is shown by fill and by aria-current, not by colour alone. */
+.ms-preview__stage[aria-current="step"],
+.ms-preview__stage[aria-current="step"]:hover {
+  background: var(--ms-navy);
+  color: #ffffff;
+}
+
+.ms-preview__body {
+  display: grid;
+  /* Sized to the tallest stage (approved, with the approval detail open), so the page does not move when the visitor
+     approves the example or changes stage. */
+  min-height: 29rem;
+  padding: 20px 24px;
+}
+
+/* Only opacity animates. Visibility switches at once, so a newly shown stage is focusable straight away. */
+.ms-preview__panel {
+  grid-area: 1 / 1;
+  transition: opacity 200ms ease;
+}
+
+.ms-preview__panel[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ms-preview__heading {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ms-ink);
+}
+
+.ms-preview__facts {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.ms-preview__facts > div {
+  display: grid;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.ms-preview__facts dt {
   color: var(--ms-muted);
 }
 
-.ms-desk__value {
-  margin-top: 6px;
-  font-size: 16px;
+.ms-preview__facts dd {
+  margin: 0;
   color: var(--ms-ink);
+  overflow-wrap: anywhere;
 }
 
-.ms-desk__meta {
-  margin-top: 4px;
+.ms-preview__text {
+  margin-top: 14px;
   font-size: 15px;
+  line-height: 1.65;
   color: var(--ms-body);
 }
 
-.ms-desk__meta strong {
+.ms-preview__text strong {
   font-weight: 500;
   color: var(--ms-ink);
 }
 
-.ms-desk__reason {
-  margin-top: 12px;
+.ms-preview__note {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--ms-muted);
+}
+
+.ms-preview__secondary {
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--ms-navy);
+  border-radius: 999px;
+  background: var(--ms-card);
+  color: var(--ms-navy);
   font-size: 15px;
-  line-height: 1.6;
-  color: var(--ms-body);
+  font-weight: 500;
+  transition: background-color 150ms ease;
+}
+
+.ms-preview__secondary:hover {
+  background: #eef3fb;
+}
+
+.ms-preview__secondary:active {
+  background: #dde6f3;
+}
+
+.ms-preview__details {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ms-rule);
+}
+
+.ms-preview__status {
+  margin-top: 14px;
+  display: inline-flex;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 500;
+  background: #e7efff;
+  color: var(--ms-accent);
+}
+
+/* Footer controls: Previous, Next, and Restart. Disabled state uses aria-disabled, so focus is not lost. */
+.ms-preview__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--ms-rule);
+}
+
+.ms-preview__nav {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 1px solid var(--ms-rule);
+  border-radius: 999px;
+  background: var(--ms-card);
+  color: var(--ms-ink);
+  font-size: 15px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ms-preview__nav:hover {
+  background: var(--ms-paper);
+}
+
+.ms-preview__nav:active {
+  background: var(--ms-band);
+}
+
+.ms-preview__nav--primary {
+  border-color: var(--ms-accent);
+  background: var(--ms-accent);
+  color: #ffffff;
+}
+
+.ms-preview__nav--primary:hover {
+  background: #1648b8;
+}
+
+.ms-preview__nav--primary:active {
+  background: #123f9a;
+}
+
+.ms-preview__nav[aria-disabled="true"],
+.ms-preview__nav--primary[aria-disabled="true"] {
+  border-color: var(--ms-rule);
+  background: var(--ms-band);
+  color: var(--ms-muted);
+  cursor: not-allowed;
+}
+
+.ms-preview__restart {
+  min-height: 44px;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ms-accent);
+  font-size: 15px;
+  font-weight: 500;
+  transition: background-color 150ms ease;
+}
+
+.ms-preview__restart:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ms-preview__restart:active {
+  background: var(--ms-band);
 }
 
 /* A decision: an icon and a word, with a tint behind them. The tint is never the only signal. */
 .ms-decision {
-  margin-top: 8px;
+  margin-top: 14px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -168,56 +360,20 @@
   font-weight: 500;
 }
 
-.ms-decision[data-state="held"] {
+.ms-decision[data-state="blocked"] {
   background: var(--ms-held-tint);
   color: var(--ms-held-ink);
 }
 
-.ms-decision[data-state="allowed"] {
-  background: var(--ms-allowed-tint);
-  color: var(--ms-allowed-ink);
-}
+@media (max-width: 480px) {
+  /* Narrow widths wrap the approved state further; the minimum covers it so the page does not move. */
+  .ms-preview__body {
+    min-height: 34rem;
+  }
 
-/* The decision trail: an ordered list drawn as a vertical rule with markers. */
-.ms-trail {
-  margin-top: 12px;
-  list-style: none;
-  padding: 0;
-  position: relative;
-}
-
-.ms-trail::before {
-  content: "";
-  position: absolute;
-  left: 5px;
-  top: 12px;
-  bottom: 12px;
-  width: 1px;
-  background: var(--ms-rule);
-}
-
-.ms-trail li {
-  position: relative;
-  padding: 6px 0 6px 26px;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--ms-ink);
-}
-
-.ms-trail li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 13px;
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
-  border: 1.5px solid var(--ms-navy);
-  background: var(--ms-card);
-}
-
-.ms-trail li[data-current="true"]::before {
-  background: var(--ms-navy);
+  .ms-preview__restart {
+    margin-left: 0;
+  }
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
