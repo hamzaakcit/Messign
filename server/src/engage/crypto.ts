@@ -219,3 +219,81 @@ export function rewrapDataKey(stored: StoredSecrets, binding: Binding, keyring: 
   const masterKey = keyring.keys.get(keyring.currentId)!;
   return { wrappedDataKey: seal(masterKey, dataKey, wrapAad(binding, keyring.currentId)), keyId: keyring.currentId };
 }
+
+/**
+ * A browser's Web Push subscription (Phase 7a). Same single-layer seal as visitor recovery, directly under
+ * the master key, bound to the visitor the subscription belongs to — a ciphertext moved to another
+ * visitor's row, or another installation's, does not open.
+ */
+export interface PushSubscriptionBinding {
+  organizationId: string;
+  installationId: string;
+  visitorId: string;
+}
+
+export interface PushSubscriptionSecrets {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+export class PushSubscriptionKeyUnavailableError extends Error {
+  constructor() {
+    super('Push subscription key is not available.');
+    this.name = 'PushSubscriptionKeyUnavailableError';
+  }
+}
+
+export class PushSubscriptionInvalidError extends Error {
+  constructor() {
+    super('Push subscription ciphertext is invalid.');
+    this.name = 'PushSubscriptionInvalidError';
+  }
+}
+
+const pushSubscriptionAad = (b: PushSubscriptionBinding): string =>
+  `engage:push-subscription:v1:${b.organizationId}:${b.installationId}:${b.visitorId}`;
+
+export function encryptPushSubscription(
+  secrets: PushSubscriptionSecrets,
+  binding: PushSubscriptionBinding,
+  keyring: Keyring = loadKeyring(),
+): { ciphertext: Buffer; keyId: string } {
+  const masterKey = keyring.keys.get(keyring.currentId);
+  if (!masterKey) throw new PushSubscriptionKeyUnavailableError();
+  const plaintext = Buffer.from(JSON.stringify(secrets), 'utf8');
+  return { ciphertext: seal(masterKey, plaintext, pushSubscriptionAad(binding)), keyId: keyring.currentId };
+}
+
+export function decryptPushSubscription(
+  ciphertext: Buffer,
+  keyId: string,
+  binding: PushSubscriptionBinding,
+  keyring: Keyring = loadKeyring(),
+): PushSubscriptionSecrets {
+  const masterKey = keyring.keys.get(keyId);
+  if (!masterKey) throw new PushSubscriptionKeyUnavailableError();
+  let plaintext: Buffer;
+  try {
+    plaintext = open(masterKey, ciphertext, pushSubscriptionAad(binding));
+  } catch (err) {
+    if (err instanceof CredentialDecryptError) throw new PushSubscriptionInvalidError();
+    throw err;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(plaintext.toString('utf8'));
+  } catch {
+    throw new PushSubscriptionInvalidError();
+  }
+  if (
+    !parsed || typeof parsed !== 'object'
+    || typeof (parsed as Record<string, unknown>).endpoint !== 'string'
+    || typeof (parsed as Record<string, unknown>).p256dh !== 'string'
+    || typeof (parsed as Record<string, unknown>).auth !== 'string'
+  ) {
+    throw new PushSubscriptionInvalidError();
+  }
+  const record = parsed as PushSubscriptionSecrets;
+  return { endpoint: record.endpoint, p256dh: record.p256dh, auth: record.auth };
+}

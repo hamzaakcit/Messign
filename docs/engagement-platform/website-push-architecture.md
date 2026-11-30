@@ -1,0 +1,348 @@
+# Website Push Notifications — Phase 7 architecture proposal
+
+Written before any Phase 7 code, per the spec's own instruction ("do not start implementation until the
+architecture is understood"). This is a proposal for review, not a decision record — it becomes an ADR once
+approved. No code, migration, or dependency in this document has been written yet.
+
+## 0. Prerequisite verification
+
+Checked against the actual repository (`git log`, `gh pr list`), not prior reports:
+
+| PR | Phase | State |
+|---|---|---|
+| #95 | Website consent preferences, Phases 1-5 (public consent banner) | merged → `main`, 2026-11-29 |
+| #96 | Website events, Phase 6a (ingestion) | merged → `main`, 2026-11-29 |
+| #97 | Website events, Phase 6b (SDK) | merged → `main`, 2026-11-29 |
+| #98 | Website events, Phase 6c (rollup + stats API) | merged → `main`, 2026-11-29 |
+| #99 | Website events, Phase 6d (dashboard UI) | merged → `main`, 2026-11-30 |
+
+All prerequisites are satisfied. Phase 7 may proceed to implementation once this proposal is reviewed.
+
+## 1. Mission and explicit non-goals
+
+Build browser Web Push for website visitors: subscribe, manage subscriptions, build and send campaigns,
+target eligible audiences, report on results. No native app. This phase does **not** build Customer Journeys
+integration, behavioral segmentation beyond simple visitor/event rules, Website Pop-ups, AI campaign
+optimization, or omnichannel orchestration — those stay as named future integration points, not scope here.
+
+## 2. The one decision that shapes everything else
+
+**Website push is a visitor-scoped channel. The existing campaign/messaging stack is profile-scoped.** This
+is the central finding of the audit below, and it means Phase 7 cannot be a thin layer on top of
+`engage/messaging/` and `engage/campaigns/campaigns.ts` — it needs its own, smaller, parallel system that
+borrows their *patterns*, not their tables. The same distinction Phase 6a already drew for events
+(`engage.website_events` is not a `profile_id` row in `engage.events`, because an anonymous website visitor
+is not a CRM profile) applies again here, one layer up: a push subscription belongs to a website visitor, not
+a profile, so a push send cannot be a `engage.messages` row either.
+
+Concretely:
+
+- `server/src/engage/messaging/messages.ts`: `CreateMessageInput.profileId: string` is a hard requirement.
+  There is no anonymous-recipient path through the messages ledger.
+- `server/src/engage/campaigns/campaigns.ts`: a one-off campaign (WP-38) is literally a one-step journey over
+  `buildSegmentQuery`/`countSegmentOn` (`engage/segments/compile.ts`), which compiles **profile** attribute
+  and order-history rules into SQL against `engage.profiles` and imported order data. `CampaignChannel =
+  'email' | 'whatsapp'` is hard-coded. None of this has a visitor-id axis.
+- `server/src/engage/messaging/adapter.ts`'s `ChannelAdapter.send()` takes `to: string` documented as "an
+  email address or an E.164 phone number" and `content` shaped for templated email/SMS/WhatsApp bodies. A
+  push "address" is a `(endpoint, p256dh, auth)` triple plus a notification payload (title/body/icon/url/
+  actions) — a different enough shape that forcing it through this interface would corrupt the interface's
+  own documented contract for its three existing adapters, not extend it cleanly.
+
+So the recommendation is: **a new, self-contained subsystem** under `server/src/engage/website/push/`,
+designed to *look like* the messaging core (adapter-style boundary around the vendor protocol, a ledger table
+with the same status-machine shape, idempotency keys, normalized transient/permanent error classification,
+a claim-lease dispatch loop) so it reads as "the same kind of thing, for a different identity," not a
+bespoke one-off. Section 4 below gives the concrete shape.
+
+## 3. Current-state audit
+
+### SDK (`sdk/src/`)
+
+Zero push or service-worker infrastructure exists today. `runtime.ts` is a pure main-thread command queue
+(`init`, `enroll`, `visitor`, `consent`, `consentBanner`, `track`, `page`) over `fetch`; there is no
+`navigator.serviceWorker` reference anywhere in it, confirmed by grep and by `visitor.test.ts`'s own guard
+(`expect(runtime).not.toContain('serviceWorker')`) and `loader.test.ts`'s stub-and-assert pattern, which
+already fakes `navigator.serviceWorker.register` and `window.Notification.requestPermission` to prove the
+*loader* (the tiny embed snippet) never calls either on its own — a pattern Phase 7's own loader-safety test
+should extend, not invent. (One unrelated false lead: `loader.test.ts` also reads
+`client/src/components/chat/ChatNotificationPrompt.tsx` — Company-OS's internal team-chat desktop-notification
+prompt, nothing to do with the public website product. Don't confuse the two.)
+
+Every existing command follows one shape worth keeping for the new ones: parse-and-validate the payload with
+a `parse*Command` function in `schema.ts` (reject on any unknown field, exact enum membership, no silent
+coercion), gate on consent via the same `fetchPolicy`/`readConsentSlot`/`alignConsent` trio, queue through the
+existing lock/turn machinery (`withVisitorLock`/`withConsentLock`), and degrade silently rather than throw
+when consent or storage isn't available.
+
+### Visitor identity and consent (Phases 1-4, `server/src/engage/website/`)
+
+Anonymous, pseudonymous, issued as an `mvi_`-prefixed token (`visitors.ts`, `tokens.ts`), bound to one
+`(organization_id, installation_id)` pair, revocable, with its own recovery/retention lifecycle
+(`visitorRetention.ts`). Consent is four categories (`essential`, `analytics`, `personalization`,
+`website_marketing`) with one load-bearing rule that Phase 7 depends on directly: **essential gates whether
+anything about this browser can be remembered at all**, and every other category's "is this granted" check
+(`categoryGranted` in `consent.ts`) requires both the category itself *and* essential to currently be
+`granted` — a category's row in the ledger is a historical entry, not a live cache that essential's
+withdrawal retroactively clears. Push eligibility is exactly `categoryGranted(..., 'website_marketing')`:
+no new consent category is needed.
+
+### Events (Phase 6, `server/src/engage/website/events.ts`, `eventsRollup.ts`, `eventsStats.ts`)
+
+`engage.website_events`, partitioned by `occurred_at`, one row per event, with a daily rollup
+(`engage.website_event_daily_stats`) read by the Phase 6d dashboard. This table already has everything a
+push audience rule like "visitors who viewed page X" or "visitors who did not perform event Y in the last N
+days" needs to query against — it's the natural source for Phase 7's audience engine (section 6), not a new
+behavioral-event table.
+
+### Messaging core (`server/src/engage/messaging/`, `server/src/engage/campaigns/`)
+
+Mature and worth borrowing the *shape* of (see section 2): `ChannelAdapter` (provider-neutral send/
+parseWebhook/normalizeError contract, a registry keyed by provider name), `messages.ts` (idempotent ledger,
+one `CreateMessageInput` per intended send, a status machine `queued → sending → sent → delivered/failed/
+bounced/blocked`), `gate.ts` (the send gate — consent, suppression, quiet hours, caps, sandbox allow-list,
+kill switch, all evaluated again at send time, never only at audience-build time — Phase 7's "revalidate
+eligibility at send time" requirement is this project's own established principle, not a new one), and
+`dispatch.ts`, which does **not** enqueue one job per message in pg-boss; it uses a DB-level atomic
+claim-and-lease (`engage.claim_message`, a `SECURITY DEFINER` function, same family as `website_events_rollup_
+work`/`visitor_retention_work`) scanned by a periodic job. That claim-lease-plus-periodic-scan pattern, not
+"one pg-boss job per notification," is the one to copy for push delivery too — it already handles concurrent
+workers, crash recovery (a stale claim is taken over), and backoff (`backoffBaseSeconds`, doubling, capped)
+for exactly this kind of high-volume, retryable fan-out.
+
+### Queue technology — a direct correction to the spec
+
+The spec asks for "queue-based delivery using existing BullMQ infrastructure." **BullMQ is not available to
+engage code and using it would break CI on this project's own adversarial tests.** `server/src/__tests__/
+engage/engageImportLint.test.ts` (ADR-002) enforces an explicit allowlist of what `engage/` source may import
+from outside itself; `services/jobQueue` (the pg-boss wrapper) is on that allowlist, nothing BullMQ-shaped is.
+BullMQ exists in this codebase only for legacy Company-OS schedulers (`server/src/queue/workers/
+doraSchedulerWorker.ts`, the finance Dora jobs) — a completely separate system, pre-dating and architecturally
+walled off from engage. Every engage background job this whole track has used (`eventsRollup`'s hourly job,
+`visitorRetention`, `opsCheck`) goes through `services/jobQueue.ts` (pg-boss), registered with
+`registerJobHandler`/`scheduleJob`. Phase 7's delivery worker does the same: a pg-boss cron job that runs
+the claim-lease scan above, not a BullMQ queue.
+
+### Encryption (`server/src/engage/crypto.ts`)
+
+Envelope encryption off `ENGAGE_MASTER_KEY`/`ENGAGE_MASTER_KEY_ID` already has **two** bindings, not one:
+`encryptSecrets`/`decryptSecrets` for tenant channel credentials (ADR-006), and — directly relevant here —
+`encryptVisitorRecovery`/`decryptVisitorRecovery`, a binding already scoped to a visitor. A push subscription's
+`p256dh` key and `auth` secret (and, conservatively, the endpoint URL itself — see section 7) should get a
+third binding of the same shape, `(organization_id, installation_id, visitor_id, subscription_id)`, not a new
+encryption scheme.
+
+### Dashboard UI (`client/src/engage/`)
+
+The Website tab is already structured as: pick an installation, then pick an area (`Visitors` /
+`Consent policies` / `Analytics`, `WebsiteView.tsx`). Phase 7's campaign builder and reporting UI are a
+natural fourth and fifth area in the same tab, using the same per-installation selection pattern, the shared
+`ui.tsx` kit, and — since Phase 6d already proved this out — `framer-motion` and `recharts`, both already
+client dependencies, for anything chart- or motion-heavy in the campaign reporting view.
+
+### Adversarial test suites that will need updating (same as every phase so far)
+
+`engageIsolation.integration.test.ts` (new `SECURITY DEFINER` functions, new routes, a per-table seeder for
+every new table), `engageImportLint.test.ts` (nothing new to allow, if the above is followed — this is itself
+a reason to follow it), and a new drift-guard test if any constant has to be declared independently in both
+`sdk/` and `server/` (the existing `engageWebsiteCategoriesSync.test.ts` is the template).
+
+## 4. Proposed data model (additive only; nothing applied beyond local `engage_scratch` without approval)
+
+- **`engage.website_push_subscriptions`** — one browser/device subscription. `(organization_id,
+  installation_id, visitor_id)`, `endpoint_hash` (unique index; the raw endpoint is encrypted, never indexed
+  in the clear — see section 7), encrypted `endpoint`/`p256dh`/`auth` via the new crypto binding,
+  `browser_hint` (coarse user-agent family, for the compatibility states in section 9 — never the raw UA
+  string), `status` (`active` / `expired` / `invalid` / `revoked`), `created_at`, `last_delivered_at`,
+  `last_failed_at`, `revoked_at`, `expires_at` (nullable; not every push service reports one). No consent
+  snapshot column — eligibility is always computed live from the consent ledger (section 5), never cached
+  here, for the same reason `website_consent_state` is a ledger and not a cache.
+- **`engage.website_push_campaigns`** — `(organization_id, installation_id)`, `name`, `title`, `body`,
+  `icon_url`, `image_url`, `destination_url`, `actions` (jsonb, bounded), `audience_rule` (jsonb — section 6),
+  `status` (`draft` / `scheduled` / `sending` / `paused` / `completed` / `canceled`), `scheduled_at`,
+  `timezone`, `idempotency_key`, `created_by`, timestamps.
+- **`engage.website_push_sends`** — the per-recipient ledger, one row per `(campaign_id, subscription_id)`:
+  `status` (`queued` / `accepted` / `failed` / `clicked`), `attempt_count`, `next_attempt_at`,
+  `provider_status_code`, `error_code`, `clicked_at`. Shaped like `engage.messages`/`message_events`
+  on purpose — same status-machine discipline, different identity column.
+- **Analytics: reuse Phase 6, don't rebuild it.** When a send is accepted by the push service, and when the
+  service worker reports a click, emit a normal `engage.website_events` row (`name: 'push_delivered'` /
+  `'push_clicked'`, `category: 'website_marketing'`) alongside the operational `website_push_sends` row. This
+  gets campaign-level delivery/click metrics into the existing Phase 6d dashboard and rollup for free, and —
+  more importantly — lets a push click sit in the same event stream as page views and purchases, so "did a
+  push click lead to a purchase" is a query over one table, not a join across two separately-built analytics
+  systems. `website_push_sends` stays the operational/audit ledger (who got what, retry state); the events
+  table stays the analytics surface, exactly like it already splits for every other event type.
+
+## 5. Consent and browser-permission enforcement
+
+Two independent gates, enforced at three points, never conflated:
+
+1. **Messign consent** (`categoryGranted(..., 'website_marketing')`, which already implies essential)
+   decides whether Messign may attempt to create a subscription or send to one at all.
+2. **Browser notification permission** (`Notification.permission === 'granted'`) decides whether the browser
+   will accept a subscription request at all. It is a browser-security primitive with no relationship to
+   Messign's own consent ledger — the spec's "never treat one as the other" requirement is enforced simply by
+   never reading one to infer the other.
+3. Both are checked **at subscribe time** (client-side permission, server-side consent) and **re-checked at
+   send time** (server-side: consent current, subscription status `active`), per-send, in the claim-lease
+   dispatch loop itself — not only when a campaign's audience snapshot is built. This mirrors the send gate's
+   own "re-evaluate at send time" discipline exactly (section 3).
+
+**Withdrawal and retention (the spec's open design question, resolved by precedent):** the existing
+`website_consent_state`/`website_visitors` withdrawal pattern is already "mark, never delete" — a withdrawal
+sets `storage_withdrawn_at`/`revoked_at` and stops future reads/sends, but the row stays for audit
+(`docs/compliance/tr-messaging-obligations.md` and the existing visitor-recovery design both depend on this).
+Push subscriptions follow the same rule: `website_marketing` withdrawal or an explicit unsubscribe sets
+`revoked_at` on the subscription (stopping all future sends immediately — enforced at send time, not by a
+cleanup job) and the row is retained, not deleted, matching the project's existing audit posture. **This
+document does not resolve how long** a revoked subscription or a completed campaign's send ledger should be
+kept before erasure — that's an open question for section 10, and for WP-35 (Erasure + export) once it's
+scheduled. No GDPR/KVKK/ePrivacy compliance claim is made by this design; it only follows the pattern already
+established for consent and visitor data.
+
+## 6. Audience targeting
+
+Per section 2, this is **not** `segments/compile.ts` (a profile/order-history SQL compiler with no
+visitor-id or event-table awareness). A small, purpose-built rule shape, compiled directly against
+`engage.website_visitors` and `engage.website_events`:
+
+```
+{ "all": true }
+| { "new_visitors": { "sinceDays": 7 } }
+| { "returning_visitors": true }
+| { "viewed_page": { "pattern": "/collections/*", "withinDays": 30 } }
+| { "performed_event": { "name": "add_to_cart", "withinDays": 14 } }
+| { "did_not_perform_event": { "name": "purchase", "withinDays": 14 } }
+| { "and": [ ...rules ] } | { "or": [ ...rules ] }
+```
+
+Every rule resolves to a set of eligible `visitor_id`s; the campaign send step then joins that set against
+`website_push_subscriptions` with `status = 'active'` and re-checks consent per subscription, exactly as
+section 5 requires. This is new code, but it's small (one compiler, a handful of rule types, no new audience
+UI paradigm — the Website section's existing filter/select components already look like this), not a second
+general-purpose segmentation engine competing with the real one.
+
+## 7. Delivery infrastructure
+
+- **Protocol library:** `web-push` (web-push-libs/web-push) — the long-established Node.js Web Push/VAPID
+  library; it ships a CLI for VAPID key generation and handles payload encryption to the Web Push standard.
+  (Newer TypeScript/ESM-only alternatives exist — `web-push-neo`, `@pushforge/builder` — but have far smaller
+  adoption; `web-push` is the safer default for a production system.) [web-push on GitHub](https://github.com/web-push-libs/web-push)
+- **VAPID keys: one pair per installation**, generated at installation-activation time (mirroring how site
+  keys already work per-installation) and stored encrypted the same way as channel credentials (ADR-006) —
+  not one platform-wide identity shared across every tenant, which would tie every tenant's push sending
+  reputation together at a single VAPID `mailto:` subject.
+- **Delivery worker:** a pg-boss scheduled job (section 3) running a claim-lease loop over
+  `website_push_sends` rows in `queued` status, same shape as `dispatch.ts`: claim with a lease, call
+  `web-push`'s send, classify the result (`AdapterError`-style transient/permanent), update status, emit the
+  `push_delivered` event on acceptance (section 4). A push service's `410 Gone` / `404` response marks the
+  subscription `invalid` immediately (it will never work again — that is the protocol's own signal, not a
+  guess); `429`/`5xx` is transient and retried with the same doubling backoff `dispatch.ts` already uses.
+- **What "delivered" means:** the server only ever learns that the push *service* accepted the request
+  (`201`/`200` from the push endpoint). Whether the browser/OS actually displayed it is never knowable
+  server-side — this is a Web Push protocol limit, not a Messign gap, and the dashboard (section 4, "Accepted
+  by push service" vs "Clicked") must say so rather than imply a stronger guarantee.
+- **Idempotency and duplicate-send protection:** one `(campaign_id, subscription_id)` row, inserted once when
+  the audience is built, claimed at most once by the lease — the same discipline `claim_message` already
+  gives the email/WhatsApp path.
+
+## 8. Notification interaction (service worker)
+
+`pushsubscriptionchange` and `notificationclick` handlers in a new service-worker script. Click handling:
+`clients.matchAll()` to focus an existing tab on the same origin if one is open and navigable to the
+destination, otherwise `clients.openWindow()`; the destination URL is validated server-side at campaign-save
+time (must be `https://` and same-origin as the installation, or an explicit allow-listed cross-origin
+target — never arbitrary) so the service worker never has to sanitize it at click time. The click beacon
+carries only the visitor's existing `mvi_` token (never a push subscription id or endpoint) in the same
+header convention `track` already uses, so there is nothing new to leak in a URL. No payload field is ever
+`eval`'d or injected as HTML/script — the service worker only ever reads `title`/`body`/`icon`/`url` as
+plain strings into `registration.showNotification()`.
+
+## 9. Browser compatibility (researched, not assumed)
+
+- **Chrome, Edge, Firefox (desktop and Android):** full standard Push API + Notifications API support; no
+  special handling beyond the usual permission-prompt UX requirement (never on page load — only after an
+  explicit user action, per the spec).
+- **Safari on macOS:** supports the standard Push API (Safari 16+); treat like the other desktop browsers.
+- **Safari on iOS/iPadOS: push only works for a web app added to the Home Screen (iOS 16.4+). Regular
+  mobile Safari browsing cannot receive push at all — this is a hard platform rule, not a configuration gap.**
+  The SDK must detect this (standalone-display-mode check) and show a distinct "add this site to your Home
+  Screen first" state rather than a normal permission prompt or a silent failure on iOS Safari. [Apple
+  Developer: Sending web push notifications in web apps and browsers](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers.md),
+  [Apple Developer Forums: PWA push notifications on iOS](https://developer.apple.com/forums/thread/732594)
+- This document does **not** promise identical rendering (icon, image, action buttons) across browsers —
+  the campaign builder's preview (section 11) should show at least Chrome's and iOS's distinct rendering, not
+  one generic mock.
+
+## 10. Security and privacy review (initial pass; a dedicated review happens again before 7f ships)
+
+- **Tenant isolation:** `withEngageTenant`/RLS as everywhere else; no exception for push tables.
+- **Subscription secrets as sensitive data:** endpoint, `p256dh`, and `auth` are never returned by any
+  dashboard API and never logged — the existing `redact.ts` convention and the credential-API precedent
+  (secrets write-only, never read back) apply unchanged.
+- **SSRF:** the endpoint URL is attacker-influenced input that the server will later make an HTTP request to
+  (via `web-push`). Validate it against an allowlist of known push-service hostname patterns
+  (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, and Edge's/other browsers'
+  equivalents) at subscribe time, and reject anything else outright rather than attempting a generic
+  URL-safety check.
+- **Origin/site-key validation, rate limits and quotas:** reuse the exact machinery Phase 6a already built
+  for `/events` (`isWebsitePublicPath`, `handleWebsitePreflight`, `limits.ts`, `quota.ts`) for the new
+  subscribe/unsubscribe/status endpoints — no new auth pattern needed.
+- **Open for this review, not resolved here:** exact retention window for revoked subscriptions and
+  completed-campaign send ledgers (ties to WP-35 Erasure + export once scheduled); whether campaign creation
+  needs an approval step like journeys do (WP-15) or ships as direct-create-and-schedule like the one-off
+  campaign (WP-38) — recommend mirroring WP-38 (readiness check + idempotency, no separate approval queue),
+  since a push campaign is closer in spirit to "send this now/soon" than to a long-lived journey definition.
+
+## 11. Operational monitoring
+
+Extend the existing ops-check job (WP-29, `engage/ops/`) with push-specific signals — delivery failure rate
+per organization, queue depth/age in `website_push_sends`, VAPID key near-rotation — rather than building a
+second alerting system. Same alert channel, same on-call conventions already in place.
+
+## 12. Testing strategy
+
+Same discipline as every phase so far: real-Postgres integration tests via `tenancyFixture.ts` for the
+backend (subscribe/unsubscribe, consent and permission combinations, cross-tenant isolation, SSRF-rejected
+endpoints, rate limits, dispatch claim-lease correctness, duplicate-send prevention); SDK tests against the
+actual built bundle via jsdom, stubbing `navigator.serviceWorker` and `window.Notification` the same way
+`loader.test.ts` already does (permission granted/denied/revoked, unsupported browser, duplicate
+subscription, unsubscribe, consent withdrawal, storage failure); a new per-table seeder in `helpers/
+seeders.ts` for every new table, and the isolation/import-lint suites extended as each new route/function/
+table lands — not bolted on at the end.
+
+## 13. Proposed session split
+
+Mirroring how Phase 6 broke into 6a-6d (ingestion → SDK → backend → dashboard), suggested session-sized
+slices — order is a judgment call, not a dependency chain except where noted:
+
+| Session | Scope | Depends on |
+|---|---|---|
+| 7a | Subscription data model + backend API (subscribe/unsubscribe/status), consent+permission enforcement, SSRF/endpoint validation, quotas | this doc approved |
+| 7b | SDK commands + service worker + browser-compatibility detection (incl. iOS Home-Screen state) | 7a (needs the API) |
+| 7c | Delivery infrastructure: VAPID key management, `web-push` integration, claim-lease dispatch job, retry/backoff, `push_delivered`/`push_clicked` events | 7a |
+| 7d | Campaign + audience backend: campaign CRUD, scheduling, the visitor/event audience compiler, send-time revalidation | 7a, 7c |
+| 7e | Campaign builder + reporting dashboard UI | 7d (for data), reuses 6d's chart/KPI patterns directly |
+| 7f | End-to-end testing pass, dedicated security review, browser-compatibility documentation for onboarding | all of the above |
+
+## 14. Decisions (2026-11-30)
+
+1. **VAPID key scope: per installation.** Generated at installation-activation time, stored encrypted like
+   other credentials.
+2. **No approval step for campaign creation.** Mirrors the one-off campaign (WP-38): a readiness check plus
+   idempotency, direct create-and-schedule.
+3. **Service-worker hosting (the tenant hosts one extra static file at their own origin's root) is accepted**
+   as a required onboarding step — it's a Web Push platform constraint, not a design choice, and will be
+   documented clearly in onboarding.
+4. **Push delivery/click events feed into `engage.website_events`**, not a separate push-only analytics
+   table — section 4's design stands as written.
+
+## 15. Still open — not blocking 7a
+
+- **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
+  (Erasure + export) once that's scheduled. 7a can proceed without this decided — nothing is deleted
+  automatically yet, matching the project's existing "mark, never auto-delete" posture.
+
+No code, dependency, or migration has been added for Phase 7. Nothing has been pushed, merged, or deployed.
+7a may begin.

@@ -77,3 +77,25 @@ export async function consumeVisitorQuotaOn(c: PoolClient, orgId: string, instal
   );
   return (r.rowCount ?? 0) > 0;
 }
+
+/**
+ * Consume one push subscribe against the daily cap, on the caller's transaction (Phase 7a).
+ * Only a new subscription counts — re-subscribing the same endpoint (an upsert) must not call this.
+ */
+export async function consumePushSubscribeQuotaOn(c: PoolClient, orgId: string, installationId: string, day: string, limit: number): Promise<boolean> {
+  if (!Number.isInteger(limit) || limit < 1) return false;
+  await c.query(
+    `INSERT INTO engage.website_quota_buckets (organization_id, installation_id, day, resolve_count, event_count, push_subscribe_count)
+     VALUES ($1, $2, $3::date, 0, 0, 0)
+     ON CONFLICT (installation_id, day) DO NOTHING`,
+    [orgId, installationId, day],
+  );
+  const r = await c.query(
+    `UPDATE engage.website_quota_buckets
+        SET push_subscribe_count = push_subscribe_count + 1
+      WHERE organization_id = $1 AND installation_id = $2 AND day = $3::date AND push_subscribe_count < $4
+      RETURNING push_subscribe_count`,
+    [orgId, installationId, day, limit],
+  );
+  return (r.rowCount ?? 0) > 0;
+}

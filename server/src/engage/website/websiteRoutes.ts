@@ -11,6 +11,7 @@ import { getVisitor, listVisitors, parseVisitorListQuery, revokeVisitor } from '
 import { CONSENT_CATEGORIES, handleWebsiteConsent, handleWebsiteConsentPolicy } from './consent.js';
 import { handleWebsiteEvents } from './events.js';
 import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
+import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
@@ -54,6 +55,10 @@ websitePublicRouter.post('/visitors', handleWebsiteVisitor);
 websitePublicRouter.get('/consent/policy', handleWebsiteConsentPolicy);
 websitePublicRouter.post('/consent', handleWebsiteConsent);
 websitePublicRouter.post('/events', handleWebsiteEvents);
+websitePublicRouter.get('/push/config', handlePushConfig);
+websitePublicRouter.post('/push/subscribe', handlePushSubscribe);
+websitePublicRouter.post('/push/unsubscribe', handlePushUnsubscribe);
+websitePublicRouter.post('/push/status', handlePushStatus);
 
 export const websiteAdminRouter = Router();
 
