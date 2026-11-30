@@ -2,6 +2,42 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-11-30 · Website push notifications, Phase 7e (campaign builder + reporting UI)
+- **Done:** "Push" is a fifth Website sub-area (`client/src/engage/WebsitePush.tsx`), alongside Visitors,
+  Consent policies and Analytics — not the general "Campaigns" tab (WP-38's email/WhatsApp one-off
+  campaigns), since a push audience has no connection to that tab's profile/segment data model, the same
+  reason the backend keeps them apart. Mounted inline per installation, the same way Analytics (6d) is, not
+  a slide-over panel. A campaign list with live status and send counts; a creation form (name, title, body,
+  icon/image/destination URLs, up to two action buttons, a real notification preview, scheduling) with an
+  audience editor covering every documented rule shape — new/returning visitors, viewed a page, performed/
+  did-not-perform an event — composed with one all/any selector over a flat condition list, not a nested
+  rule-tree builder. A campaign's send counts render as an animated breakdown (not a chart — a single
+  snapshot isn't a time series), reusing 6d's visual language. Cancel, with the same confirm-then-act pattern
+  used elsewhere in this codebase (`RevokeControl`), not pause/resume (not built server-side either).
+- **A real product/API gap named, not quietly skipped:** the spec's test-send capability needs a backend
+  endpoint sending outside the normal campaign/audience pipeline, plus an actual answer to "whose
+  subscription does a test send go to" (an admin isn't a subscriber of the tenant's own site) — real design
+  questions, not a UI-only feature. Shipped the notification preview (client-side, needed nothing new from
+  the backend); left test-send as a named gap for later.
+- **A real test-authoring bug caught while writing these tests:** the first two detail/cancel tests clicked a
+  campaign row's outer container, which never reaches the nested `<button>`'s own handler (DOM clicks bubble
+  up, not down) — fixed by targeting the actual button; the component was correct throughout.
+- **Tests:** 9 new RTL tests against the real component tree with a faked API — installation picker, empty/
+  populated states, default-audience creation (confirming `audienceRule`/`scheduledAt` are omitted rather
+  than sent as `null`), a custom audience rule's exact posted shape, client-side validation blocking
+  submission before any network call, a friendly message for a known server error code, expanding a campaign
+  to see its breakdown, and the cancel confirm flow. Full client suite: 882/882. Client/server/sdk typecheck
+  clean.
+- **Not verified live in a browser this session** — the same local dev-login/session friction from Phase 6d
+  recurred (no server running; re-provisioning a throwaway tenant was a long detour there for limited
+  benefit). Confidence comes from the RTL suite driving the real component tree against real API shapes, the
+  same bar 6d was held to.
+- **Not done:** `push_clicked` reporting (nothing to report yet), a live test-send, pause/resume, and 7f
+  (end-to-end testing, a security review, browser-compatibility docs for onboarding).
+- **Local only:** no server or migration change this session — pure `client` addition.
+- **Next:** 7f — the last phase of this track by the spec's own definition of done.
+- **Blockers:** none.
+
 ## 2026-11-30 · Website push notifications, Phase 7d (campaigns + audience)
 - **Done:** Campaign CRUD and the visitor/event audience compiler, no new migration. `server/src/engage/
   website/pushAudience.ts` compiles the architecture doc's §6 rule language (`all`, `new_visitors`,

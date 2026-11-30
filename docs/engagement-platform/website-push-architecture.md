@@ -457,14 +457,64 @@ slices — order is a judgment call, not a dependency chain except where noted:
   pause/resume, and campaign scheduling in a tenant's own local time (`scheduledAt` is accepted as an
   absolute timestamp; `timezone` is stored for display only, not used in any conversion math this phase).
 
+## 14d. 7e additions (2026-11-30)
+
+- **"Push" is a fifth Website sub-area** (`client/src/engage/WebsitePush.tsx`), alongside Visitors, Consent
+  policies and Analytics — not folded into the general "Campaigns" tab (the existing WP-38 email/WhatsApp
+  one-off campaign UI), for the same reason the backend isn't: a push audience has no connection to that
+  tab's profile/segment data model (§2). Mounted the same way Analytics (6d) is — inline, per installation,
+  no slide-over panel — rather than the `NewCampaignPanel`-style panel the email/WhatsApp Campaigns tab uses,
+  since every other Website sub-area is already inline and a new panel kind would mean touching
+  `engageWorkspace.tsx`'s panel union for a feature that doesn't need page-level real estate.
+- **The audience rule editor is one level of and/or over a flat condition list, not a rule-tree builder.**
+  Every documented rule shape (§6) is reachable — "new visitors", "returning visitors", "viewed a page",
+  "performed an event", "did not perform an event", combined with a single all/any selector — without asking
+  an admin to construct nested logic in a first dashboard. Zero conditions (or "All eligible subscribers")
+  omits `audienceRule` from the request entirely, letting the server's own documented default
+  (`{ all: true }`) apply rather than the client re-asserting it.
+- **A notification preview is real (client-side), a test-send is not.** The spec's §6 "test-send capability"
+  needs a backend endpoint that sends to one specific subscription outside the campaign/audience pipeline, and
+  a workable answer to "whose subscription" (an admin isn't a subscriber of the tenant's own site) — real
+  product and API design questions, not a UI gap. The preview (title/body/icon/image rendered as a generic
+  notification card) ships now since it needed nothing new from the backend; test-send stays a named,
+  deliberate gap, not a silent omission.
+- **Reporting is a send-count snapshot, not a chart**, on purpose: a campaign's `sendCounts` is one point in
+  time, not a time series, so forcing it into a recharts line/bar (6d's own tool) would manufacture an axis
+  that isn't there. An animated horizontal breakdown (queued/sending/accepted/failed/clicked, each its real
+  share of the total) reuses 6d's visual language — entrance and bar-fill animation, the same theme tokens —
+  without reusing a chart type the data doesn't actually have.
+- **Cancel, not pause/resume**, matching the backend (7d): the confirm-then-act two-step mirrors the existing
+  `RevokeControl`/campaign-cancel patterns elsewhere in this codebase, not a new interaction model.
+- **A real test-authoring bug caught while writing these tests, not shipped:** the first two detail/cancel
+  tests clicked the campaign row's outer `data-testid` container with `fireEvent.click`, which never reaches
+  a nested `<button>`'s own handler — DOM click events bubble up, not down. Both now target the actual
+  button via `within(row).getByRole('button')`, the only fix; the component itself was correct the whole
+  time.
+- **Tests:** 9 new RTL tests (`WebsitePush.test.tsx`) against the real component tree with a faked API: the
+  installation-picker prompt, empty and populated list states, creating a campaign with the default audience
+  (confirming `audienceRule`/`scheduledAt` are omitted, not sent as `null` or `{all:true}`), building a
+  custom audience rule from the condition editor and asserting the exact posted shape, client-side validation
+  blocking submission before any network call, a known server error code mapped to a friendly message,
+  expanding a campaign to see its send breakdown, and the cancel confirm flow. Full client suite: 882/882.
+  Client, server, sdk typecheck clean.
+- **Not verified live in a running browser this session** — the same local dev-login/session friction
+  documented for Phase 6d recurred (no server running, and re-provisioning a throwaway tenant was a long
+  detour there for limited benefit). Confidence instead comes from the RTL suite driving the real component
+  tree against the real API response shapes, the same standard 6d was held to.
+- **Not done:** `push_clicked` reporting (there is nothing to report yet — still deferred from 7c/7d), a
+  live test-send, pause/resume, and 7f (end-to-end testing across the whole 7a-7e stack, a dedicated security
+  review, and browser-compatibility documentation for onboarding).
+
 ## 15. Still open — not blocking delivery
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
   (Erasure + export) once that's scheduled. Nothing is deleted automatically yet, matching the project's
   existing "mark, never auto-delete" posture.
-- **`push_clicked`** (§14b): designed, not built. Next natural pairing is with 7e, once there's a dashboard
-  to show its numbers on.
+- **`push_clicked`** (§14b): designed, not built. There is now a dashboard to show its numbers on (§14d);
+  still waiting on the click-tracking endpoint itself.
+- **Live test-send** (§14d): a real product/API design question (whose subscription does a test send go to),
+  not scoped yet.
 
-7a-7d are done. 7e (the campaign builder + reporting dashboard UI, reusing Phase 6d's chart/KPI patterns) is
-next, followed by 7f (end-to-end testing, a dedicated security review, and browser-compatibility
-documentation for onboarding).
+7a-7e are done. 7f (end-to-end testing across the whole stack, a dedicated security review, and
+browser-compatibility documentation for onboarding) is next — and, by the spec's own definition of done
+(§15 of the original spec), the last phase of this track.
