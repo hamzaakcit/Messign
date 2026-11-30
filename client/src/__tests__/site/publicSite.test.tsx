@@ -334,17 +334,154 @@ describe('Engage page', () => {
   });
 });
 
+/**
+ * The Developers page. Each test works the page the way a visitor does: buttons by name, visible text, and the selected
+ * state read from aria-pressed. The examples are checked against the server contract in ./developers/examples.ts.
+ */
 describe('developer page', () => {
-  it('lists the verified endpoints and does not publish an API host or the public OpenAPI path', () => {
+  const PLACEHOLDER = 'https://api.example.com';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  const explorer = (): HTMLElement => screen.getByRole('group', { name: 'Operation' }).parentElement as HTMLElement;
+  const choose = (name: string): void => {
+    fireEvent.click(within(explorer()).getByRole('button', { name }));
+  };
+
+  it('lists the verified endpoints, one at a time, and does not publish an API origin or the public OpenAPI path', () => {
     const { container } = renderPublic('/developers', <DevelopersPage />);
+    const expected: Array<[string, string]> = [
+      ['Profile', '/api/engage/v1/profiles:upsert'],
+      ['Event', '/api/engage/v1/events:track'],
+      ['Journey trigger', '/api/engage/v1/journeys/{key}/trigger'],
+    ];
+    for (const [name, path] of expected) {
+      choose(name);
+      expect(within(explorer()).getByText(`${PLACEHOLDER}${path}`)).toBeInTheDocument();
+    }
     const text = container.textContent ?? '';
-    expect(text).toContain('POST /api/engage/v1/profiles:upsert');
-    expect(text).toContain('POST /api/engage/v1/events:track');
-    expect(text).toContain('POST /api/engage/v1/journeys/{key}/trigger');
     expect(text).toContain('x-api-key');
     expect(text).not.toMatch(/openapi\.json/i);
-    expect(text).not.toMatch(/https?:\/\//);
     expect(text).not.toMatch(/loader\.js/i);
+    // Every address on the page is the labelled placeholder. No real API host is named.
+    const addresses = text.match(/https?:\/\/[^\s"<)]+/g) ?? [];
+    expect(addresses.length).toBeGreaterThan(0);
+    for (const address of addresses) expect(address.startsWith(`${PLACEHOLDER}/`), address).toBe(true);
+  });
+
+  it('labels every example as illustrative and says that nothing on the page calls the API', () => {
+    renderPublic('/developers', <DevelopersPage />);
+    expect(screen.getByText(/Illustrative examples · nothing here calls the API/)).toBeInTheDocument();
+    expect(screen.getByText(/Placeholder host for illustration/)).toBeInTheDocument();
+    expect(screen.getByText(/Illustrative request path · example data/)).toBeInTheDocument();
+  });
+
+  it('marks the selected operation with aria-pressed, and the purpose, request and responses change with it', () => {
+    renderPublic('/developers', <DevelopersPage />);
+    const profile = within(explorer()).getByRole('button', { name: 'Profile' });
+    const event = within(explorer()).getByRole('button', { name: 'Event' });
+    expect(profile).toHaveAttribute('aria-pressed', 'true');
+    expect(event).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Creates or updates one customer profile, identified by your own customer ID.')).toBeInTheDocument();
+
+    fireEvent.click(event);
+    expect(event).toHaveAttribute('aria-pressed', 'true');
+    expect(profile).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(/Records up to 500 customer events in one request/)).toBeInTheDocument();
+    expect(screen.queryByText(/Creates or updates one customer profile/)).toBeNull();
+    expect(screen.getByText(/"name": "order_placed"/)).toBeInTheDocument();
+  });
+
+  it('shows each trigger response with its status, from the contract', () => {
+    renderPublic('/developers', <DevelopersPage />);
+    choose('Journey trigger');
+    expect(within(explorer()).getByText('202')).toBeInTheDocument();
+    expect(within(explorer()).getByText('Enrolled')).toBeInTheDocument();
+    expect(within(explorer()).getByText(/"reason": "already_in_journey"/)).toBeInTheDocument();
+    expect(within(explorer()).getByText('409')).toBeInTheDocument();
+    expect(within(explorer()).getByText(/This idempotency key was already used for a different request/)).toBeInTheDocument();
+  });
+
+  it('makes no network request when the visitor switches between examples', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    renderPublic('/developers', <DevelopersPage />);
+    choose('Event');
+    choose('Journey trigger');
+    choose('Profile');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('copies the visible request, and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copied the request example.')).toBeInTheDocument();
+    const copied = String(writeText.mock.calls[0]?.[0]);
+    expect(copied.startsWith(`POST ${PLACEHOLDER}/api/engage/v1/profiles:upsert\n`)).toBe(true);
+    expect(copied).toContain('x-api-key: <your API key>');
+    expect(copied).toContain('"external_id": "customer-1001"');
+  });
+
+  it('copies the example that is visible, not the one that was shown first', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    choose('Journey trigger');
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    await screen.findByText('Copied the request example.');
+    expect(String(writeText.mock.calls[0]?.[0])).toContain('POST ' + PLACEHOLDER + '/api/engage/v1/journeys/{key}/trigger');
+  });
+
+  it('reports a failed copy and asks the visitor to select the text', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copying did not work in this browser. Select the text to copy it.')).toBeInTheDocument();
+  });
+
+  it('reports that copying is unavailable where the clipboard does not exist', async () => {
+    Reflect.deleteProperty(navigator, 'clipboard');
+    renderPublic('/developers', <DevelopersPage />);
+    fireEvent.click(within(explorer()).getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copying is not available in this browser. Select the text to copy it.')).toBeInTheDocument();
+  });
+
+  it('keeps focus on the operation the visitor chose, and on the copy button after it is pressed', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    renderPublic('/developers', <DevelopersPage />);
+    const event = within(explorer()).getByRole('button', { name: 'Event' });
+    event.focus();
+    fireEvent.click(event);
+    expect(document.activeElement).toBe(event);
+    const copy = within(explorer()).getByRole('button', { name: 'Copy request' });
+    copy.focus();
+    fireEvent.click(copy);
+    expect(document.activeElement).toBe(copy);
+    await screen.findByText('Copied the request example.');
+    expect(document.activeElement).toBe(copy);
+  });
+
+  it('keeps the anchors used by navigation, and links only to destinations that exist', () => {
+    const { container } = renderPublic('/developers', <DevelopersPage />);
+    for (const id of ['api', 'integrations', 'docs', 'tenant']) expect(container.querySelector(`#${id}`), `#${id}`).not.toBeNull();
+    // Only the page's own links; the shared navigation and footer are covered by their own tests.
+    const page = container.querySelector('[data-testid="site-developers"]') as HTMLElement;
+    const hrefs = Array.from(page.querySelectorAll('a')).map((link) => link.getAttribute('href'));
+    for (const href of hrefs) expect(['/developers#api', '/engage', '/engage#journeys', '/company', '/login']).toContain(href);
+  });
+
+  it('states the tenant and key rules the middleware and tests support, without claims beyond them', () => {
+    const { container } = renderPublic('/developers', <DevelopersPage />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('The tenant comes from the key record. It never comes from the body or the headers.');
+    expect(text).toContain('Keys are issued for a tenant by a platform administrator.');
+    expect(text).not.toMatch(/\b(certified|certification|compliant|compliance|complete isolation|production-ready|SLA|uptime)\b/i);
+    expect(text).not.toMatch(/\bencrypt(ed|ion)\b/i);
   });
 });
 
