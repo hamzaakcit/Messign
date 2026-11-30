@@ -1,4 +1,5 @@
 import * as webpush from 'web-push';
+import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { decryptSecrets, encryptSecrets, loadKeyring, type Binding } from '../crypto.js';
 
@@ -32,39 +33,43 @@ export function vapidSubject(env: NodeJS.ProcessEnv = process.env): string {
 /**
  * The installation's VAPID public key, generating the pair on first use. The insert runs under a savepoint
  * (same idempotency pattern as events.ts's insertOne): a concurrent caller losing the primary-key race rolls
- * back to the savepoint, not the whole transaction, and reads back what the winner just created.
+ * back to the savepoint, not the whole transaction, and reads back what the winner just created. Takes an
+ * existing client so a caller already inside its own withEngageTenant transaction (Phase 7d's campaign
+ * readiness check) composes with it instead of opening a second, unrelated transaction.
  */
-export async function getOrCreateVapidPublicKey(organizationId: string, installationId: string): Promise<string> {
-  return withEngageTenant(organizationId, async (c) => {
-    const existing = await c.query<{ public_key: string }>(
+export async function ensureVapidKeysOn(c: PoolClient, organizationId: string, installationId: string): Promise<string> {
+  const existing = await c.query<{ public_key: string }>(
+    `SELECT public_key FROM engage.website_push_vapid_keys WHERE organization_id = $1 AND installation_id = $2`,
+    [organizationId, installationId],
+  );
+  if (existing.rows[0]) return existing.rows[0].public_key;
+
+  const pair = webpush.generateVAPIDKeys();
+  const sealed = encryptSecrets({ privateKey: pair.privateKey }, bindingFor(organizationId, installationId));
+  await c.query('SAVEPOINT vapid_key_insert');
+  try {
+    await c.query(
+      `INSERT INTO engage.website_push_vapid_keys
+         (organization_id, installation_id, public_key, secret_ciphertext, wrapped_data_key, key_id, fingerprint)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [organizationId, installationId, pair.publicKey, sealed.secretCiphertext, sealed.wrappedDataKey, sealed.keyId, sealed.fingerprint],
+    );
+    await c.query('RELEASE SAVEPOINT vapid_key_insert');
+    return pair.publicKey;
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23505') throw err;
+    await c.query('ROLLBACK TO SAVEPOINT vapid_key_insert');
+    const retry = await c.query<{ public_key: string }>(
       `SELECT public_key FROM engage.website_push_vapid_keys WHERE organization_id = $1 AND installation_id = $2`,
       [organizationId, installationId],
     );
-    if (existing.rows[0]) return existing.rows[0].public_key;
+    if (!retry.rows[0]) throw err;
+    return retry.rows[0].public_key;
+  }
+}
 
-    const pair = webpush.generateVAPIDKeys();
-    const sealed = encryptSecrets({ privateKey: pair.privateKey }, bindingFor(organizationId, installationId));
-    await c.query('SAVEPOINT vapid_key_insert');
-    try {
-      await c.query(
-        `INSERT INTO engage.website_push_vapid_keys
-           (organization_id, installation_id, public_key, secret_ciphertext, wrapped_data_key, key_id, fingerprint)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [organizationId, installationId, pair.publicKey, sealed.secretCiphertext, sealed.wrappedDataKey, sealed.keyId, sealed.fingerprint],
-      );
-      await c.query('RELEASE SAVEPOINT vapid_key_insert');
-      return pair.publicKey;
-    } catch (err) {
-      if ((err as { code?: string }).code !== '23505') throw err;
-      await c.query('ROLLBACK TO SAVEPOINT vapid_key_insert');
-      const retry = await c.query<{ public_key: string }>(
-        `SELECT public_key FROM engage.website_push_vapid_keys WHERE organization_id = $1 AND installation_id = $2`,
-        [organizationId, installationId],
-      );
-      if (!retry.rows[0]) throw err;
-      return retry.rows[0].public_key;
-    }
-  });
+export async function getOrCreateVapidPublicKey(organizationId: string, installationId: string): Promise<string> {
+  return withEngageTenant(organizationId, (c) => ensureVapidKeysOn(c, organizationId, installationId));
 }
 
 export interface VapidKeyPair {

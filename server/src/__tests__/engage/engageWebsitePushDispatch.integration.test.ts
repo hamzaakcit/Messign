@@ -155,9 +155,11 @@ describe.skipIf(!adminUrl)('website push dispatch (real Postgres, HTTP)', () => 
       return { statusCode: 201, body: '', headers: {} };
     };
 
-    const stats = await runPushDispatch();
-    expect(stats.accepted).toBe(1);
-    expect(stats.failed).toBe(0);
+    // Not asserting on the aggregate stats here: when this file runs alongside others sharing the same
+    // database in one process, runPushDispatch() legitimately sweeps every organization's due work in one
+    // tick, so another file's own leftover queued send could inflate the totals. This send's own row, and
+    // the exact call the mock received, are what this test is actually about.
+    await runPushDispatch();
 
     const row = await sendRow(t, sendId);
     expect(row.status).toBe('accepted');
@@ -300,11 +302,12 @@ describe.skipIf(!adminUrl)('website push dispatch (real Postgres, HTTP)', () => 
     let calls = 0;
     pushDispatchDeps.sendWebPush = async () => { calls += 1; return { statusCode: 201, body: '', headers: {} }; };
     await runPushDispatch();
-    const second = await runPushDispatch();
+    await runPushDispatch();
 
+    // The mock call count, not the second run's aggregate stats (which, sharing one database with other
+    // test files in the same process, can include unrelated due work), is what proves this send specifically
+    // was claimed only once.
     expect(calls).toBe(1);
-    expect(second.accepted).toBe(0);
-    expect(second.failed).toBe(0);
     expect((await sendRow(t, sendId)).status).toBe('accepted');
   });
 

@@ -2,6 +2,47 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-11-30 · Website push notifications, Phase 7d (campaigns + audience)
+- **Done:** Campaign CRUD and the visitor/event audience compiler, no new migration. `server/src/engage/
+  website/pushAudience.ts` compiles the architecture doc's §6 rule language (`all`, `new_visitors`,
+  `returning_visitors`, `viewed_page`, `performed_event`, `did_not_perform_event`, `and`/`or`) directly
+  against `engage.website_visitors`/`engage.website_events` — same discipline as `segments/compile.ts`
+  (every value a bound parameter), different base relation, since a push audience has no connection to the
+  profile data segments compile against. `server/src/engage/website/pushCampaigns.ts`: `POST`/`GET
+  /website/installations/:id/push-campaigns`, `GET .../:campaignId`, `POST .../:campaignId/cancel` — direct
+  create-and-schedule with no approval step (mirrors WP-38), a readiness check (published policy still lists
+  `website_marketing`; VAPID pair exists), one idempotency key, and audience resolution as a single `INSERT
+  ... SELECT` that writes `engage.website_push_sends` rows without ever materializing a visitor list in the
+  API process.
+- **A real nested-transaction smell fixed before it mattered:** the readiness check needs the same
+  VAPID-ensure logic `/push/config` uses, but the exported function opened its own transaction — calling it
+  from inside the campaign's own transaction would have let VAPID creation commit separately even if
+  campaign creation then failed. Split into `ensureVapidKeysOn(client, ...)` (composes with a caller's
+  transaction) and a thin wrapper, the same `...On(client, ...)` convention `campaigns.ts` already uses for
+  this exact reason.
+- **A real test-isolation bug found while writing these tests, not shipped:** several new tests, and two
+  pre-existing ones in the 7c dispatch suite, asserted on `runPushDispatch()`'s aggregate stats — correct
+  only when nothing else in the shared Postgres database has due work at that instant, which stops being
+  true once two dispatch-touching test files run in the same process and each other's queued-but-undispatched
+  leftovers get legitimately swept together. Every dispatch-related test now asserts its own row's status
+  (or a mock's own call count) instead.
+- **Deliberately not in this phase:** a consent pre-filter at audience-build time (dispatch's own
+  revalidation is already authoritative — this just means a since-withdrawn subscriber's send is queued then
+  correctly refused at send time, not skipped earlier); pause/resume (cancel only); timezone-aware scheduling
+  math (`timezone` is stored for display, `scheduledAt` must be an absolute timestamp); `push_clicked` (still
+  deferred from 7c, now paired with 7e where there's a dashboard to show its numbers on).
+- **Tests:** 6 unit tests for the audience rule parser/compiler, 13 new integration tests
+  (`engageWebsitePushCampaigns.integration.test.ts`) covering the default audience, every rule type's actual
+  filtering against real seeded visitors/events, `and` composition, a refused cross-origin destination, a
+  refused campaign when the policy no longer lists `website_marketing`, idempotent creation, list/detail with
+  live send counts and tenant isolation, cancel leaving an accepted send alone, and a full create-then-dispatch
+  round trip. All of 7a-7d's test files pass together (71 tests). Full server suite: 2659/2666 — the one
+  failure is the already-diagnosed `engageOps` restore-check timeout, unrelated to this phase. Server
+  typecheck clean.
+- **Local only:** no migration this session — pure application code on top of 7a-7c's existing tables.
+- **Next:** 7e (the campaign builder + reporting dashboard UI, reusing Phase 6d's chart/KPI patterns).
+- **Blockers:** none.
+
 ## 2026-11-30 · Website push notifications, Phase 7c (delivery)
 - **Done:** VAPID-signed delivery. Migration 151: `engage.website_push_campaigns` (full schema per the
   architecture doc, no CRUD API yet — that's 7d) and `engage.website_push_sends` (the per-recipient ledger),

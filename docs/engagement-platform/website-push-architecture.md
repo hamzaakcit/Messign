@@ -403,13 +403,68 @@ slices — order is a judgment call, not a dependency chain except where noted:
   delivery engine was the wrong trade — it is a clean, fast follow-up once there is a real campaign to click
   through.
 
+## 14c. 7d additions (2026-11-30)
+
+- **Campaign CRUD landed, not a second segmentation engine.** `server/src/engage/website/pushAudience.ts`
+  compiles the §6 rule language (`all`, `new_visitors`, `returning_visitors`, `viewed_page`,
+  `performed_event`, `did_not_perform_event`, `and`/`or`) directly against `engage.website_visitors` and
+  `engage.website_events`, the same way `segments/compile.ts` compiles its own condition tree against
+  `engage.profiles` — same discipline (every value a bound parameter, never string-interpolated), different
+  base relation, because a push audience has no connection to the profile/order-history data segments are
+  built from (§2's decision, reconfirmed here rather than revisited). `server/src/engage/website/
+  pushCampaigns.ts`: `POST/GET /push-campaigns`, `GET .../:id`, `POST .../:id/cancel` — direct
+  create-and-schedule with no approval step, mirroring the one-off campaign (WP-38): a readiness check
+  (published policy still lists `website_marketing`; a VAPID pair exists) and one idempotency key.
+- **Audience resolution is one `INSERT ... SELECT`**, not a visitor list materialized in the API process:
+  the compiled rule becomes a `WHERE` clause joined straight to each matching visitor's active subscription,
+  writing `engage.website_push_sends` rows directly. `ON CONFLICT (campaign_id, subscription_id) DO NOTHING`
+  costs nothing and was never meant to fire today — campaigns aren't re-queued — but keeps the statement
+  honest about what actually makes a row unique.
+- **A real nested-transaction smell found and fixed before it mattered:** the campaign readiness check needs
+  to call the same VAPID-ensure logic `/push/config` already uses, but the exported `getOrCreateVapidPublicKey`
+  opens its own `withEngageTenant` transaction — calling it from inside the campaign's own transaction would
+  have silently run VAPID creation in a second, unrelated transaction that could commit even if campaign
+  creation itself then failed. Split it into `ensureVapidKeysOn(client, ...)` (composes with a caller's own
+  transaction) and a thin `getOrCreateVapidPublicKey` wrapper for everyone else — the same `...On(client, ...)`
+  naming convention `campaigns.ts` already uses for exactly this reason (`createJourneyOn`,
+  `countSegmentOn`), not a one-off fix.
+- **No consent pre-filter when the audience is built**, on purpose: dispatch (7c) already revalidates
+  consent and subscription status live, per-send, at the authoritative moment. Skipping a second check here
+  means a since-withdrawn subscriber's send gets queued and then correctly refused at send time rather than
+  silently dropped at queue time — a known, documented inefficiency, not a correctness gap.
+- **Pause is not built, only cancel** — a queued send turning into a paused one and back needs its own small
+  state machine nothing here needed yet; cancel (stop everything still queued, leave history alone) covers
+  the common case cleanly.
+- **A real test-isolation bug found while writing these tests, not shipped:** a few of the new tests asserted
+  on `runPushDispatch()`'s aggregate stats (`accepted`/`failed` counts). Those are correct only when nothing
+  else in the same Postgres database has due work at that instant — true for one file run alone, false once
+  this file runs alongside `engageWebsitePushDispatch.integration.test.ts` in the same process, where each
+  file's queued-but-undispatched leftovers get legitimately swept into the other's dispatch tick. Two
+  pre-existing assertions in the 7c test file had the same latent fragility and are fixed here too. Every
+  dispatch-related test now asserts its own row's status (and, where it matters, a mock's own call count),
+  never the shared aggregate.
+- **Tests:** 6 unit tests for `parseAudienceRule`/`compileAudienceRule` (every rule shape accepted, invalid
+  shapes and a depth/node-count cap rejected, parameters never inlined, LIKE-special characters escaped
+  before `*` becomes a wildcard, `and`/`or` composition). 13 new integration tests
+  (`engageWebsitePushCampaigns.integration.test.ts`): the default `{all: true}` audience, each rule type
+  filtering real seeded visitors/events correctly, an `and` composition, a cross-origin `destinationUrl`
+  refused, a campaign refused when the published policy no longer lists `website_marketing`, idempotent
+  creation, list/detail with live send counts and tenant isolation, cancel leaving an already-accepted send
+  alone, and a full create-then-dispatch round trip. All of 7a-7d's test files pass together in one run
+  (71 tests). Full server suite: 2659/2666 — the one failure is the already-diagnosed `engageOps`
+  restore-check timeout, unrelated to anything this phase changed. Server typecheck clean.
+- **Not done:** `push_clicked` (§14b, still deferred), 7e (the campaign builder + reporting dashboard UI),
+  pause/resume, and campaign scheduling in a tenant's own local time (`scheduledAt` is accepted as an
+  absolute timestamp; `timezone` is stored for display only, not used in any conversion math this phase).
+
 ## 15. Still open — not blocking delivery
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
   (Erasure + export) once that's scheduled. Nothing is deleted automatically yet, matching the project's
   existing "mark, never auto-delete" posture.
-- **`push_clicked`** (§14b): designed, not built. Next natural pairing is with 7d, once a campaign exists to
-  click through for real.
+- **`push_clicked`** (§14b): designed, not built. Next natural pairing is with 7e, once there's a dashboard
+  to show its numbers on.
 
-7a, 7b and 7c are done. 7d (campaign CRUD, scheduling, the visitor/event audience compiler, send-time
-revalidation reusing this phase's own consent/subscription recheck) is next.
+7a-7d are done. 7e (the campaign builder + reporting dashboard UI, reusing Phase 6d's chart/KPI patterns) is
+next, followed by 7f (end-to-end testing, a dedicated security review, and browser-compatibility
+documentation for onboarding).
