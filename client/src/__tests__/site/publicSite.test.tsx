@@ -133,7 +133,7 @@ describe('homepage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Build journeys for your customers, have your team approve them, and see why each marketing message is allowed, blocked, or made to wait.',
+        'Build journeys for your customers, have your team approve them, and inspect each recorded send decision and the reasons for any block or wait.',
       ),
     ).toBeInTheDocument();
     for (const link of screen.getAllByRole('link', { name: 'Explore Engage' })) {
@@ -833,8 +833,9 @@ describe('send-decision copy matches the dispatch flow', () => {
     expect(text).toContain('Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap.');
     expect(text).toContain('A message that fails a check is blocked.');
     expect(text).toContain('Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.');
-    expect(text).toContain('The customer’s trail records each decision and its reasons.');
-    expect(text).toContain('Each marketing message is checked before it is sent.');
+    expect(text).toContain('The customer’s trail records each decision, with reasons for any block or wait.');
+    expect(text).toContain('While sending is off, no decision is recorded.');
+    expect(text).toContain('A marketing message is sent only after a send decision allows it.');
     expect(text).not.toMatch(/before a message is created/i);
     expect(text).not.toMatch(/\bheld\b/i);
   });
@@ -851,8 +852,46 @@ describe('send-decision copy matches the dispatch flow', () => {
 
   it('describes the company page decision as a recorded reason, not a held message', () => {
     const { container } = renderPublic('/company', <CompanyPage />);
-    expect(container.textContent ?? '').toContain('a recorded reason for each send decision on a marketing message.');
+    expect(container.textContent ?? '').toContain('the reasons for any marketing message that is blocked or made to wait.');
     expect(container.textContent ?? '').not.toMatch(/\bheld\b/i);
+  });
+
+  /*
+   * Overclaims. A send decision exists only where a gate row was written. An allowed decision carries the code "allowed" and
+   * no reasons (gate.ts, recordDecision with reasons = []). Sending switched off returns a hold before any row is written
+   * (gate.ts, evaluateGate and evaluateIn; dispatch.ts, dispatchMessage). So no page may say that every or each message has
+   * a decision or a reason. The patterns target those claims only; they do not ban the product terms themselves.
+   */
+  it('does not claim a decision or a reason for every message on any public page or in its description', () => {
+    const overclaims = [
+      /\b(every|each)\s+(marketing\s+)?messages?\b/i,
+      /\bevery\s+send\s+decision\b/i,
+      /\breasons?\s+(for|on)\s+(every|each)\b/i,
+      /\ba recorded reason for each\b/i,
+    ];
+    const pages: Array<[string, JSX.Element, string]> = [
+      ['/', <HomePage />, '/'],
+      ['/engage', <EngagePage />, '/engage'],
+      ['/company', <CompanyPage />, '/company'],
+      ['/solutions/enterprise', <SolutionPage />, '/solutions/:slug'],
+      ['/solutions/automation', <SolutionPage />, '/solutions/:slug'],
+    ];
+    for (const [path, page, route] of pages) {
+      const { container, unmount } = renderPublic(path, page, route);
+      const description = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
+      const text = `${container.textContent ?? ''}\n${description}`;
+      for (const pattern of overclaims) {
+        expect(text, `${path} must not match ${pattern}`).not.toMatch(pattern);
+      }
+      unmount();
+    }
+  });
+
+  it('keeps the homepage description to the same scoped claim as its hero text', () => {
+    renderPublic('/', <HomePage />);
+    expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'Build customer journeys, have your team approve them, and inspect each recorded send decision and the reasons for any block or wait.',
+    );
   });
 });
 

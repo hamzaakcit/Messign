@@ -71,8 +71,8 @@ export const SOLUTIONS: Record<SolutionSlug, SolutionPageContent> = {
     slug: 'engagement',
     kicker: 'Solutions',
     title: 'Customer engagement for teams that approve their own messages',
-    description: 'Profiles, consent, segments, templates and journeys, with approval before a journey runs and a send decision on each marketing message.',
-    lede: 'Engage keeps customer profiles, consent and journeys in one workspace. Journeys wait for approval, and each marketing message passes a send decision before it is sent.',
+    description: 'Profiles, consent, segments, templates and journeys, with approval before a journey runs and send decisions on marketing messages.',
+    lede: 'Engage keeps customer profiles, consent and journeys in one workspace. Journeys wait for approval, and a marketing message is sent only after a send decision allows it.',
     sections: [
       {
         heading: 'Who it is for',
@@ -84,7 +84,7 @@ export const SOLUTIONS: Record<SolutionSlug, SolutionPageContent> = {
       },
       {
         heading: 'What the team controls',
-        body: 'Approval before activation, a send decision for each marketing message, one-click unsubscribe on marketing email, and a sending switch for the business that starts off.',
+        body: 'Approval before activation, send decisions on marketing messages, one-click unsubscribe on marketing email, and a sending switch for the business that starts off.',
       },
     ],
     related: [
@@ -117,7 +117,7 @@ export const SOLUTIONS: Record<SolutionSlug, SolutionPageContent> = {
     slug: 'enterprise',
     kicker: 'Solutions',
     title: 'Controls you can check, owned by the business that sends',
-    description: 'Tenant separation, a send decision on each marketing message, a sending switch that starts off, and role limits for administrators and members.',
+    description: 'Tenant separation, send decisions on marketing messages, a sending switch that starts off, and role limits for administrators and members.',
     lede: 'This page describes technical controls. The legal obligations that come with sending stay with the business that sends the messages.',
     sections: [
       {

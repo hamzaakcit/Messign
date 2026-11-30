@@ -18,7 +18,7 @@ export function CompanyPage(): JSX.Element {
       <div className="max-w-[42rem] space-y-6 pb-20 text-[16px] leading-7 text-[#3d4d63]">
         <p>
           Engage is built for teams that already have customers and want to write to them with a record of consent, an approval
-          step before any journey runs, and a recorded reason for each send decision on a marketing message.
+          step before any journey runs, and the reasons for any marketing message that is blocked or made to wait.
         </p>
         <p>
           The business keeps its sending accounts and their credentials. Messign provides the software. Sending for a business

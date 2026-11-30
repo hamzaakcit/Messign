@@ -12,7 +12,10 @@
 - A **hold** (sending switched off, or the tenant's sending disabled) returns before any row is read or written, so it records no decision.
 - A **defer** (quiet hours, or the WhatsApp recipient limit) is recorded with a retry time.
 
-The public copy has been corrected to match. Where sections 5 to 9 below say "held" for a consent denial, or "checked before a message is created", read them as corrected here. They are kept as the design record, not rewritten.
+- An allowed decision carries the code `allowed` and no reasons (`recordDecision` is called with `reasons = []`). Reasons exist for `deny` and `defer`. So public copy does not say that every decision has a reason.
+- A message is sent only after an `allow` decision (`engage.claim_message`, migration 117, refuses a send without one). That is the verified invariant the copy now states.
+
+The public copy has been corrected to match, including the homepage subhead and description, which no longer say that each marketing message is allowed, blocked or made to wait. Where sections 5 to 9 below say "held" for a consent denial, "checked before a message is created", or "every message" for a reason, read them as corrected here. They are kept as the design record, not rewritten.
 
 Evidence tags: **[F]** fact from repository or live site · **[C]** conclusion drawn here · **[A]** assumption · **[D]** owner, legal, or production decision still open (see Section 12).
 

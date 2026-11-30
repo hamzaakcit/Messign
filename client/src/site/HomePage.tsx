@@ -41,7 +41,7 @@ const PRINCIPLES = [
 export function HomePage(): JSX.Element {
   useSiteMeta(
     'Messign: customer messages, approved before they run',
-    'Build customer journeys, have your team approve them, and see why each marketing message is allowed, blocked, or made to wait.',
+    'Build customer journeys, have your team approve them, and inspect each recorded send decision and the reasons for any block or wait.',
   );
 
   return (
@@ -54,8 +54,8 @@ export function HomePage(): JSX.Element {
               Customer messages, approved before they run.
             </h1>
             <p className="mt-6 max-w-[34rem] text-[17px] leading-8 text-[#3d4d63]">
-              Build journeys for your customers, have your team approve them, and see why each marketing message is allowed,
-              blocked, or made to wait.
+              Build journeys for your customers, have your team approve them, and inspect each recorded send decision and the
+              reasons for any block or wait.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-2">
               <PrimaryLink href="/engage">Explore Engage</PrimaryLink>

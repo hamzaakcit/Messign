@@ -65,7 +65,7 @@ const STEPS: Array<{ id: string; title: string; paragraphs: string[]; points?: s
     title: 'Send decision and message controls',
     paragraphs: [
       'Before a message is sent, the send decision checks suppression and the budget cap. Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap. For live sending, it also checks the readiness items.',
-      'A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead. The customer’s trail records each decision and its reasons. A business can switch its sending off at any time.',
+      'A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead. The customer’s trail records each decision, with reasons for any block or wait. A business can switch its sending off at any time. While sending is off, no decision is recorded.',
     ],
   },
   {
@@ -82,7 +82,7 @@ const STEPS: Array<{ id: string; title: string; paragraphs: string[]; points?: s
 export function EngagePage(): JSX.Element {
   useSiteMeta(
     'Messign Engage: profiles, consent, journeys and approval',
-    'Customer profiles, consent history, segments, templates, journeys, approval, and the send decision that checks each message.',
+    'Customer profiles, consent history, segments, templates, journeys, approval, and the send decision that checks messages before they are sent.',
   );
 
   return (
@@ -90,7 +90,7 @@ export function EngagePage(): JSX.Element {
       <PageHeader
         kicker="Messign Engage"
         title="From customer profile to approved message."
-        lede="A team keeps each customer’s profile and consent in one place, builds segments and templates, and runs journeys that wait for approval. Each marketing message is checked before it is sent."
+        lede="A team keeps each customer’s profile and consent in one place, builds segments and templates, and runs journeys that wait for approval. A marketing message is sent only after a send decision allows it."
       />
       <div className="pb-20">
         {STEPS.map((step, index) => (
