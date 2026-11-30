@@ -33,6 +33,8 @@ export const JOB_NAMES = {
   ENGAGE_VISITOR_RETENTION: 'engage/visitor-retention',
   /** Engage: aggregate website_events into website_event_daily_stats for today, and finalize yesterday once (hourly). */
   ENGAGE_WEBSITE_EVENTS_ROLLUP: 'engage/website-events-rollup',
+  /** Engage: deliver queued website push notifications (every minute). */
+  ENGAGE_WEBSITE_PUSH_DISPATCH: 'engage/website-push-dispatch',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];

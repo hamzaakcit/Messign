@@ -2,6 +2,50 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-11-30 · Website push notifications, Phase 7c (delivery)
+- **Done:** VAPID-signed delivery. Migration 151: `engage.website_push_campaigns` (full schema per the
+  architecture doc, no CRUD API yet — that's 7d) and `engage.website_push_sends` (the per-recipient ledger),
+  plus `engage.website_push_dispatch_work`, a work-list function in the same shape as
+  `website_events_rollup_work`. `server/src/engage/website/pushDispatch.ts`: a pg-boss job, every minute,
+  that claims due sends per organization with ordinary `FOR UPDATE SKIP LOCKED` (not messaging's
+  cross-tenant `claim_message` — push has no send-gate concept to check against), decrypts the subscription,
+  sends via `web-push`, classifies the result, and writes a `push_delivered` row into `engage.website_events`
+  on acceptance (dedup-keyed through `website_event_keys` like every other events writer).
+- **A real design gap in 7a, fixed here:** send-time consent revalidation needs the subscribing
+  clientConsentId, which 7a's subscribe endpoint received but never stored on the row. Added
+  `client_consent_id` to `website_push_subscriptions` and had `/push/subscribe` store it on every
+  (re)subscribe, so dispatch always rereads live consent and subscription status, never a snapshot from
+  queue time — the spec's own "revalidate eligibility at send time" requirement.
+- **A real correctness bug caught before it shipped:** processing several sends for one organization inside
+  a single transaction meant one throwing send would roll back every sibling already finished in that tick —
+  including one whose push the external service had *already accepted*, which would have sent it again on
+  retry. Fixed with a savepoint per send; a failure now only undoes that send's own writes, leaving it
+  claimed for lease-expiry recovery (the same crash recovery `dispatch.ts` already relies on) instead of
+  erasing a sibling's real outcome.
+- **Error classification follows the Web Push protocol's own signals:** `404`/`410` invalidates the
+  subscription immediately (no retry — the protocol's own "this will never work again"); `429`/`5xx` retry
+  with doubling backoff, honoring a `Retry-After` header when given one; anything else, including a bug that
+  isn't even a `WebPushError`, is normalized to a transient retry rather than an uncaught exception.
+- **Scope cut, documented not dropped:** `push_clicked` was named for this phase in the session-split table,
+  and a clean design exists (a per-send HMAC token in the notification payload, verified by a new
+  site-key-free endpoint, since the server never holds a tenant's plaintext site key to give back to the
+  service worker) — but it needs its own CORS exception and its own tests, and rushing new public auth
+  surface in alongside the delivery engine was the wrong trade. See the architecture doc §14b/§15.
+- **Tests:** 9 new integration tests (`engageWebsitePushDispatch.integration.test.ts`): a full accepted
+  send with the exact VAPID/payload details asserted and the `push_delivered` event verified, consent
+  withdrawn before send, subscription no longer active, a 410 invalidating the subscription, a 429 honoring
+  `Retry-After`, a 500 retried then exhausted, an unexpected non-`WebPushError` failure normalized to a
+  retry without blocking a sibling send, idempotent re-runs, and tenant isolation. `engageIsolation` and
+  `engageImportLint` extended and green. Full server suite: 2639/2647 — the two failures are the
+  already-diagnosed `engageOps` restore-check timeout and (newly checked this session, confirmed by an
+  isolated re-run passing 7/7) a one-off contention-induced failure in `engageWebsiteEventsRollup`, neither
+  touching anything this phase changed. Server typecheck clean.
+- **Not done:** `push_clicked`, and all of 7d (campaign CRUD, scheduling, the audience compiler).
+- **Local only:** migration 151 applied only to local `engage_scratch`. No SDK or client change this session.
+- **Next:** 7d (campaign CRUD, scheduling, the visitor/event audience compiler, reusing this phase's own
+  consent/subscription revalidation at send time).
+- **Blockers:** none.
+
 ## 2026-11-30 · Website push notifications, Phase 7b (SDK + service worker)
 - **Done:** The browser side of push, per the architecture doc's 7a-7f split. Three new, awaitable SDK
   commands — `Messign('pushSubscribe' | 'pushUnsubscribe' | 'pushStatus', { onResult })` — the first commands
