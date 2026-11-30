@@ -1,4 +1,8 @@
 import { Link } from 'react-router-dom';
+import { useCatalog } from './i18n/LocaleContext';
+import { useSiteHref } from './i18n/hooks';
+import { format } from './i18n/format';
+import { renderRich } from './i18n/rich';
 import { ERRORS } from './developers/examples';
 import { RequestExplorer } from './developers/RequestExplorer';
 import { RequestPath } from './developers/RequestPath';
@@ -12,28 +16,25 @@ import { Kicker, PrimaryLink, SiteContainer, useSiteMeta } from './ui';
  * OpenAPI link is given, and no key is shown. Every example is checked against the server contract (see ./developers/examples.ts).
  */
 export function DevelopersPage(): JSX.Element {
-  useSiteMeta(
-    'Messign developers: API overview',
-    'Authorised key holders can upsert customer profiles, record events and trigger journeys through the Messign API.',
-  );
+  const catalog = useCatalog();
+  const hrefFor = useSiteHref();
+  const copy = catalog.developers;
+  useSiteMeta(copy.meta.title, copy.meta.description);
 
   return (
     <div data-testid="site-developers">
       <section className="dev-hero" aria-labelledby="developers-title">
         <SiteContainer className="dev-hero__grid">
           <div className="dev-hero__text">
-            <Kicker>Developers</Kicker>
+            <Kicker>{copy.hero.kicker}</Kicker>
             <h1 id="developers-title" className="dev-title">
-              Send profiles, events and journey triggers from your system.
+              {copy.hero.title}
             </h1>
-            <p className="dev-lede">
-              The Messign Engage API accepts customer profiles, consent records, events and journey triggers. Every request carries an
-              API key, and each key belongs to one tenant.
-            </p>
+            <p className="dev-lede">{copy.hero.lede}</p>
             <div className="dev-actions">
-              <PrimaryLink href="/engage">See how a team works in Engage</PrimaryLink>
-              <Link to="/developers#api" className="dev-actions__link">
-                Read the API overview
+              <PrimaryLink href="/engage">{copy.hero.engage}</PrimaryLink>
+              <Link to={hrefFor('/developers#api')} className="dev-actions__link">
+                {copy.hero.api}
               </Link>
             </div>
           </div>
@@ -44,34 +45,40 @@ export function DevelopersPage(): JSX.Element {
       <section id="api" aria-labelledby="api-heading" className="dev-band dev-band--paper">
         <SiteContainer className="dev-api">
           <div className="dev-api__intro">
-            <Kicker>API overview</Kicker>
+            <Kicker>{copy.api.kicker}</Kicker>
             <h2 id="api-heading" className="dev-heading">
-              Three JSON POST operations, each with its own rules.
+              {copy.api.title}
             </h2>
-            <p className="dev-copy">
-              Send the key in the <code>x-api-key</code> header. Pick an operation to see its request, its responses and what to know.
-              The examples are text on this page. Selecting one does not send anything.
-            </p>
+            <p className="dev-copy">{renderRich(copy.api.intro)}</p>
           </div>
 
           <RequestExplorer />
 
           <div className="dev-errors">
-            <h3 className="dev-errors__title">Errors every operation can return</h3>
+            <h3 className="dev-errors__title">{copy.api.errorsTitle}</h3>
             <ul className="dev-errors__list">
-              {ERRORS.map((error) => (
-                <li key={`${error.status}-${error.when}`} className="dev-errors__item">
-                  <p className="dev-errors__head">
-                    <span className="dev-status" data-class={Math.floor(error.status / 100)}>
-                      {error.status}
-                    </span>
-                    <span>{error.when}</span>
-                  </p>
-                  <pre className="dev-code dev-code--response" tabIndex={0} role="region" aria-label={`Error ${error.status}`}>
-                    <code>{error.body}</code>
-                  </pre>
-                </li>
-              ))}
+              {ERRORS.map((error, index) => {
+                const when = copy.api.errors[index];
+                if (when === undefined) throw new Error(`No error description for error ${index}.`);
+                return (
+                  <li key={`${error.status}-${index}`} className="dev-errors__item">
+                    <p className="dev-errors__head">
+                      <span className="dev-status" data-class={Math.floor(error.status / 100)}>
+                        {error.status}
+                      </span>
+                      <span>{when}</span>
+                    </p>
+                    <pre
+                      className="dev-code dev-code--response"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={format(copy.api.errorRegion, { status: error.status })}
+                    >
+                      <code>{error.body}</code>
+                    </pre>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </SiteContainer>
@@ -80,58 +87,44 @@ export function DevelopersPage(): JSX.Element {
       <section id="tenant" aria-labelledby="tenant-heading" className="dev-band dev-band--navy">
         <SiteContainer className="dev-tenant">
           <div className="dev-tenant__intro">
-            <Kicker tone="ink">Authentication and tenants</Kicker>
+            <Kicker tone="ink">{copy.tenant.kicker}</Kicker>
             <h2 id="tenant-heading" className="dev-heading dev-heading--ink">
-              Each request is bound to the tenant of its key.
+              {copy.tenant.title}
             </h2>
           </div>
 
-          <ol className="dev-tenant__flow" aria-label="How a request is checked">
+          <ol className="dev-tenant__flow" aria-label={copy.tenant.flowLabel}>
             <li className="dev-tenant__step">
-              <p className="dev-tenant__label">API key</p>
-              <p className="dev-tenant__text">
-                Sent in the <code>x-api-key</code> header. A missing, malformed, unknown or revoked key is refused with 401.
-              </p>
+              <p className="dev-tenant__label">{copy.tenant.steps.key.label}</p>
+              <p className="dev-tenant__text">{renderRich(copy.tenant.steps.key.text)}</p>
             </li>
             <li className="dev-tenant__step">
-              <p className="dev-tenant__label">Tenant scope</p>
-              <p className="dev-tenant__text">
-                The tenant comes from the key record. It never comes from the body or the headers. A body that names an organization
-                is refused with 400.
-              </p>
+              <p className="dev-tenant__label">{copy.tenant.steps.scope.label}</p>
+              <p className="dev-tenant__text">{copy.tenant.steps.scope.text}</p>
             </li>
             <li className="dev-tenant__step">
-              <p className="dev-tenant__label">Permitted request</p>
-              <p className="dev-tenant__text">
-                Each key holds scopes. Profiles and events need <code>ingest</code>. Journey triggers need{' '}
-                <code>journeys:trigger</code>. A missing scope is refused with 403.
-              </p>
+              <p className="dev-tenant__label">{copy.tenant.steps.permitted.label}</p>
+              <p className="dev-tenant__text">{renderRich(copy.tenant.steps.permitted.text)}</p>
             </li>
           </ol>
 
           <div className="dev-rules">
-            <h3 className="dev-rules__title">Behaviour you can rely on</h3>
+            <h3 className="dev-rules__title">{copy.tenant.rulesTitle}</h3>
             <ul className="dev-rules__list">
               <li>
-                <span className="dev-rules__op">Profiles</span> One active email and one active phone per profile. A changed value
-                keeps the earlier one as history.
+                <span className="dev-rules__op">{copy.tenant.rules.profiles.label}</span> {copy.tenant.rules.profiles.text}
               </li>
               <li>
-                <span className="dev-rules__op">Events</span> A <code>client_event_id</code> is stored once. A repeat returns{' '}
-                <code>duplicate</code> and stores nothing.
+                <span className="dev-rules__op">{copy.tenant.rules.events.label}</span> {renderRich(copy.tenant.rules.events.text)}
               </li>
               <li>
-                <span className="dev-rules__op">Journey triggers</span> One enrolment per idempotency key. The same request again
-                returns the first answer. A different request with the same key is refused with 409.
+                <span className="dev-rules__op">{copy.tenant.rules.triggers.label}</span> {copy.tenant.rules.triggers.text}
               </li>
               <li>
-                <span className="dev-rules__op">Tenants</span> A key from one tenant cannot trigger a journey, or record an event for a
-                profile, in another tenant. Tests cover both cases.
+                <span className="dev-rules__op">{copy.tenant.rules.tenants.label}</span> {copy.tenant.rules.tenants.text}
               </li>
             </ul>
-            <p className="dev-note dev-note--ink">
-              Keys are issued for a tenant by a platform administrator. This page does not issue keys, and it shows no key.
-            </p>
+            <p className="dev-note dev-note--ink">{copy.tenant.keyNote}</p>
           </div>
         </SiteContainer>
       </section>
@@ -139,36 +132,24 @@ export function DevelopersPage(): JSX.Element {
       <section id="integrations" aria-labelledby="integrations-heading" className="dev-band dev-band--mist">
         <SiteContainer className="dev-integrations">
           <div className="dev-integrations__intro">
-            <Kicker>Integrations</Kicker>
+            <Kicker>{copy.integrations.kicker}</Kicker>
             <h2 id="integrations-heading" className="dev-heading">
-              What the API writes is what Engage shows.
+              {copy.integrations.title}
             </h2>
-            <p className="dev-copy">
-              Profiles, consent and events sent through the API become the records in Engage: the customer’s profile, consent history
-              and journey enrolments. An accepted event also prompts the journey engine to evaluate it.
-            </p>
+            <p className="dev-copy">{copy.integrations.text}</p>
           </div>
           <ul className="dev-integrations__list">
             <li className="dev-integration">
-              <p className="dev-integration__title">Email</p>
-              <p className="dev-integration__text">
-                Sent from an email account the business connects. Bounce and complaint reports arrive on a signed webhook, and an
-                address is suppressed when a report says so. Live sending needs readiness items recorded for the business.
-              </p>
+              <p className="dev-integration__title">{copy.integrations.items.email.title}</p>
+              <p className="dev-integration__text">{copy.integrations.items.email.text}</p>
             </li>
             <li className="dev-integration">
-              <p className="dev-integration__title">WhatsApp</p>
-              <p className="dev-integration__text">
-                Messages use templates registered on the business’s own WhatsApp Business account. Setup is per business. Live
-                verification with a business’s account is a setup step, not a property of this page.
-              </p>
+              <p className="dev-integration__title">{copy.integrations.items.whatsapp.title}</p>
+              <p className="dev-integration__text">{copy.integrations.items.whatsapp.text}</p>
             </li>
             <li className="dev-integration">
-              <p className="dev-integration__title">CSV import</p>
-              <p className="dev-integration__text">
-                A tenant administrator imports profiles with their consent evidence, and orders. The import needs an administrator’s
-                session, not an API key.
-              </p>
+              <p className="dev-integration__title">{copy.integrations.items.csv.title}</p>
+              <p className="dev-integration__text">{copy.integrations.items.csv.text}</p>
             </li>
           </ul>
         </SiteContainer>
@@ -176,37 +157,34 @@ export function DevelopersPage(): JSX.Element {
 
       <section id="docs" aria-labelledby="docs-heading" className="dev-band dev-band--paper">
         <SiteContainer className="dev-docs">
-          <Kicker>Documentation</Kicker>
+          <Kicker>{copy.docs.kicker}</Kicker>
           <h2 id="docs-heading" className="dev-heading">
-            The contract is available to key holders. A public site is not published.
+            {copy.docs.title}
           </h2>
-          <p className="dev-copy">
-            The API contract is an OpenAPI document. Authorised key holders can read it from the API service. No public documentation
-            site is published, so this page links to none.
-          </p>
+          <p className="dev-copy">{copy.docs.text}</p>
         </SiteContainer>
       </section>
 
       <section className="dev-band dev-band--navy dev-closing" aria-labelledby="developers-closing-heading">
         <SiteContainer className="dev-closing__grid">
           <div>
-            <Kicker tone="ink">Next</Kicker>
+            <Kicker tone="ink">{copy.closing.kicker}</Kicker>
             <h2 id="developers-closing-heading" className="dev-heading dev-heading--ink">
-              See the workflow these requests feed, or log in to your workspace.
+              {copy.closing.title}
             </h2>
           </div>
-          <nav aria-label="Next steps" className="dev-closing__links">
-            <Link to="/engage" className="dev-closing__link">
-              How a team works in Engage
+          <nav aria-label={copy.closing.navLabel} className="dev-closing__links">
+            <Link to={hrefFor('/engage')} className="dev-closing__link">
+              {copy.closing.engage}
             </Link>
-            <Link to="/engage#journeys" className="dev-closing__link">
-              Journeys and triggers
+            <Link to={hrefFor('/engage#journeys')} className="dev-closing__link">
+              {copy.closing.journeys}
             </Link>
-            <Link to="/company" className="dev-closing__link">
-              About Messign
+            <Link to={hrefFor('/company')} className="dev-closing__link">
+              {copy.closing.about}
             </Link>
             <Link to="/login" className="dev-closing__link">
-              Log in to your workspace
+              {copy.closing.login}
             </Link>
           </nav>
         </SiteContainer>

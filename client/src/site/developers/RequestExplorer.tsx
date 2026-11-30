@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { format } from '../i18n/format';
+import { useCatalog } from '../i18n/LocaleContext';
+import { renderRich } from '../i18n/rich';
 import { EXAMPLE_KEY, OPERATIONS, PLACEHOLDER_HOST, type Operation } from './examples';
 
 /**
@@ -9,16 +12,10 @@ import { EXAMPLE_KEY, OPERATIONS, PLACEHOLDER_HOST, type Operation } from './exa
  * Default: Profile. The buttons form a plain button group (aria-pressed), not a tab list.
  *
  * Copy copies the visible request only. Where the clipboard is unavailable or refuses, the visitor is told and asked to select
- * the text instead.
+ * the text instead. The copied text is code, so it is the same in every locale.
  */
 
 type CopyState = 'idle' | 'copied' | 'failed' | 'unavailable';
-
-const COPY_MESSAGE: Record<Exclude<CopyState, 'idle'>, string> = {
-  copied: 'Copied the request example.',
-  failed: 'Copying did not work in this browser. Select the text to copy it.',
-  unavailable: 'Copying is not available in this browser. Select the text to copy it.',
-};
 
 export function requestText(operation: Operation): string {
   return [
@@ -31,16 +28,18 @@ export function requestText(operation: Operation): string {
 }
 
 export function RequestExplorer(): JSX.Element {
+  const copy = useCatalog().developers.explorer;
   const [selectedId, setSelectedId] = useState<Operation['id']>('profile');
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const operation = OPERATIONS.find((item) => item.id === selectedId) ?? OPERATIONS[0]!;
+  const text = copy.operations[operation.id];
 
   const select = (id: Operation['id']): void => {
     setSelectedId(id);
     setCopyState('idle');
   };
 
-  const copy = async (): Promise<void> => {
+  const copyRequest = async (): Promise<void> => {
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
     if (!clipboard || typeof clipboard.writeText !== 'function') {
       setCopyState('unavailable');
@@ -54,10 +53,19 @@ export function RequestExplorer(): JSX.Element {
     }
   };
 
+  const statusText =
+    copyState === 'idle'
+      ? ''
+      : copyState === 'copied'
+        ? copy.copyStatus.copied
+        : copyState === 'failed'
+          ? copy.copyStatus.failed
+          : copy.copyStatus.unavailable;
+
   return (
     <div className="dev-explorer">
-      <p className="dev-label">Illustrative examples · nothing here calls the API</p>
-      <div role="group" aria-label="Operation" className="dev-explorer__choices">
+      <p className="dev-label">{copy.label}</p>
+      <div role="group" aria-label={copy.group} className="dev-explorer__choices">
         {OPERATIONS.map((item) => (
           <button
             key={item.id}
@@ -66,18 +74,18 @@ export function RequestExplorer(): JSX.Element {
             aria-pressed={item.id === selectedId}
             onClick={() => select(item.id)}
           >
-            {item.button}
+            {copy.operations[item.id].button}
           </button>
         ))}
       </div>
 
       <div key={operation.id} className="dev-explorer__panel" data-operation={operation.id}>
-        <h3 className="dev-explorer__title">{operation.button}</h3>
-        <p className="dev-explorer__purpose">{operation.purpose}</p>
+        <h3 className="dev-explorer__title">{text.button}</h3>
+        <p className="dev-explorer__purpose">{text.purpose}</p>
 
         <p className="dev-endpoint">
           <span className="dev-endpoint__method">{operation.method}</span>
-          <code className="dev-endpoint__url" tabIndex={0} role="region" aria-label={`${operation.method} address`}>
+          <code className="dev-endpoint__url" tabIndex={0} role="region" aria-label={format(copy.endpoint, { method: operation.method })}>
             {PLACEHOLDER_HOST}
             {operation.path}
           </code>
@@ -85,46 +93,53 @@ export function RequestExplorer(): JSX.Element {
 
         <div className="dev-block">
           <div className="dev-block__head">
-            <p className="dev-block__title">Request</p>
-            <button type="button" className="dev-copy-button" onClick={copy}>
-              Copy request
+            <p className="dev-block__title">{copy.requestTitle}</p>
+            <button type="button" className="dev-copy-button" onClick={copyRequest}>
+              {copy.copy}
             </button>
           </div>
-          <pre className="dev-code" tabIndex={0} role="region" aria-label="Request example">
+          <pre className="dev-code" tabIndex={0} role="region" aria-label={copy.requestRegion}>
             <code>
               {`${operation.method} ${operation.path}\nx-api-key: ${EXAMPLE_KEY}\nContent-Type: application/json\n\n${operation.request}`}
             </code>
           </pre>
           <p className="dev-copy-status" role="status" aria-live="polite">
-            {copyState === 'idle' ? '' : COPY_MESSAGE[copyState]}
+            {statusText}
           </p>
         </div>
 
-        <p className="dev-note">
-          Placeholder host for illustration; the API origin is not published here. Scope needed: <code>{operation.scope}</code>.
-        </p>
+        <p className="dev-note">{renderRich(copy.scopeNote, { scope: operation.scope })}</p>
 
         <div className="dev-block">
-          <p className="dev-block__title">Responses</p>
-          {operation.responses.map((response) => (
-            <div key={`${response.status}-${response.label}`} className="dev-response">
-              <p className="dev-response__head">
-                <span className="dev-status" data-class={Math.floor(response.status / 100)}>
-                  {response.status}
-                </span>
-                <span>{response.label}</span>
-              </p>
-              <pre className="dev-code dev-code--response" tabIndex={0} role="region" aria-label={`Response ${response.status}: ${response.label}`}>
-                <code>{response.body}</code>
-              </pre>
-            </div>
-          ))}
+          <p className="dev-block__title">{copy.responsesTitle}</p>
+          {operation.responses.map((response, index) => {
+            const label = text.responses[index];
+            if (label === undefined) throw new Error(`No response label for ${operation.id} #${index}.`);
+            return (
+              <div key={`${response.status}-${index}`} className="dev-response">
+                <p className="dev-response__head">
+                  <span className="dev-status" data-class={Math.floor(response.status / 100)}>
+                    {response.status}
+                  </span>
+                  <span>{label}</span>
+                </p>
+                <pre
+                  className="dev-code dev-code--response"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={format(copy.responseRegion, { status: response.status, label })}
+                >
+                  <code>{response.body}</code>
+                </pre>
+              </div>
+            );
+          })}
         </div>
 
         <div className="dev-block">
-          <p className="dev-block__title">What to know</p>
+          <p className="dev-block__title">{copy.notesTitle}</p>
           <ul className="dev-notes">
-            {operation.notes.map((note) => (
+            {text.notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>

@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.messign.com/</loc></url>
-  <url><loc>https://www.messign.com/engage</loc></url>
-  <url><loc>https://www.messign.com/developers</loc></url>
-  <url><loc>https://www.messign.com/company</loc></url>
-  <url><loc>https://www.messign.com/login</loc></url>
-  <url><loc>https://www.messign.com/signup</loc></url>
+  <url><loc>https://www.messign.com/en/</loc></url>
+  <url><loc>https://www.messign.com/en/engage</loc></url>
+  <url><loc>https://www.messign.com/en/developers</loc></url>
+  <url><loc>https://www.messign.com/en/company</loc></url>
 </urlset>

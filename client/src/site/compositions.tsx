@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { useCatalog } from './i18n/LocaleContext';
 
+/** Request samples are code: they are shown as they are and are not translated. Labels come from the catalog. */
 const CODE_TABS = [
   {
-    id: 'http',
-    label: 'Profile upsert',
+    id: 'http' as const,
     code: `POST /api/engage/v1/profiles:upsert
 x-api-key: <your tenant key>
 Content-Type: application/json
@@ -15,8 +16,7 @@ Content-Type: application/json
 }`,
   },
   {
-    id: 'track',
-    label: 'Record events',
+    id: 'track' as const,
     code: `POST /api/engage/v1/events:track
 x-api-key: <your tenant key>
 Content-Type: application/json
@@ -39,12 +39,14 @@ Content-Type: application/json
  * The tab state lives in the page. The examples match the request contract in server/src/engage/openapi.ts.
  */
 export function CodeStage(): JSX.Element {
+  const catalog = useCatalog();
+  const copy = catalog.home.codeStage;
   const [current, setCurrent] = useState<(typeof CODE_TABS)[number]['id']>('http');
   const tab = CODE_TABS.find((item) => item.id === current) ?? CODE_TABS[0];
 
   return (
     <div className="overflow-hidden rounded-[20px] border border-[#d5deea] bg-[#101828]">
-      <div className="flex flex-wrap gap-1 border-b border-[#2a3a5c] px-3 py-3" role="tablist" aria-label="Request examples">
+      <div className="flex flex-wrap gap-1 border-b border-[#2a3a5c] px-3 py-3" role="tablist" aria-label={copy.tablist}>
         {CODE_TABS.map((item) => {
           const selected = item.id === current;
           return (
@@ -62,7 +64,7 @@ export function CodeStage(): JSX.Element {
                   : 'rounded-full px-3 py-1.5 text-[13px] text-[#c9d3e3] hover:text-white'
               }
             >
-              {item.label}
+              {copy.tabs[item.id]}
             </button>
           );
         })}

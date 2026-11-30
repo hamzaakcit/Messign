@@ -1,0 +1,82 @@
+# Public site glossary
+
+Purpose: the terms the public site uses, the English meaning it must keep, and the words a translation must not merge.
+Status: this is a **preparation artifact**. The English column is the source. The other columns are empty until a native
+reviewer approves each term (see [README §7–8](./README.md)). An empty cell means no approved equivalent exists, so the term
+is not published in that language (architecture rule C).
+
+Read the **Do not** column first. Most of the risk is in the verified-behaviour terms: a translation that merges two of them
+turns a verified statement into a claim the product does not make.
+
+## Verified-behaviour terms (highest risk)
+
+| English | Meaning on the site | Do not | Approved: tr | ar | es | fr | de | pt-BR |
+|---|---|---|---|---|---|---|---|---|
+| Allowed | The send decision allowed the message. The decision carries code `allowed` and an empty reasons list. | Sent, delivered, accepted by the provider | | | | | | |
+| Blocked | The send decision refused the message (for example, no marketing consent). The message is not sent. | Failed, undelivered | | | | | | |
+| Made to wait | The send decision deferred the message (for example, quiet hours). The message stays queued with a retry time. | Blocked, cancelled, failed | | | | | | |
+| Hold | Sending is switched off. Nothing is dispatched and no decision row is written. | A decision, a block | | | | | | |
+| Send attempt | The application tries to send after an allowed decision. | A send, a delivery | | | | | | |
+| Provider acceptance | The provider accepted the request. It is recorded as *sent* only then. | Delivered | | | | | | |
+| Delivery report | A later report from the provider about delivery. It is separate from the decision and from acceptance. | The send itself | | | | | | |
+| Send decision | The gate's recorded outcome for one marketing message: allowed, blocked or made to wait. | Approval | | | | | | |
+
+## Journeys and approval
+
+| English | Meaning on the site | Do not | Approved: tr | ar | es | fr | de | pt-BR |
+|---|---|---|---|---|---|---|---|---|
+| Journey | A sequence of steps for a customer, with versions. | Campaign, flow (unless the term is approved) | | | | | | |
+| Journey version | A saved version of a journey. Approval applies to a version. | Journey (the whole) | | | | | | |
+| Draft | A version that has not been approved. It runs no steps. | Inactive journey (a draft is never active) | | | | | | |
+| Approval | An administrator's approval of a version. The approver and the time are recorded. | Review, sign-off in the sense of a legal sign-off | | | | | | |
+| Activation | Making an approved version active. Refused while the version is a draft. | Launch, start (in the sense of sending) | | | | | | |
+| Deactivate | Stopping an active journey. | Delete | | | | | | |
+| Trigger | What starts a journey: an event, an API call, a date attribute, or a segment. | Condition | | | | | | |
+| Wait | A pause in a journey before the next step. | Delay (unless approved) | | | | | | |
+| Branch | A step that chooses a path by condition. | Split test | | | | | | |
+| Holdout | A group kept back from a journey for comparison. | Control group (unless approved) | | | | | | |
+| Re-entry | Whether a customer may enter a journey again. Off by default. | Repeat sends | | | | | | |
+| Segment | A rule over attributes, order history and consent. | Audience list, mailing list | | | | | | |
+
+## Customers, consent and messages
+
+| English | Meaning on the site | Do not | Approved: tr | ar | es | fr | de | pt-BR |
+|---|---|---|---|---|---|---|---|---|
+| Profile | One record per customer, with one active email and one active phone. | Account (a customer's login) | | | | | | |
+| Consent | A customer's permission for a channel and purpose. Recorded as granted or revoked, with history. | Opt-in alone | | | | | | |
+| Granted | A consent entry that gives permission. | Accepted | | | | | | |
+| Revoked | A consent entry that withdraws permission. Needs no evidence. | Deleted | | | | | | |
+| Evidence | The record that supports a grant: source, text version, time and channel. | Proof of compliance | | | | | | |
+| Suppression | A customer excluded from sends, for example after a bounce or complaint. | Deletion | | | | | | |
+| Template | A message with variables. | Design (in the sense of a visual builder) | | | | | | |
+| Variable | A placeholder filled when the message is created. A variable with no value stops the render. | Field (in a form) | | | | | | |
+| Unsubscribe link | The one-click link on marketing email. | Opt-out page | | | | | | |
+| Quiet hours | A time window in which marketing is made to wait. | Do not disturb | | | | | | |
+| Readiness items | Items recorded for a business before live sending. | Certification, compliance | | | | | | |
+
+## Business, tenant and API
+
+| English | Meaning on the site | Do not | Approved: tr | ar | es | fr | de | pt-BR |
+|---|---|---|---|---|---|---|---|---|
+| Sender | The business that uses Messign. It owns its sending accounts and their credentials. | Messign (as the sender) | | | | | | |
+| Sending switch | The business-level switch for sending. It starts off and can be switched off at any time. | Kill switch (in a technical sense) | | | | | | |
+| Tenant | One business's data boundary. Each API key belongs to one tenant. | Account, workspace | | | | | | |
+| Workspace | The signed-in product area. | Website, dashboard | | | | | | |
+| API key | A credential that authorises requests for one tenant. Keys are issued by a platform administrator. | Password, token (unless approved) | | | | | | |
+| Scope | A permission held by a key, such as `ingest` or `journeys:trigger`. Keep the code name as it is. | Role | | | | | | |
+| Idempotency key | A key that makes a retry safe. The same request returns the first answer. | Unique ID | | | | | | |
+| Administrator | A tenant user who approves journeys and manages sending settings. | Owner | | | | | | |
+| Member | A tenant user who can view profiles and results but cannot change sending controls. | User (unless approved) | | | | | | |
+
+## Labels and status
+
+| English | Meaning on the site | Do not | Approved: tr | ar | es | fr | de | pt-BR |
+|---|---|---|---|---|---|---|---|---|
+| Example data | Labels an illustration. Every example is fictional. | Real data | | | | | | |
+| Illustrative | Labels an example that shows how the product works. | Typical, real | | | | | | |
+| Preview | An interactive illustration that does not change a live workspace. | Demo of a live feature | | | | | | |
+
+## Product names and fixed strings
+
+Keep these exactly, in every language: **Messign**, **Messign Engage**, **Engage**, code names such as `x-api-key`, `client_event_id`, `journeys:trigger`, `no_consent`, `quiet_hours`, `allowed`, and the example
+customer `customer-1001`, `reader@example.com`. Standards and provider names (IYS, WhatsApp, Meta) are not translated.

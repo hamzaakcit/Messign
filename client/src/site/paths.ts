@@ -1,3 +1,5 @@
+import { splitLocalePath } from './i18n/paths';
+
 /**
  * Paths that belong to the public website.
  * `/` is the marketing homepage. The signed-in workspace starts at `/dashboard`
@@ -14,19 +16,22 @@ const EXACT = new Set([
   '/signup',
 ]);
 
-/**
- * Routes that must render during local auto-login instead of the sign-in screen.
- * Includes the marketing site, the sign-up notice, and the public unsubscribe link.
- */
 /** Public address spaces that show the not-found page. They render without the dev sign-in screen as well. */
 const PUBLIC_PREFIXES = ['/engage', '/developers', '/company', '/contact', '/infrastructure', '/not-found'];
 
+/**
+ * Routes that must render during local auto-login instead of the sign-in screen.
+ * Includes the marketing site, the sign-up notice, and the public unsubscribe link. A locale segment, published or
+ * planned, is part of the public address space, so the check applies to the path after it.
+ */
 export function skipsDevLoginScreen(pathname: string): boolean {
-  if (EXACT.has(pathname)) return true;
-  if (pathname === '/solutions' || pathname.startsWith('/solutions/')) return true;
+  const split = splitLocalePath(pathname);
+  const path = split.segment !== null ? split.rest : pathname;
+  if (EXACT.has(path)) return true;
+  if (path === '/solutions' || path.startsWith('/solutions/')) return true;
   for (const prefix of PUBLIC_PREFIXES) {
-    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return true;
+    if (path === prefix || path.startsWith(`${prefix}/`)) return true;
   }
-  if (pathname.startsWith('/u/')) return true;
+  if (path.startsWith('/u/')) return true;
   return false;
 }

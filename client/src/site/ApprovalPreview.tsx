@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, CircleSlash, Clock, RotateCcw } from 'lucide-react';
+import { format } from './i18n/format';
+import { useCatalog } from './i18n/LocaleContext';
 
 /**
  * Interactive approval preview for the homepage.
@@ -23,65 +25,69 @@ import { ChevronLeft, ChevronRight, CircleSlash, Clock, RotateCcw } from 'lucide
  * changes, so focus stays on the control the visitor used.
  */
 
-const STAGES = [
-  { id: 1, name: 'Prepare' },
-  { id: 2, name: 'Approve' },
-  { id: 3, name: 'Decision' },
-] as const;
+const STAGE_IDS = [1, 2, 3] as const;
 
-type StageId = (typeof STAGES)[number]['id'];
+type StageId = (typeof STAGE_IDS)[number];
 
 export function ApprovalPreview(): JSX.Element {
+  const catalog = useCatalog();
+  const copy = catalog.approvalPreview;
+  const total = STAGE_IDS.length;
+  const stageNames: Record<StageId, string> = {
+    1: copy.stages.prepare,
+    2: copy.stages.approve,
+    3: copy.stages.decision,
+  };
+
   const [stage, setStage] = useState<StageId>(1);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [approved, setApproved] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
-  const stageName = (id: StageId): string => STAGES[id - 1]!.name;
   const goTo = (next: StageId): void => {
     if (next === stage) return;
     setStage(next);
-    setAnnouncement(`Stage ${next} of ${STAGES.length}: ${stageName(next)}`);
+    setAnnouncement(format(copy.announce.stage, { number: next, total, name: stageNames[next] }));
   };
   const previous = (): void => {
     if (stage > 1) goTo((stage - 1) as StageId);
   };
   const next = (): void => {
-    if (stage < STAGES.length) goTo((stage + 1) as StageId);
+    if (stage < total) goTo((stage + 1) as StageId);
   };
   const restart = (): void => {
     setStage(1);
     setDetailsOpen(false);
     setApproved(false);
-    setAnnouncement(`Example restarted. Stage 1 of ${STAGES.length}: Prepare`);
+    setAnnouncement(format(copy.announce.restarted, { number: 1, total, name: stageNames[1] }));
   };
   const showApprovedExample = (): void => {
     if (approved) return;
     setApproved(true);
-    setAnnouncement('Approved example shown. The decision stage is now available.');
+    setAnnouncement(copy.announce.approved);
   };
 
   return (
     <section className="ms-preview ms-preview-enter" aria-labelledby="approval-preview-title">
       <header className="ms-preview__bar">
-        <p className="ms-preview__label">Interactive preview · example data</p>
+        <p className="ms-preview__label">{copy.label}</p>
         <h2 id="approval-preview-title" className="ms-preview__title">
-          Journey: Follow-up message
+          {copy.title}
         </h2>
-        <p className="ms-preview__explain">Journeys wait for approval. Marketing sends are decided before they are sent.</p>
-        <p className="ms-preview__disclosure">Interactions do not change a live workspace.</p>
+        <p className="ms-preview__explain">{copy.explain}</p>
+        <p className="ms-preview__disclosure">{copy.disclosure}</p>
       </header>
 
-      <div className="ms-preview__stages" role="group" aria-label="Preview stages">
-        {STAGES.map((item) => (
+      <div className="ms-preview__stages" role="group" aria-label={copy.stagesGroup}>
+        {STAGE_IDS.map((id) => (
           <button
-            key={item.id}
+            key={id}
             type="button"
             className="ms-preview__stage"
-            aria-current={stage === item.id ? 'step' : undefined}
-            onClick={() => goTo(item.id)}
+            aria-current={stage === id ? 'step' : undefined}
+            onClick={() => goTo(id)}
           >
-            {item.name}
+            {stageNames[id]}
           </button>
         ))}
       </div>
@@ -90,28 +96,28 @@ export function ApprovalPreview(): JSX.Element {
         {stage === 1 ? (
           <section className="ms-preview__panel" aria-labelledby="preview-stage-1">
             <h3 id="preview-stage-1" className="ms-preview__heading">
-              Prepare
+              {copy.prepare.heading}
             </h3>
             <dl className="ms-preview__facts">
               <div>
-                <dt>Journey</dt>
-                <dd>Follow-up message</dd>
+                <dt>{copy.prepare.facts.journey}</dt>
+                <dd>{copy.prepare.facts.journeyValue}</dd>
               </div>
               <div>
-                <dt>Version status</dt>
-                <dd>Draft, not approved</dd>
+                <dt>{copy.prepare.facts.versionStatus}</dt>
+                <dd>{copy.prepare.facts.versionStatusValue}</dd>
               </div>
               <div>
-                <dt>Trigger</dt>
-                <dd>An event, an API call, a date, or a segment</dd>
+                <dt>{copy.prepare.facts.trigger}</dt>
+                <dd>{copy.prepare.facts.triggerValue}</dd>
               </div>
               <div>
-                <dt>Message step</dt>
-                <dd>A template, with variables filled in when the message is created</dd>
+                <dt>{copy.prepare.facts.messageStep}</dt>
+                <dd>{copy.prepare.facts.messageStepValue}</dd>
               </div>
             </dl>
             <p className="ms-preview__text">
-              <strong>Next step:</strong> an administrator approves this version. Activation is refused until it is approved.
+              <strong>{copy.prepare.nextStepLabel}</strong> {copy.prepare.nextStep}
             </p>
           </section>
         ) : null}
@@ -119,12 +125,9 @@ export function ApprovalPreview(): JSX.Element {
         {stage === 2 ? (
           <section className="ms-preview__panel" aria-labelledby="preview-stage-2">
             <h3 id="preview-stage-2" className="ms-preview__heading">
-              Approve
+              {copy.approve.heading}
             </h3>
-            <p className="ms-preview__text">
-              Approval is a separate step. Only an administrator can approve a version, and activation is refused until it is
-              approved.
-            </p>
+            <p className="ms-preview__text">{copy.approve.text}</p>
             <div className="ms-preview__actions">
               <button
                 type="button"
@@ -133,31 +136,31 @@ export function ApprovalPreview(): JSX.Element {
                 aria-controls="preview-approval-details"
                 onClick={() => setDetailsOpen((open) => !open)}
               >
-                View approval
+                {copy.approve.viewApproval}
               </button>
               {/* The region stays in place so aria-controls always names an element; its content appears on request. */}
               <div id="preview-approval-details" className="ms-preview__details">
                 {detailsOpen ? (
                   <dl className="ms-preview__facts">
                     <div>
-                      <dt>What is recorded</dt>
-                      <dd>The approver and the time of approval.</dd>
+                      <dt>{copy.approve.details.recordedLabel}</dt>
+                      <dd>{copy.approve.details.recordedValue}</dd>
                     </div>
                     <div>
-                      <dt>What approval allows</dt>
-                      <dd>Activation. Customers enter a journey only while its version is active.</dd>
+                      <dt>{copy.approve.details.allowsLabel}</dt>
+                      <dd>{copy.approve.details.allowsValue}</dd>
                     </div>
                   </dl>
                 ) : null}
               </div>
               {/* The same button stays in place after it is used, so keyboard focus is never lost. */}
               <button type="button" className="ms-preview__secondary" aria-disabled={approved} onClick={showApprovedExample}>
-                {approved ? 'Approved example shown' : 'Show an approved example'}
+                {approved ? copy.approve.approvedShown : copy.approve.showApproved}
               </button>
             </div>
             {approved ? (
               <p className="ms-preview__status">
-                <span>Version status: Approved (example). Stage 3 is now available.</span>
+                <span>{copy.approve.status}</span>
               </p>
             ) : null}
           </section>
@@ -166,38 +169,37 @@ export function ApprovalPreview(): JSX.Element {
         {stage === 3 ? (
           <section className="ms-preview__panel" aria-labelledby="preview-stage-3">
             <h3 id="preview-stage-3" className="ms-preview__heading">
-              Decision
+              {copy.decision.heading}
             </h3>
             {approved ? (
               <>
                 <p className="ms-decision" data-state="blocked">
                   <CircleSlash className="h-4 w-4 shrink-0" aria-hidden />
-                  <span>Blocked</span>
+                  <span>{copy.decision.blocked}</span>
                 </p>
                 <p className="ms-preview__text">
-                  <strong>Reason:</strong> Marketing consent is required before this message can be sent.
+                  <strong>{copy.decision.reasonLabel}</strong> {copy.decision.reason}
                 </p>
                 <dl className="ms-preview__facts">
                   <div>
-                    <dt>Journey version</dt>
-                    <dd>Approved, then active (example)</dd>
+                    <dt>{copy.decision.facts.version}</dt>
+                    <dd>{copy.decision.facts.versionValue}</dd>
                   </div>
                   <div>
-                    <dt>Customer</dt>
-                    <dd>Example customer</dd>
+                    <dt>{copy.decision.facts.customer}</dt>
+                    <dd>{copy.decision.facts.customerValue}</dd>
                   </div>
                   <div>
-                    <dt>Marketing consent</dt>
-                    <dd>Not recorded</dd>
+                    <dt>{copy.decision.facts.consent}</dt>
+                    <dd>{copy.decision.facts.consentValue}</dd>
                   </div>
                 </dl>
-                <p className="ms-preview__note">A blocked message is not sent.</p>
+                <p className="ms-preview__note">{copy.decision.notSent}</p>
               </>
             ) : (
               <p className="ms-preview__text">
                 <Clock className="inline h-4 w-4 align-[-2px]" aria-hidden />{' '}
-                <strong>Not reached yet.</strong> A message step runs only for an active version, so this example has no decision
-                until its journey is approved in stage 2.
+                <strong>{copy.decision.notReachedLabel}</strong> {copy.decision.notReached}
               </p>
             )}
           </section>
@@ -206,21 +208,16 @@ export function ApprovalPreview(): JSX.Element {
 
       <div className="ms-preview__footer">
         <button type="button" className="ms-preview__nav" aria-disabled={stage === 1} onClick={previous}>
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-          Previous
+          <ChevronLeft className="ms-icon-directional h-4 w-4" aria-hidden />
+          {copy.previous}
         </button>
-        <button
-          type="button"
-          className="ms-preview__nav ms-preview__nav--primary"
-          aria-disabled={stage === STAGES.length}
-          onClick={next}
-        >
-          Next
-          <ChevronRight className="h-4 w-4" aria-hidden />
+        <button type="button" className="ms-preview__nav ms-preview__nav--primary" aria-disabled={stage === total} onClick={next}>
+          {copy.next}
+          <ChevronRight className="ms-icon-directional h-4 w-4" aria-hidden />
         </button>
         <button type="button" className="ms-preview__restart" onClick={restart}>
           <RotateCcw className="h-4 w-4" aria-hidden />
-          Restart example
+          {copy.restart}
         </button>
       </div>
 

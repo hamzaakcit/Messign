@@ -1,4 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCatalog } from '../i18n/LocaleContext';
+import { format } from '../i18n/format';
 import { Kicker, SiteContainer } from '../ui';
 
 /**
@@ -18,26 +20,15 @@ import { Kicker, SiteContainer } from '../ui';
 
 type TabId = 'profile' | 'consent';
 
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'consent', label: 'Consent history' },
-];
+const TAB_IDS: readonly TabId[] = ['profile', 'consent'];
 
 /** Illustrative consent entries, newest first. Each is a ledger row, not an edit to an earlier one. */
-const CONSENT_LEDGER: Array<{ status: 'Granted' | 'Revoked'; source: string; note: string }> = [
-  {
-    status: 'Revoked',
-    source: 'Unsubscribe link',
-    note: 'Recorded as a new entry. No evidence is needed to withdraw consent.',
-  },
-  {
-    status: 'Granted',
-    source: 'Web form',
-    note: 'A grant from a web form records its evidence: the policy version, the time, and the IP address or channel.',
-  },
-];
+const LEDGER_IDS = ['revoked', 'granted'] as const;
 
 export function ProfilesAndConsentStory(): JSX.Element {
+  const copy = useCatalog().engage.profiles;
+  const consent = useCatalog().engage.consent;
+  const TABS = TAB_IDS.map((id) => ({ id, label: copy.tabs[id] }));
   const [selected, setSelected] = useState<TabId>('profile');
   const baseId = useId();
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
@@ -63,20 +54,17 @@ export function ProfilesAndConsentStory(): JSX.Element {
       <section id="profiles" aria-labelledby="profiles-heading" className="story-band story-band--paper">
         <SiteContainer className="story-split">
           <div className="story-split__text">
-            <Kicker>What a team organizes</Kicker>
+            <Kicker>{copy.kicker}</Kicker>
             <h2 id="profiles-heading" className="story-heading">
-              One profile per customer, with its history kept.
+              {copy.title}
             </h2>
-            <p className="story-copy">
-              Each customer has one profile. A profile keeps one active email address and one active phone number. When an
-              address or number changes, the earlier value stays in the history, so the customer can still be matched.
-            </p>
-            <p className="story-copy">Profiles are added by CSV import or through the API.</p>
+            <p className="story-copy">{copy.text1}</p>
+            <p className="story-copy">{copy.text2}</p>
           </div>
 
           <div className="story-surface">
-            <p className="story-label">Illustrative preview · example data</p>
-            <div role="tablist" aria-label="Customer context" className="story-tabs">
+            <p className="story-label">{copy.label}</p>
+            <div role="tablist" aria-label={copy.tablist} className="story-tabs">
               {TABS.map((tab, index) => {
                 const isSelected = tab.id === selected;
                 return (
@@ -109,24 +97,24 @@ export function ProfilesAndConsentStory(): JSX.Element {
               tabIndex={0}
               className="story-panel"
             >
-              <p className="story-panel__title">Example customer</p>
-              <p className="story-note">A generic example, not a real customer.</p>
+              <p className="story-panel__title">{copy.profilePanel.title}</p>
+              <p className="story-note">{copy.profilePanel.note}</p>
               <dl className="story-facts">
                 <div>
-                  <dt>External ID</dt>
-                  <dd>customer-1001</dd>
+                  <dt>{copy.profilePanel.facts.externalId}</dt>
+                  <dd>{copy.profilePanel.facts.externalIdValue}</dd>
                 </div>
                 <div>
-                  <dt>Email (one active address)</dt>
-                  <dd>reader@example.com</dd>
+                  <dt>{copy.profilePanel.facts.email}</dt>
+                  <dd>{copy.profilePanel.facts.emailValue}</dd>
                 </div>
                 <div>
-                  <dt>Earlier addresses</dt>
-                  <dd>One, kept as history</dd>
+                  <dt>{copy.profilePanel.facts.earlier}</dt>
+                  <dd>{copy.profilePanel.facts.earlierValue}</dd>
                 </div>
                 <div>
-                  <dt>Marketing consent, email</dt>
-                  <dd>Revoked, from the newest consent entry</dd>
+                  <dt>{copy.profilePanel.facts.consent}</dt>
+                  <dd>{copy.profilePanel.facts.consentValue}</dd>
                 </div>
               </dl>
             </div>
@@ -139,21 +127,24 @@ export function ProfilesAndConsentStory(): JSX.Element {
               tabIndex={0}
               className="story-panel"
             >
-              <p className="story-panel__title">Consent history, email, marketing</p>
+              <p className="story-panel__title">{copy.consentPanel.title}</p>
               <ol className="story-ledger">
-                {CONSENT_LEDGER.map((entry) => (
-                  <li key={`${entry.status}-${entry.source}`} className="story-ledger__row">
-                    <p className="story-ledger__head">
-                      <span data-state={entry.status === 'Granted' ? 'granted' : 'revoked'} className="story-chip">
-                        {entry.status}
-                      </span>
-                      <span>Source: {entry.source}</span>
-                    </p>
-                    <p className="story-note">{entry.note}</p>
-                  </li>
-                ))}
+                {LEDGER_IDS.map((id) => {
+                  const entry = copy.consentPanel.ledger[id];
+                  return (
+                    <li key={id} className="story-ledger__row">
+                      <p className="story-ledger__head">
+                        <span data-state={id} className="story-chip">
+                          {copy.consentPanel.statuses[id]}
+                        </span>
+                        <span>{format(copy.consentPanel.sourceLabel, { source: entry.source })}</span>
+                      </p>
+                      <p className="story-note">{entry.note}</p>
+                    </li>
+                  );
+                })}
               </ol>
-              <p className="story-note">The current state is the newest entry. Earlier entries are not edited or removed.</p>
+              <p className="story-note">{copy.consentPanel.current}</p>
             </div>
           </div>
         </SiteContainer>
@@ -162,26 +153,18 @@ export function ProfilesAndConsentStory(): JSX.Element {
       <section id="consent" aria-labelledby="consent-heading" className="story-band story-band--mist">
         <SiteContainer className="story-consent">
           <div>
-            <Kicker>Consent and customer history</Kicker>
+            <Kicker>{consent.kicker}</Kicker>
             <h2 id="consent-heading" className="story-heading">
-              Consent is recorded as a history, not overwritten.
+              {consent.title}
             </h2>
           </div>
           <div className="story-consent__body">
-            <p className="story-copy">
-              Consent is recorded for each channel and purpose, with its source, its time and its evidence. A grant that did not
-              come through IYS needs evidence. A withdrawal is recorded as well, and needs none.
-            </p>
-            <p className="story-copy">
-              Every change stays in the customer’s history, so a team can see when and how consent was given or withdrawn.
-            </p>
-            <ul className="story-sources" aria-label="Consent sources the product records">
-              <li>IYS</li>
-              <li>Web form</li>
-              <li>Import</li>
-              <li>API</li>
-              <li>Unsubscribe link</li>
-              <li>STOP keyword</li>
+            <p className="story-copy">{consent.text1}</p>
+            <p className="story-copy">{consent.text2}</p>
+            <ul className="story-sources" aria-label={consent.sourcesLabel}>
+              {consent.sources.map((source) => (
+                <li key={source}>{source}</li>
+              ))}
             </ul>
           </div>
         </SiteContainer>

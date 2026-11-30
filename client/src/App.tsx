@@ -18,11 +18,16 @@ import { CompanyPage } from '@/site/CompanyPage';
 import { ContactPage } from '@/site/ContactPage';
 import { SolutionPage } from '@/site/SolutionPage';
 import { SiteNotFound } from '@/site/NotFoundPage';
+import { LocaleUnavailablePage } from '@/site/i18n/LocaleUnavailable';
+import { LOCALE_REGISTRY } from '@/site/i18n/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
 import { ForcePasswordChangePage } from '@/pages/ForcePasswordChangePage';
 import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/productSurface';
 import { useEffectiveSurface } from '@/lib/useEffectiveSurface';
 import { SurfaceGate } from '@/engage/SurfaceGate';
+
+/** Known locales that are not published. Their segments are routed to the unavailable page, and nothing else. */
+const UNPUBLISHED_LOCALE_SEGMENTS = LOCALE_REGISTRY.filter((entry) => entry.status === 'planned').map((entry) => entry.segment);
 
 const AdminLayout = lazy(() => import('@/admin/layouts/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const AdminDashboard = lazy(() => import('@/admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -184,6 +189,26 @@ function App() {
           <Route path="/company/*" element={<SiteNotFound />} />
           <Route path="/contact/*" element={<SiteNotFound />} />
           <Route path="/infrastructure/*" element={<SiteNotFound />} />
+          {/* Locale-aware addresses. The English page of each route is the canonical one (see site/i18n/paths.ts). */}
+          <Route path="/en">
+            <Route index element={<HomePage />} />
+            <Route path="engage" element={<EngagePage />} />
+            <Route path="infrastructure" element={<InfrastructurePage />} />
+            <Route path="solutions/:slug" element={<SolutionPage />} />
+            <Route path="developers" element={<DevelopersPage />} />
+            <Route path="company" element={<CompanyPage />} />
+            <Route path="contact" element={<ContactPage />} />
+            <Route path="not-found" element={<SiteNotFound />} />
+            <Route path="*" element={<SiteNotFound />} />
+          </Route>
+          {/* Reserved locales: a known segment with no published pages. It shows that the page is not available in the
+              language, and never a translated or machine-translated page. Workspace paths are never matched here. */}
+          {UNPUBLISHED_LOCALE_SEGMENTS.map((segment) => (
+            <Route key={segment} path={`/${segment}`} element={<LocaleUnavailablePage />} />
+          ))}
+          {UNPUBLISHED_LOCALE_SEGMENTS.map((segment) => (
+            <Route key={`${segment}-all`} path={`/${segment}/*`} element={<LocaleUnavailablePage />} />
+          ))}
         </Route>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />

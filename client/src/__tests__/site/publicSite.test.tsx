@@ -137,9 +137,9 @@ describe('homepage', () => {
       ),
     ).toBeInTheDocument();
     for (const link of screen.getAllByRole('link', { name: 'Explore Engage' })) {
-      expect(link).toHaveAttribute('href', '/engage');
+      expect(link).toHaveAttribute('href', '/en/engage');
     }
-    expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/#workflow');
+    expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/en/#workflow');
   });
 
   it('removes the account-creation note and every dead conversion CTA', () => {
@@ -158,13 +158,13 @@ describe('homepage', () => {
     expect(container.querySelector('#wholesale')).toBeNull();
     const steps = within(container.querySelector('#workflow') as HTMLElement).getAllByRole('link');
     expect(steps.map((link) => link.getAttribute('href'))).toEqual([
-      '/engage#profiles',
-      '/engage#consent',
-      '/engage#segments',
-      '/engage#templates',
-      '/engage#journeys',
-      '/engage#approval',
-      '/engage#send-decisions',
+      '/en/engage#profiles',
+      '/en/engage#consent',
+      '/en/engage#segments',
+      '/en/engage#templates',
+      '/en/engage#journeys',
+      '/en/engage#approval',
+      '/en/engage#send-decisions',
     ]);
   });
 
@@ -201,10 +201,10 @@ describe('navigation', () => {
     expect(menu).not.toBeNull();
     const links = within(menu as HTMLElement).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/engage',
-      '/engage#email',
-      '/engage#journeys',
-      '/engage#profiles',
+      '/en/engage',
+      '/en/engage#email',
+      '/en/engage#journeys',
+      '/en/engage#profiles',
     ]);
   });
 
@@ -233,7 +233,7 @@ describe('navigation', () => {
     );
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual(
-      expect.arrayContaining(['/engage', '/engage#email', '/engage#journeys', '/engage#profiles', '/developers#api', '/developers#integrations', '/company', '/login']),
+      expect.arrayContaining(['/en/engage', '/en/engage#email', '/en/engage#journeys', '/en/engage#profiles', '/en/developers#api', '/en/developers#integrations', '/en/company', '/login']),
     );
     expect(hrefs).not.toContain('/contact');
     expect(hrefs).not.toContain('/signup');
@@ -300,6 +300,7 @@ describe('hash navigation', () => {
         <Routes>
           <Route element={<SiteShell />}>
             <Route path="/" element={<HomePage />} />
+            <Route path="/en" element={<HomePage />} />
             <Route path="/engage" element={<EngagePage />} />
           </Route>
         </Routes>
@@ -472,7 +473,7 @@ describe('developer page', () => {
     // Only the page's own links; the shared navigation and footer are covered by their own tests.
     const page = container.querySelector('[data-testid="site-developers"]') as HTMLElement;
     const hrefs = Array.from(page.querySelectorAll('a')).map((link) => link.getAttribute('href'));
-    for (const href of hrefs) expect(['/developers#api', '/engage', '/engage#journeys', '/company', '/login']).toContain(href);
+    for (const href of hrefs) expect(['/en/developers#api', '/en/engage', '/en/engage#journeys', '/en/company', '/login']).toContain(href);
   });
 
   it('states the tenant and key rules the middleware and tests support, without claims beyond them', () => {
@@ -489,8 +490,8 @@ describe('solution slugs and not-found', () => {
   it('renders the public not-found page for an unknown solution slug', () => {
     renderPublic('/solutions/unknown', <SolutionPage />, '/solutions/:slug');
     expect(screen.getByRole('heading', { level: 1, name: 'This page has moved or does not exist.' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Explore Engage' })[0]).toHaveAttribute('href', '/engage');
-    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    expect(screen.getAllByRole('link', { name: 'Explore Engage' })[0]).toHaveAttribute('href', '/en/engage');
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/en/');
     expect(document.body.textContent).not.toMatch(/Not on this site/);
   });
 
@@ -567,7 +568,7 @@ describe('contact and access', () => {
     expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(container.textContent ?? '').toMatch(/provisioned by the Messign team/i);
     for (const link of screen.getAllByRole('link', { name: 'Login' })) expect(link).toHaveAttribute('href', '/login');
-    expect(screen.getAllByRole('link', { name: 'Explore Engage' })[0]).toHaveAttribute('href', '/engage');
+    expect(screen.getAllByRole('link', { name: 'Explore Engage' })[0]).toHaveAttribute('href', '/en/engage');
     expect(container.textContent ?? '').not.toMatch(/contact us|request access|contact your administrator/i);
   });
 });
@@ -608,16 +609,14 @@ describe('crawl files', () => {
     expect(robots).toMatch(/Sitemap:\s*https:\/\/www\.messign\.com\/sitemap\.xml/);
   });
 
-  it('lists only the launch-ready routes in the sitemap', () => {
+  it('lists only the English canonical content pages in the sitemap', () => {
     const sitemap = read('sitemap.xml');
     const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((match) => match[1]);
     expect(locs).toEqual([
-      'https://www.messign.com/',
-      'https://www.messign.com/engage',
-      'https://www.messign.com/developers',
-      'https://www.messign.com/company',
-      'https://www.messign.com/login',
-      'https://www.messign.com/signup',
+      'https://www.messign.com/en/',
+      'https://www.messign.com/en/engage',
+      'https://www.messign.com/en/developers',
+      'https://www.messign.com/en/company',
     ]);
   });
 });
@@ -762,9 +761,9 @@ describe('homepage: approved hero and workflow', () => {
     renderPublic('/', <HomePage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' })).toBeInTheDocument();
     for (const link of screen.getAllByRole('link', { name: 'Explore Engage' })) {
-      expect(link).toHaveAttribute('href', '/engage');
+      expect(link).toHaveAttribute('href', '/en/engage');
     }
-    expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/#workflow');
+    expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/en/#workflow');
   });
 
   it('keeps the workflow in the approved order in the DOM', () => {
@@ -1068,7 +1067,7 @@ describe('Engage product story', () => {
     const home = renderPublic('/', <HomePage />);
     const workflowLinks = Array.from(home.container.querySelectorAll('#workflow a')).map((link) => link.getAttribute('href'));
     for (const id of ['profiles', 'consent', 'segments', 'templates', 'journeys', 'approval', 'send-decisions']) {
-      expect(workflowLinks, `homepage links to #${id}`).toContain(`/engage#${id}`);
+      expect(workflowLinks, `homepage links to #${id}`).toContain(`/en/engage#${id}`);
     }
     home.unmount();
     // The direct address renders the same sections, so the links land on them.

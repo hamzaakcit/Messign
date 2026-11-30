@@ -1,8 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { PilotPlaneSVG } from '@/components/dora/pilot/PilotPlaneSVG';
 import { cn } from '@/lib/utils';
+import { useSiteHref } from './i18n/hooks';
+import { applyPageHead } from './i18n/head';
+import { canonicalPathFor } from './i18n/paths';
 
 export interface SiteMarkProps {
   size?: number;
@@ -71,60 +74,55 @@ export function PageHeader({
   );
 }
 
-/** Filled action. */
+/**
+ * Filled action. `href` is a site path (for example "/engage"); the link is written in the current locale. The arrow is
+ * flagged as directional, so right-to-left layouts mirror it, and nothing else is mirrored.
+ */
 export function PrimaryLink({ href, children }: { href: string; children: ReactNode }): JSX.Element {
+  const hrefFor = useSiteHref();
   return (
     <Link
-      to={href}
+      to={hrefFor(href)}
       className="inline-flex items-center gap-2 rounded-full bg-[#1a56db] px-5 py-3 text-[15px] font-medium text-white transition-colors hover:bg-[#1648b8]"
     >
       {children}
-      <ArrowRight className="h-4 w-4" aria-hidden />
+      <ArrowRight className="ms-icon-directional h-4 w-4" aria-hidden />
     </Link>
   );
 }
 
-/** Text action on the paper background. */
+/** Text action on the paper background. See PrimaryLink for how the href and the arrow are handled. */
 export function SecondaryLink({ href, children }: { href: string; children: ReactNode }): JSX.Element {
+  const hrefFor = useSiteHref();
   return (
     <Link
-      to={href}
+      to={hrefFor(href)}
       className="inline-flex items-center gap-2 rounded-full px-4 py-3 text-[15px] font-medium text-[#101828] transition-colors hover:bg-[#e7edf5]"
     >
       {children}
-      <ArrowRight className="h-4 w-4" aria-hidden />
+      <ArrowRight className="ms-icon-directional h-4 w-4" aria-hidden />
     </Link>
   );
 }
 
 /**
- * Sets the document title and meta description while a public page is mounted, then restores the previous values.
- * A description is written only when the page supplies one, so every public route carries its own truthful text.
+ * Sets the document head while a public page is mounted and restores the previous head on unmount: title, description
+ * (only when the page supplies one), canonical (the English form of the route), hreflang alternates (only when more than
+ * one locale is published), and robots noindex when the page asks for it.
  */
-export function useSiteMeta(title: string, description?: string): void {
-  useEffect(() => {
-    const previousTitle = document.title;
-    document.title = title;
-
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    const created = !meta;
-    const previousDescription = meta?.getAttribute('content') ?? null;
-    if (description !== undefined) {
-      if (!meta) {
-        meta = document.createElement('meta');
-        meta.setAttribute('name', 'description');
-        document.head.appendChild(meta);
-      }
-      meta.setAttribute('content', description);
-    }
-
-    return () => {
-      document.title = previousTitle;
-      if (!meta) return;
-      if (created) meta.remove();
-      else if (previousDescription !== null) meta.setAttribute('content', previousDescription);
-    };
-  }, [title, description]);
+export function useSiteMeta(title: string, description?: string, options: { noindex?: boolean } = {}): void {
+  const { pathname } = useLocation();
+  const noindex = options.noindex === true;
+  useEffect(
+    () =>
+      applyPageHead({
+        title,
+        description,
+        canonicalPath: canonicalPathFor(pathname),
+        noindex,
+      }),
+    [title, description, pathname, noindex],
+  );
 }
 
 /** Title only, for pages that do not need a description. Kept for existing callers. */
