@@ -54,6 +54,25 @@ const BANNED = [
   /\bmock\b/i,
   /feature flag/i,
   /production gate/i,
+  /real-time/i,
+  /guaranteed/i,
+  /unlimited/i,
+  /best-in-class/i,
+  /high deliverability/i,
+  /open rate/i,
+  /click rate/i,
+  /revenue/i,
+  /uplift/i,
+  /campaign performance/i,
+  /customer results/i,
+  /analytics/i,
+  /website tracking/i,
+  /preference center/i,
+  /take the product tour/i,
+  /book a demo/i,
+  /pricing/i,
+  /AI-powered/i,
+  /whatsapp live/i,
 ];
 
 function renderPublic(path: string, page: JSX.Element, routePath = path): ReturnType<typeof render> {
@@ -593,5 +612,110 @@ describe('desktop navigation keyboard access', () => {
     expect(products).toHaveAttribute('aria-expanded', 'true');
     fireEvent.mouseLeave(products.closest('header') as HTMLElement);
     expect(products).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('approval desk homepage', () => {
+  // The desk is the homepage's one visual idea. These tests check its words and structure, not its styling.
+  function deskText(container: HTMLElement): string {
+    const desk = container.querySelector('section[aria-labelledby="approval-desk-title"]');
+    expect(desk).not.toBeNull();
+    return desk?.textContent ?? '';
+  }
+
+  it('keeps the approved headline and the two hero CTAs with their destinations', () => {
+    renderPublic('/', <HomePage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' })).toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', { name: 'Explore Engage' })) {
+      expect(link).toHaveAttribute('href', '/engage');
+    }
+    expect(screen.getByRole('link', { name: 'Read how it works' })).toHaveAttribute('href', '/#workflow');
+  });
+
+  it('labels the preview as illustrative', () => {
+    renderPublic('/', <HomePage />);
+    expect(screen.getByText('Illustrative workflow')).toBeInTheDocument();
+  });
+
+  it('shows the decision and its plain-language reason as ordinary text', () => {
+    const { container } = renderPublic('/', <HomePage />);
+    const text = deskText(container);
+    expect(text).toContain('Journey: Follow-up message');
+    expect(text).toContain('Status: Approval required');
+    expect(text).toContain('Example customer');
+    expect(text).toContain('Marketing consent: Not recorded');
+    expect(screen.getByText('Held')).toBeInTheDocument();
+    expect(screen.getByText('Reason: Marketing consent is required before this message can be created.')).toBeInTheDocument();
+  });
+
+  it('lists the decision trail in order', () => {
+    const { container } = renderPublic('/', <HomePage />);
+    const trail = container.querySelector('section[aria-labelledby="approval-desk-title"] ol');
+    expect(Array.from(trail?.querySelectorAll('li') ?? []).map((item) => item.textContent)).toEqual([
+      'Journey prepared',
+      'Approval required',
+      'Message held',
+    ]);
+  });
+
+  it('uses example data only: no digits, no links or buttons inside the preview', () => {
+    const { container } = renderPublic('/', <HomePage />);
+    expect(deskText(container)).not.toMatch(/\d/);
+    const desk = container.querySelector('section[aria-labelledby="approval-desk-title"]') as HTMLElement;
+    expect(within(desk).queryAllByRole('link')).toHaveLength(0);
+    expect(within(desk).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('keeps the workflow in the approved order in the DOM', () => {
+    renderPublic('/', <HomePage />);
+    const workflow = document.getElementById('workflow') as HTMLElement;
+    const steps = within(workflow).getAllByRole('link');
+    const titles = ['Profile', 'Consent', 'Segment', 'Template', 'Journey', 'Approval', 'Send decision'];
+    expect(steps).toHaveLength(titles.length);
+    steps.forEach((step, index) => {
+      // The step number is decorative text in front of the title.
+      const title = (step.textContent ?? '').replace(/^\d+/, '');
+      expect(title.startsWith(titles[index]), `step ${index + 1} is ${titles[index]}`).toBe(true);
+    });
+  });
+
+  it('gives the control principles their approved wording', () => {
+    renderPublic('/', <HomePage />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Prepare' })).toBeInTheDocument();
+    expect(screen.getByText('A journey waits for an administrator before it can be activated.')).toBeInTheDocument();
+    expect(
+      screen.getByText('A send decision says whether a marketing message can proceed and why it was held.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('visual system rules', () => {
+  const raw = readFileSync(resolve(process.cwd(), 'src/site/site.css'), 'utf8');
+  // Comments may name what the sheet avoids; the rules themselves are what the visitor gets.
+  const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('has a reduced-motion block that turns animations and transitions off for the public site', () => {
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toMatch(/\.ms-site\s*\*/);
+    expect(block).toMatch(/animation:\s*none\s*!important/);
+    expect(block).toMatch(/transition:\s*none\s*!important/);
+  });
+
+  it('defines reduced-motion coverage for every keyframe animation it declares', () => {
+    const keyframes = Array.from(css.matchAll(/@keyframes\s+([\w-]+)/g)).map((match) => match[1]);
+    expect(keyframes.length).toBeGreaterThan(0);
+    for (const name of keyframes) {
+      expect(css, `${name} is used`).toMatch(new RegExp(`animation:\\s*${name}\\b`));
+    }
+    // The one entrance animation stays within the brief's limit.
+    expect(css).toMatch(/\.ms-desk-enter\s*\{\s*animation:\s*ms-desk-enter\s+360ms/);
+    // The navigation panel stays under 180 ms.
+    expect(css).toMatch(/\.ms-menu\s*\{\s*animation:\s*ms-menu\s+0\.18s/);
+  });
+
+  it('uses no gradients, glow, remote fonts, or stock imagery', () => {
+    expect(css).not.toMatch(/gradient/i);
+    expect(css).not.toMatch(/glow/i);
+    expect(css).not.toMatch(/@import|fonts\.googleapis|url\(/i);
   });
 });

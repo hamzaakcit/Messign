@@ -36,7 +36,7 @@ export function SiteContainer({
  */
 export function Kicker({ children, tone = 'paper' }: { children: ReactNode; tone?: 'paper' | 'ink' }): JSX.Element {
   return (
-    <p className={cn('text-[12px] font-medium uppercase tracking-[0.16em]', tone === 'ink' ? 'text-[#9db7ff]' : 'text-[#1a56db]')}>
+    <p className={cn('text-[13px] font-medium uppercase tracking-[0.14em]', tone === 'ink' ? 'text-[#9db7ff]' : 'text-[#1a56db]')}>
       {children}
     </p>
   );
