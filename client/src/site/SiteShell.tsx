@@ -1,9 +1,56 @@
 import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
 import './site.css';
+
+/** Reads the reduced-motion preference. A missing matchMedia (old browsers, some test environments) means no preference. */
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+}
+
+/**
+ * Moves the page to the section named by the URL hash, after the page has rendered.
+ * - No hash: the page starts at the top (a route change, or a back or forward step to a page without a hash).
+ * - A hash that matches an element: scroll to it (instant under reduced motion), then focus it without scrolling again,
+ *   so keyboard users continue from the section and no scroll loop starts.
+ * - A hash that matches nothing: the page stays where it is.
+ */
+export function useHashNavigation(): void {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    const goToSection = (): void => {
+      let id: string;
+      try {
+        id = decodeURIComponent(hash.slice(1));
+      } catch {
+        return;
+      }
+      const target = id ? document.getElementById(id) : null;
+      if (!target) return;
+      target.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    };
+
+    if (!hash) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return undefined;
+    }
+    goToSection();
+    // On a direct load the browser finishes its own scroll restoration after scripts run, which can undo the first
+    // move. Repeat the move once the page has loaded. This does not change the focus or the section.
+    if (document.readyState !== 'complete') {
+      window.addEventListener('load', goToSection, { once: true });
+      return () => window.removeEventListener('load', goToSection);
+    }
+    return undefined;
+  }, [pathname, hash]);
+}
 
 /**
  * Chrome for the public website. It does not mount the workspace shell,
@@ -11,26 +58,13 @@ import './site.css';
  */
 export function SiteShell(): JSX.Element {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  useHashNavigation();
 
   useEffect(() => {
     const previousBackground = document.body.style.background;
-    const description = document.querySelector('meta[name="description"]');
-    const created = !description;
-    const meta = description ?? document.createElement('meta');
-    const previousContent = meta.getAttribute('content');
-    if (created) {
-      meta.setAttribute('name', 'description');
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute(
-      'content',
-      'Messign Engage for customer engagement, and a separate line for wholesale business messaging.',
-    );
     document.body.style.background = '#f3f5f8';
     return () => {
       document.body.style.background = previousBackground;
-      if (created) meta.remove();
-      else if (previousContent != null) meta.setAttribute('content', previousContent);
     };
   }, []);
 
@@ -43,7 +77,7 @@ export function SiteShell(): JSX.Element {
         Skip to content
       </a>
       <SiteNav isAuthenticated={isAuthenticated} />
-      <main id="content">
+      <main id="content" tabIndex={-1}>
         <Outlet />
       </main>
       <SiteFooter />

@@ -1,36 +1,29 @@
-import { Link } from 'react-router-dom';
-import { PageHeader, SiteContainer, StatusMark, useSiteTitle } from './ui';
+import { PageHeader, SiteContainer, useSiteMeta } from './ui';
 
 const BLOCKS = [
   {
-    id: 'wholesale',
-    title: 'A2P wholesale SMS',
-    status: 'partnership' as const,
-    body: 'This line is for messaging providers and enterprises that buy application-to-person SMS. It is a commercial relationship. It is not a campaign button inside Engage, and it is not sold from this website.',
+    id: 'partnership',
+    title: 'How it is offered',
+    body: 'Messaging infrastructure is offered through written partnership agreements, with the party that buys it. It is not a self-service checkout.',
   },
   {
-    id: 'connectivity',
-    title: 'Global SMS connectivity',
-    status: 'partnership' as const,
-    body: 'International connectivity is discussed per destination and per partner. Messign does not publish a country list, an operator list, or a map. Absence of a number on this page is the point.',
+    id: 'not-published',
+    title: 'What this page does not publish',
+    body: 'Coverage, operators, rates, delivery figures and a public submission interface. Those depend on the agreement and are not stated here.',
   },
   {
-    id: 'api',
-    title: 'SMS API',
-    status: 'not-built' as const,
-    body: 'A public endpoint that submits an SMS is not published. The Engage ingestion API creates and updates profiles, records events, and can trigger a journey. Those are different requests, and they do not send a text message.',
-  },
-  {
-    id: 'routing',
-    title: 'Routing and delivery',
-    status: 'partnership' as const,
-    body: 'Routing, delivery reports and commercial terms belong in a partnership. This site states no route quality, no price and no delivery guarantee. Inside the product, live SMS delivery is not available.',
+    id: 'engage',
+    title: 'How it relates to Engage',
+    body: 'Engage is software that a business uses for its own customers. Infrastructure partnerships are a separate commercial matter.',
   },
 ];
 
-/** Wholesale messaging page. It refuses coverage, price and delivery claims. */
+/** Messaging infrastructure page. It is reachable by address and is not in the primary navigation. */
 export function InfrastructurePage(): JSX.Element {
-  useSiteTitle('Messign messaging infrastructure');
+  useSiteMeta(
+    'Messaging infrastructure partnerships',
+    'Messaging infrastructure is discussed through partnership agreements. This page does not publish coverage, rates or delivery figures.',
+  );
 
   return (
     <div className="bg-[#0c1733] text-white">
@@ -38,24 +31,16 @@ export function InfrastructurePage(): JSX.Element {
         <PageHeader
           tone="ink"
           kicker="Messaging infrastructure"
-          title="Wholesale business messaging, without a rate card."
-          lede="A2P SMS and enterprise connectivity for providers and businesses that need routes. The page describes the line. It does not inventory it."
+          title="Messaging infrastructure is discussed through partnership agreements."
+          lede="This page explains how the arrangement works. It does not publish coverage, rates or delivery figures."
         />
         <div className="pb-20">
           {BLOCKS.map((block) => (
-            <article key={block.id} id={block.id} className="grid gap-4 border-t border-white/15 py-10 lg:grid-cols-[16rem_1fr]">
-              <div>
-                <h2 className="text-[1.7rem] font-medium tracking-[-0.03em]">{block.title}</h2>
-                <div className="mt-4">
-                  <StatusMark status={block.status} />
-                </div>
-              </div>
-              <p className="max-w-[40rem] text-[16px] leading-7 text-white/75">{block.body}</p>
+            <article key={block.id} id={block.id} tabIndex={-1} className="grid gap-4 border-t border-white/15 py-10 lg:grid-cols-[16rem_1fr]">
+              <h2 className="text-[1.5rem] font-medium tracking-[-0.03em]">{block.title}</h2>
+              <p className="max-w-[40rem] text-[16px] leading-7 text-[#c9d3e3]">{block.body}</p>
             </article>
           ))}
-          <Link to="/contact" className="mt-4 inline-flex text-[15px] font-medium text-white underline-offset-4 hover:underline">
-            Contact Sales
-          </Link>
         </div>
       </SiteContainer>
     </div>

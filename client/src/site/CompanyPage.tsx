@@ -1,32 +1,36 @@
 import { Link } from 'react-router-dom';
-import { PageHeader, SiteContainer, useSiteTitle } from './ui';
+import { PageHeader, SiteContainer, useSiteMeta } from './ui';
 
-/** About page. It avoids a legal identity, an address and a customer wall. */
+/** About page. It describes what Messign builds and who sends. It names no entity, role, or founder background. */
 export function CompanyPage(): JSX.Element {
-  useSiteTitle('About Messign');
+  useSiteMeta(
+    'About Messign',
+    'Messign builds Engage, a customer engagement workspace. The business that uses it is the sender of its own messages.',
+  );
 
   return (
     <SiteContainer>
       <PageHeader
-        kicker="Company"
-        title="Two lines of work. One rule about who sends."
-        lede="Messign builds Engage, a customer engagement workspace, and works with businesses on wholesale messaging infrastructure. The customer is the sender. Messign is the software and, for messaging, the processor of the tenant’s data."
+        kicker="About"
+        title="Software for customer messages that a team approves."
+        lede="Messign builds Engage, a workspace where a business keeps its customer profiles and consent, and runs journeys that wait for approval. The business that uses Messign is the sender of its own messages."
       />
       <div className="max-w-[42rem] space-y-6 pb-20 text-[16px] leading-7 text-[#3d4d63]">
         <p>
-          Engage is aimed at brands that already have customers and a reason to write to them: email that can actually be sent, journeys that wait for approval, and WhatsApp on the brand’s own account. The first shape of the product is built for commerce, including the consent and unsubscribe behavior a commercial email needs.
+          Engage is built for teams that already have customers and want to write to them with a record of consent, an approval
+          step before any journey runs, and the reasons for any marketing message that is blocked or made to wait.
         </p>
         <p>
-          The wholesale line comes from a long practice in application-to-person SMS. It is offered as a partnership. It is not a self-serve product, and this website is not a rate deck.
+          The business keeps its sending accounts and their credentials. Messign provides the software. Sending for a business
+          starts off and can be switched off at any time.
         </p>
-        <p>
-          This site does not publish a legal entity, a registered office, a customer list, a financing round or a certification. Those facts are either not ready to state or not ours to decorate.
-        </p>
-        <p>
-          <Link to="/contact" className="font-medium text-[#1a56db] hover:underline">Contact</Link>
-          {' '}explains how to talk to a person. {' '}
-          <Link to="/login" className="font-medium text-[#1a56db] hover:underline">Login</Link>
-          {' '}is for an account that already exists.
+        <p className="flex flex-wrap gap-6 pt-2 text-[15px]">
+          <Link to="/engage" className="font-medium text-[#1a56db] hover:underline">
+            Explore Engage
+          </Link>
+          <Link to="/login" className="font-medium text-[#1a56db] hover:underline">
+            Login
+          </Link>
         </p>
       </div>
     </SiteContainer>

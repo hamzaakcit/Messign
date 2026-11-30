@@ -33,8 +33,21 @@ describe('public routes', () => {
         <App />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('heading', { level: 1, name: /Every message/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('login-email')).not.toBeInTheDocument();
+  });
+
+  it('renders the public not-found page for an unknown public address', async () => {
+    render(
+      <MemoryRouter initialEntries={['/engage/unknown-page']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'This page has moved or does not exist.' }),
+    ).toBeInTheDocument();
   });
 
   it('keeps login on /login', async () => {

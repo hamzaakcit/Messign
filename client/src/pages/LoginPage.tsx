@@ -17,6 +17,14 @@ import { loginFormSchema, type LoginFormValues } from '@/components/login/loginS
 import { useAuthStore } from '@/stores/authStore';
 
 export function LoginPage(): JSX.Element {
+  // Public title only: the sign-in page is reachable from the public site, so it must not carry the generic title.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Log in: Messign';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
   const [showPassword, setShowPassword] = useState(false);
   const [welcomeAnimate, setWelcomeAnimate] = useState(false);
 

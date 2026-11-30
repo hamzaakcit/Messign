@@ -1,105 +1,93 @@
 import { Link } from 'react-router-dom';
-import { CodeStage, HeroStage, WorkspaceStage } from './compositions';
-import type { SiteStatus } from './content';
-import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, StatusMark, useSiteTitle } from './ui';
+import { ApprovalPreview } from './ApprovalPreview';
+import { CodeStage } from './compositions';
+import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
 
-const CHANNELS = [
-  { name: 'Email', text: 'Templates, campaigns and a one-click unsubscribe.', status: 'in-product' as const, href: '/engage#email' },
-  { name: 'SMS', text: 'Live SMS campaigns are not in Engage.', status: 'not-built' as const, href: '/engage#sms' },
-  { name: 'WhatsApp', text: 'Templates, journeys and campaigns on the tenant’s account.', status: 'partial' as const, href: '/engage#whatsapp' },
-  { name: 'Website', text: 'A visitor foundation. No push, pop-ups or event stream yet.', status: 'partial' as const, href: '/engage#website' },
+/** The workflow, in the order a team uses it. Each step opens its section of the Engage page. */
+const WORKFLOW = [
+  { id: 'profiles', title: 'Profile', text: 'One record per customer, with its history.' },
+  { id: 'consent', title: 'Consent', text: 'Recorded for each channel and purpose.' },
+  { id: 'segments', title: 'Segment', text: 'Rules over attributes and order history.' },
+  {
+    id: 'templates',
+    title: 'Template',
+    text: 'Variables are filled in when a message is created. A message that cannot be filled is blocked, not sent blank.',
+  },
+  { id: 'journeys', title: 'Journey', text: 'Versions, triggers, waits and branches.' },
+  { id: 'approval', title: 'Approval', text: 'Required before a journey can be activated.' },
+  { id: 'send-decisions', title: 'Send decision', text: 'Allowed, blocked, or made to wait. Each decision is recorded.' },
+];
+
+/** Three operational principles. Each one restates behaviour the product verifies; none is a new claim. */
+const PRINCIPLES = [
+  {
+    title: 'Prepare',
+    text: 'A team builds the customer, segment, template, and journey context.',
+  },
+  {
+    title: 'Approve',
+    text: 'A journey waits for an administrator before it can be activated.',
+  },
+  {
+    title: 'Explain',
+    text: 'A send decision says whether a marketing message can proceed, and gives the reason when it is blocked or made to wait.',
+  },
 ];
 
 /**
- * Public homepage. The signed-in product remains on its own routes.
+ * Public homepage. One story, shown on one surface: the approval desk. A customer profile leads to a journey, the
+ * journey waits for approval, and each marketing send receives a decision that states its reason.
  */
 export function HomePage(): JSX.Element {
-  useSiteTitle('Messign — Customer engagement and messaging');
+  useSiteMeta(
+    'Messign: customer messages, approved before they run',
+    'Build customer journeys, have your team approve them, and inspect each recorded send decision and the reasons for any block or wait.',
+  );
 
   return (
     <div data-testid="site-home">
-      <SiteContainer>
-        <section className="pb-16 pt-12 sm:pt-16 lg:pb-24">
-          <div className="ms-rise">
-            <Kicker>Messign</Kicker>
-            <h1 className="mt-5 text-[clamp(2.75rem,7.2vw,6.25rem)] font-medium leading-[0.94] tracking-[-0.048em] text-[#101828]">
-              <span className="block">Every message.</span>
-              <span className="block text-[#3d4d63]">Every channel.</span>
-              <span className="block text-[#1a56db]">One connected<br />platform.</span>
+      <section className="bg-[#f3f5f8]">
+        <SiteContainer className="grid gap-12 pb-20 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16 lg:pb-28 lg:pt-24">
+          <div>
+            <Kicker>Customer engagement</Kicker>
+            <h1 className="mt-5 max-w-[15ch] text-[clamp(2.25rem,4.2vw,3.5rem)] font-medium leading-[1.08] tracking-[-0.03em] text-[#101828]">
+              Customer messages, approved before they run.
             </h1>
-          </div>
-          <div className="mt-8 flex max-w-[40rem] flex-col gap-6 sm:mt-10">
-            <p className="text-[17px] leading-7 text-[#3d4d63] sm:text-[18px] sm:leading-8">
-              Power customer engagement and global business messaging through one connected platform.
+            <p className="mt-6 max-w-[34rem] text-[17px] leading-8 text-[#3d4d63]">
+              Build journeys for your customers, have your team approve them, and inspect each recorded send decision and the
+              reasons for any block or wait.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <PrimaryLink href="/engage">Explore Messign</PrimaryLink>
-              <SecondaryLink href="/contact">Contact Sales</SecondaryLink>
+            <div className="mt-9 flex flex-wrap items-center gap-2">
+              <PrimaryLink href="/engage">Explore Engage</PrimaryLink>
+              <SecondaryLink href="/#workflow">Read how it works</SecondaryLink>
             </div>
-            <p className="max-w-[32rem] text-[13px] leading-5 text-[#5c6b80]">
-              Get Started opens the existing notice that an administrator creates the account. It does not register a company.
-            </p>
           </div>
-          <div className="mt-12 sm:mt-16">
-            <HeroStage />
-          </div>
-        </section>
-      </SiteContainer>
-
-      <section id="platform" className="border-t border-[#101828]/10">
-        <SiteContainer className="py-20 lg:py-28">
-          <div className="max-w-[36rem]">
-            <Kicker>Two lines</Kicker>
-            <h2 className="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              A workspace for brands. A separate line for wholesale messaging.
-            </h2>
-          </div>
-          <div className="mt-12 grid gap-4 lg:grid-cols-12">
-            <article className="rounded-[28px] border border-[#d5deea] bg-white p-7 sm:p-9 lg:col-span-7">
-              <StatusMark status="in-product" />
-              <h3 className="mt-5 text-[2rem] font-medium tracking-[-0.03em]">Messign Engage</h3>
-              <p className="mt-4 max-w-[36rem] text-[16px] leading-7 text-[#3d4d63]">
-                A customer engagement platform for brands and businesses. Profiles, segments, journeys, email campaigns and templates live in one workspace. WhatsApp is available on the tenant’s own account. The tenant is the sender.
-              </p>
-              <Link to="/engage" className="mt-6 inline-flex text-[15px] font-medium text-[#1a56db] hover:underline">
-                Explore Engage
-              </Link>
-            </article>
-            <article className="rounded-[28px] bg-[#0c1733] p-7 text-white sm:p-9 lg:col-span-5">
-              <StatusMark status="partnership" />
-              <h3 className="mt-5 text-[2rem] font-medium tracking-[-0.03em]">Messaging infrastructure</h3>
-              <p className="mt-4 text-[16px] leading-7 text-white/75">
-                A2P wholesale SMS and global messaging connectivity for messaging providers and enterprises. Coverage, operators, prices and delivery figures are not published here.
-              </p>
-              <Link to="/infrastructure" className="mt-6 inline-flex text-[15px] font-medium text-white hover:underline">
-                Read the wholesale line
-              </Link>
-            </article>
+          <div className="flex justify-start lg:justify-end">
+            <ApprovalPreview />
           </div>
         </SiteContainer>
       </section>
 
-      <section id="channels" className="border-t border-[#101828]/10">
-        <SiteContainer className="py-20 lg:py-28">
-          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
-            <div>
-              <Kicker>Omnichannel</Kicker>
-              <h2 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-                Four channels. One platform. Different stages of readiness.
-              </h2>
-            </div>
-            <p className="text-[16px] leading-7 text-[#3d4d63]">
-              Email, SMS, WhatsApp Business and the website are the engagement surfaces this company talks about. Only the ones marked in the workspace can be used today. The others stay in the menu so their status is not hidden.
+      <section id="workflow" className="border-t border-[#101828]/10 bg-[#e7edf5]">
+        <SiteContainer className="py-20 lg:py-24">
+          <div className="max-w-[38rem]">
+            <Kicker>How a team works</Kicker>
+            <h2 className="mt-4 text-[clamp(1.875rem,3.4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[#101828]">
+              From a customer profile to an approved message.
+            </h2>
+            <p className="mt-4 text-[16px] leading-7 text-[#3d4d63]">
+              Seven steps, in the order a team uses them. Each step opens its section of the Engage page.
             </p>
           </div>
-          <ol className="mt-12 border-t border-[#101828]/10">
-            {CHANNELS.map((channel, index) => (
-              <li key={channel.name} className="border-b border-[#101828]/10">
-                <Link to={channel.href} className="grid gap-3 py-6 sm:grid-cols-[4rem_10rem_1fr_auto] sm:items-center">
-                  <span className="text-[13px] tabular-nums text-[#5c6b80]">0{index + 1}</span>
-                  <span className="text-[1.35rem] font-medium tracking-[-0.03em]">{channel.name}</span>
-                  <span className="text-[15px] text-[#3d4d63]">{channel.text}</span>
-                  <StatusMark status={channel.status} />
+          <ol className="ms-track mt-14">
+            {WORKFLOW.map((step, index) => (
+              <li key={step.id} className="ms-track__item">
+                <Link to={`/engage#${step.id}`} className="ms-track__link">
+                  <span className="ms-track__node" aria-hidden>
+                    {index + 1}
+                  </span>
+                  <span className="ms-track__title">{step.title}</span>
+                  <span className="ms-track__text">{step.text}</span>
                 </Link>
               </li>
             ))}
@@ -107,164 +95,94 @@ export function HomePage(): JSX.Element {
         </SiteContainer>
       </section>
 
-      <section id="workspace" className="border-t border-[#101828]/10 bg-[#e7edf5]">
-        <SiteContainer className="py-20 lg:py-28">
-          <div className="mb-10 max-w-[38rem]">
-            <Kicker>Product experience</Kicker>
-            <h2 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              The workspace, without invented numbers.
+      <section id="principles" className="bg-[#f3f5f8]">
+        <SiteContainer className="py-20 lg:py-24">
+          <div className="max-w-[38rem]">
+            <Kicker>Control</Kicker>
+            <h2 className="mt-4 text-[clamp(1.875rem,3.4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[#101828]">
+              Prepare, approve, explain.
             </h2>
-            <p className="mt-4 text-[16px] leading-7 text-[#3d4d63]">
-              Customers, journeys, campaigns, segments and templates are the Engage sections. The panel uses those names and describes what they do. It is not a dashboard of a real tenant.
-            </p>
           </div>
-          <WorkspaceStage />
-        </SiteContainer>
-      </section>
-
-      <section id="website" className="border-t border-[#101828]/10">
-        <SiteContainer className="grid gap-12 py-20 lg:grid-cols-2 lg:py-28">
-          <div>
-            <Kicker>Website</Kicker>
-            <h2 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              A visitor foundation. Not a pop-up product.
-            </h2>
-            <p className="mt-4 text-[16px] leading-7 text-[#3d4d63]">
-              The website SDK resolves an installation. A separate command can ask for an anonymous visitor. That command does not run from the loader, and creation stays off unless a server flag is on. Admins can list and revoke a visitor.
-            </p>
-          </div>
-          <ul className="divide-y divide-[#101828]/10 border-y border-[#101828]/10">
-            {([
-              ['Visitor records', 'partial', 'Issued only when the server flag is on. Tokens are not shown in the admin list.'],
-              ['Website events', 'not-built', 'The SDK does not record a page event stream.'],
-              ['Consent preferences', 'not-built', 'Email unsubscribe exists. A website preference center does not.'],
-              ['Push notifications', 'not-built', 'No permission prompt and no service worker.'],
-              ['Pop-ups', 'not-built', 'No on-site campaign layer.'],
-            ] as Array<[string, SiteStatus, string]>).map(([label, status, text]) => (
-              <li key={label} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <p className="text-[16px] font-medium">{label}</p>
-                  <p className="mt-1 max-w-[28rem] text-[14px] leading-6 text-[#3d4d63]">{text}</p>
-                </div>
-                <StatusMark status={status} />
-              </li>
-            ))}
-          </ul>
-        </SiteContainer>
-      </section>
-
-      <section id="wholesale" className="bg-[#0c1733] text-white">
-        <SiteContainer className="py-20 lg:py-28">
-          <Kicker>Messaging infrastructure</Kicker>
-          <h2 className="mt-4 max-w-[18ch] text-[clamp(2rem,4vw,3.25rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-            Wholesale SMS, stated without a coverage map.
-          </h2>
-          <div className="mt-12 grid gap-10 lg:grid-cols-2">
-            {[
-              ['01', 'A2P wholesale', 'International business messaging for providers and enterprises that buy routes, not a self-serve inbox.'],
-              ['02', 'Connectivity', 'Destinations are part of a commercial agreement. This site does not list countries or operators.'],
-              ['03', 'API', 'There is no public SMS submission endpoint. Engage’s API writes profiles, events and journey triggers.'],
-              ['04', 'Routing and delivery', 'Routes, rates and delivery outcomes are not guaranteed, priced or counted on this page.'],
-            ].map(([index, title, body]) => (
-              <article key={title} className="border-t border-white/15 pt-5">
-                <p className="text-[12px] tracking-[0.16em] text-white/45">{index}</p>
-                <h3 className="mt-3 text-[1.5rem] font-medium tracking-[-0.03em]">{title}</h3>
-                <p className="mt-3 text-[15px] leading-7 text-white/70">{body}</p>
+          <div className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
+            {PRINCIPLES.map((principle, index) => (
+              <article key={principle.title} className="ms-principle">
+                <p className="ms-principle__index">0{index + 1}</p>
+                <h3 className="ms-principle__title">{principle.title}</h3>
+                <p className="ms-principle__text">{principle.text}</p>
               </article>
             ))}
           </div>
-          <Link to="/infrastructure" className="mt-10 inline-flex text-[15px] font-medium text-white underline-offset-4 hover:underline">
-            Open the infrastructure page
-          </Link>
-        </SiteContainer>
-      </section>
-
-      <section id="automation" className="border-t border-[#101828]/10">
-        <SiteContainer className="grid gap-12 py-20 lg:grid-cols-2 lg:py-28">
-          <div>
-            <Kicker>Automation</Kicker>
-            <h2 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              Journeys run after a person approves them.
-            </h2>
-            <p className="mt-4 text-[16px] leading-7 text-[#3d4d63]">
-              A journey has a definition and versions. Activation requires approval. Steps can wait, branch, hold out part of the audience, and send email. WhatsApp steps use the tenant’s own account. SMS steps do not exist.
-            </p>
-          </div>
-          <div className="border-t border-[#101828]/10 lg:border-l lg:border-t-0 lg:pl-12">
-            <p className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">Direction, not a switch</p>
-            <p className="mt-4 text-[16px] leading-7 text-[#3d4d63]">
-              An administrator can request an AI draft for a message step. The draft waits for approval and then becomes a template version. It never sends. A wider intelligent-engagement product, beyond these rules and this queue, is not available.
-            </p>
-            <Link to="/solutions/automation" className="mt-6 inline-flex text-[15px] font-medium text-[#1a56db] hover:underline">
-              Marketing automation
-            </Link>
-          </div>
+          <p className="mt-14 max-w-[44rem] border-t border-[#d5deea] pt-8 text-[16px] leading-7 text-[#3d4d63]">
+            The business that uses Messign is the sender. Its sending accounts and their credentials belong to that business.
+            Sending for a business starts off, and it can be switched off at any time.
+          </p>
         </SiteContainer>
       </section>
 
       <section id="developers" className="border-t border-[#101828]/10 bg-[#e7edf5]">
-        <SiteContainer className="grid items-center gap-12 py-20 lg:grid-cols-2 lg:py-28">
+        <SiteContainer className="grid items-center gap-12 py-20 lg:grid-cols-2 lg:py-24">
           <div>
             <Kicker>Developers</Kicker>
-            <h2 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              An ingestion API and a website loader. Both are real.
+            <h2 className="mt-4 text-[clamp(1.875rem,3.4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[#101828]">
+              An API for profiles, events and journeys.
             </h2>
             <p className="mt-4 text-[16px] leading-7 text-[#3d4d63]">
-              API keys are issued per tenant. The key is sent as <span className="font-medium text-[#101828]">x-api-key</span>. The machine-readable ingestion contract is <span className="font-medium text-[#101828]">GET /api/engage/v1/openapi.json</span>, and it requires that key. A public docs site is not published.
+              Authorised key holders can upsert customer profiles, record events and trigger journeys. Each key belongs to one
+              tenant, and a request that names another organisation is rejected.
             </p>
             <Link to="/developers" className="mt-6 inline-flex text-[15px] font-medium text-[#1a56db] hover:underline">
-              Developer page
+              Developer overview
             </Link>
           </div>
           <CodeStage />
         </SiteContainer>
       </section>
 
-      <section id="enterprise" className="border-t border-[#101828]/10">
-        <SiteContainer className="py-20 lg:py-28">
+      <section id="enterprise" className="border-t border-[#101828]/10 bg-[#f3f5f8]">
+        <SiteContainer className="py-20 lg:py-24">
           <div className="max-w-[38rem]">
-            <Kicker>Enterprise</Kicker>
-            <h2 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              The controls that exist. No certificate wall.
+            <Kicker>Controls</Kicker>
+            <h2 className="mt-4 text-[clamp(1.875rem,3.4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[#101828]">
+              Controls you can check.
             </h2>
           </div>
-          <ol className="mt-12 grid gap-8 md:grid-cols-3">
+          <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
             {[
-              ['Isolation', 'Engage data is held per tenant, with row-level security and a dedicated database role.'],
-              ['Credentials', 'Email, WhatsApp and any future SMS account belong to the tenant. There is no shared sending identity.'],
-              ['The send gate', 'Consent, suppression, quiet hours, caps, a sandbox allowlist and a kill switch sit in front of every send.'],
+              ['Tenant separation', 'Each API key belongs to one tenant. Tenant data is separated by design.'],
+              ['Sending controls', 'Consent, suppression, quiet hours, frequency and budget caps are checked before a marketing message is sent.'],
+              ['Roles', 'Administrators manage sending settings, templates and journeys. Members can view profiles and results.'],
             ].map(([title, body], index) => (
-              <li key={title}>
-                <p className="text-[12px] tracking-[0.16em] text-[#5c6b80]">0{index + 1}</p>
-                <h3 className="mt-3 text-[1.35rem] font-medium tracking-[-0.03em]">{title}</h3>
-                <p className="mt-3 text-[15px] leading-7 text-[#3d4d63]">{body}</p>
+              <li key={title} className="ms-principle">
+                <p className="ms-principle__index">0{index + 1}</p>
+                <h3 className="ms-principle__title">{title}</h3>
+                <p className="ms-principle__text">{body}</p>
               </li>
             ))}
           </ol>
-          <p className="mt-10 max-w-[40rem] text-[14px] leading-6 text-[#5c6b80]">
-            Messign does not publish a certification or a compliance status on this site. Technical controls are not a legal claim.
-          </p>
+          <Link to="/solutions/enterprise" className="mt-12 inline-flex text-[15px] font-medium text-[#1a56db] hover:underline">
+            Read more about the controls
+          </Link>
         </SiteContainer>
       </section>
 
       <section id="start" className="bg-[#0c1733] text-white">
         <SiteContainer className="flex flex-col gap-8 py-20 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-[34rem]">
-            <h2 className="text-[clamp(2rem,4vw,3.25rem)] font-medium leading-[1.05] tracking-[-0.035em]">
-              Start with the product that exists.
+            <h2 className="text-[clamp(1.875rem,3.4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.03em]">
+              See the workflow in Engage.
             </h2>
-            <p className="mt-4 text-[16px] leading-7 text-white/70">
-              Explore Engage, read the wholesale line, or sign in if you already have an account.
+            <p className="mt-4 text-[16px] leading-7 text-[#c9d3e3]">
+              Start with the Engage overview. If you integrate, read the developer overview.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link to="/engage" className="rounded-full bg-white px-5 py-3 text-[15px] font-medium text-[#0c1733]">
-              Explore products
+              Explore Engage
             </Link>
-            <Link to="/contact" className="rounded-full border border-white/20 px-5 py-3 text-[15px] font-medium text-white">
-              Contact Sales
+            <Link to="/developers" className="rounded-full border border-[#4a5d80] px-5 py-3 text-[15px] font-medium text-white">
+              Developer overview
             </Link>
-            <Link to="/login" className="rounded-full px-5 py-3 text-[15px] font-medium text-white/80 hover:text-white">
+            <Link to="/login" className="rounded-full px-5 py-3 text-[15px] font-medium text-[#c9d3e3] hover:text-white">
               Login
             </Link>
           </div>
