@@ -568,3 +568,813 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+ * Engage product story. Each band is a stage of the narrative. Panels size to their content, nothing has a fixed height,
+ * and every state change is a short opacity fade that reduced motion turns off.
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+.story-band {
+  border-top: 1px solid rgba(16, 24, 40, 0.1);
+  padding: 80px 0;
+}
+
+.story-band--paper {
+  background: #f3f5f8;
+}
+
+.story-band--mist {
+  background: #e7edf5;
+}
+
+.story-band--navy {
+  background: #0c1733;
+  color: #ffffff;
+  border-top-color: transparent;
+}
+
+.story-hero {
+  background: #f3f5f8;
+  padding: 56px 0 72px;
+}
+
+.story-hero__grid {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+}
+
+.story-title {
+  margin-top: 20px;
+  max-width: 16ch;
+  font-size: clamp(2.25rem, 4.2vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: #101828;
+}
+
+.story-lede {
+  margin-top: 24px;
+  max-width: 34rem;
+  font-size: 17px;
+  line-height: 1.7;
+  color: #3d4d63;
+}
+
+.story-actions {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-heading {
+  margin-top: 16px;
+  max-width: 24ch;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #101828;
+}
+
+.story-heading--strong {
+  font-size: clamp(1.9rem, 3.8vw, 2.9rem);
+}
+
+.story-heading--ink {
+  color: #ffffff;
+}
+
+.story-copy {
+  margin-top: 16px;
+  max-width: 34rem;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #3d4d63;
+}
+
+.story-copy--ink {
+  color: #c9d3e3;
+}
+
+.story-label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3d4d63;
+}
+
+.story-label--ink {
+  color: #9db7ff;
+}
+
+.story-note {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #5c6b80;
+}
+
+.story-note--wide {
+  max-width: 44rem;
+}
+
+.story-note--hold {
+  border-top: 1px solid #d5deea;
+  padding-top: 16px;
+}
+
+/* Two-column composition, text beside a surface. The reverse order puts the surface first on wide screens only. */
+.story-split {
+  display: grid;
+  gap: 40px;
+  align-items: center;
+}
+
+.story-surface,
+.story-example,
+.story-stage__card,
+.story-result,
+.story-inspect {
+  border: 1px solid #d5deea;
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.story-surface {
+  padding: 20px;
+}
+
+/* Tabs: the selected tab is marked by aria-selected and by a fill, not by colour alone. */
+.story-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #d5deea;
+}
+
+.story-tab {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #101828;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #101828;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.story-tab[aria-selected="true"] {
+  background: #101828;
+  color: #ffffff;
+}
+
+.story-panel {
+  margin-top: 16px;
+  animation: story-fade 200ms ease-out both;
+}
+
+.story-panel:focus-visible {
+  outline: 2px solid #1a56db;
+  outline-offset: 4px;
+}
+
+.story-panel__title {
+  font-size: 17px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-facts {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.story-facts > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.story-facts dt {
+  color: #5c6b80;
+}
+
+.story-facts dd {
+  margin: 0;
+  color: #101828;
+  overflow-wrap: anywhere;
+}
+
+.story-ledger {
+  margin-top: 14px;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.story-ledger__row {
+  padding: 12px 14px;
+  border: 1px solid #d5deea;
+  border-radius: 14px;
+}
+
+.story-ledger__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: #101828;
+}
+
+.story-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  background: #e7efff;
+  color: #1a56db;
+}
+
+.story-chip[data-state="revoked"] {
+  background: #f1f3f6;
+  color: #3d4d63;
+}
+
+.story-chip[data-state="deny"] {
+  background: #f8efd8;
+  color: #7a4b12;
+}
+
+.story-chip[data-state="defer"] {
+  background: #e9f1ff;
+  color: #1f4e9c;
+}
+
+.story-chip[data-state="allow"] {
+  background: #e4f3ea;
+  color: #1d5b33;
+}
+
+.story-consent {
+  display: grid;
+  gap: 40px;
+}
+
+.story-sources {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+
+.story-sources li {
+  padding: 6px 12px;
+  border: 1px solid #c0cde0;
+  border-radius: 999px;
+  font-size: 14px;
+  color: #3d4d63;
+}
+
+/* Hero: three product surfaces about one example customer. */
+.story-stage {
+  margin: 0;
+  padding: 20px;
+  border-radius: 24px;
+  background: #e7edf5;
+}
+
+.story-stage__grid {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.story-stage__card {
+  padding: 16px 18px;
+}
+
+.story-stage__title {
+  font-size: 15px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-stage__value {
+  margin-top: 8px;
+  font-size: 17px;
+  color: #101828;
+}
+
+.story-stage__meta,
+.story-stage__line {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #3d4d63;
+}
+
+.story-stage__steps {
+  margin-top: 10px;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: #3d4d63;
+}
+
+.story-stage__caption {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #3d4d63;
+}
+
+/* Journey: a sequence of selectable steps on the navy band. */
+.story-journey__intro {
+  max-width: 40rem;
+}
+
+.story-track-frame {
+  margin-top: 48px;
+}
+
+.story-track {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.story-node {
+  min-height: 56px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border: 1px solid #4a5d80;
+  border-radius: 18px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.story-node[aria-pressed="true"] {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0c1733;
+}
+
+.story-node__index {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 13px;
+}
+
+.story-explain {
+  margin-top: 20px;
+  padding: 24px;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #101828;
+  animation: story-fade 200ms ease-out both;
+}
+
+.story-explain__example {
+  font-size: 13px;
+  color: #5c6b80;
+}
+
+.story-explain__title {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.story-explain__purpose {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+.story-explain__list,
+.story-result__list,
+.story-inspect__list {
+  list-style: disc;
+}
+
+.story-explain__list {
+  margin-top: 14px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+/* Approval timeline: the strongest composition on the page. */
+.story-approval {
+  display: grid;
+  gap: 40px;
+}
+
+.story-approval__panel {
+  padding: 32px 32px 12px;
+  border-radius: 24px;
+  border: 1px solid #d5deea;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.06);
+}
+
+.story-timeline {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  border-left: 2px solid #d5deea;
+  margin-left: 14px;
+}
+
+.story-timeline__step {
+  position: relative;
+  padding: 0 0 28px 28px;
+}
+
+.story-timeline__marker {
+  position: absolute;
+  left: -15px;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #101828;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.story-timeline__step[data-kind="decision"] .story-timeline__marker {
+  background: #1a56db;
+}
+
+.story-timeline__title {
+  font-size: 19px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-timeline__outcome {
+  color: #1a56db;
+}
+
+.story-timeline__text {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+.story-timeline__note {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #5c6b80;
+}
+
+/* Send decision: outcome selector, the recorded result, and what the team can inspect afterwards. */
+.story-decision {
+  display: grid;
+  gap: 40px;
+}
+
+.story-outcome {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 1px solid #d5deea;
+}
+
+.story-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-outcome__button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #101828;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #101828;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.story-outcome__button[aria-pressed="true"] {
+  background: #101828;
+  color: #ffffff;
+}
+
+.story-result {
+  padding: 20px;
+  animation: story-fade 200ms ease-out both;
+}
+
+.story-result__pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.story-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: #3d4d63;
+}
+
+.story-result__heading {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-result__list {
+  margin-top: 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+.story-result__retry,
+.story-result__status {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+.story-result__status strong {
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-inspect {
+  padding: 20px;
+  background: #f7f9fc;
+}
+
+.story-inspect__title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-inspect__list {
+  margin-top: 10px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+/* Email: a horizontal path on wide screens, a list on narrow ones. */
+.story-email__intro {
+  max-width: 40rem;
+}
+
+.story-flow {
+  margin-top: 40px;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.story-flow__step {
+  padding: 20px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid #d5deea;
+}
+
+.story-flow__title {
+  font-size: 17px;
+  font-weight: 500;
+  color: #101828;
+}
+
+.story-flow__text {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4d63;
+}
+
+/* Example surfaces for segments and templates. */
+.story-example {
+  margin: 0;
+  padding: 24px;
+}
+
+.story-example__rule {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #101828;
+}
+
+.story-example--code {
+  background: #0c1733;
+  border-color: #0c1733;
+  color: #d6e4ff;
+}
+
+.story-example--code .story-label {
+  color: #9db7ff;
+}
+
+.story-example--code .story-note {
+  color: #c9d3e3;
+}
+
+.story-code-block {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #d6e4ff;
+}
+
+/* Closing band. */
+.story-closing__grid {
+  display: grid;
+  gap: 28px;
+  padding: 0 0 0;
+}
+
+.story-closing__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.story-closing__link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 18px;
+  border: 1px solid #4a5d80;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.story-closing__link:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@keyframes story-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.story-track .story-node,
+.story-outcomes .story-outcome__button,
+.story-tabs .story-tab,
+.story-actions a,
+.story-closing__link {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.story-node:focus-visible,
+.story-outcome__button:focus-visible,
+.story-tab:focus-visible,
+.story-closing__link:focus-visible {
+  outline: 2px solid #1a56db;
+  outline-offset: 3px;
+}
+
+.story-band--navy .story-node:focus-visible,
+.story-band--navy .story-closing__link:focus-visible {
+  outline-color: #9db7ff;
+}
+
+@media (min-width: 768px) {
+  .story-band {
+    padding: 96px 0;
+  }
+
+  .story-facts {
+    gap: 14px 24px;
+  }
+
+  .story-flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .story-timeline {
+    margin-left: 14px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .story-hero__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 64px;
+  }
+
+  .story-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+
+  .story-split--reverse .story-split__text {
+    order: 2;
+  }
+
+  .story-stage__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .story-stage__card--decision {
+    grid-column: 1 / -1;
+  }
+
+  .story-track {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .story-approval {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 64px;
+  }
+
+  .story-approval .story-note--wide {
+    grid-column: 1 / -1;
+  }
+
+  .story-decision {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 64px;
+  }
+
+  .story-closing__grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-panel,
+  .story-explain,
+  .story-result {
+    animation: none;
+  }
+}

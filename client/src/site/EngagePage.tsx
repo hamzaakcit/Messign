@@ -1,84 +1,18 @@
 import { Link } from 'react-router-dom';
-import { PageHeader, SiteContainer, useSiteMeta } from './ui';
+import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
+import { ApprovalAndDecisionStory } from './story/ApprovalAndDecisionStory';
+import { HeroStage } from './story/HeroStage';
+import { JourneyStory } from './story/JourneyStory';
+import { ProfilesAndConsentStory } from './story/ProfilesAndConsentStory';
 
 /**
- * Engage page: one workflow, in the order a team uses it, from customer profile to approved message.
- * Every section id here is a destination used by the navigation and the homepage. Do not rename one without
- * changing those links.
+ * Engage product story. It answers five questions in order: what a team organizes, how a journey takes shape, who approves
+ * it before activation, what happens when a message reaches the send gate, and what the team can inspect afterwards.
+ *
+ * The section ids profiles, consent, segments, templates, journeys, approval, send-decisions and email are destinations used
+ * by the navigation and the homepage. They are kept, in this order. Do not rename one without changing those links.
+ * The interactive compositions live in ./story (each file states the question it answers and the code it is checked against).
  */
-const STEPS: Array<{ id: string; title: string; paragraphs: string[]; points?: string[] }> = [
-  {
-    id: 'profiles',
-    title: 'Customer profiles',
-    paragraphs: [
-      'Each customer has one profile. A profile keeps one active email address and one active phone number. When an address or number changes, the earlier value is kept as history, so the customer can still be matched.',
-      'Profiles are added by CSV import or through the API.',
-    ],
-  },
-  {
-    id: 'consent',
-    title: 'Consent and customer history',
-    paragraphs: [
-      'Consent is recorded for each channel and purpose, with its source, its time and its evidence. A grant needs evidence. A withdrawal is recorded as well.',
-      'Every change stays in the customer’s history, so a team can see when and how consent was given or withdrawn.',
-    ],
-  },
-  {
-    id: 'segments',
-    title: 'Segments',
-    paragraphs: [
-      'A segment is a rule over customer attributes and order history. The rule is previewed before it is saved.',
-      'A scheduled segment run adds each matching customer to a journey once per run.',
-    ],
-  },
-  {
-    id: 'templates',
-    title: 'Templates',
-    paragraphs: [
-      'Email templates use variables. A variable with no value stops the render, so no message goes out with a blank field.',
-      'Marketing email must include a one-click unsubscribe link. Without it, the send decision refuses the message.',
-    ],
-  },
-  {
-    id: 'journeys',
-    title: 'Journeys',
-    paragraphs: [
-      'A journey has versions. A version has a trigger, steps and an optional holdout group.',
-    ],
-    points: [
-      'Triggers: an event, an API call, a date attribute, or a segment.',
-      'Steps: wait, branch, send a message, or exit.',
-      'Holdout: a share of customers receives no message, so results can be compared.',
-      'Repeating a trigger does not repeat a step.',
-    ],
-  },
-  {
-    id: 'approval',
-    title: 'Approval before activation',
-    paragraphs: [
-      'A journey version must be approved before it can be activated. The approval and the activation are recorded with who did them and when.',
-      'An active journey can be deactivated at any time.',
-    ],
-  },
-  {
-    id: 'send-decisions',
-    title: 'Send decision and message controls',
-    paragraphs: [
-      'Before a message is sent, the send decision checks suppression and the budget cap. Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap. For live sending, it also checks the readiness items.',
-      'A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead. The customer’s trail records each decision, with reasons for any block or wait. A business can switch its sending off at any time. While sending is off, no decision is recorded.',
-    ],
-  },
-  {
-    id: 'email',
-    title: 'Email',
-    paragraphs: [
-      'Email is sent from an email account that the business connects. Bounce and complaint reports arrive on a signed webhook, and an address is suppressed when a report says so.',
-      'Every marketing email carries a one-click unsubscribe link.',
-    ],
-  },
-];
-
-/** Engage product page. It answers one question: what does a team do in Messign, from profile to approved message. */
 export function EngagePage(): JSX.Element {
   useSiteMeta(
     'Messign Engage: profiles, consent, journeys and approval',
@@ -86,49 +20,145 @@ export function EngagePage(): JSX.Element {
   );
 
   return (
-    <SiteContainer>
-      <PageHeader
-        kicker="Messign Engage"
-        title="From customer profile to approved message."
-        lede="A team keeps each customer’s profile and consent in one place, builds segments and templates, and runs journeys that wait for approval. A marketing message is sent only after a send decision allows it."
-      />
-      <div className="pb-20">
-        {STEPS.map((step, index) => (
-          <section
-            key={step.id}
-            id={step.id}
-            aria-labelledby={`${step.id}-heading`}
-            className="grid gap-4 border-t border-[#101828]/10 py-10 lg:grid-cols-[16rem_1fr] lg:gap-10"
-          >
-            <div>
-              <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#5c6b80]">Step {index + 1}</p>
-              <h2 id={`${step.id}-heading`} className="mt-2 text-[1.7rem] font-medium tracking-[-0.03em]">
-                {step.title}
-              </h2>
+    <div data-testid="site-engage">
+      <section className="story-hero" aria-labelledby="engage-title">
+        <SiteContainer className="story-hero__grid">
+          <div className="story-hero__text">
+            <Kicker>Messign Engage</Kicker>
+            <h1 id="engage-title" className="story-title">
+              From context to a controlled send.
+            </h1>
+            <p className="story-lede">
+              Teams work with customer context and consent. Journeys need an administrator’s approval before they can activate.
+              A marketing message is checked when it is dispatched, and a blocked or deferred decision records its reason.
+            </p>
+            <div className="story-actions">
+              <PrimaryLink href="/developers">Developer overview</PrimaryLink>
+              <SecondaryLink href="/#workflow">How a team works</SecondaryLink>
             </div>
-            <div className="max-w-[40rem] space-y-4 text-[16px] leading-7 text-[#3d4d63]">
-              {step.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-              {step.points ? (
-                <ul className="list-disc space-y-2 pl-5">
-                  {step.points.map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          </section>
-        ))}
-        <div className="flex flex-wrap gap-6 border-t border-[#101828]/10 pt-10 text-[15px]">
-          <Link to="/developers" className="font-medium text-[#1a56db] hover:underline">
-            Developer overview
-          </Link>
-          <Link to="/login" className="font-medium text-[#1a56db] hover:underline">
-            Login to your workspace
-          </Link>
-        </div>
-      </div>
-    </SiteContainer>
+          </div>
+          <HeroStage />
+        </SiteContainer>
+      </section>
+
+      <ProfilesAndConsentStory />
+
+      <section id="segments" aria-labelledby="segments-heading" className="story-band story-band--paper">
+        <SiteContainer className="story-split story-split--reverse">
+          <div className="story-split__text">
+            <Kicker>Segments</Kicker>
+            <h2 id="segments-heading" className="story-heading">
+              A segment decides who a journey reaches.
+            </h2>
+            <p className="story-copy">
+              A segment is a rule over customer attributes, order history, consent and contact details. A team can preview how many
+              customers match before it publishes a version of the segment.
+            </p>
+            <p className="story-copy">
+              A scheduled segment run adds each matching customer to a journey once per run.
+            </p>
+          </div>
+          <figure className="story-example" aria-labelledby="segment-example-title">
+            <figcaption id="segment-example-title" className="story-label">
+              Example rule · illustrative
+            </figcaption>
+            <p className="story-example__rule">Customers with at least one order in the last 30 days, and email consent granted.</p>
+            <p className="story-note">
+              The preview counts the matching customers before a version is published. A customer who has been erased is never in a
+              segment.
+            </p>
+          </figure>
+        </SiteContainer>
+      </section>
+
+      <section id="templates" aria-labelledby="templates-heading" className="story-band story-band--mist">
+        <SiteContainer className="story-split">
+          <div className="story-split__text">
+            <Kicker>Templates</Kicker>
+            <h2 id="templates-heading" className="story-heading">
+              A template fills in its variables, or it does not send.
+            </h2>
+            <p className="story-copy">
+              Email templates use variables. A variable with no value stops the render, so no message goes out with a blank field.
+            </p>
+            <p className="story-copy">
+              Marketing email must include a one-click unsubscribe link. Without it, the send decision refuses the message.
+            </p>
+          </div>
+          <figure className="story-example story-example--code" aria-labelledby="template-example-title">
+            <figcaption id="template-example-title" className="story-label">
+              Example template · illustrative
+            </figcaption>
+            <pre className="story-code-block">
+              <code>{'Subject: Your order is ready, {{first_name | default: "there"}}'}</code>
+            </pre>
+            <p className="story-note">With a value for first_name, the subject fills in. Without one, the default is used.</p>
+          </figure>
+        </SiteContainer>
+      </section>
+
+      <JourneyStory />
+
+      <ApprovalAndDecisionStory />
+
+      <section id="email" aria-labelledby="email-heading" className="story-band story-band--paper">
+        <SiteContainer>
+          <div className="story-email__intro">
+            <Kicker>Email</Kicker>
+            <h2 id="email-heading" className="story-heading">
+              Email goes out from the business’s own account, with a one-click unsubscribe.
+            </h2>
+          </div>
+          <ol className="story-flow" aria-label="How a marketing email moves through Engage">
+            <li className="story-flow__step">
+              <h3 className="story-flow__title">Account</h3>
+              <p className="story-flow__text">The business connects its email account. Email is sent from that account.</p>
+            </li>
+            <li className="story-flow__step">
+              <h3 className="story-flow__title">Template</h3>
+              <p className="story-flow__text">A marketing email carries a one-click unsubscribe link.</p>
+            </li>
+            <li className="story-flow__step">
+              <h3 className="story-flow__title">Send decision</h3>
+              <p className="story-flow__text">
+                A marketing email without the link is refused. Live sending also checks the readiness items recorded for the
+                business.
+              </p>
+            </li>
+            <li className="story-flow__step">
+              <h3 className="story-flow__title">Feedback</h3>
+              <p className="story-flow__text">
+                Bounce and complaint reports arrive on a signed webhook. An address is suppressed when a report says so.
+              </p>
+            </li>
+          </ol>
+          <p className="story-note story-note--wide">
+            Live sending needs readiness items recorded for the business. This page does not claim that live sending is available.
+          </p>
+        </SiteContainer>
+      </section>
+
+      <section className="story-band story-band--navy story-closing" aria-labelledby="closing-heading">
+        <SiteContainer className="story-closing__grid">
+          <div>
+            <Kicker tone="ink">Next</Kicker>
+            <h2 id="closing-heading" className="story-heading story-heading--ink">
+              Read the developer overview, or log in to your workspace.
+            </h2>
+          </div>
+          <nav aria-label="Next steps" className="story-closing__links">
+            <Link to="/developers" className="story-closing__link">
+              Developer overview
+            </Link>
+            <Link to="/login" className="story-closing__link">
+              Log in to your workspace
+            </Link>
+            <Link to="/#workflow" className="story-closing__link">
+              How a team works
+            </Link>
+          </nav>
+        </SiteContainer>
+      </section>
+    </div>
   );
 }

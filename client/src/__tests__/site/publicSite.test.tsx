@@ -835,7 +835,8 @@ describe('send-decision copy matches the dispatch flow', () => {
     expect(text).toContain('A message that fails a check is blocked.');
     expect(text).toContain('Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.');
     expect(text).toContain('The customer’s trail records each decision, with reasons for any block or wait.');
-    expect(text).toContain('While sending is off, no decision is recorded.');
+    expect(text).toContain('While sending is switched off, nothing is dispatched and no decision row is written.');
+    expect(text).toContain('A business can switch its sending off at any time.');
     expect(text).toContain('A marketing message is sent only after a send decision allows it.');
     expect(text).not.toMatch(/before a message is created/i);
     expect(text).not.toMatch(/\bheld\b/i);
@@ -893,6 +894,186 @@ describe('send-decision copy matches the dispatch flow', () => {
     expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
       'Build customer journeys, have your team approve them, and inspect each recorded send decision and the reasons for any block or wait.',
     );
+  });
+});
+
+/**
+ * The Engage product story. Each test drives the page the way a visitor does: by role, name and visible text. Selected
+ * state is read from aria-selected and aria-pressed, not from classes.
+ */
+describe('Engage product story', () => {
+  const ANCHORS = ['profiles', 'consent', 'segments', 'templates', 'journeys', 'approval', 'send-decisions', 'email'];
+
+  beforeEach(() => {
+    renderPublic('/engage', <EngagePage />);
+  });
+
+  it('opens with the hero heading and a labelled illustration that says it is example data', () => {
+    expect(screen.getByRole('heading', { level: 1, name: 'From context to a controlled send.' })).toBeInTheDocument();
+    expect(screen.getByText(/Teams work with customer context and consent/)).toBeInTheDocument();
+    // The hero's figure is the first figure on the page; it is named by its caption, not by its label.
+    const stage = screen.getAllByRole('figure')[0]!;
+    expect(within(stage).getByText(/Illustrative preview · example data/)).toBeInTheDocument();
+    expect(within(stage).getByText(/The order is approval, then activation, then the send decision at dispatch/)).toBeInTheDocument();
+  });
+
+  it('keeps every retained anchor on a heading, in the reading order', () => {
+    for (const id of ANCHORS) {
+      const section = document.getElementById(id);
+      expect(section, `#${id} exists`).not.toBeNull();
+      expect(section!.querySelector('h2'), `#${id} has a heading`).not.toBeNull();
+    }
+    const order = Array.from(document.querySelectorAll('section[id]')).map((section) => section.id);
+    expect(order).toEqual(ANCHORS);
+  });
+
+  it('is reached from the homepage workflow links and from the direct address', () => {
+    const home = renderPublic('/', <HomePage />);
+    const workflowLinks = Array.from(home.container.querySelectorAll('#workflow a')).map((link) => link.getAttribute('href'));
+    for (const id of ['profiles', 'consent', 'segments', 'templates', 'journeys', 'approval', 'send-decisions']) {
+      expect(workflowLinks, `homepage links to #${id}`).toContain(`/engage#${id}`);
+    }
+    home.unmount();
+    // The direct address renders the same sections, so the links land on them.
+    for (const id of ANCHORS) expect(document.getElementById(id), id).not.toBeNull();
+  });
+
+  it('shows the profile by default, and the consent history on request, with the selected tab announced', () => {
+    const profileTab = screen.getByRole('tab', { name: 'Profile' });
+    const consentTab = screen.getByRole('tab', { name: 'Consent history' });
+    expect(profileTab).toHaveAttribute('aria-selected', 'true');
+    expect(consentTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tabpanel', { name: 'Profile' })).toHaveTextContent('Earlier addresses');
+
+    fireEvent.click(consentTab);
+    expect(consentTab).toHaveAttribute('aria-selected', 'true');
+    expect(profileTab).toHaveAttribute('aria-selected', 'false');
+    const panel = screen.getByRole('tabpanel', { name: 'Consent history' });
+    expect(panel).toHaveTextContent('Source: Unsubscribe link');
+    expect(panel).toHaveTextContent('The current state is the newest entry.');
+  });
+
+  it('moves between the two consent views with the arrow keys, and keeps focus on the tab', () => {
+    const profileTab = screen.getByRole('tab', { name: 'Profile' });
+    profileTab.focus();
+    fireEvent.keyDown(profileTab, { key: 'ArrowRight' });
+    const consentTab = screen.getByRole('tab', { name: 'Consent history' });
+    expect(consentTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(consentTab);
+    fireEvent.keyDown(consentTab, { key: 'Home' });
+    expect(profileTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(profileTab);
+  });
+
+  it('shows the journey step the visitor selects, in any order, and marks it as pressed', () => {
+    const journey = document.getElementById('journeys') as HTMLElement;
+    const trigger = within(journey).getByRole('button', { name: 'Trigger' });
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
+    expect(within(journey).getByText('Decides which customers start the journey.')).toBeInTheDocument();
+
+    fireEvent.click(within(journey).getByRole('button', { name: 'Exit' }));
+    expect(within(journey).getByRole('button', { name: 'Exit' })).toHaveAttribute('aria-pressed', 'true');
+    expect(trigger).toHaveAttribute('aria-pressed', 'false');
+    expect(within(journey).getByText('Ends the customer’s run in this journey.')).toBeInTheDocument();
+
+    fireEvent.click(within(journey).getByRole('button', { name: 'Message' }));
+    expect(within(journey).getByText(/Creating the message does not send it/)).toBeInTheDocument();
+    expect(within(journey).getByText(/uses the business’s one active account for that channel/i)).toBeInTheDocument();
+  });
+
+  it('defaults the outcome to the blocked decision, and shows the code and reason for it', () => {
+    const outcomes = within(document.getElementById('send-decisions') as HTMLElement);
+    expect(outcomes.getByRole('button', { name: 'Blocked: no marketing consent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(outcomes.getByText('Code: no_consent')).toBeInTheDocument();
+    expect(outcomes.getByText(/Consent: no marketing consent is recorded/)).toBeInTheDocument();
+    expect(outcomes.getByText(/Blocked\. The message is not sent\./)).toBeInTheDocument();
+  });
+
+  it('shows a deferred decision with its retry time, and an allowed decision with no invented reason', () => {
+    const decisions = document.getElementById('send-decisions') as HTMLElement;
+    const outcomes = within(decisions);
+
+    fireEvent.click(outcomes.getByRole('button', { name: 'Made to wait: quiet hours' }));
+    expect(outcomes.getByRole('button', { name: 'Made to wait: quiet hours' })).toHaveAttribute('aria-pressed', 'true');
+    expect(outcomes.getByText('Code: quiet_hours')).toBeInTheDocument();
+    expect(outcomes.getByText(/Retry time: the end of quiet hours, recorded with the decision\./)).toBeInTheDocument();
+    expect(outcomes.getByText(/Still queued\. It is checked again at the retry time\./)).toBeInTheDocument();
+
+    fireEvent.click(outcomes.getByRole('button', { name: 'Allowed: every check passes' }));
+    expect(outcomes.getByText('Code: allowed')).toBeInTheDocument();
+    expect(outcomes.getByText(/No reasons are listed\. An allowed decision carries the code allowed/)).toBeInTheDocument();
+    expect(outcomes.getByText(/Handed to the sending account\. The sent event is recorded\./)).toBeInTheDocument();
+    expect(decisions).toHaveTextContent('An allowed decision is not proof of delivery.');
+    // "delivered" appears in the page only inside the negation "not proof of delivery".
+    expect(decisions.textContent ?? '').not.toMatch(/\bdelivered\b/i);
+  });
+
+  it('keeps focus on the outcome the visitor pressed, and lists what the team can inspect for it', () => {
+    const decisions = document.getElementById('send-decisions') as HTMLElement;
+    const defer = within(decisions).getByRole('button', { name: 'Made to wait: quiet hours' });
+    defer.focus();
+    fireEvent.click(defer);
+    expect(document.activeElement).toBe(defer);
+    expect(within(decisions).getByText('Decision: defer, code quiet_hours, with the retry time recorded')).toBeInTheDocument();
+  });
+
+  it('shows the approval sequence in the order the product runs it, with the decision after activation', () => {
+    const approval = document.getElementById('approval') as HTMLElement;
+    const steps = within(approval)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent ?? '');
+    expect(steps.map((text) => text.split(':')[0]?.trim())).toEqual([
+      'Draft version',
+      'Approval',
+      'Activation',
+      'Message dispatch',
+      'Send decision',
+    ]);
+    expect(within(approval).getByText(/Activation is refused while the version is still a draft\./)).toBeInTheDocument();
+    expect(within(approval).getByText(/Before activation, no message step runs and no decision exists\./)).toBeInTheDocument();
+  });
+
+  it('labels every illustration as example data', () => {
+    const labelled = screen.getAllByText(/example data/i);
+    expect(labelled.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('makes no product request while the illustrations are used', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      fireEvent.click(screen.getByRole('tab', { name: 'Consent history' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Made to wait: quiet hours' }));
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('makes no unsupported product claim: no delivery statistics, no universal decision claim, no live-sending promise', () => {
+    const text = document.body.textContent ?? '';
+    const unsupported = [
+      /\bevery (marketing )?message (has|gets|receives|carries) a (decision|reason)/i,
+      /\ball messages (have|get) a (decision|reason)/i,
+      /\b(open|click|delivery) rate/i,
+      /\b\d+(\.\d+)?\s?%\s+(delivered|opened|clicked)/i,
+      /\bdelivered to (the )?(inbox|customer)/i,
+      /\bguaranteed\b/i,
+      /customer results?/i,
+      // A positive statement only; the page's own negation ("does not claim that live sending is available") is allowed.
+      /(?<!not claim that )live sending is available/i,
+      /\bcompliant\b|\bcompliance\b/i,
+    ];
+    for (const pattern of unsupported) expect(text, pattern.toString()).not.toMatch(pattern);
+    expect(text).toContain('This page does not claim that live sending is available.');
+  });
+
+  it('names the verified sequence and the non-live email status without promising a send', () => {
+    const email = document.getElementById('email') as HTMLElement;
+    expect(within(email).getByRole('heading', { level: 2 })).toHaveTextContent('Email goes out from the business’s own account');
+    expect(within(email).getByText(/Bounce and complaint reports arrive on a signed webhook|signed webhook/i)).toBeInTheDocument();
+    expect(within(email).getByText(/a marketing email without the link is refused/i)).toBeInTheDocument();
   });
 });
 
