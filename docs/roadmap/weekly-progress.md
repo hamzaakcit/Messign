@@ -2,6 +2,61 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-11-30 · Website push notifications, Phase 7b (SDK + service worker)
+- **Done:** The browser side of push, per the architecture doc's 7a-7f split. Three new, awaitable SDK
+  commands — `Messign('pushSubscribe' | 'pushUnsubscribe' | 'pushStatus', { onResult })` — the first commands
+  in this SDK whose result a host page can react to (a live callback carried through the in-memory command
+  queue, not a new transport); every other command stays fire-and-forget. `pushSubscribe` reuses the exact
+  cached-policy and consent/visitor storage reads `track`/`page` already use, so a subscription is exactly as
+  consent-gated as an event, just against `website_marketing` specifically — and, like every other command,
+  nothing in this SDK ever calls `Notification.requestPermission()` or registers the service worker on its
+  own; only an explicit `pushSubscribe` call from the host page's own user action does (proven by a test, not
+  assumed). A new standalone file, `sdk/src/push-worker.ts`, built as its own entry point
+  (`client/public/sdk/v1/push-sw.js`, unhashed — unlike the main runtime, this one is downloaded and hosted
+  on the *tenant's own* origin, a Web Push platform requirement, not a design choice): `install`/`activate`,
+  `push` → `showNotification`, `notificationclick` → focus an existing tab or open one, same-origin
+  destinations only. A new `sdk/src/pushSupport.ts` (browser/platform detection, unit-tested on its own):
+  Chrome/Edge/Firefox/Safari-macOS get the standard Push API directly; Safari on iOS/iPadOS reports
+  `needs_home_screen_install` until the site has actually been added to the Home Screen, matching Apple's own
+  published behavior, checked against current sources rather than assumed from memory.
+- **A real TypeScript/lib conflict, not a code bug:** a service worker's global scope (`ServiceWorkerGlobalScope`,
+  `self.registration`, `self.clients`, …) and the DOM lib the rest of the SDK needs are mutually exclusive in
+  one TypeScript program. Gave `push-worker.ts` its own `tsconfig.worker.json` (`lib: ["ES2020", "WebWorker"]`,
+  excluded from the main `tsconfig.json`), and made the file a module (`export {}`) so its own `declare const
+  self: ServiceWorkerGlobalScope` shadows the ambient global instead of conflicting with it. `sdk/package.json`'s
+  `type-check` now runs both configs.
+- **Two existing guard tests were deliberately loosened, not broken:** `loader.test.ts` and `visitor.test.ts`
+  used to assert the built runtime bundle contained neither `requestPermission` nor `serviceWorker` at all —
+  true before this phase, now obsolete by design. Replaced with the real property those checks were a proxy
+  for: a dormant counter the harness already had (`probes.register`/`probes.permission`) is now asserted at
+  zero after `init`/`enroll`/`visitor`, in `push.test.ts`'s first test, which is a stronger guarantee than a
+  string search ever was.
+- **Scope cut, written down rather than silently skipped:** `pushsubscriptionchange` renewal and
+  click-analytics (`push_clicked` into `website_events`) both need the service worker to carry credentials it
+  has no clean way to reach yet (IndexedDB caching from the main thread is the obvious answer) — building
+  that now would be speculative with no real send pipeline to test it against. Not a correctness gap: 7c's
+  planned delivery loop already treats a `410`/`404` from the push service as authoritative, so a missed
+  proactive renewal just means the next send attempt cleans it up. See the architecture doc §14a.
+- **Tests:** 9 new `pushSupport.test.ts` tests (Chrome/Firefox/Safari-macOS supported directly, iOS Safari
+  needs-home-screen vs. already-standalone via both the legacy flag and the `display-mode` media query, Chrome
+  on iOS still has no path to push, the VAPID key base64url decode). 13 new `push.test.ts` tests against the
+  actual built bundle via jsdom (stubbed `navigator.serviceWorker`/`Notification`/`PushManager`): never fires
+  permission/registration from boot, a full subscribe round trip with the exact posted body asserted, skips
+  re-subscribing when already subscribed, refuses without marketing consent or without a visitor, denied
+  permission never reaches the server, unsupported browsers, a thrown registration error still resolves to a
+  clean `'error'` outcome (never an unhandled rejection), unsubscribe (idempotent-shaped, posts the right
+  body) and its not-subscribed case, status with and without an existing subscription, and a build-artifact
+  smoke test on `push-sw.js` itself. Full SDK suite: 108/108. `sdk`, `server`, `client` typecheck clean
+  (`sdk`'s `type-check` now two `tsc` invocations). SDK runtime bundle: 60,148 bytes / 15,823 gzipped (up from
+  52,656 before `pushSubscribe`/`pushUnsubscribe`/`pushStatus` existed); the new `push-sw.js`: 1,562 bytes /
+  724 gzipped.
+- **Not done:** no backend delivery, no campaign/audience code, no `pushsubscriptionchange` renewal, no
+  click-analytics event — those are 7c/7d.
+- **Local only:** no migration, no server change at all this session — pure `sdk`/`client` build addition.
+- **Next:** 7c (VAPID-signed delivery via `web-push`, the claim-lease dispatch job, `push_delivered`/
+  `push_clicked` events into `website_events`).
+- **Blockers:** none.
+
 ## 2026-11-30 · Website push notifications, Phase 7a (subscription backend)
 - **Done:** The subscription-lifecycle backend from the architecture doc's session split. Migration 150: `engage.website_push_vapid_keys` (one key pair per installation, generated lazily on first `GET /push/config` and stored via the existing channel-credential envelope (`encryptSecrets`/`decryptSecrets`, `crypto.ts`, ADR-006) — the installation id stands in for an account id, no new crypto needed there) and `engage.website_push_subscriptions` (one row per browser subscription, keyed to a visitor like the architecture doc specifies, not a profile). A new single-layer seal in `crypto.ts` (`encryptPushSubscription`/`decryptPushSubscription`), the same shape as the existing visitor-recovery binding, bound to `(organization, installation, visitor)` so a ciphertext moved to another row never opens. Four public endpoints under `/api/engage/website/v1/push/`: `GET config` (the installation's VAPID public key), `POST subscribe`, `POST unsubscribe`, `POST status` — all site-key + Origin authed, same machinery as `/events`. `web-push@4.0.0` added as a dependency (the established Node Web Push/VAPID library).
 - **Enforced per the architecture doc:** a subscribe requires both a valid, non-revoked visitor *and* `categoryGranted(..., 'website_marketing')` — unlike `track`/`page`, a push subscription can't degrade to "no visitor," since the visitor is what makes it revocable later. The push endpoint itself is validated against an SSRF allowlist (only known push-service hostnames — `*.googleapis.com`, Mozilla's update host, `*.push.apple.com`, WNS) before the server ever stores it, let alone calls it (7c). Unsubscribe is the one endpoint that skips the installation-active/verification gate on purpose — stopping delivery has to keep working even while an installation is disabled, the same reasoning consent withdrawal already follows — and is idempotent and visitor-scoped (one visitor can never revoke another's subscription). `status` re-reads live consent rather than any cached eligibility flag.

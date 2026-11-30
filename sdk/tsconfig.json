@@ -11,5 +11,6 @@
     "noUnusedParameters": true,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/push-worker.ts"]
 }

@@ -27,6 +27,9 @@ import {
   type ConsentCommand,
   parseConsentReceipt,
   parseEventsResult,
+  parsePushConfigBody,
+  parsePushStatusBody,
+  parsePushSubscribeBody,
   parseResolveBody,
   parseTrackCommand,
   parseVisitorActive,
@@ -34,11 +37,15 @@ import {
   type ConsentPolicyBody,
   type ConsentReceiptBody,
   type EventOutcome,
+  type PushConfigBody,
+  type PushStatusBody,
+  type PushSubscribeBody,
   type ResolveBody,
   type TrackCommand,
   type VisitorIssued,
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
+import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
@@ -50,6 +57,13 @@ const VISITOR_PATH = '/api/engage/website/v1/visitors';
 const POLICY_PATH = '/api/engage/website/v1/consent/policy';
 const CONSENT_PATH = '/api/engage/website/v1/consent';
 const EVENTS_PATH = '/api/engage/website/v1/events';
+const PUSH_CONFIG_PATH = '/api/engage/website/v1/push/config';
+const PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
+const PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
+const PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
+/** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
+ * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
+const PUSH_SW_PATH = '/messign-push-sw.js';
 const TIMEOUT_MS = 8000;
 const MAX_ATTEMPTS = 3;
 const MAX_QUEUED_EVENTS = 100;
@@ -136,6 +150,9 @@ function dispatch(args: unknown[]): void {
     else if (name === 'consentBanner') onConsentBanner(args[1]);
     else if (name === 'track') onTrack(args[1]);
     else if (name === 'page') onPage(args[1]);
+    else if (name === 'pushSubscribe') onPushSubscribe(args[1]);
+    else if (name === 'pushUnsubscribe') onPushUnsubscribe(args[1]);
+    else if (name === 'pushStatus') onPushStatus(args[1]);
     else debug('unsupported command', { command: commandName(name) });
   } catch {
     debug('command failed');
@@ -1649,6 +1666,384 @@ async function postEvents(
 /** Flushes immediately when the tab is hidden or the page is unloading; `keepalive` keeps the request
  * alive past that point in evergreen browsers, without the complexity (and no-response-parsing limit)
  * of a separate sendBeacon path. */
+// ---------------------------------------------------------------------------------------------------------------
+// Web Push (Phase 7b): Messign('pushSubscribe'|'pushUnsubscribe'|'pushStatus', { onResult? }).
+// Reuses the same cached policy fetch and consent/visitor storage reads track/page already use — a
+// subscription is exactly as consent-gated as an event, just against 'website_marketing' specifically.
+// No automatic subscribe anywhere in this file: the host page calls Messign('pushSubscribe', ...) from its
+// own explicit user action (a button), which is what keeps the permission prompt from ever firing on load.
+// ---------------------------------------------------------------------------------------------------------------
+
+type PushSubscribeOutcome =
+  | 'subscribed' | 'unsupported' | 'needs_home_screen_install'
+  | 'permission_denied' | 'consent_required' | 'visitor_required' | 'error';
+type PushUnsubscribeOutcome = 'unsubscribed' | 'not_subscribed' | 'unsupported' | 'error';
+interface PushStatusResult {
+  supported: 'supported' | 'needs_home_screen_install' | 'unsupported';
+  permission: 'default' | 'granted' | 'denied';
+  subscribed: boolean;
+  eligible: boolean;
+}
+
+interface PushSubscriptionLike {
+  endpoint: string;
+  toJSON(): { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+  unsubscribe(): Promise<boolean>;
+}
+interface PushManagerLike {
+  getSubscription(): Promise<PushSubscriptionLike | null>;
+  subscribe(options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }): Promise<PushSubscriptionLike>;
+}
+interface ServiceWorkerRegistrationLike {
+  pushManager: PushManagerLike;
+}
+interface ServiceWorkerContainerLike {
+  register(url: string): Promise<ServiceWorkerRegistrationLike>;
+  ready?: Promise<ServiceWorkerRegistrationLike>;
+  getRegistration(url?: string): Promise<ServiceWorkerRegistrationLike | undefined>;
+}
+interface NotificationLike {
+  permission: 'default' | 'granted' | 'denied';
+  requestPermission(): Promise<'default' | 'granted' | 'denied'>;
+}
+interface PushHost {
+  navigator?: { serviceWorker?: ServiceWorkerContainerLike };
+  Notification?: NotificationLike;
+}
+function pushHost(): PushHost {
+  return globalThis as unknown as PushHost;
+}
+
+/** `{ onResult?: (result) => void }`, the one shape every push command accepts. A live function reference
+ * survives the command queue fine — it is an in-memory array, never serialized. */
+function parsePushPayload<T>(payload: unknown): { onResult?: (result: T) => void } {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
+  const record = payload as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.length > 1 || (keys.length === 1 && keys[0] !== 'onResult')) return {};
+  const onResult = typeof record.onResult === 'function' ? (record.onResult as (result: T) => void) : undefined;
+  return { onResult };
+}
+
+function reportPush<T>(onResult: ((result: T) => void) | undefined, result: T): void {
+  if (!onResult) return;
+  try {
+    onResult(result);
+  } catch {
+    /* The host page's own callback failed; that is their bug, not this SDK's to propagate. */
+  }
+}
+
+function onPushSubscribe(payload: unknown): void {
+  const { onResult } = parsePushPayload<PushSubscribeOutcome>(payload);
+  if (!started || !activeSiteKey || !activePrefix) {
+    debug('ignored pushSubscribe');
+    reportPush(onResult, 'error');
+    return;
+  }
+  void pushSubscribeTurn(activeSiteKey, activePrefix, onResult);
+}
+
+async function pushSubscribeTurn(siteKey: string, prefix: string, onResult: ((result: PushSubscribeOutcome) => void) | undefined): Promise<void> {
+  let result: PushSubscribeOutcome;
+  try {
+    result = await runPushSubscribe(siteKey, prefix);
+  } catch {
+    result = 'error';
+  }
+  debug('pushSubscribe', { result });
+  reportPush(onResult, result);
+}
+
+async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSubscribeOutcome> {
+  const support = detectPushSupport();
+  if (support !== 'supported') return support;
+
+  const origin = pageOrigin();
+  if (!origin) return 'error';
+
+  const policy = await loadEventsPolicy(siteKey);
+  if (policy.kind !== 'published') return 'consent_required';
+
+  const consentKey = consentStorageKey(SDK_MAJOR, origin, prefix);
+  const slot = readConsentSlot(consentKey);
+  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
+  const essentialOk = record?.decisions.essential === 'granted';
+  const marketingOk = record ? record.decisions.website_marketing === 'granted' : false;
+  if (!essentialOk || !marketingOk) return 'consent_required';
+
+  const visitorToken = currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, prefix));
+  if (!visitorToken) return 'visitor_required';
+
+  const host = pushHost();
+  const notification = host.Notification;
+  const serviceWorker = host.navigator?.serviceWorker;
+  if (!notification || !serviceWorker) return 'unsupported';
+
+  let permission = notification.permission;
+  if (permission === 'default') {
+    try {
+      permission = await notification.requestPermission();
+    } catch {
+      return 'error';
+    }
+  }
+  if (permission !== 'granted') return 'permission_denied';
+
+  let registration: ServiceWorkerRegistrationLike;
+  try {
+    registration = await serviceWorker.register(PUSH_SW_PATH);
+    if (serviceWorker.ready) registration = await serviceWorker.ready;
+  } catch {
+    return 'error';
+  }
+
+  let subscription: PushSubscriptionLike | null;
+  try {
+    subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      const config = await fetchPushConfig(siteKey);
+      if (config.type !== 'ok') return 'error';
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(config.body.publicKey),
+      });
+    }
+  } catch {
+    return 'error';
+  }
+
+  const json = subscription.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return 'error';
+
+  const outcome = await postPushSubscribe(siteKey, {
+    clientConsentId: record!.clientConsentId,
+    policyVersion: policy.policy.version,
+    visitorToken,
+    subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
+  });
+  return outcome.type === 'ok' ? 'subscribed' : 'error';
+}
+
+function onPushUnsubscribe(payload: unknown): void {
+  const { onResult } = parsePushPayload<PushUnsubscribeOutcome>(payload);
+  if (!started || !activeSiteKey || !activePrefix) {
+    debug('ignored pushUnsubscribe');
+    reportPush(onResult, 'error');
+    return;
+  }
+  void pushUnsubscribeTurn(activeSiteKey, activePrefix, onResult);
+}
+
+async function pushUnsubscribeTurn(siteKey: string, prefix: string, onResult: ((result: PushUnsubscribeOutcome) => void) | undefined): Promise<void> {
+  let result: PushUnsubscribeOutcome;
+  try {
+    result = await runPushUnsubscribe(siteKey, prefix);
+  } catch {
+    result = 'error';
+  }
+  debug('pushUnsubscribe', { result });
+  reportPush(onResult, result);
+}
+
+async function runPushUnsubscribe(siteKey: string, prefix: string): Promise<PushUnsubscribeOutcome> {
+  const serviceWorker = pushHost().navigator?.serviceWorker;
+  if (!serviceWorker) return 'unsupported';
+
+  let registration: ServiceWorkerRegistrationLike | undefined;
+  try {
+    registration = await serviceWorker.getRegistration(PUSH_SW_PATH);
+  } catch {
+    return 'error';
+  }
+  if (!registration) return 'not_subscribed';
+
+  let subscription: PushSubscriptionLike | null;
+  try {
+    subscription = await registration.pushManager.getSubscription();
+  } catch {
+    return 'error';
+  }
+  if (!subscription) return 'not_subscribed';
+
+  const endpoint = subscription.endpoint;
+  try {
+    await subscription.unsubscribe();
+  } catch {
+    /* Still tell the server even if the browser-side call failed — best effort either way. */
+  }
+
+  const origin = pageOrigin();
+  const visitorToken = origin ? currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, prefix)) : '';
+  if (visitorToken) await postPushUnsubscribe(siteKey, { visitorToken, endpoint });
+  return 'unsubscribed';
+}
+
+function onPushStatus(payload: unknown): void {
+  const { onResult } = parsePushPayload<PushStatusResult>(payload);
+  if (!started || !activeSiteKey || !activePrefix) {
+    debug('ignored pushStatus');
+    reportPush(onResult, { supported: 'unsupported', permission: 'default', subscribed: false, eligible: false });
+    return;
+  }
+  void pushStatusTurn(activeSiteKey, activePrefix, onResult);
+}
+
+async function pushStatusTurn(siteKey: string, prefix: string, onResult: ((result: PushStatusResult) => void) | undefined): Promise<void> {
+  let result: PushStatusResult;
+  try {
+    result = await runPushStatus(siteKey, prefix);
+  } catch {
+    result = { supported: 'unsupported', permission: 'default', subscribed: false, eligible: false };
+  }
+  reportPush(onResult, result);
+}
+
+async function runPushStatus(siteKey: string, prefix: string): Promise<PushStatusResult> {
+  const support = detectPushSupport();
+  const host = pushHost();
+  const permission = host.Notification?.permission ?? 'default';
+  if (support !== 'supported' || permission !== 'granted') {
+    return { supported: support, permission, subscribed: false, eligible: false };
+  }
+
+  const origin = pageOrigin();
+  const serviceWorker = host.navigator?.serviceWorker;
+  let subscription: PushSubscriptionLike | null = null;
+  if (origin && serviceWorker) {
+    try {
+      const registration = await serviceWorker.getRegistration(PUSH_SW_PATH);
+      subscription = registration ? await registration.pushManager.getSubscription() : null;
+    } catch {
+      subscription = null;
+    }
+  }
+  const locallySubscribed = !!subscription;
+  if (!subscription || !origin) return { supported: support, permission, subscribed: locallySubscribed, eligible: false };
+
+  const policy = await loadEventsPolicy(siteKey);
+  if (policy.kind !== 'published') return { supported: support, permission, subscribed: locallySubscribed, eligible: false };
+  const consentKey = consentStorageKey(SDK_MAJOR, origin, prefix);
+  const slot = readConsentSlot(consentKey);
+  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
+  if (!record) return { supported: support, permission, subscribed: locallySubscribed, eligible: false };
+
+  const visitorToken = currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, prefix));
+  if (!visitorToken) return { supported: support, permission, subscribed: locallySubscribed, eligible: false };
+
+  const outcome = await postPushStatus(siteKey, { visitorToken, endpoint: subscription.endpoint, clientConsentId: record.clientConsentId });
+  if (outcome.type !== 'ok') return { supported: support, permission, subscribed: locallySubscribed, eligible: false };
+  return { supported: support, permission, subscribed: outcome.body.subscribed, eligible: outcome.body.eligible };
+}
+
+type PushConfigFetch =
+  | { type: 'ok'; body: PushConfigBody } | { type: 'malformed' } | { type: 'timeout' } | { type: 'network' } | { type: 'http'; status: number; code: string | null };
+
+async function fetchPushConfig(siteKey: string): Promise<PushConfigFetch> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { type: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${PUSH_CONFIG_PATH}`, {
+      method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status !== 200) return { type: 'http', status: response.status, code: errorCode(parsed) };
+    const body = parsePushConfigBody(parsed);
+    return body ? { type: 'ok', body } : { type: 'malformed' };
+  } catch (err) {
+    return isAbort(err) ? { type: 'timeout' } : { type: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type PushSubscribeFetch =
+  | { type: 'ok'; body: PushSubscribeBody } | { type: 'malformed' } | { type: 'timeout' } | { type: 'network' } | { type: 'http'; status: number; code: string | null };
+
+async function postPushSubscribe(siteKey: string, body: {
+  clientConsentId: string; policyVersion: number; visitorToken: string;
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
+}): Promise<PushSubscribeFetch> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { type: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${PUSH_SUBSCRIBE_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status !== 200) return { type: 'http', status: response.status, code: errorCode(parsed) };
+    const parsedBody = parsePushSubscribeBody(parsed);
+    return parsedBody ? { type: 'ok', body: parsedBody } : { type: 'malformed' };
+  } catch (err) {
+    return isAbort(err) ? { type: 'timeout' } : { type: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fire-and-forget: the browser-side unsubscribe already happened by the time this is called, and a future
+ * send attempt against a gone subscription gets cleaned up server-side regardless (7c). */
+async function postPushUnsubscribe(siteKey: string, body: { visitorToken: string; endpoint: string }): Promise<void> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    await host.fetch(`${API_ORIGIN}${PUSH_UNSUBSCRIBE_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch {
+    /* best effort */
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type PushStatusFetch =
+  | { type: 'ok'; body: PushStatusBody } | { type: 'malformed' } | { type: 'timeout' } | { type: 'network' } | { type: 'http'; status: number; code: string | null };
+
+async function postPushStatus(siteKey: string, body: { visitorToken: string; endpoint: string; clientConsentId: string }): Promise<PushStatusFetch> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { type: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${PUSH_STATUS_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const parsed = await readJson(response);
+    if (response.status !== 200) return { type: 'http', status: response.status, code: errorCode(parsed) };
+    const parsedBody = parsePushStatusBody(parsed);
+    return parsedBody ? { type: 'ok', body: parsedBody } : { type: 'malformed' };
+  } catch (err) {
+    return isAbort(err) ? { type: 'timeout' } : { type: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function watchUnload(): void {
   try {
     const target = globalThis as Host & { addEventListener?: (type: string, listener: () => void) => void };

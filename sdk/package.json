@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node ../client/scripts/build-sdk.mjs",
     "build:dev": "SDK_ENV=development node ../client/scripts/build-sdk.mjs",
-    "type-check": "tsc --noEmit -p tsconfig.json",
+    "type-check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "test": "node ../client/scripts/build-sdk.mjs && vitest run"
   }
 }

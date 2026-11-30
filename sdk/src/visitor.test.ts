@@ -232,8 +232,8 @@ describe('website visitor command', () => {
     expect(loader).not.toContain('visitor');
     expect(loader).not.toContain(VISITORS);
     expect(runtime).toContain(VISITORS);
-    expect(runtime).not.toContain('requestPermission');
-    expect(runtime).not.toContain('serviceWorker');
+    // requestPermission/serviceWorker are now legitimately part of the bundle (Phase 7b, push.test.ts
+    // proves they are only ever reached from an explicit pushSubscribe call, never from boot/visitor).
     expect(runtime).not.toMatch(/mke_[A-Za-z0-9_-]{20,}/);
   });
 

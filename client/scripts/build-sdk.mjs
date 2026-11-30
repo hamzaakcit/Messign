@@ -55,6 +55,33 @@ const loader = loaderSource(runtimeName);
 fs.writeFileSync(path.join(outDir, runtimeName), js);
 fs.writeFileSync(path.join(outDir, 'loader.js'), loader);
 
+// The service worker (Phase 7b) is not loaded by the loader above — the tenant copies it to their own
+// origin's root (a Web Push platform requirement: a service worker can only control pages on its own
+// origin). A stable filename, not content-hashed, since it's downloaded and hosted elsewhere, not served
+// from here on every page load.
+const builtWorker = await esbuild.build({
+  absWorkingDir: repo,
+  entryPoints: [path.join(repo, 'sdk', 'src', 'push-worker.ts')],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2018',
+  minify: true,
+  sourcemap: false,
+  legalComments: 'none',
+  write: false,
+  define: {
+    __MESSIGN_API_ORIGIN__: JSON.stringify(apiOrigin),
+    __MESSIGN_SDK_MAJOR__: JSON.stringify('v1'),
+  },
+  banner: { js: '/* Messign website push service worker v1. Host this file at your own site\'s root. */' },
+});
+const workerJs = builtWorker.outputFiles[0].text;
+if (workerJs.includes('sourceMappingURL')) {
+  throw new Error('Refusing to write a service worker that references a source map');
+}
+fs.writeFileSync(path.join(outDir, 'push-sw.js'), workerJs);
+
 const gzipSize = (text) => zlib.gzipSync(Buffer.from(text)).length;
 console.log(JSON.stringify({
   outDir: path.relative(repo, outDir),
@@ -64,6 +91,8 @@ console.log(JSON.stringify({
   loaderGzip: gzipSize(loader),
   runtimeBytes: Buffer.byteLength(js),
   runtimeGzip: gzipSize(js),
+  pushWorkerBytes: Buffer.byteLength(workerJs),
+  pushWorkerGzip: gzipSize(workerJs),
 }));
 
 function loaderSource(runtimeFile) {

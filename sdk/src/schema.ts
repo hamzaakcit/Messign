@@ -212,3 +212,42 @@ export function parseVisitorActive(value: unknown): VisitorActive | null {
   if (typeof body.visitorToken === 'string') return null;
   return { status: 'active', expiresAt: expires };
 }
+
+/** `GET /push/config` response (Phase 7b). The key is public — not a secret — and is reused as-is across
+ * calls for one installation. */
+export interface PushConfigBody {
+  publicKey: string;
+}
+
+export function parsePushConfigBody(value: unknown): PushConfigBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.publicKey !== 'string' || body.publicKey.length < 1 || body.publicKey.length > 200) return null;
+  return { publicKey: body.publicKey };
+}
+
+/** `POST /push/subscribe` response. */
+export interface PushSubscribeBody {
+  subscriptionId: string;
+}
+
+export function parsePushSubscribeBody(value: unknown): PushSubscribeBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.subscriptionId !== 'string' || body.subscriptionId.length < 1) return null;
+  if (body.status !== 'active') return null;
+  return { subscriptionId: body.subscriptionId };
+}
+
+/** `POST /push/status` response. */
+export interface PushStatusBody {
+  eligible: boolean;
+  subscribed: boolean;
+}
+
+export function parsePushStatusBody(value: unknown): PushStatusBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.eligible !== 'boolean' || typeof body.subscribed !== 'boolean') return null;
+  return { eligible: body.eligible, subscribed: body.subscribed };
+}
