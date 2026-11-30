@@ -38,6 +38,7 @@
         "DATABASE_URL=postgresql://hamzaakcit@127.0.0.1:5432/engage_scratch",
         "ENGAGE_DATABASE_URL=postgresql://messign_engage:engage-local-only@127.0.0.1:5432/engage_scratch",
         "ENGAGE_WEBSITE_ENVIRONMENT=development",
+        "ENGAGE_VAPID_SUBJECT=mailto:engage-dev@messign.test",
         "WEBSITE_VISITOR_ISSUANCE=on",
         "SEND_MODE=off",
         "PRODUCT_SURFACE=all",

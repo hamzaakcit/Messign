@@ -35,6 +35,15 @@ export function consentWriteInstallMinuteLimit(): number { return cap(process.en
 export function eventsWriteIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_IP, 60); }
 export function eventsWriteInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_INSTALL_MIN, 600); }
 export function eventsInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_INSTALL_DAY, 200_000); }
+export function pushConfigIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_CONFIG_PER_IP, 60); }
+export function pushConfigInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_CONFIG_PER_INSTALL_MIN, 120); }
+export function pushSubscribeIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_SUBSCRIBE_PER_IP, 30); }
+export function pushSubscribeInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_SUBSCRIBE_PER_INSTALL_MIN, 60); }
+export function pushSubscribeInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_SUBSCRIBE_PER_INSTALL_DAY, 5_000); }
+export function pushUnsubscribeIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_UNSUBSCRIBE_PER_IP, 30); }
+export function pushUnsubscribeInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_UNSUBSCRIBE_PER_INSTALL_MIN, 60); }
+export function pushStatusIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_STATUS_PER_IP, 60); }
+export function pushStatusInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_STATUS_PER_INSTALL_MIN, 120); }
 
 function allow(key: string, limit: number, now = Date.now()): boolean {
   if (buckets.size > 20_000) {
@@ -109,4 +118,36 @@ export function allowEventsWriteIp(ip: string): boolean {
 
 export function allowEventsWriteInstall(installationId: string): boolean {
   return allow(`events-inst-write:${installationId}`, eventsWriteInstallMinuteLimit());
+}
+
+export function allowPushConfigIp(ip: string): boolean {
+  return allow(`push-config:${ip}`, pushConfigIpLimit());
+}
+
+export function allowPushConfigInstall(installationId: string): boolean {
+  return allow(`push-config-inst:${installationId}`, pushConfigInstallMinuteLimit());
+}
+
+export function allowPushSubscribeIp(ip: string): boolean {
+  return allow(`push-subscribe:${ip}`, pushSubscribeIpLimit());
+}
+
+export function allowPushSubscribeInstall(installationId: string): boolean {
+  return allow(`push-subscribe-inst:${installationId}`, pushSubscribeInstallMinuteLimit());
+}
+
+export function allowPushUnsubscribeIp(ip: string): boolean {
+  return allow(`push-unsubscribe:${ip}`, pushUnsubscribeIpLimit());
+}
+
+export function allowPushUnsubscribeInstall(installationId: string): boolean {
+  return allow(`push-unsubscribe-inst:${installationId}`, pushUnsubscribeInstallMinuteLimit());
+}
+
+export function allowPushStatusIp(ip: string): boolean {
+  return allow(`push-status:${ip}`, pushStatusIpLimit());
+}
+
+export function allowPushStatusInstall(installationId: string): boolean {
+  return allow(`push-status-inst:${installationId}`, pushStatusInstallMinuteLimit());
 }

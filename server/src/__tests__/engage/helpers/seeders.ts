@@ -317,6 +317,26 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, current_date, 'seed_event', 1, 1)`,
       [org, id]);
   },
+  website_push_vapid_keys: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_push_vapid_keys (organization_id, installation_id, public_key, secret_ciphertext, wrapped_data_key, key_id, fingerprint)
+       VALUES ($1, $2, 'seed-public-key', $3, $3, 'k1', 'seedfingerprint')`,
+      [org, id, Buffer.from([0])]);
+  },
+  website_push_subscriptions: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    const visitor = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_visitors (
+         id, organization_id, installation_id, token_prefix, visitor_hash, environment, expires_at, creation_id
+       ) VALUES (gen_random_uuid(), $1, $2, 'mvi_seedtok1', $3, 'production', now() + interval '180 days', gen_random_uuid())
+       RETURNING id`,
+      [org, id, randomHash()]);
+    await c.query(
+      `INSERT INTO engage.website_push_subscriptions (organization_id, installation_id, visitor_id, endpoint_hash, secret_ciphertext, key_id)
+       VALUES ($1, $2, $3, $4, $5, 'k1')`,
+      [org, id, visitor.rows[0]!.id, randomHash(), Buffer.from([0])]);
+  },
 };
 
 /** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */
