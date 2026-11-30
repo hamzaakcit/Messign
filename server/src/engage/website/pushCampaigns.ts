@@ -1,0 +1,309 @@
+import type { PoolClient } from 'pg';
+import { withEngageTenant } from '../db.js';
+import { WebsiteError } from './errors.js';
+import { verificationOpen } from './audience.js';
+import { ensureVapidKeysOn } from './pushVapid.js';
+import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pushAudience.js';
+
+/**
+ * Website push campaign CRUD and audience resolution (Phase 7d). No approval step (architecture doc,
+ * decision 2) — mirrors the one-off email/WhatsApp campaign (WP-38, ADR-018): a readiness check, then
+ * create-and-schedule in one call. Delivery itself is unchanged from Phase 7c: creating a campaign only
+ * inserts rows into engage.website_push_sends; pushDispatch.ts's existing claim-lease job, consent recheck
+ * and subscription recheck are the only thing that ever actually sends anything.
+ *
+ * Not in this phase: pause/resume (only cancel — a queued send turning into a paused one and back needs its
+ * own small state machine that nothing here needs yet), and no consent pre-filter when the audience is
+ * built (dispatch's own revalidation already refuses an ineligible send — this only means a since-withdrawn
+ * subscriber's send is queued and then correctly refused at send time, not skipped at queue time; an
+ * optimization for later, not a correctness gap).
+ */
+
+const NAME_MAX = 200;
+const TITLE_MAX = 200;
+const BODY_MAX = 2000;
+const URL_MAX = 2000;
+const TIMEZONE_MAX = 64;
+const MAX_ACTIONS = 2;
+const IDEMPOTENCY_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
+export interface PushAction { action: string; title: string }
+
+export interface CreatePushCampaignInput {
+  name: unknown;
+  title: unknown;
+  body?: unknown;
+  iconUrl?: unknown;
+  imageUrl?: unknown;
+  destinationUrl?: unknown;
+  actions?: unknown;
+  audienceRule?: unknown;
+  scheduledAt?: unknown;
+  timezone?: unknown;
+  idempotencyKey?: unknown;
+}
+
+interface ValidatedInput {
+  name: string;
+  title: string;
+  body: string | null;
+  iconUrl: string | null;
+  imageUrl: string | null;
+  destinationUrl: string | null;
+  actions: PushAction[];
+  audienceRule: AudienceRule;
+  scheduledAt: Date;
+  timezone: string;
+  idempotencyKey: string | null;
+}
+
+export interface SendCounts { queued: number; sending: number; accepted: number; failed: number; clicked: number }
+
+export interface PushCampaignView {
+  id: string;
+  name: string;
+  title: string;
+  body: string | null;
+  iconUrl: string | null;
+  imageUrl: string | null;
+  destinationUrl: string | null;
+  actions: PushAction[];
+  audienceRule: AudienceRule;
+  status: string;
+  scheduledAt: string;
+  timezone: string;
+  createdAt: string;
+  sendCounts: SendCounts;
+}
+
+function isNonEmptyString(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.trim().length >= 1 && value.length <= max;
+}
+function isHttpsUrl(value: string): boolean {
+  try { return new URL(value).protocol === 'https:'; } catch { return false; }
+}
+function isSameOrigin(value: string, origin: string): boolean {
+  try { return new URL(value).origin === origin; } catch { return false; }
+}
+
+function validateActions(value: unknown): PushAction[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ACTIONS) throw new WebsiteError(400, 'Invalid actions', 'invalid');
+  return value.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new WebsiteError(400, 'Invalid actions', 'invalid');
+    const { action, title } = item as Record<string, unknown>;
+    if (!isNonEmptyString(action, 100) || !isNonEmptyString(title, 50)) throw new WebsiteError(400, 'Invalid actions', 'invalid');
+    return { action, title };
+  });
+}
+
+function validateUrl(value: unknown, field: string): string | null {
+  if (value === undefined || value === null) return null;
+  if (!isNonEmptyString(value, URL_MAX) || !isHttpsUrl(value)) throw new WebsiteError(400, `Invalid ${field}`, 'invalid');
+  return value;
+}
+
+function validateInput(raw: CreatePushCampaignInput, installationOrigin: string): ValidatedInput {
+  if (!isNonEmptyString(raw.name, NAME_MAX)) throw new WebsiteError(400, 'Invalid name', 'invalid');
+  if (!isNonEmptyString(raw.title, TITLE_MAX)) throw new WebsiteError(400, 'Invalid title', 'invalid');
+  let body: string | null = null;
+  if (raw.body !== undefined && raw.body !== null) {
+    if (!isNonEmptyString(raw.body, BODY_MAX)) throw new WebsiteError(400, 'Invalid body', 'invalid');
+    body = raw.body;
+  }
+
+  const iconUrl = validateUrl(raw.iconUrl, 'iconUrl');
+  const imageUrl = validateUrl(raw.imageUrl, 'imageUrl');
+  const destinationUrl = validateUrl(raw.destinationUrl, 'destinationUrl');
+  if (destinationUrl && !isSameOrigin(destinationUrl, installationOrigin)) {
+    throw new WebsiteError(400, 'destinationUrl must be on the installation\'s own origin', 'cross_origin_destination');
+  }
+
+  const actions = validateActions(raw.actions);
+  const audienceRule = raw.audienceRule === undefined ? { all: true as const } : parseAudienceRule(raw.audienceRule);
+  if (!audienceRule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
+
+  let scheduledAt = new Date();
+  if (raw.scheduledAt !== undefined && raw.scheduledAt !== null) {
+    if (typeof raw.scheduledAt !== 'string' || !Number.isFinite(Date.parse(raw.scheduledAt))) throw new WebsiteError(400, 'Invalid scheduledAt', 'invalid');
+    scheduledAt = new Date(raw.scheduledAt);
+  }
+
+  let timezone = 'UTC';
+  if (raw.timezone !== undefined && raw.timezone !== null) {
+    if (!isNonEmptyString(raw.timezone, TIMEZONE_MAX)) throw new WebsiteError(400, 'Invalid timezone', 'invalid');
+    timezone = raw.timezone;
+  }
+
+  let idempotencyKey: string | null = null;
+  if (raw.idempotencyKey !== undefined && raw.idempotencyKey !== null) {
+    if (typeof raw.idempotencyKey !== 'string' || !IDEMPOTENCY_RE.test(raw.idempotencyKey)) throw new WebsiteError(400, 'Invalid idempotencyKey', 'invalid');
+    idempotencyKey = raw.idempotencyKey;
+  }
+
+  return { name: raw.name.trim(), title: raw.title.trim(), body, iconUrl, imageUrl, destinationUrl, actions, audienceRule, scheduledAt, timezone, idempotencyKey };
+}
+
+async function loadInstallationOrigin(c: PoolClient, orgId: string, installationId: string): Promise<string> {
+  const r = await c.query<{ origin: string; status: string; verification_expires_at: Date | null }>(
+    `SELECT origin, status, verification_expires_at FROM engage.website_installations WHERE organization_id = $1 AND id = $2`,
+    [orgId, installationId],
+  );
+  const row = r.rows[0];
+  if (!row) throw new WebsiteError(404, 'Installation not found', 'not_found');
+  if (row.status !== 'active') throw new WebsiteError(409, 'Installation is not active', 'not_active');
+  if (!verificationOpen(row.verification_expires_at, new Date())) throw new WebsiteError(409, 'Domain verification is not current', 'verification_required');
+  return row.origin;
+}
+
+/** Published policy must still list website_marketing (a tenant may have narrowed its categories since
+ * subscriptions were created), and a VAPID pair must exist before any send is queued against it. */
+async function assertReady(c: PoolClient, orgId: string, installationId: string): Promise<void> {
+  const policy = await c.query<{ categories: string[] }>(
+    `SELECT categories FROM engage.website_consent_policies WHERE organization_id = $1 AND installation_id = $2 AND status = 'published'`,
+    [orgId, installationId],
+  );
+  const categories = policy.rows[0]?.categories;
+  if (!categories) throw new WebsiteError(409, 'No published consent policy', 'policy_unpublished');
+  if (!categories.includes('website_marketing')) throw new WebsiteError(409, 'The published policy does not include website_marketing', 'category_not_published');
+  await ensureVapidKeysOn(c, orgId, installationId);
+}
+
+export async function createPushCampaign(
+  orgId: string, installationId: string, raw: CreatePushCampaignInput,
+): Promise<{ campaign: PushCampaignView; recipientsQueued: number }> {
+  return withEngageTenant(orgId, async (c) => {
+    const origin = await loadInstallationOrigin(c, orgId, installationId);
+    const input = validateInput(raw, origin);
+
+    if (input.idempotencyKey) {
+      const existing = await c.query<{ id: string }>(
+        `SELECT id FROM engage.website_push_campaigns WHERE installation_id = $1 AND idempotency_key = $2`,
+        [installationId, input.idempotencyKey],
+      );
+      if (existing.rows[0]) {
+        const campaign = await loadCampaignView(c, orgId, existing.rows[0]!.id);
+        return { campaign, recipientsQueued: totalSends(campaign.sendCounts) };
+      }
+    }
+
+    await assertReady(c, orgId, installationId);
+
+    const inserted = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_push_campaigns
+         (organization_id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, 'scheduled', $11, $12, $13)
+       RETURNING id`,
+      [
+        orgId, installationId, input.name, input.title, input.body, input.iconUrl, input.imageUrl, input.destinationUrl,
+        JSON.stringify(input.actions), JSON.stringify(input.audienceRule), input.scheduledAt.toISOString(), input.timezone, input.idempotencyKey,
+      ],
+    );
+    const campaignId = inserted.rows[0]!.id;
+    const recipientsQueued = await queueSends(c, orgId, installationId, campaignId, input.audienceRule, input.scheduledAt);
+    const campaign = await loadCampaignView(c, orgId, campaignId);
+    return { campaign, recipientsQueued };
+  });
+}
+
+/**
+ * Resolves the audience rule against eligible visitors, joins to each one's active subscription, and
+ * inserts one queued send per subscription — one INSERT ... SELECT, no visitor list ever materialized in
+ * this process. ON CONFLICT DO NOTHING makes this safe to call again for the same campaign (it never will
+ * be, today, but costs nothing to have be true).
+ */
+async function queueSends(
+  c: PoolClient, orgId: string, installationId: string, campaignId: string, rule: AudienceRule, scheduledAt: Date,
+): Promise<number> {
+  const compiled = compileAudienceRule(rule, 5);
+  const result = await c.query(
+    `INSERT INTO engage.website_push_sends (organization_id, campaign_id, subscription_id, next_attempt_at)
+     SELECT v.organization_id, $1::uuid, sub.id, $2::timestamptz
+       FROM engage.website_visitors v
+       JOIN engage.website_push_subscriptions sub
+         ON sub.visitor_id = v.id AND sub.installation_id = v.installation_id AND sub.status = 'active'
+      WHERE v.organization_id = $3 AND v.installation_id = $4
+        AND v.revoked_at IS NULL AND v.storage_withdrawn_at IS NULL AND v.expires_at > now()
+        AND (${compiled.where})
+     ON CONFLICT (campaign_id, subscription_id) DO NOTHING`,
+    [campaignId, scheduledAt.toISOString(), orgId, installationId, ...compiled.params],
+  );
+  return result.rowCount ?? 0;
+}
+
+export async function listPushCampaigns(orgId: string, installationId: string): Promise<PushCampaignView[]> {
+  return withEngageTenant(orgId, async (c) => {
+    const ids = await c.query<{ id: string }>(
+      `SELECT id FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 ORDER BY created_at DESC`,
+      [orgId, installationId],
+    );
+    const views: PushCampaignView[] = [];
+    for (const row of ids.rows) views.push(await loadCampaignView(c, orgId, row.id));
+    return views;
+  });
+}
+
+export async function getPushCampaign(orgId: string, installationId: string, campaignId: string): Promise<PushCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    const owned = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+    if ((owned.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Campaign not found', 'not_found');
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+/** A queued send still waiting to be claimed is canceled outright; one already claimed, sent, or clicked is
+ * left exactly as it is — canceling a campaign stops what has not gone out yet, not history. */
+export async function cancelPushCampaign(orgId: string, installationId: string, campaignId: string): Promise<PushCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    const updated = await c.query(
+      `UPDATE engage.website_push_campaigns SET status = 'canceled', updated_at = now()
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status IN ('scheduled', 'sending')`,
+      [orgId, installationId, campaignId],
+    );
+    if ((updated.rowCount ?? 0) === 0) {
+      const exists = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+      throw new WebsiteError((exists.rowCount ?? 0) === 0 ? 404 : 409, (exists.rowCount ?? 0) === 0 ? 'Campaign not found' : 'Campaign is not cancelable', (exists.rowCount ?? 0) === 0 ? 'not_found' : 'not_cancelable');
+    }
+    await c.query(
+      `UPDATE engage.website_push_sends SET status = 'failed', error_code = 'campaign_canceled', updated_at = now()
+        WHERE campaign_id = $1 AND status = 'queued'`,
+      [campaignId],
+    );
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+function totalSends(counts: SendCounts): number {
+  return counts.queued + counts.sending + counts.accepted + counts.failed + counts.clicked;
+}
+
+async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string): Promise<PushCampaignView> {
+  const row = await c.query<{
+    id: string; name: string; title: string; body: string | null; icon_url: string | null; image_url: string | null;
+    destination_url: string | null; actions: PushAction[]; audience_rule: AudienceRule; status: string;
+    scheduled_at: Date; timezone: string; created_at: Date;
+  }>(
+    `SELECT id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, created_at
+       FROM engage.website_push_campaigns WHERE organization_id = $1 AND id = $2`,
+    [orgId, campaignId],
+  );
+  const campaign = row.rows[0];
+  if (!campaign) throw new WebsiteError(404, 'Campaign not found', 'not_found');
+
+  const counts = await c.query<{ status: string; n: string }>(
+    `SELECT status, count(*)::text AS n FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 GROUP BY status`,
+    [orgId, campaignId],
+  );
+  const sendCounts: SendCounts = { queued: 0, sending: 0, accepted: 0, failed: 0, clicked: 0 };
+  for (const r of counts.rows) {
+    if (r.status in sendCounts) sendCounts[r.status as keyof SendCounts] = Number(r.n);
+  }
+
+  return {
+    id: campaign.id, name: campaign.name, title: campaign.title, body: campaign.body,
+    iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
+    actions: campaign.actions, audienceRule: campaign.audience_rule, status: campaign.status,
+    scheduledAt: campaign.scheduled_at.toISOString(), timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
+    sendCounts,
+  };
+}

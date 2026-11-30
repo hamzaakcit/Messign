@@ -1,0 +1,316 @@
+/**
+ * Website push campaigns and the audience compiler (Phase 7d) on real Postgres.
+ * ENGAGE_TEST_ADMIN_URL=postgresql://me@127.0.0.1:5432/engage_scratch npx vitest run src/__tests__/engage/engageWebsitePushCampaigns.integration.test.ts
+ */
+import { randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
+import { clearWebsiteLimits } from '../../engage/website/limits.js';
+import { pushDispatchDeps, runPushDispatch } from '../../engage/website/pushDispatch.js';
+
+describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () => {
+  let f: TenancyFixture;
+  let app: TestApp;
+  const master = randomBytes(32).toString('hex');
+  const real = pushDispatchDeps.sendWebPush;
+  const u = () => Math.random().toString(36).slice(2, 10);
+  const originFor = () => `https://shop-${u()}.example.com`;
+  const TEXT = 'Subscribe to notifications from this shop.';
+  const GOOD_ENDPOINT = () => `https://fcm.googleapis.com/fcm/send/${u()}${u()}`;
+
+  interface Tn { org: string; admin: string }
+  interface Inst { origin: string; id: string; siteKey: string; version: number }
+
+  async function tenant(): Promise<Tn> {
+    const t = await f.provisionTenant(`Campaign ${u()}`);
+    return { org: t.organization.id, admin: token(t.admin.authUserId, t.organization.id) };
+  }
+
+  async function install(t: Tn, categories: string[] = ['essential', 'website_marketing']): Promise<Inst> {
+    const origin = originFor();
+    const created = await app.http('/website/installations', { token: t.admin, body: { origin, environment: 'production', label: 'Shop' } });
+    expect(created.status).toBe(201);
+    const id = String(created.json.id);
+    await f.admin.query(
+      `UPDATE engage.website_installations
+          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+        WHERE organization_id = $1 AND id = $2`, [t.org, id]);
+    expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+    const key = await app.http(`/website/installations/${id}/keys`, { token: t.admin, body: {} });
+    expect(key.status).toBe(201);
+    const draft = await app.http(`/website/installations/${id}/consent-policy`, { token: t.admin, method: 'PUT', body: { policyText: TEXT, categories } });
+    expect(draft.status).toBe(200);
+    const published = await app.http(`/website/installations/${id}/consent-policy/publish`, { token: t.admin, body: {} });
+    expect(published.status).toBe(200);
+    return { origin, id, siteKey: String(key.json.siteKey), version: Number((published.json as { published?: { version: number } }).published?.version) };
+  }
+
+  async function call(method: string, path: string, origin: string, siteKey: string, body?: unknown) {
+    const headers: Record<string, string> = { origin, 'x-site-key': siteKey };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const r = await fetch(`${app.baseUrl}/website/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text();
+    let json: Record<string, unknown> = {};
+    try { json = text ? JSON.parse(text) as Record<string, unknown> : {}; } catch { /* not JSON */ }
+    return { status: r.status, json };
+  }
+
+  /** A real subscription, with its visitor's created_at optionally backdated for new/returning-visitor rules. */
+  async function subscribe(inst: Inst, over: { createdDaysAgo?: number } = {}): Promise<{ subscriptionId: string; visitorId: string; endpoint: string }> {
+    const config = await call('GET', '/push/config', inst.origin, inst.siteKey);
+    expect(config.status).toBe(200);
+    const clientConsentId = randomUUID();
+    const consented = await call('POST', '/consent', inst.origin, inst.siteKey, {
+      requestId: randomUUID(), clientConsentId, policyVersion: inst.version,
+      choices: [{ category: 'essential', decision: 'granted' }, { category: 'website_marketing', decision: 'granted' }],
+    });
+    expect(consented.status).toBe(200);
+    const visitor = await call('POST', '/visitors', inst.origin, inst.siteKey, { creationId: randomUUID(), receiptId: consented.json.receiptId });
+    expect(visitor.status).toBe(201);
+    const endpoint = GOOD_ENDPOINT();
+    const subscribed = await call('POST', '/push/subscribe', inst.origin, inst.siteKey, {
+      clientConsentId, policyVersion: inst.version, visitorToken: visitor.json.visitorToken,
+      subscription: { endpoint, keys: { p256dh: 'p256dh-value', auth: 'auth-value' } },
+    });
+    expect(subscribed.status).toBe(200);
+    const subRow = await lookupSubscription(inst, subscribed.json.subscriptionId as string);
+    if (over.createdDaysAgo) {
+      await f.admin.query(`UPDATE engage.website_visitors SET created_at = now() - ($1::text || ' days')::interval WHERE id = $2`, [over.createdDaysAgo, subRow.visitorId]);
+    }
+    return { subscriptionId: String(subscribed.json.subscriptionId), visitorId: subRow.visitorId, endpoint };
+  }
+
+  async function lookupSubscription(inst: Inst, subscriptionId: string): Promise<{ visitorId: string }> {
+    const r = await f.admin.query<{ visitor_id: string }>(
+      `SELECT visitor_id FROM engage.website_push_subscriptions WHERE id = $1 AND installation_id = $2`,
+      [subscriptionId, inst.id],
+    );
+    return { visitorId: r.rows[0]!.visitor_id };
+  }
+
+  async function seedEvent(inst: Inst, visitorId: string, name: string, properties: Record<string, unknown> = {}): Promise<void> {
+    await f.admin.query('SELECT engage.ensure_website_event_partition(now())');
+    await f.admin.query(
+      `INSERT INTO engage.website_events (organization_id, installation_id, visitor_id, client_consent_id, client_event_id, name, category, policy_version, properties, occurred_at)
+       SELECT organization_id, $1, $2, gen_random_uuid(), $3, $4, 'analytics', 1, $5::jsonb, now()
+         FROM engage.website_installations WHERE id = $1`,
+      [inst.id, visitorId, `seed-${randomUUID()}`, name, JSON.stringify(properties)],
+    );
+  }
+
+  async function campaign(t: Tn, inst: Inst, body: Record<string, unknown> = {}) {
+    return app.http(`/website/installations/${inst.id}/push-campaigns`, { token: t.admin, body: { name: 'Test', title: 'Hello', ...body } });
+  }
+
+  beforeAll(async () => {
+    process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
+    process.env.WEBSITE_VISITOR_ISSUANCE = 'on';
+    process.env.ENGAGE_MASTER_KEY = master;
+    process.env.ENGAGE_MASTER_KEY_ID = 'k1';
+    process.env.ENGAGE_VAPID_SUBJECT = 'mailto:test@example.com';
+    delete process.env.ENGAGE_MASTER_KEYS_OLD;
+    f = await setupTenancyFixture();
+    app = await startEngageApp();
+  }, 120_000);
+  afterAll(async () => {
+    delete process.env.ENGAGE_WEBSITE_ENVIRONMENT;
+    delete process.env.WEBSITE_VISITOR_ISSUANCE;
+    delete process.env.ENGAGE_MASTER_KEY;
+    delete process.env.ENGAGE_MASTER_KEY_ID;
+    delete process.env.ENGAGE_VAPID_SUBJECT;
+    await app?.close();
+    await f?.teardown();
+  });
+  beforeEach(() => { clearWebsiteLimits(); });
+  afterEach(() => { pushDispatchDeps.sendWebPush = real; });
+
+  it('queues one send per eligible subscription with the default {all: true} audience', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const a = await subscribe(inst);
+    const b = await subscribe(inst);
+    const r = await campaign(t, inst);
+    expect(r.status).toBe(201);
+    expect(r.json.recipientsQueued).toBe(2);
+    expect((r.json.campaign as Record<string, unknown>).status).toBe('scheduled');
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows.map((row: { subscription_id: string }) => row.subscription_id).sort()).toEqual([a.subscriptionId, b.subscriptionId].sort());
+  });
+
+  it('new_visitors only queues visitors created within the window', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const fresh = await subscribe(inst);
+    const old = await subscribe(inst, { createdDaysAgo: 30 });
+    const r = await campaign(t, inst, { audienceRule: { new_visitors: { sinceDays: 7 } } });
+    expect(r.status).toBe(201);
+    expect(r.json.recipientsQueued).toBe(1);
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows[0]!.subscription_id).toBe(fresh.subscriptionId);
+  });
+
+  it('returning_visitors only queues visitors older than a day', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const fresh = await subscribe(inst);
+    const old = await subscribe(inst, { createdDaysAgo: 30 });
+    const r = await campaign(t, inst, { audienceRule: { returning_visitors: true } });
+    expect(r.json.recipientsQueued).toBe(1);
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows[0]!.subscription_id).toBe(old.subscriptionId);
+  });
+
+  it('performed_event only queues visitors with that event in the window', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const shopper = await subscribe(inst);
+    const browser = await subscribe(inst);
+    await seedEvent(inst, shopper.visitorId, 'add_to_cart');
+    const r = await campaign(t, inst, { audienceRule: { performed_event: { name: 'add_to_cart', withinDays: 7 } } });
+    expect(r.json.recipientsQueued).toBe(1);
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows[0]!.subscription_id).toBe(shopper.subscriptionId);
+  });
+
+  it('did_not_perform_event excludes visitors who already did it', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const converted = await subscribe(inst);
+    const notYet = await subscribe(inst);
+    await seedEvent(inst, converted.visitorId, 'purchase');
+    const r = await campaign(t, inst, { audienceRule: { did_not_perform_event: { name: 'purchase', withinDays: 14 } } });
+    expect(r.json.recipientsQueued).toBe(1);
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows[0]!.subscription_id).toBe(notYet.subscriptionId);
+  });
+
+  it('viewed_page matches a glob pattern against the page_view url property', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const match = await subscribe(inst);
+    const miss = await subscribe(inst);
+    await seedEvent(inst, match.visitorId, 'page_view', { url: '/collections/shoes' });
+    await seedEvent(inst, miss.visitorId, 'page_view', { url: '/about' });
+    const r = await campaign(t, inst, { audienceRule: { viewed_page: { pattern: '/collections/*', withinDays: 7 } } });
+    expect(r.json.recipientsQueued).toBe(1);
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows[0]!.subscription_id).toBe(match.subscriptionId);
+  });
+
+  it('composes and/or rules correctly', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const both = await subscribe(inst);
+    const onlyCart = await subscribe(inst);
+    const neither = await subscribe(inst);
+    await seedEvent(inst, both.visitorId, 'add_to_cart');
+    await seedEvent(inst, both.visitorId, 'newsletter_signup');
+    await seedEvent(inst, onlyCart.visitorId, 'add_to_cart');
+    const r = await campaign(t, inst, {
+      audienceRule: { and: [{ performed_event: { name: 'add_to_cart', withinDays: 7 } }, { performed_event: { name: 'newsletter_signup', withinDays: 7 } }] },
+    });
+    expect(r.json.recipientsQueued).toBe(1);
+    const sends = await f.admin.query(`SELECT subscription_id FROM engage.website_push_sends WHERE campaign_id = $1`, [(r.json.campaign as Record<string, unknown>).id]);
+    expect(sends.rows[0]!.subscription_id).toBe(both.subscriptionId);
+  });
+
+  it('refuses a cross-origin destinationUrl', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const r = await campaign(t, inst, { destinationUrl: 'https://not-this-shop.example.com/sale' });
+    expect(r.status).toBe(400);
+    expect(r.json.code).toBe('cross_origin_destination');
+  });
+
+  it('refuses a campaign when the published policy does not include website_marketing', async () => {
+    const t = await tenant();
+    const inst = await install(t, ['essential', 'analytics']); // no website_marketing
+    const r = await campaign(t, inst);
+    expect(r.status).toBe(409);
+    expect(r.json.code).toBe('category_not_published');
+  });
+
+  it('is idempotent: the same idempotencyKey returns the original campaign instead of creating a second one', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    await subscribe(inst);
+    const key = `camp-${u()}`;
+    const first = await campaign(t, inst, { idempotencyKey: key });
+    const second = await campaign(t, inst, { idempotencyKey: key, title: 'Different title, ignored' });
+    expect(second.status).toBe(201);
+    expect((second.json.campaign as Record<string, unknown>).id).toBe((first.json.campaign as Record<string, unknown>).id);
+    const count = await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_push_campaigns WHERE installation_id = $1`, [inst.id]);
+    expect(count.rows[0]!.n).toBe(1);
+  });
+
+  it('lists and fetches a campaign with live send counts, and refuses another tenant', async () => {
+    const a = await tenant();
+    const b = await tenant();
+    const instA = await install(a);
+    await subscribe(instA);
+    const created = await campaign(a, instA);
+    const campaignId = (created.json.campaign as Record<string, unknown>).id as string;
+
+    const list = await app.http(`/website/installations/${instA.id}/push-campaigns`, { token: a.admin, method: 'GET' });
+    expect(list.status).toBe(200);
+    expect((list.json.campaigns as unknown[]).length).toBe(1);
+
+    const detail = await app.http(`/website/installations/${instA.id}/push-campaigns/${campaignId}`, { token: a.admin, method: 'GET' });
+    expect(detail.status).toBe(200);
+    expect((detail.json as Record<string, unknown>).sendCounts).toEqual({ queued: 1, sending: 0, accepted: 0, failed: 0, clicked: 0 });
+
+    const instB = await install(b);
+    const cross = await app.http(`/website/installations/${instB.id}/push-campaigns/${campaignId}`, { token: b.admin, method: 'GET' });
+    expect(cross.status).toBe(404);
+  });
+
+  it('cancel stops the remaining queued sends but leaves an already-accepted one alone', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const alreadySent = await subscribe(inst);
+    const toCancel = await subscribe(inst);
+    const created = await campaign(t, inst);
+    const campaignId = (created.json.campaign as Record<string, unknown>).id as string;
+
+    // Simulates one recipient already having been dispatched by an earlier tick, before cancel is requested.
+    await f.admin.query(
+      `UPDATE engage.website_push_sends SET status = 'accepted' WHERE campaign_id = $1 AND subscription_id = $2`,
+      [campaignId, alreadySent.subscriptionId],
+    );
+
+    const canceled = await app.http(`/website/installations/${inst.id}/push-campaigns/${campaignId}/cancel`, { token: t.admin, body: {} });
+    expect(canceled.status).toBe(200);
+    expect((canceled.json as Record<string, unknown>).status).toBe('canceled');
+
+    const rows = await f.admin.query<{ subscription_id: string; status: string }>(`SELECT subscription_id, status FROM engage.website_push_sends WHERE campaign_id = $1`, [campaignId]);
+    const byId = new Map(rows.rows.map((row) => [row.subscription_id, row.status]));
+    expect(byId.get(alreadySent.subscriptionId)).toBe('accepted');
+    expect(byId.get(toCancel.subscriptionId)).toBe('failed');
+  });
+
+  it('end to end: a queued campaign is actually delivered by the dispatch job', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const sub = await subscribe(inst);
+    const created = await campaign(t, inst);
+    expect(created.json.recipientsQueued).toBe(1);
+    const campaignId = (created.json.campaign as Record<string, unknown>).id as string;
+
+    // Other tests in this file leave their own queued sends behind (they test campaign creation, not
+    // dispatch) — runPushDispatch() legitimately sweeps every organization's due work in one tick, so this
+    // checks this campaign's own send, not the aggregate stats, which that leftover state would inflate.
+    pushDispatchDeps.sendWebPush = async () => ({ statusCode: 201, body: '', headers: {} });
+    await runPushDispatch();
+
+    const send = await f.admin.query<{ status: string }>(
+      `SELECT status FROM engage.website_push_sends WHERE campaign_id = $1 AND subscription_id = $2`, [campaignId, sub.subscriptionId],
+    );
+    expect(send.rows[0]!.status).toBe('accepted');
+
+    const events = await f.admin.query(
+      `SELECT name FROM engage.website_events WHERE installation_id = $1 AND name = 'push_delivered'`, [inst.id],
+    );
+    expect(events.rows).toHaveLength(1);
+  });
+});
