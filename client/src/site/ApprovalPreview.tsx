@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight, CircleSlash, Clock, RotateCcw } from 'lucide-react';
 
 /**
@@ -17,6 +17,10 @@ import { ChevronLeft, ChevronRight, CircleSlash, Clock, RotateCcw } from 'lucide
  *
  * Because the decision exists only after an approved, active version runs, the Decision stage shows no decision until the
  * example has been approved. A visitor cannot see "approval pending" and "message decided" at the same time.
+ *
+ * Layout: only the current stage is rendered, so the preview is as tall as that stage's content. The stage selector sits
+ * above the content, and Previous, Next and Restart sit directly below it. Those controls keep their place when the stage
+ * changes, so focus stays on the control the visitor used.
  */
 
 const STAGES = [
@@ -26,21 +30,6 @@ const STAGES = [
 ] as const;
 
 type StageId = (typeof STAGES)[number]['id'];
-
-/**
- * Inactive stages are inert: removed from focus and from the accessibility tree at once. The fade is visual only, so a
- * Tab pressed during the fade cannot land on a control that is about to disappear.
- */
-const inertWhen = (inert: boolean) => (element: HTMLElement | null): void => {
-  element?.toggleAttribute('inert', inert);
-};
-
-/**
- * Content that is not shown is hidden with visibility, never removed. It keeps its place in the layout, so the preview is
- * as tall as its tallest state at every width and text size, and no state change moves the page. Hidden content is not
- * focusable and is not announced.
- */
-const hiddenWhen = (hide: boolean): CSSProperties | undefined => (hide ? { visibility: 'hidden' } : undefined);
 
 export function ApprovalPreview(): JSX.Element {
   const [stage, setStage] = useState<StageId>(1);
@@ -72,8 +61,6 @@ export function ApprovalPreview(): JSX.Element {
     setAnnouncement('Approved example shown. The decision stage is now available.');
   };
 
-  const isActive = (id: StageId): boolean => stage === id;
-
   return (
     <section className="ms-preview ms-preview-enter" aria-labelledby="approval-preview-title">
       <header className="ms-preview__bar">
@@ -81,9 +68,7 @@ export function ApprovalPreview(): JSX.Element {
         <h2 id="approval-preview-title" className="ms-preview__title">
           Journey: Follow-up message
         </h2>
-        <p className="ms-preview__explain">
-          Journeys wait for approval. Marketing sends are decided before they are sent.
-        </p>
+        <p className="ms-preview__explain">Journeys wait for approval. Marketing sends are decided before they are sent.</p>
         <p className="ms-preview__disclosure">Interactions do not change a live workspace.</p>
       </header>
 
@@ -93,7 +78,7 @@ export function ApprovalPreview(): JSX.Element {
             key={item.id}
             type="button"
             className="ms-preview__stage"
-            aria-current={isActive(item.id) ? 'step' : undefined}
+            aria-current={stage === item.id ? 'step' : undefined}
             onClick={() => goTo(item.id)}
           >
             {item.name}
@@ -102,145 +87,125 @@ export function ApprovalPreview(): JSX.Element {
       </div>
 
       <div className="ms-preview__body">
-        {/* Stage 1 */}
-        <section
-          ref={inertWhen(!isActive(1))}
-          className="ms-preview__panel"
-          data-active={isActive(1)}
-          aria-hidden={!isActive(1)}
-          aria-labelledby="preview-stage-1"
-        >
-          <h3 id="preview-stage-1" className="ms-preview__heading">
-            Prepare
-          </h3>
-          <dl className="ms-preview__facts">
-            <div>
-              <dt>Journey</dt>
-              <dd>Follow-up message</dd>
-            </div>
-            <div>
-              <dt>Version status</dt>
-              <dd>Draft, not approved</dd>
-            </div>
-            <div>
-              <dt>Trigger</dt>
-              <dd>An event, an API call, a date, or a segment</dd>
-            </div>
-            <div>
-              <dt>Message step</dt>
-              <dd>A template, with variables filled in when the message is created</dd>
-            </div>
-          </dl>
-          <p className="ms-preview__text">
-            <strong>Next step:</strong> an administrator approves this version. Activation is refused until it is approved.
-          </p>
-        </section>
-
-        {/* Stage 2 */}
-        <section
-          ref={inertWhen(!isActive(2))}
-          className="ms-preview__panel"
-          data-active={isActive(2)}
-          aria-hidden={!isActive(2)}
-          aria-labelledby="preview-stage-2"
-        >
-          <h3 id="preview-stage-2" className="ms-preview__heading">
-            Approve
-          </h3>
-          <p className="ms-preview__text">
-            Approval is a separate step. Only an administrator can approve a version, and activation is refused until it is
-            approved.
-          </p>
-          <button
-            type="button"
-            className="ms-preview__secondary"
-            aria-expanded={detailsOpen}
-            aria-controls="preview-approval-details"
-            onClick={() => setDetailsOpen((open) => !open)}
-          >
-            View approval
-          </button>
-          <div id="preview-approval-details" className="ms-preview__details" style={hiddenWhen(!detailsOpen)}>
+        {stage === 1 ? (
+          <section className="ms-preview__panel" aria-labelledby="preview-stage-1">
+            <h3 id="preview-stage-1" className="ms-preview__heading">
+              Prepare
+            </h3>
             <dl className="ms-preview__facts">
               <div>
-                <dt>What is recorded</dt>
-                <dd>The approver and the time of approval.</dd>
+                <dt>Journey</dt>
+                <dd>Follow-up message</dd>
               </div>
               <div>
-                <dt>What approval allows</dt>
-                <dd>Activation. Customers enter a journey only while its version is active.</dd>
+                <dt>Version status</dt>
+                <dd>Draft, not approved</dd>
+              </div>
+              <div>
+                <dt>Trigger</dt>
+                <dd>An event, an API call, a date, or a segment</dd>
+              </div>
+              <div>
+                <dt>Message step</dt>
+                <dd>A template, with variables filled in when the message is created</dd>
               </div>
             </dl>
-            {/* The same button stays in place after it is used, so keyboard focus is never lost. */}
-            <button
-              type="button"
-              className="ms-preview__secondary"
-              aria-disabled={approved}
-              onClick={showApprovedExample}
-            >
-              {approved ? 'Approved example shown' : 'Show an approved example'}
-            </button>
-            <p className="ms-preview__status" style={hiddenWhen(!approved)}>
-              <span>Version status: Approved (example). Stage 3 is now available.</span>
+            <p className="ms-preview__text">
+              <strong>Next step:</strong> an administrator approves this version. Activation is refused until it is approved.
             </p>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
-        {/* Stage 3 */}
-        <section
-          ref={inertWhen(!isActive(3))}
-          className="ms-preview__panel"
-          data-active={isActive(3)}
-          aria-hidden={!isActive(3)}
-          aria-labelledby="preview-stage-3"
-        >
-          <h3 id="preview-stage-3" className="ms-preview__heading">
-            Decision
-          </h3>
-          {/* Both outcomes occupy the same cell; only the one that matches the example is shown. */}
-          <div className="ms-preview__variants">
-            <div className="ms-preview__variant" style={hiddenWhen(!approved)}>
-              <p className="ms-decision" data-state="blocked">
-                <CircleSlash className="h-4 w-4 shrink-0" aria-hidden />
-                <span>Blocked</span>
-              </p>
-              <p className="ms-preview__text">
-                <strong>Reason:</strong> Marketing consent is required before this message can be sent.
-              </p>
-              <dl className="ms-preview__facts">
-                <div>
-                  <dt>Journey version</dt>
-                  <dd>Approved, then active (example)</dd>
-                </div>
-                <div>
-                  <dt>Customer</dt>
-                  <dd>Example customer</dd>
-                </div>
-                <div>
-                  <dt>Marketing consent</dt>
-                  <dd>Not recorded</dd>
-                </div>
-              </dl>
-              <p className="ms-preview__note">A blocked message is not sent.</p>
+        {stage === 2 ? (
+          <section className="ms-preview__panel" aria-labelledby="preview-stage-2">
+            <h3 id="preview-stage-2" className="ms-preview__heading">
+              Approve
+            </h3>
+            <p className="ms-preview__text">
+              Approval is a separate step. Only an administrator can approve a version, and activation is refused until it is
+              approved.
+            </p>
+            <div className="ms-preview__actions">
+              <button
+                type="button"
+                className="ms-preview__secondary"
+                aria-expanded={detailsOpen}
+                aria-controls="preview-approval-details"
+                onClick={() => setDetailsOpen((open) => !open)}
+              >
+                View approval
+              </button>
+              {/* The region stays in place so aria-controls always names an element; its content appears on request. */}
+              <div id="preview-approval-details" className="ms-preview__details">
+                {detailsOpen ? (
+                  <dl className="ms-preview__facts">
+                    <div>
+                      <dt>What is recorded</dt>
+                      <dd>The approver and the time of approval.</dd>
+                    </div>
+                    <div>
+                      <dt>What approval allows</dt>
+                      <dd>Activation. Customers enter a journey only while its version is active.</dd>
+                    </div>
+                  </dl>
+                ) : null}
+              </div>
+              {/* The same button stays in place after it is used, so keyboard focus is never lost. */}
+              <button type="button" className="ms-preview__secondary" aria-disabled={approved} onClick={showApprovedExample}>
+                {approved ? 'Approved example shown' : 'Show an approved example'}
+              </button>
             </div>
-            <div className="ms-preview__variant" style={hiddenWhen(approved)}>
+            {approved ? (
+              <p className="ms-preview__status">
+                <span>Version status: Approved (example). Stage 3 is now available.</span>
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
+        {stage === 3 ? (
+          <section className="ms-preview__panel" aria-labelledby="preview-stage-3">
+            <h3 id="preview-stage-3" className="ms-preview__heading">
+              Decision
+            </h3>
+            {approved ? (
+              <>
+                <p className="ms-decision" data-state="blocked">
+                  <CircleSlash className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>Blocked</span>
+                </p>
+                <p className="ms-preview__text">
+                  <strong>Reason:</strong> Marketing consent is required before this message can be sent.
+                </p>
+                <dl className="ms-preview__facts">
+                  <div>
+                    <dt>Journey version</dt>
+                    <dd>Approved, then active (example)</dd>
+                  </div>
+                  <div>
+                    <dt>Customer</dt>
+                    <dd>Example customer</dd>
+                  </div>
+                  <div>
+                    <dt>Marketing consent</dt>
+                    <dd>Not recorded</dd>
+                  </div>
+                </dl>
+                <p className="ms-preview__note">A blocked message is not sent.</p>
+              </>
+            ) : (
               <p className="ms-preview__text">
                 <Clock className="inline h-4 w-4 align-[-2px]" aria-hidden />{' '}
                 <strong>Not reached yet.</strong> A message step runs only for an active version, so this example has no decision
                 until its journey is approved in stage 2.
               </p>
-            </div>
-          </div>
-        </section>
+            )}
+          </section>
+        ) : null}
       </div>
 
       <div className="ms-preview__footer">
-        <button
-          type="button"
-          className="ms-preview__nav"
-          aria-disabled={stage === 1}
-          onClick={previous}
-        >
+        <button type="button" className="ms-preview__nav" aria-disabled={stage === 1} onClick={previous}>
           <ChevronLeft className="h-4 w-4" aria-hidden />
           Previous
         </button>

@@ -657,8 +657,8 @@ describe('homepage: approved hero and workflow', () => {
 });
 
 describe('interactive approval preview', () => {
-  // Behaviour is tested through accessible roles, names and visible text. Inactive stages are aria-hidden, so
-  // getByRole finds only the stage the visitor can see.
+  // Behaviour is tested through accessible roles, names and visible text. Only the current stage is in the page, so
+  // every query below sees what the visitor can see.
   const preview = (): HTMLElement => screen.getByRole('region', { name: 'Journey: Follow-up message' });
   const stageButton = (name: string): HTMLElement => within(preview()).getByRole('button', { name });
   const nextButton = (): HTMLElement => within(preview()).getByRole('button', { name: 'Next' });
@@ -668,20 +668,7 @@ describe('interactive approval preview', () => {
     const current = ['Prepare', 'Approve', 'Decision'].find((name) => stageButton(name).getAttribute('aria-current') === 'step');
     return current ?? null;
   };
-  /**
-   * Text is shown when no element on its path is hidden with visibility, the hidden attribute, or aria-hidden. Hidden states
-   * stay in the DOM (they hold their place in the layout), so a plain text query would also find them.
-   */
-  const isShown = (element: HTMLElement): boolean => {
-    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-      if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true' || node.style.visibility === 'hidden') {
-        return false;
-      }
-    }
-    return true;
-  };
-  const shownText = (text: string | RegExp): HTMLElement[] => within(preview()).queryAllByText(text).filter(isShown);
-  const decisionShown = (): boolean => shownText('Blocked').length > 0;
+  const decisionShown = (): boolean => within(preview()).queryByText('Blocked') !== null;
   const approveExample = (): void => {
     fireEvent.click(stageButton('Approve'));
     fireEvent.click(within(preview()).getByRole('button', { name: 'View approval' }));
@@ -743,7 +730,7 @@ describe('interactive approval preview', () => {
     fireEvent.click(stageButton('Decision'));
     expect(decisionShown()).toBe(false);
     expect(within(preview()).getByText(/not reached yet/i)).toBeInTheDocument();
-    expect(shownText(/Marketing consent is required/)).toHaveLength(0);
+    expect(within(preview()).queryByText(/Marketing consent is required/)).toBeNull();
   });
 
   it('shows the decision only after the example is approved, and it explains the missing consent', () => {
@@ -785,24 +772,38 @@ describe('interactive approval preview', () => {
     expect(within(preview()).getByText('Version status: Approved (example). Stage 3 is now available.')).toBeInTheDocument();
   });
 
-  it('makes every stage except the current one inert, so only the visible stage can take focus', () => {
-    expect(preview().querySelectorAll('[inert]')).toHaveLength(2);
-    fireEvent.click(stageButton('Decision'));
-    expect(preview().querySelectorAll('[inert]')).toHaveLength(2);
-    expect(preview().querySelector('[aria-labelledby="preview-stage-3"]')?.hasAttribute('inert')).toBe(false);
-    expect(preview().querySelector('[aria-labelledby="preview-stage-2"]')?.hasAttribute('inert')).toBe(true);
+  it('renders only the current stage, so content from other stages cannot take focus or be read', () => {
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Approve' })).toBeNull();
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Decision' })).toBeNull();
+    expect(within(preview()).queryByRole('button', { name: 'View approval' })).toBeNull();
+    fireEvent.click(stageButton('Approve'));
+    expect(within(preview()).queryByRole('heading', { level: 3, name: 'Prepare' })).toBeNull();
+    expect(within(preview()).getByRole('button', { name: 'View approval' })).toBeInTheDocument();
+    expect(within(preview()).queryByText('Not reached yet.')).toBeNull();
   });
 
-  it('keeps every state in the layout and hides it with visibility, so a stage change cannot move the page', () => {
-    // Removing a state would change the preview's height; hiding it keeps its place. Checked here on the markup; the
-    // measured heights are in the report.
-    const details = preview().querySelector('#preview-approval-details') as HTMLElement;
-    expect(details.hasAttribute('hidden')).toBe(false);
-    expect(details.style.visibility).toBe('hidden');
+  it('shows approval details only after View approval is pressed, and removes them when it is pressed again', () => {
     fireEvent.click(stageButton('Approve'));
-    expect(within(preview()).getByRole('button', { name: 'View approval' })).toHaveAttribute('aria-expanded', 'false');
-    expect(preview().querySelectorAll('.ms-preview__variant')).toHaveLength(2);
-    expect(shownText(/Marketing consent is required/)).toHaveLength(0);
+    const toggle = within(preview()).getByRole('button', { name: 'View approval' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(preview()).queryByText('What is recorded')).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(preview()).getByText('What is recorded')).toBeInTheDocument();
+    // aria-controls always names an element that exists, open or closed.
+    expect(preview().querySelector(`#${toggle.getAttribute('aria-controls') ?? ''}`)).not.toBeNull();
+    fireEvent.click(toggle);
+    expect(within(preview()).queryByText('What is recorded')).toBeNull();
+  });
+
+  it('keeps focus on View approval while the details open and close, so the visitor can continue from the same control', () => {
+    fireEvent.click(stageButton('Approve'));
+    const toggle = within(preview()).getByRole('button', { name: 'View approval' });
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(toggle);
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(toggle);
   });
 
   it('describes the journey in Prepare with the trigger types and the message step the engine supports', () => {
@@ -913,14 +914,25 @@ describe('visual system rules', () => {
     for (const name of keyframes) {
       expect(css, `${name} is used`).toMatch(new RegExp(`animation:\\s*${name}\\b`));
     }
-    // The one entrance animation stays within the brief's limit.
-    expect(css).toMatch(/\.ms-preview-enter\s*\{\s*animation:\s*ms-preview-enter\s+360ms/);
-    // Stage changes take at most 250 ms.
-    const stageTransition = css.match(/\.ms-preview__panel\s*\{[^}]*transition:\s*opacity\s+(\d+)ms/);
-    expect(Number(stageTransition?.[1])).toBeGreaterThan(0);
-    expect(Number(stageTransition?.[1])).toBeLessThanOrEqual(250);
+    // The one entrance animation and the stage change each stay within the brief's 250 ms limit.
+    const entrance = css.match(/\.ms-preview-enter\s*\{\s*animation:\s*ms-preview-enter\s+(\d+)ms/);
+    expect(Number(entrance?.[1])).toBeGreaterThan(0);
+    expect(Number(entrance?.[1])).toBeLessThanOrEqual(250);
+    const stageChange = css.match(/\.ms-preview__panel\s*\{\s*animation:\s*ms-preview-stage\s+(\d+)ms/);
+    expect(Number(stageChange?.[1])).toBeGreaterThan(0);
+    expect(Number(stageChange?.[1])).toBeLessThanOrEqual(250);
     // The navigation panel stays under 180 ms.
     expect(css).toMatch(/\.ms-menu\s*\{\s*animation:\s*ms-menu\s+0\.18s/);
+  });
+
+  it('sets no fixed height and no clipping on the preview, so enlarged text grows the card instead of being cut off', () => {
+    const previewRules = css.match(/\.ms-preview[^{]*\{[^}]*\}/g) ?? [];
+    expect(previewRules.length).toBeGreaterThan(0);
+    for (const rule of previewRules) {
+      expect(rule, rule).not.toMatch(/overflow:\s*hidden/);
+      expect(rule, rule).not.toMatch(/max-height/);
+      expect(rule, rule).not.toMatch(/(?:^|[\s;{])height:\s*\d/);
+    }
   });
 
   it('uses no gradients, glow, remote fonts, or stock imagery', () => {
