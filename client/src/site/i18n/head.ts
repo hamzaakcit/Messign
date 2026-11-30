@@ -13,8 +13,8 @@ export interface PageHead {
   readonly title: string;
   /** Written only when the page supplies one, so every public route carries its own description or none. */
   readonly description?: string;
-  /** The canonical path, for example "/en/engage". Made absolute with the site origin. */
-  readonly canonicalPath: string;
+  /** The canonical path, for example "/en/engage". Made absolute with the site origin. Omitted for noindex pages. */
+  readonly canonicalPath?: string;
   readonly noindex?: boolean;
   /** Registry used for alternates. Defaults to the production registry. */
   readonly registry?: readonly LocaleEntry[];
@@ -68,13 +68,13 @@ export function applyPageHead(head: PageHead, doc: Document = document): Restore
 
   if (head.description !== undefined) restores.push(setOrCreateMeta(doc, 'description', head.description));
 
-  restores.push(setOrCreateCanonical(doc, absoluteUrl(head.canonicalPath)));
+  if (head.canonicalPath !== undefined) restores.push(setOrCreateCanonical(doc, absoluteUrl(head.canonicalPath)));
 
   if (head.noindex) {
     restores.push(setOrCreateMeta(doc, 'robots', 'noindex'));
   }
 
-  const alternates = alternateLinksFor(head.canonicalPath, head.registry);
+  const alternates = head.canonicalPath !== undefined ? alternateLinksFor(head.canonicalPath, head.registry) : [];
   const created: HTMLLinkElement[] = alternates.map((alternate) => {
     const link = doc.createElement('link');
     link.setAttribute('rel', 'alternate');

@@ -80,6 +80,7 @@ describe('every public page: legacy address and locale-aware English address', (
     });
 
     it(`${route.name}: ${route.legacy} declares ${route.localized} as its canonical address`, async () => {
+      if (route.name === 'not-found') return; // noindex: covered below
       const view = renderAt(route.legacy);
       await publicHeading();
       expect(canonicalHref()).toBe(`https://www.messign.com${route.localized}`);
@@ -92,6 +93,13 @@ describe('every public page: legacy address and locale-aware English address', (
       expect(canonicalPathFor(route.legacy)).toBe(route.localized);
       expect(canonicalPathFor(route.localized)).toBe(route.localized);
     }
+  });
+
+  it('not-found declares no canonical, because it is noindex and not a search result', async () => {
+    const view = renderAt('/not-found');
+    await publicHeading();
+    expect(canonicalHref()).toBeNull();
+    view.unmount();
   });
 
   it('keeps the sitemap to the canonical English content pages', () => {
@@ -152,14 +160,15 @@ describe('planned locales are reserved, never translated', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'This page is not available in this language.' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Read this page in English' })).toHaveAttribute('href', '/en/engage');
       expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
-      expect(canonicalHref()).toBe('https://www.messign.com/en/engage');
+      expect(canonicalHref()).toBeNull();
       expect(document.body.textContent ?? '').not.toMatch(/coming soon|under construction|translation in progress/i);
     });
   }
 
-  it('leaves a workspace path that happens to start with a planned segment to the public pages, not the workspace', async () => {
+  it('sends a workspace path under a reserved segment to the workspace, not to a public page', async () => {
     renderAt('/tr/dashboard');
-    expect(await screen.findByRole('heading', { level: 1, name: 'This page is not available in this language.' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('login-email')).toBeInTheDocument());
+    expect(document.querySelector('.ms-site')).toBeNull();
   });
 });
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { format } from './format';
 import { useCatalog, useLocale } from './LocaleContext';
-import { LOCALE_REGISTRY, type LocaleEntry } from './locales';
+import { type LocaleEntry } from './locales';
+import { usePublicSiteConfig } from './config';
 import { localizedPath, splitLocalePath } from './paths';
 import { browserStorage, dismissNotice, readDismissedNotice, readSavedLocale, writeSavedLocale } from './preference';
 import { localeNoticeFor, resolveLocale } from './resolve';
@@ -12,7 +13,8 @@ import { localeNoticeFor, resolveLocale } from './resolve';
  * redirects and never changes the page: the visitor chooses, or dismisses it. An explicit locale in the URL suppresses it,
  * because the URL is the visitor's choice for that page. With only English published, nothing is offered.
  */
-export function LocaleNotice({ registry = LOCALE_REGISTRY }: { registry?: readonly LocaleEntry[] }): JSX.Element | null {
+export function LocaleNotice({ registry: override }: { registry?: readonly LocaleEntry[] }): JSX.Element | null {
+  const registry = override ?? usePublicSiteConfig().registry;
   const current = useLocale();
   const catalog = useCatalog();
   const { pathname, search, hash } = useLocation();

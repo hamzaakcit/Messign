@@ -286,7 +286,7 @@ describe('unavailable locale page', () => {
     expect(screen.getByRole('heading', { level: 1, name: enCatalog.localeUi.unavailable.title })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: enCatalog.localeUi.unavailable.english })).toHaveAttribute('href', '/en/engage#approval');
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
-    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://www.messign.com/en/engage');
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
     expect(document.body.textContent ?? '').not.toMatch(/coming soon|under construction|translation in progress/i);
   });
 });

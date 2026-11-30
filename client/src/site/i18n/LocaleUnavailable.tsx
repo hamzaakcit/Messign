@@ -1,7 +1,8 @@
 import { useLocation } from 'react-router-dom';
 import { useCatalog } from './LocaleContext';
 import { localizedPath, splitLocalePath } from './paths';
-import { LOCALE_REGISTRY, sourceLocale } from './locales';
+import { sourceLocale } from './locales';
+import { usePublicSiteConfig } from './config';
 import { Link } from 'react-router-dom';
 import { SiteContainer, useSiteMeta } from '../ui';
 
@@ -14,8 +15,9 @@ export function LocaleUnavailablePage(): JSX.Element {
   const catalog = useCatalog();
   const { pathname, search, hash } = useLocation();
   useSiteMeta(catalog.localeUi.unavailable.meta.title, undefined, { noindex: true });
-  const rest = splitLocalePath(pathname, LOCALE_REGISTRY).rest;
-  const english = localizedPath(`${rest}${search}${hash}`, sourceLocale(LOCALE_REGISTRY));
+  const { registry } = usePublicSiteConfig();
+  const rest = splitLocalePath(pathname, registry).rest;
+  const english = localizedPath(`${rest}${search}${hash}`, sourceLocale(registry));
 
   return (
     <SiteContainer>

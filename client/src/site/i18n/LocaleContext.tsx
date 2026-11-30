@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { catalogFor, type SiteCatalog } from './catalogs';
+import { usePublicSiteConfig } from './config';
 import { sourceLocale, type LocaleEntry } from './locales';
 
 /**
@@ -46,7 +47,8 @@ export function LocaleProvider({
   children: ReactNode;
 }): JSX.Element {
   useDocumentLanguage(entry);
-  const value = useMemo<LocaleValue>(() => ({ entry, catalog: catalog ?? catalogFor(entry) }), [entry, catalog]);
+  const config = usePublicSiteConfig();
+  const value = useMemo<LocaleValue>(() => ({ entry, catalog: catalog ?? config.catalogFor(entry) }), [entry, catalog, config]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

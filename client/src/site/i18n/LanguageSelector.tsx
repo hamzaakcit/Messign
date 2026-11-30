@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCatalog, useLocale } from './LocaleContext';
-import { LOCALE_REGISTRY, type LocaleEntry } from './locales';
+import { type LocaleEntry } from './locales';
+import { usePublicSiteConfig } from './config';
 import { localizedPath, splitLocalePath } from './paths';
 import { browserStorage, selectableLocales, writeSavedLocale } from './preference';
 
@@ -12,7 +13,8 @@ import { browserStorage, selectableLocales, writeSavedLocale } from './preferenc
  * It renders nothing unless at least two locales are published: a one-item list would look like a choice that does not
  * exist. Choosing a language opens the same page in that locale and remembers the choice.
  */
-export function LanguageSelector({ registry = LOCALE_REGISTRY }: { registry?: readonly LocaleEntry[] }): JSX.Element | null {
+export function LanguageSelector({ registry: override }: { registry?: readonly LocaleEntry[] }): JSX.Element | null {
+  const registry = override ?? usePublicSiteConfig().registry;
   const current = useLocale();
   const catalog = useCatalog();
   const navigate = useNavigate();

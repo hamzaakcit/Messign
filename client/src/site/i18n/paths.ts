@@ -86,8 +86,14 @@ export function siteHref(path: string, locale: LocaleEntry): string {
  */
 export function canonicalPathFor(pathname: string, registry: readonly LocaleEntry[] = LOCALE_REGISTRY): string {
   const split = splitLocalePath(pathname, registry);
-  if (split.segment === null) return localizedPath(pathname, sourceLocale(registry));
-  return localizedPath(split.rest, split.locale ?? sourceLocale(registry));
+  const stripSlash = (value: string): string => (value.length > 1 && value.endsWith('/') ? value.slice(0, -1) : value);
+  // Sign-in, sign-up and other non-public addresses are their own canonical address, never an /en/ page.
+  if (split.segment === null && !isLocalizableSitePath(pathname)) return stripSlash(pathname);
+  const target = split.locale ?? sourceLocale(registry);
+  const rest = split.segment === null ? pathname : split.rest;
+  // The locale's home page is "/en/" itself; any other page has no trailing slash.
+  if (stripSlash(rest) === '/') return `/${target.segment}/`;
+  return localizedPath(stripSlash(rest), target);
 }
 
 /** Absolute origin of the public site, as the sitemap and robots.txt name it. */

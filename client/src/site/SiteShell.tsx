@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
+import { usePublicSiteConfig } from './i18n/config';
 import { LocaleProvider, useCatalog } from './i18n/LocaleContext';
 import { LocaleNotice } from './i18n/LocaleNotice';
 import { pageLocaleForPathname } from './i18n/paths';
@@ -64,8 +65,9 @@ export function useHashNavigation(): void {
  */
 export function SiteShell(): JSX.Element {
   const { pathname } = useLocation();
+  const { registry } = usePublicSiteConfig();
   return (
-    <LocaleProvider entry={pageLocaleForPathname(pathname)}>
+    <LocaleProvider entry={pageLocaleForPathname(pathname, registry)}>
       <SiteChrome />
     </LocaleProvider>
   );

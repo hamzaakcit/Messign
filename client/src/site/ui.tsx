@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { PilotPlaneSVG } from '@/components/dora/pilot/PilotPlaneSVG';
 import { cn } from '@/lib/utils';
 import { useSiteHref } from './i18n/hooks';
+import { usePublicSiteConfig } from './i18n/config';
 import { applyPageHead } from './i18n/head';
 import { canonicalPathFor } from './i18n/paths';
 
@@ -113,15 +114,18 @@ export function SecondaryLink({ href, children }: { href: string; children: Reac
 export function useSiteMeta(title: string, description?: string, options: { noindex?: boolean } = {}): void {
   const { pathname } = useLocation();
   const noindex = options.noindex === true;
+  const { registry } = usePublicSiteConfig();
   useEffect(
     () =>
       applyPageHead({
         title,
         description,
-        canonicalPath: canonicalPathFor(pathname),
+        // A noindex page names no canonical address: it is not a search result, so it has nothing to canonicalise to.
+        canonicalPath: noindex ? undefined : canonicalPathFor(pathname, registry),
         noindex,
+        registry,
       }),
-    [title, description, pathname, noindex],
+    [title, description, pathname, noindex, registry],
   );
 }
 

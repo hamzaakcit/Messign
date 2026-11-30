@@ -64,3 +64,16 @@ export function mapStrings<T>(node: T, transform: (value: string) => string): T 
   }
   return node;
 }
+
+/**
+ * Every problem a locale catalog has against the English reference, as readable lines. An empty list means the catalog can
+ * be published. Used by the registration test over every catalog in the codebase, so a catalog that is wrong fails the suite.
+ */
+export function catalogIssues(reference: unknown, candidate: unknown): string[] {
+  return [
+    ...missingKeys(reference, candidate).map((path) => `missing ${path}`),
+    ...extraKeys(reference, candidate).map((path) => `unused ${path}`),
+    ...emptyValues(candidate).map((path) => `empty ${path}`),
+    ...placeholderMismatches(reference, candidate).map((path) => `placeholders differ at ${path}`),
+  ];
+}

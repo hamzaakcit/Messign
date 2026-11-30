@@ -7,7 +7,7 @@ import { findLocaleById, type LocaleEntry } from './locales';
  * Catalogs by locale id. Only published locales have one. Looking up a locale that has no catalog is a configuration error,
  * because a published locale without a complete catalog would render untranslated text.
  */
-const CATALOGS: Readonly<Record<string, SiteCatalog>> = {
+export const CATALOGS: Readonly<Record<string, SiteCatalog>> = {
   en: enCatalog,
 };
 
