@@ -2,6 +2,67 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-01 · Website push notifications, Phase 7f (E2E testing + security review + browser-support docs) — track complete
+- **Done:** the three things 7f's own definition of done named. (1) A new end-to-end test
+  (`server/src/__tests__/engage/engageWebsitePushE2E.integration.test.ts`) that closes the one seam 7a-7e's
+  own per-phase tests never crossed: it builds the real `sdk/src/runtime.ts` with esbuild (pointed at the
+  test's own ephemeral server) and runs it inside jsdom, so the actual bundled `pushSubscribe` command issues
+  its own real HTTP request against the real engage router and real Postgres — not a hand-rolled request
+  shaped like the SDK's (every other test in this track), and not the SDK's real request against a faked
+  server (`sdk/src/push.test.ts`). One test runs the full chain (subscribe → encrypted storage → real
+  campaign → real dispatch → `push_delivered` event); a second proves the real bundle reports
+  `consent_required` against a real server when consent was withheld. (2) A dedicated security review
+  (architecture doc §16) over the five surfaces the spec named — SSRF allowlist, envelope encryption, tenant
+  isolation, consent-recheck-at-dispatch, and the audience compiler's injection surface. **No real
+  vulnerability found**; the one notable deviation from the architecture doc's own §3 proposal (the
+  subscription-secret AAD binds three fields, not the four §3 proposed) was traced through to confirm it's
+  non-exploitable — no reachable code path can trigger the scenario the fourth binding element would guard
+  against — and corrected as documentation, not as a code change. (3) A browser-compatibility doc
+  (`docs/engagement-platform/website-push-browser-support.md`), written for a Kitapyurdu/Lilyana integrator,
+  checked line-by-line against `detectPushSupport()`'s actual logic rather than written from general Web
+  Push knowledge.
+- **A real, previously-undocumented gap named, not smoothed over:** cross-checking the browser-support doc
+  against `detectPushSupport()`'s actual code (rather than assuming it from the spec) surfaced that the
+  detector has no way to read the iOS version — it reports `needs_home_screen_install` for Safari on *any*
+  pre-16.4 iPhone exactly as it does for a 16.4+ one, even though installing to the Home Screen won't
+  actually enable push on the older OS. Written up honestly in the new doc and in architecture doc §14e/§15
+  as a real precision gap on a shrinking edge case, not fixed in this phase (7f's scope is tests, review and
+  docs, not SDK feature work).
+- **The one gap this phase could not close, and said so rather than overstating coverage:** a genuine
+  browser's Push API. jsdom has no `ServiceWorkerRegistration`/`PushManager`, so the new E2E test stubs
+  `navigator.serviceWorker.register`/`pushManager.subscribe` exactly as `sdk/src/push.test.ts` already does,
+  for the same reason this track's own testing strategy (§12) chose that over a real-browser harness: a
+  genuine `PushManager.subscribe()` call reaches live push-service infrastructure (FCM, Mozilla, Apple),
+  which CI must not depend on or contact. Architecture doc §14e writes up the manual walkthrough that covers
+  this instead — not run this session, since no live tenant installation exists yet to run it against; it
+  belongs to WP-34 (the business-start dry run) or the first real pilot onboarding.
+- **Two real bugs in the test harness itself, fixed before the E2E test would run at all (not product bugs):**
+  jsdom's `AbortController`/`AbortSignal` live in jsdom's own JS realm, and Node's real `fetch` rejects a
+  signal that fails `instanceof` *its own* `AbortSignal` class — the harness strips the signal before
+  forwarding to the real network call (the local request finishes well inside any real timeout regardless).
+  And a real browser attaches an `Origin` header to a cross-origin fetch automatically; neither jsdom's
+  (bypassed) networking stack nor Node's `fetch` does that on its own, so the harness attaches it by hand.
+- **Tests:** 2 new integration tests, plus a one-file ambient `jsdom` type shim
+  (`server/src/__tests__/engage/jsdom.d.ts`) since the server package has no "DOM" TypeScript lib (unlike
+  `sdk/`, which has its own fuller one) — scoped to that one test file. All of 7a-7f's push test files pass
+  together: 75 tests (the 73 from 7a-7e plus these 2). Full server suite: 2660/2668 (6 skipped) — the two
+  failures are `engageOps`'s already-diagnosed restore-check timeout (passes in 51s run alone; a known
+  full-suite-contention flake, documented in this file since 7c/7d) and one `engageSegments` scheduled-
+  re-entry test, confirmed in this session to fail the same way run alone, with zero diff between this
+  branch and `main` outside `docs/` and the two new test files — a pre-existing issue in an unrelated
+  module, not caused by this phase. Full client suite: 882/882. Full sdk suite: 109/109. Server, client and
+  sdk typecheck clean.
+- **Not done:** nothing new — §15's three already-named open items (retention window, `push_clicked`, live
+  test-send) are unchanged and still non-blocking, plus the manual real-browser walkthrough and the iOS
+  detector gap named above, neither of which is a defect in what shipped.
+- **No code changed outside `docs/` and the two new test files** — the security review found nothing that
+  needed a fix, consistent with CLAUDE.md's "no scope creep."
+- **Next:** 7a-7f are done; this is the last phase of the Website Push Notifications track by the spec's own
+  definition of done. The manual real-browser walkthrough (architecture doc §14e) is the one item best run
+  against a real pilot installation, not synthetically — recommend pairing it with WP-34 or the first
+  Kitapyurdu/Lilyana onboarding rather than scheduling it as its own session.
+- **Blockers:** none.
+
 ## 2026-11-30 · Website push notifications, Phase 7e (campaign builder + reporting UI)
 - **Done:** "Push" is a fifth Website sub-area (`client/src/engage/WebsitePush.tsx`), alongside Visitors,
   Consent policies and Analytics — not the general "Campaigns" tab (WP-38's email/WhatsApp one-off

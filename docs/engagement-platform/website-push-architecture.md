@@ -505,6 +505,79 @@ slices — order is a judgment call, not a dependency chain except where noted:
   live test-send, pause/resume, and 7f (end-to-end testing across the whole 7a-7e stack, a dedicated security
   review, and browser-compatibility documentation for onboarding).
 
+## 14e. 7f additions (2026-11-30)
+
+7f's own three-part mandate (end-to-end testing, a dedicated security review, browser-compatibility
+documentation), taken in order.
+
+**End-to-end testing.** A new file, `server/src/__tests__/engage/engageWebsitePushE2E.integration.test.ts`,
+closes a seam none of 7a-7e's own tests cross: every existing push test either hand-crafts a subscribe
+request shaped like the SDK's own and sends it to a real server (`engageWebsitePush/PushCampaigns.
+integration.test.ts`), or runs the SDK's actual bundled `pushSubscribe` command against a fully faked `fetch`
+handler (`sdk/src/push.test.ts`) — never both halves at once. This file builds the real `sdk/src/runtime.ts`
+with esbuild (the same options `client/scripts/build-sdk.mjs` uses, with `__MESSIGN_API_ORIGIN__` pointed at
+the test's own ephemeral server instead of a baked-in origin — there's no other way to target a port that
+only exists once the test server has started), runs it inside jsdom, and lets it issue its own real HTTP
+requests against the real engage router and real Postgres. The chain it proves, in one test: the real SDK
+bundle subscribes → the real server validates consent, visitor and the SSRF allowlist, encrypts and stores
+the subscription → a real campaign (admin HTTP) queues a send against it → the real dispatch job (with only
+the outbound `web-push` network call swapped out, the same substitution every phase's own tests already make)
+delivers it → a `push_delivered` row lands in `engage.website_events`. A second test proves the same real
+bundle correctly reports `consent_required` against a real server when marketing consent was withheld,
+without creating a subscription row. Along the way, two bugs in the test harness itself, not the product,
+had to be fixed before the chain would run at all — recorded here because they're the kind of integration
+gap that doesn't show up testing either half alone: (1) jsdom's `AbortController`/`AbortSignal` live in
+jsdom's own JS realm, and Node's real `fetch` rejects a signal that isn't `instanceof` *its own*
+`AbortSignal` class, so the harness has to strip the (otherwise harmless, since the request to a local server
+finishes well inside any timeout) signal before forwarding to the real network call; (2) a real browser
+attaches an `Origin` header to a cross-origin `fetch` automatically, which neither jsdom's bypassed networking
+stack nor Node's `fetch` does on its own, so the harness attaches it by hand.
+
+**The one real gap this still cannot close, named rather than quietly worked around:** a genuine browser's
+Push API. jsdom has no `ServiceWorkerRegistration` or `PushManager`, so `navigator.serviceWorker.register`
+and `registration.pushManager.subscribe` are stubbed in the new test exactly as `sdk/src/push.test.ts`
+already stubs them — and for the same reason this track's own testing strategy (§12) chose that over a
+real-browser harness: a genuine `PushManager.subscribe()` call reaches live push-service infrastructure
+(FCM, Mozilla's service, Apple's), which a CI run must not depend on or contact. **The manual walkthrough
+that covers this gap** (not scripted, and not expected to be, for the reason above): on a real tenant
+installation with the service worker file actually hosted, open the site in real Chrome (or Safari, on
+macOS or an iOS 16.4+ device added to the Home Screen — see the browser-support doc below), click a real
+subscribe control, grant the browser permission prompt, confirm `pushStatus` reports `subscribed`, send a
+real campaign from the dashboard, and confirm the notification actually displays and that `website_events`
+records `push_delivered`. This has not been run in this session (no live tenant installation exists yet to
+run it against — `docs/compliance/tr-messaging-obligations.md` and this track's own "dev stage, no live
+tenants" status both apply); it is the one item in this track's "done" that still rests on a human doing it
+once a pilot installation exists, not on an automated test, and it should be run as part of WP-34 (the
+business-start dry run) or the first real pilot onboarding, whichever comes first.
+
+**Security review.** A dedicated pass over the five surfaces the spec named, written up as §16 below.
+**No real vulnerability was found.** Every one of the five areas matched what this architecture doc already
+claimed, verified against the actual code rather than assumed from the prose — see §16 for the evidence per
+area, including the one deliberately-not-fixed, non-exploitable deviation from this doc's own §3 proposal
+(the subscription secrets' AAD binds `(organization, installation, visitor)`, not the four-tuple §3 proposed
+including the subscription id — safe, because no legitimate or externally-reachable code path ever makes two
+subscriptions of the same visitor's ciphertexts interchangeable; recorded as a documentation correction, not
+a code change, since tightening it would touch an already-shipped crypto surface for no real gain in this
+threat model).
+
+**Browser-compatibility documentation.** `docs/engagement-platform/website-push-browser-support.md`, written
+for a Kitapyurdu/Lilyana engineer, not an internal audience. It is checked line-by-line against
+`sdk/src/pushSupport.ts`'s actual `detectPushSupport()` logic rather than written from general Web Push
+knowledge, and names a real, previously-undocumented limitation found while doing that cross-check:
+`detectPushSupport()` has no way to read the iOS version, so it reports `needs_home_screen_install` for
+Safari on *any* pre-16.4 iPhone exactly as it does for a 16.4+ one — even though, on the older OS, adding the
+site to the Home Screen will not actually enable push, because the capability isn't there yet. This is a
+real gap in the detector's precision on an edge case (old iOS, not yet installed), not a security issue and
+not something this phase's scope extends to fixing (7f is tests, review and docs — see §14 decision log and
+CLAUDE.md's own scope discipline); it is written up honestly in the new doc instead of being smoothed over.
+
+**Tests:** 2 new integration tests (above) plus a one-file ambient `jsdom` type shim
+(`server/src/__tests__/engage/jsdom.d.ts`) the server package needs because it has no "DOM" TypeScript lib
+(unlike `sdk/`, which has its own fuller one) — scoped to that one test file, not a lib change for the whole
+server compilation. All of 7a-7f's test files pass together (75 tests: the 73 from 7a-7e plus these 2).
+Server, client and sdk typecheck clean. No code outside `docs/` and the two new test files changed in this
+phase — the security review found nothing to fix.
+
 ## 15. Still open — not blocking delivery
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
@@ -514,7 +587,92 @@ slices — order is a judgment call, not a dependency chain except where noted:
   still waiting on the click-tracking endpoint itself.
 - **Live test-send** (§14d): a real product/API design question (whose subscription does a test send go to),
   not scoped yet.
+- **A real browser's Web Push API, end to end** (§14e): verified by a manual walkthrough once a live
+  installation exists, not by an automated test, and deliberately so — see §14e for why and what the
+  walkthrough covers. Not run yet; no live tenant installation exists to run it against.
+- **The iOS-version blind spot in `detectPushSupport()`** (§14e, written up in the new browser-support doc):
+  a pre-16.4 iPhone in Safari gets the same `needs_home_screen_install` result as a 16.4+ one, even though
+  installing won't help on the older OS. A real precision gap on a shrinking edge case, not scheduled as a
+  fix.
 
-7a-7e are done. 7f (end-to-end testing across the whole stack, a dedicated security review, and
-browser-compatibility documentation for onboarding) is next — and, by the spec's own definition of done
-(§15 of the original spec), the last phase of this track.
+7a-7f are done. By the spec's own definition of done (§15 of the original spec), this is the last phase of
+the Website Push Notifications track. What's left is the three items above (none blocking) and the manual
+real-browser walkthrough, best run against the first real pilot installation rather than synthetically.
+
+## 16. Security review (7f, 2026-11-30)
+
+The dedicated review §10 promised before 7f ships, over the five surfaces the spec named. Each finding cites
+the actual code checked, not a restatement of what §10 already claimed.
+
+**1. SSRF allowlist on push endpoints** (`isAllowedPushEndpoint`/`ALLOWED_PUSH_HOSTS`,
+`server/src/engage/website/push.ts`). The check is: protocol must be exactly `https:`, length is bounded
+(2000 chars), and the hostname must match one of four anchored patterns (`(^|\.)googleapis\.com$`, Mozilla's
+exact push host, `(^|\.)push\.apple\.com$`, `(^|\.)notify\.windows\.com$`). Verified by construction that
+`(^|\.)X$` rejects both a prefix attack (`evilgoogleapis.com` — no dot or string-start immediately before
+`googleapis.com`) and a suffix attack (`googleapis.com.evil.com` — the string doesn't end in `googleapis.com`
+at all), accepts legitimate subdomains (`fcm.googleapis.com`), and that `new URL()` parsing means userinfo
+tricks (`https://x:y@evil.com`) resolve `hostname` to the real host, not the decoy. Confirmed against the
+real server with a live test (`engageWebsitePush.integration.test.ts`'s "refuses a push endpoint that is not
+a known push service"). **Verdict: correct as implemented, matches §10's claim.**
+
+**2. Envelope encryption of subscription secrets** (`encryptPushSubscription`/`decryptPushSubscription`,
+`server/src/engage/crypto.ts`). AES-256-GCM, sealed directly under the current master key (no per-record
+data key — a deliberate, documented simplification vs. the two-layer scheme channel credentials use), with
+additional authenticated data binding `(organization_id, installation_id, visitor_id)`: a ciphertext moved to
+another visitor's row, or another installation's, fails to decrypt (`CredentialDecryptError` →
+`PushSubscriptionInvalidError`), proven by `dispatch.ts`'s own behavior on a corrupt/mismatched blob
+(`subscription_corrupt`, invalidates). **One real deviation from this doc's own §3 proposal, checked and
+found non-exploitable, not fixed:** §3 proposed binding a fourth element, the subscription id itself; the
+shipped code binds only the three-tuple above. The gap this opens: if two subscriptions belonging to the
+*same* visitor had their `secret_ciphertext`/`key_id` columns swapped by someone with raw row-level database
+write access, both would still decrypt (since the AAD only depends on the row's own `visitor_id`, identical
+for both), silently sending to the wrong device. No code path reachable from any API, including a compromised
+tenant admin token, can cause that swap — only direct, write-level database access could, and that access
+already defeats RLS and every other tenant-isolation control in this schema, making this a non-exploitable,
+pre-existing design simplification rather than a vulnerability worth a crypto-surface change for. Recorded
+here as the correction to §3's prose, not applied as a code change (CLAUDE.md: no scope creep for a
+non-exploitable finding). Secrets are never returned by any dashboard API and never logged, consistent with
+every other credential surface in this codebase. **Verdict: safe as implemented; one documentation
+correction, no code change.**
+
+**3. Tenant isolation on every push table and route.** All four push tables
+(`website_push_subscriptions`, `website_push_campaigns`, `website_push_sends`, `website_push_vapid_keys`)
+have registered seeders in `helpers/seeders.ts` and are therefore automatically covered by
+`engageIsolation.integration.test.ts`'s generic per-table cross-tenant suite (RLS + FORCE RLS, tenant-bound
+policies, cross-tenant read/update/delete/move, all green). The one new `SECURITY DEFINER` function this
+phase's predecessors added, `website_push_dispatch_work` (migration 151), is in that test's explicit
+allowlist and returns ids only (`TABLE(organization_id uuid)`), the same shape as every other work-list
+function. Every push admin route (`/website/installations/:id/push-campaigns` and its children, in
+`websiteRoutes.ts`) starts with `requireEngageUser, requireEngageAdmin` — the same two guards every other
+route in `websiteAdminRouter` uses — and is therefore caught automatically by the isolation suite's
+route-auth-walk (it checks that the *first* handler on every route, including nested routers, is a
+recognized auth guard). The four public push endpoints (`/push/{config,subscribe,unsubscribe,status}`) are
+explicitly named in that same walk's accepted-exceptions list, consistent with how every other
+site-key-authenticated public endpoint in this track is treated. **Verdict: no gap; confirmed by the
+existing adversarial suite, not just read.**
+
+**4. Consent re-check at dispatch time** (`processSend`, `server/src/engage/website/pushDispatch.ts`). Per
+send, before any network call: the subscription's live `status` must be `active`, and
+`categoryGranted(..., 'website_marketing')` is re-evaluated against the *current* published policy and the
+*current* consent ledger — never a snapshot taken when the campaign queued the send. A visitor who
+subscribes, is queued into a campaign, and then withdraws `website_marketing` consent before the dispatch
+job's next tick gets `consent_required`/`subscription_not_active`, not a send — proven directly by
+`engageWebsitePushDispatch.integration.test.ts`'s "never calls the push service, and fails the send, once
+consent has been withdrawn" and "...once the subscription is no longer active". **Verdict: correct as
+implemented, matches §5's and §10's claims.**
+
+**5. Injection surface in the audience-rule compiler** (`compileAudienceRule`,
+`server/src/engage/website/pushAudience.ts`). Read in full, not assumed: every rule value — event names,
+glob patterns, day windows — travels through a `bind()` closure that pushes it onto a `params` array and
+returns a `$N` placeholder; the only literal text ever written into the SQL string is this module's own
+fixed clause skeleton. The one piece of "builder" logic, `globToLike()`, escapes `\`, `%` and `_` in the
+admin's own pattern *before* turning `*` into `%`, so only the wildcard the admin actually typed can behave
+as one, and the LIKE clause is always qualified `ESCAPE '\\'`. `parseAudienceRule`'s own depth (6) and node
+(50) caps mean no input can make the compiled statement unreasonably large, and an event name failing
+`EVENT_NAME_RE` (`^[a-z][a-z0-9_]{0,63}$`) is rejected before it ever reaches `compileAudienceRule` at all.
+**Verdict: no injection surface; the module lives up to its own file-header claim.**
+
+**Overall: no real vulnerability found in this review.** The one finding worth recording (item 2's binding
+granularity) is a verified-safe deviation from this doc's own proposal, corrected here as documentation,
+not as code — consistent with CLAUDE.md's "no scope creep" and this review's own job, which was to verify
+the five named claims against the real code, not to introduce unrelated hardening.
