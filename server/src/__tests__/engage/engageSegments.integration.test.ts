@@ -420,25 +420,30 @@ describe.skipIf(!adminUrl)('segments (real Postgres, HTTP)', () => {
     });
 
     it('the next run enrolls again after the first ended (re-entry after_exit), but never twice while one is running, and not at all with re-entry never', async () => {
+      // The run times are the journey's own slots (09:00 Istanbul), not activation plus a fixed offset. A tick two hours
+      // after a slot always stays inside that slot's window; a fixed offset from the activation clock did not, because
+      // the 06:00 UTC slot fell inside the two hours whenever the test ran between 04:00 and 06:00 UTC.
+      const slotFor = (s: { t: Tn; activatedAt: Date }, at: Date) =>
+        f.engage.withEngageTenant(s.t.org, (c) => R.latestDueSlot(c, { everyDays: 1, atLocalTime: '09:00', timezone: 'Europe/Istanbul', activatedAt: s.activatedAt, now: at }));
       const again = await setup();
-      const t1 = new Date(again.activatedAt.getTime() + 2 * DAY);
-      await R.runSegmentSchedule(again.t.org, again.journeyId, t1);
+      const s1 = (await slotFor(again, new Date(again.activatedAt.getTime() + 2 * DAY)))!;
+      await R.runSegmentSchedule(again.t.org, again.journeyId, s1);
       // The next day's slot while the first enrollments are still running: nobody is enrolled twice.
-      const t2 = new Date(t1.getTime() + 1 * DAY);
-      expect(await R.runSegmentSchedule(again.t.org, again.journeyId, t2)).toMatchObject({ status: 'done', matched: 20, enrolled: 0, skipped: 20 });
-      // Let the first enrollments finish, then the third day enrolls them again.
-      await E.runTenantTick(again.t.org, new Date(t2.getTime() + 2 * 3600_000));
+      const s2 = new Date(s1.getTime() + 1 * DAY);
+      expect(await R.runSegmentSchedule(again.t.org, again.journeyId, s2)).toMatchObject({ status: 'done', matched: 20, enrolled: 0, skipped: 20 });
+      // Let the first enrollments finish (the tick stays inside the second slot), then the third day enrolls them again.
+      await E.runTenantTick(again.t.org, new Date(s2.getTime() + 2 * 3600_000));
       expect((await enrollments(again.t, again.journeyId)).every((r) => r.status === 'completed')).toBe(true);
-      const t3 = new Date(t2.getTime() + 1 * DAY);
-      expect(await R.runSegmentSchedule(again.t.org, again.journeyId, t3)).toMatchObject({ status: 'done', matched: 20, enrolled: 20, skipped: 0 });
+      const s3 = new Date(s2.getTime() + 1 * DAY);
+      expect(await R.runSegmentSchedule(again.t.org, again.journeyId, s3)).toMatchObject({ status: 'done', matched: 20, enrolled: 20, skipped: 0 });
       expect(await enrollments(again.t, again.journeyId)).toHaveLength(40);
       expect((await sql(again.t.org, `SELECT count(DISTINCT entered_at)::int AS n FROM engage.enrollments WHERE journey_id = $1`, [again.journeyId])).rows[0].n).toBe(2); // two runs, two slots
 
       const never = await setup({ re_entry: 'never' });
-      const n1 = new Date(never.activatedAt.getTime() + 2 * DAY);
-      await R.runSegmentSchedule(never.t.org, never.journeyId, n1);
-      await E.runTenantTick(never.t.org, new Date(n1.getTime() + 2 * 3600_000));
-      expect(await R.runSegmentSchedule(never.t.org, never.journeyId, new Date(n1.getTime() + 2 * DAY))).toMatchObject({ status: 'done', matched: 20, enrolled: 0, skipped: 20 });
+      const m1 = (await slotFor(never, new Date(never.activatedAt.getTime() + 2 * DAY)))!;
+      await R.runSegmentSchedule(never.t.org, never.journeyId, m1);
+      await E.runTenantTick(never.t.org, new Date(m1.getTime() + 2 * 3600_000));
+      expect(await R.runSegmentSchedule(never.t.org, never.journeyId, new Date(m1.getTime() + 2 * DAY))).toMatchObject({ status: 'done', matched: 20, enrolled: 0, skipped: 20 });
     }, 60_000);
 
     it('a journey stopped in the middle of a run ends the run where it is; nothing more is enrolled', async () => {
