@@ -1,0 +1,68 @@
+/** Ana sayfadaki onay önizlemesi. Yer tutucular {name} biçimindedir; format() ile doldurulur (../../format.ts). */
+export const approvalPreview = {
+  label: 'Etkileşimli önizleme · örnek veriler',
+  title: 'Yolculuk: Takip mesajı',
+  explain: 'Yolculuklar onay bekler. Pazarlama gönderimleri, gönderilmeden önce karara bağlanır.',
+  disclosure: 'Etkileşimler canlı bir çalışma alanını değiştirmez.',
+  stagesGroup: 'Önizleme aşamaları',
+  stages: {
+    prepare: 'Hazırlama',
+    approve: 'Onay',
+    decision: 'Karar',
+  },
+  announce: {
+    stage: '{total} aşamadan {number}. aşama: {name}',
+    restarted: 'Örnek yeniden başlatıldı. {total} aşamadan {number}. aşama: {name}',
+    approved: 'Onaylanmış örnek gösterildi. Karar aşaması artık kullanılabilir.',
+  },
+  prepare: {
+    heading: 'Hazırlama',
+    facts: {
+      journey: 'Yolculuk',
+      journeyValue: 'Takip mesajı',
+      versionStatus: 'Sürüm durumu',
+      versionStatusValue: 'Taslak, onaylanmadı',
+      trigger: 'Tetikleyici',
+      triggerValue: 'Bir olay, bir API çağrısı, bir tarih veya bir segment',
+      messageStep: 'Mesaj adımı',
+      messageStepValue: 'Bir şablon; değişkenler mesaj oluşturulurken doldurulur',
+    },
+    nextStepLabel: 'Sonraki adım:',
+    nextStep: 'bir yönetici bu sürümü onaylar. Onaylanmadan etkinleştirme reddedilir.',
+  },
+  approve: {
+    heading: 'Onay',
+    text: 'Onay ayrı bir adımdır. Bir sürümü yalnızca bir yönetici onaylayabilir ve sürüm onaylanmadan etkinleştirme reddedilir.',
+    viewApproval: 'Onayı görüntüle',
+    details: {
+      recordedLabel: 'Ne kaydedilir',
+      recordedValue: 'Onaylayanın ve onayın zamanı.',
+      allowsLabel: 'Onay neye izin verir',
+      allowsValue: 'Etkinleştirmeye. Müşteriler, yalnızca sürümü etkin olduğunda yolculuğa girer.',
+    },
+    showApproved: 'Onaylanmış bir örneği göster',
+    approvedShown: 'Onaylanmış örnek gösteriliyor',
+    status: 'Sürüm durumu: Onaylandı (örnek). Aşama 3 artık kullanılabilir.',
+  },
+  decision: {
+    heading: 'Karar',
+    blocked: 'Engellendi',
+    reasonLabel: 'Neden:',
+    reason: 'Bu mesaj gönderilmeden önce pazarlama izni gerekir.',
+    facts: {
+      version: 'Yolculuk sürümü',
+      versionValue: 'Onaylandı, sonra etkin (örnek)',
+      customer: 'Müşteri',
+      customerValue: 'Örnek müşteri',
+      consent: 'Pazarlama izni',
+      consentValue: 'Kaydedilmedi',
+    },
+    notSent: 'Engellenen bir mesaj gönderilmez.',
+    notReachedLabel: 'Henüz ulaşılmadı.',
+    notReached:
+      'Bir mesaj adımı yalnızca etkin bir sürüm için çalışır. Bu nedenle bu örnekte, yolculuk 2. aşamada onaylanana kadar bir karar yoktur.',
+  },
+  previous: 'Önceki',
+  next: 'Sonraki',
+  restart: 'Örneği yeniden başlat',
+};

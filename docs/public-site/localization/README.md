@@ -1,6 +1,6 @@
 # Public site localisation: handoff
 
-Status as of this change: **English is the only published locale.** The architecture for at least twenty locales is in place, and every launch language is reserved in the registry. No Turkish, Arabic, Spanish, French, German or Brazilian Portuguese page is published, linked, listed in hreflang, or included in the sitemap.
+Status (release, 2026-12-02): **the seven-language public site is released on `main`** under the owner's written authorization, given before native-language review. **English, Turkish, Arabic, Spanish, French, German and Brazilian Portuguese are published. The six non-English translations are not reviewed by a qualified native-language reviewer, and nothing here describes them as professionally reviewed.** Findings from review will be corrected after launch (§11). The signed-in workspace is outside this localization release.
 
 Scope: the public website only (`/`, `/engage`, `/developers`, `/company`, `/contact`, `/infrastructure`, `/solutions/*`, not-found). The authenticated workspace, sign-in, sign-up, the unsubscribe page and the API are not localised.
 
@@ -24,15 +24,15 @@ File: `client/src/site/i18n/locales.ts`
 
 Publication states:
 
-- **published**: complete and reviewed. Selectable, linkable, listed in hreflang and the sitemap. Only `en` is published.
+- **published**: complete (every key translated, checked by `catalogIssues`). Selectable, linkable, listed in hreflang and the sitemap. All seven launch languages are published. The six non-English languages are complete but **not reviewed**; they were released under the owner's authorization (§11).
 - **planned**: reserved. Its segment is routed to the unavailable page (`/tr/engage` shows "This page is not available in this language" and links to the English page, with `noindex`). It never renders a page, never produces a link, and never appears in the language selector or hreflang.
 
-Registry entries: `en` (published), `tr`, `ar` (`dir: rtl`), `es`, `fr`, `de`, `pt-BR` (all planned).
+Registry entries: `en`, `tr`, `ar` (`dir: rtl`), `es`, `fr`, `de` and `pt-BR` are published on this branch. No registry entry is planned.
 
 Tag rules, enforced by `normalizeLanguageTag` and `matchPublishedTag`:
 
 - Input is trimmed, lowercased and accepts underscores (`pt_BR` → `pt-br`). Anything that is not a plausible tag is rejected.
-- An exact tag match wins. Otherwise the primary subtag matches a published locale **only if exactly one** published locale has that language. `en-GB` resolves to English. `pt` does not resolve while only `pt-BR` exists, and it would not guess between two Portuguese locales.
+- An exact tag match wins. Otherwise the primary subtag matches a published locale **only if exactly one** published locale has that language. `en-GB` resolves to English. `pt` and `pt-PT` resolve to `pt-BR`, the only published Portuguese locale: the visitor is offered Português (Brasil) as a dismissable notice and is never switched. Once a second Portuguese locale is published, a bare `pt` will not resolve, and the rule will not guess between the two.
 - Modern Standard Arabic is `ar`, with no region subtag. Regional Arabic variants are not separate locales.
 
 Adding a locale: add one registry entry, write its catalog, and pass the checklist in §7. Routing and resolution read the registry, so no route file changes.
@@ -115,6 +115,20 @@ Key conventions:
 - A key is named for what the copy does, not where it sits. A heading and a button with the same text still have two keys.
 - Do not reuse a key for a different claim. The verified-behaviour distinctions (allow, block, defer, hold, provider acceptance, delivery report) each have their own key.
 
+## 4a. Loading the catalogs
+
+Files: `client/src/site/i18n/catalogs.ts` (loaders and cache), `LocaleLoading.tsx` (the boundary, the status and the failure), `statusCopy.ts` (the short copy shown before a catalog is in).
+
+- **English is bundled** with the public shell. Every other published locale is its own chunk, fetched the first time a visitor opens a page in that language, and kept for the life of the page. A request is made once per locale.
+- **Workspace routes** do not download any locale chunk. The checks are in `e2e-public/localeLoading.spec.ts` (English and `/login`) and in the measured report.
+- **While a catalog loads**, the page shows a status in that language, with the language choice still on the page, so a visitor can choose again. No English page copy is shown. The page's `lang` and `dir` are set before the status is painted, so Arabic never lays out left to right first.
+- **If a catalog cannot load**, an alert in that language says so and offers "Try again". Try again reloads the page: a browser that has cached a failed module import would fail the same import again in place. The app's stale-chunk guard (`client/src/lib/reloadOnStaleChunk.ts`) reloads the page once on the first failure; a second failure within 30 seconds shows the alert. Nothing retries on its own, so there is no loop.
+- **Switching language** keeps the equivalent page, query and hash. After a language chosen in the selector, focus moves to the new page's content, because the selector can be replaced while the new language loads.
+- **Adding a locale** is one line in `LOADERS`. A planned locale has no loader, so it can never produce copy. German (`de`) and Brazilian Portuguese (`pt-BR`) each have one.
+- **Limit:** while a locale's catalog loads, the page's header and content are replaced by the status view, so the navigation is not shown in that moment. The first visit to a language costs one extra request of about 35–46 KB raw (about 10–11 KB gzipped) per language.
+
+The status copy (`statusCopy.ts`) is short and bundled with the shell, because it is needed before the catalog is. It is part of the native-language review (§11).
+
 ## 5. Metadata, canonical, alternates and the sitemap
 
 - **Title and description** are set per page by `useSiteMeta`. The description is written only when the page supplies one.
@@ -123,7 +137,7 @@ Key conventions:
 - **Robots:** `noindex` on the not-found page and on unavailable-locale pages.
 - **Cleanup:** the head is restored on unmount, so navigating between pages leaves exactly one canonical and no stale alternates (tested).
 - **`lang` and `dir`:** `<html lang>` and `<html dir>` are set from the page's locale while a public page is mounted, and restored on unmount. Visiting the workspace leaves the English values that `index.html` provides (the restore is tested in `localeUi.test.tsx`).
-- **Sitemap** (`client/public/sitemap.xml`): lists `/en/`, `/en/engage`, `/en/developers` and `/en/company`. Reachable pages that are left out, on purpose: contact (not launch-ready per the architecture's §7.1), infrastructure and the four solution pages (not in the navigation, and not in §7.1's launch list), and login and signup (authentication pages, not content). The not-found page is noindex and is also left out. Those remain reachable by address. `sitemapConsistency.test.ts` checks that the sitemap lists exactly the canonical list, and that every published locale's pages are listed.
+- **Sitemap** (`client/public/sitemap.xml`): lists the same four pages (`/`, `/engage`, `/developers`, `/company`) under `/en/`, `/tr/`, `/ar/`, `/es/`, `/fr/`, `/de/` and `/pt-br/`, 28 entries. Each entry carries `xhtml:link` alternates for every published locale, with `x-default` pointing to English. This is the only server-readable source of the alternates (see the SPA limit below). Reachable pages that are left out, on purpose: contact (not launch-ready per the architecture's §7.1), infrastructure and the four solution pages (not in the navigation, and not in §7.1's launch list), and login and signup (authentication pages, not content). The not-found page is noindex and is also left out. Those remain reachable by address. `sitemapConsistency.test.ts` checks that the sitemap lists exactly the canonical list, and that every published locale's pages are listed.
 - **robots.txt** is unchanged: it allows the site, blocks `/api/` and `/u/`, and points to the sitemap.
 
 **Limits of the current hosting and SPA.** The site is a client-rendered single-page application. Every address, including every public page and every unknown path, is served the same `index.html` (its bytes are identical for all paths we tested). That initial HTML has the title "Messign Workspace", no canonical, no description and no robots tag, before and after this change. Titles, descriptions, canonical, alternates and robots are written by JavaScript after load.
@@ -132,7 +146,7 @@ The `noindex` directive on not-found and unavailable-locale pages is therefore a
 
 ## 6. RTL requirements
 
-The architecture supports right-to-left, and it is tested with internal fixtures. No Arabic page is published.
+The Arabic pages are published on this branch (§11). Their right-to-left review is recorded below and in the final report of this change.
 
 Done in this change:
 
@@ -180,17 +194,17 @@ A locale that does not pass all ten stays `planned`.
 
 ## 8. Native-language review and maintenance record
 
-No review has been done. Nothing in this repository is marked as reviewed. When a review happens, record it here and in the glossary, with:
+No native-language review has been done. Nothing in this repository is marked as reviewed. The owner authorized release of the six non-English locales before review (§11); that authorization is not a review. When a review happens, record it here and in the glossary, with:
 
 | Locale | Reviewer (name or organisation) | Date | Pages reviewed | Glossary version | Open issues |
 |---|---|---|---|---|---|
 | en | Source (not an external review) | 2026-11-30 | All public pages | v1 | None recorded |
-| tr | Not started | — | — | — | — |
-| ar | Not started | — | — | — | — |
-| es | Not started | — | — | — | — |
-| fr | Not started | — | — | — | — |
-| de | Not started | — | — | — | — |
-| pt-BR | Not started | — | — | — | — |
+| tr | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| ar | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| es | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| fr | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| de | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| pt-BR | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
 
 Maintenance: when English copy changes, update the English fixture (`englishCopy.test.tsx`) in the same change, and open an entry for each published locale to re-check the changed keys. A key whose English text changes is not reused for the old meaning.
 
@@ -198,28 +212,50 @@ Maintenance: when English copy changes, update the English fixture (`englishCopy
 
 These differ from older documents, and the current instruction governs the public site:
 
-- **Public UI language.** The project memory says public and product UI is English only. The current instruction authorises multilingual public pages, and this change follows it. The workspace stays English. The architecture doc (§11.2, O-4) asks for a written owner decision before any Turkish or Arabic public page. That written decision is still needed and should be recorded in `docs/public-site/customer-decision-architecture.md` or the decisions log before the first locale is published.
+- **Public UI language.** The project memory recorded that public and product UI is English only. On 2026-12-01 the owner decided that the public website launches in seven languages, with native-language review before release, and that the signed-in workspace stays English and outside this scope. The memory now records that decision. The workspace stays English. The architecture doc (§11.2, O-4) asks for a written owner decision before any Turkish or Arabic public page. That written decision is still needed and should be recorded in `docs/public-site/customer-decision-architecture.md` or the decisions log before the first locale is published.
 - **Missing translation fallback.** The architecture (§11.1) says a missing translation falls back to English with a visible note. This change instead refuses to publish an incomplete locale and never claims an English page is translated. The unavailable page replaces the fallback.
 - **Browser language.** The architecture (§11.5) forbids automatic redirects on browser language. The current instruction makes browser language the primary automatic signal. This change resolves the browser language and offers it as a notice. It never redirects. The owner should confirm this is the intended behaviour before launch, because a server-side redirect would need a hosting change.
 - **Saved choice.** A saved choice is offered as a notice on unprefixed pages, not applied automatically. An explicit URL always wins. Owner decision: whether a saved choice should switch unprefixed pages silently. That would be a client-side replacement of the URL, and it is not implemented.
 - **Sitemap scope.** Four pages are listed. Contact, infrastructure and solutions are excluded, and login and signup are removed from the sitemap. This changes what the existing sitemap test asserted; the test was updated.
 - **Unprefixed canonical.** Unprefixed pages are canonical to `/en/`. The architecture's §11.10 asks for reciprocal alternates, which this change provides once a second locale is published.
 
-## 10. The six remaining launch languages
+## 10. Launch languages: status
 
 | Locale | Tag | Direction | Status | Specific work |
 |---|---|---|---|---|
-| Turkish | `tr` | LTR | Planned | Legal text for Türkiye, not translation (architecture O-3, O-4). Glossary terms for İYS and the sender identity need approved equivalents. |
-| Modern Standard Arabic | `ar` | RTL | Planned | RTL pass (§6), Arabic typeface, glossary review, headline rewrite. Do not publish before the Turkish decision is recorded. |
-| Spanish | `es` | LTR | Planned | Glossary and native review. |
-| French | `fr` | LTR | Planned | Glossary and native review. Non-breaking spaces before punctuation follow French rules. |
-| German | `de` | LTR | Planned | Glossary and native review. Longer words: check the mobile header and buttons at 320 px. |
-| Brazilian Portuguese | `pt-BR` | LTR | Planned | Glossary and native review, with Brazilian usage. Do not share a catalog with European Portuguese. |
+| Turkish | `tr` | LTR | Published; **not reviewed** (owner authorization, §11) | Legal text for Türkiye, not translation (architecture O-3, O-4). Glossary terms for İYS and the sender identity need approved equivalents. Native review and the owner decision are the gate (§11). |
+| Modern Standard Arabic | `ar` | RTL | Published; **not reviewed** (owner authorization, §11) | RTL pass (§6, §11), glossary review and native review. Do not publish before the Turkish decision is recorded. |
+| Spanish | `es` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: usted. |
+| French | `fr` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: vous. Non-breaking spaces before ":" and "?" follow French rules; the copy uses ordinary spaces. |
+| German | `de` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: Sie. Longer words: check the mobile header and buttons at 320 px. |
+| Brazilian Portuguese | `pt-BR` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: você. Brazilian usage, not European Portuguese. Note: a browser that states only `pt` or `pt-PT` is offered this language as a notice; it is never switched automatically. |
 
 Each language is a separate session. Its catalog, glossary entries and native review are done in that session, and the checklist in §7 is the gate.
 
-## 11. Known gaps and verification
+### 10.1 Known gaps and verification
 
 - Reduced-motion and 200% zoom checks, screenshots and performance numbers are recorded in the final report for this change, not here, because they describe a build, not the design.
 - No live-browser RTL verification: an RTL page is not published, so the RTL check is a fixture.
 - `npm --prefix client run build` produces the same entry chunk as before, plus the localisation modules. Their size is recorded in the final report.
+
+## 11. Release record: seven-language public site (2026-12-02)
+
+**Owner decision.** The owner authorized publication of the complete seven-language public site before native-language review. This overrides the earlier gate that required a native-language review before any translation was published. The authorization does not turn any translation into a reviewed one.
+
+**Status of the translations**
+
+- English (source), Turkish, Arabic, Spanish, French, German and Brazilian Portuguese are published.
+- Turkish, Arabic, Spanish, French, German and Brazilian Portuguese **remain awaiting native-language review**. They are not reviewed, approved or professionally checked. Do not describe them that way.
+- The loading, failure and retry copy (`statusCopy.ts`) in every language also **remains awaiting review**.
+- Review findings will be corrected after launch. Reviewers should record each finding in §8 and the glossary.
+
+**Out of scope.** The signed-in workspace, admin screens and the app's own UI stay English and are not part of this localization release.
+
+**Terminology and open decisions**
+
+- Every translated term is marked awaiting review in the [glossary](./glossary.md).
+- **Holdout is not settled.** The glossary's "Do not" cell rejects "control group". The Spanish and French cells use wording that can mean "control group", and the German and Brazilian Portuguese cells name the holdout group. No cell is declared correct. The row stays flagged for a qualified reviewer, and this must stay visible until one decides it.
+- Turkish legal and commercial text is a separate owner decision (O-3). This release publishes no legal text.
+
+**Checks at release** are recorded in the release pull request description, not as a review. In particular, the pre-release browser checks were run by the development team, not by a native reviewer.
+

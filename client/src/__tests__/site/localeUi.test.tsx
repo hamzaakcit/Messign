@@ -9,7 +9,7 @@ import { LocaleNotice } from '@/site/i18n/LocaleNotice';
 import { LocaleUnavailablePage } from '@/site/i18n/LocaleUnavailable';
 import { LOCALE_CHOICE_KEY, LOCALE_NOTICE_DISMISSED_KEY } from '@/site/i18n/preference';
 import { applyPageHead } from '@/site/i18n/head';
-import { sourceLocale, type LocaleEntry } from '@/site/i18n/locales';
+import { LOCALE_REGISTRY, sourceLocale, type LocaleEntry } from '@/site/i18n/locales';
 import { enCatalog, type SiteCatalog } from '@/site/i18n/messages/en';
 import { emptyValues, extraKeys, leafPaths, mapStrings, missingKeys, placeholderMismatches } from '@/site/i18n/catalogCheck';
 import { PrimaryLink } from '@/site/ui';
@@ -318,7 +318,8 @@ describe('page head', () => {
   });
 
   it('adds reciprocal hreflang alternates only when more than one locale is published', () => {
-    const none = applyPageHead({ title: 'One', canonicalPath: '/en/engage' });
+    const onlyEnglish = LOCALE_REGISTRY.map((entry) => ({ ...entry, status: entry.id === 'en' ? ('published' as const) : ('planned' as const) }));
+    const none = applyPageHead({ title: 'One', canonicalPath: '/en/engage', registry: onlyEnglish });
     expect(document.querySelectorAll('link[rel="alternate"]')).toHaveLength(0);
     none();
 

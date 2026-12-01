@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
-import { catalogFor, type SiteCatalog } from './catalogs';
+import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from 'react';
+import { readCatalog, type SiteCatalog } from './catalogs';
 import { usePublicSiteConfig } from './config';
 import { sourceLocale, type LocaleEntry } from './locales';
 
@@ -14,14 +14,18 @@ interface LocaleValue {
 
 const defaultValue: LocaleValue = {
   entry: sourceLocale(),
-  catalog: catalogFor(sourceLocale()),
+  catalog: readCatalog(sourceLocale()),
 };
 
 const LocaleContext = createContext<LocaleValue>(defaultValue);
 
-/** Sets <html lang> and <html dir> while a public page is mounted, and restores what was there before on unmount. */
+/**
+ * Sets <html lang> and <html dir> while a public page is mounted, and restores what was there before on unmount.
+ * It runs before the browser paints (a layout effect): set after paint, the first frame would lay out left to right in
+ * the English font and then flip, which shifts the whole page.
+ */
 export function useDocumentLanguage(entry: LocaleEntry): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const previousLang = root.getAttribute('lang');
     const previousDir = root.getAttribute('dir');
@@ -48,7 +52,9 @@ export function LocaleProvider({
 }): JSX.Element {
   useDocumentLanguage(entry);
   const config = usePublicSiteConfig();
-  const value = useMemo<LocaleValue>(() => ({ entry, catalog: catalog ?? config.catalogFor(entry) }), [entry, catalog, config]);
+  // Read outside useMemo: while a catalog loads, the read throws a promise, and that must reach the Suspense boundary.
+  const resolved = catalog ?? config.catalogFor(entry);
+  const value = useMemo<LocaleValue>(() => ({ entry, catalog: resolved }), [entry, resolved]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

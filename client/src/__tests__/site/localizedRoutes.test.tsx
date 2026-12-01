@@ -166,9 +166,15 @@ describe('planned locales are reserved, never translated', () => {
   }
 
   it('sends a workspace path under a reserved segment to the workspace, not to a public page', async () => {
-    renderAt('/tr/dashboard');
+    renderAt('/zz/dashboard');
     await waitFor(() => expect(screen.getByTestId('login-email')).toBeInTheDocument());
     expect(document.querySelector('.ms-site')).toBeNull();
+  });
+
+  it('shows the Turkish not-found page for an unknown page under a published locale, never the English one', async () => {
+    renderAt('/tr/dashboard');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bu sayfa taşındı veya mevcut değil.' })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('tr');
   });
 });
 
