@@ -90,7 +90,7 @@ function SiteChrome(): JSX.Element {
     <div className="ms-site">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2"
+        className="ms-skip-link sr-only fixed start-0 top-0 focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2"
       >
         {catalog.chrome.skipToContent}
       </a>

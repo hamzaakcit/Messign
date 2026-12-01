@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { catalogFor, type SiteCatalog } from './catalogs';
 import { usePublicSiteConfig } from './config';
 import { sourceLocale, type LocaleEntry } from './locales';
@@ -19,9 +19,13 @@ const defaultValue: LocaleValue = {
 
 const LocaleContext = createContext<LocaleValue>(defaultValue);
 
-/** Sets <html lang> and <html dir> while a public page is mounted, and restores what was there before on unmount. */
+/**
+ * Sets <html lang> and <html dir> while a public page is mounted, and restores what was there before on unmount.
+ * It runs before the browser paints (a layout effect): set after paint, the first frame would lay out left to right in
+ * the English font and then flip, which shifts the whole page.
+ */
 export function useDocumentLanguage(entry: LocaleEntry): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const previousLang = root.getAttribute('lang');
     const previousDir = root.getAttribute('dir');

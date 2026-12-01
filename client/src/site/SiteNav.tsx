@@ -134,9 +134,11 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
     setOpen(null);
   };
 
+  // A backdrop filter makes this header the containing block of the fixed mobile dialog, which would then be only as tall
+  // as the header. The blur is therefore dropped while the dialog is open.
   return (
     <header
-      className="sticky top-0 z-40 border-b border-[#101828]/10 bg-[#f3f5f8]/90 backdrop-blur-md"
+      className={`sticky top-0 z-40 border-b border-[#101828]/10 bg-[#f3f5f8]/90${mobile ? '' : ' backdrop-blur-md'}`}
       onMouseLeave={() => setOpen(null)}
       onBlur={onHeaderBlur}
     >
@@ -206,7 +208,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
             </ul>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="ms-nav__actions flex items-center gap-2">
             {isAuthenticated ? (
               <Link to="/dashboard" className="hidden text-[14px] font-medium text-[#101828] lg:inline">
                 {catalog.chrome.workspace}
@@ -223,7 +225,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
             <LanguageSelector />
             <Link
               to={hrefFor('/engage')}
-              className="rounded-full bg-[#101828] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#1c283d] sm:px-4"
+              className="ms-nav__cta rounded-full bg-[#101828] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#1c283d] sm:px-4"
             >
               {catalog.chrome.exploreEngage}
             </Link>

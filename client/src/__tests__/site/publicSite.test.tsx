@@ -609,15 +609,13 @@ describe('crawl files', () => {
     expect(robots).toMatch(/Sitemap:\s*https:\/\/www\.messign\.com\/sitemap\.xml/);
   });
 
-  it('lists only the English canonical content pages in the sitemap', () => {
+  it('lists the canonical content pages of each published locale in the sitemap, and no others', () => {
     const sitemap = read('sitemap.xml');
     const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((match) => match[1]);
-    expect(locs).toEqual([
-      'https://www.messign.com/en/',
-      'https://www.messign.com/en/engage',
-      'https://www.messign.com/en/developers',
-      'https://www.messign.com/en/company',
-    ]);
+    const pages = ['', '/engage', '/developers', '/company'];
+    expect(locs).toEqual(
+      ['en', 'tr', 'ar'].flatMap((segment) => pages.map((page) => `https://www.messign.com/${segment}${page === '' ? '/' : page}`)),
+    );
   });
 });
 

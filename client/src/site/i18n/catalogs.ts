@@ -1,4 +1,6 @@
 import { enCatalog, type SiteCatalog } from './messages/en';
+import { arCatalog } from './messages/ar';
+import { trCatalog } from './messages/tr';
 
 export type { SiteCatalog };
 import { findLocaleById, type LocaleEntry } from './locales';
@@ -9,6 +11,8 @@ import { findLocaleById, type LocaleEntry } from './locales';
  */
 export const CATALOGS: Readonly<Record<string, SiteCatalog>> = {
   en: enCatalog,
+  tr: trCatalog,
+  ar: arCatalog,
 };
 
 export function catalogFor(entry: LocaleEntry): SiteCatalog {
