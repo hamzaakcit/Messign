@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from 'react';
-import { catalogFor, type SiteCatalog } from './catalogs';
+import { readCatalog, type SiteCatalog } from './catalogs';
 import { usePublicSiteConfig } from './config';
 import { sourceLocale, type LocaleEntry } from './locales';
 
@@ -14,7 +14,7 @@ interface LocaleValue {
 
 const defaultValue: LocaleValue = {
   entry: sourceLocale(),
-  catalog: catalogFor(sourceLocale()),
+  catalog: readCatalog(sourceLocale()),
 };
 
 const LocaleContext = createContext<LocaleValue>(defaultValue);
@@ -52,7 +52,9 @@ export function LocaleProvider({
 }): JSX.Element {
   useDocumentLanguage(entry);
   const config = usePublicSiteConfig();
-  const value = useMemo<LocaleValue>(() => ({ entry, catalog: catalog ?? config.catalogFor(entry) }), [entry, catalog, config]);
+  // Read outside useMemo: while a catalog loads, the read throws a promise, and that must reach the Suspense boundary.
+  const resolved = catalog ?? config.catalogFor(entry);
+  const value = useMemo<LocaleValue>(() => ({ entry, catalog: resolved }), [entry, resolved]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

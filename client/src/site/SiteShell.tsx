@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { usePublicSiteConfig } from './i18n/config';
-import { LocaleProvider, useCatalog } from './i18n/LocaleContext';
+import { LocaleProvider, useCatalog, useLocale } from './i18n/LocaleContext';
+import { consumeContentFocusRequest } from './i18n/LanguageSelector';
 import { LocaleNotice } from './i18n/LocaleNotice';
+import { PublicLocaleBoundary } from './i18n/LocaleLoading';
 import { pageLocaleForPathname } from './i18n/paths';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
@@ -66,17 +68,27 @@ export function useHashNavigation(): void {
 export function SiteShell(): JSX.Element {
   const { pathname } = useLocation();
   const { registry } = usePublicSiteConfig();
+  const entry = pageLocaleForPathname(pathname, registry);
   return (
-    <LocaleProvider entry={pageLocaleForPathname(pathname, registry)}>
-      <SiteChrome />
-    </LocaleProvider>
+    <PublicLocaleBoundary entry={entry}>
+      <LocaleProvider entry={entry}>
+        <SiteChrome />
+      </LocaleProvider>
+    </PublicLocaleBoundary>
   );
 }
 
 function SiteChrome(): JSX.Element {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const catalog = useCatalog();
+  const locale = useLocale();
   useHashNavigation();
+
+  // After a language chosen in the selector, the new page's content takes focus: the selector may have been replaced while
+  // the new language loaded, and focus would otherwise be lost to the page body.
+  useEffect(() => {
+    if (consumeContentFocusRequest()) document.getElementById('content')?.focus({ preventScroll: true });
+  }, [locale.id]);
 
   useEffect(() => {
     const previousBackground = document.body.style.background;

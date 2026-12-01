@@ -5,7 +5,7 @@ import { resolve } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { useAuthStore } from '@/stores/authStore';
-import { CATALOGS } from '@/site/i18n/catalogs';
+import { loadCatalog } from '@/site/i18n/catalogs';
 import { format } from '@/site/i18n/format';
 import { enCatalog } from '@/site/i18n/messages/en';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
@@ -37,8 +37,10 @@ const PREFERENCE_KEY = 'messign.public.locale';
 const NOTICE_KEY = 'messign.public.localeNoticeDismissed';
 const SITE = 'https://www.messign.com';
 
-const tr = CATALOGS.tr!;
-const ar = CATALOGS.ar!;
+/** The catalogs load on demand, so the suite waits for them once, before it describes its cases. */
+const localeOf = (id: string) => LOCALE_REGISTRY.find((entry) => entry.id === id)!;
+const tr = await loadCatalog(localeOf('tr'));
+const ar = await loadCatalog(localeOf('ar'));
 
 /** Every public page, as an address after the locale segment, with the heading its catalog gives it. */
 const PAGES: Array<{ path: string; heading: (c: typeof tr) => string }> = [

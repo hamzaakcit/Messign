@@ -5,7 +5,7 @@ import { resolve } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { useAuthStore } from '@/stores/authStore';
-import { CATALOGS } from '@/site/i18n/catalogs';
+import { loadCatalog } from '@/site/i18n/catalogs';
 import { catalogIssues } from '@/site/i18n/catalogCheck';
 import { format } from '@/site/i18n/format';
 import { enCatalog } from '@/site/i18n/messages/en';
@@ -37,8 +37,10 @@ const SIGNED_OUT = { user: null, accessToken: null, expiresAt: null, mustChangeP
 const PREFERENCE_KEY = 'messign.public.locale';
 const SITE = 'https://www.messign.com';
 
-const es = CATALOGS.es!;
-const fr = CATALOGS.fr!;
+/** The catalogs load on demand, so the suite waits for them once, before it describes its cases. */
+const localeOf = (id: string) => LOCALE_REGISTRY.find((entry) => entry.id === id)!;
+const es = await loadCatalog(localeOf('es'));
+const fr = await loadCatalog(localeOf('fr'));
 
 /** Every string of a catalog, with its path. Arrays keep their index, so a missing item is reported by its place. */
 function leaves(value: unknown, path = ''): Array<[string, string]> {
@@ -134,7 +136,7 @@ describe('catalog completeness and placeholders', () => {
 
   for (const [code] of LANGUAGES) {
     it(`${code}: every string that matches English is a rule-based exception or a word spelled the same in ${code}`, () => {
-      const catalog = CATALOGS[code]!;
+      const catalog = code === 'es' ? es : fr;
       const english = new Map(leaves(enCatalog));
       const copied = leaves(catalog)
         .filter(([path, value]) => english.get(path) === value)

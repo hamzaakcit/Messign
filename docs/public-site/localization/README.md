@@ -115,6 +115,20 @@ Key conventions:
 - A key is named for what the copy does, not where it sits. A heading and a button with the same text still have two keys.
 - Do not reuse a key for a different claim. The verified-behaviour distinctions (allow, block, defer, hold, provider acceptance, delivery report) each have their own key.
 
+## 4a. Loading the catalogs
+
+Files: `client/src/site/i18n/catalogs.ts` (loaders and cache), `LocaleLoading.tsx` (the boundary, the status and the failure), `statusCopy.ts` (the short copy shown before a catalog is in).
+
+- **English is bundled** with the public shell. Every other published locale is its own chunk, fetched the first time a visitor opens a page in that language, and kept for the life of the page. A request is made once per locale.
+- **Workspace routes** do not download any locale chunk. The checks are in `e2e-public/localeLoading.spec.ts` (English and `/login`) and in the measured report.
+- **While a catalog loads**, the page shows a status in that language, with the language choice still on the page, so a visitor can choose again. No English page copy is shown. The page's `lang` and `dir` are set before the status is painted, so Arabic never lays out left to right first.
+- **If a catalog cannot load**, an alert in that language says so and offers "Try again". Try again reloads the page: a browser that has cached a failed module import would fail the same import again in place. The app's stale-chunk guard (`client/src/lib/reloadOnStaleChunk.ts`) reloads the page once on the first failure; a second failure within 30 seconds shows the alert. Nothing retries on its own, so there is no loop.
+- **Switching language** keeps the equivalent page, query and hash. After a language chosen in the selector, focus moves to the new page's content, because the selector can be replaced while the new language loads.
+- **Adding a locale** is one line in `LOADERS`. A planned locale has no loader, so it can never produce copy. German and Brazilian Portuguese have none.
+- **Limit:** while a locale's catalog loads, the page's header and content are replaced by the status view, so the navigation is not shown in that moment. The first visit to a language costs one extra request of about 35–46 KB raw (about 10–11 KB gzipped) per language.
+
+The status copy (`statusCopy.ts`) is short and bundled with the shell, because it is needed before the catalog is. It is part of the native-language review (§11).
+
 ## 5. Metadata, canonical, alternates and the sitemap
 
 - **Title and description** are set per page by `useSiteMeta`. The description is written only when the page supplies one.
@@ -243,8 +257,9 @@ This section records the `codex/public-site-turkish-arabic` change. It does not 
 2. The reviewer has checked the verified-behaviour distinctions: allowed, blocked, made to wait, hold, provider acceptance and delivery report. None is merged into another.
 3. The owner has recorded the decision O-4 (Turkish, Arabic, Spanish and French public pages) in the decisions log. This is the owner's written decision, not a review.
 4. Turkish: legal and commercial text for Türkiye is a separate decision (O-3). This branch publishes no legal text.
-5. Arabic: the RTL review in the final report (screens at 1440, 1024, 375 and 320 px) has been repeated on the release build by a person.
-6. The sitemap and hreflang are unchanged from this branch, and the branch is rebased on the current `main` first.
+5. Status copy (`statusCopy.ts`, the loading, failure and retry wording) is reviewed for each language, as the catalogs are.
+6. Arabic: the RTL review in the final report (screens at 1440, 1024, 375 and 320 px) has been repeated on the release build by a person.
+7. The sitemap and hreflang are unchanged from this branch, and the branch is rebased on the current `main` first.
 
 Until the gate is met, `tr`, `ar`, `es` and `fr` must stay on this branch. Do not merge or deploy them.
 
