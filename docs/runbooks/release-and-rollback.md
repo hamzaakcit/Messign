@@ -45,6 +45,13 @@ remediation are in the session that handled it; the design is recorded here and 
   | `npm run db:migrate:production -- --confirm-database <db>` | `DATABASE_MIGRATE_PRODUCTION_URL` only — a dedicated variable, export it in your own shell for this one command, never in a `.env` file | Requires `--confirm-database` to match both the URL's own database name and, after connecting, the server's own `current_database()`; requires a real interactive terminal; requires typing back a confirmation phrase printed to the terminal. **Must never be run by a coding agent.** |
   | `npm run db:migrate:staging` | — | Reserved. Refuses: there is no staging environment configured yet. Do not stand one up just to use this. |
 
+- `npm run db:migrate:check -- --target ...` and `npm run db:migrate:production -- --confirm-database ...` take
+  arguments, so run them from inside `server/` (`cd server && npm run db:migrate:check -- --target local`), or
+  from the workspace root as `npm run db:migrate:check --workspace=server -- --target local` — both forward the
+  flag correctly (confirmed). There is **no** root-level `npm run db:migrate:check -- ...` shortcut: a nested
+  `npm run ... --workspace=server` *inside* a root script swallows the flag before it reaches the runner (this
+  was tried, confirmed broken, and removed from the root `package.json`). `db:migrate:local` and
+  `db:migrate:staging` take no arguments, so their existing root passthroughs are unaffected.
 - `npm run db:migrate` (no mode) refuses immediately and prints this table.
 - **Migrations are not applied by a deploy.** Run `npm run db:migrate:production -- --confirm-database <db>`
   yourself, **before or right after** merging code that needs it.
