@@ -27,6 +27,18 @@ describe('db:migrate:check', () => {
     expect(result.summary).toMatch(/would abort/);
   });
 
+  it('local target: reports the real target even though MESSIGN_MIGRATE_CHECK=1 is already set in this process — regression found via real end-to-end testing (the npm script always sets it), not the original unit tests (which used a bare env object)', async () => {
+    const env = {
+      MESSIGN_MIGRATE_CHECK: '1', // exactly what the real `npm run db:migrate:check` process has set
+      MESSIGN_MIGRATE_LOCAL_DATABASE: 'engage_scratch',
+      DATABASE_MIGRATE_URL: 'postgresql://hamzaakcit@127.0.0.1:5432/engage_scratch',
+    };
+    const result = await resolveCheckTarget(env, 'local', async () => ['127.0.0.1']);
+    expect(result.summary).not.toMatch(/Conflicting migration mode/);
+    expect(result.ok).toBe(true);
+    expect(result.summary).toContain('database=engage_scratch');
+  });
+
   it('production target: parses and displays without connecting, and never echoes the password', async () => {
     const env = { DATABASE_MIGRATE_PRODUCTION_URL: 'postgresql://postgres:secret@caboose.proxy.rlwy.net:40126/railway' };
     const result = await resolveCheckTarget(env, 'production');

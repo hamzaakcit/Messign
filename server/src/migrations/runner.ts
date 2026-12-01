@@ -394,7 +394,14 @@ export async function resolveCheckTarget(
   }
   if (mode === 'local') {
     try {
-      const target = await verifyLocalMigrateTarget({ ...env, MESSIGN_MIGRATE_LOCAL: '1' }, resolveHost);
+      // db:migrate:check's own process always has MESSIGN_MIGRATE_CHECK=1 set (that is how its npm script
+      // invokes the runner) — found via real end-to-end testing, not just unit tests with a hand-picked env
+      // object: simulating "what would db:migrate:local do" must clear check/production's own markers
+      // first, or verifyLocalMigrateTarget's conflicting-mode check always (and wrongly) fires.
+      const target = await verifyLocalMigrateTarget(
+        { ...env, MESSIGN_MIGRATE_LOCAL: '1', MESSIGN_MIGRATE_CHECK: undefined, MESSIGN_MIGRATE_PRODUCTION: undefined },
+        resolveHost,
+      );
       return { mode, ok: true, summary: `db:migrate:local would connect to: ${formatLocalMigrateTarget(target)}` };
     } catch (err) {
       return { mode, ok: false, summary: `db:migrate:local would abort: ${err instanceof Error ? err.message : String(err)}` };
