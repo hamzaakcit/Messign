@@ -18,6 +18,11 @@ const ALLOWED_OUTSIDE = [
   /^services\/ai\/gateway$/,
   /^services\/jobQueue$/,
   /^dal\/marketing\//,
+  // Incident remediation (2026-12-02): the credential-isolation guard is shared, narrow (no Company-OS
+  // business logic, nothing database-shaped beyond process.env string handling), and used by both engage/db.ts
+  // and the legacy db/index.ts — it cannot live inside engage/ without the legacy side breaking ADR-002 in the
+  // other direction. Found as a regression by the final review's baseline-vs-remediation test comparison.
+  /^db\/prodCredentialGuard$/,
 ];
 const POOL_FILES = [/^engage\/db\.ts$/];
 const LEGACY_DB_FILES = [/^engage\/bootstrap\//];
