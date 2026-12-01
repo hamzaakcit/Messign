@@ -578,26 +578,128 @@ server compilation. All of 7a-7f's test files pass together (75 tests: the 73 fr
 Server, client and sdk typecheck clean. No code outside `docs/` and the two new test files changed in this
 phase — the security review found nothing to fix.
 
+## 14f. 7.1 additions (2026-12-01)
+
+Production-readiness follow-up: closed the three gaps §15 named below plus a delivery-metrics audit,
+requested as "Phase 7.1" once Phase 7 itself was already merged. Inspected the existing implementation first
+(this section cites what changed and why; §16's companions are the new tests).
+
+**1. Click tracking, built** — the design §14b deferred. A per-send HMAC token
+(`server/src/engage/website/pushClickToken.ts`) is embedded in the push payload as `clickToken` alongside an
+absolute `clickEndpoint` URL (from `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN`; unset degrades to "deliverable, not
+clickable-tracked", never a failed send). `sendId` and `organizationId` travel in the clear — neither is a
+secret — with an HMAC (domain-separated from every other use of the master key by a fixed suffix) proving the
+token was legitimately issued and binding it to exactly one send. The new public endpoint
+(`server/src/engage/website/pushClick.ts`, `POST /push/click`) verifies that signature *before* any database
+access, then does a compare-and-swap (`website_push_sends.status`: `accepted` → `clicked`), which is what
+makes a duplicate click (the browser can fire `notificationclick` more than once for one notification) a safe,
+idempotent no-op rather than a double count — the same CAS idea migration 151 already shipped as unused
+schema. `clicked_action` (migration 152) records which action button, if any, validated against the
+campaign's own `actions` list so a stale or tampered id is dropped, never rejecting the click itself. A
+`push_clicked` website event is recorded the same way `push_delivered` already is (§14b), for the general
+Analytics tab. The service worker (`sdk/src/push-worker.ts`) reports the click and opens the destination as
+two independent operations — a reporting failure (offline, blocked, rejected) never delays or blocks the
+destination opening, which is the one thing the visitor is actually waiting on.
+
+*The click endpoint's CORS is a wildcard* (`Access-Control-Allow-Origin: *`), the one deliberate exception to
+every other website path in `publicCors.ts`, which reflects a *registered* origin. The service worker that
+calls it has no site key and no session (same reason pushDispatch.ts's 7c note gave for deferring this), so
+there is no origin to look up. This is safe specifically because the token is the entire authentication, and
+even a verified token can only ever do one bounded thing — flip one already-existing send from `accepted` to
+`clicked`, once, for a campaign that was already legitimately sent. There is nothing to read back (the
+response is `{ok: boolean}`, nothing else) and nothing an arbitrary third-party page gains by calling this
+cross-origin that a subscriber's own browser couldn't already do. See §16 item 6 for the full review.
+
+**2. Test notifications, built** — `server/src/engage/website/pushTestSend.ts`, a new
+`POST /push-test-send` admin route. Deliberately not a 7c/7d send: it never writes a
+`website_push_sends` row (so it can never appear in a real campaign's `sendCounts` or click metrics) and goes
+out through `sendOne`/`pushDispatchDeps.sendWebPush` directly — the exact same network call and error
+classification pushDispatch.ts uses, reused rather than re-implemented, with no retry queue of its own (a
+transient failure is reported once, not requeued). Only ever targets a `subscriptionId` already on file for
+the calling installation (`GET /push-test-candidates` lists recent active subscriptions — id, browser hint,
+timestamps, never the endpoint or keys — for the admin to pick "their own" from); there is no field anywhere
+in this flow for a raw endpoint, so the SSRF allowlist checked once at subscribe time covers every subscription
+this can ever reach. The notification title is always prefixed `[Test] ` (fixed, never the admin's own text)
+so a test is visually distinguishable from a real campaign on the receiving device. Rate-limited per
+installation (`ENGAGE_WEBSITE_PUSH_TEST_SEND_PER_INSTALL_MIN`, default 10/minute) since this is an
+admin-authenticated action, not a public one — the cap bounds accidental/abusive repetition, not a real
+subscriber's own clicks.
+
+**3. Pause/resume, built** — `pausePushCampaign`/`resumePushCampaign`,
+`server/src/engage/website/pushCampaigns.ts`. The `paused` status already existed in migration 150's own CHECK
+constraint with nothing ever setting it; pausing only ever flips the campaign row (`scheduled`/`sending` →
+`paused`, refused otherwise — not a silent no-op, so a double-click can't mask an unexpected state) and
+resuming flips it back to `scheduled`. No send-row state machine of its own: `claimDueSends`
+(`pushDispatch.ts`) now excludes a `paused` campaign's rows entirely (`FOR UPDATE OF s`, so locking a send row
+being claimed never contends with an admin's plain `UPDATE` on the campaign row, and vice versa), which is
+also what protects a stale `sending` lease from a crashed worker — it simply is not reclaimed while its
+campaign is paused, and *is* reclaimed, by the same existing lease-expiry logic, the moment it's resumed. Since
+`processSend` already revalidates consent and subscription status fresh on every claim regardless of how long
+a send sat paused, resuming needed no revalidation logic of its own to satisfy that requirement — it already
+existed. Cancel now also accepts a `paused` campaign (a tenant may decide to stop rather than resume one they
+paused). Every transition (`created`, `paused`, `resumed`, `canceled`) is recorded via `logInfo` — this
+codebase's own existing convention for an admin-action audit trail (no other website admin action, before this
+phase, had a dedicated audit-log table either); a dedicated hash-chained audit log is WP-31's job, not
+duplicated here.
+
+*A real bug, found and fixed while testing worker-restart safety:* `website_push_dispatch_work` (migration
+151) only ever looked at `queued` rows, so an organization whose *only* due work was a stale `sending` lease
+was never even discovered — `runPushDispatch()` iterates exactly the organizations that function returns.
+Migration 153 redefines it to also match a stale `sending` lease, the same window `claimDueSends` already
+uses. This was a pre-existing gap from 7c, surfaced only once a test specifically tried to resume a
+worker-restart scenario with no other queued work in the same organization.
+
+**4. Delivery-metric accuracy, audited.** `push_delivered` already meant, and was already documented
+(`website-push-browser-support.md`, written in 7f) to mean, "the push service accepted it" — not confirmed
+displayed on a device. The gap was that the *event name* itself still said "delivered" with nothing to flag
+the distinction where an admin would actually read it: the general Analytics tab labels events by their raw
+name. **Decision: keep the event name as-is** (renaming `website_events` rows that may already have
+downstream consumers would be exactly the breaking schema change this phase was told not to make) and fix the
+label where it's displayed instead — `WebsiteAnalytics.tsx`'s new `EVENT_LABEL` map renders `push_delivered`
+as "Push: accepted by service" and the new `push_clicked` as "Push: clicked", a presentation-only,
+backward-compatible correction. The per-campaign dashboard (`WebsitePush.tsx`) already distinguished
+`queued`/`sending`/`accepted`/`failed`/`clicked` by their own names, never the word "delivered", so nothing
+there needed to change. New click metrics (`PushCampaignView.clicks` in `pushCampaigns.ts`) make the
+distinction explicit: `totalClicks`, `uniqueClickedSends` (always equal to `totalClicks` today, since a send
+can only be clicked once — both are still reported so nothing has to change the day that stops being true),
+`clickThroughRate` (denominator: `accepted + clicked`, i.e. sends the push service actually took — not every
+send queued, since a `queued` or `failed` send was never delivered to a device and could not have been
+clicked), and `byAction`.
+
+**5. Browser/service-worker validation.** `sdk/src/push-worker.test.ts` is new: it bundles push-worker.ts the
+same way `build-sdk.mjs` produces the real `push-sw.js` artifact, then runs that exact bundle in a bare `vm`
+context with a minimal `self` (jsdom, used everywhere else in this package, is a Window — a service worker is
+not one, so jsdom cannot host it at all). Covers: the push handler storing `clickEndpoint`/`clickToken` in
+notification data; a click reporting to the endpoint with the token (and the clicked action id, when there is
+one) while independently opening the destination; the destination still opening when the report fails
+(offline, blocked, rejected); never reporting when the payload carried no endpoint; never navigating
+cross-origin; and focusing an already-open tab instead of opening a new one. This is the same honest
+limitation §14e already named for the subscribe flow, extended to clicks: a real browser's actual Push API and
+a real click are still not exercised by anything automated, and still need the first live pilot installation
+to verify for real — see the new `website-push-pilot-checklist.md` for exactly what that walkthrough covers.
+
 ## 15. Still open — not blocking delivery
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35
   (Erasure + export) once that's scheduled. Nothing is deleted automatically yet, matching the project's
   existing "mark, never auto-delete" posture.
-- **`push_clicked`** (§14b): designed, not built. There is now a dashboard to show its numbers on (§14d);
-  still waiting on the click-tracking endpoint itself.
-- **Live test-send** (§14d): a real product/API design question (whose subscription does a test send go to),
-  not scoped yet.
-- **A real browser's Web Push API, end to end** (§14e): verified by a manual walkthrough once a live
-  installation exists, not by an automated test, and deliberately so — see §14e for why and what the
-  walkthrough covers. Not run yet; no live tenant installation exists to run it against.
-- **The iOS-version blind spot in `detectPushSupport()`** (§14e, written up in the new browser-support doc):
+- **A real browser's Web Push API, end to end** (§14e/§14f): verified by a manual walkthrough once a live
+  installation exists, not by an automated test, and deliberately so. Not run yet; no live tenant
+  installation exists to run it against — see `website-push-pilot-checklist.md`.
+- **The iOS-version blind spot in `detectPushSupport()`** (§14e, written up in the browser-support doc):
   a pre-16.4 iPhone in Safari gets the same `needs_home_screen_install` result as a 16.4+ one, even though
   installing won't help on the older OS. A real precision gap on a shrinking edge case, not scheduled as a
   fix.
+- **Click tracking's rendering fidelity**: the server records that a click happened and, when the click came
+  from an action button, which one — it cannot know whether the browser actually rendered that action button
+  at all (Safari drops some fields; `website-push-browser-support.md`'s "what this SDK does not promise"). A
+  `clicked_action` of `null` on a campaign that has actions can mean either "clicked the body" or "that
+  browser never showed the buttons" — not distinguishable from the data alone.
 
-7a-7f are done. By the spec's own definition of done (§15 of the original spec), this is the last phase of
-the Website Push Notifications track. What's left is the three items above (none blocking) and the manual
-real-browser walkthrough, best run against the first real pilot installation rather than synthetically.
+7a-7.1 are done. By the spec's own definition of done, Phase 7 (7a-7f) was the last *planned* phase of this
+track; 7.1 closed the production-readiness gaps that were explicitly left open rather than starting Phase 8.
+What's left is the three items above (none blocking) and the manual real-browser walkthrough, best run against
+the first real pilot installation rather than synthetically.
 
 ## 16. Security review (7f, 2026-11-30)
 
@@ -676,3 +778,71 @@ as one, and the LIKE clause is always qualified `ESCAPE '\\'`. `parseAudienceRul
 granularity) is a verified-safe deviation from this doc's own proposal, corrected here as documentation,
 not as code — consistent with CLAUDE.md's "no scope creep" and this review's own job, which was to verify
 the five named claims against the real code, not to introduce unrelated hardening.
+
+## 17. Security review (7.1, 2026-12-01)
+
+The new surfaces added for production readiness: click attribution, test sends, and campaign pause/resume.
+
+**1. Click-token forgery and cross-tenant attribution.** `pushClickToken.ts`'s `verifyClickToken` checks shape
+(four dot-separated fields, each format-validated) and an HMAC-SHA256 signature over `sendId.organizationId.
+keyId` before anything else runs — a request with no valid signature never reaches a database query at all.
+Proven directly: `pushClickToken.test.ts` (pure unit tests — a forged signature, a swapped `sendId`, a
+swapped `organizationId`, an unknown/rotated-out key, every malformed shape) and
+`engageWebsitePush71.integration.test.ts`'s "rejects a forged token" and "a token issued for one organization
+cannot click a send attributed to another" (splices one tenant's `sendId` onto another tenant's valid
+`organizationId`/`keyId`/signature — the signature no longer matches either tenant's token and is refused;
+both tenants' sends are confirmed untouched). **Verdict: not forgeable; cross-tenant attribution is not
+possible.**
+
+**2. The click endpoint's wildcard CORS**, the one deliberate exception among every public website path
+(§14f explains why no registered-origin check is possible here at all). Re-examined as a risk, not just a
+design note: the only action a verified token permits is a single compare-and-swap on one already-existing
+send row it names, from `accepted` to `clicked`, once — a second attempt against the same token is the
+already-tested idempotent no-op, not a new effect. There is no read in the response (`{ok: boolean}` only),
+no way to enumerate valid tokens (they are HMAC-signed, not sequential or guessable), and the IP rate limit
+(`allowPushClickIp`) bounds raw request volume regardless of token validity. A malicious page that obtained a
+token some other way (it would already need to be a real subscriber who received a real push to have one)
+gains nothing beyond what that subscriber's own browser clicking the real notification would have done.
+**Verdict: an accepted, bounded risk — not a vulnerability requiring a narrower origin check that the data
+available at this endpoint cannot support.**
+
+**3. Test sends can't be aimed at an arbitrary endpoint or another tenant's subscription.**
+`pushTestSend.ts` takes only a `subscriptionId`, never raw push-subscription data — looked up scoped to
+`(organizationId, installationId)` inside `withEngageTenant`, so RLS alone already makes a cross-tenant id
+404, and a same-tenant-but-wrong-installation id *also* 404s (the lookup is scoped to the installation in the
+URL, not just the organization) — proven by "refuses a test send to a subscription from another
+installation". Consent (`categoryGranted`) and subscription `status` are checked exactly as they are for a
+real send, proven by "refuses a test send once marketing consent is withdrawn". It never writes a
+`website_push_sends` row and never records a `push_delivered`/`push_clicked` event, proven by "sends once,
+directly, outside the dispatch queue" asserting both counts are zero after a successful test send. **Verdict:
+correctly scoped; cannot reach another tenant's data or another tenant's subscription, and does not leak
+into production analytics.**
+
+**4. Pause/resume concurrency and worker-restart safety.** `claimDueSends`'s `FOR UPDATE OF s` locks only the
+send rows it claims, never the joined campaign row, so a dispatch tick claiming a campaign's sends and an
+admin's plain `UPDATE ... SET status = 'paused'` on that same campaign row never block each other — whichever
+commits first simply determines whether that tick's claim query still sees the campaign as pausable. Pause
+and resume are themselves simple guarded `UPDATE ... WHERE status = 'scheduled'/'paused'` statements: a second
+concurrent pause attempt finds zero matching rows and is refused (`409 not_pausable`), never a corrupted
+double-transition — proven by "refuses to pause what is not pausable, and to resume what is not paused".
+Worker-restart safety specifically: "a stale sending-lease is not reclaimed while its campaign is paused"
+proves a crashed worker's abandoned claim stays untouched during a pause and is correctly recovered once
+resumed — this test is also what surfaced the `website_push_dispatch_work` gap migration 153 fixes (§14f).
+**Verdict: no race found; the one real gap this testing surfaced was in discovery, not in locking, and is
+fixed.**
+
+**5. Tenant isolation still holds with the new tables/columns/routes.** No new table — `clicked_action` is a
+column on the already-isolated `website_push_sends`, and no new `SECURITY DEFINER` function exists beyond
+`website_push_dispatch_work` (migration 153 only changes its body, not its allowlisted shape:
+`TABLE(organization_id uuid)`, ids only, unchanged). The two new admin routes (`push-campaigns/:id/pause`,
+`/resume`, `push-test-send`, `push-test-candidates`) all start with `requireEngageUser, requireEngageAdmin`,
+the same two guards every other `websiteAdminRouter` route uses, and are therefore caught automatically by
+`engageIsolation.integration.test.ts`'s route-auth-walk; the new public `/push/click` route is explicitly
+named in that same walk's accepted-exceptions list (it authenticates by its HMAC token, not a site key or
+session — item 1 above is that authentication's own review). **Verdict: no gap; the existing generic
+adversarial suite extends to cover every new route and column without needing its own copy of those checks.**
+
+**Overall: no real vulnerability found.** Item 2 (the click endpoint's wildcard CORS) is a deliberate,
+bounded, written-down risk acceptance, not a finding to fix — the same kind of judgment call §16 item 2 made
+about binding granularity, surfaced here again on a different surface rather than papered over with a check
+the available data cannot actually support.

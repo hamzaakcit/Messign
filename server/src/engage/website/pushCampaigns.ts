@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
+import { logInfo } from '../log.js';
 import { WebsiteError } from './errors.js';
 import { verificationOpen } from './audience.js';
 import { ensureVapidKeysOn } from './pushVapid.js';
@@ -12,19 +13,21 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  * inserts rows into engage.website_push_sends; pushDispatch.ts's existing claim-lease job, consent recheck
  * and subscription recheck are the only thing that ever actually sends anything.
  *
- * Not in this phase: pause/resume (only cancel — a queued send turning into a paused one and back needs its
- * own small state machine that nothing here needs yet), and no consent pre-filter when the audience is
- * built (dispatch's own revalidation already refuses an ineligible send — this only means a since-withdrawn
- * subscriber's send is queued and then correctly refused at send time, not skipped at queue time; an
- * optimization for later, not a correctness gap).
+ * Pause/resume (Phase 7.1): a campaign's `status` column already allowed 'paused' (migration 150) with no
+ * code ever setting it. Pausing needs no send-row state machine of its own — it only ever flips the
+ * campaign row, and pushDispatch.ts's claimDueSends reads that same row fresh on every claim (never a
+ * snapshot), so a paused campaign's still-`queued` sends are simply skipped until resumed, not touched or
+ * requeued. No consent pre-filter when the audience is built (dispatch's own revalidation already refuses an
+ * ineligible send — this only means a since-withdrawn subscriber's send is queued and then correctly refused
+ * at send time, not skipped at queue time; an optimization for later, not a correctness gap).
  */
 
 const NAME_MAX = 200;
-const TITLE_MAX = 200;
-const BODY_MAX = 2000;
-const URL_MAX = 2000;
+export const TITLE_MAX = 200;
+export const BODY_MAX = 2000;
+export const URL_MAX = 2000;
 const TIMEZONE_MAX = 64;
-const MAX_ACTIONS = 2;
+export const MAX_ACTIONS = 2;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
 export interface PushAction { action: string; title: string }
@@ -59,6 +62,25 @@ interface ValidatedInput {
 
 export interface SendCounts { queued: number; sending: number; accepted: number; failed: number; clicked: number }
 
+/**
+ * `uniqueClickedSends` is always equal to `totalClicks` today — a send row can only ever record one click
+ * (the accepted->clicked transition in pushClick.ts is a one-way compare-and-swap), so there is no way for
+ * one send to contribute more than one click. Both are still reported, rather than only one, so a reader of
+ * this API never has to know that equivalence is true; it would stop being true the day a send could be
+ * clicked more than once, and nothing here would need to change to stay correct.
+ *
+ * `clickThroughRate`'s denominator is sends the push service actually accepted (`accepted + clicked`), not
+ * every send the campaign queued — a `queued` or `failed` send was never delivered to a device, so it could
+ * not possibly have been clicked, and counting it against CTR would understate it for reasons that have
+ * nothing to do with how compelling the notification was. `null` when nothing has been accepted yet.
+ */
+export interface ClickMetrics {
+  totalClicks: number;
+  uniqueClickedSends: number;
+  clickThroughRate: number | null;
+  byAction: Record<string, number>;
+}
+
 export interface PushCampaignView {
   id: string;
   name: string;
@@ -74,19 +96,20 @@ export interface PushCampaignView {
   timezone: string;
   createdAt: string;
   sendCounts: SendCounts;
+  clicks: ClickMetrics;
 }
 
-function isNonEmptyString(value: unknown, max: number): value is string {
+export function isNonEmptyString(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.trim().length >= 1 && value.length <= max;
 }
-function isHttpsUrl(value: string): boolean {
+export function isHttpsUrl(value: string): boolean {
   try { return new URL(value).protocol === 'https:'; } catch { return false; }
 }
-function isSameOrigin(value: string, origin: string): boolean {
+export function isSameOrigin(value: string, origin: string): boolean {
   try { return new URL(value).origin === origin; } catch { return false; }
 }
 
-function validateActions(value: unknown): PushAction[] {
+export function validateActions(value: unknown): PushAction[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > MAX_ACTIONS) throw new WebsiteError(400, 'Invalid actions', 'invalid');
   return value.map((item) => {
@@ -97,7 +120,7 @@ function validateActions(value: unknown): PushAction[] {
   });
 }
 
-function validateUrl(value: unknown, field: string): string | null {
+export function validateUrl(value: unknown, field: string): string | null {
   if (value === undefined || value === null) return null;
   if (!isNonEmptyString(value, URL_MAX) || !isHttpsUrl(value)) throw new WebsiteError(400, `Invalid ${field}`, 'invalid');
   return value;
@@ -144,7 +167,7 @@ function validateInput(raw: CreatePushCampaignInput, installationOrigin: string)
   return { name: raw.name.trim(), title: raw.title.trim(), body, iconUrl, imageUrl, destinationUrl, actions, audienceRule, scheduledAt, timezone, idempotencyKey };
 }
 
-async function loadInstallationOrigin(c: PoolClient, orgId: string, installationId: string): Promise<string> {
+export async function loadInstallationOrigin(c: PoolClient, orgId: string, installationId: string): Promise<string> {
   const r = await c.query<{ origin: string; status: string; verification_expires_at: Date | null }>(
     `SELECT origin, status, verification_expires_at FROM engage.website_installations WHERE organization_id = $1 AND id = $2`,
     [orgId, installationId],
@@ -158,7 +181,7 @@ async function loadInstallationOrigin(c: PoolClient, orgId: string, installation
 
 /** Published policy must still list website_marketing (a tenant may have narrowed its categories since
  * subscriptions were created), and a VAPID pair must exist before any send is queued against it. */
-async function assertReady(c: PoolClient, orgId: string, installationId: string): Promise<void> {
+export async function assertReady(c: PoolClient, orgId: string, installationId: string): Promise<void> {
   const policy = await c.query<{ categories: string[] }>(
     `SELECT categories FROM engage.website_consent_policies WHERE organization_id = $1 AND installation_id = $2 AND status = 'published'`,
     [orgId, installationId],
@@ -202,6 +225,7 @@ export async function createPushCampaign(
     const campaignId = inserted.rows[0]!.id;
     const recipientsQueued = await queueSends(c, orgId, installationId, campaignId, input.audienceRule, input.scheduledAt);
     const campaign = await loadCampaignView(c, orgId, campaignId);
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created', recipientsQueued });
     return { campaign, recipientsQueued };
   });
 }
@@ -252,12 +276,13 @@ export async function getPushCampaign(orgId: string, installationId: string, cam
 }
 
 /** A queued send still waiting to be claimed is canceled outright; one already claimed, sent, or clicked is
- * left exactly as it is — canceling a campaign stops what has not gone out yet, not history. */
+ * left exactly as it is — canceling a campaign stops what has not gone out yet, not history. Cancelable from
+ * 'paused' too: a tenant who paused a campaign may still decide to stop it for good rather than resume it. */
 export async function cancelPushCampaign(orgId: string, installationId: string, campaignId: string): Promise<PushCampaignView> {
   return withEngageTenant(orgId, async (c) => {
     const updated = await c.query(
       `UPDATE engage.website_push_campaigns SET status = 'canceled', updated_at = now()
-        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status IN ('scheduled', 'sending')`,
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status IN ('scheduled', 'sending', 'paused')`,
       [orgId, installationId, campaignId],
     );
     if ((updated.rowCount ?? 0) === 0) {
@@ -269,8 +294,53 @@ export async function cancelPushCampaign(orgId: string, installationId: string, 
         WHERE campaign_id = $1 AND status = 'queued'`,
       [campaignId],
     );
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'canceled' });
     return loadCampaignView(c, orgId, campaignId);
   });
+}
+
+/** Stops pushDispatch.ts's claimDueSends from ever claiming this campaign's still-queued sends — nothing
+ * already claimed, accepted, failed, or clicked is touched. Only from 'scheduled' or 'sending' (the two
+ * live states); pausing an already-paused, canceled, or completed campaign is refused, not a silent no-op,
+ * so the dashboard's pause button can't be double-clicked into masking a real state the admin didn't expect. */
+export async function pausePushCampaign(orgId: string, installationId: string, campaignId: string): Promise<PushCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    const updated = await c.query(
+      `UPDATE engage.website_push_campaigns SET status = 'paused', updated_at = now()
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status IN ('scheduled', 'sending')`,
+      [orgId, installationId, campaignId],
+    );
+    if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_pausable');
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'paused' });
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+/**
+ * Resumes into 'scheduled' — pushDispatch.ts's claim query treats 'scheduled' and 'sending' identically (it
+ * only ever reads website_push_sends/website_push_campaigns.status, never a campaign's own status to pick a
+ * strategy), so there is no distinct "sending" transition for this to restore. Nothing here re-validates
+ * consent or subscription status itself: processSend in pushDispatch.ts already re-reads both, fresh, for
+ * every send it claims, paused-and-resumed or not — resuming just lets the next dispatch tick claim this
+ * campaign's still-queued sends again, and that revalidation is what actually runs at that point.
+ */
+export async function resumePushCampaign(orgId: string, installationId: string, campaignId: string): Promise<PushCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    const updated = await c.query(
+      `UPDATE engage.website_push_campaigns SET status = 'scheduled', updated_at = now()
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'paused'`,
+      [orgId, installationId, campaignId],
+    );
+    if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_resumable');
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'resumed' });
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+async function failLifecycleTransition(c: PoolClient, orgId: string, installationId: string, campaignId: string, code: string): Promise<never> {
+  const exists = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+  if ((exists.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Campaign not found', 'not_found');
+  throw new WebsiteError(409, 'Campaign is not in a state that allows this', code);
 }
 
 function totalSends(counts: SendCounts): number {
@@ -299,11 +369,28 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     if (r.status in sendCounts) sendCounts[r.status as keyof SendCounts] = Number(r.n);
   }
 
+  const actionCounts = await c.query<{ clicked_action: string | null; n: string }>(
+    `SELECT clicked_action, count(*)::text AS n FROM engage.website_push_sends
+      WHERE organization_id = $1 AND campaign_id = $2 AND status = 'clicked' GROUP BY clicked_action`,
+    [orgId, campaignId],
+  );
+  const byAction: Record<string, number> = {};
+  for (const r of actionCounts.rows) {
+    if (r.clicked_action) byAction[r.clicked_action] = Number(r.n);
+  }
+  const acceptedUniverse = sendCounts.accepted + sendCounts.clicked;
+  const clicks: ClickMetrics = {
+    totalClicks: sendCounts.clicked,
+    uniqueClickedSends: sendCounts.clicked,
+    clickThroughRate: acceptedUniverse > 0 ? sendCounts.clicked / acceptedUniverse : null,
+    byAction,
+  };
+
   return {
     id: campaign.id, name: campaign.name, title: campaign.title, body: campaign.body,
     iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
     actions: campaign.actions, audienceRule: campaign.audience_rule, status: campaign.status,
     scheduledAt: campaign.scheduled_at.toISOString(), timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
-    sendCounts,
+    sendCounts, clicks,
   };
 }

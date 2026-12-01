@@ -302,6 +302,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       const { handleWebsiteConsent, handleWebsiteConsentPolicy } = await import('../../engage/website/consent.js');
       const { handleWebsiteEvents } = await import('../../engage/website/events.js');
       const { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
+      const { handlePushClick } = await import('../../engage/website/pushClick.js');
       for (const r of found) {
         const ok = guards.includes(r.first as never)
           || (r.first === requireWebhookAccount && r.path === '(nested)/:accountId')
@@ -314,7 +315,10 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           || (r.first === handlePushConfig && r.path === '(nested)/push/config')
           || (r.first === handlePushSubscribe && r.path === '(nested)/push/subscribe')
           || (r.first === handlePushUnsubscribe && r.path === '(nested)/push/unsubscribe')
-          || (r.first === handlePushStatus && r.path === '(nested)/push/status');
+          || (r.first === handlePushStatus && r.path === '(nested)/push/status')
+          // The click endpoint (Phase 7.1) authenticates with the HMAC token in its body, not a site key or a
+          // session — the service worker that calls it has neither (pushClickToken.ts).
+          || (r.first === handlePushClick && r.path === '(nested)/push/click');
         expect(ok, `${r.path} must start with an auth middleware`).toBe(true);
       }
       expect(found.filter((r) => r.first === requireWebhookAccount)).toHaveLength(2); // POST (signed delivery) and GET (handshake)
