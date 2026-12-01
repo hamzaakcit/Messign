@@ -48,8 +48,8 @@ afterEach(() => {
 });
 
 describe('locale registry', () => {
-  it('publishes English, Turkish and Arabic in the production registry, and nothing else', () => {
-    expect(publishedLocales(LOCALE_REGISTRY).map((entry) => entry.id)).toEqual(['en', 'tr', 'ar']);
+  it('publishes English, Turkish, Arabic, Spanish and French in the production registry, and nothing else', () => {
+    expect(publishedLocales(LOCALE_REGISTRY).map((entry) => entry.id)).toEqual(['en', 'tr', 'ar', 'es', 'fr']);
   });
 
   it('reserves the seven launch languages with their tags, segments and directions', () => {
@@ -58,8 +58,8 @@ describe('locale registry', () => {
     expect(byId['pt-BR']).toMatchObject({ segment: 'pt-br', tag: 'pt-BR', region: 'BR', dir: 'ltr', status: 'planned' });
     expect(byId.ar).toMatchObject({ segment: 'ar', tag: 'ar', dir: 'rtl', status: 'published' });
     expect(byId.tr).toMatchObject({ segment: 'tr', tag: 'tr', dir: 'ltr', status: 'published' });
-    expect(byId.es).toMatchObject({ segment: 'es', status: 'planned' });
-    expect(byId.fr).toMatchObject({ segment: 'fr', status: 'planned' });
+    expect(byId.es).toMatchObject({ segment: 'es', tag: 'es', dir: 'ltr', nativeName: 'Español', status: 'published' });
+    expect(byId.fr).toMatchObject({ segment: 'fr', tag: 'fr', dir: 'ltr', nativeName: 'Français', status: 'published' });
     expect(byId.de).toMatchObject({ segment: 'de', status: 'planned' });
     for (const entry of LOCALE_REGISTRY) {
       expect(entry.segment).toBe(entry.id.toLowerCase());
@@ -109,9 +109,13 @@ describe('matching a browser language to a published locale', () => {
 
   it('never matches a planned locale, even when the primary subtag is shared', () => {
     expect(matchPublishedTag('pt', LOCALE_REGISTRY)).toBeUndefined();
-    expect(matchPublishedTag('fr-CA', LOCALE_REGISTRY)).toBeUndefined();
     expect(matchPublishedTag('de-AT', LOCALE_REGISTRY)).toBeUndefined();
-    expect(matchPublishedTag('es-ES', LOCALE_REGISTRY)).toBeUndefined();
+    expect(matchPublishedTag('pt-PT', LOCALE_REGISTRY)).toBeUndefined();
+  });
+
+  it('matches a regional variant of a published language to that language', () => {
+    expect(matchPublishedTag('fr-CA', LOCALE_REGISTRY)?.id).toBe('fr');
+    expect(matchPublishedTag('es-ES', LOCALE_REGISTRY)?.id).toBe('es');
   });
 
   it('refuses to guess between two published locales of the same language', () => {
@@ -151,14 +155,14 @@ describe('resolution precedence', () => {
 
   it('falls back to English when nothing applies', () => {
     expect(resolveLocale({})).toEqual({ locale: EN, source: 'source' });
-    expect(resolveLocale({ browserLanguages: ['de-DE'], savedChoice: 'fr' })).toEqual({ locale: EN, source: 'source' });
+    expect(resolveLocale({ browserLanguages: ['de-DE'], savedChoice: 'de' })).toEqual({ locale: EN, source: 'source' });
   });
 
   it('ignores an unpublished locale in every position', () => {
     const result = resolveLocale({
-      urlSegment: 'fr',
+      urlSegment: 'de',
       savedChoice: 'de',
-      browserLanguages: ['es-ES', 'pt-BR'],
+      browserLanguages: ['de-AT', 'pt-BR'],
       registry: LOCALE_REGISTRY,
     });
     expect(result).toEqual({ locale: EN, source: 'source' });
@@ -181,7 +185,7 @@ describe('resolution precedence', () => {
   });
 
   it('never resolves a country to an unpublished locale', () => {
-    const trusted = { countryCode: 'FR', provenance: 'provider' as const, trusted: true as const };
+    const trusted = { countryCode: 'DE', provenance: 'provider' as const, trusted: true as const };
     expect(resolveLocale({ countrySignal: trusted, registry: LOCALE_REGISTRY })).toEqual({ locale: EN, source: 'source' });
   });
 
@@ -211,7 +215,7 @@ describe('page locale and notices', () => {
   });
 
   it('shows nothing while English is the only published locale', () => {
-    const offer = resolveLocale({ savedChoice: 'de', browserLanguages: ['fr-FR'], registry: LOCALE_REGISTRY });
+    const offer = resolveLocale({ savedChoice: 'de', browserLanguages: ['fr-FR'], registry: ONLY_ENGLISH });
     expect(localeNoticeFor(offer, EN)).toBeNull();
     expect(publishedLocales(ONLY_ENGLISH)).toHaveLength(1);
   });
@@ -290,7 +294,8 @@ describe('paths', () => {
     expect(splitLocalePath('/en/engage', LOCALE_REGISTRY)).toMatchObject({ segment: 'en', rest: '/engage' });
     expect(splitLocalePath('/en', LOCALE_REGISTRY)).toMatchObject({ segment: 'en', rest: '/' });
     expect(splitLocalePath('/tr/engage', LOCALE_REGISTRY)).toMatchObject({ segment: 'tr', planned: false, locale: { id: 'tr' } });
-    expect(splitLocalePath('/fr/engage', LOCALE_REGISTRY)).toMatchObject({ segment: 'fr', planned: true, locale: null });
+    expect(splitLocalePath('/fr/engage', LOCALE_REGISTRY)).toMatchObject({ segment: 'fr', planned: false, locale: { id: 'fr' } });
+    expect(splitLocalePath('/de/engage', LOCALE_REGISTRY)).toMatchObject({ segment: 'de', planned: true, locale: null });
     expect(splitLocalePath('/engage', LOCALE_REGISTRY)).toMatchObject({ segment: null, rest: '/engage' });
     expect(splitLocalePath('/dashboard', LOCALE_REGISTRY)).toMatchObject({ segment: null, planned: false });
   });
@@ -319,7 +324,8 @@ describe('paths', () => {
     expect(canonicalPathFor('/en/engage')).toBe('/en/engage');
     expect(canonicalPathFor('/en')).toBe('/en/');
     expect(canonicalPathFor('/tr/engage')).toBe('/tr/engage');
-    expect(canonicalPathFor('/fr/engage')).toBe('/en/engage');
+    expect(canonicalPathFor('/fr/engage')).toBe('/fr/engage');
+    expect(canonicalPathFor('/de/engage')).toBe('/en/engage');
     expect(canonicalPathFor('/solutions/enterprise')).toBe('/en/solutions/enterprise');
     expect(SITE_ORIGIN).toBe('https://www.messign.com');
   });

@@ -38,8 +38,8 @@ export const LOCALE_REGISTRY: readonly LocaleEntry[] = [
   { id: 'en', segment: 'en', tag: 'en', dir: 'ltr', nativeName: 'English', status: 'published' },
   { id: 'tr', segment: 'tr', tag: 'tr', dir: 'ltr', nativeName: 'Türkçe', status: 'published' },
   { id: 'ar', segment: 'ar', tag: 'ar', dir: 'rtl', nativeName: 'العربية', status: 'published' },
-  { id: 'es', segment: 'es', tag: 'es', dir: 'ltr', nativeName: 'Español', status: 'planned' },
-  { id: 'fr', segment: 'fr', tag: 'fr', dir: 'ltr', nativeName: 'Français', status: 'planned' },
+  { id: 'es', segment: 'es', tag: 'es', dir: 'ltr', nativeName: 'Español', status: 'published' },
+  { id: 'fr', segment: 'fr', tag: 'fr', dir: 'ltr', nativeName: 'Français', status: 'published' },
   { id: 'de', segment: 'de', tag: 'de', dir: 'ltr', nativeName: 'Deutsch', status: 'planned' },
   { id: 'pt-BR', segment: 'pt-br', tag: 'pt-BR', dir: 'ltr', nativeName: 'Português (Brasil)', status: 'planned', region: 'BR' },
 ];
