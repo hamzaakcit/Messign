@@ -99,7 +99,14 @@ ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'w
 
 const Container: UserComponent<{ children?: React.ReactNode }> = ({ children }) => {
   const { connectors: { connect, drag } } = useNode();
-  return <div ref={connectRef(connect, drag)} style={{ minHeight: 24 }}>{children}</div>;
+  const empty = React.Children.count(children) === 0;
+  return (
+    <div ref={connectRef(connect, drag)} style={{ minHeight: 24 }}>
+      {empty
+        ? <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13, border: '1px dashed #ddd', borderRadius: 6 }}>Drag or click a component to add it here</div>
+        : children}
+    </div>
+  );
 };
 Container.craft = { displayName: 'Container', isCanvas: true, props: {} };
 

@@ -1,3 +1,4 @@
+import type { SerializedNode, SerializedNodes } from '@craftjs/core';
 import { CONTAINER_TYPES, POPUP_SCHEMA_VERSION, type PopupDesignDocument, type PopupNode } from '../../../../sdk/src/popupSchema.js';
 
 /**
@@ -77,12 +78,21 @@ export function popupDocumentToCraftNodes(doc: PopupDesignDocument): CraftSerial
   return out;
 }
 
-export function craftNodesToPopupDocument(nodes: CraftSerializedNodes, schemaVersion: string = POPUP_SCHEMA_VERSION): PopupDesignDocument {
+/** `node.type` is a real Craft.js `ReduceCompType`: either a bare display-name string or `{resolvedName}`.
+ * This editor always produces the object form (see `popupDocumentToCraftNodes`), but a node Craft.js
+ * itself created internally (e.g. via `query.parseReactElement`) may carry the string form, so both are
+ * accepted here rather than assuming this module's own output is the only input it will ever see. */
+function resolvedNameOf(type: SerializedNode['type']): string {
+  return typeof type === 'string' ? type : type.resolvedName;
+}
+
+export function craftNodesToPopupDocument(nodes: SerializedNodes, schemaVersion: string = POPUP_SCHEMA_VERSION): PopupDesignDocument {
   const build = (key: string): PopupNode => {
     const n = nodes[key];
     if (!n) throw new Error(`craftNodesToPopupDocument: node "${key}" is referenced but missing`);
-    const type = n.custom?.msType ?? n.type.resolvedName;
-    const id = n.custom?.msId ?? key;
+    const custom = (n.custom ?? {}) as { msId?: string; msType?: string };
+    const type = custom.msType ?? resolvedNameOf(n.type);
+    const id = custom.msId ?? key;
     const { responsive, ...props } = n.props as Record<string, unknown> & { responsive?: PopupNode['responsive'] };
     const node: PopupNode = { id, type, props };
     if (responsive !== undefined) node.responsive = responsive;
