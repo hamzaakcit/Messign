@@ -1,6 +1,6 @@
 # Public site localisation: handoff
 
-Status on the `codex/public-site-german-portuguese` branch (built on `codex/public-site-locale-performance`): **all seven launch languages are published on this branch, with complete catalogs: English, Turkish, Arabic, Spanish, French, German and Brazilian Portuguese. Turkish, Arabic, Spanish, French, German and Brazilian Portuguese are not reviewed, and they are not released** (§11). A planned locale, if one is added later, stays unpublished until its catalog and review are complete.
+Status (release, 2026-12-02): **the seven-language public site is released on `main`** under the owner's written authorization, given before native-language review. **English, Turkish, Arabic, Spanish, French, German and Brazilian Portuguese are published. The six non-English translations are not reviewed by a qualified native-language reviewer, and nothing here describes them as professionally reviewed.** Findings from review will be corrected after launch (§11). The signed-in workspace is outside this localization release.
 
 Scope: the public website only (`/`, `/engage`, `/developers`, `/company`, `/contact`, `/infrastructure`, `/solutions/*`, not-found). The authenticated workspace, sign-in, sign-up, the unsubscribe page and the API are not localised.
 
@@ -24,7 +24,7 @@ File: `client/src/site/i18n/locales.ts`
 
 Publication states:
 
-- **published**: complete (every key translated, checked by `catalogIssues`). Selectable, linkable, listed in hreflang and the sitemap. On this branch all seven launch languages are published. The six non-English languages are complete but **not reviewed**; they must not be merged to `main` or released until the gate in §11 is met.
+- **published**: complete (every key translated, checked by `catalogIssues`). Selectable, linkable, listed in hreflang and the sitemap. All seven launch languages are published. The six non-English languages are complete but **not reviewed**; they were released under the owner's authorization (§11).
 - **planned**: reserved. Its segment is routed to the unavailable page (`/tr/engage` shows "This page is not available in this language" and links to the English page, with `noindex`). It never renders a page, never produces a link, and never appears in the language selector or hreflang.
 
 Registry entries: `en`, `tr`, `ar` (`dir: rtl`), `es`, `fr`, `de` and `pt-BR` are published on this branch. No registry entry is planned.
@@ -194,17 +194,17 @@ A locale that does not pass all ten stays `planned`.
 
 ## 8. Native-language review and maintenance record
 
-No review has been done. Nothing in this repository is marked as reviewed. When a review happens, record it here and in the glossary, with:
+No native-language review has been done. Nothing in this repository is marked as reviewed. The owner authorized release of the six non-English locales before review (§11); that authorization is not a review. When a review happens, record it here and in the glossary, with:
 
 | Locale | Reviewer (name or organisation) | Date | Pages reviewed | Glossary version | Open issues |
 |---|---|---|---|---|---|
 | en | Source (not an external review) | 2026-11-30 | All public pages | v1 | None recorded |
-| tr | Translated on branch; review **not started** | — | — | — | Gate in §11 |
-| ar | Translated on branch; review **not started** | — | — | — | Gate in §11 |
-| es | Translated on branch; review **not started** | — | — | — | Gate in §11 |
-| fr | Translated on branch; review **not started** | — | — | — | Gate in §11 |
-| de | Translated on branch; review **not started** | — | — | — | Gate in §11 |
-| pt-BR | Translated on branch; review **not started** | — | — | — | Gate in §11 |
+| tr | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| ar | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| es | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| fr | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| de | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
+| pt-BR | **Not reviewed.** Released under the owner's authorization (2026-12-02). No qualified native-language reviewer has reviewed this locale. | — | — | — | Awaiting native review; findings corrected after launch (§11) |
 
 Maintenance: when English copy changes, update the English fixture (`englishCopy.test.tsx`) in the same change, and open an entry for each published locale to re-check the changed keys. A key whose English text changes is not reused for the old meaning.
 
@@ -223,12 +223,12 @@ These differ from older documents, and the current instruction governs the publi
 
 | Locale | Tag | Direction | Status | Specific work |
 |---|---|---|---|---|
-| Turkish | `tr` | LTR | Translated on branch; not released | Legal text for Türkiye, not translation (architecture O-3, O-4). Glossary terms for İYS and the sender identity need approved equivalents. Native review and the owner decision are the gate (§11). |
-| Modern Standard Arabic | `ar` | RTL | Translated on branch; not released | RTL pass (§6, §11), glossary review and native review. Do not publish before the Turkish decision is recorded. |
-| Spanish | `es` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: usted. |
-| French | `fr` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: vous. Non-breaking spaces before ":" and "?" follow French rules; the copy uses ordinary spaces. |
-| German | `de` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: Sie. Longer words: check the mobile header and buttons at 320 px. |
-| Brazilian Portuguese | `pt-BR` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: você. Brazilian usage, not European Portuguese. Note: a browser that states only `pt` or `pt-PT` is offered this language as a notice; it is never switched automatically. |
+| Turkish | `tr` | LTR | Published; **not reviewed** (owner authorization, §11) | Legal text for Türkiye, not translation (architecture O-3, O-4). Glossary terms for İYS and the sender identity need approved equivalents. Native review and the owner decision are the gate (§11). |
+| Modern Standard Arabic | `ar` | RTL | Published; **not reviewed** (owner authorization, §11) | RTL pass (§6, §11), glossary review and native review. Do not publish before the Turkish decision is recorded. |
+| Spanish | `es` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: usted. |
+| French | `fr` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: vous. Non-breaking spaces before ":" and "?" follow French rules; the copy uses ordinary spaces. |
+| German | `de` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: Sie. Longer words: check the mobile header and buttons at 320 px. |
+| Brazilian Portuguese | `pt-BR` | LTR | Published; **not reviewed** (owner authorization, §11) | Native review and approval of the glossary terms (§11). Register: você. Brazilian usage, not European Portuguese. Note: a browser that states only `pt` or `pt-PT` is offered this language as a notice; it is never switched automatically. |
 
 Each language is a separate session. Its catalog, glossary entries and native review are done in that session, and the checklist in §7 is the gate.
 
@@ -238,29 +238,24 @@ Each language is a separate session. Its catalog, glossary entries and native re
 - No live-browser RTL verification: an RTL page is not published, so the RTL check is a fixture.
 - `npm --prefix client run build` produces the same entry chunk as before, plus the localisation modules. Their size is recorded in the final report.
 
-## 11. All seven languages: branch state and release gate
+## 11. Release record: seven-language public site (2026-12-02)
 
-This section records the `codex/public-site-turkish-arabic` change. It does not record any review.
+**Owner decision.** The owner authorized publication of the complete seven-language public site before native-language review. This overrides the earlier gate that required a native-language review before any translation was published. The authorization does not turn any translation into a reviewed one.
 
-**What the branch does**
+**Status of the translations**
 
-- Complete catalogs for `tr`, `ar`, `es` and `fr` (`messages/tr/`, `messages/ar/`, `messages/es/`, `messages/fr/`), with the same keys as English. TypeScript checks the shape against `SiteCatalog`, and `catalogIssues` finds missing keys, empty values and placeholder changes.
-- All seven languages are published in the registry, so their routes, selector, notice, hreflang and sitemap entries are live on the branch.
-- English copy is unchanged except for the language selector, which now lists the five published languages in the header. The English fixture records that addition.
-- Sitemap: 28 entries for the seven languages (four pages each), each with alternates.
+- English (source), Turkish, Arabic, Spanish, French, German and Brazilian Portuguese are published.
+- Turkish, Arabic, Spanish, French, German and Brazilian Portuguese **remain awaiting native-language review**. They are not reviewed, approved or professionally checked. Do not describe them that way.
+- The loading, failure and retry copy (`statusCopy.ts`) in every language also **remains awaiting review**.
+- Review findings will be corrected after launch. Reviewers should record each finding in §8 and the glossary.
 
-**Terminology:** see [glossary](./glossary.md). Every Turkish, Arabic, Spanish, French, German and Brazilian Portuguese term is marked as awaiting review. The Holdout row is flagged for qualified review.
+**Out of scope.** The signed-in workspace, admin screens and the app's own UI stay English and are not part of this localization release.
 
-**Release gate: all of these must be true before any of `tr`, `ar`, `es`, `fr`, `de` or `pt-BR` is merged to `main` or released**
+**Terminology and open decisions**
 
-1. A named native reviewer for each language has read every public page and every interactive state, and recorded the review in §8 with the glossary version.
-2. The reviewer has checked the verified-behaviour distinctions: allowed, blocked, made to wait, hold, provider acceptance and delivery report. None is merged into another.
-3. The owner has recorded the decision O-4 (the public pages in all six non-English languages) in the decisions log. This is the owner's written decision, not a review.
-4. Turkish: legal and commercial text for Türkiye is a separate decision (O-3). This branch publishes no legal text.
-5. Status copy (`statusCopy.ts`, the loading, failure and retry wording) is reviewed for each language, as the catalogs are.
-6. Arabic: the RTL review in the final report (screens at 1440, 1024, 375 and 320 px) has been repeated on the release build by a person.
-7. The Holdout row in the glossary is decided by a qualified reviewer (see the flag in the glossary). Until then the Spanish and French wording stays flagged.
-8. The sitemap and hreflang are unchanged from this branch, and the branch is rebased on the current `main` first.
+- Every translated term is marked awaiting review in the [glossary](./glossary.md).
+- **Holdout is not settled.** The glossary's "Do not" cell rejects "control group". The Spanish and French cells use wording that can mean "control group", and the German and Brazilian Portuguese cells name the holdout group. No cell is declared correct. The row stays flagged for a qualified reviewer, and this must stay visible until one decides it.
+- Turkish legal and commercial text is a separate owner decision (O-3). This release publishes no legal text.
 
-Until the gate is met, `tr`, `ar`, `es`, `fr`, `de` and `pt-BR` must stay on this branch. Do not merge or deploy them.
+**Checks at release** are recorded in the release pull request description, not as a review. In particular, the pre-release browser checks were run by the development team, not by a native reviewer.
 

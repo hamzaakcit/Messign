@@ -1,7 +1,7 @@
 # Public site coverage inventory
 
 Scope: the public website. Each row is one surface that the English site renders. The **English** column is the source and is
-complete. **All six non-English languages** (Turkish, Arabic, Spanish, French, German and Brazilian Portuguese) are translated on this branch and await native-language review; they are not released. A language is complete only when every row is complete and the
+complete. **All six non-English languages** (Turkish, Arabic, Spanish, French, German and Brazilian Portuguese) were released on 2026-12-02 under the owner's authorization, before native-language review. They are **not reviewed**: the status "Translated, awaiting native review" stays on every row, and findings will be corrected after launch. A language is complete only when every row is complete and the
 checklist in [README §7](./README.md) has passed. Nothing here is a claim that a translation exists or has been reviewed.
 
 | Surface | Catalog (English source) | Covers | English | tr | ar | es | fr | de | pt-BR |
