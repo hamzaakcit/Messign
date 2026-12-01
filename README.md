@@ -62,10 +62,11 @@ Create the restricted app role (enforces RLS):
 psql -f db/scripts/create_app_role.sql
 ```
 
-Run migrations:
+Run migrations (local database only — set `DATABASE_MIGRATE_URL` and `MESSIGN_MIGRATE_LOCAL_DATABASE` first; see
+`server/.env.example` and `docs/runbooks/release-and-rollback.md` for the full command set):
 
 ```bash
-npm run db:migrate
+npm run db:migrate:local
 ```
 
 Seed sample data (optional but recommended for first run). Copy `server/.env.example` to `server/.env` and set `DATABASE_URL` (and Redis if needed). For local dev, `SEED_DEFAULT_PASSWORD` can be omitted — it defaults to `test123` (see `server/src/types/auth.ts`). Then:
@@ -128,7 +129,9 @@ Run these from the workspace root:
 | `npm run build:server` | Build the server for production (Railway / Node) |
 | `npm run build:client` | Same as `npm run build` (explicit client build) |
 | `npm run type-check` | TypeScript check across both workspaces |
-| `npm run db:migrate` | Run all pending SQL migrations |
+| `npm run db:migrate:local` | Run pending SQL migrations against a loopback database only |
+| `npm run db:migrate:production -- --confirm-database <db>` | Run pending SQL migrations against the real database (interactive, operator only — see `docs/runbooks/release-and-rollback.md`) |
+| `npm run db:migrate:check -- --target <local\|production>` | Print the resolved migration target; runs no SQL |
 | `npm run db:seed` | Seed the database with sample data |
 | `npm run db:apply-rls` | Apply Row-Level Security policies |
 | `npm run litellm` | Start the LiteLLM AI proxy on port 4000 |

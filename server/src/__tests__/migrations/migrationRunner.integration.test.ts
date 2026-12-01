@@ -10,7 +10,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { randomUUID } from 'crypto';
 import pg from 'pg';
-import { BASELINE, baselineTables, listMigrationFiles, runMigrations } from '../../migrations/runner.js';
+import { BASELINE, baselineTables, listMigrationFiles, runMigrations, sha256File } from '../../migrations/runner.js';
 
 const adminUrl = process.env.ENGAGE_TEST_ADMIN_URL;
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
@@ -188,4 +188,62 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     ]);
     expect([...a.applied, ...b.applied].sort()).toEqual(listMigrationFiles(MIGRATIONS));
   }, 90_000);
+
+  // Migration integrity (incident remediation, 2026-12-02, 155_schema_migrations_checksum.sql,
+  // docs/runbooks/incident-2026-12-02-migration-checksums.md).
+  describe('checksum integrity', () => {
+    function withExtraMigration(filename: string, sql: string): string {
+      const dir = baselineOnlyDir();
+      writeFileSync(join(dir, filename), sql);
+      return dir;
+    }
+
+    it('records a checksum for every migration applied once the checksum column exists', async () => {
+      const db = await newDb();
+      const dir = withExtraMigration('001_add_checksum_column.sql', 'ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum CHAR(64);');
+      try {
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+      const rows = await q<{ filename: string; checksum: string | null }>(db, 'SELECT filename, checksum FROM public.schema_migrations ORDER BY filename');
+      // The baseline and the column-adding migration ran before the column existed for their own insert
+      // except the column-adder itself, which creates the column within its own transaction before the
+      // runner's insert — so it alone is expected to carry a real checksum here.
+      const adder = rows.find((r) => r.filename === '001_add_checksum_column.sql');
+      expect(adder?.checksum).toMatch(/^[0-9a-f]{64}$/);
+      expect(adder?.checksum).toBe(sha256File('ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum CHAR(64);'));
+    }, 60_000);
+
+    it('refuses to run anything when an already-applied migration file no longer matches its recorded checksum', async () => {
+      const db = await newDb();
+      const sql = 'ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum CHAR(64);';
+      const dir = withExtraMigration('001_add_checksum_column.sql', sql);
+      try {
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+        // Tamper with the file on disk after it was applied and recorded.
+        writeFileSync(join(dir, '001_add_checksum_column.sql'), sql + '\n-- tampered after being applied');
+        writeFileSync(join(dir, '002_new_pending.sql'), 'CREATE TABLE public.should_never_exist (id int);');
+        await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow(
+          /Migration integrity check failed: 001_add_checksum_column\.sql/,
+        );
+        // The pending migration after the tampered one must never have run.
+        expect((await q(db, `SELECT 1 FROM pg_tables WHERE tablename = 'should_never_exist'`)).length).toBe(0);
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it('a NULL recorded checksum (applied before the column existed) is not treated as a mismatch', async () => {
+      const db = await newDb();
+      const dir = baselineOnlyDir();
+      try {
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+      const before = await q<{ filename: string; }>(db, 'SELECT filename FROM public.schema_migrations');
+      expect(before.length).toBeGreaterThan(0);
+      // Re-running with the same (untampered) baseline-only migration set must not throw, even though the
+      // baseline was recorded before any checksum column existed on this fresh database.
+      const dir2 = baselineOnlyDir();
+      try {
+        await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir2, ...quiet })).resolves.toEqual({ applied: [], adoptedBaseline: false });
+      } finally { rmSync(dir2, { recursive: true, force: true }); }
+    }, 60_000);
+  });
 });

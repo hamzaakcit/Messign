@@ -27,16 +27,40 @@ You can also run it from GitHub: **Actions → Post-deploy smoke → Run workflo
 
 ## Database migrations
 
-- Schema changes are files in `server/src/migrations/NNN_name.sql`, applied with `npm run db:migrate` (see ADR-010).
-- **Migrations are not applied by a deploy.** Run `npm run db:migrate` against production yourself, using the admin
-  URL (`DATABASE_ADMIN_URL` / the public Postgres URL), **before or right after** merging code that needs it.
-- That production command is unchanged. It may still select `DATABASE_ADMIN_URL`, `DATABASE_PUBLIC_URL`, or
-  `DATABASE_URL`. Local validation uses `npm run db:migrate:local` instead. That command refuses every URL except
-  `DATABASE_MIGRATE_URL` when the host resolves to loopback and the database name matches
-  `MESSIGN_MIGRATE_LOCAL_DATABASE`. It does not fall back to the production URLs.
+**Incident, 2026-12-02:** `npm run db:migrate` used to fall through `DATABASE_MIGRATE_URL` → `DATABASE_ADMIN_URL` →
+`DATABASE_PUBLIC_URL` → `DATABASE_URL`. An inline `DATABASE_URL` override meant for a local scratch database was
+silently outranked by `DATABASE_ADMIN_URL` in `server/.env`, and 14 migrations were applied to the Railway
+database instead. `npm run db:migrate` no longer runs anything directly — see below. The full incident report and
+remediation are in the session that handled it; the design is recorded here and in
+`server/src/db/prodCredentialGuard.ts`.
+
+- Schema changes are files in `server/src/migrations/NNN_name.sql` (see ADR-010). There is no single generic
+  migration command any more. Use exactly one of three explicit modes, each its own npm script
+  (`server/src/migrations/runner.ts`):
+
+  | Command | Reads | Behavior |
+  |---|---|---|
+  | `npm run db:migrate:local` | `DATABASE_MIGRATE_URL` only | Refuses anything that is not loopback, and refuses unless the database name matches `MESSIGN_MIGRATE_LOCAL_DATABASE`. Never falls back to `DATABASE_ADMIN_URL` / `DATABASE_PUBLIC_URL` / `DATABASE_URL`. |
+  | `npm run db:migrate:check -- --target <local\|production>` | whichever URL that target would use | Resolves and prints the target. Runs no SQL at all, ever. Safe to run anywhere, including a coding agent's session. |
+  | `npm run db:migrate:production -- --confirm-database <db>` | `DATABASE_MIGRATE_PRODUCTION_URL` only — a dedicated variable, export it in your own shell for this one command, never in a `.env` file | Requires `--confirm-database` to match both the URL's own database name and, after connecting, the server's own `current_database()`; requires a real interactive terminal; requires typing back a confirmation phrase printed to the terminal. **Must never be run by a coding agent.** |
+  | `npm run db:migrate:staging` | — | Reserved. Refuses: there is no staging environment configured yet. Do not stand one up just to use this. |
+
+- `npm run db:migrate` (no mode) refuses immediately and prints this table.
+- **Migrations are not applied by a deploy.** Run `npm run db:migrate:production -- --confirm-database <db>`
+  yourself, **before or right after** merging code that needs it.
+- Credential isolation: if `DATABASE_ADMIN_URL`, `DATABASE_PUBLIC_URL`, `DATABASE_URL`, `DATABASE_MIGRATE_URL`, or
+  `ENGAGE_DATABASE_URL` names a remote host and the process is not a real production deploy
+  (`NODE_ENV=production`), `server/src/db/prodCredentialGuard.ts` removes it from the process automatically —
+  this runs for the app itself, every `db:seed*` script, and every `engage:*` script, not only migrations. A
+  script that genuinely needs to reach that database from a developer's shell (`engage:provision`,
+  `engage:platform`) requires `MESSIGN_ALLOW_PRODUCTION_CREDENTIALS=1` exported for that one command. Coding
+  agents must never set that variable (see CLAUDE.md).
 - They are additive on purpose, so old code keeps working against the new schema. Apply the migration first, then
   deploy the code that uses it.
-- The runner records what it applied in `schema_migrations`, takes an advisory lock, and rolls a failing migration back.
+- The runner records what it applied in `schema_migrations`, takes an advisory lock, and rolls a failing migration
+  back. From migration 155 on, it also records each migration's SHA-256 and refuses to run anything if a
+  previously-applied file no longer matches its recorded checksum — see
+  `docs/runbooks/incident-2026-12-02-migration-checksums.md` for the 141-154 reconciliation step.
 
 ## Rollback
 
@@ -57,7 +81,8 @@ Nobody has restored a backup yet, so treat backups as unproven.
 
 1. In Railway, open the Postgres service and check whether **backups** are enabled and how recent the last one is.
 2. Drill a restore **once**, into a throwaway database, never over production: restore the latest backup, run
-   `npm run db:migrate` against it (it should report the baseline matches), then run the engage tests against it.
+   `npm run db:migrate:production -- --confirm-database <restored db name>` against it (it should report the
+   baseline matches), then run the engage tests against it.
 3. Write down how long it took and what you did, and replace this section with the real steps.
 
 ## Secrets that must be backed up outside Railway

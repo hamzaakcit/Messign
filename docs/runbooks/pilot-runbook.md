@@ -38,7 +38,7 @@ Paused marketing messages are not a legal remedy by themselves; whether a messag
 - **No deploys during a send window.** Deploy after the hour that follows it. A deploy restarts the dispatcher; messages are not lost, they wait in the queue.
 - Before any deploy that touches `engage/messaging`, `engage/journeys` or a migration: run the full test suite, the E2E (`npm run engage:e2e`) and the post-deploy smoke (`scripts/smoke-production.sh <api url>`).
 - If a deploy is bad while sending is on: **stop sending first** (section 2), then roll back, then resume. Rolling back does not undo sends.
-- Migrations are applied by you with `npm run db:migrate` and are additive: old code keeps working against the new schema. Never roll one back in a hurry.
+- Migrations are applied by you with `npm run db:migrate:production -- --confirm-database <db>` (interactive; see docs/runbooks/release-and-rollback.md) and are additive: old code keeps working against the new schema. Never roll one back in a hurry.
 
 ## 4. Key and credential rotation
 

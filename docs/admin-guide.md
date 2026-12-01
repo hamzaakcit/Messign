@@ -5,7 +5,7 @@
 ### Login
 - Default demo admin: **`alex.chen@messign.com`** / password from **`SEED_DEFAULT_PASSWORD`** in `server/.env` (see `server/.env.example`; keep the same value on every database).
 - After changing `SEED_DEFAULT_PASSWORD`, run `npm run auth:set-alex` from `server/` against each database so Alex’s hash stays in sync, and set the same variable on your API host (e.g. Railway).
-- First-time setup: Ensure the database is migrated (`npm run db:migrate`) and seeded (`npm run db:seed`).
+- First-time setup: Ensure the database is migrated (`npm run db:migrate:local`, loopback only — see `docs/runbooks/release-and-rollback.md`) and seeded (`npm run db:seed`).
 
 ### Inviting Your Team
 - Go to **Admin → Employees** to add new team members.
@@ -169,7 +169,7 @@ Messign has 16 core modules that work together:
 | Login fails | Check DB is running, run `npm run db:seed` |
 | Dora not responding | Verify `GROQ_API_KEY` in `.env` |
 | Slow dashboard | Check Redis connection (`REDIS_URL`) |
-| Missing data | Run migrations: `npm run db:migrate` |
+| Missing data | Run migrations: `npm run db:migrate:local` (local), `npm run db:migrate:production -- --confirm-database <db>` (real database) |
 
 ### Launch Checklist
 Run `npm run launch:check` in the server package to verify:

@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { errorFields, logError } from './log.js';
+import { stripAmbientProductionCredentials } from '../db/prodCredentialGuard.js';
 
 /**
  * The only DB access for engage code (ADR-002). Uses its own pool on the dedicated messign_engage role.
@@ -24,6 +25,8 @@ export function assertValidEngageUrl(value: string): void {
 
 export function getEngagePool(): pg.Pool {
   if (pool) return pool;
+  // Incident remediation (2026-12-02): see server/src/db/prodCredentialGuard.ts.
+  stripAmbientProductionCredentials();
   let connectionString = process.env.ENGAGE_DATABASE_URL?.trim();
   if (!connectionString) {
     throw new Error('ENGAGE_DATABASE_URL is required for engage (no fallback to DATABASE_URL).');
