@@ -1,6 +1,6 @@
 # Public site localisation: handoff
 
-Status as of this change: **English is the only published locale.** The architecture for at least twenty locales is in place, and every launch language is reserved in the registry. No Turkish, Arabic, Spanish, French, German or Brazilian Portuguese page is published, linked, listed in hreflang, or included in the sitemap.
+Status on the `codex/public-site-turkish-arabic` branch: **English, Turkish and Arabic are published, with complete catalogs. Turkish and Arabic are not reviewed, and they are not released** (§11). Spanish, French, German and Brazilian Portuguese are reserved and are not published, linked, listed in hreflang, or included in the sitemap. The seven-language launch is not complete.
 
 Scope: the public website only (`/`, `/engage`, `/developers`, `/company`, `/contact`, `/infrastructure`, `/solutions/*`, not-found). The authenticated workspace, sign-in, sign-up, the unsubscribe page and the API are not localised.
 
@@ -24,10 +24,10 @@ File: `client/src/site/i18n/locales.ts`
 
 Publication states:
 
-- **published**: complete and reviewed. Selectable, linkable, listed in hreflang and the sitemap. Only `en` is published.
+- **published**: complete (every key translated, checked by `catalogIssues`). Selectable, linkable, listed in hreflang and the sitemap. On this branch `en`, `tr` and `ar` are published. Turkish and Arabic are complete but **not reviewed**; they must not be merged to `main` or released until the gate in §11 is met.
 - **planned**: reserved. Its segment is routed to the unavailable page (`/tr/engage` shows "This page is not available in this language" and links to the English page, with `noindex`). It never renders a page, never produces a link, and never appears in the language selector or hreflang.
 
-Registry entries: `en` (published), `tr`, `ar` (`dir: rtl`), `es`, `fr`, `de`, `pt-BR` (all planned).
+Registry entries: `en`, `tr` and `ar` (`dir: rtl`) are published on the Turkish and Arabic branch. `es`, `fr`, `de` and `pt-BR` are planned.
 
 Tag rules, enforced by `normalizeLanguageTag` and `matchPublishedTag`:
 
@@ -123,7 +123,7 @@ Key conventions:
 - **Robots:** `noindex` on the not-found page and on unavailable-locale pages.
 - **Cleanup:** the head is restored on unmount, so navigating between pages leaves exactly one canonical and no stale alternates (tested).
 - **`lang` and `dir`:** `<html lang>` and `<html dir>` are set from the page's locale while a public page is mounted, and restored on unmount. Visiting the workspace leaves the English values that `index.html` provides (the restore is tested in `localeUi.test.tsx`).
-- **Sitemap** (`client/public/sitemap.xml`): lists `/en/`, `/en/engage`, `/en/developers` and `/en/company`. Reachable pages that are left out, on purpose: contact (not launch-ready per the architecture's §7.1), infrastructure and the four solution pages (not in the navigation, and not in §7.1's launch list), and login and signup (authentication pages, not content). The not-found page is noindex and is also left out. Those remain reachable by address. `sitemapConsistency.test.ts` checks that the sitemap lists exactly the canonical list, and that every published locale's pages are listed.
+- **Sitemap** (`client/public/sitemap.xml`): lists `/en/`, `/en/engage`, `/en/developers` and `/en/company`, and the same four pages under `/tr/` and `/ar/`. Each entry carries `xhtml:link` alternates for every published locale, with `x-default` pointing to English. This is the only server-readable source of the alternates (see the SPA limit below). Reachable pages that are left out, on purpose: contact (not launch-ready per the architecture's §7.1), infrastructure and the four solution pages (not in the navigation, and not in §7.1's launch list), and login and signup (authentication pages, not content). The not-found page is noindex and is also left out. Those remain reachable by address. `sitemapConsistency.test.ts` checks that the sitemap lists exactly the canonical list, and that every published locale's pages are listed.
 - **robots.txt** is unchanged: it allows the site, blocks `/api/` and `/u/`, and points to the sitemap.
 
 **Limits of the current hosting and SPA.** The site is a client-rendered single-page application. Every address, including every public page and every unknown path, is served the same `index.html` (its bytes are identical for all paths we tested). That initial HTML has the title "Messign Workspace", no canonical, no description and no robots tag, before and after this change. Titles, descriptions, canonical, alternates and robots are written by JavaScript after load.
@@ -132,7 +132,7 @@ The `noindex` directive on not-found and unavailable-locale pages is therefore a
 
 ## 6. RTL requirements
 
-The architecture supports right-to-left, and it is tested with internal fixtures. No Arabic page is published.
+The Arabic pages are published on this branch (§11). Their right-to-left review is recorded below and in the final report of this change.
 
 Done in this change:
 
@@ -185,8 +185,8 @@ No review has been done. Nothing in this repository is marked as reviewed. When 
 | Locale | Reviewer (name or organisation) | Date | Pages reviewed | Glossary version | Open issues |
 |---|---|---|---|---|---|
 | en | Source (not an external review) | 2026-11-30 | All public pages | v1 | None recorded |
-| tr | Not started | — | — | — | — |
-| ar | Not started | — | — | — | — |
+| tr | Translated on branch; review **not started** | — | — | — | Gate in §11 |
+| ar | Translated on branch; review **not started** | — | — | — | Gate in §11 |
 | es | Not started | — | — | — | — |
 | fr | Not started | — | — | — | — |
 | de | Not started | — | — | — | — |
@@ -209,8 +209,8 @@ These differ from older documents, and the current instruction governs the publi
 
 | Locale | Tag | Direction | Status | Specific work |
 |---|---|---|---|---|
-| Turkish | `tr` | LTR | Planned | Legal text for Türkiye, not translation (architecture O-3, O-4). Glossary terms for İYS and the sender identity need approved equivalents. |
-| Modern Standard Arabic | `ar` | RTL | Planned | RTL pass (§6), Arabic typeface, glossary review, headline rewrite. Do not publish before the Turkish decision is recorded. |
+| Turkish | `tr` | LTR | Translated on branch; not released | Legal text for Türkiye, not translation (architecture O-3, O-4). Glossary terms for İYS and the sender identity need approved equivalents. Native review and the owner decision are the gate (§11). |
+| Modern Standard Arabic | `ar` | RTL | Translated on branch; not released | RTL pass (§6, §11), glossary review and native review. Do not publish before the Turkish decision is recorded. |
 | Spanish | `es` | LTR | Planned | Glossary and native review. |
 | French | `fr` | LTR | Planned | Glossary and native review. Non-breaking spaces before punctuation follow French rules. |
 | German | `de` | LTR | Planned | Glossary and native review. Longer words: check the mobile header and buttons at 320 px. |
@@ -223,3 +223,28 @@ Each language is a separate session. Its catalog, glossary entries and native re
 - Reduced-motion and 200% zoom checks, screenshots and performance numbers are recorded in the final report for this change, not here, because they describe a build, not the design.
 - No live-browser RTL verification: an RTL page is not published, so the RTL check is a fixture.
 - `npm --prefix client run build` produces the same entry chunk as before, plus the localisation modules. Their size is recorded in the final report.
+
+## 11. Turkish and Arabic: branch state and release gate
+
+This section records the `codex/public-site-turkish-arabic` change. It does not record any review.
+
+**What the branch does**
+
+- Complete catalogs for `tr` and `ar` (`messages/tr/`, `messages/ar/`), with the same keys as English. TypeScript checks the shape against `SiteCatalog`, and `catalogIssues` finds missing keys, empty values and placeholder changes.
+- `tr` and `ar` are published in the registry, so their routes, selector, notice, hreflang and sitemap entries are live on the branch. Nothing else in the registry changes.
+- English copy is unchanged except for the language selector, which now lists the three published languages in the header. The English fixture records that one addition.
+- Sitemap: 12 entries for English, Turkish and Arabic (four pages each), each with alternates.
+
+**Terminology:** see [glossary](./glossary.md). Every Turkish and Arabic term is marked as awaiting review.
+
+**Release gate: all of these must be true before `tr` or `ar` is merged to `main` or released**
+
+1. A named native reviewer for each language has read every public page and every interactive state, and recorded the review in §8 with the glossary version.
+2. The reviewer has checked the verified-behaviour distinctions: allowed, blocked, made to wait, hold, provider acceptance and delivery report. None is merged into another.
+3. The owner has recorded the decision O-4 (Turkish and Arabic public pages) in the decisions log. This is the owner's written decision, not a review.
+4. Turkish: legal and commercial text for Türkiye is a separate decision (O-3). This branch publishes no legal text.
+5. Arabic: the RTL review in the final report (screens at 1440, 1024, 375 and 320 px) has been repeated on the release build by a person.
+6. The sitemap and hreflang are unchanged from this branch, and the branch is rebased on the current `main` first.
+
+Until the gate is met, `tr` and `ar` must stay on this branch. Do not deploy them.
+
