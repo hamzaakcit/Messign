@@ -1,6 +1,6 @@
 # Public site localisation: handoff
 
-Status on the `codex/public-site-spanish-french` branch (built on `codex/public-site-turkish-arabic`): **English, Turkish, Arabic, Spanish and French are published, with complete catalogs. Turkish, Arabic, Spanish and French are not reviewed, and they are not released** (§11). German and Brazilian Portuguese are reserved and are not published, linked, listed in hreflang, or included in the sitemap. The seven-language launch is not complete.
+Status on the `codex/public-site-german-portuguese` branch (built on `codex/public-site-locale-performance`): **all seven launch languages are published on this branch, with complete catalogs: English, Turkish, Arabic, Spanish, French, German and Brazilian Portuguese. Turkish, Arabic, Spanish, French, German and Brazilian Portuguese are not reviewed, and they are not released** (§11). A planned locale, if one is added later, stays unpublished until its catalog and review are complete.
 
 Scope: the public website only (`/`, `/engage`, `/developers`, `/company`, `/contact`, `/infrastructure`, `/solutions/*`, not-found). The authenticated workspace, sign-in, sign-up, the unsubscribe page and the API are not localised.
 
@@ -24,15 +24,15 @@ File: `client/src/site/i18n/locales.ts`
 
 Publication states:
 
-- **published**: complete (every key translated, checked by `catalogIssues`). Selectable, linkable, listed in hreflang and the sitemap. On this branch `en`, `tr`, `ar`, `es` and `fr` are published. Turkish, Arabic, Spanish and French are complete but **not reviewed**; they must not be merged to `main` or released until the gate in §11 is met.
+- **published**: complete (every key translated, checked by `catalogIssues`). Selectable, linkable, listed in hreflang and the sitemap. On this branch all seven launch languages are published. The six non-English languages are complete but **not reviewed**; they must not be merged to `main` or released until the gate in §11 is met.
 - **planned**: reserved. Its segment is routed to the unavailable page (`/tr/engage` shows "This page is not available in this language" and links to the English page, with `noindex`). It never renders a page, never produces a link, and never appears in the language selector or hreflang.
 
-Registry entries: `en`, `tr`, `es` and `fr` are published on this branch, and `ar` (`dir: rtl`) is published. `de` and `pt-BR` are planned.
+Registry entries: `en`, `tr`, `ar` (`dir: rtl`), `es`, `fr`, `de` and `pt-BR` are published on this branch. No registry entry is planned.
 
 Tag rules, enforced by `normalizeLanguageTag` and `matchPublishedTag`:
 
 - Input is trimmed, lowercased and accepts underscores (`pt_BR` → `pt-br`). Anything that is not a plausible tag is rejected.
-- An exact tag match wins. Otherwise the primary subtag matches a published locale **only if exactly one** published locale has that language. `en-GB` resolves to English. `pt` does not resolve while only `pt-BR` exists, and it would not guess between two Portuguese locales.
+- An exact tag match wins. Otherwise the primary subtag matches a published locale **only if exactly one** published locale has that language. `en-GB` resolves to English. `pt` and `pt-PT` resolve to `pt-BR`, the only published Portuguese locale: the visitor is offered Português (Brasil) as a dismissable notice and is never switched. Once a second Portuguese locale is published, a bare `pt` will not resolve, and the rule will not guess between the two.
 - Modern Standard Arabic is `ar`, with no region subtag. Regional Arabic variants are not separate locales.
 
 Adding a locale: add one registry entry, write its catalog, and pass the checklist in §7. Routing and resolution read the registry, so no route file changes.
@@ -124,7 +124,7 @@ Files: `client/src/site/i18n/catalogs.ts` (loaders and cache), `LocaleLoading.ts
 - **While a catalog loads**, the page shows a status in that language, with the language choice still on the page, so a visitor can choose again. No English page copy is shown. The page's `lang` and `dir` are set before the status is painted, so Arabic never lays out left to right first.
 - **If a catalog cannot load**, an alert in that language says so and offers "Try again". Try again reloads the page: a browser that has cached a failed module import would fail the same import again in place. The app's stale-chunk guard (`client/src/lib/reloadOnStaleChunk.ts`) reloads the page once on the first failure; a second failure within 30 seconds shows the alert. Nothing retries on its own, so there is no loop.
 - **Switching language** keeps the equivalent page, query and hash. After a language chosen in the selector, focus moves to the new page's content, because the selector can be replaced while the new language loads.
-- **Adding a locale** is one line in `LOADERS`. A planned locale has no loader, so it can never produce copy. German and Brazilian Portuguese have none.
+- **Adding a locale** is one line in `LOADERS`. A planned locale has no loader, so it can never produce copy. German (`de`) and Brazilian Portuguese (`pt-BR`) each have one.
 - **Limit:** while a locale's catalog loads, the page's header and content are replaced by the status view, so the navigation is not shown in that moment. The first visit to a language costs one extra request of about 35–46 KB raw (about 10–11 KB gzipped) per language.
 
 The status copy (`statusCopy.ts`) is short and bundled with the shell, because it is needed before the catalog is. It is part of the native-language review (§11).
@@ -137,7 +137,7 @@ The status copy (`statusCopy.ts`) is short and bundled with the shell, because i
 - **Robots:** `noindex` on the not-found page and on unavailable-locale pages.
 - **Cleanup:** the head is restored on unmount, so navigating between pages leaves exactly one canonical and no stale alternates (tested).
 - **`lang` and `dir`:** `<html lang>` and `<html dir>` are set from the page's locale while a public page is mounted, and restored on unmount. Visiting the workspace leaves the English values that `index.html` provides (the restore is tested in `localeUi.test.tsx`).
-- **Sitemap** (`client/public/sitemap.xml`): lists the same four pages (`/`, `/engage`, `/developers`, `/company`) under `/en/`, `/tr/`, `/ar/`, `/es/` and `/fr/`, 20 entries. Each entry carries `xhtml:link` alternates for every published locale, with `x-default` pointing to English. This is the only server-readable source of the alternates (see the SPA limit below). Reachable pages that are left out, on purpose: contact (not launch-ready per the architecture's §7.1), infrastructure and the four solution pages (not in the navigation, and not in §7.1's launch list), and login and signup (authentication pages, not content). The not-found page is noindex and is also left out. Those remain reachable by address. `sitemapConsistency.test.ts` checks that the sitemap lists exactly the canonical list, and that every published locale's pages are listed.
+- **Sitemap** (`client/public/sitemap.xml`): lists the same four pages (`/`, `/engage`, `/developers`, `/company`) under `/en/`, `/tr/`, `/ar/`, `/es/`, `/fr/`, `/de/` and `/pt-br/`, 28 entries. Each entry carries `xhtml:link` alternates for every published locale, with `x-default` pointing to English. This is the only server-readable source of the alternates (see the SPA limit below). Reachable pages that are left out, on purpose: contact (not launch-ready per the architecture's §7.1), infrastructure and the four solution pages (not in the navigation, and not in §7.1's launch list), and login and signup (authentication pages, not content). The not-found page is noindex and is also left out. Those remain reachable by address. `sitemapConsistency.test.ts` checks that the sitemap lists exactly the canonical list, and that every published locale's pages are listed.
 - **robots.txt** is unchanged: it allows the site, blocks `/api/` and `/u/`, and points to the sitemap.
 
 **Limits of the current hosting and SPA.** The site is a client-rendered single-page application. Every address, including every public page and every unknown path, is served the same `index.html` (its bytes are identical for all paths we tested). That initial HTML has the title "Messign Workspace", no canonical, no description and no robots tag, before and after this change. Titles, descriptions, canonical, alternates and robots are written by JavaScript after load.
@@ -203,8 +203,8 @@ No review has been done. Nothing in this repository is marked as reviewed. When 
 | ar | Translated on branch; review **not started** | — | — | — | Gate in §11 |
 | es | Translated on branch; review **not started** | — | — | — | Gate in §11 |
 | fr | Translated on branch; review **not started** | — | — | — | Gate in §11 |
-| de | Not started | — | — | — | — |
-| pt-BR | Not started | — | — | — | — |
+| de | Translated on branch; review **not started** | — | — | — | Gate in §11 |
+| pt-BR | Translated on branch; review **not started** | — | — | — | Gate in §11 |
 
 Maintenance: when English copy changes, update the English fixture (`englishCopy.test.tsx`) in the same change, and open an entry for each published locale to re-check the changed keys. A key whose English text changes is not reused for the old meaning.
 
@@ -227,8 +227,8 @@ These differ from older documents, and the current instruction governs the publi
 | Modern Standard Arabic | `ar` | RTL | Translated on branch; not released | RTL pass (§6, §11), glossary review and native review. Do not publish before the Turkish decision is recorded. |
 | Spanish | `es` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: usted. |
 | French | `fr` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: vous. Non-breaking spaces before ":" and "?" follow French rules; the copy uses ordinary spaces. |
-| German | `de` | LTR | Planned | Glossary and native review. Longer words: check the mobile header and buttons at 320 px. |
-| Brazilian Portuguese | `pt-BR` | LTR | Planned | Glossary and native review, with Brazilian usage. Do not share a catalog with European Portuguese. |
+| German | `de` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: Sie. Longer words: check the mobile header and buttons at 320 px. |
+| Brazilian Portuguese | `pt-BR` | LTR | Translated on branch; not released | Native review and approval of the glossary terms (§11). Register: você. Brazilian usage, not European Portuguese. Note: a browser that states only `pt` or `pt-PT` is offered this language as a notice; it is never switched automatically. |
 
 Each language is a separate session. Its catalog, glossary entries and native review are done in that session, and the checklist in §7 is the gate.
 
@@ -238,28 +238,29 @@ Each language is a separate session. Its catalog, glossary entries and native re
 - No live-browser RTL verification: an RTL page is not published, so the RTL check is a fixture.
 - `npm --prefix client run build` produces the same entry chunk as before, plus the localisation modules. Their size is recorded in the final report.
 
-## 11. Turkish, Arabic, Spanish and French: branch state and release gate
+## 11. All seven languages: branch state and release gate
 
 This section records the `codex/public-site-turkish-arabic` change. It does not record any review.
 
 **What the branch does**
 
 - Complete catalogs for `tr`, `ar`, `es` and `fr` (`messages/tr/`, `messages/ar/`, `messages/es/`, `messages/fr/`), with the same keys as English. TypeScript checks the shape against `SiteCatalog`, and `catalogIssues` finds missing keys, empty values and placeholder changes.
-- `tr`, `ar`, `es` and `fr` are published in the registry, so their routes, selector, notice, hreflang and sitemap entries are live on the branch. `de` and `pt-BR` stay planned.
+- All seven languages are published in the registry, so their routes, selector, notice, hreflang and sitemap entries are live on the branch.
 - English copy is unchanged except for the language selector, which now lists the five published languages in the header. The English fixture records that addition.
-- Sitemap: 20 entries for English, Turkish, Arabic, Spanish and French (four pages each), each with alternates.
+- Sitemap: 28 entries for the seven languages (four pages each), each with alternates.
 
-**Terminology:** see [glossary](./glossary.md). Every Turkish, Arabic, Spanish and French term is marked as awaiting review.
+**Terminology:** see [glossary](./glossary.md). Every Turkish, Arabic, Spanish, French, German and Brazilian Portuguese term is marked as awaiting review. The Holdout row is flagged for qualified review.
 
-**Release gate: all of these must be true before `tr` or `ar` is merged to `main` or released**
+**Release gate: all of these must be true before any of `tr`, `ar`, `es`, `fr`, `de` or `pt-BR` is merged to `main` or released**
 
 1. A named native reviewer for each language has read every public page and every interactive state, and recorded the review in §8 with the glossary version.
 2. The reviewer has checked the verified-behaviour distinctions: allowed, blocked, made to wait, hold, provider acceptance and delivery report. None is merged into another.
-3. The owner has recorded the decision O-4 (Turkish, Arabic, Spanish and French public pages) in the decisions log. This is the owner's written decision, not a review.
+3. The owner has recorded the decision O-4 (the public pages in all six non-English languages) in the decisions log. This is the owner's written decision, not a review.
 4. Turkish: legal and commercial text for Türkiye is a separate decision (O-3). This branch publishes no legal text.
 5. Status copy (`statusCopy.ts`, the loading, failure and retry wording) is reviewed for each language, as the catalogs are.
 6. Arabic: the RTL review in the final report (screens at 1440, 1024, 375 and 320 px) has been repeated on the release build by a person.
-7. The sitemap and hreflang are unchanged from this branch, and the branch is rebased on the current `main` first.
+7. The Holdout row in the glossary is decided by a qualified reviewer (see the flag in the glossary). Until then the Spanish and French wording stays flagged.
+8. The sitemap and hreflang are unchanged from this branch, and the branch is rebased on the current `main` first.
 
-Until the gate is met, `tr`, `ar`, `es` and `fr` must stay on this branch. Do not merge or deploy them.
+Until the gate is met, `tr`, `ar`, `es`, `fr`, `de` and `pt-BR` must stay on this branch. Do not merge or deploy them.
 

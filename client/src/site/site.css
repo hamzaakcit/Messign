@@ -2204,6 +2204,14 @@
   .ms-nav__cta {
     display: none;
   }
+  /* The longest native name ("Português (Brasil)") must not push the menu button off a 320 px screen. The closed control
+     shows the name truncated with an ellipsis; the open list still shows every name in full. */
+  .ms-language__select {
+    max-width: 8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
 }
 
 /* The skip link is hidden until it is focused. Its hidden-box margin would reach past the screen edge in right-to-left. */

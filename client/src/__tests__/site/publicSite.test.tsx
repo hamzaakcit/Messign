@@ -614,7 +614,7 @@ describe('crawl files', () => {
     const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((match) => match[1]);
     const pages = ['', '/engage', '/developers', '/company'];
     expect(locs).toEqual(
-      ['en', 'tr', 'ar', 'es', 'fr'].flatMap((segment) => pages.map((page) => `https://www.messign.com/${segment}${page === '' ? '/' : page}`)),
+      ['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-br'].flatMap((segment) => pages.map((page) => `https://www.messign.com/${segment}${page === '' ? '/' : page}`)),
     );
   });
 });

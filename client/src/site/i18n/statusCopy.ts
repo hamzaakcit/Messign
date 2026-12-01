@@ -41,6 +41,20 @@ export const STATUS_COPY: Readonly<Record<string, StatusCopy>> = {
     failedText: 'Compruebe su conexión y vuelva a intentarlo.',
     retry: 'Intentar de nuevo',
   },
+  de: {
+    language: 'Sprache',
+    loading: 'Seite wird geladen…',
+    failedTitle: 'Diese Seite konnte nicht geladen werden.',
+    failedText: 'Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+    retry: 'Erneut versuchen',
+  },
+  'pt-BR': {
+    language: 'Idioma',
+    loading: 'Carregando a página…',
+    failedTitle: 'Não foi possível carregar esta página.',
+    failedText: 'Verifique a sua conexão e tente novamente.',
+    retry: 'Tentar novamente',
+  },
   fr: {
     language: 'Langue',
     loading: 'Chargement de la page…',

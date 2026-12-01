@@ -243,8 +243,8 @@ describe('language switching keeps the visitor on the equivalent page', () => {
   it('switching never sends the visitor to an unpublished locale', async () => {
     renderAt('/en/engage');
     const options = within(screen.getByLabelText(enCatalog.localeUi.selector.label)).getAllByRole('option');
-    expect(options.map((option) => option.getAttribute('value'))).toEqual(['en', 'tr', 'ar', 'es', 'fr']);
-    expect(options.map((option) => option.textContent)).toEqual(['English', 'Türkçe', 'العربية', 'Español', 'Français']);
+    expect(options.map((option) => option.getAttribute('value'))).toEqual(['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-BR']);
+    expect(options.map((option) => option.textContent)).toEqual(['English', 'Türkçe', 'العربية', 'Español', 'Français', 'Deutsch', 'Português (Brasil)']);
   });
 
   it('the selector marks the current language both visually and for assistive technology', async () => {
@@ -396,6 +396,8 @@ describe('metadata, canonical addresses and alternates', () => {
       ['ar', `${SITE}/ar/engage`],
       ['es', `${SITE}/es/engage`],
       ['fr', `${SITE}/fr/engage`],
+      ['de', `${SITE}/de/engage`],
+      ['pt-BR', `${SITE}/pt-br/engage`],
       ['x-default', `${SITE}/en/engage`],
     ]);
   });
@@ -434,7 +436,7 @@ describe('metadata, canonical addresses and alternates', () => {
 describe('no link leads to an unpublished page', () => {
   for (const [code] of [['tr'], ['ar']] as const) {
     it(`${code}: every link on the public pages stays in the published set`, async () => {
-      const unpublished = ['de', 'pt-br'];
+      const unpublished = ['zz'];
       for (const page of PAGES.slice(0, 4)) {
         const view = renderAt(`/${code}/${page.path}`);
         await screen.findByRole('heading', { level: 1 });

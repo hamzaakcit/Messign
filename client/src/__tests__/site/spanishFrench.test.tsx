@@ -247,13 +247,13 @@ describe('address precedence, switching and fallback', () => {
 });
 
 describe('language selector and suggestion', () => {
-  it('lists the five branch-local languages in their own names, and neither German nor Portuguese', async () => {
+  it('lists the seven languages in their own names, in the order the site states them', async () => {
     const view = renderAt('/es/engage');
     await screen.findByRole('heading', { level: 1, name: es.engage.hero.title });
     const select = screen.getByLabelText(es.localeUi.selector.label) as HTMLSelectElement;
     const options = within(select).getAllByRole('option');
-    expect(options.map((option) => option.getAttribute('value'))).toEqual(['en', 'tr', 'ar', 'es', 'fr']);
-    expect(options.map((option) => option.textContent)).toEqual(['English', 'Türkçe', 'العربية', 'Español', 'Français']);
+    expect(options.map((option) => option.getAttribute('value'))).toEqual(['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-BR']);
+    expect(options.map((option) => option.textContent)).toEqual(['English', 'Türkçe', 'العربية', 'Español', 'Français', 'Deutsch', 'Português (Brasil)']);
     expect(select.value).toBe('es');
     view.unmount();
   });
@@ -387,6 +387,8 @@ describe('metadata, canonical addresses and alternates', () => {
       ['ar', `${SITE}/ar/engage`],
       ['es', `${SITE}/es/engage`],
       ['fr', `${SITE}/fr/engage`],
+      ['de', `${SITE}/de/engage`],
+      ['pt-BR', `${SITE}/pt-br/engage`],
       ['x-default', `${SITE}/en/engage`],
     ]);
     view.unmount();
@@ -418,11 +420,12 @@ describe('metadata, canonical addresses and alternates', () => {
 });
 
 describe('no link or alternate leads to an unfinished page', () => {
-  const unfinished = LOCALE_REGISTRY.filter((entry) => entry.status === 'planned').map((entry) => entry.segment);
+  // Every locale in the production registry is now published; the planned-locale rule is tested with a fixture elsewhere.
+  const unfinished: string[] = LOCALE_REGISTRY.filter((entry) => entry.status === 'planned').map((entry) => entry.segment);
 
-  it('the planned locales are exactly German and Brazilian Portuguese', () => {
-    expect(unfinished.sort()).toEqual(['de', 'pt-br']);
-    expect(publishedLocales(LOCALE_REGISTRY).map((entry) => entry.id)).toEqual(['en', 'tr', 'ar', 'es', 'fr']);
+  it('all seven launch languages are published, and no planned locale remains in the production registry', () => {
+    expect(unfinished).toEqual([]);
+    expect(publishedLocales(LOCALE_REGISTRY).map((entry) => entry.id)).toEqual(['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-BR']);
   });
 
   for (const [code] of LANGUAGES) {

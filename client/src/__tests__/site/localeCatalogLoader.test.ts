@@ -58,8 +58,18 @@ describe('catalog loader', () => {
 
   it('a planned locale has no catalog, so no request is ever made for it', async () => {
     const { hasCatalog, readCatalog } = await import('@/site/i18n/catalogs');
-    const german = entry('de');
-    expect(hasCatalog('de')).toBe(false);
-    expect(() => readCatalog(german)).toThrow(/is not published/);
+    const planned = { id: 'zz', segment: 'zz', tag: 'zz', dir: 'ltr', nativeName: 'Fixture', status: 'planned' } as const;
+    expect(hasCatalog('zz')).toBe(false);
+    expect(() => readCatalog(planned)).toThrow(/is not published/);
+  });
+
+  it('German and Brazilian Portuguese each have their own loader, and load their own catalog', async () => {
+    const { hasCatalog, loadCatalog } = await import('@/site/i18n/catalogs');
+    expect(hasCatalog('de')).toBe(true);
+    expect(hasCatalog('pt-BR')).toBe(true);
+    const german = await loadCatalog(entry('de'));
+    const portuguese = await loadCatalog(entry('pt-BR'));
+    expect(german.home.hero.title).toBe('Kundennachrichten, vor dem Versand freigegeben.');
+    expect(portuguese.home.hero.title).toBe('Mensagens para clientes, aprovadas antes de serem executadas.');
   });
 });

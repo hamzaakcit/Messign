@@ -14,6 +14,8 @@ const LOADERS: Readonly<Record<string, () => Promise<SiteCatalog>>> = {
   ar: () => import('./messages/ar').then((module) => module.arCatalog),
   es: () => import('./messages/es').then((module) => module.esCatalog),
   fr: () => import('./messages/fr').then((module) => module.frCatalog),
+  de: () => import('./messages/de').then((module) => module.deCatalog),
+  'pt-BR': () => import('./messages/pt-BR').then((module) => module.ptBRCatalog),
 };
 
 /** A catalog that could not be fetched. The page shows it with a retry; it is never replaced by English copy. */

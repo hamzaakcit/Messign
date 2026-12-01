@@ -40,8 +40,8 @@ export const LOCALE_REGISTRY: readonly LocaleEntry[] = [
   { id: 'ar', segment: 'ar', tag: 'ar', dir: 'rtl', nativeName: 'العربية', status: 'published' },
   { id: 'es', segment: 'es', tag: 'es', dir: 'ltr', nativeName: 'Español', status: 'published' },
   { id: 'fr', segment: 'fr', tag: 'fr', dir: 'ltr', nativeName: 'Français', status: 'published' },
-  { id: 'de', segment: 'de', tag: 'de', dir: 'ltr', nativeName: 'Deutsch', status: 'planned' },
-  { id: 'pt-BR', segment: 'pt-br', tag: 'pt-BR', dir: 'ltr', nativeName: 'Português (Brasil)', status: 'planned', region: 'BR' },
+  { id: 'de', segment: 'de', tag: 'de', dir: 'ltr', nativeName: 'Deutsch', status: 'published' },
+  { id: 'pt-BR', segment: 'pt-br', tag: 'pt-BR', dir: 'ltr', nativeName: 'Português (Brasil)', status: 'published', region: 'BR' },
 ];
 
 export function publishedLocales(registry: readonly LocaleEntry[] = LOCALE_REGISTRY): LocaleEntry[] {
