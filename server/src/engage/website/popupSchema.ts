@@ -1,0 +1,153 @@
+import { z } from 'zod';
+
+/**
+ * Website pop-up campaign component schema, version 1 (Phase 8B, phase8-popups-plan.md §3.1/§3.3). Pure: no
+ * database. Mirrors the house pattern in engage/journeys/definition.ts — zod for shape, a separate recursive
+ * walk for depth/count caps and cross-field rules zod cannot express cleanly.
+ *
+ * Deliberately independent of Craft.js (8D) and of any renderer (8C): this module only says what a
+ * `PopupNode` tree is allowed to contain. The allow-list is closed by construction — there is no `html` or
+ * `script` node type and no prop that can carry executable content, so "no arbitrary executable JavaScript"
+ * and "no unsanitized HTML injection" hold without a sanitizer: an unrecognized shape fails validation
+ * instead of being cleaned up after the fact. `text`/`heading` content is a plain string the renderer must
+ * set via textContent, never innerHTML — that contract lives here as a comment because the renderer doesn't
+ * exist yet; 8C must not violate it.
+ *
+ * AI-generated structured output (8K) validates against this exact schema before it is ever shown in the
+ * editor — `created_via = 'ai_draft'` on the version row (migration 154) is only a label; the content still
+ * has to pass `validatePopupDesign` like anything else.
+ */
+
+export const POPUP_SCHEMA_VERSION = 'popup-v1' as const;
+
+export const POPUP_FORMATS = [
+  'centered_modal', 'slide_in', 'floating_notification', 'top_announcement_bar',
+  'bottom_announcement_bar', 'fullscreen_overlay', 'embedded_form', 'floating_button', 'multi_step',
+] as const;
+export type PopupFormat = (typeof POPUP_FORMATS)[number];
+
+export const CONSENT_CATEGORIES = ['essential', 'analytics', 'personalization', 'website_marketing'] as const;
+
+const MAX_NODES = 300;
+const MAX_NODE_DEPTH = 10;
+const MAX_CHILDREN = 30;
+
+const nodeId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'must be 1-64 of a-z, 0-9 or -');
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb hex color');
+const fieldName = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'must be a lower_snake_case field name');
+const safeText = (max: number) => z.string().max(max);
+
+function isSafeHttpUrl(value: string): boolean {
+  try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
+}
+const safeUrl = z.string().max(2000).refine(isSafeHttpUrl, 'must be an http(s) URL');
+/** Images may be a site-relative asset path (no scheme to check) or an http(s) URL — never a data:/javascript: URL. */
+const imageSrc = z.string().max(2000).refine((v) => v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
+
+const styleOverrides = z.object({
+  hidden: z.boolean().optional(),
+  align: z.enum(['left', 'center', 'right']).optional(),
+  fontSize: z.number().min(8).max(96).optional(),
+  padding: z.number().min(0).max(200).optional(),
+  widthPercent: z.number().min(1).max(100).optional(),
+}).strict();
+/** Per-breakpoint overrides of the same small style vocabulary every node shares — never a per-component
+ * escape hatch, so a "responsive" block can never carry something the base schema wouldn't otherwise allow. */
+const responsive = z.object({ tablet: styleOverrides.optional(), mobile: styleOverrides.optional() }).strict().optional();
+
+const buttonAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('open_url'), url: safeUrl, newTab: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal('close') }).strict(),
+  z.object({ type: z.literal('next_step') }).strict(),
+  z.object({ type: z.literal('submit_form') }).strict(),
+]);
+
+const headingProps = z.object({
+  text: safeText(300), level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(),
+}).strict();
+const textProps = z.object({ text: safeText(2000), align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional() }).strict();
+const imageProps = z.object({ src: imageSrc, alt: safeText(300), objectFit: z.enum(['cover', 'contain']).optional() }).strict();
+const buttonProps = z.object({ label: safeText(100), action: buttonAction, style: z.enum(['primary', 'secondary', 'link']).optional() }).strict();
+const fieldProps = z.object({ name: fieldName, label: safeText(150), placeholder: safeText(150).optional(), required: z.boolean().optional() }).strict();
+const dividerProps = z.object({}).strict();
+const spacerProps = z.object({ height: z.number().min(0).max(400) }).strict();
+const containerProps = z.object({ background: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional() }).strict();
+const columnsProps = z.object({ count: z.union([z.literal(2), z.literal(3)]) }).strict();
+const countdownProps = z.object({ endsAt: z.string().datetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
+const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'), revealLabel: safeText(100).optional() }).strict();
+const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional() }).strict();
+const closeButtonProps = z.object({ ariaLabel: safeText(100).optional() }).strict();
+const consentCheckboxProps = z.object({ category: z.enum(CONSENT_CATEGORIES), label: safeText(300), required: z.boolean().optional() }).strict();
+
+export interface PopupNode {
+  id: string;
+  type: string;
+  props: Record<string, unknown>;
+  responsive?: { tablet?: Record<string, unknown>; mobile?: Record<string, unknown> };
+  children?: PopupNode[];
+}
+
+/** Leaf types carry no children; container/columns/form do. Every branch is `.strict()`, so an unknown prop
+ * (an `html` field slipped onto an otherwise-valid node, say) fails validation rather than being ignored. */
+const popupNode: z.ZodType<PopupNode> = z.lazy(() => z.discriminatedUnion('type', [
+  z.object({ id: nodeId, type: z.literal('heading'), props: headingProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('text'), props: textProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('image'), props: imageProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('button'), props: buttonProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('input_field'), props: fieldProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('email_field'), props: fieldProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('phone_field'), props: fieldProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('checkbox'), props: fieldProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('divider'), props: dividerProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('spacer'), props: spacerProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('countdown'), props: countdownProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('coupon_code'), props: couponProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('close_button'), props: closeButtonProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('consent_checkbox'), props: consentCheckboxProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('container'), props: containerProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
+  z.object({ id: nodeId, type: z.literal('columns'), props: columnsProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
+  z.object({ id: nodeId, type: z.literal('form'), props: formProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
+]));
+
+export const popupDesignDocumentSchema = z.object({
+  schemaVersion: z.literal(POPUP_SCHEMA_VERSION),
+  root: popupNode,
+}).strict();
+
+export type PopupDesignDocument = z.infer<typeof popupDesignDocumentSchema>;
+export interface PopupDesignIssue { path: string; message: string }
+export type PopupDesignResult = { ok: true; document: PopupDesignDocument } | { ok: false; errors: PopupDesignIssue[] };
+
+const FORM_ALLOWED_CHILD_TYPES = new Set(['input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'button', 'text', 'heading']);
+
+const pathOf = (p: Array<string | number>) => p.map((x) => (typeof x === 'number' ? `[${x}]` : `.${x}`)).join('').replace(/^\./, '') || '(root)';
+
+function nodeProblems(node: PopupNode, at: string, depth: number, counts: { n: number }, out: PopupDesignIssue[]): void {
+  counts.n += 1;
+  if (depth > MAX_NODE_DEPTH) { out.push({ path: at, message: `components may nest at most ${MAX_NODE_DEPTH} levels` }); return; }
+  if (counts.n > MAX_NODES) { out.push({ path: at, message: `a campaign may have at most ${MAX_NODES} components` }); return; }
+  if (node.type === 'form' && node.children) {
+    node.children.forEach((child, i) => {
+      if (!FORM_ALLOWED_CHILD_TYPES.has(child.type)) out.push({ path: `${at}.children[${i}]`, message: `a form cannot contain a "${child.type}" component` });
+    });
+  }
+  (node.children ?? []).forEach((child, i) => nodeProblems(child, `${at}.children[${i}]`, depth + 1, counts, out));
+}
+
+/** The default skeleton a new draft starts from before anyone has designed anything. */
+export function emptyPopupDesignDocument(): PopupDesignDocument {
+  return { schemaVersion: POPUP_SCHEMA_VERSION, root: { id: 'root', type: 'container', props: {}, children: [] } };
+}
+
+export function validatePopupDesign(input: unknown): PopupDesignResult {
+  const parsed = popupDesignDocumentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
+  }
+  const errors: PopupDesignIssue[] = [];
+  if (parsed.data.root.type !== 'container') errors.push({ path: 'root', message: 'the root component must be a container' });
+  nodeProblems(parsed.data.root, 'root', 1, { n: 0 }, errors);
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, document: parsed.data };
+}

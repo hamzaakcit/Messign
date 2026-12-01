@@ -1,6 +1,6 @@
 # Phase 8 plan: Website pop-ups & visual campaign builder (8A)
 
-**Status:** 8A done — audit complete, decisions approved by Hamza 2026-12-01 (see §7). No application code written; 8B starts next session. **Author:** Claude, 2026-12-01. **Builds on:** Phase 7.1 (website push, PR #111, merge `1cfc5e49`), the website engage substrate (installations, visitors, consent, events, audience, push campaigns), the Unlayer-based email Visual Architect (VA2) pipeline. **Branch:** `feat/engage-website-popups-8a`.
+**Status:** 8A done 2026-12-01. **8B done 2026-12-01**: migrations + lifecycle API + component schema (ADR-027). No editor, no SDK yet (8C/8D next). **Author:** Claude. **Builds on:** Phase 7.1 (website push, PR #111, merge `1cfc5e49`), the website engage substrate (installations, visitors, consent, events, audience, push campaigns), the Unlayer-based email Visual Architect (VA2) pipeline. **Branch:** `feat/engage-website-popups-8a` (carries all of Phase 8, not renamed per subphase).
 
 ## 1. Scope-filter check (master-prompt §3.1) — read this before the rest
 
@@ -103,5 +103,13 @@ Total: roughly **25–35 sessions** at this team's pace (master-prompt §2.1: ~3
 | Q3: Craft.js-shell + from-scratch schema + Shadow-DOM SDK renderer, vs. Unlayer/GrapesJS/Puck alternatives | **Confirmed as proposed** in §3.1–3.3. |
 | Q4: AI generation (8K) timing vs. the core engine (8B–8J) | **Deferred to the end**, once the schema it targets is stable. |
 
-## 8. Recommended next step
-8A is done. **8B next session:** migrations (`website_popup_campaigns` and friends, §4) and the lifecycle API only — no editor, no SDK yet — so the data model is reviewable before any UI is built on top of it. One work package per session (CLAUDE.md): 8B stays scoped to the data model and does not slide into 8C/8D.
+## 8. Recommended next step (updated after 8B)
+8A and 8B are done. See ADR-027 for the version-model decisions and `server/src/engage/website/popupSchema.ts` for the component schema actually built. **8C next session:** the SDK rendering engine (Shadow DOM runtime, public eligibility/impression/interaction endpoints) — nothing in the editor (8D) depends on 8C existing first, but 8C needs 8B's lifecycle API and `isPopupCampaignEffectivelyActive` to decide what's eligible. One work package per session: 8C stays scoped to the runtime and public endpoints, not the editor.
+
+### 8B delivered (2026-12-01)
+- Migration `154_engage_website_popup_campaigns.sql`: `website_popup_campaigns` + `website_popup_campaign_versions`, RLS, two immutability triggers (version content after publish; archived status), column-level grants.
+- `server/src/engage/website/popupSchema.ts`: the versioned component schema (zod, closed allow-list, §3.1/§3.3's security properties by construction) and `emptyPopupDesignDocument`/`validatePopupDesign`.
+- `server/src/engage/website/popupCampaigns.ts`: create/list/get/listVersions/saveDraft/publish/rollback/schedule/activate/pause/unschedule/archive, `isPopupCampaignEffectivelyActive` for 8C, trigger/frequency-cap validators (deliberately minimal — see ADR-027 §8).
+- Admin routes under `/website/installations/:id/popup-campaigns*` in `websiteRoutes.ts`, same `requireEngageUser, requireEngageAdmin` pattern as push.
+- Tests: `popupSchema.test.ts` (16), `popupCampaignValidators.test.ts` (15), `engageWebsitePopupCampaigns.integration.test.ts` (12, real Postgres + HTTP — lifecycle, DB-level immutability, tenant isolation). Seeders added to `helpers/seeders.ts` for the generic adversarial suite.
+- **Known environment caveat, not a code issue:** the shared local scratch Postgres this session tested against currently has `engage.consents` and several other legacy-ish engage tables holding an overbroad `messign_engage=arwd` grant (confirmed via `\dp`, confirmed *not* from this branch or its migration — it traces to `claude/wp-31-totp-2fa`, an unmerged branch from a different concurrent session on this machine; same root cause documented in the Phase 7.1 session). This made ~12 unrelated pre-existing test files fail locally (all "immutability" assertions that depend on those grants being narrow) and `engage.audit_log`/`audit_append` (also from that branch) appear in the generic isolation suite's "every function/table is accounted for" checks. Nothing in migration 154 or the popup code touches any of those tables or functions. Scoped verification (the 4 new/changed files above, plus the generic isolation suite filtered to this branch's own two new tables) is green and repeatable. Per the Phase 7.1 precedent, CI's isolated ephemeral Postgres remains the authoritative signal for the full suite.

@@ -2,6 +2,46 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-01 · Phase 8B (website pop-ups: database foundation and campaign lifecycle)
+- **Done:** restated and confirmed the four 8A decisions (proceed now; full scope; architecture confirmed;
+  AI deferred — unchanged, see the 8A entry below) before writing any code, per the instruction to surface
+  them again. Migration `154_engage_website_popup_campaigns.sql`: `website_popup_campaigns` (the admin
+  serving dial) and `website_popup_campaign_versions` (the versioned, immutable-once-published component
+  schema document), RLS, two triggers (published-version immutability; archived-is-terminal), column grants.
+  `server/src/engage/website/popupSchema.ts`: the canonical versioned component schema — zod, closed
+  allow-list (heading/text/image/button/fields/checkbox/divider/spacer/container/columns/countdown/
+  coupon/form/close/consent-checkbox), independent of Craft.js, no html/script node type or prop anywhere,
+  so "no arbitrary JS" and "no unsanitized HTML" hold by construction rather than by sanitizing after the
+  fact. `server/src/engage/website/popupCampaigns.ts`: create/list/get/listVersions/saveDraft (autosave)/
+  publish (supersede + open a fresh draft, one transaction)/rollback (copies old content into the draft,
+  never auto-publishes)/schedule/activate/pause/unschedule/archive, plus `isPopupCampaignEffectivelyActive`
+  for 8C's future eligibility query. Decided and recorded in ADR-027: drafts need real autosave (unlike
+  journeys' one-shot definitions), so immutability here is a database trigger, not an absent column grant —
+  a deliberate, documented departure from ADR-011's mechanism. Audience targeting reuses `pushAudience.ts`'s
+  `AudienceRule` unchanged, per the 8A decision. Admin routes wired under
+  `/website/installations/:id/popup-campaigns*` (same `requireEngageUser, requireEngageAdmin` as push).
+- **Verified:** server `tsc --noEmit` clean. New tests: `popupSchema.test.ts` (16, pure),
+  `popupCampaignValidators.test.ts` (15, pure), `engageWebsitePopupCampaigns.integration.test.ts` (12, real
+  Postgres + HTTP — autosave-in-place, publish/supersede/new-draft, DB-level immutability of a published
+  version, rollback-without-publish, the full draft→active→paused→active→archived transition table,
+  archived-is-terminal at the DB level, cross-tenant 404s on read/save/publish/archive, cross-tenant create
+  refused and list scoped to nothing). Seeders added to `helpers/seeders.ts` for the generic per-table
+  adversarial suite, which now covers both new tables cleanly.
+- **Not done:** no SDK, no editor UI (8C/8D). Trigger/frequency-cap config store only the few real values
+  named in 8A (`page_load`/`manual`; a handful of cap fields) — 8F/8G add more without a migration.
+- **Known environment issue, not this branch's code:** the shared local scratch Postgres this session
+  tested against currently grants `messign_engage` full `arwd` on `engage.consents` and a few other
+  legacy-ish tables (confirmed via `\dp`), and has `engage.audit_log`/`audit_append` installed — both traced
+  to `claude/wp-31-totp-2fa`, an unmerged branch from a different concurrent session on this machine, not to
+  anything in this branch or migration 154. It made ~12 unrelated pre-existing test files fail locally (same
+  class of problem the Phase 7.1 session already hit and documented: a concurrent session resets the
+  fine-grained grants on the one shared dev database). This branch's own scope — migration 154, the two new
+  tables' seeders, `popupSchema.ts`, `popupCampaigns.ts`, the three new test files — is green and repeatable
+  in isolation. Did not attempt to fix the other session's tables; per the established precedent, CI's
+  isolated ephemeral Postgres is the authoritative signal for the full suite.
+- **Branch:** `feat/engage-website-popups-8a` (continues carrying all of Phase 8). **Next:** 8C — SDK
+  rendering engine (Shadow DOM runtime, public eligibility/impression/interaction endpoints).
+
 ## 2026-12-01 · Phase 8A (website pop-ups: architecture audit and roadmap, docs only)
 - **Done:** read-only audit of the website engage substrate (installations, visitors, consent, events, the
   `pushAudience.ts` audience DSL, push campaign lifecycle, SDK build/CORS pattern — all confirmed reusable
