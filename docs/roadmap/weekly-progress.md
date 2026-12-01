@@ -2,6 +2,47 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-01 · Phase 8C (website pop-ups: rendering runtime, campaign formats, public API)
+- **Done:** a framework-free rendering runtime (`sdk/src/popupSchema.ts`/`popupRender.ts`/`popupPlacement.ts`/
+  `popup.ts`) covering all 16 Phase 8 components plus a new `step` type (+`previous_step` button action)
+  added for the multi_step format — a documented, tested schema extension on both server and SDK, not an
+  undocumented property. All 9 campaign formats have real placement: centered/fullscreen/multi_step modal
+  with focus trap, Escape and focus restoration; slide-in, floating notification, top/bottom bars as
+  non-modal regions; embedded_form mounts at a page-chosen slot; floating_button toggles open/closed.
+  Shadow DOM isolation verified both directions in a real local Chromium browser (screenshot sent). The
+  only new server endpoint is `GET /popup-campaigns` (`popupPublic.ts`) — impressions, clicks, dismissals,
+  opens and step transitions all reuse the existing generic events pipeline, not a new analytics system.
+  Consent is separated exactly as the spec asked: display needs no consent category at all (a newsletter
+  pop-up must be showable before any decision exists), tracking needs `analytics`, confirmed by a test that
+  shows the campaign rendering with zero consent decision on record while zero events are sent.
+- **Bundle size (measured):** bundling the renderer directly into the main runtime cost +15.7KB raw /
+  +4.5KB gzip (+26%/+29%) on every page load. Rebuilt as a lazy-loaded second chunk instead (ADR-028):
+  `client/scripts/build-sdk.mjs` now builds the popup code as its own `messign-popups.<hash>.js`, fetched
+  only when a page calls `Messign('popups')`. Net cost to everyone else: +2.3KB raw / +0.7KB gzip
+  (+3.7%/+4.3%) for the dispatch glue that has to exist either way.
+- **Verified:** server and SDK `tsc --noEmit` clean. 18 schema tests (server, incl. 2 new for multi_step),
+  15 campaign-validator tests, 12 lifecycle + 9 public-fetch real-Postgres/HTTP integration tests (draft/
+  paused/archived/out-of-window exclusion, `audienceRule` never in the public response, cross-tenant
+  isolation, rate limiting), 8 SDK tests against the real built runtime + popup chunk in JSDOM (the same
+  real-bundle-in-JSDOM technique `banner.test.ts` established), all passing, plus the full pre-existing SDK
+  suite (125 tests) with no regressions. One real local browser check via the Browser pane: a
+  centered_modal with every component type, live countdown, Escape-to-dismiss and consent-gated event
+  reporting, rendered correctly inside Shadow DOM on a host page with a deliberately hostile global CSS
+  reset — confirmed no leak either direction via computed-style inspection, not just a screenshot.
+- **Not verified this session:** a live mobile-viewport render — the available browser tooling's viewport
+  emulation did not take effect for this tab (`window.innerWidth` stayed at the desktop value after three
+  attempts, confirmed a tooling limitation, not application behavior); the mobile media query itself is
+  present and correct in the shipped CSS. Per-format live screenshots beyond centered_modal were not taken
+  (the other formats are covered by the automated test suite, not a live render). Both are reasonable
+  follow-ups for 8L's browser-testing pass, not blockers for 8D.
+- **Security:** dedicated review against the 13-point list in the completion report (chat) — XSS, CSS
+  injection, unsafe URLs, cross-tenant retrieval, forged interactions, consent bypass, draft/stale leakage,
+  oversized trees, resource exhaustion and sensitive-data exposure (`audienceRule`) are each closed by
+  construction or by an existing, already-adversarially-tested mechanism, not a new bespoke one. No
+  findings requiring a fix.
+- **Branch:** `feat/engage-website-popups-8a` (continues carrying all of Phase 8). **Next:** 8D — the
+  Craft.js visual editor, rendering its preview through this exact same `popupRender.ts` contract.
+
 ## 2026-12-01 · Phase 8B (website pop-ups: database foundation and campaign lifecycle)
 - **Done:** restated and confirmed the four 8A decisions (proceed now; full scope; architecture confirmed;
   AI deferred — unchanged, see the 8A entry below) before writing any code, per the instruction to surface

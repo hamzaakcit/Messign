@@ -55,7 +55,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 |---|---|---|---|---|
 | 8A | Architecture audit, build-vs-integrate decisions, 8A–8L roadmap | P0 | done | Roadmap approved by Hamza; no app code |
 | 8B | Migrations, campaign model, lifecycle API | P0 | done (ADR-027; migration 154; `popupSchema.ts`/`popupCampaigns.ts`; 43 new tests) | Additive migrations; lifecycle API matches §3.5 |
-| 8C | SDK rendering engine (Shadow DOM runtime, public endpoints) | P0 | todo | Renders from schema only; unknown node types dropped |
+| 8C | SDK rendering engine (Shadow DOM runtime, public endpoints) | P0 | done (ADR-028; lazy-loaded chunk, +3.7%/+4.3% bundle cost when unused; 62 new tests) | Renders from schema only; unknown node types dropped |
 | 8D | Visual drag-and-drop editor (Craft.js shell) | P0 | todo | Component palette matches §4 list; no raw HTML/script path |
 | 8E | Responsive templates + asset integration | P1 | todo | Templates editable, responsive |
 | 8F | Behavioral trigger engine | P0 | todo | Triggers fire per §7; consent-gated |

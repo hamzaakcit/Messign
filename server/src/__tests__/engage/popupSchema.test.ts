@@ -99,6 +99,19 @@ describe('popup design schema', () => {
     expect(validatePopupDesign(doc).ok).toBe(false);
   });
 
+  it('accepts a multi-step document: step nodes with next_step/previous_step navigation (8C schema extension)', () => {
+    const doc = withRoot([
+      { id: 's1', type: 'step', props: { title: 'Step 1' }, children: [{ id: 'b1', type: 'button', props: { label: 'Next', action: { type: 'next_step' } } }] },
+      { id: 's2', type: 'step', props: { title: 'Step 2' }, children: [{ id: 'b2', type: 'button', props: { label: 'Back', action: { type: 'previous_step' } } }] },
+    ]);
+    expect(validatePopupDesign(doc).ok).toBe(true);
+  });
+
+  it('rejects a step node with an unknown prop', () => {
+    const doc = withRoot([{ id: 's1', type: 'step', props: { title: 'x', html: '<b>x</b>' }, children: [] } as unknown as PopupNode]);
+    expect(validatePopupDesign(doc).ok).toBe(false);
+  });
+
   it('accepts responsive overrides within the shared style vocabulary', () => {
     const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'hi', level: 2 }, responsive: { mobile: { fontSize: 20, hidden: false } } }]);
     expect(validatePopupDesign(doc).ok).toBe(true);

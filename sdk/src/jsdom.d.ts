@@ -9,8 +9,13 @@ declare module 'jsdom' {
     fetch: typeof fetch;
     setTimeout: typeof setTimeout;
     clearTimeout: typeof clearTimeout;
+    setInterval: typeof setInterval;
+    clearInterval: typeof clearInterval;
     Element: typeof Element;
     HTMLScriptElement: typeof HTMLScriptElement;
+    Event: typeof Event;
+    MouseEvent: typeof MouseEvent;
+    KeyboardEvent: typeof KeyboardEvent;
     eval(code: string): unknown;
     close(): void;
   }

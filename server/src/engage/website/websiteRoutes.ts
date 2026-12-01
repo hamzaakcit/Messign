@@ -13,6 +13,7 @@ import { handleWebsiteEvents } from './events.js';
 import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
 import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
 import { handlePushClick } from './pushClick.js';
+import { handleFetchPopupCampaigns } from './popupPublic.js';
 import {
   cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type CreatePushCampaignInput,
@@ -74,6 +75,7 @@ websitePublicRouter.post('/push/subscribe', handlePushSubscribe);
 websitePublicRouter.post('/push/unsubscribe', handlePushUnsubscribe);
 websitePublicRouter.post('/push/status', handlePushStatus);
 websitePublicRouter.post('/push/click', handlePushClick);
+websitePublicRouter.get('/popup-campaigns', handleFetchPopupCampaigns);
 
 export const websiteAdminRouter = Router();
 

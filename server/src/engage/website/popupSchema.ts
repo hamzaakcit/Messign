@@ -59,6 +59,9 @@ const buttonAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('open_url'), url: safeUrl, newTab: z.boolean().optional() }).strict(),
   z.object({ type: z.literal('close') }).strict(),
   z.object({ type: z.literal('next_step') }).strict(),
+  // Added in Phase 8C for the multi_step format: a step node (below) is the only thing a next_step/
+  // previous_step action can target, and the renderer refuses to go past either end rather than wrapping.
+  z.object({ type: z.literal('previous_step') }).strict(),
   z.object({ type: z.literal('submit_form') }).strict(),
 ]);
 
@@ -79,6 +82,11 @@ const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, '
 const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional() }).strict();
 const closeButtonProps = z.object({ ariaLabel: safeText(100).optional() }).strict();
 const consentCheckboxProps = z.object({ category: z.enum(CONSENT_CATEGORIES), label: safeText(300), required: z.boolean().optional() }).strict();
+/** Added in Phase 8C for the multi_step format (documented schema extension, phase8-popups-plan.md §4):
+ * one `step` per screen of a multi-step campaign. The renderer shows exactly one step at a time, moved
+ * between by `next_step`/`previous_step` button actions; a `step` outside a multi_step campaign's root
+ * still validates (nothing here is aware of the version's `format` column), it's just unconventional. */
+const stepProps = z.object({ title: safeText(150).optional() }).strict();
 
 export interface PopupNode {
   id: string;
@@ -108,6 +116,7 @@ const popupNode: z.ZodType<PopupNode> = z.lazy(() => z.discriminatedUnion('type'
   z.object({ id: nodeId, type: z.literal('container'), props: containerProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
   z.object({ id: nodeId, type: z.literal('columns'), props: columnsProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
   z.object({ id: nodeId, type: z.literal('form'), props: formProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
+  z.object({ id: nodeId, type: z.literal('step'), props: stepProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
 ]));
 
 export const popupDesignDocumentSchema = z.object({
