@@ -1,9 +1,14 @@
 import { Link } from 'react-router-dom';
+import { useCatalog } from './i18n/LocaleContext';
+import { useSiteHref } from './i18n/hooks';
 import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
 import { ApprovalAndDecisionStory } from './story/ApprovalAndDecisionStory';
 import { HeroStage } from './story/HeroStage';
 import { JourneyStory } from './story/JourneyStory';
 import { ProfilesAndConsentStory } from './story/ProfilesAndConsentStory';
+
+/** Template example. It is code, so it is shown as written and is not translated. */
+const TEMPLATE_EXAMPLE = 'Subject: Your order is ready, {{first_name | default: "there"}}';
 
 /**
  * Engage product story. It answers five questions in order: what a team organizes, how a journey takes shape, who approves
@@ -14,27 +19,24 @@ import { ProfilesAndConsentStory } from './story/ProfilesAndConsentStory';
  * The interactive compositions live in ./story (each file states the question it answers and the code it is checked against).
  */
 export function EngagePage(): JSX.Element {
-  useSiteMeta(
-    'Messign Engage: profiles, consent, journeys and approval',
-    'Customer profiles, consent history, segments, templates, journeys, approval, and the send decision that checks messages before they are sent.',
-  );
+  const catalog = useCatalog();
+  const hrefFor = useSiteHref();
+  const copy = catalog.engage;
+  useSiteMeta(copy.meta.title, copy.meta.description);
 
   return (
     <div data-testid="site-engage">
       <section className="story-hero" aria-labelledby="engage-title">
         <SiteContainer className="story-hero__grid">
           <div className="story-hero__text">
-            <Kicker>Messign Engage</Kicker>
+            <Kicker>{copy.hero.kicker}</Kicker>
             <h1 id="engage-title" className="story-title">
-              From context to a controlled send.
+              {copy.hero.title}
             </h1>
-            <p className="story-lede">
-              Teams work with customer context and consent. Journeys need an administrator’s approval before they can activate.
-              A marketing message is checked when it is dispatched, and a blocked or deferred decision records its reason.
-            </p>
+            <p className="story-lede">{copy.hero.lede}</p>
             <div className="story-actions">
-              <PrimaryLink href="/developers">Developer overview</PrimaryLink>
-              <SecondaryLink href="/#workflow">How a team works</SecondaryLink>
+              <PrimaryLink href="/developers">{copy.hero.developer}</PrimaryLink>
+              <SecondaryLink href="/#workflow">{copy.hero.howItWorks}</SecondaryLink>
             </div>
           </div>
           <HeroStage />
@@ -46,27 +48,19 @@ export function EngagePage(): JSX.Element {
       <section id="segments" aria-labelledby="segments-heading" className="story-band story-band--paper">
         <SiteContainer className="story-split story-split--reverse">
           <div className="story-split__text">
-            <Kicker>Segments</Kicker>
+            <Kicker>{copy.segments.kicker}</Kicker>
             <h2 id="segments-heading" className="story-heading">
-              A segment decides who a journey reaches.
+              {copy.segments.title}
             </h2>
-            <p className="story-copy">
-              A segment is a rule over customer attributes, order history, consent and contact details. A team can preview how many
-              customers match before it publishes a version of the segment.
-            </p>
-            <p className="story-copy">
-              A scheduled segment run adds each matching customer to a journey once per run.
-            </p>
+            <p className="story-copy">{copy.segments.text1}</p>
+            <p className="story-copy">{copy.segments.text2}</p>
           </div>
           <figure className="story-example" aria-labelledby="segment-example-title">
             <figcaption id="segment-example-title" className="story-label">
-              Example rule · illustrative
+              {copy.segments.exampleLabel}
             </figcaption>
-            <p className="story-example__rule">Customers with at least one order in the last 30 days, and email consent granted.</p>
-            <p className="story-note">
-              The preview counts the matching customers before a version is published. A customer who has been erased is never in a
-              segment.
-            </p>
+            <p className="story-example__rule">{copy.segments.rule}</p>
+            <p className="story-note">{copy.segments.note}</p>
           </figure>
         </SiteContainer>
       </section>
@@ -74,25 +68,21 @@ export function EngagePage(): JSX.Element {
       <section id="templates" aria-labelledby="templates-heading" className="story-band story-band--mist">
         <SiteContainer className="story-split">
           <div className="story-split__text">
-            <Kicker>Templates</Kicker>
+            <Kicker>{copy.templates.kicker}</Kicker>
             <h2 id="templates-heading" className="story-heading">
-              A template fills in its variables, or it does not send.
+              {copy.templates.title}
             </h2>
-            <p className="story-copy">
-              Email templates use variables. A variable with no value stops the render, so no message goes out with a blank field.
-            </p>
-            <p className="story-copy">
-              Marketing email must include a one-click unsubscribe link. Without it, the send decision refuses the message.
-            </p>
+            <p className="story-copy">{copy.templates.text1}</p>
+            <p className="story-copy">{copy.templates.text2}</p>
           </div>
           <figure className="story-example story-example--code" aria-labelledby="template-example-title">
             <figcaption id="template-example-title" className="story-label">
-              Example template · illustrative
+              {copy.templates.exampleLabel}
             </figcaption>
             <pre className="story-code-block">
-              <code>{'Subject: Your order is ready, {{first_name | default: "there"}}'}</code>
+              <code>{TEMPLATE_EXAMPLE}</code>
             </pre>
-            <p className="story-note">With a value for first_name, the subject fills in. Without one, the default is used.</p>
+            <p className="story-note">{copy.templates.note}</p>
           </figure>
         </SiteContainer>
       </section>
@@ -104,57 +94,50 @@ export function EngagePage(): JSX.Element {
       <section id="email" aria-labelledby="email-heading" className="story-band story-band--paper">
         <SiteContainer>
           <div className="story-email__intro">
-            <Kicker>Email</Kicker>
+            <Kicker>{copy.email.kicker}</Kicker>
             <h2 id="email-heading" className="story-heading">
-              Email goes out from the business’s own account, with a one-click unsubscribe.
+              {copy.email.title}
             </h2>
           </div>
-          <ol className="story-flow" aria-label="How a marketing email moves through Engage">
+          <ol className="story-flow" aria-label={copy.email.flowLabel}>
             <li className="story-flow__step">
-              <h3 className="story-flow__title">Account</h3>
-              <p className="story-flow__text">The business connects its email account. Email is sent from that account.</p>
+              <h3 className="story-flow__title">{copy.email.steps.account.title}</h3>
+              <p className="story-flow__text">{copy.email.steps.account.text}</p>
             </li>
             <li className="story-flow__step">
-              <h3 className="story-flow__title">Template</h3>
-              <p className="story-flow__text">A marketing email carries a one-click unsubscribe link.</p>
+              <h3 className="story-flow__title">{copy.email.steps.template.title}</h3>
+              <p className="story-flow__text">{copy.email.steps.template.text}</p>
             </li>
             <li className="story-flow__step">
-              <h3 className="story-flow__title">Send decision</h3>
-              <p className="story-flow__text">
-                A marketing email without the link is refused. Live sending also checks the readiness items recorded for the
-                business.
-              </p>
+              <h3 className="story-flow__title">{copy.email.steps.decision.title}</h3>
+              <p className="story-flow__text">{copy.email.steps.decision.text}</p>
             </li>
             <li className="story-flow__step">
-              <h3 className="story-flow__title">Feedback</h3>
-              <p className="story-flow__text">
-                Bounce and complaint reports arrive on a signed webhook. An address is suppressed when a report says so.
-              </p>
+              <h3 className="story-flow__title">{copy.email.steps.feedback.title}</h3>
+              <p className="story-flow__text">{copy.email.steps.feedback.text}</p>
             </li>
           </ol>
-          <p className="story-note story-note--wide">
-            Live sending needs readiness items recorded for the business. This page does not claim that live sending is available.
-          </p>
+          <p className="story-note story-note--wide">{copy.email.note}</p>
         </SiteContainer>
       </section>
 
       <section className="story-band story-band--navy story-closing" aria-labelledby="closing-heading">
         <SiteContainer className="story-closing__grid">
           <div>
-            <Kicker tone="ink">Next</Kicker>
+            <Kicker tone="ink">{copy.closing.kicker}</Kicker>
             <h2 id="closing-heading" className="story-heading story-heading--ink">
-              Read the developer overview, or log in to your workspace.
+              {copy.closing.title}
             </h2>
           </div>
-          <nav aria-label="Next steps" className="story-closing__links">
-            <Link to="/developers" className="story-closing__link">
-              Developer overview
+          <nav aria-label={copy.closing.navLabel} className="story-closing__links">
+            <Link to={hrefFor('/developers')} className="story-closing__link">
+              {copy.closing.developer}
             </Link>
             <Link to="/login" className="story-closing__link">
-              Log in to your workspace
+              {copy.closing.login}
             </Link>
-            <Link to="/#workflow" className="story-closing__link">
-              How a team works
+            <Link to={hrefFor('/#workflow')} className="story-closing__link">
+              {copy.closing.howItWorks}
             </Link>
           </nav>
         </SiteContainer>

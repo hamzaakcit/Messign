@@ -1,4 +1,5 @@
 import { CircleSlash } from 'lucide-react';
+import { useCatalog } from '../i18n/LocaleContext';
 
 /**
  * The Engage hero illustration: three product surfaces that describe one example customer.
@@ -11,59 +12,59 @@ import { CircleSlash } from 'lucide-react';
  * (see the approval section for the full order).
  */
 export function HeroStage(): JSX.Element {
+  const copy = useCatalog().engage.heroStage;
   return (
     <figure className="story-stage" aria-labelledby="hero-stage-caption">
-      <p className="story-label">Illustrative preview · example data</p>
+      <p className="story-label">{copy.label}</p>
       <div className="story-stage__grid">
         <article className="story-stage__card story-stage__card--profile" aria-labelledby="hero-profile-title">
           <h3 id="hero-profile-title" className="story-stage__title">
-            Customer profile
+            {copy.profile.title}
           </h3>
-          <p className="story-stage__value">Example customer</p>
+          <p className="story-stage__value">{copy.profile.value}</p>
           <p className="story-stage__meta">
-            External ID <span className="story-nowrap">customer-1001</span>
+            {copy.profile.externalId} <span className="story-nowrap">{copy.profile.externalIdValue}</span>
           </p>
           <p className="story-stage__line">
-            Marketing consent, email: <strong>Not recorded</strong>
+            {copy.profile.consentLabel} <strong>{copy.profile.consentValue}</strong>
           </p>
         </article>
 
         <article className="story-stage__card story-stage__card--journey" aria-labelledby="hero-journey-title">
           <h3 id="hero-journey-title" className="story-stage__title">
-            Journey: Follow-up message
+            {copy.journey.title}
           </h3>
           <ul className="story-stage__steps">
             <li>
               <span className="story-chip" data-state="granted">
-                Approved
+                {copy.journey.approved}
               </span>{' '}
-              by an administrator
+              {copy.journey.approvedBy}
             </li>
             <li>
               <span className="story-chip" data-state="granted">
-                Active
+                {copy.journey.active}
               </span>
             </li>
-            <li>Message step: email, queued</li>
+            <li>{copy.journey.messageStep}</li>
           </ul>
         </article>
 
         <article className="story-stage__card story-stage__card--decision" aria-labelledby="hero-decision-title">
           <h3 id="hero-decision-title" className="story-stage__title">
-            Send decision, at dispatch
+            {copy.decision.title}
           </h3>
           <p className="story-result__pill">
             <span className="story-chip story-chip--result" data-state="deny">
               <CircleSlash className="h-4 w-4" aria-hidden />
-              Blocked
+              {copy.decision.blocked}
             </span>
           </p>
-          <p className="story-stage__line">Marketing consent is required before this message can be sent.</p>
+          <p className="story-stage__line">{copy.decision.reason}</p>
         </article>
       </div>
       <figcaption id="hero-stage-caption" className="story-stage__caption">
-        The order is approval, then activation, then the send decision at dispatch. The three cards describe the same example
-        customer.
+        {copy.caption}
       </figcaption>
     </figure>
   );

@@ -10,6 +10,9 @@ import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SITE_MENUS, type SiteMenu } from './content';
+import { LanguageSelector } from './i18n/LanguageSelector';
+import { useCatalog } from './i18n/LocaleContext';
+import { useSiteHref } from './i18n/hooks';
 import { SiteContainer, SiteMark } from './ui';
 
 interface SiteNavProps {
@@ -17,6 +20,17 @@ interface SiteNavProps {
 }
 
 type MenuId = SiteMenu['id'];
+
+/** The label and detail for one menu link. A missing key is a programming error, so it throws rather than render blank. */
+export function linkCopy(
+  catalog: ReturnType<typeof useCatalog>,
+  menuId: MenuId,
+  key: string,
+): { label: string; detail: string } {
+  const copy = (catalog.chrome.menus[menuId].links as Record<string, { label: string; detail: string } | undefined>)[key];
+  if (!copy) throw new Error(`No menu copy for ${menuId}.${key}.`);
+  return copy;
+}
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -40,6 +54,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [ta
  *   the menu toggle. The body does not scroll behind the dialog.
  */
 export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
+  const catalog = useCatalog();
+  const hrefFor = useSiteHref();
   const [open, setOpen] = useState<MenuId | null>(null);
   const [mobile, setMobile] = useState(false);
   const baseId = useId();
@@ -126,12 +142,12 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
     >
       <SiteContainer>
         <div className="flex h-16 items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 rounded-md text-[#101828]" aria-label="Messign home">
+          <Link to={hrefFor('/')} className="flex items-center gap-2.5 rounded-md text-[#101828]" aria-label={catalog.chrome.homeLabel}>
             <SiteMark size={32} />
-            <span className="text-[16px] font-medium tracking-[-0.02em]">Messign</span>
+            <span className="text-[16px] font-medium tracking-[-0.02em]">{catalog.chrome.brand}</span>
           </Link>
 
-          <nav className="hidden lg:block" aria-label="Primary">
+          <nav className="hidden lg:block" aria-label={catalog.chrome.primaryNav}>
             <ul className="flex items-center gap-1">
               {SITE_MENUS.map((menu) => {
                 const expanded = open === menu.id;
@@ -155,7 +171,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
                       }}
                       onClick={() => setOpen(menu.id)}
                     >
-                      {menu.label}
+                      {catalog.chrome.menus[menu.id].label}
                     </button>
                     {expanded ? (
                       <div
@@ -163,20 +179,23 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
                         className="ms-menu absolute inset-x-0 top-full border-t border-[#101828]/10 bg-white"
                       >
                         <SiteContainer className="py-8">
-                          <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{menu.label}</p>
+                          <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">{catalog.chrome.menus[menu.id].label}</p>
                           <ul className="mt-4 grid gap-1 sm:grid-cols-2">
-                            {menu.links.map((link) => (
-                              <li key={`${menu.id}-${link.href}`}>
-                                <NavLink
-                                  to={link.href}
-                                  onClick={() => setOpen(null)}
-                                  className="block rounded-xl px-3 py-2.5 hover:bg-[#f3f5f8]"
-                                >
-                                  <span className="block text-[15px] font-medium text-[#101828]">{link.label}</span>
-                                  <span className="mt-1 block text-[13px] leading-5 text-[#3d4d63]">{link.detail}</span>
-                                </NavLink>
-                              </li>
-                            ))}
+                            {menu.links.map((link) => {
+                              const copy = linkCopy(catalog, menu.id, link.key);
+                              return (
+                                <li key={`${menu.id}-${link.href}`}>
+                                  <NavLink
+                                    to={hrefFor(link.href)}
+                                    onClick={() => setOpen(null)}
+                                    className="block rounded-xl px-3 py-2.5 hover:bg-[#f3f5f8]"
+                                  >
+                                    <span className="block text-[15px] font-medium text-[#101828]">{copy.label}</span>
+                                    <span className="mt-1 block text-[13px] leading-5 text-[#3d4d63]">{copy.detail}</span>
+                                  </NavLink>
+                                </li>
+                              );
+                            })}
                           </ul>
                         </SiteContainer>
                       </div>
@@ -190,7 +209,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
               <Link to="/dashboard" className="hidden text-[14px] font-medium text-[#101828] lg:inline">
-                Workspace
+                {catalog.chrome.workspace}
               </Link>
             ) : (
               <Link
@@ -198,14 +217,15 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
                 data-testid="site-login"
                 className="hidden rounded-full px-3 py-2 text-[14px] font-medium text-[#101828] hover:bg-[#e7edf5] lg:inline"
               >
-                Login
+                {catalog.chrome.login}
               </Link>
             )}
+            <LanguageSelector />
             <Link
-              to="/engage"
+              to={hrefFor('/engage')}
               className="rounded-full bg-[#101828] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#1c283d] sm:px-4"
             >
-              Explore Engage
+              {catalog.chrome.exploreEngage}
             </Link>
             <button
               ref={mobileToggleRef}
@@ -213,7 +233,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#101828]/10 lg:hidden"
               aria-expanded={mobile}
               aria-controls={mobile ? 'site-mobile-menu' : undefined}
-              aria-label={mobile ? 'Close menu' : 'Open menu'}
+              aria-label={mobile ? catalog.chrome.closeMenu : catalog.chrome.openMenu}
               onClick={() => {
                 setMobile((value) => !value);
                 setOpen(null);
@@ -231,22 +251,22 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Menu"
+          aria-label={catalog.chrome.mobileDialog}
           onKeyDown={onDialogKeyDown}
           className="fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto bg-[#f3f5f8] lg:hidden"
         >
           <SiteContainer className="py-6">
             <div className="mb-6 flex flex-wrap gap-3">
               <Link
-                to="/engage"
+                to={hrefFor('/engage')}
                 onClick={() => setMobile(false)}
                 className="rounded-full bg-[#101828] px-4 py-2 text-[14px] text-white"
               >
-                Explore Engage
+                {catalog.chrome.exploreEngage}
               </Link>
               {isAuthenticated ? (
                 <Link to="/dashboard" onClick={() => setMobile(false)} className="rounded-full border border-[#101828]/15 px-4 py-2 text-[14px]">
-                  Workspace
+                  {catalog.chrome.workspace}
                 </Link>
               ) : (
                 <Link
@@ -255,24 +275,28 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
                   onClick={() => setMobile(false)}
                   className="rounded-full border border-[#101828]/15 px-4 py-2 text-[14px]"
                 >
-                  Login
+                  {catalog.chrome.login}
                 </Link>
               )}
             </div>
+            <LanguageSelector />
             {SITE_MENUS.map((menu) => (
               <section key={menu.id} aria-labelledby={`mobile-${menu.id}`} className="border-t border-[#101828]/10 py-5">
                 <h2 id={`mobile-${menu.id}`} className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">
-                  {menu.label}
+                  {catalog.chrome.menus[menu.id].label}
                 </h2>
                 <ul className="mt-3 space-y-3">
-                  {menu.links.map((link) => (
-                    <li key={`${menu.id}-${link.href}`}>
-                      <Link to={link.href} onClick={() => setMobile(false)} className="block">
-                        <span className="text-[16px] text-[#101828]">{link.label}</span>
-                        <span className="mt-1 block text-[13px] text-[#3d4d63]">{link.detail}</span>
-                      </Link>
-                    </li>
-                  ))}
+                  {menu.links.map((link) => {
+                    const copy = linkCopy(catalog, menu.id, link.key);
+                    return (
+                      <li key={`${menu.id}-${link.href}`}>
+                        <Link to={hrefFor(link.href)} onClick={() => setMobile(false)} className="block">
+                          <span className="text-[16px] text-[#101828]">{copy.label}</span>
+                          <span className="mt-1 block text-[13px] text-[#3d4d63]">{copy.detail}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}

@@ -18,6 +18,8 @@ import { CompanyPage } from '@/site/CompanyPage';
 import { ContactPage } from '@/site/ContactPage';
 import { SolutionPage } from '@/site/SolutionPage';
 import { SiteNotFound } from '@/site/NotFoundPage';
+import { publicLocaleRoutes, unavailableLocaleRoutes } from '@/site/PublicLocaleRoutes';
+import { LOCALE_REGISTRY } from '@/site/i18n/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
 import { ForcePasswordChangePage } from '@/pages/ForcePasswordChangePage';
 import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/productSurface';
@@ -184,6 +186,9 @@ function App() {
           <Route path="/company/*" element={<SiteNotFound />} />
           <Route path="/contact/*" element={<SiteNotFound />} />
           <Route path="/infrastructure/*" element={<SiteNotFound />} />
+          {/* Locale-aware addresses: one route group per published locale, and the reserved locales (see PublicLocaleRoutes.tsx). */}
+          {publicLocaleRoutes(LOCALE_REGISTRY)}
+          {unavailableLocaleRoutes(LOCALE_REGISTRY)}
         </Route>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />

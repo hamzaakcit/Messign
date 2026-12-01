@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCatalog } from '../i18n/LocaleContext';
 import { Kicker, SiteContainer } from '../ui';
 
 /**
@@ -21,102 +22,47 @@ import { Kicker, SiteContainer } from '../ui';
  * - Creating a message does not send it: the send gate runs at dispatch (messaging/dispatch.ts).
  */
 
-type StepId = 'trigger' | 'wait' | 'message' | 'exit';
+const STEP_IDS = ['trigger', 'wait', 'message', 'exit'] as const;
 
-const STEPS: Array<{
-  id: StepId;
-  label: string;
-  example: string;
-  purpose: string;
-  behaviour: string[];
-}> = [
-  {
-    id: 'trigger',
-    label: 'Trigger',
-    example: 'Example: an order-placed event',
-    purpose: 'Decides which customers start the journey.',
-    behaviour: [
-      'The trigger is an event, an API call, a date attribute, or a segment.',
-      'A customer who is already in the journey is not enrolled again. Re-entry is off unless the journey allows it.',
-      'A segment trigger enrolls each matching customer once per scheduled run.',
-    ],
-  },
-  {
-    id: 'wait',
-    label: 'Wait',
-    example: 'Example: wait 60 minutes',
-    purpose: 'Pauses the customer’s run before the next step.',
-    behaviour: [
-      'A fixed wait is at least one minute.',
-      'A wait for an event ends when the event arrives, or when its timeout passes. Then the journey continues or exits, as configured.',
-    ],
-  },
-  {
-    id: 'message',
-    label: 'Message',
-    example: 'Example: an email from a template',
-    purpose: 'Creates a message for the customer, from an approved template.',
-    behaviour: [
-      'Creating the message does not send it. The message is queued, and the send gate decides at dispatch.',
-      'The step uses the business’s one active account for that channel. With none, or with more than one, the step fails instead of guessing.',
-      'A customer in the holdout group has this step recorded as held out, and no message is created.',
-    ],
-  },
-  {
-    id: 'exit',
-    label: 'Exit',
-    example: 'Example: the run ends',
-    purpose: 'Ends the customer’s run in this journey.',
-    behaviour: ['The customer’s run ends here. A later trigger can start the journey again only if re-entry is allowed.'],
-  },
-];
+type StepId = (typeof STEP_IDS)[number];
 
 export function JourneyStory(): JSX.Element {
+  const copy = useCatalog().engage.journeys;
   const [selected, setSelected] = useState<StepId>('trigger');
-  const current = STEPS.find((step) => step.id === selected) ?? STEPS[0]!;
+  const current = copy.steps[selected];
 
   return (
     <section id="journeys" aria-labelledby="journeys-heading" className="story-band story-band--navy">
       <SiteContainer>
         <div className="story-journey__intro">
-          <Kicker tone="ink">Build the journey</Kicker>
+          <Kicker tone="ink">{copy.kicker}</Kicker>
           <h2 id="journeys-heading" className="story-heading story-heading--ink">
-            A journey is a sequence of steps, each with one job.
+            {copy.title}
           </h2>
-          <p className="story-copy story-copy--ink">
-            A journey has versions. A version has a trigger, its steps, and an optional holdout group. Select a step to see what it
-            does.
-          </p>
+          <p className="story-copy story-copy--ink">{copy.text}</p>
         </div>
 
         <div className="story-track-frame">
-          <p className="story-label story-label--ink">Illustrative sequence · example data</p>
-          <ol className="story-track" aria-label="Journey steps">
-            {STEPS.map((step, index) => {
-              const isSelected = step.id === selected;
+          <p className="story-label story-label--ink">{copy.label}</p>
+          <ol className="story-track" aria-label={copy.stepsLabel}>
+            {STEP_IDS.map((id, index) => {
+              const isSelected = id === selected;
               return (
-                <li key={step.id} className="story-track__item">
-                  <button
-                    type="button"
-                    className="story-node"
-                    aria-pressed={isSelected}
-                    onClick={() => setSelected(step.id)}
-                  >
+                <li key={id} className="story-track__item">
+                  <button type="button" className="story-node" aria-pressed={isSelected} onClick={() => setSelected(id)}>
                     <span className="story-node__index" aria-hidden>
                       {index + 1}
                     </span>
-                    <span className="story-node__label">{step.label}</span>
+                    <span className="story-node__label">{copy.steps[id].label}</span>
                   </button>
                 </li>
               );
             })}
           </ol>
 
-          <p className="story-track-note">
-            One illustrated path, read in order. Branches, waits for events and holdout groups are not shown in this sequence.
-          </p>
+          <p className="story-track-note">{copy.note}</p>
 
-          <div key={current.id} className="story-explain">
+          <div key={selected} className="story-explain">
             <p className="story-explain__example">{current.example}</p>
             <h3 className="story-explain__title">{current.label}</h3>
             <p className="story-explain__purpose">{current.purpose}</p>

@@ -1,0 +1,61 @@
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { catalogFor, type SiteCatalog } from './catalogs';
+import { usePublicSiteConfig } from './config';
+import { sourceLocale, type LocaleEntry } from './locales';
+
+/**
+ * The locale of the public page being rendered, and its catalog. Components read copy from useCatalog(). Without a provider
+ * the source locale (English) is used, so a component renders correctly when it is tested or mounted on its own.
+ */
+interface LocaleValue {
+  readonly entry: LocaleEntry;
+  readonly catalog: SiteCatalog;
+}
+
+const defaultValue: LocaleValue = {
+  entry: sourceLocale(),
+  catalog: catalogFor(sourceLocale()),
+};
+
+const LocaleContext = createContext<LocaleValue>(defaultValue);
+
+/** Sets <html lang> and <html dir> while a public page is mounted, and restores what was there before on unmount. */
+export function useDocumentLanguage(entry: LocaleEntry): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousLang = root.getAttribute('lang');
+    const previousDir = root.getAttribute('dir');
+    root.setAttribute('lang', entry.tag);
+    root.setAttribute('dir', entry.dir);
+    return () => {
+      if (previousLang === null) root.removeAttribute('lang');
+      else root.setAttribute('lang', previousLang);
+      if (previousDir === null) root.removeAttribute('dir');
+      else root.setAttribute('dir', previousDir);
+    };
+  }, [entry.tag, entry.dir]);
+}
+
+export function LocaleProvider({
+  entry,
+  catalog,
+  children,
+}: {
+  entry: LocaleEntry;
+  /** Optional catalog override. Used by tests with internal fixtures; published locales use their registered catalog. */
+  catalog?: SiteCatalog;
+  children: ReactNode;
+}): JSX.Element {
+  useDocumentLanguage(entry);
+  const config = usePublicSiteConfig();
+  const value = useMemo<LocaleValue>(() => ({ entry, catalog: catalog ?? config.catalogFor(entry) }), [entry, catalog, config]);
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+}
+
+export function useLocale(): LocaleEntry {
+  return useContext(LocaleContext).entry;
+}
+
+export function useCatalog(): SiteCatalog {
+  return useContext(LocaleContext).catalog;
+}

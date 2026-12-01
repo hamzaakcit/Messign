@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
+import { usePublicSiteConfig } from './i18n/config';
+import { LocaleProvider, useCatalog } from './i18n/LocaleContext';
+import { LocaleNotice } from './i18n/LocaleNotice';
+import { pageLocaleForPathname } from './i18n/paths';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
 import './site.css';
@@ -55,9 +59,23 @@ export function useHashNavigation(): void {
 /**
  * Chrome for the public website. It does not mount the workspace shell,
  * and it does not change the session.
+ *
+ * The page's locale comes from the URL: a published locale segment names it, and an unprefixed address is the English page.
+ * The locale is provided to every component below, which sets <html lang> and <html dir> for the public page.
  */
 export function SiteShell(): JSX.Element {
+  const { pathname } = useLocation();
+  const { registry } = usePublicSiteConfig();
+  return (
+    <LocaleProvider entry={pageLocaleForPathname(pathname, registry)}>
+      <SiteChrome />
+    </LocaleProvider>
+  );
+}
+
+function SiteChrome(): JSX.Element {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const catalog = useCatalog();
   useHashNavigation();
 
   useEffect(() => {
@@ -74,9 +92,10 @@ export function SiteShell(): JSX.Element {
         href="#content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2"
       >
-        Skip to content
+        {catalog.chrome.skipToContent}
       </a>
       <SiteNav isAuthenticated={isAuthenticated} />
+      <LocaleNotice />
       <main id="content" tabIndex={-1}>
         <Outlet />
       </main>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { CircleSlash, Clock, Send } from 'lucide-react';
+import { format } from '../i18n/format';
+import { useCatalog } from '../i18n/LocaleContext';
 import { Kicker, SiteContainer } from '../ui';
 
 /**
@@ -31,138 +33,56 @@ import { Kicker, SiteContainer } from '../ui';
  * - The customer's trail lists each decision with its reasons and the consent record in force (profileTrail.ts).
  */
 
-type ScenarioId = 'blocked' | 'defer' | 'allow';
+const SCENARIO_IDS = ['blocked', 'defer', 'allow'] as const;
+const MOMENT_IDS = ['draft', 'approval', 'activation', 'dispatch', 'decision'] as const;
 
-const SCENARIOS: Array<{
-  id: ScenarioId;
-  button: string;
-  decision: string;
-  code: string;
-  reasons: string[];
-  retry: string | null;
-  messageStatus: string;
-  note: string | null;
-  consent: string;
-  trail: string[];
-}> = [
-  {
-    id: 'blocked',
-    button: 'Blocked: no marketing consent',
-    decision: 'Blocked',
-    code: 'no_consent',
-    reasons: ['Consent: no marketing consent is recorded for this customer and channel.'],
-    retry: null,
-    messageStatus: 'Blocked. The message is not sent.',
-    note: null,
-    consent: 'None recorded',
-    trail: [
-      'Decision: deny, code no_consent, with its reason listed',
-      'Message event: blocked, with the same code',
-      'Message step: the message was created as queued before the check ran',
-    ],
-  },
-  {
-    id: 'defer',
-    button: 'Made to wait: quiet hours',
-    decision: 'Made to wait',
-    code: 'quiet_hours',
-    reasons: ['Quiet hours: the business’s quiet hours are running, in its time zone.'],
-    retry: 'Retry time: the end of quiet hours, recorded with the decision.',
-    messageStatus: 'Still queued. It is checked again at the retry time.',
-    note: null,
-    consent: 'Granted (example entry)',
-    trail: [
-      'Decision: defer, code quiet_hours, with the retry time recorded',
-      'Message: still queued. No message event is written for a wait',
-      'Message step: the message was created as queued',
-    ],
-  },
-  {
-    id: 'allow',
-    button: 'Allowed: every check passes',
-    decision: 'Allowed',
-    code: 'allowed',
-    reasons: [],
-    retry: null,
-    messageStatus: 'Allowed to send. The send is attempted next, and its outcome is recorded separately.',
-    note: 'An allowed decision is not proof that the provider accepted the message, or that it was delivered.',
-    consent: 'Granted (example entry)',
-    trail: [
-      'Decision: allow, code allowed, with an empty reasons list',
-      'Send attempt: recorded as sent only if the provider accepts. Otherwise a retry or a failure is recorded',
-      'Delivery report: a separate provider report, if one arrives later',
-    ],
-  },
-];
+type ScenarioId = (typeof SCENARIO_IDS)[number];
 
-const MOMENTS = [
-  {
-    id: 'draft',
-    title: 'Draft version',
-    text: 'A team builds the version. A draft runs no steps.',
-  },
-  {
-    id: 'approval',
-    title: 'Approval',
-    text: 'An administrator approves the version. The approver and the time are recorded.',
-  },
-  {
-    id: 'activation',
-    title: 'Activation',
-    text: 'The version becomes active. Activation is refused while the version is still a draft.',
-  },
-  {
-    id: 'dispatch',
-    title: 'Message dispatch',
-    text: 'A queued message reaches the send gate before any send.',
-  },
-  {
-    id: 'decision',
-    title: 'Send decision',
-    text: 'The gate records the outcome for this message.',
-  },
-] as const;
-
-/** The checks the send decision runs, in the order the product applies them. Each line restates verified behaviour. */
-const CHECKS = [
-  'Before a message is sent, the send decision checks suppression and the budget cap.',
-  'Before a marketing message is sent, it also checks the customer’s consent, quiet hours and the frequency cap.',
-  'For live sending, it also checks the readiness items.',
-  'A message that fails a check is blocked. Quiet hours and the WhatsApp 24-hour recipient limit can make it wait instead.',
-  'The customer’s trail records each decision, with reasons for any block or wait. A business can switch its sending off at any time.',
-];
+interface Outcome {
+  readonly button: string;
+  readonly decision: string;
+  readonly code: string;
+  readonly reasons?: readonly string[];
+  readonly retry?: string;
+  readonly messageStatus: string;
+  readonly note?: string;
+  readonly consent: string;
+  readonly trail: readonly string[];
+}
 
 export function ApprovalAndDecisionStory(): JSX.Element {
+  const copy = useCatalog().engage;
+  const approval = copy.approval;
+  const decisions = copy.decisions;
   const [scenarioId, setScenarioId] = useState<ScenarioId>('blocked');
-  const scenario = SCENARIOS.find((item) => item.id === scenarioId) ?? SCENARIOS[0]!;
+  const scenario = decisions.outcomes[scenarioId] as Outcome;
+  const reasons = scenario.reasons ?? [];
 
   return (
     <>
       <section id="approval" aria-labelledby="approval-heading" className="story-band story-band--paper">
         <SiteContainer className="story-approval">
           <div className="story-approval__intro">
-            <Kicker>Approval before activation</Kicker>
+            <Kicker>{approval.kicker}</Kicker>
             <h2 id="approval-heading" className="story-heading story-heading--strong">
-              Nothing runs until an administrator has approved and activated it.
+              {approval.title}
             </h2>
-            <p className="story-copy">
-              A journey version must be approved before it can be activated. The approval and the activation are recorded with who
-              did them and when. An active journey can be deactivated at any time.
-            </p>
+            <p className="story-copy">{approval.text}</p>
           </div>
 
           <div className="story-approval__panel">
-            <ol className="story-timeline" aria-label="From draft to send decision">
-              {MOMENTS.map((moment, index) => {
-                const isDecision = moment.id === 'decision';
-                const isDispatch = moment.id === 'dispatch';
+            <ol className="story-timeline" aria-label={approval.timelineLabel}>
+              {MOMENT_IDS.map((id, index) => {
+                const moment = approval.moments[id];
+                const isDecision = id === 'decision';
+                const isDispatch = id === 'dispatch';
                 return (
-                  <li key={moment.id} className="story-timeline__step" data-kind={isDecision ? 'decision' : 'step'}>
+                  <li key={id} className="story-timeline__step" data-kind={isDecision ? 'decision' : 'step'}>
                     <span className="story-timeline__marker" aria-hidden>
                       {isDecision ? (
-                        scenario.id === 'blocked' ? (
+                        scenarioId === 'blocked' ? (
                           <CircleSlash className="h-4 w-4" />
-                        ) : scenario.id === 'defer' ? (
+                        ) : scenarioId === 'defer' ? (
                           <Clock className="h-4 w-4" />
                         ) : (
                           <Send className="h-4 w-4" />
@@ -174,98 +94,95 @@ export function ApprovalAndDecisionStory(): JSX.Element {
                     <div className="story-timeline__body">
                       <h3 className="story-timeline__title">
                         {moment.title}
-                        {isDecision ? <span className="story-timeline__outcome">: {scenario.decision}</span> : null}
+                        {isDecision ? (
+                          <span className="story-timeline__outcome">{format(approval.moments.decision.outcome, { decision: scenario.decision })}</span>
+                        ) : null}
                       </h3>
                       <p className="story-timeline__text">
                         {isDecision ? `${moment.text} ${scenario.messageStatus}` : moment.text}
                       </p>
-                      {isDispatch ? <p className="story-timeline__note">Creating a message does not send it.</p> : null}
+                      {isDispatch ? <p className="story-timeline__note">{approval.moments.dispatch.note}</p> : null}
                     </div>
                   </li>
                 );
               })}
             </ol>
           </div>
-          <p className="story-note story-note--wide">
-            For this journey version, nothing runs before activation, so its message steps have no decisions yet. Other journeys
-            and messages have their own decisions.
-          </p>
+          <p className="story-note story-note--wide">{approval.note}</p>
         </SiteContainer>
       </section>
 
       <section id="send-decisions" aria-labelledby="send-decisions-heading" className="story-band story-band--mist">
         <SiteContainer className="story-decision">
           <div className="story-decision__intro">
-            <Kicker>Send decision</Kicker>
+            <Kicker>{decisions.kicker}</Kicker>
             <h2 id="send-decisions-heading" className="story-heading">
-              A marketing message is sent only after a send decision allows it.
+              {decisions.title}
             </h2>
-            <p className="story-copy">Choose an outcome to see what the gate records for one example message.</p>
+            <p className="story-copy">{decisions.text}</p>
           </div>
 
           <div className="story-outcome">
-            <p className="story-label">Illustrative preview · example data</p>
-            <div role="group" aria-label="Outcome to inspect" className="story-outcomes">
-              {SCENARIOS.map((item) => (
+            <p className="story-label">{decisions.label}</p>
+            <div role="group" aria-label={decisions.groupLabel} className="story-outcomes">
+              {SCENARIO_IDS.map((id) => (
                 <button
-                  key={item.id}
+                  key={id}
                   type="button"
                   className="story-outcome__button"
-                  aria-pressed={item.id === scenarioId}
-                  onClick={() => setScenarioId(item.id)}
+                  aria-pressed={id === scenarioId}
+                  onClick={() => setScenarioId(id)}
                 >
-                  {item.button}
+                  {(decisions.outcomes[id] as Outcome).button}
                 </button>
               ))}
             </div>
 
-            <div key={scenario.id} className="story-result" data-state={scenario.id}>
+            <div key={scenarioId} className="story-result" data-state={scenarioId}>
               <p className="story-result__pill">
-                <span data-state={scenario.id} className="story-chip story-chip--result">
+                <span data-state={scenarioId} className="story-chip story-chip--result">
                   {scenario.decision}
                 </span>
-                <span className="story-code">Code: {scenario.code}</span>
+                <span className="story-code">{format(decisions.codeLabel, { code: scenario.code })}</span>
               </p>
-              <h3 className="story-result__heading">Reasons recorded</h3>
-              {scenario.reasons.length > 0 ? (
+              <h3 className="story-result__heading">{decisions.reasonsHeading}</h3>
+              {reasons.length > 0 ? (
                 <ul className="story-result__list">
-                  {scenario.reasons.map((reason) => (
+                  {reasons.map((reason) => (
                     <li key={reason}>{reason}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="story-note">No reasons are listed. The decision carries the code allowed and an empty reasons list.</p>
+                <p className="story-note">{decisions.noReasons}</p>
               )}
               {scenario.retry ? <p className="story-result__retry">{scenario.retry}</p> : null}
               <p className="story-result__status">
-                <strong>Message:</strong> {scenario.messageStatus}
+                <strong>{decisions.messageLabel}</strong> {scenario.messageStatus}
               </p>
               {scenario.note ? <p className="story-note">{scenario.note}</p> : null}
             </div>
 
             <div className="story-inspect">
-              <h3 className="story-inspect__title">What the team can inspect afterwards</h3>
+              <h3 className="story-inspect__title">{decisions.inspectHeading}</h3>
               <ul className="story-inspect__list">
                 {scenario.trail.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
-                <li>Consent in force at the decision: {scenario.consent}</li>
+                <li>{format(decisions.consentInForce, { consent: scenario.consent })}</li>
               </ul>
             </div>
           </div>
 
           <div className="story-decision__checks">
-            <h3 className="story-decision__checks-title">What the send decision checks</h3>
+            <h3 className="story-decision__checks-title">{decisions.checksHeading}</h3>
             <ul className="story-decision__list">
-              {CHECKS.map((line) => (
+              {decisions.checks.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           </div>
 
-          <p className="story-note story-note--hold">
-            While sending is switched off, nothing is dispatched and no decision row is written. That is a hold, not a decision.
-          </p>
+          <p className="story-note story-note--hold">{decisions.hold}</p>
         </SiteContainer>
       </section>
     </>
