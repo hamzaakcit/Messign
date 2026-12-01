@@ -6,6 +6,7 @@ import { logError, logInfo } from '../log.js';
 import { JOB_NAMES, registerJobHandler, scheduleJob } from '../../services/jobQueue.js';
 import { tracked } from '../ops/errors.js';
 import { categoryGranted, publishedConsentVersion } from './consent.js';
+import { issueClickToken } from './pushClickToken.js';
 import { loadVapidKeys, vapidSubject } from './pushVapid.js';
 
 /**
@@ -14,13 +15,13 @@ import { loadVapidKeys, vapidSubject } from './pushVapid.js';
  * API exists to create them for real. Consent and subscription status are re-read here, at send time,
  * never trusted from whenever the send was queued (the spec's own "revalidate at send time" requirement).
  *
- * Click tracking (push_clicked into website_events) is not in this phase. The clean design exists — a
- * per-send HMAC token embedded in the notification payload, verified by a new, site-key-free endpoint,
- * since the server never holds a tenant's plaintext site key to put back in the payload for the service
- * worker to use — but it needs its own CORS exception (the service worker calls it from the tenant's
- * origin with no registered-origin check possible, since there is no site key in that flow to resolve one
- * from) and its own test coverage. Building that alongside the delivery engine risked rushing a new public
- * auth surface; it is a clean, fast follow-up once a campaign exists to click through in the first place.
+ * Click tracking (Phase 7.1): each accepted send's payload carries a clickToken (pushClickToken.ts) and the
+ * absolute URL of the public click endpoint (pushClick.ts), read from ENGAGE_WEBSITE_PUBLIC_API_ORIGIN —
+ * unset in a dev/test environment with no public origin to give, which degrades to "deliverable, not
+ * clickable-tracked" rather than failing the send. Pause (Phase 7.1) is enforced in claimDueSends: a send
+ * whose campaign is paused is simply never claimed, queued or not — resuming needs no code of its own here,
+ * since the same consent/subscription revalidation below already runs fresh on every claim regardless of
+ * how long a send sat paused.
  */
 
 const ORG_BATCH = 50;
@@ -55,17 +56,32 @@ interface ClaimedSend {
   sub_status: string;
 }
 
-type SendOutcome =
+export type SendOutcome =
   | { kind: 'accepted'; statusCode: number }
   | { kind: 'retry'; code: string; retryAfterMs: number | null }
   | { kind: 'failed'; code: string; invalidateSubscription: boolean };
 
 /** The actual network call, swappable in tests the same way eventsRollupDeps/engage's other job
- * dependencies already are — nothing here should ever make a real HTTPS call in CI. */
+ * dependencies already are — nothing here should ever make a real HTTPS call in CI. Exported so the
+ * test-send feature (pushTestSend.ts) sends through the exact same path, never a second implementation. */
 export const pushDispatchDeps = {
   sendWebPush: (subscription: webpush.PushSubscription, payload: string, options: webpush.RequestOptions) =>
     webpush.sendNotification(subscription, payload, options),
 };
+
+/** The public click endpoint's absolute URL, or null when this deployment hasn't configured one — a send
+ * still goes out either way; it just carries no clickToken, so a click on it is simply never recorded. */
+export function websitePushClickEndpoint(env: NodeJS.ProcessEnv = process.env): string | null {
+  const origin = env.ENGAGE_WEBSITE_PUBLIC_API_ORIGIN?.trim();
+  if (!origin) return null;
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return new URL('/api/engage/website/v1/push/click', url).toString();
+  } catch {
+    return null;
+  }
+}
 
 export async function runPushDispatch(): Promise<DispatchStats> {
   const orgs = await withEngageScheduler(async (c) => {
@@ -123,14 +139,19 @@ async function dispatchOrganization(orgId: string): Promise<{ accepted: number; 
  */
 async function claimDueSends(c: PoolClient, orgId: string): Promise<ClaimedSend[]> {
   const ids = await c.query<{ id: string }>(
+    // `FOR UPDATE OF s` locks only website_push_sends rows, never the joined campaign row — an admin
+    // pausing or resuming a campaign (a plain UPDATE on website_push_campaigns) never blocks on, or is
+    // blocked by, a dispatch tick claiming that campaign's sends, or the reverse.
     `WITH due AS (
-       SELECT id FROM engage.website_push_sends
-        WHERE organization_id = $1
-          AND ((status = 'queued' AND next_attempt_at <= now())
-            OR (status = 'sending' AND claimed_at < now() - ($2::text || ' seconds')::interval))
-        ORDER BY next_attempt_at
+       SELECT s.id FROM engage.website_push_sends s
+       JOIN engage.website_push_campaigns cmp ON cmp.id = s.campaign_id
+        WHERE s.organization_id = $1
+          AND cmp.status <> 'paused'
+          AND ((s.status = 'queued' AND s.next_attempt_at <= now())
+            OR (s.status = 'sending' AND s.claimed_at < now() - ($2::text || ' seconds')::interval))
+        ORDER BY s.next_attempt_at
         LIMIT $3
-        FOR UPDATE SKIP LOCKED
+        FOR UPDATE OF s SKIP LOCKED
      )
      UPDATE engage.website_push_sends s
         SET status = 'sending', claimed_at = now(), updated_at = now()
@@ -185,6 +206,7 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     return false;
   }
 
+  const clickEndpoint = websitePushClickEndpoint();
   const payload = JSON.stringify({
     title: row.title,
     body: row.body ?? undefined,
@@ -192,6 +214,8 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     image: row.image_url ?? undefined,
     url: row.destination_url ?? undefined,
     actions: row.actions.length > 0 ? row.actions : undefined,
+    clickEndpoint: clickEndpoint ?? undefined,
+    clickToken: clickEndpoint ? issueClickToken(row.id, orgId) : undefined,
   });
 
   const outcome = await sendOne(secrets, payload, keys);
@@ -207,7 +231,9 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
   return await scheduleRetry(c, row, outcome);
 }
 
-async function sendOne(secrets: PushSubscriptionSecrets, payload: string, keys: { publicKey: string; privateKey: string }): Promise<SendOutcome> {
+/** Exported for pushTestSend.ts — same network call and error classification as a real dispatch, so a test
+ * send's "accepted"/"failed" result means exactly what it means for a real campaign. */
+export async function sendOne(secrets: PushSubscriptionSecrets, payload: string, keys: { publicKey: string; privateKey: string }): Promise<SendOutcome> {
   try {
     const result = await pushDispatchDeps.sendWebPush(
       { endpoint: secrets.endpoint, keys: { p256dh: secrets.p256dh, auth: secrets.auth } },
@@ -222,8 +248,10 @@ async function sendOne(secrets: PushSubscriptionSecrets, payload: string, keys: 
 
 /** 404/410: the push service says this subscription will never work again — the protocol's own signal,
  * not a guess, so the subscription is invalidated immediately. 429/5xx: transient, retried with backoff
- * (honoring Retry-After when the service sent one). Anything else: a permanent failure for this send only. */
-function classifyError(err: unknown): SendOutcome {
+ * (honoring Retry-After when the service sent one). Anything else: a permanent failure for this send only.
+ * Exported for pushTestSend.ts, which has no retry queue of its own but still needs the same classification
+ * to decide, and report, "accepted" vs. "failed" and whether to invalidate the subscription. */
+export function classifyError(err: unknown): SendOutcome {
   if (err instanceof webpush.WebPushError) {
     const status = err.statusCode;
     if (status === 404 || status === 410) return { kind: 'failed', code: 'gone', invalidateSubscription: true };

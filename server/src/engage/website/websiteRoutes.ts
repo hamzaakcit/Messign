@@ -12,7 +12,12 @@ import { CONSENT_CATEGORIES, handleWebsiteConsent, handleWebsiteConsentPolicy } 
 import { handleWebsiteEvents } from './events.js';
 import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
 import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
-import { cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, type CreatePushCampaignInput } from './pushCampaigns.js';
+import { handlePushClick } from './pushClick.js';
+import {
+  cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
+  type CreatePushCampaignInput,
+} from './pushCampaigns.js';
+import { listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
@@ -60,6 +65,7 @@ websitePublicRouter.get('/push/config', handlePushConfig);
 websitePublicRouter.post('/push/subscribe', handlePushSubscribe);
 websitePublicRouter.post('/push/unsubscribe', handlePushUnsubscribe);
 websitePublicRouter.post('/push/status', handlePushStatus);
+websitePublicRouter.post('/push/click', handlePushClick);
 
 export const websiteAdminRouter = Router();
 
@@ -249,6 +255,38 @@ websiteAdminRouter.post('/installations/:id/push-campaigns/:campaignId/cancel', 
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await cancelPushCampaign(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/push-campaigns/:campaignId/pause', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await pausePushCampaign(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/push-campaigns/:campaignId/resume', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await resumePushCampaign(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/push-test-candidates', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ candidates: await listTestSendCandidates(req.engageUser!.organizationId, req.params.id!) });
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/push-test-send', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await sendTestPushNotification(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as SendTestPushInput));
   });
 });
 

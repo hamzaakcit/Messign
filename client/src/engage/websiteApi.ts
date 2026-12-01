@@ -238,6 +238,16 @@ export interface PushSendCounts { queued: number; sending: number; accepted: num
 
 export type PushCampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'completed' | 'canceled';
 
+/** `clickThroughRate` is clicks over sends the push service accepted (accepted + clicked), not over every
+ * send queued — see server/src/engage/website/pushCampaigns.ts's ClickMetrics for why. `null` until at
+ * least one send has been accepted. */
+export interface PushClickMetrics {
+  totalClicks: number;
+  uniqueClickedSends: number;
+  clickThroughRate: number | null;
+  byAction: Record<string, number>;
+}
+
 export interface PushCampaign {
   id: string;
   name: string;
@@ -253,6 +263,7 @@ export interface PushCampaign {
   timezone: string;
   createdAt: string;
   sendCounts: PushSendCounts;
+  clicks: PushClickMetrics;
 }
 
 export interface CreatePushCampaignInput {
@@ -294,6 +305,53 @@ export async function cancelPushCampaign(installationId: string, campaignId: str
   return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}/cancel`, {
     method: 'POST',
     body: JSON.stringify({}),
+  });
+}
+
+/** Stops new sends from being dispatched; what's already queued stays queued, untouched, until resumed. */
+export async function pausePushCampaign(installationId: string, campaignId: string): Promise<PushCampaign> {
+  return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}/pause`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+/** Lets the remaining queued sends be claimed again — consent and subscription eligibility are revalidated
+ * for each one at that point, same as any other send. */
+export async function resumePushCampaign(installationId: string, campaignId: string): Promise<PushCampaign> {
+  return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}/resume`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+export interface PushTestSendCandidate { id: string; browserHint: string | null; createdAt: string; lastDeliveredAt: string | null }
+
+/** Recent active subscriptions for this installation, for the "send a test to" picker — never the
+ * endpoint or keys, just enough to recognize one's own browser. */
+export async function listPushTestSendCandidates(installationId: string): Promise<PushTestSendCandidate[]> {
+  const body = await fetchAPI<{ candidates: PushTestSendCandidate[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-test-candidates`);
+  return body.candidates;
+}
+
+export interface SendTestPushInput {
+  subscriptionId: string;
+  title: string;
+  body?: string;
+  iconUrl?: string;
+  imageUrl?: string;
+  destinationUrl?: string;
+  actions?: PushAction[];
+}
+
+export interface TestSendResult { status: 'accepted' | 'failed'; code?: string }
+
+/** Sends once, directly, to one chosen subscription — never queued, never counted in a real campaign's
+ * sendCounts or click metrics. */
+export async function sendTestPushNotification(installationId: string, input: SendTestPushInput): Promise<TestSendResult> {
+  return fetchAPI<TestSendResult>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-test-send`, {
+    method: 'POST',
+    body: JSON.stringify(input),
   });
 }
 

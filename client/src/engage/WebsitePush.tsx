@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Bell, ChevronDown, Plus, Send, Users, X } from 'lucide-react';
+import { Bell, ChevronDown, Pause, Play, Plus, Send, Users, X } from 'lucide-react';
 import {
-  cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns,
-  type AudienceRule, type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus, type WebsiteInstallation,
+  cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
+  pausePushCampaign, resumePushCampaign, sendTestPushNotification,
+  type AudienceRule, type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus,
+  type SendTestPushInput, type WebsiteInstallation,
 } from './websiteApi';
 import { Button, Empty, ErrorLine, Field, inputClass } from './ui';
 
@@ -214,6 +216,55 @@ function validActions(actions: Array<{ action: string; title: string }>): PushAc
   return actions.filter((a) => a.action.trim() && a.title.trim()).map((a) => ({ action: a.action.trim(), title: a.title.trim() }));
 }
 
+/** Sends whatever the compose form currently holds to one chosen subscription, bypassing the audience and
+ * the queue entirely — never counted toward a real campaign, so it's safe to use while still drafting. */
+function TestSendPanel({ installation, buildTestInput }: { installation: WebsiteInstallation; buildTestInput: (subscriptionId: string) => SendTestPushInput }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [subscriptionId, setSubscriptionId] = useState('');
+  const candidates = useQuery({
+    queryKey: ['engage', 'website', 'push-test-candidates', installation.id],
+    queryFn: () => listPushTestSendCandidates(installation.id),
+    enabled: open,
+  });
+  const send = useMutation({ mutationFn: () => sendTestPushNotification(installation.id, buildTestInput(subscriptionId)) });
+
+  if (!open) {
+    return <Button onClick={() => setOpen(true)} testId="push-test-open">Send test</Button>;
+  }
+  return (
+    <div role="group" aria-labelledby="push-test-title" className="space-y-2 rounded-md border border-app-border bg-app-card p-3">
+      <p id="push-test-title" className="text-sm font-medium text-app-text">Send a test notification</p>
+      {candidates.isPending && <p className="text-sm text-app-muted">Loading your subscribed browsers…</p>}
+      {candidates.isError && <ErrorLine error={candidates.error} />}
+      {candidates.data && candidates.data.length === 0 && (
+        <p className="text-sm text-app-muted">No active subscriptions yet on this installation. Subscribe your own browser on the live site first.</p>
+      )}
+      {candidates.data && candidates.data.length > 0 && (
+        <Field label="Send to">
+          <select value={subscriptionId} onChange={(e) => setSubscriptionId(e.target.value)} className={inputClass} data-testid="push-test-subscription">
+            <option value="">Choose a subscription…</option>
+            {candidates.data.map((c) => (
+              <option key={c.id} value={c.id}>{c.browserHint ?? 'Unknown browser'} · subscribed {new Date(c.createdAt).toLocaleDateString()}</option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <ErrorLine error={send.error} />
+      {send.data && (
+        <p role="status" className={`text-sm ${send.data.status === 'accepted' ? 'text-emerald-700' : 'text-red-600'}`} data-testid="push-test-result">
+          {send.data.status === 'accepted' ? 'Sent — check the subscribed browser.' : `Not delivered (${send.data.code ?? 'error'}).`}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button kind="primary" onClick={() => send.mutate()} disabled={!subscriptionId || send.isPending} testId="push-test-send">
+          {send.isPending ? 'Sending…' : 'Send test'}
+        </Button>
+        <Button onClick={() => setOpen(false)} disabled={send.isPending}>Close</Button>
+      </div>
+    </div>
+  );
+}
+
 interface NewCampaignFormProps {
   installation: WebsiteInstallation;
   onCreated: () => void;
@@ -254,6 +305,18 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
       actions: validActions(actions),
       audienceRule,
       scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
+    };
+  }
+
+  function buildTestInput(subscriptionId: string): SendTestPushInput {
+    return {
+      subscriptionId,
+      title: title.trim() || 'Untitled notification',
+      body: body.trim() || undefined,
+      iconUrl: iconUrl.trim() || undefined,
+      imageUrl: imageUrl.trim() || undefined,
+      destinationUrl: destinationUrl.trim() || undefined,
+      actions: validActions(actions),
     };
   }
 
@@ -314,6 +377,10 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
         </Button>
         <Button onClick={onCancel} disabled={create.isPending}>Cancel</Button>
       </div>
+
+      <div className="mt-3 border-t border-app-border pt-3">
+        <TestSendPanel installation={installation} buildTestInput={buildTestInput} />
+      </div>
     </div>
   );
 }
@@ -343,29 +410,75 @@ function SendBreakdown({ counts }: { counts: PushCampaign['sendCounts'] }): JSX.
   );
 }
 
-function CancelControl({ installation, campaign }: { installation: WebsiteInstallation; campaign: PushCampaign }): JSX.Element | null {
+/** Pause/resume/cancel together — all three act on the same campaign row, so one invalidation covers them. */
+function LifecycleControls({ installation, campaign }: { installation: WebsiteInstallation; campaign: PushCampaign }): JSX.Element | null {
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['engage', 'website', 'push-campaigns'] });
+  const pause = useMutation({ mutationFn: () => pausePushCampaign(installation.id, campaign.id), onSuccess: invalidate });
+  const resume = useMutation({ mutationFn: () => resumePushCampaign(installation.id, campaign.id), onSuccess: invalidate });
   const cancel = useMutation({
     mutationFn: () => cancelPushCampaign(installation.id, campaign.id),
-    onSuccess: async () => {
-      setConfirming(false);
-      await qc.invalidateQueries({ queryKey: ['engage', 'website', 'push-campaigns'] });
-    },
+    onSuccess: async () => { setConfirming(false); await invalidate(); },
   });
-  if (campaign.status !== 'scheduled' && campaign.status !== 'sending') return null;
-  if (!confirming) return <Button kind="danger" onClick={() => setConfirming(true)} testId="push-cancel">Cancel campaign</Button>;
-  return (
-    <div role="group" aria-labelledby="push-cancel-title" className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
-      <p id="push-cancel-title" className="text-sm font-medium text-app-text">Cancel this campaign?</p>
-      <p className="text-sm text-app-text">Every send still queued will not go out. Anything already sent is unaffected.</p>
-      <ErrorLine error={cancel.error} />
-      <div className="flex flex-wrap gap-2">
-        <Button kind="danger" onClick={() => cancel.mutate()} disabled={cancel.isPending} testId="push-cancel-confirm">
-          {cancel.isPending ? 'Canceling…' : 'Yes, cancel it'}
-        </Button>
-        <Button onClick={() => setConfirming(false)} disabled={cancel.isPending}>Keep it</Button>
+
+  const cancelable = campaign.status === 'scheduled' || campaign.status === 'sending' || campaign.status === 'paused';
+  if (!cancelable) return null;
+
+  if (confirming) {
+    return (
+      <div role="group" aria-labelledby="push-cancel-title" className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+        <p id="push-cancel-title" className="text-sm font-medium text-app-text">Cancel this campaign?</p>
+        <p className="text-sm text-app-text">Every send still queued will not go out. Anything already sent is unaffected.</p>
+        <ErrorLine error={cancel.error} />
+        <div className="flex flex-wrap gap-2">
+          <Button kind="danger" onClick={() => cancel.mutate()} disabled={cancel.isPending} testId="push-cancel-confirm">
+            {cancel.isPending ? 'Canceling…' : 'Yes, cancel it'}
+          </Button>
+          <Button onClick={() => setConfirming(false)} disabled={cancel.isPending}>Keep it</Button>
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {(campaign.status === 'scheduled' || campaign.status === 'sending') && (
+        <Button onClick={() => pause.mutate()} disabled={pause.isPending} testId="push-pause">
+          <span className="flex items-center gap-1.5"><Pause className="h-3.5 w-3.5" aria-hidden="true" /> {pause.isPending ? 'Pausing…' : 'Pause'}</span>
+        </Button>
+      )}
+      {campaign.status === 'paused' && (
+        <Button onClick={() => resume.mutate()} disabled={resume.isPending} testId="push-resume">
+          <span className="flex items-center gap-1.5"><Play className="h-3.5 w-3.5" aria-hidden="true" /> {resume.isPending ? 'Resuming…' : 'Resume'}</span>
+        </Button>
+      )}
+      {cancelable && (
+        <Button kind="danger" onClick={() => setConfirming(true)} testId="push-cancel">Cancel campaign</Button>
+      )}
+      <ErrorLine error={pause.error ?? resume.error} />
+    </div>
+  );
+}
+
+/** Clicks, CTR (over sends the push service accepted — see websiteApi.ts's PushClickMetrics), and which
+ * action button (if any) each click went through. Hidden entirely once nothing has been accepted yet. */
+function ClickMetricsPanel({ clicks, accepted }: { clicks: PushCampaign['clicks']; accepted: number }): JSX.Element | null {
+  if (accepted + clicks.totalClicks === 0) return null;
+  const actionRows = Object.entries(clicks.byAction).sort(([, a], [, b]) => b - a);
+  return (
+    <div className="space-y-1.5" data-testid="push-click-metrics">
+      <div className="flex items-center gap-3 text-sm">
+        <span className="text-app-text">{clicks.totalClicks} click{clicks.totalClicks === 1 ? '' : 's'}</span>
+        <span className="text-app-muted">
+          {clicks.clickThroughRate == null ? 'CTR —' : `CTR ${Math.round(clicks.clickThroughRate * 1000) / 10}%`}
+        </span>
+      </div>
+      {actionRows.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-app-muted">
+          {actionRows.map(([action, n]) => <li key={action}>{action}: {n} click{n === 1 ? '' : 's'}</li>)}
+        </ul>
+      )}
     </div>
   );
 }
@@ -390,9 +503,12 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
         <div>
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-app-muted">Delivery</p>
           <SendBreakdown counts={campaign.sendCounts} />
+          <div className="mt-3">
+            <ClickMetricsPanel clicks={campaign.clicks} accepted={campaign.sendCounts.accepted} />
+          </div>
         </div>
       </div>
-      <CancelControl installation={installation} campaign={campaign} />
+      <LifecycleControls installation={installation} campaign={campaign} />
     </div>
   );
 }

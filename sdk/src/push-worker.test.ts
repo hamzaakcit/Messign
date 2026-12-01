@@ -1,0 +1,137 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+/**
+ * Phase 7.1: behavioral coverage for push-worker.ts's actual event handlers — bundled the same way
+ * build-sdk.mjs produces the real push-sw.js artifact (push.test.ts's "service worker build artifact" test
+ * only checks that artifact's text for a few substrings; it never runs it). A ServiceWorkerGlobalScope has
+ * no DOM, so this runs the built script in a bare `vm` context with a minimal `self`, rather than jsdom
+ * (used everywhere else in this package, but jsdom is a Window, and a service worker is not one).
+ */
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ORIGIN = 'https://shop.example.com';
+
+function buildWorker(): string {
+  return execFileSync(
+    'npx',
+    ['--no-install', 'esbuild', 'sdk/src/push-worker.ts', '--bundle', '--format=iife', '--platform=browser', '--target=es2018'],
+    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
+  );
+}
+
+interface FakeClient { url: string; focus: () => Promise<void>; navigate: (url: string) => Promise<void> }
+interface Scope {
+  listeners: Map<string, (event: unknown) => unknown>;
+  notifications: Array<{ title: string; options: Record<string, unknown> }>;
+  openedUrls: string[];
+  focused: FakeClient[];
+  fetchCalls: Array<{ url: string; init: Record<string, unknown> }>;
+}
+
+function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[] } = {}): Scope {
+  const scope: Scope = { listeners: new Map(), notifications: [], openedUrls: [], focused: [], fetchCalls: [] };
+  const self: Record<string, unknown> = {
+    addEventListener: (type: string, fn: (event: unknown) => unknown) => scope.listeners.set(type, fn),
+    skipWaiting: async () => undefined,
+    location: { origin: ORIGIN },
+    registration: { showNotification: async (title: string, options: Record<string, unknown>) => { scope.notifications.push({ title, options }); } },
+    clients: {
+      claim: async () => undefined,
+      matchAll: async () => opts.existingClients ?? [],
+      openWindow: async (url: string) => { scope.openedUrls.push(url); },
+    },
+  };
+  const fetchImpl = opts.fetchImpl ?? (async () => ({ ok: true }));
+  const sandbox: Record<string, unknown> = {
+    self,
+    URL,
+    fetch: async (url: string, init: Record<string, unknown>) => {
+      scope.fetchCalls.push({ url, init });
+      return fetchImpl(url, init);
+    },
+    console,
+  };
+  vm.createContext(sandbox);
+  new vm.Script(workerSrc).runInContext(sandbox);
+  return scope;
+}
+
+function fire(scope: Scope, type: string, event: Record<string, unknown>): Promise<unknown> {
+  const listener = scope.listeners.get(type);
+  if (!listener) throw new Error(`no listener registered for ${type}`);
+  let waited: Promise<unknown> = Promise.resolve();
+  const fullEvent = { ...event, waitUntil: (p: Promise<unknown>) => { waited = p; } };
+  const result = listener(fullEvent);
+  return Promise.resolve(result).then(() => waited);
+}
+
+describe('push-worker.ts, bundled the same way as the real push-sw.js artifact', () => {
+  const worker = buildWorker();
+
+  it('shows a notification carrying the click endpoint and token from the push payload', async () => {
+    const scope = run(worker);
+    await fire(scope, 'push', { data: { json: () => ({ title: 'Sale', body: '50% off', url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123' }) } });
+    expect(scope.notifications).toHaveLength(1);
+    expect(scope.notifications[0]!.title).toBe('Sale');
+    expect(scope.notifications[0]!.options.data).toEqual({ url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123' });
+  });
+
+  it('drops the click endpoint/token pair when only one of the two is present', async () => {
+    const scope = run(worker);
+    await fire(scope, 'push', { data: { json: () => ({ title: 'Sale', clickEndpoint: 'https://api.example.com/click' }) } });
+    expect(scope.notifications[0]!.options.data).toEqual({ url: undefined, clickEndpoint: undefined, clickToken: undefined });
+  });
+
+  it('on click: reports to the click endpoint with the token, and opens the destination — both happen', async () => {
+    const scope = run(worker, { fetchImpl: async () => ({ ok: true }) });
+    await fire(scope, 'notificationclick', {
+      action: '',
+      notification: { close: () => undefined, data: { url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123' } },
+    });
+    expect(scope.fetchCalls).toHaveLength(1);
+    expect(scope.fetchCalls[0]!.url).toBe('https://api.example.com/click');
+    expect(JSON.parse(String(scope.fetchCalls[0]!.init.body))).toEqual({ token: 'tok123' });
+    expect(scope.openedUrls).toEqual([`${ORIGIN}/sale`]);
+  });
+
+  it('includes the clicked action id when the click came from an action button', async () => {
+    const scope = run(worker);
+    await fire(scope, 'notificationclick', {
+      action: 'view',
+      notification: { close: () => undefined, data: { url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123' } },
+    });
+    expect(JSON.parse(String(scope.fetchCalls[0]!.init.body))).toEqual({ token: 'tok123', action: 'view' });
+  });
+
+  it('still opens the destination even when reporting the click fails (offline, blocked, rejected)', async () => {
+    const scope = run(worker, { fetchImpl: async () => { throw new Error('network down'); } });
+    await fire(scope, 'notificationclick', {
+      action: '',
+      notification: { close: () => undefined, data: { url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123' } },
+    });
+    expect(scope.openedUrls).toEqual([`${ORIGIN}/sale`]);
+  });
+
+  it('never reports a click when the payload carried no click endpoint (an older send, or one with tracking unavailable)', async () => {
+    const scope = run(worker);
+    await fire(scope, 'notificationclick', { action: '', notification: { close: () => undefined, data: { url: '/sale' } } });
+    expect(scope.fetchCalls).toHaveLength(0);
+    expect(scope.openedUrls).toEqual([`${ORIGIN}/sale`]);
+  });
+
+  it('never navigates to a cross-origin destination', async () => {
+    const scope = run(worker);
+    await fire(scope, 'notificationclick', { action: '', notification: { close: () => undefined, data: { url: 'https://evil.example.com/' } } });
+    expect(scope.openedUrls).toEqual([]);
+  });
+
+  it('focuses an already-open tab at the destination instead of opening a new one', async () => {
+    const client: FakeClient = { url: `${ORIGIN}/sale`, focus: async () => undefined, navigate: async () => undefined };
+    const scope = run(worker, { existingClients: [client] });
+    await fire(scope, 'notificationclick', { action: '', notification: { close: () => undefined, data: { url: '/sale' } } });
+    expect(scope.openedUrls).toEqual([]); // focused the existing client instead
+  });
+});

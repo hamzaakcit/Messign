@@ -4,10 +4,10 @@
  * main SDK runtime is loaded cross-origin from Messign). Self-contained on purpose: no imports, no bundling
  * surprises, since this is the one SDK file a tenant copies onto their own site rather than loading from us.
  *
- * Scope for this phase: show a notification when a push arrives, and open/focus the right tab on a click.
- * No network calls from here yet (`pushsubscriptionchange` renewal and click-analytics are left for when
- * the full send pipeline exists — see docs/engagement-platform/website-push-architecture.md §15, sessions
- * 7c/7d — so there is nothing here that has to be guessed at ahead of being end-to-end testable).
+ * Scope for this phase: show a notification when a push arrives, and open/focus the right tab on a click,
+ * reporting that click back (Phase 7.1) when the push payload carried somewhere to report it to.
+ * `pushsubscriptionchange` renewal is still left for later — see
+ * docs/engagement-platform/website-push-architecture.md §15.
  */
 
 export {}; // Marks this a module, so `self` below shadows the ambient global instead of conflicting with it.
@@ -22,6 +22,8 @@ interface PushPayload {
   image?: string;
   url?: string;
   actions?: Array<{ action: string; title: string }>;
+  clickEndpoint?: string;
+  clickToken?: string;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -42,6 +44,12 @@ function parsePushPayload(value: unknown): PushPayload | null {
       .filter((a): a is { action: string; title: string } => isPlainObject(a) && typeof a.action === 'string' && typeof a.title === 'string')
       .slice(0, MAX_ACTIONS);
     if (actions.length > 0) payload.actions = actions;
+  }
+  // Both or neither — a click endpoint with no token (or vice versa) can never report anything, so it is
+  // dropped the same as if the server hadn't sent either; the notification still shows and still opens.
+  if (typeof value.clickEndpoint === 'string' && typeof value.clickToken === 'string') {
+    payload.clickEndpoint = value.clickEndpoint;
+    payload.clickToken = value.clickToken;
   }
   return payload;
 }
@@ -68,7 +76,7 @@ self.addEventListener('push', (event) => {
   const options: NotificationOptions & { image?: string; actions?: Array<{ action: string; title: string }> } = {
     body: payload.body,
     icon: payload.icon,
-    data: { url: payload.url },
+    data: { url: payload.url, clickEndpoint: payload.clickEndpoint, clickToken: payload.clickToken },
   };
   if (payload.image) options.image = payload.image;
   if (payload.actions) options.actions = payload.actions;
@@ -77,10 +85,32 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data as { url?: string } | undefined)?.url;
-  if (!url) return;
-  event.waitUntil(focusOrOpen(url));
+  const data = event.notification.data as { url?: string; clickEndpoint?: string; clickToken?: string } | undefined;
+  // Reporting the click and opening the destination are independent — reportClick swallows its own errors
+  // (a network failure, a slow response, CORS) and never delays or blocks openWindow below. Even
+  // event.waitUntil only has to wait for whichever of the two finishes last; it never makes one depend on
+  // the other succeeding.
+  event.waitUntil(Promise.all([
+    reportClick(data?.clickEndpoint, data?.clickToken, event.action || undefined),
+    data?.url ? focusOrOpen(data.url) : Promise.resolve(),
+  ]));
 });
+
+/** Best-effort only — the push service already accepted this notification and the visitor already saw it;
+ * a click that fails to report is a missed metric, never a reason to keep the destination from opening. */
+async function reportClick(endpoint: string | undefined, token: string | undefined, action: string | undefined): Promise<void> {
+  if (!endpoint || !token) return;
+  try {
+    await fetch(endpoint, {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action ? { token, action } : { token }),
+    });
+  } catch {
+    // Offline, blocked, or the endpoint rejected it — nothing to recover here.
+  }
+}
 
 async function focusOrOpen(url: string): Promise<void> {
   let target: URL;

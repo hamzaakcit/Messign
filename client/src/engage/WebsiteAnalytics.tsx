@@ -15,6 +15,20 @@ import { Button, Empty, ErrorLine, Field, inputClass } from './ui';
  * period-over-period deltas, and a toggleable chart. Reads only engage.website_event_daily_stats (Phase 6c). */
 
 const MAX_RANGE_DAYS = 92;
+/**
+ * `push_delivered` means the push service accepted the send, not that the visitor's device displayed it
+ * (website-push-browser-support.md's own "what this SDK does not promise") — the event name predates that
+ * distinction being written down and stays as-is rather than renamed, which would silently break anyone
+ * already querying engage.website_events by that name (Phase 7.1 decision: a backward-compatible label
+ * fix here, not a schema change). `push_clicked` is new in 7.1.
+ */
+const EVENT_LABEL: Record<string, string> = {
+  push_delivered: 'Push: accepted by service',
+  push_clicked: 'Push: clicked',
+};
+function eventLabel(name: string): string {
+  return EVENT_LABEL[name] ?? name;
+}
 type Preset = 7 | 14 | 30 | 90;
 const PRESETS: Preset[] = [7, 14, 30, 90];
 const MAX_SERIES = 7;
@@ -89,7 +103,7 @@ function buildSeries(view: EventsStatsView): Built {
   const overflowNames = new Set(overflow.map(([name]) => name));
   const hasOther = overflow.length > 0;
 
-  const series: SeriesMeta[] = top.map(([name, v], i) => ({ key: name, label: name, color: PALETTE[i % PALETTE.length]!, total: v.count, uniqueVisitors: v.uniqueVisitors }));
+  const series: SeriesMeta[] = top.map(([name, v], i) => ({ key: name, label: eventLabel(name), color: PALETTE[i % PALETTE.length]!, total: v.count, uniqueVisitors: v.uniqueVisitors }));
   if (hasOther) {
     const other = overflow.reduce((acc, [, v]) => ({ count: acc.count + v.count, uniqueVisitors: acc.uniqueVisitors + v.uniqueVisitors }), { count: 0, uniqueVisitors: 0 });
     series.push({ key: 'Other', label: 'Other', color: OTHER_COLOR, total: other.count, uniqueVisitors: other.uniqueVisitors });
@@ -474,7 +488,7 @@ export function WebsiteAnalytics({ installation }: { installation: WebsiteInstal
         <KpiCard index={0} icon={Activity} label="Total events" value={<CountUp value={built.totalEvents} format={formatCount} />} delta={deltaEvents} />
         <KpiCard index={1} icon={Users} label="Visitor activity" value={<CountUp value={built.totalActivity} format={formatCount} />} sub="Summed across event types" delta={deltaActivity} />
         <KpiCard index={2} icon={CalendarRange} label="Active days" value={<span className="inline-flex items-baseline gap-0.5"><CountUp value={built.activeDays} format={(n) => String(n)} />{`/${built.rangeDays}`}</span>} delta={deltaDays} />
-        <KpiCard index={3} icon={TrendingUp} label="Top event" value={topEvent ? topEvent[0] : '—'} sub={topEvent ? `${formatCount(topEvent[1].count)} events · ${topEventShare}% of total` : 'No events yet'} />
+        <KpiCard index={3} icon={TrendingUp} label="Top event" value={topEvent ? eventLabel(topEvent[0]) : '—'} sub={topEvent ? `${formatCount(topEvent[1].count)} events · ${topEventShare}% of total` : 'No events yet'} />
       </div>
 
       <div className="rounded-lg border border-app-border bg-app-card p-4">
