@@ -1,0 +1,102 @@
+# Phase 8 plan: Website pop-ups & visual campaign builder (8A)
+
+**Status:** 8A (architecture & product design) — audit complete, decisions pending with Hamza. No application code written. **Author:** Claude, 2026-12-01. **Builds on:** Phase 7.1 (website push, PR #111, merge `1cfc5e49`), the website engage substrate (installations, visitors, consent, events, audience, push campaigns), the Unlayer-based email Visual Architect (VA2) pipeline. **Branch:** `feat/engage-website-popups-8a`.
+
+## 1. Scope-filter check (master-prompt §3.1) — read this before the rest
+
+Three backlog items are still `todo` and marked **P0** and sit closer to business-start readiness than a new product surface: **WP-31** (security hardening — seed routes, rate limits, audit hash chain, deps, CSP, secrets scan), **WP-35** (erasure/export — KVKK data-subject requests), **WP-34** (business-start dry run). Neither Kitapyurdu nor Lilyana has asked for on-site pop-ups; `decisions-pending.md` records no such request. Phase 8 as specified (8A–8L, competing with Insider/Klaviyo/OptinMonster/Wisepops) is a multi-week, enterprise-scope build on top of that queue.
+
+I'm proceeding with 8A because it was explicitly instructed and it's read-only/planning — cheap regardless. I'm not starting 8B (code) until this tension is resolved; see §7 Q1.
+
+## 2. Current-state audit (read this session, not recalled)
+
+### 2.1 Website engage substrate — reusable as-is, no new primitives needed
+- **Installations/site keys** (`141_engage_website_installations.sql`): `engage.website_installations` (origin, environment test/live, status, verification_status), `engage.site_keys` (hash-only), `website_quota_buckets`.
+- **Visitors** (`142_...`): `engage.website_visitors` — no profile link, hash-only token, no identity created automatically.
+- **Consent** (`144_...`, `server/src/engage/website/consent.ts`): categories are exactly `essential | analytics | personalization | website_marketing`. `categoryGranted()` is checked **live** at every gated action, no background sweep — withdrawal takes effect on the next check, not retroactively.
+- **Events/audience**: `engage.website_events` (partitioned). `server/src/engage/website/pushAudience.ts` already has a real, generalizable `AudienceRule` DSL (`all`, `new_visitors`, `returning_visitors`, `viewed_page`, `performed_event`/`did_not_perform_event` with `withinDays`, `and`/`or`, depth caps) compiling to parameterized SQL. **This is the audience engine for Phase 8 too** — extend the union, don't build a second one.
+- **Push campaigns** (`151_...`): `website_push_campaigns` (status `draft|scheduled|sending|paused|completed|canceled`, `audience_rule jsonb`, `idempotency_key`) / `website_push_sends` (claim-lease dispatch). Good template for a pop-up campaign's *lifecycle enum and audience storage shape* — **not** for the send ledger, because pop-ups are impression/render-driven from the SDK, not server-dispatched per recipient. Expect a new `website_popup_campaigns` table and impression/interaction recorded as `website_events` rows (or a sibling table), not a copy of `website_push_sends`.
+- **SDK/build**: `sdk/src/runtime.ts`, esbuild IIFE → content-hashed `messign.<hash>.js` + stable `loader.js`, served from `client/public/sdk/v1/`. Public paths are individually constant-listed and CORS-reflected in `publicCors.ts` — adding pop-up config/impression/click endpoints is one more constant each, same pattern as the push-click endpoint added in 7.1.
+- **RLS/grants**: `withEngageTenant()` + column-level GRANT/append-only-by-omission remains the standard through migration 153. No change needed.
+
+### 2.2 Email visual editor (Unlayer / VA2) — the pattern to mirror, not the code to reuse directly
+- `UnlayerEditor.tsx` wraps `react-email-editor` (Unlayer's hosted iframe editor). `UnlayerDisplayMode` already lists `'popup'` as a vendor option, but **nothing in the codebase uses it** — it would be new integration work, not a flag flip.
+- **Why not Unlayer for pop-ups:** Unlayer's `exportHtml()` returns raw HTML and is not sanitized — its own blocks can carry custom HTML/script. That's an acceptable trust model for an *internal marketer authoring an email*, and a direct violation of Phase 8 §4's "no arbitrary executable JavaScript in campaign content," because a pop-up's output is injected into a stranger's browser on a stranger's website, unauthenticated. Using Unlayer here would need us to strip/re-validate its export server-side before anything reaches the public SDK — real work, against a vendor format we don't control, for a display mode (`popup`) that's a minor, under-documented corner of an email-first product. Not worth it.
+- **What *is* worth reusing:** the **DesignManifest (VA2) pattern** — a typed, versioned `ManifestSection[]` schema (`client/src/pages/marketing/lib/types/manifestTypes.ts`) assembled by a registry of pure builder functions (`blockBuilders/registry.ts`) into a target design, with shared **design tokens** (`designTokens.ts`) and a validation pass (`validateManifest`) that normalizes and warns rather than throws. This is exactly "structured, versioned schema instead of arbitrary HTML," just scoped to email today. Phase 8's pop-up schema should be a sibling of this pattern (its own `PopupComponentNode` tree + component registry), not an extension of the email one — the component sets are different enough (countdown timer, coupon code, consent checkbox, multi-step) that forcing them into `SectionType` would corrupt both.
+- **AI generation contract worth reusing:** generators call an injected `callLLM({ model: 'creative', systemPrompt, userMessage, maxTokens })` (provider-agnostic alias, resolved centrally) rather than a hardcoded client. Output parsing today is mostly ad hoc (fenced ```json, manual parse); only one or two generators use `zod`. **Phase 8 should add real schema validation from day one** rather than copy the ad-hoc parsing.
+- **"Draft until reviewed" precedent:** the email flow already requires an explicit "Apply HTML & design" click (`UnlayerEditor.tsx`'s `handleApply`) before an AI-assembled manifest is persisted. Same gate, reused, satisfies §15's "AI-generated campaigns must remain drafts until explicitly reviewed and published."
+- **Design system to match:** `designTokens.ts` (spacing/theme/typography/brand-color) plus generic `client/src/components/ui/*` (Tailwind `app-*`/`primary-*` classes). No separate system to reconcile.
+
+## 3. Architecture proposal
+
+### 3.1 Campaign content schema
+A new versioned JSON schema — `PopupDesignDocument { version, root: PopupNode }`, `PopupNode { type, props, children? }` — with `type` restricted to an explicit allow-list matching §4's component list (heading, text, image, button, input/email/phone field, checkbox, divider, spacer, container, columns, countdown, coupon, form, close button, consent checkbox). No `html`/`script`/`href:javascript:` props anywhere in the type. Validated with `zod` on every write (editor save, AI output, publish). This schema is the campaign's single source of truth; HTML is a render target, never the stored form — satisfies §4's "do not permit arbitrary executable JavaScript" and §18's additive-migration requirement (the schema lives in a `jsonb` column, versioned, migrated by writing a new `version` + a migrator function, never by mutating stored documents in place).
+
+### 3.2 Visual editor (admin dashboard only — trusted, authenticated context)
+**Recommendation: build on Craft.js** (open-source, MIT, React) as the editor *shell* — it supplies drag/drop, nesting, the layer tree, selection and undo/redo as generic primitives over components **we author**, and serializes to **its own node tree**, which we map straight onto `PopupNode`. This is different from Unlayer (closed schema, HTML export, no control over safety) and from GrapesJS (string-HTML-centric, harder to keep inside an allow-list) and from hand-rolling drag/drop ourselves (real but unnecessary cost for a solo-founder pace). Every "component" Craft.js can place is one of our own React components with our own prop schema — there is no path from the editor to arbitrary HTML/JS, because we never give it one.
+Reuses `designTokens.ts` for typography/color/spacing controls, so a pop-up and an email look like the same product.
+
+### 3.3 SDK rendering engine (the part that touches a stranger's website)
+A **from-scratch, minimal interpreter** in `sdk/src/popup-runtime.ts`, *not* Craft.js and *not* Unlayer at runtime — it walks the stored `PopupNode` tree and creates real DOM nodes from the same allow-list the editor enforces; an unrecognized `type` is dropped, never rendered as raw markup. **Shadow DOM** (open mode) for style/DOM isolation from the host page — already-decided technical call, not escalated: browser support is effectively universal now, it's the standard approach Insider/OptinMonster-class tools use, and it directly satisfies §6's "avoid conflicts with customer website CSS/JS" without us hand-rolling CSS namespacing. Countdown timers and form-submit handling are small, fixed, Messign-authored runtime code (not per-campaign generated code) parameterized by schema props — same "we write the behavior, the schema only carries data" boundary as everywhere else in this stack.
+New public, CORS-listed endpoints in `publicCors.ts` following the existing push pattern: fetch-eligible-campaigns, record-impression, record-interaction (click/dismiss/convert), submit-lead.
+
+### 3.4 Audience targeting
+Extend `pushAudience.ts`'s `AudienceRule` union (device category, exact-URL/referrer/UTM matching, conversion history, segment membership) instead of a parallel engine, per the fork's finding that it's already a clean, reusable DSL.
+
+### 3.5 Campaign lifecycle, scheduling, frequency capping
+New `website_popup_campaigns` (status enum mirroring push's `draft|scheduled|active|paused|completed|canceled|archived` per §12), `audience_rule jsonb`, `trigger jsonb`, `frequency_caps jsonb`, `design_document jsonb` (the schema from §3.1), `priority`, versioning for "published version stable until explicitly updated" (§12). Frequency state (impressions-per-session/day/visitor, cooldowns, suppression-after-dismiss/convert) is enforced **server-side** at the fetch-eligible-campaigns call, keyed on the existing hash-only visitor token — never trust the browser alone, same posture as consent.
+
+### 3.6 Consent mapping
+Per §10: campaign **display eligibility** is a separate authorization from **behavioral targeting** (needs `personalization` or `analytics` depending on the trigger) from **analytics collection** (`analytics`) from **lead-capture/marketing** (`website_marketing`, and — critically — this does **not** imply email/SMS/WhatsApp consent; §11 is explicit and ADR-009's channel-specific-consent posture already established this for push). A campaign's manifest declares which categories it needs per capability; the SDK checks each independently, same `categoryGranted()` call already live-checked everywhere else.
+
+### 3.7 Lead capture
+Form submission is server-validated (zod), rate-limited per installation (reuse the `limits.ts` pattern from 7.1), and writes to the existing profile/identifier system **only** with explicit `website_marketing` consent recorded at submission time — never silently overwriting an existing profile's data (§11), matching the existing "no silent overwrite" contract elsewhere in engage.
+
+### 3.8 A/B testing
+Variant assignment stable per visitor (hash the visitor token + campaign id → bucket), stored once, not re-rolled. Conversion goal = a named `website_events` entry. Manual winner selection only in 8I; automatic winner selection is explicitly **out of scope** until a real statistical design exists (§13 permits this deferral).
+
+### 3.9 Analytics & attribution
+Every metric gets a written definition and denominator before any dashboard ships it (same discipline as the 7.1 CTR fix). Impressions vs. unique impressions vs. clicks are different event rows, deduplicated the same way `website_push_sends`/`push_clicked` dedupe today (`website_event_keys`-style). Attributed revenue is **not** built until a reliable purchase event exists for a real tenant — nothing invented (§14's explicit instruction).
+
+### 3.10 AI campaign creation
+Reuses the `callLLM({model:'creative', ...})` contract and ADR-009's boundary (no PII in the prompt, metered, capped, drafts only, human must publish). Output is validated against the `PopupDesignDocument` zod schema before it's ever shown in the editor — if it fails validation, it's a visible error, not a best-effort guess. See §7 Q4 on timing.
+
+### 3.11 Dashboard
+New tabs under the existing Website section on the Lucy page (ADR-016 — one page, no separate shell), matching §16's navigation. No new route surface; `tenantGuard` (ADR-017) already closes everything not under `/api/engage` to tenants, so new admin routes inherit that for free as long as they're mounted the same way as the push routes.
+
+## 4. Database migrations anticipated for 8B (not written yet)
+`website_popup_campaigns`, `website_popup_variants` (A/B), a popup-specific lead/interaction record (or new `website_events` names: `popup_impression`, `popup_click`, `popup_dismiss`, `popup_lead_submitted`, `popup_converted`), frequency-cap state (likely derived from events rather than a separate counter table, to avoid a second source of truth — needs a read-performance check in 8B). All additive, via `server/src/migrations/NNN_*.sql`, column-level grants following the established append-only pattern. No production migration will run from this branch.
+
+## 5. Security risks already identified (full review is 8L, but these shape the design now)
+- **XSS via campaign content** — closed by construction (§3.1/§3.3: schema allow-list, no HTML/script type, interpreter drops unknown types) rather than by sanitizing HTML after the fact.
+- **CSS/JS collision with the host site** — Shadow DOM (§3.3).
+- **Cross-tenant campaign/installation authorization** — same `withEngageTenant` + installation-ownership check already proven in 7.1's click-token design; new public endpoints need the same forged-token test class.
+- **Form spam/abuse** — rate limiting + validation (§3.7); CAPTCHA explicitly out of scope unless a pilot tenant hits real abuse.
+- **Consent bypass via a campaign that looks "just visual"** — closed by §3.6's per-capability check; no campaign renders without its display-eligibility check passing first.
+- **AI-generated content escaping review** — closed by §3.1's schema validation + §3.10's draft gate.
+
+## 6. Subphase roadmap (as specified, 8A done pending §7 answers)
+
+| Subphase | Scope | Rough size | Depends on |
+|---|---|---|---|
+| 8A | This document | done (pending decisions) | — |
+| 8B | Migrations, campaign model, lifecycle API | 2–3 sessions | 8A decisions |
+| 8C | SDK rendering engine (Shadow DOM runtime, public endpoints) | 3–4 sessions | 8B |
+| 8D | Visual editor (Craft.js shell + component palette) | 4–6 sessions | 8B |
+| 8E | Templates + asset integration | 2–3 sessions | 8D |
+| 8F | Trigger engine | 2 sessions | 8C |
+| 8G | Audience extension + frequency capping + arbitration | 2 sessions | 8B, existing `pushAudience.ts` |
+| 8H | Lead capture + profile integration | 2 sessions | 8B, 8C |
+| 8I | A/B testing | 2 sessions | 8B, 8G |
+| 8J | Analytics + attribution | 2–3 sessions | 8C, 8G |
+| 8K | AI campaign creation | 2–3 sessions | 8D (schema stable) |
+| 8L | Security hardening, browser testing, perf, docs | 2–3 sessions | all above |
+
+Total: roughly **25–35 sessions** at this team's pace (master-prompt §2.1: ~3/week) — **8–12 weeks** of calendar time if run back-to-back with nothing else, on top of the still-open WP-31/34/35.
+
+## 7. Decisions needed from Hamza
+
+See the chat message for these as explicit questions (Q1–Q4): (1) sequence Phase 8 now vs. close WP-31/34/35 first; (2) build the full 8A–8L scope vs. a narrow validated slice first; (3) confirm or push back on the Craft.js-shell + from-scratch-schema architecture in §3.1–3.3; (4) timing of AI generation (8K) relative to the rest.
+
+## 8. Recommended next step
+Hold at 8A until §7 is answered. Once answered, 8B starts with the migrations and lifecycle API only (no editor, no SDK yet), so the data model is reviewable before any UI is built on top of it.
