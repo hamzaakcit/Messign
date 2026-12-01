@@ -29,7 +29,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM, type DOMWindow } from 'jsdom';
@@ -58,6 +57,42 @@ function buildRuntime(apiOrigin: string): string {
   ], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 
+/**
+ * The loader snippet a tenant actually embeds, inlined here rather than read from
+ * `client/public/sdk/v1/loader.js`: that file is a build artifact (`npm run build --workspace=sdk`), not
+ * something committed or guaranteed to exist before this test runs in CI, and `client/scripts/
+ * build-sdk.mjs`'s own `loaderSource()` is a small, stable template — reproduced verbatim here rather than
+ * depending on a separate build step having already populated the client package's output directory. The
+ * `runtimeFile` name only ever becomes the `src` of a dynamically created `<script>` this test's own
+ * `appendChild` override intercepts before any real request happens, so its exact value doesn't matter.
+ */
+function loaderSource(runtimeFile: string): string {
+  return `(function (script) {
+  "use strict";
+  var RUNTIME = ${JSON.stringify(runtimeFile)};
+  var w = window;
+  function stub() {
+    (stub.q = stub.q || []).push([].slice.call(arguments));
+  }
+  if (typeof w.Messign !== "function") {
+    stub.q = [];
+    w.Messign = stub;
+  }
+  var key = script && script.getAttribute && script.getAttribute("data-site-key");
+  if (typeof key === "string") key = key.trim();
+  if (key) w.Messign("init", { siteKey: key });
+  if (w.__messignLoaderV1) return;
+  w.__messignLoaderV1 = true;
+  var base = (script && script.src) || "https://www.messign.com/sdk/v1/loader.js";
+  var el = document.createElement("script");
+  el.async = true;
+  el.src = new URL(RUNTIME, base).href;
+  el.setAttribute("data-messign-runtime", "1");
+  (document.head || document.documentElement).appendChild(el);
+})(document.currentScript);
+`;
+}
+
 interface Page { window: DOMWindow }
 
 /** A fake PushSubscription, mirroring sdk/src/push.test.ts's fakeSubscription(). The endpoint is a real
@@ -77,7 +112,7 @@ function fakeSubscription(endpoint: string): Record<string, unknown> {
  * networking stack is bypassed entirely here, so nothing does that for us. Only the genuinely
  * browser-native Push primitives (serviceWorker.register, Notification, PushManager) are stubbed. */
 function openPage(origin: string, siteKey: string, runtime: string, pushEndpoint: string): Page {
-  const loader = fs.readFileSync(path.join(repoRoot, 'client', 'public', 'sdk', 'v1', 'loader.js'), 'utf8');
+  const loader = loaderSource('messign.e2e-test.js');
   const html = `<!DOCTYPE html><body><script data-site-key="${siteKey}">__LOADER__</script></body>`.split('__LOADER__').join(loader);
   const dom = new JSDOM(html, {
     url: `${origin}/`,
