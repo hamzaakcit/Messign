@@ -1,4 +1,4 @@
-import { CONTAINER_TYPES, LEAF_TYPES, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
+import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 
 /**
  * Canonical renderer (Phase 8C, phase8-popups-plan.md §3.1/§3.3): turns a validated `PopupDesignDocument`
@@ -14,18 +14,6 @@ export interface RenderContext {
   onAction: (action: Record<string, unknown>, node: PopupNode) => void;
 }
 
-function isSafeHttpUrl(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 2000) return false;
-  try {
-    const u = new URL(value);
-    return u.protocol === 'http:' || u.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-function isSafeImageSrc(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 2000 && (value.startsWith('/') || isSafeHttpUrl(value));
-}
 function str(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }

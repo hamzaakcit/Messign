@@ -32,6 +32,34 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Shared with popupRender.ts (imported from here, not duplicated) and exercised by the Phase 8D schema-
+ * parity tests against the server's zod equivalent — a URL scheme check has exactly one correct answer,
+ * so there is no reason for two independent copies to exist, unlike the structural permissiveness above. */
+export function isSafeHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 2000) return false;
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+export function isSafeImageSrc(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 2000 && (value.startsWith('/') || isSafeHttpUrl(value));
+}
+
+/** A type-agnostic check for the two fields that can carry a URL scheme anywhere in the tree today
+ * (`image.src`, and any `action.url` with `action.type === 'open_url'`, which both `button` and `form`
+ * props can hold) — by field shape rather than by node type, so a future component reusing the same
+ * `action`/`src` convention is covered without this function needing to change. */
+function hasUnsafeUrl(props: Record<string, unknown>): boolean {
+  if ('src' in props && !isSafeImageSrc(props.src)) return true;
+  for (const value of Object.values(props)) {
+    if (isPlainObject(value) && value.type === 'open_url' && !isSafeHttpUrl(value.url)) return true;
+  }
+  return false;
+}
+
 /**
  * Deliberately permissive about `type` itself: an unrecognized type does not fail the whole document
  * here, only the structural shape (id/props/responsive/children, and the size caps) does. Rejecting an
@@ -39,7 +67,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * harmless, invisible placeholder for a type it doesn't recognize instead of guessing at content, so one
  * component a future schema version adds can never take down an otherwise-valid campaign on a page still
  * running an older cached runtime. Known types are still checked against LEAF/CONTAINER_TYPES by the
- * renderer, which is what actually decides whether something may carry children.
+ * renderer, which is what actually decides whether something may carry children. URL schemes, in
+ * contrast, are checked regardless of type — found missing by the Phase 8D schema-parity tests, which
+ * compare this parser's verdict against the server's zod schema on the same documents.
  */
 function isValidNode(value: unknown, depth: number, counter: { n: number }): value is PopupNode {
   counter.n += 1;
@@ -49,6 +79,7 @@ function isValidNode(value: unknown, depth: number, counter: { n: number }): val
   if (typeof id !== 'string' || id.length < 1 || id.length > 64) return false;
   if (typeof type !== 'string' || type.length < 1 || type.length > 64) return false;
   if (!isPlainObject(props)) return false;
+  if (hasUnsafeUrl(props)) return false;
   if (responsive !== undefined && !isPlainObject(responsive)) return false;
   if (children === undefined) return true;
   if (!Array.isArray(children) || children.length > 30) return false;

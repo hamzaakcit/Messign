@@ -2,6 +2,46 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-01 · Phase 8D.1 (website pop-ups: Craft.js integration, editor architecture, schema adapters)
+- **Done:** verified the 8A-8C branch/dependency chain was intact before starting (main unmoved, four prior
+  commits linear). Evaluated Craft.js for real — React-version compatibility, license (MIT), actual npm
+  download counts (95k/week, 422k/month, confirmed via npm's own API after a web search first returned an
+  implausible, stale "13 weekly downloads" figure from a mismatched third-party index), and maintenance
+  status (GitHub API: no code pushed in ~10 months, 226 open issues — a real, documented, moderate risk,
+  not a blocker). Installed `@craftjs/core@0.2.12` pinned exactly, client-only. Found a real, pre-existing
+  `lodash` CVE shared with `recharts` via Craft.js's dependency graph; fixed with a root `package.json`
+  `overrides` entry, confirmed resolved via `npm audit`, left the larger pre-existing audit backlog alone
+  (WP-31's territory). Built the bidirectional `PopupNode <-> Craft.js` adapter
+  (`client/src/engage/popupEditor/craftSchema.ts`), importing the SDK's own schema types directly via a
+  now-proven cross-workspace relative import — no third schema copy, a materially better answer than 8A/8B
+  had to "investigate sharing schema contracts." Built real, mountable Craft.js components for all 18
+  schema types the audit actually found (`craftComponents.tsx`) plus an `Unsupported` placeholder for
+  forward compatibility.
+- **Found and fixed:** the client's new schema-parity tests (SDK parser vs. server zod schema on the same
+  documents, now possible because both import cleanly from `client`) caught a real gap within an hour of
+  being written — the SDK's `parsePopupDesignDocument` accepted a `javascript:` URL on a button's
+  `open_url` action that the server correctly rejects. Not exploitable in the shipped 8C runtime (the
+  renderer and placement code already re-validate every URL independently at the point of use, proven by
+  8C's own tests), but a real, undocumented inconsistency between the two "mirror" schemas the architecture
+  always said would need watching. Fixed in `sdk/src/popupSchema.ts` (exported `isSafeHttpUrl`/
+  `isSafeImageSrc`, checked on every node's `src`/`action.url` fields regardless of type); added
+  `sdk/src/popupSchema.test.ts`, a file that never existed before this session despite the parser it tests
+  being the thing 8C's whole security story rests on for malformed/forged responses.
+- **Verified:** server, SDK and client `tsc --noEmit` all clean. New tests: 15 adapter/round-trip (every
+  leaf and container type, nested structures, responsive overrides, id stability, forward-compat unknown
+  types), 3 integration tests mounting the REAL Craft.js engine (not just this repo's own conversion
+  functions) and confirming a full mount-then-reserialize round trip matches the original document exactly,
+  12 new direct SDK-parser unit tests (client + SDK, all passing). Full pre-existing SDK suite (125 tests)
+  re-run clean. Confirmed zero occurrences of "craft" or "react" in either built public SDK bundle file.
+- **Not done (explicitly 8D.2 onward):** no editor shell UI, canvas, toolbar, layers panel, property
+  panels, drag-and-drop polish, undo/redo, responsive/multi-step editing UI, autosave, asset picker, or the
+  shared-renderer iframe preview (architecture decided in ADR-029 §6, not built yet). Nothing from this
+  session is reachable from the dashboard — library code and tests only, so the data model is provably
+  sound before a screen is built on it. No real-browser screenshot this session (nothing to show yet beyond
+  jsdom-rendered component output); the first one belongs to 8D.2.
+- **Branch:** `feat/engage-website-popups-8a` (continues carrying all of Phase 8). **Next:** 8D.2 — the
+  three-panel editor shell, canvas and component library, built on `craftSchema.ts`/`craftComponents.tsx`.
+
 ## 2026-12-01 · Phase 8C (website pop-ups: rendering runtime, campaign formats, public API)
 - **Done:** a framework-free rendering runtime (`sdk/src/popupSchema.ts`/`popupRender.ts`/`popupPlacement.ts`/
   `popup.ts`) covering all 16 Phase 8 components plus a new `step` type (+`previous_step` button action)
