@@ -123,117 +123,128 @@ interface AuthState {
   clearError: () => void;
 }
 
+/**
+ * The store's own `set` and `get`, captured when the creator runs. Persist rehydrates from synchronous storage while
+ * `create()` is still running, so the rehydrate callback runs before the `useAuthStore` binding is initialised. Reading
+ * that binding there throws a ReferenceError, which zustand swallows, so `_hasHydrated` never became true and the app
+ * waited for the 2.5 s fail-safe in App.tsx. The callback uses this handle instead.
+ */
+let storeAccess: { set: (partial: Partial<AuthState>) => void; get: () => AuthState } | null = null;
+
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
-      user: null,
-      accessToken: null,
-      expiresAt: null,
-      mustChangePassword: false,
-      isAuthenticated: false,
-      isAdmin: false,
-      isLoading: false,
-      error: null,
-      loginError: null,
-      _hasHydrated: false,
+    (set, get) => {
+      storeAccess = { set, get };
+      return {
+        user: null,
+        accessToken: null,
+        expiresAt: null,
+        mustChangePassword: false,
+        isAuthenticated: false,
+        isAdmin: false,
+        isLoading: false,
+        error: null,
+        loginError: null,
+        _hasHydrated: false,
 
-      login: async (email: string, password: string, rememberMe = true, background = false) => {
-        try {
-          if (!background) set({ isLoading: true, error: null, loginError: null });
-          const res = await authAPI.login(email, password);
-          const data = (res as { success?: boolean; data?: unknown; error?: LoginError }).data;
-          const err = (res as { success?: boolean; error?: LoginError }).error;
-          if (err) {
+        login: async (email: string, password: string, rememberMe = true, background = false) => {
+          try {
+            if (!background) set({ isLoading: true, error: null, loginError: null });
+            const res = await authAPI.login(email, password);
+            const data = (res as { success?: boolean; data?: unknown; error?: LoginError }).data;
+            const err = (res as { success?: boolean; error?: LoginError }).error;
+            if (err) {
+              set({
+                loginError: err,
+                error: err.message,
+                isLoading: false,
+              });
+              return;
+            }
+            if (!data || typeof data !== 'object') {
+              set({ error: 'Invalid response', isLoading: false });
+              return;
+            }
+            const d = data as {
+              accessToken: string;
+              expiresIn: number;
+              user: User;
+              mustChangePassword: boolean;
+            };
+            const expiresAt = Date.now() + (d.expiresIn ?? 900) * 1000;
+            authUseSessionStorage = !rememberMe;
+            sessionStorage.removeItem(AUTH_PERSIST_NAME);
+            localStorage.removeItem(AUTH_PERSIST_NAME);
+            setAccessToken(d.accessToken);
             set({
-              loginError: err,
-              error: err.message,
+              user: d.user,
+              accessToken: d.accessToken,
+              expiresAt,
+              mustChangePassword: d.mustChangePassword ?? false,
+              isAuthenticated: true,
+              isAdmin: d.user?.role === 'admin',
+              isLoading: false,
+              error: null,
+              loginError: null,
+              _hasHydrated: true,
+            });
+            if (d.user?.id) connectSocket(d.user.id);
+          } catch (err) {
+            set({
+              error: err instanceof Error ? err.message : 'Sign in failed. Try again.',
               isLoading: false,
             });
-            return;
           }
-          if (!data || typeof data !== 'object') {
-            set({ error: 'Invalid response', isLoading: false });
-            return;
+        },
+
+        logout: async () => {
+          try {
+            await authAPI.logout();
+          } catch {
+            // ignore
           }
-          const d = data as {
-            accessToken: string;
-            expiresIn: number;
-            user: User;
-            mustChangePassword: boolean;
-          };
-          const expiresAt = Date.now() + (d.expiresIn ?? 900) * 1000;
-          authUseSessionStorage = !rememberMe;
-          sessionStorage.removeItem(AUTH_PERSIST_NAME);
-          localStorage.removeItem(AUTH_PERSIST_NAME);
-          setAccessToken(d.accessToken);
+          setAccessToken(null);
+          disconnectSocket();
           set({
-            user: d.user,
-            accessToken: d.accessToken,
-            expiresAt,
-            mustChangePassword: d.mustChangePassword ?? false,
-            isAuthenticated: true,
-            isAdmin: d.user?.role === 'admin',
-            isLoading: false,
-            error: null,
-            loginError: null,
-            _hasHydrated: true,
+            user: null,
+            accessToken: null,
+            expiresAt: null,
+            mustChangePassword: false,
+            isAuthenticated: false,
+            isAdmin: false,
           });
-          if (d.user?.id) connectSocket(d.user.id);
-        } catch (err) {
-          set({
-            error: err instanceof Error ? err.message : 'Sign in failed. Try again.',
-            isLoading: false,
-          });
-        }
-      },
+        },
 
-      logout: async () => {
-        try {
-          await authAPI.logout();
-        } catch {
-          // ignore
-        }
-        setAccessToken(null);
-        disconnectSocket();
-        set({
-          user: null,
-          accessToken: null,
-          expiresAt: null,
-          mustChangePassword: false,
-          isAuthenticated: false,
-          isAdmin: false,
-        });
-      },
+        refreshAccessToken: async () => {
+          try {
+            const res = await authAPI.refresh();
+            const data = (res as { success?: boolean; data?: { accessToken: string; expiresIn: number } }).data;
+            if (!data) return false;
+            const expiresAt = Date.now() + (data.expiresIn ?? 900) * 1000;
+            setAccessToken(data.accessToken);
+            set({
+              accessToken: data.accessToken,
+              expiresAt,
+            });
+            return true;
+          } catch {
+            return false;
+          }
+        },
 
-      refreshAccessToken: async () => {
-        try {
-          const res = await authAPI.refresh();
-          const data = (res as { success?: boolean; data?: { accessToken: string; expiresIn: number } }).data;
-          if (!data) return false;
-          const expiresAt = Date.now() + (data.expiresIn ?? 900) * 1000;
-          setAccessToken(data.accessToken);
-          set({
-            accessToken: data.accessToken,
-            expiresAt,
-          });
-          return true;
-        } catch {
-          return false;
-        }
-      },
+        updateUser: (updates) => {
+          const { user } = get();
+          if (user) {
+            const next = { ...user, ...updates };
+            set({ user: next, isAdmin: next.role === 'admin' });
+          }
+        },
 
-      updateUser: (updates) => {
-        const { user } = get();
-        if (user) {
-          const next = { ...user, ...updates };
-          set({ user: next, isAdmin: next.role === 'admin' });
-        }
-      },
+        setMustChangePassword: (value) => set({ mustChangePassword: value }),
 
-      setMustChangePassword: (value) => set({ mustChangePassword: value }),
-
-      clearError: () => set({ error: null, loginError: null }),
-    }),
+        clearError: () => set({ error: null, loginError: null }),
+      };
+    },
     {
       name: AUTH_PERSIST_NAME,
       storage: createSafeAuthPersistStorage(),
@@ -270,11 +281,14 @@ export const useAuthStore = create<AuthState>()(
        * persist.hasHydrated() — App must use `_hasHydrated` here so the shell is not stuck on "Loading…".
        */
       onRehydrateStorage: () => (_state, error) => {
-        useAuthStore.setState({ _hasHydrated: true });
+        // Persist calls this while create() is still running (see storeAccess), so it must not read `useAuthStore`.
+        const access = storeAccess;
+        if (!access) return; // Not reachable: the creator runs before rehydration. The fail-safe in App.tsx covers it anyway.
+        access.set({ _hasHydrated: true });
         if (error) {
           console.warn('[auth] Persist rehydration failed; clearing session.', error);
           setAccessToken(null);
-          useAuthStore.setState({
+          access.set({
             user: null,
             accessToken: null,
             expiresAt: null,
@@ -284,10 +298,10 @@ export const useAuthStore = create<AuthState>()(
           });
           return;
         }
-        const { isAuthenticated, user, accessToken } = useAuthStore.getState();
+        const { isAuthenticated, user, accessToken } = access.get();
         if ((isAuthenticated || accessToken) && !user) {
           setAccessToken(null);
-          useAuthStore.setState({
+          access.set({
             user: null,
             accessToken: null,
             expiresAt: null,
