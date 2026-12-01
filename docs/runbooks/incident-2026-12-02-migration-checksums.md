@@ -45,11 +45,61 @@ shasum -a 256 server/src/migrations/141_engage_website_installations.sql
 
 (for 154, from the feature branch: `git show feat/engage-website-popups-8a:server/src/migrations/154_engage_website_popup_campaigns.sql | shasum -a 256`.)
 
+## What this backfill proves, and what it does not (final review, 2026-12-02)
+
+**Be precise about what these checksums are.** They are SHA-256 of the files **as they exist in this repository
+today**. PostgreSQL does not retain the literal SQL text of a past committed transaction, so there is no way —
+for me or for anyone — to retroactively prove, byte-for-byte, that what actually executed against the incident
+database on 2026-12-01/02 was identical to what is in these files now. Backfilling the `checksum` column from
+this table is **not** independent proof that history matches; it is a recorded assertion, from the one piece of
+evidence that does exist (the repository), that this is what *should* have run. Treat it, and present it to
+anyone else, as provenance, not as verification.
+
+**What can be independently checked, read-only, before backfilling:** whether the database's current *structure*
+is consistent with what these 14 files would produce. This does not prove the historical SQL text was identical
+(a hand-edited but structurally-equivalent statement would pass too), but it is real corroborating evidence, and
+it would catch the failure mode that actually matters — a migration that silently did something different from
+what its file says. Run this first, on the incident database, read-only:
+
+```sql
+-- Expected new tables from 141-154 (one row per table; all should return true)
+SELECT t.name, to_regclass('engage.' || t.name) IS NOT NULL AS exists FROM (VALUES
+  ('website_installations'), ('site_keys'), ('installation_test_enrollments'), ('website_verification_checks'),
+  ('website_quota_buckets'), ('website_visitors'), ('website_consent_policies'), ('website_consent_events'),
+  ('website_consent_state'), ('website_consent_links'), ('website_consent_requests'), ('website_event_keys'),
+  ('website_events'), ('website_event_daily_stats'), ('website_push_vapid_keys'), ('website_push_subscriptions'),
+  ('website_push_campaigns'), ('website_push_sends'), ('website_popup_campaigns'), ('website_popup_campaign_versions')
+) AS t(name);
+
+-- Expected columns added to pre-existing engage tables by 142/143/144/150/151/152 (all should return true)
+SELECT column_name, EXISTS (
+  SELECT 1 FROM information_schema.columns
+  WHERE table_schema = 'engage' AND table_name = t.table_name AND column_name = t.column_name
+) AS exists FROM (VALUES
+  ('website_quota_buckets', 'popup_sends_today'), ('website_visitors', 'revoked_by'),
+  ('website_visitors', 'storage_withdrawn_at'), ('website_push_subscriptions', 'quota_bucket_id'),
+  ('website_push_subscriptions', 'retired_at'), ('website_push_sends', 'clicked_at')
+) AS t(table_name, column_name);
+-- (confirm the two exact column names per migration against the files themselves before relying on this list —
+-- it is transcribed from the incident report's audit, not re-derived mechanically, so treat a mismatch here as
+-- a reason to re-check the file, not as a sign the check is wrong.)
+
+-- Triggers introduced by 144 and 154 (both should return 2)
+SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'engage' AND c.relname IN ('website_consent_events', 'website_consent_state') AND NOT t.tgisinternal;
+SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'engage' AND c.relname IN ('website_popup_campaigns', 'website_popup_campaign_versions') AND NOT t.tgisinternal;
+```
+
+If any of these come back unexpected, **stop and investigate before backfilling** — the recorded checksums would
+then be asserting something the database's actual structure does not support. If they all come back as expected,
+proceed to the backfill below with that much more confidence, but still described as provenance, not proof.
+
 ## Reconciliation, once migration 155 is authorized and applied to this database
 
 This is **not** executed as part of this remediation. It is the exact step for Hamza to run himself, later, once
 `npm run db:migrate:production` has applied `155_schema_migrations_checksum.sql` (which only adds the column) to
-the database involved in the incident:
+the database involved in the incident, and only after the structural check above:
 
 ```sql
 -- Read-only first: confirm every row is still NULL before backfilling, i.e. nothing has

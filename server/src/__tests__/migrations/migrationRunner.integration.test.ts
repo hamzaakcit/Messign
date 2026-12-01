@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -14,6 +15,7 @@ import { BASELINE, baselineTables, listMigrationFiles, runMigrations, sha256File
 
 const adminUrl = process.env.ENGAGE_TEST_ADMIN_URL;
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
+const REPO_ROOT = join(MIGRATIONS, '..', '..', '..');
 
 /** Structure of the production schema on 2026-11-08 (public schema, excluding schema_migrations). */
 export const LIVE_FINGERPRINT = {
@@ -72,10 +74,10 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     created.push(name);
     return name;
   }
-  async function q<T extends pg.QueryResultRow = pg.QueryResultRow>(db: string, sql: string): Promise<T[]> {
+  async function q<T extends pg.QueryResultRow = pg.QueryResultRow>(db: string, sql: string, params: unknown[] = []): Promise<T[]> {
     const c = new pg.Client({ connectionString: urlFor(db) });
     await c.connect();
-    try { return (await c.query<T>(sql)).rows; } finally { await c.end(); }
+    try { return (await c.query<T>(sql, params)).rows; } finally { await c.end(); }
   }
   const fingerprint = async (db: string) => (await q<{ fp: Record<string, number> }>(db, FINGERPRINT_SQL))[0]!.fp;
   function baselineOnlyDir(): string {
@@ -244,6 +246,157 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       try {
         await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir2, ...quiet })).resolves.toEqual({ applied: [], adoptedBaseline: false });
       } finally { rmSync(dir2, { recursive: true, force: true }); }
+    }, 60_000);
+  });
+
+  // Migration 154/155 ordering (incident remediation, final review, 2026-12-02). Migration 154
+  // (feat/engage-website-popups-8a, potentially already applied to the incident database) is not on this
+  // branch's filesystem; migration 155 (this branch's checksum column) is. These tests never modify
+  // 141-154 on disk — 154's content is read, never written, from the feature branch's git history, and
+  // only ever placed in an ephemeral temp directory outside the repository.
+  describe('migration 154/155 ordering', () => {
+    const FEATURE_BRANCH = 'feat/engage-website-popups-8a';
+    const M154 = '154_engage_website_popup_campaigns.sql';
+    const M155 = '155_schema_migrations_checksum.sql';
+    // Resolved synchronously, at describe-body evaluation time (not in beforeAll): skipIf below reads it
+    // at test-collection time, before any lifecycle hook would have run.
+    let real154Sql: string | null = null;
+    try {
+      real154Sql = execFileSync('git', ['show', `${FEATURE_BRANCH}:server/src/migrations/${M154}`], { cwd: REPO_ROOT, encoding: 'utf-8' });
+    } catch {
+      real154Sql = null; // branch not available in this checkout (e.g. a shallow CI clone) — the test that needs it skips
+    }
+
+    /** A structurally 154-like stand-in: additive only, same shape of statement as the real migration,
+     * available even where the feature branch is not (so the ordering mechanics are always covered, not
+     * only best-effort when git has the real content). */
+    const SYNTHETIC_154 = 'CREATE TABLE IF NOT EXISTS engage.website_popup_campaigns_test_stub (id uuid PRIMARY KEY);';
+
+    function allRealFiles(): string[] {
+      return listMigrationFiles(MIGRATIONS); // never includes real 154 — it is not on this branch
+    }
+    function numberOf(filename: string): number {
+      return Number(filename.slice(0, filename.indexOf('_')));
+    }
+    /** Copies this branch's real migration files numbered <= maxNumber into a fresh temp dir, then adds
+     * any extra {filename: sql} content (e.g. a 154 stand-in) on top. */
+    function buildDir(maxNumber: number, extra: Record<string, string> = {}): string {
+      const dir = mkdtempSync(join(tmpdir(), 'mig-order-'));
+      for (const f of allRealFiles()) {
+        if (numberOf(f) <= maxNumber) cpSync(join(MIGRATIONS, f), join(dir, f));
+      }
+      for (const [filename, sql] of Object.entries(extra)) writeFileSync(join(dir, filename), sql);
+      return dir;
+    }
+
+    it('clean local database: the full current migration set (without 154, which is not on this branch) applies cleanly', async () => {
+      const db = await newDb();
+      const dir = buildDir(155);
+      try {
+        const result = await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+        expect(result.applied).toEqual(allRealFiles());
+        expect((await q(db, `SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'schema_migrations'`)).length).toBe(1);
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it('a database already through migration 140 applies the remaining real migrations (141-153) plus 155 in one run', async () => {
+      const db = await newDb();
+      const dirTo140 = buildDir(140);
+      const dirFull = buildDir(155);
+      try {
+        const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo140, ...quiet });
+        expect(first.applied).toEqual(allRealFiles().filter((f) => numberOf(f) <= 140));
+        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        expect(second.applied).toEqual(allRealFiles().filter((f) => numberOf(f) > 140));
+      } finally { rmSync(dirTo140, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it('a database already through migration 153 applies only 155 next (no real 154 exists on this branch to apply)', async () => {
+      const db = await newDb();
+      const dirTo153 = buildDir(153);
+      const dirFull = buildDir(155);
+      try {
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
+        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        expect(second.applied).toEqual([M155]);
+      } finally { rmSync(dirTo153, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it('a database already through migration 154 (the incident shape: 141-154 all applied) then adopts 155 cleanly', async () => {
+      const db = await newDb();
+      const dirTo154 = buildDir(153, { [M154]: SYNTHETIC_154 });
+      const dirFull = buildDir(155, { [M154]: SYNTHETIC_154 });
+      try {
+        const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo154, ...quiet });
+        expect(first.applied).toEqual(expect.arrayContaining([M154]));
+        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        expect(second.applied).toEqual([M155]);
+        const row = (await q<{ checksum: string | null }>(db, 'SELECT checksum FROM public.schema_migrations WHERE filename = $1', [M154]))[0];
+        // 154 was applied before the checksum column existed on this database, so it is NULL — expected,
+        // not a defect (see the "NULL checksum" and "backfill" cases below for what this means in practice).
+        expect(row?.checksum).toBeNull();
+      } finally { rmSync(dirTo154, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it('migration 155 applied before 154 becomes available: 154 arriving later still applies correctly, out of numeric order in wall-clock terms', async () => {
+      const db = await newDb();
+      const dirWithout154 = buildDir(155); // this branch today: ...153, 155 — no 154
+      const dirWith154 = buildDir(155, { [M154]: SYNTHETIC_154 }); // "the feature branch merges in" later
+      try {
+        const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirWithout154, ...quiet });
+        expect(first.applied).not.toContain(M154);
+        expect(first.applied).toContain(M155);
+        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirWith154, ...quiet });
+        expect(second.applied).toEqual([M154]);
+        // 154 now applies after the checksum column already exists, so — unlike the previous scenario — it
+        // gets a real checksum, recorded from the moment it was actually applied on this database.
+        const row = (await q<{ checksum: string | null }>(db, 'SELECT checksum FROM public.schema_migrations WHERE filename = $1', [M154]))[0];
+        expect(row?.checksum).toBe(sha256File(SYNTHETIC_154));
+      } finally { rmSync(dirWithout154, { recursive: true, force: true }); rmSync(dirWith154, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it('historical migrations recorded without a checksum (NULL) are not protected by the integrity check until explicitly backfilled', async () => {
+      const db = await newDb();
+      const dirFull = buildDir(155, { [M154]: SYNTHETIC_154 });
+      try {
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        // Tamper with a "historical" (pre-checksum) migration file — 141, applied with a NULL checksum.
+        const tamperedDir = buildDir(155, { [M154]: SYNTHETIC_154 });
+        const file141 = allRealFiles().find((f) => numberOf(f) === 141)!;
+        writeFileSync(join(tamperedDir, file141), readFileSync(join(tamperedDir, file141), 'utf-8') + '\n-- tampered, but never backfilled');
+        try {
+          // Not caught: this is the exact gap the reconciliation backfill procedure exists to close. It is
+          // a real, documented limitation (docs/runbooks/incident-2026-12-02-migration-checksums.md), not a
+          // false sense of safety — the integrity check only ever compares against a checksum that was
+          // actually recorded, and none exists yet for 141 on this database.
+          await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: tamperedDir, ...quiet })).resolves.toMatchObject({ applied: [] });
+        } finally { rmSync(tamperedDir, { recursive: true, force: true }); }
+
+        // Now backfill 141's checksum from the (untampered) file, exactly as the runbook's reconciliation
+        // step instructs, then confirm the SAME tamper is caught on the next run.
+        const knownGoodSql = readFileSync(join(dirFull, file141), 'utf-8');
+        await q(db, 'UPDATE public.schema_migrations SET checksum = $1 WHERE filename = $2', [sha256File(knownGoodSql), file141]);
+        const tamperedDir2 = buildDir(155, { [M154]: SYNTHETIC_154 });
+        writeFileSync(join(tamperedDir2, file141), knownGoodSql + '\n-- tampered after backfill');
+        try {
+          await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: tamperedDir2, ...quiet })).rejects.toThrow(
+            new RegExp(`Migration integrity check failed: ${file141.replace('.', '\\.')}`),
+          );
+        } finally { rmSync(tamperedDir2, { recursive: true, force: true }); }
+      } finally { rmSync(dirFull, { recursive: true, force: true }); }
+    }, 60_000);
+
+    it.skipIf(!real154Sql)('future integration dry run: merging the real feat/engage-website-popups-8a migration 154 onto this safety branch applies cleanly', async () => {
+      const db = await newDb();
+      const dirSafetyOnly = buildDir(155); // this branch today
+      const dirMerged = buildDir(155, { [M154]: real154Sql! }); // simulated post-merge filesystem
+      try {
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirSafetyOnly, ...quiet });
+        const merged = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirMerged, ...quiet });
+        expect(merged.applied).toEqual([M154]);
+        const engageTables = (await q<{ tablename: string }>(db, `SELECT tablename FROM pg_tables WHERE schemaname = 'engage'`)).map((r) => r.tablename);
+        expect(engageTables).toContain('website_popup_campaigns');
+      } finally { rmSync(dirSafetyOnly, { recursive: true, force: true }); rmSync(dirMerged, { recursive: true, force: true }); }
     }, 60_000);
   });
 });

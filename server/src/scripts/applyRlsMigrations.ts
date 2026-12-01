@@ -10,13 +10,19 @@
  * IMPORTANT: Migrations require postgres/superuser (ALTER TABLE, CREATE POLICY).
  * Set DATABASE_ADMIN_URL to your postgres connection string. If unset, uses DATABASE_URL
  * (which may fail if using messign_app restricted role).
+ *
+ * Incident remediation (2026-12-02): found during the final database safety review to have no safeguard
+ * at all against the same ambient-remote-credential risk as the migration runner. Now routed through
+ * server/src/db/prodCredentialGuard.ts, like every other script that reads these variables.
  */
 
 import 'dotenv/config';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import pg from 'pg';
+import { stripAmbientProductionCredentials } from '../db/prodCredentialGuard.js';
 
+stripAmbientProductionCredentials();
 let adminUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_PUBLIC_URL || process.env.DATABASE_URL;
 if (!adminUrl) {
   throw new Error('DATABASE_URL, DATABASE_PUBLIC_URL, or DATABASE_ADMIN_URL required for RLS migrations.');
