@@ -30,13 +30,13 @@ describe('REMOTE_HOST', () => {
 });
 
 describe('isRealProductionDeploy', () => {
-  it('requires both NODE_ENV=production and the Railway-injected RAILWAY_ENVIRONMENT', () => {
-    expect(isRealProductionDeploy({ NODE_ENV: 'production', RAILWAY_ENVIRONMENT: 'production' })).toBe(true);
+  // Deliberately NODE_ENV=production alone — see the file header for why a stricter check (requiring a
+  // Railway-specific variable this review could not verify is actually present) was tried and reverted:
+  // getting it wrong would mean the real production server blanks its own DATABASE_URL on every boot.
+  it('is true for NODE_ENV=production alone', () => {
+    expect(isRealProductionDeploy({ NODE_ENV: 'production' })).toBe(true);
   });
-  it('is false for NODE_ENV=production alone — the exact bypass this review found and closed', () => {
-    expect(isRealProductionDeploy({ NODE_ENV: 'production' })).toBe(false);
-  });
-  it('is false for RAILWAY_ENVIRONMENT alone', () => {
+  it('is false without NODE_ENV=production, even with Railway-looking variables present', () => {
     expect(isRealProductionDeploy({ RAILWAY_ENVIRONMENT: 'production' })).toBe(false);
   });
 });
@@ -93,18 +93,23 @@ describe('stripAmbientProductionCredentials', () => {
     expect(env.DATABASE_URL).toBe('postgresql://hamzaakcit@127.0.0.1:5432/messign');
   });
 
-  it('does nothing on a real Railway production deploy (NODE_ENV=production AND RAILWAY_ENVIRONMENT)', () => {
+  it('does nothing when NODE_ENV=production, with Railway-looking variables present (a real deploy)', () => {
     const env: NodeJS.ProcessEnv = { ...remoteEnv(), NODE_ENV: 'production', RAILWAY_ENVIRONMENT: 'production' };
-    const result = stripAmbientProductionCredentials(env, () => undefined);
+    const log = vi.fn();
+    const result = stripAmbientProductionCredentials(env, log);
     expect(result.removed).toEqual([]);
     expect(env.DATABASE_ADMIN_URL).not.toBe('');
+    expect(log).not.toHaveBeenCalled(); // looks like Railway: no warning needed
   });
 
-  it('still strips when NODE_ENV=production is set without RAILWAY_ENVIRONMENT — a local shell, not a real deploy', () => {
+  it('does nothing when NODE_ENV=production alone, but warns — production availability must never depend on the Railway-variable check', () => {
     const env: NodeJS.ProcessEnv = { ...remoteEnv(), NODE_ENV: 'production' };
-    const result = stripAmbientProductionCredentials(env, () => undefined);
-    expect(result.removed.length).toBeGreaterThan(0);
-    expect(env.DATABASE_ADMIN_URL).toBe('');
+    const log = vi.fn();
+    const result = stripAmbientProductionCredentials(env, log);
+    expect(result.removed).toEqual([]);
+    expect(env.DATABASE_ADMIN_URL).not.toBe('');
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]![0] as string).toContain('NODE_ENV=production but no Railway-injected variable');
   });
 
   it('does nothing when the operator explicitly opted in for this one invocation', () => {

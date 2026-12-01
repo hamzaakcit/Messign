@@ -82,11 +82,21 @@ async function hasChecksumColumn(client: pg.PoolClient): Promise<boolean> {
   return r.rows[0]!.exists;
 }
 
+/** Railway's TCP proxy uses a self-signed cert: pg treats `sslmode=require/prefer` in the connection string
+ * itself as verify-full and rejects it, so TLS must be forced only via the client's own `ssl` option, with
+ * `sslmode` stripped from the string first (the same pattern already used by db/index.ts and engage/db.ts).
+ * This regressed once already in this file (the pre-remediation CLI resolver stripped it before calling
+ * runMigrations; the rewritten db:migrate:production path initially did not) — stripping it inside
+ * runMigrations itself, rather than trusting every caller to repeat it, is what prevents a repeat. */
+export function connectionStringForSsl(raw: string, ssl: boolean): string {
+  return ssl ? raw.replace(/[?&]sslmode=[^&]*/g, '').replace(/\?$/, '') : raw;
+}
+
 export async function runMigrations(opts: RunOptions): Promise<RunResult> {
   const log = opts.log ?? ((m: string) => console.log(`[Migration Runner] ${m}`));
   const dir = opts.migrationsDir ?? __dirname;
   const pool = new pg.Pool({
-    connectionString: opts.connectionString,
+    connectionString: connectionStringForSsl(opts.connectionString, Boolean(opts.ssl)),
     max: 1,
     ...(opts.ssl ? { ssl: { rejectUnauthorized: false } } : {}),
   });
@@ -421,8 +431,11 @@ async function readConfirmationPhraseFromStdin(): Promise<string> {
 }
 
 async function queryCurrentDatabase(connectionString: string): Promise<string> {
-  const ssl = /rlwy\.net|railway\.app|railway\.net/.test(connectionString) ? { rejectUnauthorized: false } : undefined;
-  const client = new pg.Client({ connectionString, ssl });
+  const remote = /rlwy\.net|railway\.app|railway\.net/.test(connectionString);
+  const client = new pg.Client({
+    connectionString: connectionStringForSsl(connectionString, remote),
+    ...(remote ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
   await client.connect();
   try {
     const r = await client.query<{ current_database: string }>('SELECT current_database()');
@@ -464,7 +477,10 @@ async function runProductionMode(): Promise<void> {
   });
   const files = listMigrationFiles();
   const applied = new Set((await (async () => {
-    const client = new pg.Client({ connectionString: target.connectionString, ssl: { rejectUnauthorized: false } });
+    const client = new pg.Client({
+      connectionString: connectionStringForSsl(target.connectionString, true),
+      ssl: { rejectUnauthorized: false },
+    });
     await client.connect();
     try {
       return (await client.query<{ filename: string }>('SELECT filename FROM public.schema_migrations')).rows;

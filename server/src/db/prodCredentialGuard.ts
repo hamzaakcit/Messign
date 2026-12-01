@@ -12,14 +12,22 @@
  * `server/src/db/index.ts` (the shared legacy pool — db:seed, db:finance-seed, db:seed-marketing, db:reset
  * all go through it), `server/src/engage/db.ts` (every engage:* script), and the migration runner.
  *
- * "Real Railway deploy" requires BOTH `NODE_ENV=production` AND `RAILWAY_ENVIRONMENT` (a variable Railway's
- * platform injects into every deployed service automatically — never something this repo or Hamza sets).
- * `NODE_ENV=production` alone is not enough: it is trivial to set in an ordinary local shell for an unrelated
- * reason (testing a production build, reproducing a prod-only bug) and must not silently reopen ambient
- * credential access when that happens. This review found that a plain `NODE_ENV=production` check would have
- * been exactly such a bypass, so it is deliberately not used alone. This repo's "Production build" CI job
- * sets NODE_ENV=production but never runs code that reads these variables (install + build only), so it is
- * unaffected either way.
+ * "Real production process" is `NODE_ENV=production`, and only that. An earlier draft of this guard, from
+ * this same review, additionally required `RAILWAY_ENVIRONMENT` (a variable Railway's platform is documented
+ * to inject into every deployed service automatically) on the theory that `NODE_ENV=production` alone is too
+ * easy to set in an ordinary local shell by accident. That is true, but the fix was worse than the problem it
+ * closed: this review cannot connect to Railway to verify that variable is actually present on the real
+ * deployed service (the incident restrictions forbid it, and Hamza asked that Railway's runtime configuration
+ * stay untouched by this review). If that assumption were wrong, the real production server would blank its
+ * own `DATABASE_URL` on every boot and fail to start — an outage caused by this remediation, which is a far
+ * worse outcome than the narrower accidental-bypass window it was meant to close. So this guard deliberately
+ * accepts `NODE_ENV=production` alone, exactly as the original migration runner did, and instead only *warns*
+ * (does not block) when `NODE_ENV=production` is set without any sign of actually being on Railway — see
+ * `looksLikeRailway` below. A human or an agent can still read that warning and investigate; nothing about
+ * production availability depends on the warning being right. This repo's "Production build" CI job sets
+ * NODE_ENV=production but never runs code that reads these variables (install + build only), so it is
+ * unaffected either way, and this file's own choice here is explained in full in
+ * docs/runbooks/db-guard-bypass-review.md under "NODE_ENV=production".
  *
  * Blanked variables are set to `''`, not deleted. Two reasons: (1) an empty string is falsy, so existing
  * `X || Y || fallback` resolution chains (db/index.ts, the migration runner) still fall through to their safe
@@ -60,23 +68,39 @@ export interface StripResult {
   removed: string[];
 }
 
-/** True only for a real Railway deploy — see the file header for why NODE_ENV=production alone is not enough. */
+/** True for a real production process — see the file header for why this is NODE_ENV alone, not more. */
 export function isRealProductionDeploy(env: NodeJS.ProcessEnv): boolean {
-  return env.NODE_ENV === 'production' && Boolean(env.RAILWAY_ENVIRONMENT);
+  return env.NODE_ENV === 'production';
+}
+
+/** Non-blocking signal only (see the file header): any variable Railway's platform is documented to inject
+ * into every deployed service. Used only to decide whether to print a warning, never to decide whether to
+ * strip credentials — production availability must never depend on this list being complete or correct. */
+function looksLikeRailway(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.RAILWAY_ENVIRONMENT || env.RAILWAY_PROJECT_ID || env.RAILWAY_SERVICE_ID || env.RAILWAY_DEPLOYMENT_ID);
 }
 
 /**
  * Blanks (to `''`, never deletes — see the file header) every guarded database variable that names a remote
- * host, unless this is a real Railway deploy or the operator explicitly opted in for this invocation. Never
- * throws — a missing or local URL is left exactly as it was, so this is safe to call unconditionally at the
- * top of any entry point. Never logs a credential value, only the variable name.
+ * host, unless this is a real production process (`NODE_ENV=production`) or the operator explicitly opted in
+ * for this invocation. Never throws — a missing or local URL is left exactly as it was, so this is safe to
+ * call unconditionally at the top of any entry point. Never logs a credential value, only the variable name.
  */
 export function stripAmbientProductionCredentials(
   env: NodeJS.ProcessEnv = process.env,
   log: (message: string) => void = (m) => console.warn(m),
 ): StripResult {
   const removed: string[] = [];
-  if (isRealProductionDeploy(env)) return { removed };
+  if (isRealProductionDeploy(env)) {
+    if (!looksLikeRailway(env)) {
+      log(
+        '[db-safety] NODE_ENV=production but no Railway-injected variable is present. If this is a real ' +
+          'deploy, nothing is wrong. If this is a local shell, ambient database credentials are NOT being ' +
+          'stripped right now — see docs/runbooks/db-guard-bypass-review.md ("NODE_ENV=production").',
+      );
+    }
+    return { removed };
+  }
   if (env.MESSIGN_ALLOW_PRODUCTION_CREDENTIALS === '1') return { removed };
 
   for (const key of GUARDED_DATABASE_VARS) {

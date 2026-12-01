@@ -10,20 +10,33 @@ mocked, or synthetic inputs (see `server/src/__tests__/db/`).
 
 ## 1. `NODE_ENV=production`
 
-**Finding (fixed this review):** the guard originally treated `NODE_ENV=production` alone as "this is a real
-deploy, stand down." That is a real, cheap, accidental bypass: a developer or an agent testing a production
-build locally (`NODE_ENV=production node dist/index.js`, or reproducing a prod-only bug) would silently regain
-ambient access to whatever remote credentials are sitting in `.env`, with no further action and no warning.
+**Finding:** the guard originally treated `NODE_ENV=production` alone as "this is a real deploy, stand down."
+That is a real, cheap, accidental bypass: a developer or an agent testing a production build locally
+(`NODE_ENV=production node dist/index.js`, or reproducing a prod-only bug) would silently regain ambient access
+to whatever remote credentials are sitting in `.env`, with no further action and no warning.
 
-**Fix:** the guard now requires `NODE_ENV=production` **and** `RAILWAY_ENVIRONMENT` (a variable Railway's
-platform injects into every deployed service automatically — never something this repo or Hamza sets, and not a
-Railway configuration change). A real deploy has both; a local shell with `NODE_ENV=production` typed into it
-does not. Verified in `isRealProductionDeploy` tests. This repo's "Production build" CI job sets
-`NODE_ENV=production` but only installs and builds (never runs code that reads these variables), so it is
-unaffected.
+**First attempt, reverted during this same review:** require `NODE_ENV=production` *and* `RAILWAY_ENVIRONMENT`
+(a variable Railway's platform is documented to inject into every deployed service automatically). This was
+implemented, then taken back out before this PR, because of what it would mean if that assumption were ever
+wrong: this review has no way to connect to Railway and confirm that variable is actually present on the real
+deployed service (forbidden by the incident restrictions, and Hamza separately asked that Railway's runtime
+configuration stay untouched) — and if it is not, the real production server would blank its own `DATABASE_URL`
+on every boot and fail to start. An outage caused by the remediation itself is a strictly worse outcome than the
+narrower accidental-bypass window the stricter check was meant to close.
 
-**Classification:** accident prevention. A process that somehow has both variables set outside Railway (nothing
-stops you from exporting `RAILWAY_ENVIRONMENT` yourself) would still bypass it — see §4.
+**What shipped instead:** `isRealProductionDeploy` is `NODE_ENV=production`, full stop — identical to the
+original behavior, so production availability cannot regress from this guard no matter what Railway does or
+does not inject. Separately, a non-blocking warning (`looksLikeRailway`, checking several Railway-documented
+variables — `RAILWAY_ENVIRONMENT`/`_PROJECT_ID`/`_SERVICE_ID`/`_DEPLOYMENT_ID`) prints when `NODE_ENV=production`
+is set without any of them, so a human or an agent watching the log has a chance to notice the situation this
+review is worried about — but nothing about correctness or availability depends on that warning firing
+correctly. Verified in `prodCredentialGuard.test.ts`.
+
+**Classification:** the warning is accident-*surfacing*, not accident-*prevention* — it tells you about the gap
+without closing it. The gap itself (`NODE_ENV=production` in a local shell still fully disables the guard, same
+as before this review) is an accepted, documented residual risk, not a fix. Closing it for real would require
+either a verified Railway signal (not possible from here) or accepting outage risk (not acceptable) — see §4 for
+why the real fix is credential isolation, not a smarter check here.
 
 ## 2. `MESSIGN_ALLOW_PRODUCTION_CREDENTIALS=1`
 
@@ -138,7 +151,7 @@ credential-isolation architecture (`docs/runbooks/credential-isolation-transitio
 | Control | Prevents accidents | Is actual credential isolation |
 |---|---|---|
 | `db:migrate` refusing / explicit local/check/production commands | Yes | No — the credentials still exist in this workspace |
-| `prodCredentialGuard` (ambient strip, now blank-not-delete, Railway-specific prod check) | Yes, for every file that calls it | No — a direct client or an IP literal gets past it |
+| `prodCredentialGuard` (ambient strip, now blank-not-delete) | Yes, for every file that calls it | No — a direct client, an IP literal, or NODE_ENV=production in a local shell all get past it |
 | `directConnectionGuard.test.ts` | Yes, for future new files | No |
 | `db:migrate:production`'s typed confirmation + interactive terminal + phrase | Yes, strongly | Partially — it's a real obstacle, not a credential-isolation guarantee |
 | Moving production credentials out of the dev workspace entirely (not done here — see the transition guide) | N/A | **Yes — this is the only item on this list that is** |
