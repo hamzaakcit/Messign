@@ -7,15 +7,22 @@ import { localizedPath, splitLocalePath } from './paths';
 import { browserStorage, selectableLocales, writeSavedLocale } from './preference';
 
 /**
- * A choice the visitor made in the selector asks for the new page's content to take focus once it is shown. The selector's
- * own element can be replaced while the new language loads, so focus would otherwise be lost to the page body.
+ * The page a language choice opened, by pathname. When that page is shown, its focus is set by the site shell: the selector
+ * can be replaced while the new language loads, so focus would otherwise be lost to the page body.
  */
-let contentFocusRequested = false;
+let pendingFocusPathname: string | null = null;
 
-/** Returns true once after a language choice made in the selector. The site shell uses it to move focus to the content. */
-export function consumeContentFocusRequest(): boolean {
-  const requested = contentFocusRequested;
-  contentFocusRequested = false;
+export function requestContentFocusAt(pathname: string): void {
+  pendingFocusPathname = pathname;
+}
+
+/**
+ * True once, when the page now shown is the one a language choice opened. Every page change clears the request, so one that
+ * never rendered (a failed catalog, or a back or forward step) cannot move focus later.
+ */
+export function takeContentFocusRequest(pathname: string): boolean {
+  const requested = pendingFocusPathname === pathname;
+  pendingFocusPathname = null;
   return requested;
 }
 
@@ -63,8 +70,9 @@ export function LanguageSelector({
           const next = options.find((entry) => entry.id === event.target.value);
           if (!next) return;
           writeSavedLocale(browserStorage(), next.id, registry);
-          contentFocusRequested = true;
-          navigate(localizedPath(`${rest}${search}${hash}`, next));
+          const target = localizedPath(`${rest}${search}${hash}`, next);
+          requestContentFocusAt(target.split(/[?#]/)[0] ?? target);
+          navigate(target);
         }}
       >
         {options.map((entry) => (

@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { usePublicSiteConfig } from './i18n/config';
-import { LocaleProvider, useCatalog, useLocale } from './i18n/LocaleContext';
-import { consumeContentFocusRequest } from './i18n/LanguageSelector';
+import { LocaleProvider, useCatalog } from './i18n/LocaleContext';
+import { takeContentFocusRequest } from './i18n/LanguageSelector';
 import { LocaleNotice } from './i18n/LocaleNotice';
 import { PublicLocaleBoundary } from './i18n/LocaleLoading';
 import { pageLocaleForPathname } from './i18n/paths';
@@ -25,18 +25,23 @@ function prefersReducedMotion(): boolean {
  *   so keyboard users continue from the section and no scroll loop starts.
  * - A hash that matches nothing: the page stays where it is.
  */
+/** The element a hash names, or null when the hash is empty, malformed or names nothing on the page. */
+function hashTargetElement(hash: string): HTMLElement | null {
+  let id: string;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return null;
+  }
+  return id ? document.getElementById(id) : null;
+}
+
 export function useHashNavigation(): void {
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
     const goToSection = (): void => {
-      let id: string;
-      try {
-        id = decodeURIComponent(hash.slice(1));
-      } catch {
-        return;
-      }
-      const target = id ? document.getElementById(id) : null;
+      const target = hashTargetElement(hash);
       if (!target) return;
       target.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
@@ -81,14 +86,17 @@ export function SiteShell(): JSX.Element {
 function SiteChrome(): JSX.Element {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const catalog = useCatalog();
-  const locale = useLocale();
+  const { pathname, hash } = useLocation();
+  // Runs after useHashNavigation (declared above), so a valid hash target has already taken focus when this runs.
   useHashNavigation();
 
-  // After a language chosen in the selector, the new page's content takes focus: the selector may have been replaced while
-  // the new language loaded, and focus would otherwise be lost to the page body.
+  // After a language chosen in the selector, focus goes to the new page: the selector may have been replaced while the new
+  // language loaded, and focus would otherwise be lost to the page body. A valid hash target keeps the focus it was given.
   useEffect(() => {
-    if (consumeContentFocusRequest()) document.getElementById('content')?.focus({ preventScroll: true });
-  }, [locale.id]);
+    if (!takeContentFocusRequest(pathname)) return;
+    if (hashTargetElement(hash)) return;
+    document.getElementById('content')?.focus({ preventScroll: true });
+  }, [pathname, hash]);
 
   useEffect(() => {
     const previousBackground = document.body.style.background;
