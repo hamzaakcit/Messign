@@ -7,7 +7,8 @@
     <title>Messign Workspace</title>
     <script>
       (function() {
-        var t = localStorage.getItem('theme');
+        var t = null;
+        try { t = localStorage.getItem('theme'); } catch (e) { /* storage blocked: default theme */ }
         document.documentElement.setAttribute('data-theme', (t === 'light' || t === 'dark') ? t : 'dark');
       })();
     </script>
