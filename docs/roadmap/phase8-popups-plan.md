@@ -1,6 +1,6 @@
 # Phase 8 plan: Website pop-ups & visual campaign builder (8A)
 
-**Status:** 8A (architecture & product design) — audit complete, decisions pending with Hamza. No application code written. **Author:** Claude, 2026-12-01. **Builds on:** Phase 7.1 (website push, PR #111, merge `1cfc5e49`), the website engage substrate (installations, visitors, consent, events, audience, push campaigns), the Unlayer-based email Visual Architect (VA2) pipeline. **Branch:** `feat/engage-website-popups-8a`.
+**Status:** 8A done — audit complete, decisions approved by Hamza 2026-12-01 (see §7). No application code written; 8B starts next session. **Author:** Claude, 2026-12-01. **Builds on:** Phase 7.1 (website push, PR #111, merge `1cfc5e49`), the website engage substrate (installations, visitors, consent, events, audience, push campaigns), the Unlayer-based email Visual Architect (VA2) pipeline. **Branch:** `feat/engage-website-popups-8a`.
 
 ## 1. Scope-filter check (master-prompt §3.1) — read this before the rest
 
@@ -94,9 +94,14 @@ New tabs under the existing Website section on the Lucy page (ADR-016 — one pa
 
 Total: roughly **25–35 sessions** at this team's pace (master-prompt §2.1: ~3/week) — **8–12 weeks** of calendar time if run back-to-back with nothing else, on top of the still-open WP-31/34/35.
 
-## 7. Decisions needed from Hamza
+## 7. Decisions — answered by Hamza, 2026-12-01
 
-See the chat message for these as explicit questions (Q1–Q4): (1) sequence Phase 8 now vs. close WP-31/34/35 first; (2) build the full 8A–8L scope vs. a narrow validated slice first; (3) confirm or push back on the Craft.js-shell + from-scratch-schema architecture in §3.1–3.3; (4) timing of AI generation (8K) relative to the rest.
+| Q | Decision |
+|---|---|
+| Q1: sequence Phase 8 now vs. close WP-31/34/35 first | **Proceed with Phase 8 now.** WP-31/34/35 remain open P0 backlog items, not displaced, just not next. |
+| Q2: full 8A–8L scope vs. a narrow validated slice first | **Full 8A–8L scope as specified.** Build toward the complete platform; no slice-and-validate detour. |
+| Q3: Craft.js-shell + from-scratch schema + Shadow-DOM SDK renderer, vs. Unlayer/GrapesJS/Puck alternatives | **Confirmed as proposed** in §3.1–3.3. |
+| Q4: AI generation (8K) timing vs. the core engine (8B–8J) | **Deferred to the end**, once the schema it targets is stable. |
 
 ## 8. Recommended next step
-Hold at 8A until §7 is answered. Once answered, 8B starts with the migrations and lifecycle API only (no editor, no SDK yet), so the data model is reviewable before any UI is built on top of it.
+8A is done. **8B next session:** migrations (`website_popup_campaigns` and friends, §4) and the lifecycle API only — no editor, no SDK yet — so the data model is reviewable before any UI is built on top of it. One work package per session (CLAUDE.md): 8B stays scoped to the data model and does not slide into 8C/8D.

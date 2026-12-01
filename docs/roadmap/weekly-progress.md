@@ -2,6 +2,24 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-01 · Phase 8A (website pop-ups: architecture audit and roadmap, docs only)
+- **Done:** read-only audit of the website engage substrate (installations, visitors, consent, events, the
+  `pushAudience.ts` audience DSL, push campaign lifecycle, SDK build/CORS pattern — all confirmed reusable
+  as-is) and of the Unlayer-based email Visual Architect/VA2 pipeline (reusable *pattern* — versioned manifest
+  schema, design tokens, `callLLM` AI contract, "apply to review" gate — but Unlayer's own HTML export is not
+  safe to reuse directly for public, untrusted injection, since it isn't sanitized and allows custom
+  HTML/script blocks). Wrote the architecture proposal and 8A–8L roadmap:
+  `docs/roadmap/phase8-popups-plan.md`. Flagged, per the master-prompt scope filter, that WP-31/34/35 are
+  still open P0 backlog items and no design partner has asked for pop-ups yet.
+- **Decisions (Hamza, 2026-12-01):** proceed with Phase 8 now (WP-31/34/35 stay open, not displaced); build
+  the full 8A–8L scope, not a narrow slice first; confirmed the proposed architecture — a new versioned
+  component schema (no raw HTML/JS), Craft.js as the admin-only editor shell, a from-scratch Shadow-DOM SDK
+  renderer, extending `pushAudience.ts` for targeting; defer AI campaign creation (8K) to the end.
+- **Not done:** no application code, no migrations, no tests — 8A is planning only, as specified. No PR yet
+  (nothing to review beyond the doc; will open one once 8B lands actual code, or sooner if asked).
+- **Branch:** `feat/engage-website-popups-8a`. **Next:** 8B — migrations and lifecycle API only for
+  `website_popup_campaigns` (no editor, no SDK yet), one work package per session.
+
 ## 2026-12-01 · Website push notifications, Phase 7.1 (production readiness) — closed the gaps 7f left open
 - **Done, the six things asked for.** (1) **Click tracking**, end to end: a per-send HMAC token
   (`server/src/engage/website/pushClickToken.ts`, domain-separated from every other use of the master key) in
