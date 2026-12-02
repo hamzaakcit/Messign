@@ -1,11 +1,9 @@
 /** Ana sayfa metinleri. Kod örnekleri burada değildir; çevrilmezler (../../../compositions.tsx). */
 export const home = {
   cinema: {
-    play: "Hikâyeyi oynat",
     title: "Alex’in hikâyesi",
     reminder: "Alex, ayakkabıların hâlâ sepetinde.",
     summary: "Alex beğendiği ayakkabıyı bırakır, sepet hatırlatması alır ve siparişini tamamlamak için geri döner.",
-    skip: "Kanallara geç",
     placeOrder: "Sipariş ver",
     confirmed: "Sipariş onaylandı",
     variant: "Safir / Turuncu · US 6",
