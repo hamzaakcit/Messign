@@ -37,12 +37,31 @@
   z-index: 4;
   top: 78px;
   right: clamp(20px, 4vw, 78px);
+}
+.ms-engage-cinema .skip-intro, .ms-engage-cinema .film-actions button {
   padding: .7rem 1rem;
-  border: 0;
+  border: 1px solid #ffffff45;
   border-radius: 8px;
   background: #17263e;
   color: #fff;
   font: inherit;
+  cursor: pointer;
+}
+.ms-engage-cinema .film-actions {
+  position: absolute;
+  z-index: 4;
+  inset: auto 0 11%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .65rem;
+  padding-inline: 1rem;
+}
+.ms-engage-cinema .film-actions button { min-height: 44px; }
+.ms-engage-cinema .film-actions .play-intro {
+  background: #fff;
+  color: #17263e;
+  font-weight: 650;
 }
 
 .ms-engage-cinema .channel-reveal {
@@ -90,7 +109,7 @@
     height .70s cubic-bezier(.22,.65,.28,1),
     left .70s cubic-bezier(.22,.65,.28,1),
     top .70s cubic-bezier(.22,.65,.28,1),
-    mask-size .65s ease-out;
+    mask-size .18s ease-out;
 }
 
 .ms-engage-cinema [data-camera='original'] .reveal-plane {
@@ -140,29 +159,46 @@
 
 .ms-engage-cinema .channel-link {
   --card-width: min(23%, 236px);
+  --card-height: clamp(52px, 6.5vh, 68px);
+  --card-padding: 8px clamp(10px, 1.05vw, 16px);
+  --card-gap: clamp(8px, 1.1vw, 15px);
+  --card-icon: clamp(28px, 2.75vw, 38px);
+  --card-radius: clamp(17px, 1.65vw, 26px);
+  --exit-motion: .64s cubic-bezier(.22,.65,.28,1);
   position: absolute;
   top: calc(var(--y) * 1%);
   left: calc(var(--x) * 1%);
   transform: translate(-50%, -50%);
   width: var(--card-width);
-  min-height: clamp(52px, 6.5vh, 68px);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto 0fr;
-  align-items: center;
-  align-content: center;
-  column-gap: clamp(8px, 1.1vw, 15px);
-  padding: 8px clamp(10px, 1.05vw, 16px);
-  border: 1px solid #fff9ef4d;
-  border-radius: clamp(17px, 1.65vw, 26px);
+  height: var(--card-height);
+  border-radius: var(--card-radius);
   pointer-events: auto;
   color: #fffcf6;
-  text-shadow: 0 1px 3px #101013d4;
   text-decoration: none;
   font-size: clamp(14px, 1.15vw, 18px);
   font-weight: 640;
   line-height: 1.16;
   letter-spacing: -.015em;
+  transition: left var(--exit-motion), top var(--exit-motion), width var(--exit-motion),
+    height var(--exit-motion), transform .2s ease;
+}
+
+.ms-engage-cinema :is(.channel-glass, .notification-card) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  pointer-events: none;
+}
+
+.ms-engage-cinema .channel-glass {
+  overflow: hidden;
+  gap: var(--card-gap);
+  padding: var(--card-padding);
+  border: 1px solid #fff9ef4d;
+  border-radius: inherit;
+  text-shadow: 0 1px 3px #101013d4;
   text-wrap: pretty;
   background:
     radial-gradient(ellipse at 0% 0%, #fff7e439, transparent 75%),
@@ -174,25 +210,24 @@
     inset 0 0 11px #fffcf014,
     0 0 7px #fff9ed1f,
     0 8px 25px #07090d69;
-  transition: box-shadow .2s ease, transform .2s ease, background-color .2s ease;
+  transition: opacity .39s .10s ease-out, box-shadow .2s ease, background-color .2s ease;
 }
 
-.ms-engage-cinema .channel-link span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
+.ms-engage-cinema .channel-glass .channel-name { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 
 .ms-engage-cinema .channel-link img {
-  width: clamp(28px, 2.75vw, 38px);
+  width: var(--card-icon);
   height: auto;
-  grid-row: 1 / span 2;
   border-radius: 24%;
-  box-shadow: 0 2px 7px #12151d66;
 }
 
-.ms-engage-cinema .channel-link:hover, .ms-engage-cinema .channel-link:focus-visible {
+.ms-engage-cinema .channel-glass img { box-shadow: 0 2px 7px #12151d66; }
+
+.ms-engage-cinema .channel-link:is(:hover, :focus-visible) {
   transform: translate(-50%, calc(-50% - 2px));
+}
+
+.ms-engage-cinema .channel-link:is(:hover, :focus-visible) .channel-glass {
   background-color: #fff9ef1a;
   box-shadow:
     inset 0 0 13px #fffdf128,
@@ -202,37 +237,47 @@
 
 .ms-engage-cinema .channel-link:focus-visible { outline-color: #fff9ef; }
 
-.ms-engage-cinema .channel-link::before, .ms-engage-cinema .channel-link::after {
+.ms-engage-cinema .channel-glass::before, .ms-engage-cinema .channel-glass::after {
   content: "";
   position: absolute;
   inset: -1px;
-  pointer-events: none;
   border-radius: inherit;
   padding: 1px;
   mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
   mask-composite: exclude;
 }
 
-.ms-engage-cinema .channel-link::before {
+.ms-engage-cinema .channel-glass::before {
   background: linear-gradient(138deg, #fffbf1ee 2%, #fff9e682 26%, transparent 53%, #fff3e358 74%, #fffdf0bd);
 }
 
-.ms-engage-cinema .channel-link::after {
+.ms-engage-cinema .channel-glass::after {
   background: linear-gradient(112deg, transparent 28%, #fffdf6f2 48%, #fff0ca9e 54%, transparent 70%) no-repeat;
   background-size: 68% 100%;
   background-position: -225% 0;
 }
 
-.ms-engage-cinema .notification-message {
-  display: grid;
-  min-height: 0;
-  gap: .12em;
+.ms-engage-cinema .notification-card {
   overflow: hidden;
-  color: #344660;
-  font-size: .83em;
-  font-weight: 465;
+  gap: calc(var(--shot-height) * .012);
+  padding-inline: calc(var(--shot-width) * .011);
+  border: 1px solid #ffffffb3;
+  border-radius: clamp(9px, 1.1vw, 16px);
+  background: #f4f7fce8;
+  box-shadow: inset 0 1px 0 #fff9, 0 4px 14px #121f4433;
+  color: #213148;
+  font-size: clamp(8px, calc(var(--shot-height) * .023), 17px);
   opacity: 0;
+  transform: scale(.97);
+  transition: opacity .33s .05s ease-out, transform .36s ease-out;
 }
+
+.ms-engage-cinema .notification-card img { width: calc(var(--shot-height) * .045); }
+
+.ms-engage-cinema .notification-message { display: grid; min-width: 0; gap: .12em; }
+.ms-engage-cinema .notification-message > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ms-engage-cinema .notification-message > span:first-child { color: #415572; }
+.ms-engage-cinema .notification-message > span:last-child { color: #344660; font-size: .83em; font-weight: 465; }
 
 .ms-engage-cinema .channel-network:not([data-choices]) .channel-link { pointer-events: none; }
 
@@ -241,56 +286,22 @@
   left: calc(var(--shot-left) + var(--shot-width) * var(--phone-x));
   top: calc(var(--shot-top) + var(--shot-height) * (.306 + var(--stack-row) * .129));
   width: calc(var(--shot-width) * .204);
-  min-height: calc(var(--shot-height) * .11);
-  grid-template-rows: auto 1fr;
-  column-gap: calc(var(--shot-height) * .012);
-  row-gap: .16em;
-  padding: calc(var(--shot-height) * .009) calc(var(--shot-width) * .011);
-  border-color: #ffffffb3;
-  border-radius: clamp(9px, 1.1vw, 16px);
-  color: #213148;
-  background: #f4f7fce8;
-  text-shadow: none;
-  box-shadow: inset 0 1px 0 #fff9, 0 4px 14px #121f4433;
-  font-size: clamp(8px, calc(var(--shot-height) * .023), 17px);
-  transition: top .33s cubic-bezier(.22,.65,.28,1);
-  animation: ms-cinema-notice-in .24s cubic-bezier(.22,.65,.28,1) both;
+  height: calc(var(--shot-height) * .11);
+  transition: top .44s cubic-bezier(.22,.65,.28,1);
+  animation: ms-cinema-notice-in .3s cubic-bezier(.22,.65,.28,1) both;
 }
+
+.ms-engage-cinema .channel-link[data-placement='on-phone'] .notification-card { opacity: 1; transform: none; }
+.ms-engage-cinema .channel-link[data-placement='on-phone'] .channel-glass { opacity: 0; }
 
 .ms-engage-cinema [data-pulling-back] .channel-link[data-placement='on-phone'] {
-  transition: top .70s cubic-bezier(.22,.65,.28,1), left .70s cubic-bezier(.22,.65,.28,1),
-    width .70s cubic-bezier(.22,.65,.28,1), min-height .70s cubic-bezier(.22,.65,.28,1);
+  --camera-motion: .70s cubic-bezier(.22,.65,.28,1);
+  transition: top var(--camera-motion), left var(--camera-motion), width var(--camera-motion), height var(--camera-motion);
 }
 
-.ms-engage-cinema .channel-link[data-placement='on-phone'] img {
-  width: calc(var(--shot-height) * .045);
-  box-shadow: none;
-}
-.ms-engage-cinema .channel-link[data-placement='on-phone'] .notification-message { opacity: 1; }
-.ms-engage-cinema .channel-link[data-placement='on-phone'] .channel-name,
-.ms-engage-cinema .notification-message > * {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ms-engage-cinema .channel-link[data-placement='on-phone'] .channel-name { color: #415572; }
-.ms-engage-cinema .channel-link[data-placement='on-phone']::before,
-.ms-engage-cinema .channel-link:not([data-placement='parked'])::after { content: none; }
+.ms-engage-cinema .channel-link[data-placement='moving'] { z-index: 2; }
 
-.ms-engage-cinema .channel-link[data-placement='moving'] {
-  z-index: 2;
-  --exit-motion: .48s cubic-bezier(.22,.65,.28,1);
-  transition: left var(--exit-motion), top var(--exit-motion), width var(--exit-motion),
-    min-height var(--exit-motion), padding var(--exit-motion), column-gap var(--exit-motion),
-    row-gap var(--exit-motion), grid-template-rows var(--exit-motion), font-size var(--exit-motion),
-    color .25s ease-out, border-color .25s ease-out, border-radius .35s ease-out, background-color .3s ease-out;
-}
-
-.ms-engage-cinema .channel-link[data-placement='moving'] img { transition: width var(--exit-motion); }
-.ms-engage-cinema .channel-link[data-placement='moving'] .notification-message { transition: opacity .25s ease-out; }
-
-.ms-engage-cinema .channel-reveal[data-animate] .channel-link[data-placement='parked']::after {
+.ms-engage-cinema .channel-reveal[data-animate] .channel-link[data-placement='parked'] .channel-glass::after {
   animation: ms-cinema-edge-light .7s ease-out both;
 }
 
@@ -306,8 +317,7 @@
 
 @media (min-width: 761px) and (max-height: 540px) {
   .ms-engage-cinema .channel-prompt { top: auto; bottom: 10px; font-size: 18px; }
-  .ms-engage-cinema .channel-link { min-height: 45px; padding-block: 5px; }
-  .ms-engage-cinema .channel-link img { width: 30px; }
+  .ms-engage-cinema .channel-link { --card-height: 45px; --card-padding: 5px 10px; --card-icon: 30px; }
 }
 
 @media (max-width: 760px) {
@@ -362,16 +372,16 @@
   }
   .ms-engage-cinema .channel-link {
     --card-width: min(29%, 190px);
+    --card-height: 49px;
+    --card-gap: .28rem;
+    --card-padding: 5px;
+    --card-radius: 15px;
+    --card-icon: clamp(19px, 5.28cqw, 30px);
     left: calc(var(--mobile-x) * 1%);
-    column-gap: .28rem;
-    min-height: 49px;
-    padding: 7px 5px;
     font-size: clamp(.68rem, 3.08cqw, .94rem);
-    border-radius: 15px;
     letter-spacing: -.025em;
-    text-wrap: wrap;
   }
-  .ms-engage-cinema .channel-link img { width: clamp(19px, 5.28cqw, 30px); }
+  .ms-engage-cinema .channel-glass { text-wrap: wrap; }
 }
 
 @media (max-width: 760px) and (max-height: 630px) {
@@ -504,20 +514,6 @@
   letter-spacing: -.045em;
 }
 
-.ms-engage-cinema .receipt-screen p {
-  margin: 3.3cqw 0 8.5cqw;
-  color: #49617c;
-  font-size: 7.4cqw;
-}
-
-.ms-engage-cinema .receipt-screen figure { margin: 0; }
-.ms-engage-cinema .receipt-screen figcaption {
-  margin-top: 4.2cqw;
-  font-size: 7.4cqw;
-  font-weight: 680;
-  letter-spacing: -.018em;
-}
-
 .ms-engage-cinema .receipt-check {
   position: relative;
   align-self: center;
@@ -593,12 +589,10 @@
   color: #fffaf2;
 }
 
-.ms-nav--over-film .ms-nav__bar .ms-language__label { color: #fffaf2; }
-.ms-nav--over-film .ms-nav__bar .ms-language__select {
+.ms-nav--over-film .ms-nav__bar .ms-language--compact { color: #fffaf2; }
+.ms-nav--over-film .ms-nav__bar .ms-language--compact .ms-language__select {
   background-color: #ffffff20;
   border-color: #fff6;
-  color: #fffaf2;
-  color-scheme: dark;
 }
 
 .ms-nav--over-film .ms-nav__bar .ms-nav__cta {

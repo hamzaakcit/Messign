@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Globe2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCatalog, useLocale } from './LocaleContext';
 import { type LocaleEntry } from './locales';
@@ -40,10 +41,12 @@ export function LanguageSelector({
   registry: override,
   current: currentOverride,
   label,
+  compact = false,
 }: {
   registry?: readonly LocaleEntry[];
   current?: LocaleEntry;
   label?: string;
+  compact?: boolean;
 }): JSX.Element | null {
   const registry = override ?? usePublicSiteConfig().registry;
   const providedLocale = useLocale();
@@ -58,10 +61,11 @@ export function LanguageSelector({
 
   const rest = splitLocalePath(pathname, registry).rest;
   return (
-    <div className="ms-language">
-      <label htmlFor={id} className="ms-language__label">
+    <div className={`ms-language${compact ? ' ms-language--compact' : ''}`}>
+      <label htmlFor={id} className={compact ? 'sr-only' : 'ms-language__label'}>
         {label ?? catalog.localeUi.selector.label}
       </label>
+      {compact && <Globe2 className="ms-language__icon" size={19} aria-hidden />}
       <select
         id={id}
         className="ms-language__select"

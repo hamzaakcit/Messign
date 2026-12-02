@@ -1,15 +1,14 @@
 /** Texte der Startseite. Codebeispiele stehen nicht hier: Sie werden nicht übersetzt (../../../compositions.tsx). Noch ohne Prüfung durch eine Muttersprachlerin bzw. einen Muttersprachler. */
 export const home = {
   cinema: {
+    play: "Story abspielen",
     title: "Alex’ Geschichte",
     reminder: "Alex, deine Sneaker sind noch im Warenkorb.",
     summary: "Alex lässt ein Paar Sneaker zurück, erhält eine Erinnerung und schließt seine Bestellung ab.",
     skip: "Zu den Kanälen",
     placeOrder: "Jetzt bestellen",
     confirmed: "Bestellung bestätigt",
-    thanks: "Danke, Alex.",
     variant: "Saphir / Orange · US 6",
-    shoeAlt: "Blauer Sapphire-Runner-Sneaker mit orangefarbenen Schnürsenkeln",
     choose: "Mit welchem Kanal möchten Sie starten?",
     demo: "Beispiel zur Warenkorbrückgewinnung",
     back: "Zurück zu den Kanälen",

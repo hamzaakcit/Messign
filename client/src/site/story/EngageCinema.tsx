@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSiteHref } from '../i18n/hooks';
 import { useCatalog, useLocale } from '../i18n/LocaleContext';
@@ -38,10 +38,10 @@ function nextMoment(moment: Moment): { after: number; next: Moment } | undefined
       next: canReceive ? { ...moment, received: received + 1 } : { ...moment, departing: true },
     };
   }
-  if (parked + 1 === CINEMA_CHANNELS.length) return { after: 510, next: { kind: 'checkout' } };
+  if (parked + 1 === CINEMA_CHANNELS.length) return { after: 680, next: { kind: 'checkout' } };
   const moreIncoming = received < CINEMA_CHANNELS.length;
   return {
-    after: parked === 0 ? 740 : 540,
+    after: parked === 0 ? 780 : 680,
     next: {
       kind: 'notice',
       received: received + Number(moreIncoming),
@@ -71,6 +71,7 @@ export function EngageCinema(): JSX.Element {
   const hrefFor = useSiteHref();
   const { hash } = useLocation();
   const [moment, setMoment] = useState<Moment>(() => hash ? { kind: 'settled' } : initialMoment());
+  const [needsPlay, setNeedsPlay] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const filmBackdrop = useRef<HTMLCanvasElement>(null);
@@ -84,6 +85,16 @@ export function EngageCinema(): JSX.Element {
   const originalFraming = moment.kind === 'notice' && moment.parked === 0 && !isFirstDeparture;
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
   const price = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
+
+  const playFilm = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultMuted = true;
+    video.muted = true;
+    void video.play()?.catch(() => {
+      if (videoRef.current === video && video.paused) setNeedsPlay(true);
+    });
+  }, []);
 
   useEffect(() => {
     const preference = window.matchMedia?.(REDUCED_MOTION);
@@ -129,13 +140,18 @@ export function EngageCinema(): JSX.Element {
     shot.current = photo;
     const shoe = new Image();
     shoe.src = SHOE_IMAGE;
-    video.play()?.catch(() => { if (active) setMoment({ kind: 'settled' }); });
+    // Some browsers leave the autoplay request pending. Keep playback and skip available.
+    const startupTimer = window.setTimeout(() => {
+      if (video.paused || video.currentTime === 0) setNeedsPlay(true);
+    }, 4000);
+    playFilm();
     return () => {
       active = false;
-      if (frameRequest !== undefined) video.cancelVideoFrameCallback(frameRequest);
+      window.clearTimeout(startupTimer);
+      if (frameRequest !== undefined) video.cancelVideoFrameCallback?.(frameRequest);
       video.removeEventListener('timeupdate', updateFromTime);
     };
-  }, [moment.kind, hash]);
+  }, [moment.kind, hash, playFilm]);
 
   useEffect(() => {
     if (confirmed) storyCompleted = true;
@@ -178,16 +194,26 @@ export function EngageCinema(): JSX.Element {
           <video
             className="film"
             ref={videoRef}
-            src={FILM_MEDIA + '/alexs-story-continuous.mp4'}
+            src={FILM_MEDIA + '/alexs-story-simplified.mp4'}
             poster={CINEMA_MEDIA + '/alex-poster.webp'}
             muted
             playsInline
+            preload="auto"
             disablePictureInPicture
             aria-hidden
+            onPlaying={() => setNeedsPlay(false)}
+            onPause={(event) => { if (!event.currentTarget.ended) setNeedsPlay(true); }}
             onEnded={finishFilm}
-            onError={() => setMoment({ kind: 'settled' })}
+            onError={finishFilm}
           />
-          <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
+          {needsPlay ? (
+            <div className="film-actions" dir={locale.dir}>
+              <button type="button" className="play-intro" onClick={playFilm}>{copy.play}</button>
+              <button type="button" onClick={skip}>{copy.skip}</button>
+            </div>
+          ) : (
+            <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
+          )}
         </>
       ) : (
         <div
@@ -220,11 +246,6 @@ export function EngageCinema(): JSX.Element {
                         </svg>
                       </span>
                       <h3>{copy.confirmed}</h3>
-                      <p>{copy.thanks}</p>
-                      <figure>
-                        <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt={copy.shoeAlt} />
-                        <figcaption>{SHOE_NAME}</figcaption>
-                      </figure>
                     </div>
                   ) : (
                     <div className="checkout-screen" aria-hidden>
@@ -259,6 +280,7 @@ export function EngageCinema(): JSX.Element {
                 placement = index === moment.parked && moment.departing ? 'moving' : 'on-phone';
               }
               const name = cinemaChannelLabel(channel.label, copy);
+              const icon = CINEMA_MEDIA + '/icon-' + channel.id + '.svg';
               return (
                 <Link
                   className="channel-link"
@@ -277,11 +299,17 @@ export function EngageCinema(): JSX.Element {
                     '--stack-row': moment.kind === 'notice' ? moment.received - index - 1 : 0,
                   } as CSSProperties}
                 >
-                  <img src={CINEMA_MEDIA + '/icon-' + channel.id + '.svg'} width="44" height="44" alt="" />
-                  <span className="channel-name" dir={locale.dir}>{name}</span>
-                  <span className="notification-message" dir={locale.dir} aria-hidden>
-                    <strong>{channel.id === 'voice' ? copy.voice : SHOE_NAME}</strong>
-                    <span>{copy.reminder}</span>
+                  <span className="channel-glass" aria-hidden>
+                    <img src={icon} width="44" height="44" alt="" />
+                    <span className="channel-name" dir={locale.dir}>{name}</span>
+                  </span>
+                  <span className="notification-card" aria-hidden>
+                    <img src={icon} width="44" height="44" alt="" />
+                    <span className="notification-message" dir={locale.dir}>
+                      <span>{name}</span>
+                      <strong>{channel.id === 'voice' ? copy.voice : SHOE_NAME}</strong>
+                      <span>{copy.reminder}</span>
+                    </span>
                   </span>
                 </Link>
               );

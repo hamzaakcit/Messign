@@ -1,15 +1,14 @@
 /** Textos de la página de inicio. Los ejemplos de código no están aquí: no se traducen (../../../compositions.tsx). Pendiente de revisión lingüística nativa. */
 export const home = {
   cinema: {
+    play: "Reproducir la historia",
     title: "La historia de Alex",
     reminder: "Alex, tus zapatillas siguen en el carrito.",
     summary: "Alex deja unas zapatillas, recibe un recordatorio del carrito y vuelve para completar su pedido.",
     skip: "Ir a los canales",
     placeOrder: "Confirmar pedido",
     confirmed: "Pedido confirmado",
-    thanks: "Gracias, Alex.",
     variant: "Zafiro / Naranja · US 6",
-    shoeAlt: "Zapatilla Sapphire Runner azul con cordones naranjas",
     choose: "¿Con qué canal quieres empezar?",
     demo: "Ejemplo de recuperación de carritos",
     back: "Volver a los canales",

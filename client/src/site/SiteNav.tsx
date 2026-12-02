@@ -227,7 +227,7 @@ export function SiteNav({ isAuthenticated, overFilm = false }: SiteNavProps): JS
                 {catalog.chrome.login}
               </Link>
             )}
-            <LanguageSelector />
+            <LanguageSelector compact />
             <Link
               to={hrefFor('/engage')}
               className="ms-nav__cta rounded-full bg-[#101828] px-3.5 py-2 text-[14px] font-medium text-white hover:bg-[#1c283d] sm:px-4"
@@ -286,7 +286,7 @@ export function SiteNav({ isAuthenticated, overFilm = false }: SiteNavProps): JS
                 </Link>
               )}
             </div>
-            <LanguageSelector />
+            <LanguageSelector compact />
             {SITE_MENUS.map((menu) => (
               <section key={menu.id} aria-labelledby={`mobile-${menu.id}`} className="border-t border-[#101828]/10 py-5">
                 <h2 id={`mobile-${menu.id}`} className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#1a56db]">
