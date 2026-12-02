@@ -16,8 +16,8 @@
   isolation: isolate;
   direction: ltr;
   width: 100%;
-  height: calc(100vh - 4rem);
-  height: calc(100svh - 4rem);
+  height: 100vh;
+  height: 100svh;
   min-height: 360px;
   overflow: clip;
   background: #080c16;
@@ -30,12 +30,12 @@
   height: 100%;
 }
 
-.ms-engage-cinema .film { display: block; object-fit: cover; }
-.ms-engage-cinema .film { object-position: 50% 50%; }
+.ms-engage-cinema .film { display: block; object-fit: cover; object-position: center; }
+.ms-engage-cinema .film-backdrop { display: none; }
 .ms-engage-cinema .skip-intro {
   position: absolute;
   z-index: 4;
-  top: 22px;
+  top: 78px;
   right: clamp(20px, 4vw, 78px);
   padding: .7rem 1rem;
   border: 0;
@@ -46,37 +46,66 @@
 }
 
 .ms-engage-cinema .channel-reveal {
-  background: radial-gradient(ellipse at 28% 16%, #3b322c, #161c24 55%, #10151d 92%);
-}
-
-.ms-engage-cinema .channel-reveal[data-animate] { animation: ms-cinema-scene-in .6s ease-out both; }
-@keyframes ms-cinema-scene-in { from { opacity: 0; } to { opacity: 1; } }
-
-.ms-engage-cinema .reveal-view {
   container-type: size;
-  overflow: clip;
-  mask-image: radial-gradient(ellipse 72% 86% at 50% 45%, #000 35%, #000d 68%, #0003 97%, transparent);
+  background: #232225 url('/assets/engage-cinema-v2/arcade-surroundings.webp') center / cover;
+  --shot-start-height: max(100cqh, 56.25cqw);
+  --shot-start-anchor: .5;
+  --shot-end-height: 79cqh;
+  --shot-target-y: 54cqh;
+  --phone-x: .6653;
+  --phone-y: .456;
+  --shot-height: var(--shot-end-height);
+  --shot-width: calc(var(--shot-height) * 16 / 9);
+  --shot-left: calc(50cqw - var(--shot-width) * var(--phone-x));
+  --shot-top: calc(var(--shot-target-y) - var(--shot-height) * var(--phone-y));
 }
+
+.ms-engage-cinema .channel-reveal[data-camera='original'] {
+  --shot-height: var(--shot-start-height);
+  --shot-left: calc((100cqw - var(--shot-width)) * var(--shot-start-anchor));
+  --shot-top: calc((100cqh - var(--shot-height)) / 2);
+}
+
+.ms-engage-cinema .reveal-view { overflow: clip; }
 
 .ms-engage-cinema .reveal-plane {
-  /* Keep the on-screen UI attached to the same 16:9 image as it crops. */
-  --plane-height: max(100cqh, 56.25cqw);
+  /* The exact last video frame becomes a wider composition with the same hand and phone. */
   position: absolute;
-  top: calc((100% - var(--plane-height)) * .44);
-  left: 50%;
-  width: max(100cqw, 177.777778cqh);
-  height: var(--plane-height);
-  transform: translateX(-50%);
+  top: var(--shot-top);
+  left: var(--shot-left);
+  width: var(--shot-width);
+  height: var(--shot-height);
+  mask-image:
+    radial-gradient(ellipse at 61% 49%, #000 54%, #000d 69%, #0004 91%, transparent),
+    linear-gradient(180deg, transparent, #000 3.5% 92%, transparent),
+    linear-gradient(90deg, transparent, #000 13% 82%, transparent);
+  mask-composite: intersect;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: 100% 100%;
+}
+
+.ms-engage-cinema [data-animate] .reveal-plane {
+  transition: width .70s cubic-bezier(.22,.65,.28,1),
+    height .70s cubic-bezier(.22,.65,.28,1),
+    left .70s cubic-bezier(.22,.65,.28,1),
+    top .70s cubic-bezier(.22,.65,.28,1),
+    mask-size .65s ease-out;
+}
+
+.ms-engage-cinema [data-camera='original'] .reveal-plane {
+  mask-size: 250% 250%, 135% 135%, 135% 135%;
 }
 
 .ms-engage-cinema .reveal-photo { display: block; width: 100%; height: 100%; }
 
 .ms-engage-cinema .reveal-tint {
-  background:
-    radial-gradient(ellipse at 22% 15%, #e5b87522, transparent 45%),
-    radial-gradient(ellipse at 50% 45%, transparent 28%, #090e174d 94%),
-    linear-gradient(180deg, #070b1047, transparent 25% 78%, #080d1366);
+  pointer-events: none;
+  background: linear-gradient(180deg, #0a0b1280, transparent 27% 74%, #080d1350);
+  transition: opacity .68s ease;
 }
+
+.ms-engage-cinema [data-camera='original'] .reveal-tint { opacity: 0; }
 
 .ms-engage-cinema .channel-network {
   --choice-delay: .58s;
@@ -84,18 +113,9 @@
   pointer-events: none;
 }
 
-.ms-engage-cinema .channel-reveal[data-animate] .channel-network {
-  animation: ms-cinema-choices-ready 1ms var(--choice-delay) step-end both;
-}
-
-@keyframes ms-cinema-choices-ready {
-  from { visibility: hidden; }
-  to { visibility: visible; }
-}
-
 .ms-engage-cinema .channel-prompt {
   position: absolute;
-  top: clamp(40px, 7.5vh, 98px);
+  top: clamp(84px, 11svh, 116px);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -112,14 +132,6 @@
 }
 
 .ms-engage-cinema .channel-prompt h3 { margin: 0; font: inherit; }
-.ms-engage-cinema .cinema-demo-caption {
-  margin: 0 0 5px;
-  font-size: clamp(11px, 1.1vw, 14px);
-  font-weight: 620;
-  line-height: 1.2;
-  letter-spacing: 0;
-}
-
 .ms-engage-cinema .channel-reveal[data-animate] .channel-prompt { animation: ms-cinema-prompt-in .45s var(--choice-delay) ease-out both; }
 @keyframes ms-cinema-prompt-in {
   from { opacity: 0; translate: 0 5px; }
@@ -134,9 +146,12 @@
   transform: translate(-50%, -50%);
   width: var(--card-width);
   min-height: clamp(52px, 6.5vh, 68px);
-  display: flex;
-  gap: clamp(8px, 1.1vw, 15px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 0fr;
   align-items: center;
+  align-content: center;
+  column-gap: clamp(8px, 1.1vw, 15px);
   padding: 8px clamp(10px, 1.05vw, 16px);
   border: 1px solid #fff9ef4d;
   border-radius: clamp(17px, 1.65vw, 26px);
@@ -171,7 +186,7 @@
 .ms-engage-cinema .channel-link img {
   width: clamp(28px, 2.75vw, 38px);
   height: auto;
-  flex: none;
+  grid-row: 1 / span 2;
   border-radius: 24%;
   box-shadow: 0 2px 7px #12151d66;
 }
@@ -208,17 +223,80 @@
   background-position: -225% 0;
 }
 
-.ms-engage-cinema .channel-reveal[data-animate] .channel-link {
-  animation: ms-cinema-channel-enter .56s calc(var(--choice-delay) + var(--delay)) cubic-bezier(.18,.73,.22,1) both;
+.ms-engage-cinema .notification-message {
+  display: grid;
+  min-height: 0;
+  gap: .12em;
+  overflow: hidden;
+  color: #344660;
+  font-size: .83em;
+  font-weight: 465;
+  opacity: 0;
 }
 
-.ms-engage-cinema .channel-reveal[data-animate] .channel-link::after {
-  animation: ms-cinema-edge-light .88s calc(var(--choice-delay) + var(--delay) + .22s) ease-out both;
+.ms-engage-cinema .channel-network:not([data-choices]) .channel-link { pointer-events: none; }
+
+.ms-engage-cinema .channel-link[data-placement='on-phone'] {
+  z-index: 1;
+  left: calc(var(--shot-left) + var(--shot-width) * var(--phone-x));
+  top: calc(var(--shot-top) + var(--shot-height) * (.306 + var(--stack-row) * .129));
+  width: calc(var(--shot-width) * .204);
+  min-height: calc(var(--shot-height) * .11);
+  grid-template-rows: auto 1fr;
+  column-gap: calc(var(--shot-height) * .012);
+  row-gap: .16em;
+  padding: calc(var(--shot-height) * .009) calc(var(--shot-width) * .011);
+  border-color: #ffffffb3;
+  border-radius: clamp(9px, 1.1vw, 16px);
+  color: #213148;
+  background: #f4f7fce8;
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 #fff9, 0 4px 14px #121f4433;
+  font-size: clamp(8px, calc(var(--shot-height) * .023), 17px);
+  transition: top .33s cubic-bezier(.22,.65,.28,1);
+  animation: ms-cinema-notice-in .24s cubic-bezier(.22,.65,.28,1) both;
 }
 
-@keyframes ms-cinema-channel-enter {
-  0% { opacity: 0; translate: var(--from) 6px; }
-  100% { opacity: 1; translate: 0 0; }
+.ms-engage-cinema [data-pulling-back] .channel-link[data-placement='on-phone'] {
+  transition: top .70s cubic-bezier(.22,.65,.28,1), left .70s cubic-bezier(.22,.65,.28,1),
+    width .70s cubic-bezier(.22,.65,.28,1), min-height .70s cubic-bezier(.22,.65,.28,1);
+}
+
+.ms-engage-cinema .channel-link[data-placement='on-phone'] img {
+  width: calc(var(--shot-height) * .045);
+  box-shadow: none;
+}
+.ms-engage-cinema .channel-link[data-placement='on-phone'] .notification-message { opacity: 1; }
+.ms-engage-cinema .channel-link[data-placement='on-phone'] .channel-name,
+.ms-engage-cinema .notification-message > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ms-engage-cinema .channel-link[data-placement='on-phone'] .channel-name { color: #415572; }
+.ms-engage-cinema .channel-link[data-placement='on-phone']::before,
+.ms-engage-cinema .channel-link:not([data-placement='parked'])::after { content: none; }
+
+.ms-engage-cinema .channel-link[data-placement='moving'] {
+  z-index: 2;
+  --exit-motion: .48s cubic-bezier(.22,.65,.28,1);
+  transition: left var(--exit-motion), top var(--exit-motion), width var(--exit-motion),
+    min-height var(--exit-motion), padding var(--exit-motion), column-gap var(--exit-motion),
+    row-gap var(--exit-motion), grid-template-rows var(--exit-motion), font-size var(--exit-motion),
+    color .25s ease-out, border-color .25s ease-out, border-radius .35s ease-out, background-color .3s ease-out;
+}
+
+.ms-engage-cinema .channel-link[data-placement='moving'] img { transition: width var(--exit-motion); }
+.ms-engage-cinema .channel-link[data-placement='moving'] .notification-message { transition: opacity .25s ease-out; }
+
+.ms-engage-cinema .channel-reveal[data-animate] .channel-link[data-placement='parked']::after {
+  animation: ms-cinema-edge-light .7s ease-out both;
+}
+
+@keyframes ms-cinema-notice-in {
+  from { opacity: 0; translate: 0 -10px; }
+  to { opacity: 1; translate: 0 0; }
 }
 
 @keyframes ms-cinema-edge-light {
@@ -227,13 +305,29 @@
 }
 
 @media (min-width: 761px) and (max-height: 540px) {
-  .ms-engage-cinema .channel-prompt { top: clamp(22px, 5.8vh, 32px); font-size: 20px; }
+  .ms-engage-cinema .channel-prompt { top: auto; bottom: 10px; font-size: 18px; }
   .ms-engage-cinema .channel-link { min-height: 45px; padding-block: 5px; }
   .ms-engage-cinema .channel-link img { width: 30px; }
 }
 
 @media (max-width: 760px) {
   .ms-engage-cinema { min-height: 460px; }
+  .ms-engage-cinema:has(.film)::before {
+    content: "";
+    position: absolute;
+    inset: -8%;
+    background: linear-gradient(#0c101c61, #0c101cf2), url('/assets/engage-cinema-v1/alex-poster.webp') center / cover;
+    filter: blur(28px);
+  }
+  .ms-engage-cinema .film-backdrop[data-frame] {
+    position: absolute;
+    inset: -8%;
+    display: block;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(28px) brightness(.68) saturate(1.12);
+  }
   .ms-engage-cinema .film {
     top: 50%;
     height: min(86%, 137vw);
@@ -241,20 +335,35 @@
     object-position: var(--film-x, 68%) 50%;
     mask-image: linear-gradient(180deg, transparent, #000 12% 88%, transparent);
   }
-  .ms-engage-cinema .reveal-plane { top: calc((100% - var(--plane-height)) * .49); }
-  .ms-engage-cinema .reveal-view {
-    top: 20%; height: 64%;
-    mask-image: radial-gradient(ellipse 64% 60% at 50% 50%, #000 34%, #000e 61%, #0003 92%, transparent);
+  .ms-engage-cinema .channel-reveal {
+    --shot-start-height: max(min(86cqh, 137vw), 56.25cqw);
+    --shot-start-anchor: .69;
+    --shot-end-height: min(66cqh, 92cqw);
+    --shot-target-y: 54cqh;
   }
-  .ms-engage-cinema .reveal-tint { opacity: .64; }
+  .ms-engage-cinema .channel-reveal::before {
+    content: "";
+    position: absolute;
+    inset: -8%;
+    background: url('/assets/engage-cinema-v2/phone-shot.webp') center / cover;
+    filter: blur(28px) brightness(.68) saturate(1.12);
+    opacity: 0;
+    transition: opacity .7s ease-out;
+  }
+  .ms-engage-cinema [data-camera='original']::before { opacity: 1; }
+  .ms-engage-cinema .reveal-view {
+    mask: linear-gradient(180deg, transparent, #000 12% 88%, transparent) center / 100% 140% no-repeat;
+    transition: mask-size .7s cubic-bezier(.22,.65,.28,1);
+  }
+  .ms-engage-cinema [data-camera='original'] .reveal-view { mask-size: 100% var(--shot-start-height); }
   .ms-engage-cinema .channel-prompt {
-    top: clamp(28px, 6vh, 60px);
+    top: clamp(81px, 10.5vh, 96px);
     font-size: clamp(17px, 4.45vw, 23px);
   }
   .ms-engage-cinema .channel-link {
     --card-width: min(29%, 190px);
     left: calc(var(--mobile-x) * 1%);
-    gap: .28rem;
+    column-gap: .28rem;
     min-height: 49px;
     padding: 7px 5px;
     font-size: clamp(.68rem, 3.08cqw, .94rem);
@@ -265,6 +374,12 @@
   .ms-engage-cinema .channel-link img { width: clamp(19px, 5.28cqw, 30px); }
 }
 
+@media (max-width: 760px) and (max-height: 630px) {
+  .ms-engage-cinema .channel-link:not([data-placement='on-phone']) {
+    top: max(calc(var(--y) * 1%), 134px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ms-engage-cinema *, .ms-engage-cinema *::before, .ms-engage-cinema *::after { animation: none !important; transition: none !important; }
 }
@@ -272,13 +387,13 @@
 .ms-engage-cinema .order-screen {
   /* These bounds describe the screen in the original 1672 × 941 phone photo. */
   position: absolute;
-  left: 42.2847%;
-  top: 17.4283%;
-  width: 15.4306%;
-  height: 61.743%;
+  left: 55.2778%;
+  top: 3.58%;
+  width: 22.50%;
+  height: 84.07%;
   container-type: inline-size;
   overflow: hidden;
-  border-radius: 12% / 5.33%;
+  border-radius: 12% / 6.6%;
   background: linear-gradient(155deg, #f7fafe 0%, #f8f9fc 60%, #ecf0f7 100%);
   color: #102037;
 }
@@ -321,41 +436,51 @@
   border-radius: 5.3cqw;
 }
 
-.ms-engage-cinema .checkout-heading {
-  margin: 0 0 5cqw;
-  font-size: 12.4cqw;
-  letter-spacing: -.055em;
-  font-weight: 740;
-  line-height: 1;
+.ms-engage-cinema .checkout-screen .order-shoe {
+  aspect-ratio: 1.68;
+  object-fit: cover;
+  box-shadow: 0 2cqw 5cqw #17325c24;
 }
 
-.ms-engage-cinema .order-product-name { margin-top: 5.6cqw; font-size: 8.4cqw; line-height: 1.12; }
+.ms-engage-cinema .order-product-name {
+  margin: 8.5cqw 0 0;
+  font-size: 9cqw;
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -.045em;
+}
+
 .ms-engage-cinema .order-variant {
-  margin: 2.7cqw 0 5.6cqw;
-  font-size: 5.7cqw;
-  color: #465975;
+  margin: 3cqw 0 0;
+  font-size: 5.8cqw;
+  line-height: 1.25;
+  color: #49617c;
 }
 
-.ms-engage-cinema .checkout-subtotal {
-  display: flex;
-  justify-content: space-between;
-  gap: 2cqw;
-  margin: 0 0 7cqw;
-  padding-top: 4.8cqw;
-  border-top: 1px solid #dce3ee;
-  font-size: 6.4cqw;
+.ms-engage-cinema .checkout-price {
+  margin: 10cqw 0 0;
+  color: #102037;
+  font-size: 14cqw;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.05em;
 }
 
 .ms-engage-cinema .checkout-place {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 18cqw;
+  min-height: 16.5cqw;
+  margin-top: 6cqw;
+  padding: 1.7cqw 2.5cqw;
   color: #fff;
-  background: #0955e0;
+  background: linear-gradient(155deg, #1f62eb, #0d46c8);
   border-radius: 5cqw;
-  font-size: 7cqw;
+  box-shadow: 0 2cqw 4cqw #1953d136;
+  font-size: 6.8cqw;
   font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .ms-engage-cinema .checkout-place::after {
@@ -452,3 +577,35 @@
   100% { transform: scale(1.6); opacity: 0; }
 }
 @keyframes ms-cinema-check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* The home film starts behind the sticky bar. Its menu panels retain their reading surfaces. */
+.ms-site .ms-nav--over-film {
+  margin-block-end: -65px;
+  border-color: #fff5;
+  background: linear-gradient(115deg, #20273394, #15192580);
+}
+
+.ms-site .ms-nav--over-film:not(:has(.ms-nav__toggle[aria-expanded='true'])) {
+  backdrop-filter: blur(20px) saturate(1.2);
+}
+
+.ms-nav--over-film :is(.ms-nav__brand, .ms-nav__trigger, .ms-nav__account, .ms-nav__toggle) {
+  color: #fffaf2;
+}
+
+.ms-nav--over-film .ms-nav__bar .ms-language__label { color: #fffaf2; }
+.ms-nav--over-film .ms-nav__bar .ms-language__select {
+  background-color: #ffffff20;
+  border-color: #fff6;
+  color: #fffaf2;
+  color-scheme: dark;
+}
+
+.ms-nav--over-film .ms-nav__bar .ms-nav__cta {
+  background: #fff7e9ed;
+  color: #172030;
+}
+
+.ms-nav--over-film .ms-nav__bar :is(.ms-nav__trigger, .ms-nav__account):hover,
+.ms-nav--over-film .ms-nav__trigger[aria-expanded='true'] { background: #ffffff26; color: #fff; }
+.ms-nav--over-film .ms-nav__toggle { border-color: #fff6; }

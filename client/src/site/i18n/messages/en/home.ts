@@ -1,11 +1,10 @@
 /** Homepage copy. Code samples are not here: they are not translated (see ../../../compositions.tsx). */
 export const home = {
   cinema: {
-    title: "Cart recovery demo",
+    title: "Alex’s story",
+    reminder: "Alex, your runners are still in your cart.",
     summary: "Alex leaves a pair of sneakers behind, gets a cart reminder and returns to complete his order.",
     skip: "Skip to channels",
-    checkout: "Checkout",
-    subtotal: "Subtotal",
     placeOrder: "Place order",
     confirmed: "Order confirmed",
     thanks: "Thanks, Alex.",

@@ -6,31 +6,56 @@ import { CINEMA_CHANNELS, CINEMA_MEDIA, cinemaChannelLabel } from './engageCinem
 import './engage-cinema.css';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const PORTRAIT_FILM = '(max-width: 760px)';
 const SHOE_IMAGE = CINEMA_MEDIA + '/sapphire-runner.webp';
 
-const ENDING = [
-  { moment: 'whatsapp', delay: 700 },
-  { moment: 'email', delay: 650 },
-  { moment: 'sms', delay: 650 },
-  { moment: 'checkout', delay: 1370 },
-  { moment: 'tap', delay: 410 },
-  { moment: 'confirmed', delay: 0 },
-] as const;
+const FILM_MEDIA = '/assets/engage-cinema-v2';
+const PHONE_SHOT = FILM_MEDIA + '/phone-shot.webp';
+const SHOE_NAME = 'Sapphire Runner';
 
-type Moment = 'film' | 'settled' | (typeof ENDING)[number]['moment'];
+type Moment = { kind: 'film' | 'checkout' | 'tap' | 'confirmed' | 'settled' }
+  | { kind: 'notice'; received: number; parked: number; departing: boolean };
+
+const STACK_LIMIT = 4;
 
 // The film plays once per document. Returning from a channel restores the receipt immediately.
 let storyCompleted = false;
+const FIRST_NOTICE: Moment = { kind: 'notice', received: 1, parked: 0, departing: false };
 
 function initialMoment(): Moment {
-  return storyCompleted || window.matchMedia?.(REDUCED_MOTION).matches ? 'settled' : 'film';
+  return { kind: storyCompleted || window.matchMedia?.(REDUCED_MOTION).matches ? 'settled' : 'film' };
 }
 
-function followPhoneInPortrait(video: HTMLVideoElement): void {
-  const frame = video.currentTime * 24;
+function nextMoment(moment: Moment): { after: number; next: Moment } | undefined {
+  if (moment.kind === 'checkout') return { after: 1950, next: { kind: 'tap' } };
+  if (moment.kind === 'tap') return { after: 410, next: { kind: 'confirmed' } };
+  if (moment.kind !== 'notice') return;
+  const { received, parked } = moment;
+  if (!moment.departing) {
+    const canReceive = received < CINEMA_CHANNELS.length && received - parked < STACK_LIMIT;
+    return {
+      after: received === 1 ? 830 : 560,
+      next: canReceive ? { ...moment, received: received + 1 } : { ...moment, departing: true },
+    };
+  }
+  if (parked + 1 === CINEMA_CHANNELS.length) return { after: 510, next: { kind: 'checkout' } };
+  const moreIncoming = received < CINEMA_CHANNELS.length;
+  return {
+    after: parked === 0 ? 740 : 540,
+    next: {
+      kind: 'notice',
+      received: received + Number(moreIncoming),
+      parked: parked + 1,
+      departing: !moreIncoming,
+    },
+  };
+}
+
+function followPhoneInPortrait(video: HTMLVideoElement, time: number): void {
+  const frame = Math.round(time * 24);
   let anchor = 69;
   if (frame < 70) anchor = 68 + (4.5 * frame) / 70;
-  else if (frame < 131) anchor = 31;
+  else if (frame < 131) anchor = 28.5;
   else if (frame < 197) anchor = 38;
   else if (frame < 242) anchor = 52;
   else if (frame < 330) {
@@ -45,53 +70,72 @@ export function EngageCinema(): JSX.Element {
   const locale = useLocale();
   const hrefFor = useSiteHref();
   const { hash } = useLocation();
-  const [moment, setMoment] = useState<Moment>(() => hash ? 'settled' : initialMoment());
+  const [moment, setMoment] = useState<Moment>(() => hash ? { kind: 'settled' } : initialMoment());
   const [announcement, setAnnouncement] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
+  const filmBackdrop = useRef<HTMLCanvasElement>(null);
+  const shot = useRef<HTMLImageElement>();
   const firstChannel = useRef<HTMLAnchorElement>(null);
   const focusFirstChoice = useRef(false);
 
-  const settled = moment === 'settled';
-  const confirmed = moment === 'confirmed' || settled;
-  const showOrderScreen = confirmed || moment === 'checkout' || moment === 'tap';
-  const photo = showOrderScreen || moment === 'film' ? 'idle' : moment;
-  const subtotal = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
+  const settled = moment.kind === 'settled';
+  const confirmed = moment.kind === 'confirmed' || settled;
+  const isFirstDeparture = moment.kind === 'notice' && moment.parked === 0 && moment.departing;
+  const originalFraming = moment.kind === 'notice' && moment.parked === 0 && !isFirstDeparture;
+  const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
+  const price = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
 
   useEffect(() => {
     const preference = window.matchMedia?.(REDUCED_MOTION);
     const settleOnPreferenceChange = (event: MediaQueryListEvent) => {
-      if (event.matches) setMoment('settled');
+      if (event.matches) setMoment({ kind: 'settled' });
     };
     preference?.addEventListener?.('change', settleOnPreferenceChange);
     return () => preference?.removeEventListener?.('change', settleOnPreferenceChange);
   }, []);
 
   useEffect(() => {
-    if (moment !== 'film' || hash) return;
+    if (moment.kind !== 'film' || hash) return;
     const video = videoRef.current;
     if (!video) return;
     let active = true;
     let frameRequest: number | undefined;
-    const updateFrame = () => {
+    const portrait = window.matchMedia?.(PORTRAIT_FILM);
+    const backdrop = filmBackdrop.current;
+    let context: CanvasRenderingContext2D | null | undefined;
+    const drawFrame = (time: number) => {
+      if (!portrait?.matches) return;
+      followPhoneInPortrait(video, time);
+      if (!backdrop || video.readyState < 2) return;
+      if (context === undefined) {
+        context = backdrop.getContext('2d', { alpha: false });
+        if (context) backdrop.dataset.frame = '';
+      }
+      context?.drawImage(video, 0, 0, backdrop.width, backdrop.height);
+    };
+    const updateFrame: VideoFrameRequestCallback = (_now, frame) => {
       if (!active) return;
-      followPhoneInPortrait(video);
+      drawFrame(frame.mediaTime);
       frameRequest = video.requestVideoFrameCallback(updateFrame);
     };
-    if ('requestVideoFrameCallback' in video) {
+    const updateFromTime = () => drawFrame(video.currentTime);
+    if (typeof video.requestVideoFrameCallback === 'function') {
       frameRequest = video.requestVideoFrameCallback(updateFrame);
+    } else {
+      video.addEventListener('timeupdate', updateFromTime);
     }
-    for (const scene of ['whatsapp', 'email', 'sms', 'idle']) {
-      const image = new Image();
-      image.src = CINEMA_MEDIA + '/scene-' + scene + '.webp';
-    }
+    const photo = new Image();
+    photo.src = PHONE_SHOT;
+    shot.current = photo;
     const shoe = new Image();
     shoe.src = SHOE_IMAGE;
-    video.play()?.catch(() => { if (active) setMoment('settled'); });
+    video.play()?.catch(() => { if (active) setMoment({ kind: 'settled' }); });
     return () => {
       active = false;
       if (frameRequest !== undefined) video.cancelVideoFrameCallback(frameRequest);
+      video.removeEventListener('timeupdate', updateFromTime);
     };
-  }, [moment, hash]);
+  }, [moment.kind, hash]);
 
   useEffect(() => {
     if (confirmed) storyCompleted = true;
@@ -99,56 +143,65 @@ export function EngageCinema(): JSX.Element {
       firstChannel.current?.focus({ preventScroll: true });
       focusFirstChoice.current = false;
     }
-    const stepIndex = ENDING.findIndex((step) => step.moment === moment);
-    const step = ENDING[stepIndex];
-    const next = ENDING[stepIndex + 1];
-    if (!step || !next) return;
-    const timer = window.setTimeout(() => setMoment(next.moment), step.delay);
+    const pending = nextMoment(moment);
+    if (!pending) return;
+    const timer = window.setTimeout(() => setMoment(pending.next), pending.after);
     return () => window.clearTimeout(timer);
   }, [moment, confirmed, settled]);
 
   // Hash-addressed content already gives the visitor a destination below the film.
   useEffect(() => {
-    if (hash && moment === 'film') setMoment('settled');
+    if (hash && moment.kind === 'film') setMoment({ kind: 'settled' });
   }, [hash, moment]);
+
+  const finishFilm = () => {
+    const continueFromLastFrame = () => {
+      setMoment((current) => current.kind === 'film' ? FIRST_NOTICE : current);
+    };
+    if (shot.current?.complete || !shot.current?.decode) continueFromLastFrame();
+    else void shot.current.decode().then(continueFromLastFrame, continueFromLastFrame);
+  };
 
   const skip = () => {
     focusFirstChoice.current = true;
-    setMoment('settled');
+    setMoment({ kind: 'settled' });
   };
 
   return (
     <section id="engage-cinema" className="ms-engage-cinema" data-testid="engage-cinema" aria-labelledby="cinema-title">
       <h2 id="cinema-title" className="sr-only">{copy.title}</h2>
       <p className="sr-only">{copy.summary}</p>
-      {moment !== 'film' && !settled && <p className="sr-only" aria-live="polite">{announcement}</p>}
-      {moment === 'film' ? (
+      {moment.kind !== 'film' && !settled && <p className="sr-only" aria-live="polite">{announcement}</p>}
+      {moment.kind === 'film' ? (
         <>
+          <canvas ref={filmBackdrop} className="film-backdrop" width={240} height={135} aria-hidden />
           <video
             className="film"
             ref={videoRef}
-            src={CINEMA_MEDIA + '/alexs-story-cut.mp4'}
+            src={FILM_MEDIA + '/alexs-story-continuous.mp4'}
             poster={CINEMA_MEDIA + '/alex-poster.webp'}
             muted
             playsInline
             disablePictureInPicture
             aria-hidden
-            onTimeUpdate={(event) => {
-              const video = event.currentTarget;
-              if (typeof video.requestVideoFrameCallback !== 'function') followPhoneInPortrait(video);
-            }}
-            onEnded={() => setMoment('whatsapp')}
-            onError={() => setMoment('settled')}
+            onEnded={finishFilm}
+            onError={() => setMoment({ kind: 'settled' })}
           />
           <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
         </>
       ) : (
-        <div className="channel-reveal" data-animate={!settled || undefined} data-testid="cinema-ending">
+        <div
+          className="channel-reveal"
+          data-animate={!settled || undefined}
+          data-camera={originalFraming ? 'original' : 'reframed'}
+          data-pulling-back={isFirstDeparture || undefined}
+          data-testid="cinema-ending"
+        >
           <div className="reveal-view">
             <div className="reveal-plane">
-              <img className="reveal-photo" src={CINEMA_MEDIA + '/scene-' + photo + '.webp'} alt="" />
+              <img className="reveal-photo" src={PHONE_SHOT} alt="" />
               {showOrderScreen && (
-                <div className="order-screen" data-step={moment} dir={locale.dir}>
+                <div className="order-screen" data-step={moment.kind} dir={locale.dir}>
                   <div className="order-status" dir="ltr" aria-hidden>
                     <span>12:24</span>
                     <span className="camera-island" />
@@ -170,16 +223,15 @@ export function EngageCinema(): JSX.Element {
                       <p>{copy.thanks}</p>
                       <figure>
                         <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt={copy.shoeAlt} />
-                        <figcaption>Sapphire Runner</figcaption>
+                        <figcaption>{SHOE_NAME}</figcaption>
                       </figure>
                     </div>
                   ) : (
                     <div className="checkout-screen" aria-hidden>
-                      <p className="checkout-heading">{copy.checkout}</p>
                       <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt="" />
-                      <strong className="order-product-name">Sapphire Runner</strong>
+                      <p className="order-product-name">{SHOE_NAME}</p>
                       <p className="order-variant">{copy.variant}</p>
-                      <p className="checkout-subtotal"><span>{copy.subtotal}</span><strong>{subtotal}</strong></p>
+                      <p className="checkout-price">{price}</p>
                       <span className="checkout-place">{copy.placeOrder}</span>
                     </div>
                   )}
@@ -189,40 +241,52 @@ export function EngageCinema(): JSX.Element {
             </div>
           </div>
           <div className="reveal-tint" aria-hidden />
-          {confirmed && (
-            <nav
-              className="channel-network"
-              aria-labelledby="cinema-choices"
-              onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget && event.animationName === 'ms-cinema-choices-ready') {
-                  setAnnouncement(copy.choose);
-                }
-              }}
-            >
-              <div className="channel-prompt" dir={locale.dir}>
-                <p className="cinema-demo-caption">{copy.title}</p>
+          <nav
+            className="channel-network"
+            data-choices={confirmed || undefined}
+            aria-hidden={!confirmed}
+            aria-labelledby={confirmed ? 'cinema-choices' : undefined}
+          >
+            {confirmed && (
+              <div className="channel-prompt" dir={locale.dir} onAnimationEnd={() => setAnnouncement(copy.choose)}>
                 <h3 id="cinema-choices">{copy.choose}</h3>
               </div>
-              {CINEMA_CHANNELS.map((channel, index) => (
+            )}
+            {CINEMA_CHANNELS.map((channel, index) => {
+              if (moment.kind === 'notice' && index >= moment.received) return null;
+              let placement = 'parked';
+              if (moment.kind === 'notice' && index >= moment.parked) {
+                placement = index === moment.parked && moment.departing ? 'moving' : 'on-phone';
+              }
+              const name = cinemaChannelLabel(channel.label, copy);
+              return (
                 <Link
                   className="channel-link"
                   key={channel.id}
                   ref={index === 0 ? firstChannel : undefined}
                   to={hrefFor('/engage#channel-' + channel.id)}
+                  data-channel={channel.id}
+                  data-placement={placement}
+                  tabIndex={confirmed ? undefined : -1}
+                  onClick={(event) => { if (!confirmed) event.preventDefault(); }}
+                  aria-label={name}
                   style={{
                     '--x': channel.x,
                     '--y': channel.y,
                     '--mobile-x': channel.mobileX,
-                    '--delay': (0.12 + index * 0.125) + 's',
-                    '--from': channel.x < 50 ? '12px' : '-12px',
+                    '--stack-row': moment.kind === 'notice' ? moment.received - index - 1 : 0,
                   } as CSSProperties}
                 >
                   <img src={CINEMA_MEDIA + '/icon-' + channel.id + '.svg'} width="44" height="44" alt="" />
-                  <span dir={locale.dir}>{cinemaChannelLabel(channel.label, copy)}</span>
+                  <span className="channel-name" dir={locale.dir}>{name}</span>
+                  <span className="notification-message" dir={locale.dir} aria-hidden>
+                    <strong>{channel.id === 'voice' ? copy.voice : SHOE_NAME}</strong>
+                    <span>{copy.reminder}</span>
+                  </span>
                 </Link>
-              ))}
-            </nav>
-          )}
+              );
+            })}
+          </nav>
         </div>
       )}
     </section>
