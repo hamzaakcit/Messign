@@ -44,6 +44,13 @@ export function pushUnsubscribeIpLimit(): number { return cap(process.env.ENGAGE
 export function pushUnsubscribeInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_UNSUBSCRIBE_PER_INSTALL_MIN, 60); }
 export function pushStatusIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_STATUS_PER_IP, 60); }
 export function pushStatusInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_STATUS_PER_INSTALL_MIN, 120); }
+// A click's token already proves it was legitimately issued (pushClickToken.ts) — this cap exists only to
+// bound how many click requests one IP can throw at the public, site-key-free endpoint, not to bound clicks
+// by a real subscriber.
+export function pushClickIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_CLICK_PER_IP, 120); }
+// Test sends are admin-authenticated, so the per-install cap (not per-IP) is what actually bounds them —
+// generous enough for an admin iterating on a draft, far below anything that could look like real delivery.
+export function pushTestSendInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_TEST_SEND_PER_INSTALL_MIN, 10); }
 
 function allow(key: string, limit: number, now = Date.now()): boolean {
   if (buckets.size > 20_000) {
@@ -150,4 +157,12 @@ export function allowPushStatusIp(ip: string): boolean {
 
 export function allowPushStatusInstall(installationId: string): boolean {
   return allow(`push-status-inst:${installationId}`, pushStatusInstallMinuteLimit());
+}
+
+export function allowPushClickIp(ip: string): boolean {
+  return allow(`push-click:${ip}`, pushClickIpLimit());
+}
+
+export function allowPushTestSendInstall(installationId: string): boolean {
+  return allow(`push-test-send-inst:${installationId}`, pushTestSendInstallMinuteLimit());
 }

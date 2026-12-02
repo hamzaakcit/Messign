@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { catalogFor, type SiteCatalog } from './catalogs';
+import { readCatalog, type SiteCatalog } from './catalogs';
 import { LOCALE_REGISTRY, type LocaleEntry } from './locales';
 
 /**
@@ -9,12 +9,13 @@ import { LOCALE_REGISTRY, type LocaleEntry } from './locales';
  */
 export interface PublicSiteConfig {
   readonly registry: readonly LocaleEntry[];
+  /** Returns the catalog, or throws while it loads (a promise) or when it failed (a CatalogLoadError). See readCatalog. */
   readonly catalogFor: (entry: LocaleEntry) => SiteCatalog;
 }
 
 export const productionPublicSiteConfig: PublicSiteConfig = {
   registry: LOCALE_REGISTRY,
-  catalogFor,
+  catalogFor: readCatalog,
 };
 
 const PublicSiteConfigContext = createContext<PublicSiteConfig>(productionPublicSiteConfig);

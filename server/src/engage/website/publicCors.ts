@@ -13,6 +13,7 @@ export const WEBSITE_PUSH_CONFIG_PATH = '/api/engage/website/v1/push/config';
 export const WEBSITE_PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
 export const WEBSITE_PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 export const WEBSITE_PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
+export const WEBSITE_PUSH_CLICK_PATH = '/api/engage/website/v1/push/click';
 
 export function isWebsiteResolvePath(url: string | undefined): boolean {
   return websitePath(url) === WEBSITE_RESOLVE_PATH;
@@ -25,7 +26,8 @@ export function isWebsitePublicPath(url: string | undefined): boolean {
     || path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_CONSENT_PATH
     || path === WEBSITE_EVENTS_PATH
     || path === WEBSITE_PUSH_CONFIG_PATH || path === WEBSITE_PUSH_SUBSCRIBE_PATH
-    || path === WEBSITE_PUSH_UNSUBSCRIBE_PATH || path === WEBSITE_PUSH_STATUS_PATH;
+    || path === WEBSITE_PUSH_UNSUBSCRIBE_PATH || path === WEBSITE_PUSH_STATUS_PATH
+    || path === WEBSITE_PUSH_CLICK_PATH;
 }
 
 export function isWebsiteEventsPath(url: string | undefined): boolean {
@@ -48,8 +50,33 @@ export function setWebsiteCors(res: Response, origin: string): void {
  * OPTIONS has no site key. Reflect the origin only when a non-disabled installation
  * for this process environment has that exact origin.
  */
+/**
+ * The click endpoint answers its own preflight with a wildcard origin, never the registered-origin lookup
+ * every other website path uses below. It has no site key to resolve a registered origin from in the first
+ * place (same reason pushClickToken.ts's token carries its own proof), and a wildcard here is safe because
+ * the only thing a caller can ever do with it is present a token — unforgeable, and narrowly scoped to
+ * flipping one already-sent notification's own send row to "clicked" exactly once (architecture doc §16).
+ */
+async function handlePushClickPreflight(req: Request, res: Response): Promise<void> {
+  if (!allowOptionsIp(clientIp(req))) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(429).end();
+    return;
+  }
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Max-Age', '600');
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(204).end();
+}
+
 export async function handleWebsitePreflight(req: Request, res: Response): Promise<void> {
   try {
+    if (websitePath(req.originalUrl ?? req.url) === WEBSITE_PUSH_CLICK_PATH) {
+      await handlePushClickPreflight(req, res);
+      return;
+    }
     const origin = req.header('origin');
     const environment = processWebsiteEnvironment();
     if (!origin || !environment) {

@@ -5,7 +5,7 @@ import { resolve } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { useAuthStore } from '@/stores/authStore';
-import { CATALOGS } from '@/site/i18n/catalogs';
+import { loadCatalog } from '@/site/i18n/catalogs';
 import { format } from '@/site/i18n/format';
 import { enCatalog } from '@/site/i18n/messages/en';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
@@ -37,8 +37,10 @@ const PREFERENCE_KEY = 'messign.public.locale';
 const NOTICE_KEY = 'messign.public.localeNoticeDismissed';
 const SITE = 'https://www.messign.com';
 
-const tr = CATALOGS.tr!;
-const ar = CATALOGS.ar!;
+/** The catalogs load on demand, so the suite waits for them once, before it describes its cases. */
+const localeOf = (id: string) => LOCALE_REGISTRY.find((entry) => entry.id === id)!;
+const tr = await loadCatalog(localeOf('tr'));
+const ar = await loadCatalog(localeOf('ar'));
 
 /** Every public page, as an address after the locale segment, with the heading its catalog gives it. */
 const PAGES: Array<{ path: string; heading: (c: typeof tr) => string }> = [
@@ -241,8 +243,8 @@ describe('language switching keeps the visitor on the equivalent page', () => {
   it('switching never sends the visitor to an unpublished locale', async () => {
     renderAt('/en/engage');
     const options = within(screen.getByLabelText(enCatalog.localeUi.selector.label)).getAllByRole('option');
-    expect(options.map((option) => option.getAttribute('value'))).toEqual(['en', 'tr', 'ar']);
-    expect(options.map((option) => option.textContent)).toEqual(['English', 'Türkçe', 'العربية']);
+    expect(options.map((option) => option.getAttribute('value'))).toEqual(['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-BR']);
+    expect(options.map((option) => option.textContent)).toEqual(['English', 'Türkçe', 'العربية', 'Español', 'Français', 'Deutsch', 'Português (Brasil)']);
   });
 
   it('the selector marks the current language both visually and for assistive technology', async () => {
@@ -392,6 +394,10 @@ describe('metadata, canonical addresses and alternates', () => {
       ['en', `${SITE}/en/engage`],
       ['tr', `${SITE}/tr/engage`],
       ['ar', `${SITE}/ar/engage`],
+      ['es', `${SITE}/es/engage`],
+      ['fr', `${SITE}/fr/engage`],
+      ['de', `${SITE}/de/engage`],
+      ['pt-BR', `${SITE}/pt-br/engage`],
       ['x-default', `${SITE}/en/engage`],
     ]);
   });
@@ -430,7 +436,7 @@ describe('metadata, canonical addresses and alternates', () => {
 describe('no link leads to an unpublished page', () => {
   for (const [code] of [['tr'], ['ar']] as const) {
     it(`${code}: every link on the public pages stays in the published set`, async () => {
-      const unpublished = ['es', 'fr', 'de', 'pt-br'];
+      const unpublished = ['zz'];
       for (const page of PAGES.slice(0, 4)) {
         const view = renderAt(`/${code}/${page.path}`);
         await screen.findByRole('heading', { level: 1 });

@@ -42,6 +42,7 @@ function campaign(over: Record<string, unknown> = {}) {
     iconUrl: null, imageUrl: null, destinationUrl: null, actions: [], audienceRule: { all: true },
     status: 'scheduled', scheduledAt: '2026-01-01T00:00:00.000Z', timezone: 'UTC', createdAt: '2026-01-01T00:00:00.000Z',
     sendCounts: { queued: 3, sending: 0, accepted: 0, failed: 0, clicked: 0 },
+    clicks: { totalClicks: 0, uniqueClickedSends: 0, clickThroughRate: null, byAction: {} },
     ...over,
   };
 }

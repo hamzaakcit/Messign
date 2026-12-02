@@ -7,20 +7,52 @@ import { localizedPath, splitLocalePath } from './paths';
 import { browserStorage, selectableLocales, writeSavedLocale } from './preference';
 
 /**
+ * The page a language choice opened, by pathname. When that page is shown, its focus is set by the site shell: the selector
+ * can be replaced while the new language loads, so focus would otherwise be lost to the page body.
+ */
+let pendingFocusPathname: string | null = null;
+
+export function requestContentFocusAt(pathname: string): void {
+  pendingFocusPathname = pathname;
+}
+
+/**
+ * True once, when the page now shown is the one a language choice opened. Every page change clears the request, so one that
+ * never rendered (a failed catalog, or a back or forward step) cannot move focus later.
+ */
+export function takeContentFocusRequest(pathname: string): boolean {
+  const requested = pendingFocusPathname === pathname;
+  pendingFocusPathname = null;
+  return requested;
+}
+
+/**
  * Language choice for the public site. It is a native <select>, so it needs no focus management and cannot trap focus in
  * the desktop header or in the mobile dialog. Each option is labelled with its native name.
  *
  * It renders nothing unless at least two locales are published: a one-item list would look like a choice that does not
  * exist. Choosing a language opens the same page in that locale and remembers the choice.
+ *
+ * `current` and `label` are given when the selector is shown outside a locale's provider, while that locale's catalog is
+ * still loading. Then the label comes from the status copy, and the selected option is the page's own locale.
  */
-export function LanguageSelector({ registry: override }: { registry?: readonly LocaleEntry[] }): JSX.Element | null {
+export function LanguageSelector({
+  registry: override,
+  current: currentOverride,
+  label,
+}: {
+  registry?: readonly LocaleEntry[];
+  current?: LocaleEntry;
+  label?: string;
+}): JSX.Element | null {
   const registry = override ?? usePublicSiteConfig().registry;
-  const current = useLocale();
+  const providedLocale = useLocale();
   const catalog = useCatalog();
   const navigate = useNavigate();
   const { pathname, search, hash } = useLocation();
   const id = useId();
   const options = selectableLocales(registry);
+  const current = currentOverride ?? providedLocale;
 
   if (options.length < 2) return null;
 
@@ -28,7 +60,7 @@ export function LanguageSelector({ registry: override }: { registry?: readonly L
   return (
     <div className="ms-language">
       <label htmlFor={id} className="ms-language__label">
-        {catalog.localeUi.selector.label}
+        {label ?? catalog.localeUi.selector.label}
       </label>
       <select
         id={id}
@@ -38,7 +70,9 @@ export function LanguageSelector({ registry: override }: { registry?: readonly L
           const next = options.find((entry) => entry.id === event.target.value);
           if (!next) return;
           writeSavedLocale(browserStorage(), next.id, registry);
-          navigate(localizedPath(`${rest}${search}${hash}`, next));
+          const target = localizedPath(`${rest}${search}${hash}`, next);
+          requestContentFocusAt(target.split(/[?#]/)[0] ?? target);
+          navigate(target);
         }}
       >
         {options.map((entry) => (

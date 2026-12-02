@@ -2,6 +2,78 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-01 · Website push notifications, Phase 7.1 (production readiness) — closed the gaps 7f left open
+- **Done, the six things asked for.** (1) **Click tracking**, end to end: a per-send HMAC token
+  (`server/src/engage/website/pushClickToken.ts`, domain-separated from every other use of the master key) in
+  the push payload, a new public endpoint (`server/src/engage/website/pushClick.ts`) that verifies it before
+  any database access and then a compare-and-swap (`accepted` → `clicked`) that makes a duplicate click a safe
+  no-op rather than a double count, a `clicked_action` column (migration 152) validated against the
+  campaign's own action list, and a `push_clicked` website event alongside the existing `push_delivered`.
+  (2) **Test notifications**: a new admin route that sends once, directly, to a chosen existing subscription
+  (never a raw endpoint) through the exact same `sendOne`/`pushDispatchDeps` path real sends use, never
+  writing a `website_push_sends` row — so it can never appear in a real campaign's analytics — titled
+  `[Test] …` so it's visibly distinguishable, rate-limited per installation.
+  (3) **Pause/resume**: the `paused` campaign status existed since migration 150 with nothing ever setting
+  it; `claimDueSends` now excludes a paused campaign's sends entirely (locking only the send rows, never the
+  campaign row, so an admin's pause/resume never contends with a dispatch tick), which is also what protects
+  a crashed worker's stale `sending` lease from being reclaimed mid-pause.
+  (4) **Delivery-metric audit**: decided to keep the `push_delivered` event name (renaming it would be
+  exactly the breaking schema change this phase was told not to make) and instead fixed the label where an
+  admin actually reads it — the Analytics tab's new `EVENT_LABEL` map. Added `clicks` metrics to every
+  campaign (`totalClicks`, `uniqueClickedSends`, `clickThroughRate` over *accepted* sends specifically, and
+  a per-action breakdown).
+  (5) **Browser/service-worker validation**: a new test (`sdk/src/push-worker.test.ts`) bundles
+  `push-worker.ts` the same way `build-sdk.mjs` builds the real `push-sw.js` artifact and runs that exact
+  bundle in a bare `vm` (jsdom cannot host a service worker — it's not a Window) — proving the click-report
+  and destination-open are independent (a reporting failure never blocks the destination), the action id is
+  carried through, and cross-origin navigation is still refused. (6) A new
+  `docs/engagement-platform/website-push-pilot-checklist.md` for the first live installation, explicit about
+  exactly which parts of this feature nothing automated here can verify (a real browser's Push API, a real
+  device notification, a real click) versus what's already covered and how.
+- **A real bug found and fixed while testing, not scope creep — it's exactly the "worker restarts" case this
+  phase asked for:** `website_push_dispatch_work` (migration 151, Phase 7c) only ever looked for `queued`
+  rows, so an organization whose *only* due work was a stale `sending` lease (a worker that crashed mid-send)
+  was never even discovered by `runPushDispatch()`, which iterates exactly the organizations that function
+  returns — the lease sat forgotten until some unrelated new send for the same organization happened to
+  revive discovery. Migration 153 redefines the function to also match a stale lease, the same window
+  `claimDueSends` already uses to recover one. Found by a test that specifically resumed a paused campaign
+  with no other queued work in the same organization; fixed, then that same test (and every pre-existing
+  dispatch/campaign test) re-verified green.
+- **Security review** (architecture doc §17) over the new surfaces: click-token forgery and cross-tenant
+  attribution (not possible — proven by splicing one tenant's send id onto another's valid token), the click
+  endpoint's one deliberate wildcard-CORS exception (re-examined as a risk: the only action a token permits is
+  one bounded compare-and-swap, nothing is readable back, and it's accepted as a bounded risk rather than
+  "fixed" with a check the available data can't actually support), test-send scoping (cannot reach another
+  tenant's or another installation's subscription, never leaks into production analytics), and pause/resume
+  concurrency (no race found; the one real gap was in discovery, covered above, not in locking). **No real
+  vulnerability found.**
+- **No production deployment, no production migration, no live customer notification, no merge** — everything
+  above ran against local Postgres and the local test harness only, on a dedicated branch, per this phase's
+  own release restrictions.
+- **Tests:** 1 new unit test file (`pushClickToken.test.ts`, 13 tests, pure — no database), 1 new SDK test
+  file against the real built service-worker bundle (`push-worker.test.ts`, 8 tests), 1 new integration test
+  file against real Postgres + real HTTP (`engageWebsitePush71.integration.test.ts`, 15 tests: click
+  attribution including forged/cross-tenant tokens, campaign click metrics, test sends, pause/resume
+  including the worker-restart race), plus updates to the existing generic isolation test
+  (`engageIsolation.integration.test.ts`, whitelisting the new public `/push/click` route the same way the
+  other site-key-free push routes already were) and the existing campaign/dispatch tests' fixtures (a new
+  `clicks` field) — all green, alongside every pre-existing push test (dispatch, campaigns, subscriptions,
+  audience compiler), unchanged and still passing. Client (1020 tests) and SDK (117 tests) full suites ran
+  clean. The server's full suite, on this machine's shared local Postgres, showed scattered, unrelated
+  failures from another session's concurrent work on the same database (confirmed directly: `engage.
+  audit_log`/`audit_append` — not part of this branch's migrations — exist on that instance right now, and a
+  blanket grant I had to restore after an earlier environment repair kept getting narrowed/widened by that
+  same contention); every one of those failures was in a file this branch never touches. The actually
+  relevant, scoped slice — every website-push test file plus the import-lint allowlist test, 7 files, 84
+  tests — ran clean, repeatedly, isolated from that noise. CI's own ephemeral Postgres container is the
+  authoritative signal for the full suite; see the PR for its result.
+- **Remaining, honestly, same three items §14f/§15 of the architecture doc name:** the retention-window
+  question (ties to WP-35, not scheduled), the real-browser/real-device walkthrough (the new pilot checklist
+  is what covers it, not yet run against a live installation), and the iOS-version blind spot in
+  `detectPushSupport()` (unchanged from 7f, a shrinking edge case, not fixed here).
+- **Next:** the manual pilot checklist, run for real once a live Kitapyurdu/Lilyana installation exists; or
+  WP-31 (security hardening) per the backlog, unrelated to this track.
+
 ## 2026-12-01 · Website push notifications, Phase 7f (E2E testing + security review + browser-support docs) — track complete
 - **Done:** the three things 7f's own definition of done named. (1) A new end-to-end test
   (`server/src/__tests__/engage/engageWebsitePushE2E.integration.test.ts`) that closes the one seam 7a-7e's
