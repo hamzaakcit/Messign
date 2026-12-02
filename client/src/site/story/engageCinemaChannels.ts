@@ -1,8 +1,8 @@
 export const CINEMA_MEDIA = '/assets/engage-cinema-v1';
 
 export const CINEMA_CHANNELS = [
-  { id: 'whatsapp', label: 'WhatsApp', x: 24, y: 22, mobileX: 21, learnHref: '/engage#send-decisions' },
   { id: 'email', label: 'email', x: 76, y: 22, mobileX: 79, learnHref: '/engage#email' },
+  { id: 'whatsapp', label: 'WhatsApp', x: 24, y: 22, mobileX: 21, learnHref: '/engage#send-decisions' },
   { id: 'sms', label: 'SMS', x: 79, y: 40, mobileX: 83, learnHref: '/infrastructure' },
   { id: 'popup', label: 'popup', x: 21, y: 40, mobileX: 17, learnHref: '/engage#journeys' },
   { id: 'facebook', label: 'Facebook', x: 79, y: 60, mobileX: 83, learnHref: '/engage#journeys' },
