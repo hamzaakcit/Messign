@@ -1,11 +1,10 @@
 /** Ana sayfa metinleri. Kod örnekleri burada değildir; çevrilmezler (../../../compositions.tsx). */
 export const home = {
   cinema: {
-    title: "Sepet kurtarma demosu",
+    title: "Alex’in hikâyesi",
+    reminder: "Alex, ayakkabıların hâlâ sepetinde.",
     summary: "Alex beğendiği ayakkabıyı bırakır, sepet hatırlatması alır ve siparişini tamamlamak için geri döner.",
     skip: "Kanallara geç",
-    checkout: "Ödeme",
-    subtotal: "Ara toplam",
     placeOrder: "Sipariş ver",
     confirmed: "Sipariş onaylandı",
     thanks: "Teşekkürler, Alex.",
