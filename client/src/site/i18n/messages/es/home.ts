@@ -1,6 +1,7 @@
 /** Textos de la página de inicio. Los ejemplos de código no están aquí: no se traducen (../../../compositions.tsx). Pendiente de revisión lingüística nativa. */
 export const home = {
   cinema: {
+    play: "Reproducir la historia",
     title: "La historia de Alex",
     reminder: "Alex, tus zapatillas siguen en el carrito.",
     summary: "Alex deja unas zapatillas, recibe un recordatorio del carrito y vuelve para completar su pedido.",

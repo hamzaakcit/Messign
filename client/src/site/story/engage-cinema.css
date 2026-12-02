@@ -37,12 +37,31 @@
   z-index: 4;
   top: 78px;
   right: clamp(20px, 4vw, 78px);
+}
+.ms-engage-cinema .skip-intro, .ms-engage-cinema .film-actions button {
   padding: .7rem 1rem;
-  border: 0;
+  border: 1px solid #ffffff45;
   border-radius: 8px;
   background: #17263e;
   color: #fff;
   font: inherit;
+  cursor: pointer;
+}
+.ms-engage-cinema .film-actions {
+  position: absolute;
+  z-index: 4;
+  inset: auto 0 11%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .65rem;
+  padding-inline: 1rem;
+}
+.ms-engage-cinema .film-actions button { min-height: 44px; }
+.ms-engage-cinema .film-actions .play-intro {
+  background: #fff;
+  color: #17263e;
+  font-weight: 650;
 }
 
 .ms-engage-cinema .channel-reveal {

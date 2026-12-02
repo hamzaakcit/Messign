@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSiteHref } from '../i18n/hooks';
 import { useCatalog, useLocale } from '../i18n/LocaleContext';
@@ -71,6 +71,7 @@ export function EngageCinema(): JSX.Element {
   const hrefFor = useSiteHref();
   const { hash } = useLocation();
   const [moment, setMoment] = useState<Moment>(() => hash ? { kind: 'settled' } : initialMoment());
+  const [needsPlay, setNeedsPlay] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const filmBackdrop = useRef<HTMLCanvasElement>(null);
@@ -84,6 +85,16 @@ export function EngageCinema(): JSX.Element {
   const originalFraming = moment.kind === 'notice' && moment.parked === 0 && !isFirstDeparture;
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
   const price = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
+
+  const playFilm = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultMuted = true;
+    video.muted = true;
+    void video.play()?.catch(() => {
+      if (videoRef.current === video && video.paused) setNeedsPlay(true);
+    });
+  }, []);
 
   useEffect(() => {
     const preference = window.matchMedia?.(REDUCED_MOTION);
@@ -129,13 +140,18 @@ export function EngageCinema(): JSX.Element {
     shot.current = photo;
     const shoe = new Image();
     shoe.src = SHOE_IMAGE;
-    video.play()?.catch(() => { if (active) setMoment({ kind: 'settled' }); });
+    // Some browsers leave the autoplay request pending. Keep playback and skip available.
+    const startupTimer = window.setTimeout(() => {
+      if (video.paused || video.currentTime === 0) setNeedsPlay(true);
+    }, 4000);
+    playFilm();
     return () => {
       active = false;
-      if (frameRequest !== undefined) video.cancelVideoFrameCallback(frameRequest);
+      window.clearTimeout(startupTimer);
+      if (frameRequest !== undefined) video.cancelVideoFrameCallback?.(frameRequest);
       video.removeEventListener('timeupdate', updateFromTime);
     };
-  }, [moment.kind, hash]);
+  }, [moment.kind, hash, playFilm]);
 
   useEffect(() => {
     if (confirmed) storyCompleted = true;
@@ -182,12 +198,22 @@ export function EngageCinema(): JSX.Element {
             poster={CINEMA_MEDIA + '/alex-poster.webp'}
             muted
             playsInline
+            preload="auto"
             disablePictureInPicture
             aria-hidden
+            onPlaying={() => setNeedsPlay(false)}
+            onPause={(event) => { if (!event.currentTarget.ended) setNeedsPlay(true); }}
             onEnded={finishFilm}
-            onError={() => setMoment({ kind: 'settled' })}
+            onError={finishFilm}
           />
-          <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
+          {needsPlay ? (
+            <div className="film-actions" dir={locale.dir}>
+              <button type="button" className="play-intro" onClick={playFilm}>{copy.play}</button>
+              <button type="button" onClick={skip}>{copy.skip}</button>
+            </div>
+          ) : (
+            <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
+          )}
         </>
       ) : (
         <div
