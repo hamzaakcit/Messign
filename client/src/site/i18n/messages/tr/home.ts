@@ -1,5 +1,24 @@
 /** Ana sayfa metinleri. Kod örnekleri burada değildir; çevrilmezler (../../../compositions.tsx). */
 export const home = {
+  cinema: {
+    title: "Sepet kurtarma demosu",
+    summary: "Alex beğendiği ayakkabıyı bırakır, sepet hatırlatması alır ve siparişini tamamlamak için geri döner.",
+    skip: "Kanallara geç",
+    checkout: "Ödeme",
+    subtotal: "Ara toplam",
+    placeOrder: "Sipariş ver",
+    confirmed: "Sipariş onaylandı",
+    thanks: "Teşekkürler, Alex.",
+    variant: "Safir / Turuncu · US 6",
+    shoeAlt: "Turuncu bağcıklı mavi Sapphire Runner ayakkabı",
+    choose: "Hangi kanalla başlamak istersiniz?",
+    demo: "Sepet kurtarma örneği",
+    back: "Kanallara dön",
+    email: "E-posta",
+    popup: "Açılır pencere",
+    push: "Anlık bildirimler",
+    voice: "Sesli arama",
+  },
   meta: {
     title: 'Messign: müşteri mesajları, gönderilmeden önce onaylanır',
     description:

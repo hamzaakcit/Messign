@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useCatalog } from './i18n/LocaleContext';
 import { useSiteHref } from './i18n/hooks';
 import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
+import { EngageChannelDemo } from './story/EngageChannelDemo';
 import { ApprovalAndDecisionStory } from './story/ApprovalAndDecisionStory';
 import { HeroStage } from './story/HeroStage';
 import { JourneyStory } from './story/JourneyStory';
@@ -26,6 +27,7 @@ export function EngagePage(): JSX.Element {
 
   return (
     <div data-testid="site-engage">
+      <EngageChannelDemo />
       <section className="story-hero" aria-labelledby="engage-title">
         <SiteContainer className="story-hero__grid">
           <div className="story-hero__text">

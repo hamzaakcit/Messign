@@ -130,7 +130,7 @@ describe('catalog completeness and placeholders', () => {
 
   // Words that are spelled the same in the target language (cognates or the glossary term). Each is a real word, not English left in place.
   const SAME_SPELLING: Record<string, Set<string>> = {
-    es: new Set(['Control', 'Roles', 'Error {status}']),
+    es: new Set(['Control', 'Roles', 'Error {status}', 'Subtotal']),
     fr: new Set(['Menu', 'Import', 'Segments', 'Message', 'Activation', 'Documentation', 'Solutions']),
   };
 

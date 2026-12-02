@@ -1,5 +1,24 @@
 /** Homepage copy. Code samples are not here: they are not translated (see ../../../compositions.tsx). */
 export const home = {
+  cinema: {
+    title: "Cart recovery demo",
+    summary: "Alex leaves a pair of sneakers behind, gets a cart reminder and returns to complete his order.",
+    skip: "Skip to channels",
+    checkout: "Checkout",
+    subtotal: "Subtotal",
+    placeOrder: "Place order",
+    confirmed: "Order confirmed",
+    thanks: "Thanks, Alex.",
+    variant: "Sapphire / Orange · US 6",
+    shoeAlt: "Blue Sapphire Runner sneaker with orange laces",
+    choose: "Which channel will you start with?",
+    demo: "Cart recovery example",
+    back: "Back to channels",
+    email: "Email",
+    popup: "Pop-up",
+    push: "Push Notifications",
+    voice: "Voice call",
+  },
   meta: {
     title: 'Messign: customer messages, approved before they run',
     description:

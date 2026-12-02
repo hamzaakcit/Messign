@@ -1,5 +1,24 @@
 /** Textes de la page d’accueil. Les exemples de code ne figurent pas ici : ils ne sont pas traduits (../../../compositions.tsx). En attente de relecture par un locuteur natif. */
 export const home = {
+  cinema: {
+    title: "Démo de récupération de panier",
+    summary: "Alex laisse une paire de baskets, reçoit un rappel et revient pour finaliser sa commande.",
+    skip: "Aller aux canaux",
+    checkout: "Finaliser l’achat",
+    subtotal: "Sous-total",
+    placeOrder: "Passer la commande",
+    confirmed: "Commande confirmée",
+    thanks: "Merci, Alex.",
+    variant: "Saphir / Orange · US 6",
+    shoeAlt: "Basket Sapphire Runner bleue à lacets orange",
+    choose: "Par quel canal souhaitez-vous commencer ?",
+    demo: "Exemple de récupération de panier",
+    back: "Retour aux canaux",
+    email: "E-mail",
+    popup: "Fenêtre contextuelle",
+    push: "Notifications push",
+    voice: "Appel vocal",
+  },
   meta: {
     title: 'Messign : messages clients, approuvés avant leur envoi',
     description:

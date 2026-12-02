@@ -149,6 +149,7 @@ describe('catalog completeness, placeholders and structure', () => {
     '.', 'scope', 'Pilot', 'Login', 'Workspace', 'Products', 'Developers', 'Company', 'Journey', 'Journeys', 'Engagement',
     'Automation', 'Enterprise', 'Wholesale', 'Support', 'Status', 'Control', 'Roles', 'Error {status}', 'Message', 'Activation',
     'Documentation', 'Solutions', 'Import', 'Menu', 'Menü', 'Segmente', 'Segmento', 'Segmentos', 'Code: {code}', 'Operation',
+    'Subtotal', 'Pop-up',
   ]);
   for (const [code] of LANGUAGES) {
     it(`${code}: every string that matches English is a product name, a code identifier, or a word spelled the same in ${code}`, () => {
