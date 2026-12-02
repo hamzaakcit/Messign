@@ -1,5 +1,24 @@
 /** Textos da página inicial. Os exemplos de código não estão aqui: não são traduzidos (../../../compositions.tsx). Ainda não revisado por um falante nativo. */
 export const home = {
+  cinema: {
+    title: "Demonstração de recuperação de carrinho",
+    summary: "Alex deixa um par de tênis, recebe um lembrete do carrinho e volta para concluir a compra.",
+    skip: "Ir para os canais",
+    checkout: "Finalizar compra",
+    subtotal: "Subtotal",
+    placeOrder: "Fazer pedido",
+    confirmed: "Pedido confirmado",
+    thanks: "Obrigado, Alex.",
+    variant: "Safira / Laranja · US 6",
+    shoeAlt: "Tênis Sapphire Runner azul com cadarços laranja",
+    choose: "Por qual canal você quer começar?",
+    demo: "Exemplo de recuperação de carrinho",
+    back: "Voltar aos canais",
+    email: "E-mail",
+    popup: "Pop-up",
+    push: "Notificações push",
+    voice: "Chamada de voz",
+  },
   meta: {
     title: 'Messign: mensagens para clientes, aprovadas antes de serem executadas',
     description:

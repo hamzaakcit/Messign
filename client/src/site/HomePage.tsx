@@ -3,6 +3,7 @@ import { ApprovalPreview } from './ApprovalPreview';
 import { CodeStage } from './compositions';
 import { useCatalog } from './i18n/LocaleContext';
 import { useSiteHref } from './i18n/hooks';
+import { EngageCinema } from './story/EngageCinema';
 import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
 
 /** The workflow, in the order a team uses it. Each step opens its section of the Engage page. */
@@ -22,6 +23,7 @@ export function HomePage(): JSX.Element {
 
   return (
     <div data-testid="site-home">
+      <EngageCinema />
       <section className="bg-[#f3f5f8]">
         <SiteContainer className="grid gap-12 pb-20 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16 lg:pb-28 lg:pt-24">
           <div>

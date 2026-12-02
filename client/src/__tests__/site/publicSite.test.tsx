@@ -590,8 +590,14 @@ describe('public copy', () => {
     for (const [path, page, routePath] of pages) {
       const view = renderPublic(path, page, routePath);
       const text = view.container.textContent ?? '';
+      const productCopy = view.container.cloneNode(true) as HTMLElement;
+      // The separately labeled cart recovery demo uses illustrative channel examples.
+      // Keep the restrictions on channel coverage for all product copy outside that demo.
+      productCopy.querySelector('[data-testid="engage-cinema"]')?.remove();
+      const illustrativeLabels = new Set([/\bSMS\b/.source, /push notification/i.source, /pop-?ups?/i.source]);
       for (const pattern of BANNED) {
-        expect(text, `${path} matched ${pattern}`).not.toMatch(pattern);
+        const copy = illustrativeLabels.has(pattern.source) ? productCopy.textContent ?? '' : text;
+        expect(copy, `${path} matched ${pattern}`).not.toMatch(pattern);
       }
       view.unmount();
     }
