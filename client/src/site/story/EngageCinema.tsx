@@ -38,10 +38,10 @@ function nextMoment(moment: Moment): { after: number; next: Moment } | undefined
       next: canReceive ? { ...moment, received: received + 1 } : { ...moment, departing: true },
     };
   }
-  if (parked + 1 === CINEMA_CHANNELS.length) return { after: 510, next: { kind: 'checkout' } };
+  if (parked + 1 === CINEMA_CHANNELS.length) return { after: 680, next: { kind: 'checkout' } };
   const moreIncoming = received < CINEMA_CHANNELS.length;
   return {
-    after: parked === 0 ? 740 : 540,
+    after: parked === 0 ? 780 : 680,
     next: {
       kind: 'notice',
       received: received + Number(moreIncoming),
@@ -194,7 +194,7 @@ export function EngageCinema(): JSX.Element {
           <video
             className="film"
             ref={videoRef}
-            src={FILM_MEDIA + '/alexs-story-continuous.mp4'}
+            src={FILM_MEDIA + '/alexs-story-simplified.mp4'}
             poster={CINEMA_MEDIA + '/alex-poster.webp'}
             muted
             playsInline
@@ -246,11 +246,6 @@ export function EngageCinema(): JSX.Element {
                         </svg>
                       </span>
                       <h3>{copy.confirmed}</h3>
-                      <p>{copy.thanks}</p>
-                      <figure>
-                        <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt={copy.shoeAlt} />
-                        <figcaption>{SHOE_NAME}</figcaption>
-                      </figure>
                     </div>
                   ) : (
                     <div className="checkout-screen" aria-hidden>
@@ -285,6 +280,7 @@ export function EngageCinema(): JSX.Element {
                 placement = index === moment.parked && moment.departing ? 'moving' : 'on-phone';
               }
               const name = cinemaChannelLabel(channel.label, copy);
+              const icon = CINEMA_MEDIA + '/icon-' + channel.id + '.svg';
               return (
                 <Link
                   className="channel-link"
@@ -303,11 +299,17 @@ export function EngageCinema(): JSX.Element {
                     '--stack-row': moment.kind === 'notice' ? moment.received - index - 1 : 0,
                   } as CSSProperties}
                 >
-                  <img src={CINEMA_MEDIA + '/icon-' + channel.id + '.svg'} width="44" height="44" alt="" />
-                  <span className="channel-name" dir={locale.dir}>{name}</span>
-                  <span className="notification-message" dir={locale.dir} aria-hidden>
-                    <strong>{channel.id === 'voice' ? copy.voice : SHOE_NAME}</strong>
-                    <span>{copy.reminder}</span>
+                  <span className="channel-glass" aria-hidden>
+                    <img src={icon} width="44" height="44" alt="" />
+                    <span className="channel-name" dir={locale.dir}>{name}</span>
+                  </span>
+                  <span className="notification-card" aria-hidden>
+                    <img src={icon} width="44" height="44" alt="" />
+                    <span className="notification-message" dir={locale.dir}>
+                      <span>{name}</span>
+                      <strong>{channel.id === 'voice' ? copy.voice : SHOE_NAME}</strong>
+                      <span>{copy.reminder}</span>
+                    </span>
                   </span>
                 </Link>
               );

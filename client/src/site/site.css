@@ -2171,25 +2171,9 @@
   gap: 0.5rem;
 }
 
-.ms-language__label {
-  font-size: 13px;
-  color: #3d4d63;
-}
+.ms-language__label { font-size: 13px; color: #3d4d63; }
 
-/* On a phone the select names its own language, so the visible label is hidden to keep the header on one row. The label
-   stays in the accessible name. */
 @media (max-width: 639px) {
-  .ms-language__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .ms-language__select {
-    padding-inline: 0.375rem;
-  }
   .ms-nav__actions {
     gap: 0.375rem;
   }
@@ -2198,19 +2182,10 @@
   }
 }
 
-/* Below 400 px the header's Explore button is hidden: the same link is the first item of the mobile dialog, so no
-   destination is lost. The header keeps the brand, the language choice and the menu button on one row. */
+/* The mobile dialog includes the Explore link at widths where it does not fit in the header. */
 @media (max-width: 399px) {
   .ms-nav__cta {
     display: none;
-  }
-  /* The longest native name ("Português (Brasil)") must not push the menu button off a 320 px screen. The closed control
-     shows the name truncated with an ellipsis; the open list still shows every name in full. */
-  .ms-language__select {
-    max-width: 8rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
   }
 }
 
@@ -2230,6 +2205,32 @@
   font: inherit;
   font-size: 14px;
 }
+
+.ms-language--compact {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: #101828;
+}
+
+.ms-language--compact .ms-language__select {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+}
+
+.ms-language--compact .ms-language__select:hover { background: rgb(128 138 157 / 0.15); }
+.ms-language--compact option { color: #101828; background: #fff; }
+.ms-language__icon { position: absolute; pointer-events: none; }
 
 .ms-language__select:focus-visible,
 .ms-locale-notice__link:focus-visible,
