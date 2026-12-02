@@ -6,10 +6,12 @@ import { CINEMA_CHANNELS, CINEMA_MEDIA, cinemaChannelLabel } from './engageCinem
 import './engage-cinema.css';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const PORTRAIT_FILM = '(max-width: 760px)';
 const SHOE_IMAGE = CINEMA_MEDIA + '/sapphire-runner.webp';
 
 const FILM_MEDIA = '/assets/engage-cinema-v2';
 const PHONE_SHOT = FILM_MEDIA + '/phone-shot.webp';
+const SHOE_NAME = 'Sapphire Runner';
 
 type Moment = { kind: 'film' | 'checkout' | 'tap' | 'confirmed' | 'settled' }
   | { kind: 'notice'; received: number; parked: number; departing: boolean };
@@ -25,21 +27,21 @@ function initialMoment(): Moment {
 }
 
 function nextMoment(moment: Moment): { after: number; next: Moment } | undefined {
-  if (moment.kind === 'checkout') return { after: 1540, next: { kind: 'tap' } };
+  if (moment.kind === 'checkout') return { after: 1950, next: { kind: 'tap' } };
   if (moment.kind === 'tap') return { after: 410, next: { kind: 'confirmed' } };
   if (moment.kind !== 'notice') return;
   const { received, parked } = moment;
   if (!moment.departing) {
     const canReceive = received < CINEMA_CHANNELS.length && received - parked < STACK_LIMIT;
     return {
-      after: received === 1 ? 750 : 470,
+      after: received === 1 ? 830 : 560,
       next: canReceive ? { ...moment, received: received + 1 } : { ...moment, departing: true },
     };
   }
   if (parked + 1 === CINEMA_CHANNELS.length) return { after: 510, next: { kind: 'checkout' } };
   const moreIncoming = received < CINEMA_CHANNELS.length;
   return {
-    after: parked === 0 ? 720 : 510,
+    after: parked === 0 ? 740 : 540,
     next: {
       kind: 'notice',
       received: received + Number(moreIncoming),
@@ -49,11 +51,11 @@ function nextMoment(moment: Moment): { after: number; next: Moment } | undefined
   };
 }
 
-function followPhoneInPortrait(video: HTMLVideoElement): void {
-  const frame = video.currentTime * 24;
+function followPhoneInPortrait(video: HTMLVideoElement, time: number): void {
+  const frame = Math.round(time * 24);
   let anchor = 69;
   if (frame < 70) anchor = 68 + (4.5 * frame) / 70;
-  else if (frame < 131) anchor = 31;
+  else if (frame < 131) anchor = 28.5;
   else if (frame < 197) anchor = 38;
   else if (frame < 242) anchor = 52;
   else if (frame < 330) {
@@ -71,6 +73,7 @@ export function EngageCinema(): JSX.Element {
   const [moment, setMoment] = useState<Moment>(() => hash ? { kind: 'settled' } : initialMoment());
   const [announcement, setAnnouncement] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
+  const filmBackdrop = useRef<HTMLCanvasElement>(null);
   const shot = useRef<HTMLImageElement>();
   const firstChannel = useRef<HTMLAnchorElement>(null);
   const focusFirstChoice = useRef(false);
@@ -80,7 +83,7 @@ export function EngageCinema(): JSX.Element {
   const isFirstDeparture = moment.kind === 'notice' && moment.parked === 0 && moment.departing;
   const originalFraming = moment.kind === 'notice' && moment.parked === 0 && !isFirstDeparture;
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
-  const subtotal = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
+  const price = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
 
   useEffect(() => {
     const preference = window.matchMedia?.(REDUCED_MOTION);
@@ -97,13 +100,29 @@ export function EngageCinema(): JSX.Element {
     if (!video) return;
     let active = true;
     let frameRequest: number | undefined;
-    const updateFrame = () => {
+    const portrait = window.matchMedia?.(PORTRAIT_FILM);
+    const backdrop = filmBackdrop.current;
+    let context: CanvasRenderingContext2D | null | undefined;
+    const drawFrame = (time: number) => {
+      if (!portrait?.matches) return;
+      followPhoneInPortrait(video, time);
+      if (!backdrop || video.readyState < 2) return;
+      if (context === undefined) {
+        context = backdrop.getContext('2d', { alpha: false });
+        if (context) backdrop.dataset.frame = '';
+      }
+      context?.drawImage(video, 0, 0, backdrop.width, backdrop.height);
+    };
+    const updateFrame: VideoFrameRequestCallback = (_now, frame) => {
       if (!active) return;
-      followPhoneInPortrait(video);
+      drawFrame(frame.mediaTime);
       frameRequest = video.requestVideoFrameCallback(updateFrame);
     };
-    if ('requestVideoFrameCallback' in video) {
+    const updateFromTime = () => drawFrame(video.currentTime);
+    if (typeof video.requestVideoFrameCallback === 'function') {
       frameRequest = video.requestVideoFrameCallback(updateFrame);
+    } else {
+      video.addEventListener('timeupdate', updateFromTime);
     }
     const photo = new Image();
     photo.src = PHONE_SHOT;
@@ -114,6 +133,7 @@ export function EngageCinema(): JSX.Element {
     return () => {
       active = false;
       if (frameRequest !== undefined) video.cancelVideoFrameCallback(frameRequest);
+      video.removeEventListener('timeupdate', updateFromTime);
     };
   }, [moment.kind, hash]);
 
@@ -154,6 +174,7 @@ export function EngageCinema(): JSX.Element {
       {moment.kind !== 'film' && !settled && <p className="sr-only" aria-live="polite">{announcement}</p>}
       {moment.kind === 'film' ? (
         <>
+          <canvas ref={filmBackdrop} className="film-backdrop" width={240} height={135} aria-hidden />
           <video
             className="film"
             ref={videoRef}
@@ -163,10 +184,6 @@ export function EngageCinema(): JSX.Element {
             playsInline
             disablePictureInPicture
             aria-hidden
-            onTimeUpdate={(event) => {
-              const video = event.currentTarget;
-              if (typeof video.requestVideoFrameCallback !== 'function') followPhoneInPortrait(video);
-            }}
             onEnded={finishFilm}
             onError={() => setMoment({ kind: 'settled' })}
           />
@@ -206,18 +223,15 @@ export function EngageCinema(): JSX.Element {
                       <p>{copy.thanks}</p>
                       <figure>
                         <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt={copy.shoeAlt} />
-                        <figcaption>Sapphire Runner</figcaption>
+                        <figcaption>{SHOE_NAME}</figcaption>
                       </figure>
                     </div>
                   ) : (
                     <div className="checkout-screen" aria-hidden>
-                      <p className="checkout-heading">{copy.checkout}</p>
-                      <div className="checkout-product">
-                        <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt="" />
-                        <strong className="order-product-name">Sapphire Runner</strong>
-                        <p className="order-variant">{copy.variant}</p>
-                        <p className="checkout-subtotal"><span>{copy.subtotal}</span><strong>{subtotal}</strong></p>
-                      </div>
+                      <img className="order-shoe" src={SHOE_IMAGE} width="640" height="304" alt="" />
+                      <p className="order-product-name">{SHOE_NAME}</p>
+                      <p className="order-variant">{copy.variant}</p>
+                      <p className="checkout-price">{price}</p>
                       <span className="checkout-place">{copy.placeOrder}</span>
                     </div>
                   )}
@@ -266,7 +280,7 @@ export function EngageCinema(): JSX.Element {
                   <img src={CINEMA_MEDIA + '/icon-' + channel.id + '.svg'} width="44" height="44" alt="" />
                   <span className="channel-name" dir={locale.dir}>{name}</span>
                   <span className="notification-message" dir={locale.dir} aria-hidden>
-                    <strong>{channel.id === 'voice' ? copy.voice : 'Sapphire Runner'}</strong>
+                    <strong>{channel.id === 'voice' ? copy.voice : SHOE_NAME}</strong>
                     <span>{copy.reminder}</span>
                   </span>
                 </Link>

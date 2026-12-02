@@ -30,8 +30,8 @@
   height: 100%;
 }
 
-.ms-engage-cinema .film { display: block; object-fit: cover; }
-.ms-engage-cinema .film { object-position: 50% 50%; }
+.ms-engage-cinema .film { display: block; object-fit: cover; object-position: center; }
+.ms-engage-cinema .film-backdrop { display: none; }
 .ms-engage-cinema .skip-intro {
   position: absolute;
   z-index: 4;
@@ -115,7 +115,7 @@
 
 .ms-engage-cinema .channel-prompt {
   position: absolute;
-  top: clamp(84px, 10vh, 116px);
+  top: clamp(84px, 11svh, 116px);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -146,9 +146,12 @@
   transform: translate(-50%, -50%);
   width: var(--card-width);
   min-height: clamp(52px, 6.5vh, 68px);
-  display: flex;
-  gap: clamp(8px, 1.1vw, 15px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 0fr;
   align-items: center;
+  align-content: center;
+  column-gap: clamp(8px, 1.1vw, 15px);
   padding: 8px clamp(10px, 1.05vw, 16px);
   border: 1px solid #fff9ef4d;
   border-radius: clamp(17px, 1.65vw, 26px);
@@ -183,7 +186,7 @@
 .ms-engage-cinema .channel-link img {
   width: clamp(28px, 2.75vw, 38px);
   height: auto;
-  flex: none;
+  grid-row: 1 / span 2;
   border-radius: 24%;
   box-shadow: 0 2px 7px #12151d66;
 }
@@ -221,7 +224,14 @@
 }
 
 .ms-engage-cinema .notification-message {
-  display: none;
+  display: grid;
+  min-height: 0;
+  gap: .12em;
+  overflow: hidden;
+  color: #344660;
+  font-size: .83em;
+  font-weight: 465;
+  opacity: 0;
 }
 
 .ms-engage-cinema .channel-network:not([data-choices]) .channel-link { pointer-events: none; }
@@ -229,12 +239,10 @@
 .ms-engage-cinema .channel-link[data-placement='on-phone'] {
   z-index: 1;
   left: calc(var(--shot-left) + var(--shot-width) * var(--phone-x));
-  top: calc(var(--shot-top) + var(--shot-height) * (.213 + var(--stack-row) * .129));
+  top: calc(var(--shot-top) + var(--shot-height) * (.306 + var(--stack-row) * .129));
   width: calc(var(--shot-width) * .204);
   min-height: calc(var(--shot-height) * .11);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: center;
+  grid-template-rows: auto 1fr;
   column-gap: calc(var(--shot-height) * .012);
   row-gap: .16em;
   padding: calc(var(--shot-height) * .009) calc(var(--shot-width) * .011);
@@ -256,16 +264,9 @@
 
 .ms-engage-cinema .channel-link[data-placement='on-phone'] img {
   width: calc(var(--shot-height) * .045);
-  grid-row: span 2;
   box-shadow: none;
 }
-.ms-engage-cinema .channel-link[data-placement='on-phone'] .notification-message {
-  display: grid;
-  gap: .12em;
-  color: #344660;
-  font-size: .83em;
-  font-weight: 465;
-}
+.ms-engage-cinema .channel-link[data-placement='on-phone'] .notification-message { opacity: 1; }
 .ms-engage-cinema .channel-link[data-placement='on-phone'] .channel-name,
 .ms-engage-cinema .notification-message > * {
   display: block;
@@ -279,10 +280,15 @@
 
 .ms-engage-cinema .channel-link[data-placement='moving'] {
   z-index: 2;
-  transition: left .46s cubic-bezier(.2,.65,.24,1), top .46s cubic-bezier(.2,.65,.24,1),
-    width .46s cubic-bezier(.2,.65,.24,1), min-height .46s cubic-bezier(.2,.65,.24,1),
-    color .2s ease-out, border-radius .35s ease-out, background-color .32s ease-out;
+  --exit-motion: .48s cubic-bezier(.22,.65,.28,1);
+  transition: left var(--exit-motion), top var(--exit-motion), width var(--exit-motion),
+    min-height var(--exit-motion), padding var(--exit-motion), column-gap var(--exit-motion),
+    row-gap var(--exit-motion), grid-template-rows var(--exit-motion), font-size var(--exit-motion),
+    color .25s ease-out, border-color .25s ease-out, border-radius .35s ease-out, background-color .3s ease-out;
 }
+
+.ms-engage-cinema .channel-link[data-placement='moving'] img { transition: width var(--exit-motion); }
+.ms-engage-cinema .channel-link[data-placement='moving'] .notification-message { transition: opacity .25s ease-out; }
 
 .ms-engage-cinema .channel-reveal[data-animate] .channel-link[data-placement='parked']::after {
   animation: ms-cinema-edge-light .7s ease-out both;
@@ -313,6 +319,15 @@
     background: linear-gradient(#0c101c61, #0c101cf2), url('/assets/engage-cinema-v1/alex-poster.webp') center / cover;
     filter: blur(28px);
   }
+  .ms-engage-cinema .film-backdrop[data-frame] {
+    position: absolute;
+    inset: -8%;
+    display: block;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(28px) brightness(.68) saturate(1.12);
+  }
   .ms-engage-cinema .film {
     top: 50%;
     height: min(86%, 137vw);
@@ -326,9 +341,21 @@
     --shot-end-height: min(66cqh, 92cqw);
     --shot-target-y: 54cqh;
   }
-  .ms-engage-cinema [data-camera='original'] .reveal-view {
-    mask-image: linear-gradient(180deg, transparent, #000 19% 81%, transparent);
+  .ms-engage-cinema .channel-reveal::before {
+    content: "";
+    position: absolute;
+    inset: -8%;
+    background: url('/assets/engage-cinema-v2/phone-shot.webp') center / cover;
+    filter: blur(28px) brightness(.68) saturate(1.12);
+    opacity: 0;
+    transition: opacity .7s ease-out;
   }
+  .ms-engage-cinema [data-camera='original']::before { opacity: 1; }
+  .ms-engage-cinema .reveal-view {
+    mask: linear-gradient(180deg, transparent, #000 12% 88%, transparent) center / 100% 140% no-repeat;
+    transition: mask-size .7s cubic-bezier(.22,.65,.28,1);
+  }
+  .ms-engage-cinema [data-camera='original'] .reveal-view { mask-size: 100% var(--shot-start-height); }
   .ms-engage-cinema .channel-prompt {
     top: clamp(81px, 10.5vh, 96px);
     font-size: clamp(17px, 4.45vw, 23px);
@@ -336,7 +363,7 @@
   .ms-engage-cinema .channel-link {
     --card-width: min(29%, 190px);
     left: calc(var(--mobile-x) * 1%);
-    gap: .28rem;
+    column-gap: .28rem;
     min-height: 49px;
     padding: 7px 5px;
     font-size: clamp(.68rem, 3.08cqw, .94rem);
@@ -409,54 +436,51 @@
   border-radius: 5.3cqw;
 }
 
-.ms-engage-cinema .checkout-heading {
-  margin: 0 0 5cqw;
-  font-size: 10.8cqw;
-  letter-spacing: -.04em;
-  font-weight: 740;
-  line-height: 1;
+.ms-engage-cinema .checkout-screen .order-shoe {
+  aspect-ratio: 1.68;
+  object-fit: cover;
+  box-shadow: 0 2cqw 5cqw #17325c24;
 }
 
-.ms-engage-cinema .checkout-product {
-  padding: 3.4cqw;
-  border: 1px solid #dfe5ef;
-  border-radius: 6cqw;
-  background: #fff;
-  box-shadow: 0 2px 10px #253b5810;
+.ms-engage-cinema .order-product-name {
+  margin: 8.5cqw 0 0;
+  font-size: 9cqw;
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -.045em;
 }
 
-.ms-engage-cinema .order-product-name { display: block; margin-top: 4cqw; font-size: 8.3cqw; line-height: 1.14; }
 .ms-engage-cinema .order-variant {
-  margin: 2.7cqw 0 5.6cqw;
-  font-size: 5.7cqw;
-  color: #465975;
+  margin: 3cqw 0 0;
+  font-size: 5.8cqw;
+  line-height: 1.25;
+  color: #49617c;
 }
 
-.ms-engage-cinema .checkout-subtotal {
-  display: flex;
-  justify-content: space-between;
-  gap: 2cqw;
-  align-items: center;
-  margin: 0;
-  padding-top: 3.6cqw;
-  border-top: 1px solid #dce3ee;
-  font-size: 5.9cqw;
-  color: #465975;
+.ms-engage-cinema .checkout-price {
+  margin: 10cqw 0 0;
+  color: #102037;
+  font-size: 14cqw;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.05em;
 }
-
-.ms-engage-cinema .checkout-subtotal strong { color: #152b48; font-size: 10cqw; font-weight: 750; }
 
 .ms-engage-cinema .checkout-place {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 17cqw;
-  margin-top: 4.5cqw;
+  min-height: 16.5cqw;
+  margin-top: 6cqw;
+  padding: 1.7cqw 2.5cqw;
   color: #fff;
-  background: #0955e0;
+  background: linear-gradient(155deg, #1f62eb, #0d46c8);
   border-radius: 5cqw;
-  font-size: 7cqw;
+  box-shadow: 0 2cqw 4cqw #1953d136;
+  font-size: 6.8cqw;
   font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .ms-engage-cinema .checkout-place::after {
@@ -558,7 +582,11 @@
 .ms-site .ms-nav--over-film {
   margin-block-end: -65px;
   border-color: #fff5;
-  background: linear-gradient(115deg, #252a34b3, #181b25a6);
+  background: linear-gradient(115deg, #20273394, #15192580);
+}
+
+.ms-site .ms-nav--over-film:not(:has(.ms-nav__toggle[aria-expanded='true'])) {
+  backdrop-filter: blur(20px) saturate(1.2);
 }
 
 .ms-nav--over-film :is(.ms-nav__brand, .ms-nav__trigger, .ms-nav__account, .ms-nav__toggle) {
