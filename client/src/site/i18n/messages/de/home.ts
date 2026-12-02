@@ -1,11 +1,9 @@
 /** Texte der Startseite. Codebeispiele stehen nicht hier: Sie werden nicht übersetzt (../../../compositions.tsx). Noch ohne Prüfung durch eine Muttersprachlerin bzw. einen Muttersprachler. */
 export const home = {
   cinema: {
-    play: "Story abspielen",
     title: "Alex’ Geschichte",
     reminder: "Alex, deine Sneaker sind noch im Warenkorb.",
     summary: "Alex lässt ein Paar Sneaker zurück, erhält eine Erinnerung und schließt seine Bestellung ab.",
-    skip: "Zu den Kanälen",
     placeOrder: "Jetzt bestellen",
     confirmed: "Bestellung bestätigt",
     variant: "Saphir / Orange · US 6",

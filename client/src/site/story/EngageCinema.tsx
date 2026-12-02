@@ -12,6 +12,8 @@ const SHOE_IMAGE = CINEMA_MEDIA + '/sapphire-runner.webp';
 const FILM_MEDIA = '/assets/engage-cinema-v2';
 const PHONE_SHOT = FILM_MEDIA + '/phone-shot.webp';
 const SHOE_NAME = 'Sapphire Runner';
+// The fallback is the same 356-frame edit, exported as a single-play animation.
+const FILM_DURATION_MS = Math.round(356 / 24 * 1000);
 
 type Moment = { kind: 'film' | 'checkout' | 'tap' | 'confirmed' | 'settled' }
   | { kind: 'notice'; received: number; parked: number; departing: boolean; fromFilm?: boolean };
@@ -51,33 +53,20 @@ function nextMoment(moment: Moment): { after: number; next: Moment } | undefined
   };
 }
 
-function followPhoneInPortrait(video: HTMLVideoElement, frame: number): void {
-  let anchor = 69;
-  if (frame < 70) anchor = 68 + (4.5 * frame) / 70;
-  else if (frame < 131) anchor = 28.5;
-  else if (frame < 197) anchor = 38;
-  else if (frame < 242) anchor = 52;
-  else if (frame < 330) {
-    const progress = Math.min(1, Math.max(0, (frame - 253) / 64));
-    anchor = 25 + 47 * progress * progress * (3 - 2 * progress);
-  } else if (frame < 352) anchor = 36;
-  video.style.setProperty('--film-x', anchor + '%');
-}
-
 export function EngageCinema(): JSX.Element {
   const { home: { cinema: copy } } = useCatalog();
   const locale = useLocale();
   const hrefFor = useSiteHref();
   const { hash } = useLocation();
   const [moment, setMoment] = useState<Moment>(() => hash ? { kind: 'settled' } : initialMoment());
-  const [needsPlay, setNeedsPlay] = useState(false);
+  const [portrait] = useState(() => window.matchMedia?.(PORTRAIT_FILM).matches ?? false);
+  const [animatedFilm, setAnimatedFilm] = useState(false);
+  const [animationLoaded, setAnimationLoaded] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
-  const filmBackdrop = useRef<HTMLCanvasElement>(null);
   const shot = useRef<HTMLImageElement>();
-  const firstChannel = useRef<HTMLAnchorElement>(null);
-  const focusFirstChoice = useRef(false);
 
+  const filmSource = `${FILM_MEDIA}/alexs-story-flow-${portrait ? 'portrait' : 'landscape'}`;
   const settled = moment.kind === 'settled';
   const confirmed = moment.kind === 'confirmed' || settled;
   const filmHandoff = moment.kind === 'notice' && moment.received === 1 && moment.fromFilm;
@@ -86,15 +75,19 @@ export function EngageCinema(): JSX.Element {
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
   const price = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
 
-  const playFilm = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.defaultMuted = true;
-    video.muted = true;
-    void video.play()?.catch(() => {
-      if (videoRef.current === video && video.paused) setNeedsPlay(true);
-    });
+  const finishFilm = useCallback((fromFilm: boolean) => {
+    const continueFromLastFrame = () => {
+      setMoment((current) => current.kind === 'film' ? { ...FIRST_NOTICE, fromFilm } : current);
+    };
+    if (shot.current?.complete || !shot.current?.decode) continueFromLastFrame();
+    else void shot.current.decode().then(continueFromLastFrame, continueFromLastFrame);
   }, []);
+
+  const recoverPlayback = useCallback((video: HTMLVideoElement) => {
+    if (videoRef.current !== video) return;
+    if (video.currentTime >= .1) finishFilm(false);
+    else setAnimatedFilm(true);
+  }, [finishFilm]);
 
   useEffect(() => {
     const preference = window.matchMedia?.(REDUCED_MOTION);
@@ -107,91 +100,47 @@ export function EngageCinema(): JSX.Element {
 
   useEffect(() => {
     if (moment.kind !== 'film' || hash) return;
-    const video = videoRef.current;
-    if (!video) return;
-    let active = true;
-    let frameRequest: number | undefined;
-    let animationRequest: number | undefined;
-    let previousFrame = -1;
-    const portrait = window.matchMedia?.(PORTRAIT_FILM);
-    const backdrop = filmBackdrop.current;
-    let context: CanvasRenderingContext2D | null | undefined;
-    const drawFrame = (time: number) => {
-      if (!portrait?.matches) return;
-      const frame = Math.floor(time * 24 + .001);
-      if (frame === previousFrame) return;
-      followPhoneInPortrait(video, frame);
-      if (!backdrop || video.readyState < 2) return;
-      if (context === undefined) {
-        context = backdrop.getContext('2d', { alpha: false });
-      }
-      if (context) {
-        context.drawImage(video, 0, 0, backdrop.width, backdrop.height);
-        backdrop.dataset.frame = '';
-      }
-      previousFrame = frame;
-    };
-    const updateFrame: VideoFrameRequestCallback = (_now, frame) => {
-      if (!active) return;
-      drawFrame(frame.mediaTime);
-      frameRequest = video.requestVideoFrameCallback(updateFrame);
-    };
-    const updateFromTime = () => {
-      drawFrame(video.currentTime);
-      animationRequest = window.requestAnimationFrame(updateFromTime);
-    };
-    if (typeof video.requestVideoFrameCallback === 'function') {
-      frameRequest = video.requestVideoFrameCallback(updateFrame);
-    } else {
-      animationRequest = window.requestAnimationFrame(updateFromTime);
-    }
     const photo = new Image();
     photo.src = PHONE_SHOT;
     shot.current = photo;
     const shoe = new Image();
     shoe.src = SHOE_IMAGE;
-    // Some browsers leave the autoplay request pending. Keep playback and skip available.
+  }, [moment.kind, hash]);
+
+  useEffect(() => {
+    if (moment.kind !== 'film' || hash || animatedFilm) return;
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultMuted = true;
+    video.muted = true;
+    void video.play()?.catch(() => recoverPlayback(video));
     const startupTimer = window.setTimeout(() => {
-      if (video.paused || video.currentTime === 0) setNeedsPlay(true);
+      if (video.currentTime === 0) recoverPlayback(video);
     }, 4000);
-    playFilm();
-    return () => {
-      active = false;
-      window.clearTimeout(startupTimer);
-      if (frameRequest !== undefined) video.cancelVideoFrameCallback?.(frameRequest);
-      if (animationRequest !== undefined) window.cancelAnimationFrame(animationRequest);
-    };
-  }, [moment.kind, hash, playFilm]);
+    return () => window.clearTimeout(startupTimer);
+  }, [moment.kind, hash, animatedFilm, recoverPlayback]);
+
+  useEffect(() => {
+    if (moment.kind !== 'film' || !animatedFilm) return;
+    const timer = window.setTimeout(
+      () => finishFilm(animationLoaded),
+      animationLoaded ? FILM_DURATION_MS : 12000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [moment.kind, animatedFilm, animationLoaded, finishFilm]);
 
   useEffect(() => {
     if (confirmed) storyCompleted = true;
-    if (settled && focusFirstChoice.current) {
-      firstChannel.current?.focus({ preventScroll: true });
-      focusFirstChoice.current = false;
-    }
     const pending = nextMoment(moment);
     if (!pending) return;
     const timer = window.setTimeout(() => setMoment(pending.next), pending.after);
     return () => window.clearTimeout(timer);
-  }, [moment, confirmed, settled]);
+  }, [moment, confirmed]);
 
   // Hash-addressed content already gives the visitor a destination below the film.
   useEffect(() => {
     if (hash && moment.kind === 'film') setMoment({ kind: 'settled' });
   }, [hash, moment]);
-
-  const finishFilm = (fromFilm: boolean) => {
-    const continueFromLastFrame = () => {
-      setMoment((current) => current.kind === 'film' ? { ...FIRST_NOTICE, fromFilm } : current);
-    };
-    if (shot.current?.complete || !shot.current?.decode) continueFromLastFrame();
-    else void shot.current.decode().then(continueFromLastFrame, continueFromLastFrame);
-  };
-
-  const skip = () => {
-    focusFirstChoice.current = true;
-    setMoment({ kind: 'settled' });
-  };
 
   return (
     <section id="engage-cinema" className="ms-engage-cinema" data-testid="engage-cinema" aria-labelledby="cinema-title">
@@ -200,30 +149,33 @@ export function EngageCinema(): JSX.Element {
       {moment.kind !== 'film' && !settled && <p className="sr-only" aria-live="polite">{announcement}</p>}
       {(moment.kind === 'film' || filmHandoff) && (
         <div className="film-stage" data-handoff={filmHandoff || undefined}>
-          <canvas ref={filmBackdrop} className="film-backdrop" width={240} height={135} aria-hidden />
-          <video
-            className="film"
-            ref={videoRef}
-            src={FILM_MEDIA + '/alexs-story-steady.mp4'}
-            poster={CINEMA_MEDIA + '/alex-poster.webp'}
-            muted
-            playsInline
-            preload="auto"
-            disablePictureInPicture
-            aria-hidden
-            onPlaying={() => setNeedsPlay(false)}
-            onPause={(event) => { if (!event.currentTarget.ended) setNeedsPlay(true); }}
-            onEnded={() => finishFilm(true)}
-            onError={() => finishFilm(false)}
-          />
-          {!filmHandoff && (needsPlay ? (
-            <div className="film-actions" dir={locale.dir}>
-              <button type="button" className="play-intro" onClick={playFilm}>{copy.play}</button>
-              <button type="button" onClick={skip}>{copy.skip}</button>
-            </div>
+          {animatedFilm ? (
+            <>
+              {!animationLoaded && <img className="film" src={`${filmSource}-poster.webp`} alt="" />}
+              <img
+                className="film film-animation"
+                src={`${filmSource}.webp`}
+                alt=""
+                onLoad={() => setAnimationLoaded(true)}
+                onError={() => finishFilm(false)}
+              />
+            </>
           ) : (
-            <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
-          ))}
+            <video
+              className="film"
+              ref={videoRef}
+              src={`${filmSource}.mp4`}
+              poster={`${filmSource}-poster.webp`}
+              autoPlay
+              muted
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              aria-hidden
+              onEnded={() => finishFilm(true)}
+              onError={(event) => recoverPlayback(event.currentTarget)}
+            />
+          )}
         </div>
       )}
       {moment.kind !== 'film' && (
@@ -296,7 +248,6 @@ export function EngageCinema(): JSX.Element {
                 <Link
                   className="channel-link"
                   key={channel.id}
-                  ref={index === 0 ? firstChannel : undefined}
                   to={hrefFor('/engage#channel-' + channel.id)}
                   data-channel={channel.id}
                   data-placement={placement}

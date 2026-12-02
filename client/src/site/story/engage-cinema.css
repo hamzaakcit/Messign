@@ -1,7 +1,7 @@
 .ms-engage-cinema *, .ms-engage-cinema *::before, .ms-engage-cinema *::after { box-sizing: border-box; }
 .ms-engage-cinema [hidden] { display: none !important; }
 .ms-engage-cinema :focus-visible { outline: 2px solid #c6dcff; outline-offset: 5px; }
-.ms-engage-cinema .sr-only, .ms-engage-cinema .skip-intro:not(:focus-visible) {
+.ms-engage-cinema .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -39,39 +39,6 @@
 @keyframes ms-cinema-film-handoff { to { opacity: 0; } }
 
 .ms-engage-cinema .film { display: block; object-fit: cover; object-position: center; }
-.ms-engage-cinema .film-backdrop { display: none; }
-.ms-engage-cinema .skip-intro {
-  position: absolute;
-  z-index: 4;
-  top: 78px;
-  right: clamp(20px, 4vw, 78px);
-}
-.ms-engage-cinema .skip-intro, .ms-engage-cinema .film-actions button {
-  padding: .7rem 1rem;
-  border: 1px solid #ffffff45;
-  border-radius: 8px;
-  background: #17263e;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-.ms-engage-cinema .film-actions {
-  position: absolute;
-  z-index: 4;
-  inset: auto 0 11%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: .65rem;
-  padding-inline: 1rem;
-}
-.ms-engage-cinema .film-actions button { min-height: 44px; }
-.ms-engage-cinema .film-actions .play-intro {
-  background: #fff;
-  color: #17263e;
-  font-weight: 650;
-}
-
 .ms-engage-cinema .channel-reveal {
   container-type: size;
   background: #232225 url('/assets/engage-cinema-v2/arcade-surroundings.webp') center / cover;
@@ -357,27 +324,17 @@
 
 @media (max-width: 760px) {
   .ms-engage-cinema { min-height: 460px; }
-  .ms-engage-cinema:has(.film)::before {
+  .ms-engage-cinema .film-stage::before {
     content: "";
     position: absolute;
     inset: -8%;
-    background: linear-gradient(#0c101c61, #0c101cf2), url('/assets/engage-cinema-v1/alex-poster.webp') center / cover;
-    filter: blur(28px);
-  }
-  .ms-engage-cinema .film-backdrop[data-frame] {
-    position: absolute;
-    inset: -8%;
-    display: block;
-    width: 116%;
-    height: 116%;
-    object-fit: cover;
-    filter: blur(28px) brightness(.68) saturate(1.12);
+    background: linear-gradient(#0c101c18, #0c101c90), url('/assets/engage-cinema-v2/arcade-surroundings.webp') center / cover;
+    filter: blur(22px);
   }
   .ms-engage-cinema .film {
     top: 50%;
     height: min(86%, 137vw);
     transform: translateY(-50%);
-    object-position: var(--film-x, 68%) 50%;
     mask-image: linear-gradient(180deg, transparent, #000 12% 88%, transparent);
   }
   .ms-engage-cinema .channel-reveal {
