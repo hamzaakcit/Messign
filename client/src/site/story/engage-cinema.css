@@ -23,12 +23,20 @@
   background: #080c16;
 }
 
-.ms-engage-cinema .film, .ms-engage-cinema .channel-reveal, .ms-engage-cinema .reveal-view, .ms-engage-cinema .reveal-tint, .ms-engage-cinema .channel-network {
+.ms-engage-cinema .film-stage, .ms-engage-cinema .film, .ms-engage-cinema .channel-reveal, .ms-engage-cinema .reveal-view, .ms-engage-cinema .reveal-tint, .ms-engage-cinema .channel-network {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
+
+.ms-engage-cinema .film-stage[data-handoff] {
+  z-index: 3;
+  pointer-events: none;
+  animation: ms-cinema-film-handoff .32s ease-out forwards;
+}
+
+@keyframes ms-cinema-film-handoff { to { opacity: 0; } }
 
 .ms-engage-cinema .film { display: block; object-fit: cover; object-position: center; }
 .ms-engage-cinema .film-backdrop { display: none; }
@@ -127,7 +135,7 @@
 .ms-engage-cinema [data-camera='original'] .reveal-tint { opacity: 0; }
 
 .ms-engage-cinema .channel-network {
-  --choice-delay: .58s;
+  --choice-delay: .28s;
   container-type: inline-size;
   pointer-events: none;
 }
@@ -141,13 +149,23 @@
   max-width: calc(100% - 32px);
   margin: 0;
   color: #fffcf5;
-  font-size: clamp(21px, 2.15vw, 34px);
-  font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -.035em;
+  isolation: isolate;
+  font-size: clamp(27px, 3.05vw, 51px);
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -.042em;
   text-align: center;
-  text-shadow: 0 2px 16px #080b14c9, 0 1px 3px #080b14a6;
+  text-shadow: 0 2px 6px #050914e6, 0 8px 30px #050914cc;
   text-wrap: balance;
+}
+
+.ms-engage-cinema .channel-prompt::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1.2em -.7em;
+  background: radial-gradient(ellipse, #101624a8 10%, #10162459 44%, transparent 73%);
+  pointer-events: none;
 }
 
 .ms-engage-cinema .channel-prompt h3 { margin: 0; font: inherit; }
@@ -210,7 +228,7 @@
     inset 0 0 11px #fffcf014,
     0 0 7px #fff9ed1f,
     0 8px 25px #07090d69;
-  transition: opacity .39s .10s ease-out, box-shadow .2s ease, background-color .2s ease;
+  transition: opacity .39s .10s ease-out, box-shadow .32s ease, background-color .2s ease, border-color .32s ease;
 }
 
 .ms-engage-cinema .channel-glass .channel-name { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
@@ -255,6 +273,23 @@
   background: linear-gradient(112deg, transparent 28%, #fffdf6f2 48%, #fff0ca9e 54%, transparent 70%) no-repeat;
   background-size: 68% 100%;
   background-position: -225% 0;
+}
+
+.ms-engage-cinema [data-choices] .channel-glass {
+  border-color: #fff6e8a8;
+  box-shadow:
+    inset 0 1px 12px #fff3dc2e,
+    0 0 13px #f8e6ca38,
+    0 9px 24px #07090d85;
+}
+
+.ms-engage-cinema [data-choices] .channel-glass::before {
+  background: linear-gradient(138deg, #fffef9 4%, #fff3d7a3 28%, #f3e5d240 53%, #fff0d674 74%, #fffdf2ee);
+}
+
+.ms-engage-cinema [data-choices] .channel-link:is(:hover, :focus-visible) .channel-glass {
+  border-color: #fff8ec;
+  box-shadow: inset 0 0 15px #fffdf135, 0 0 18px #fff2d862, 0 9px 26px #07090d82;
 }
 
 .ms-engage-cinema .notification-card {
@@ -316,7 +351,7 @@
 }
 
 @media (min-width: 761px) and (max-height: 540px) {
-  .ms-engage-cinema .channel-prompt { top: auto; bottom: 10px; font-size: 18px; }
+  .ms-engage-cinema .channel-prompt { top: auto; bottom: 10px; font-size: 23px; }
   .ms-engage-cinema .channel-link { --card-height: 45px; --card-padding: 5px 10px; --card-icon: 30px; }
 }
 
@@ -368,7 +403,7 @@
   .ms-engage-cinema [data-camera='original'] .reveal-view { mask-size: 100% var(--shot-start-height); }
   .ms-engage-cinema .channel-prompt {
     top: clamp(81px, 10.5vh, 96px);
-    font-size: clamp(17px, 4.45vw, 23px);
+    font-size: clamp(21px, 5.4vw, 30px);
   }
   .ms-engage-cinema .channel-link {
     --card-width: min(29%, 190px);
@@ -384,9 +419,14 @@
   .ms-engage-cinema .channel-glass { text-wrap: wrap; }
 }
 
+@media (max-width: 360px) {
+  .ms-engage-cinema .channel-link { --card-width: 31%; --card-padding: 4px; }
+}
+
 @media (max-width: 760px) and (max-height: 630px) {
+  .ms-engage-cinema .channel-prompt { top: 75px; }
   .ms-engage-cinema .channel-link:not([data-placement='on-phone']) {
-    top: max(calc(var(--y) * 1%), 134px);
+    top: calc(155px + (78% - 155px) * (var(--y) - 22) / 56);
   }
 }
 

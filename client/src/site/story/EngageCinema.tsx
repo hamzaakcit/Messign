@@ -14,13 +14,13 @@ const PHONE_SHOT = FILM_MEDIA + '/phone-shot.webp';
 const SHOE_NAME = 'Sapphire Runner';
 
 type Moment = { kind: 'film' | 'checkout' | 'tap' | 'confirmed' | 'settled' }
-  | { kind: 'notice'; received: number; parked: number; departing: boolean };
+  | { kind: 'notice'; received: number; parked: number; departing: boolean; fromFilm?: boolean };
 
 const STACK_LIMIT = 4;
 
 // The film plays once per document. Returning from a channel restores the receipt immediately.
 let storyCompleted = false;
-const FIRST_NOTICE: Moment = { kind: 'notice', received: 1, parked: 0, departing: false };
+const FIRST_NOTICE = { kind: 'notice', received: 1, parked: 0, departing: false } as const;
 
 function initialMoment(): Moment {
   return { kind: storyCompleted || window.matchMedia?.(REDUCED_MOTION).matches ? 'settled' : 'film' };
@@ -51,8 +51,7 @@ function nextMoment(moment: Moment): { after: number; next: Moment } | undefined
   };
 }
 
-function followPhoneInPortrait(video: HTMLVideoElement, time: number): void {
-  const frame = Math.round(time * 24);
+function followPhoneInPortrait(video: HTMLVideoElement, frame: number): void {
   let anchor = 69;
   if (frame < 70) anchor = 68 + (4.5 * frame) / 70;
   else if (frame < 131) anchor = 28.5;
@@ -61,7 +60,7 @@ function followPhoneInPortrait(video: HTMLVideoElement, time: number): void {
   else if (frame < 330) {
     const progress = Math.min(1, Math.max(0, (frame - 253) / 64));
     anchor = 25 + 47 * progress * progress * (3 - 2 * progress);
-  } else if (frame < 342) anchor = 36;
+  } else if (frame < 352) anchor = 36;
   video.style.setProperty('--film-x', anchor + '%');
 }
 
@@ -81,6 +80,7 @@ export function EngageCinema(): JSX.Element {
 
   const settled = moment.kind === 'settled';
   const confirmed = moment.kind === 'confirmed' || settled;
+  const filmHandoff = moment.kind === 'notice' && moment.received === 1 && moment.fromFilm;
   const isFirstDeparture = moment.kind === 'notice' && moment.parked === 0 && moment.departing;
   const originalFraming = moment.kind === 'notice' && moment.parked === 0 && !isFirstDeparture;
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
@@ -111,29 +111,39 @@ export function EngageCinema(): JSX.Element {
     if (!video) return;
     let active = true;
     let frameRequest: number | undefined;
+    let animationRequest: number | undefined;
+    let previousFrame = -1;
     const portrait = window.matchMedia?.(PORTRAIT_FILM);
     const backdrop = filmBackdrop.current;
     let context: CanvasRenderingContext2D | null | undefined;
     const drawFrame = (time: number) => {
       if (!portrait?.matches) return;
-      followPhoneInPortrait(video, time);
+      const frame = Math.floor(time * 24 + .001);
+      if (frame === previousFrame) return;
+      followPhoneInPortrait(video, frame);
       if (!backdrop || video.readyState < 2) return;
       if (context === undefined) {
         context = backdrop.getContext('2d', { alpha: false });
-        if (context) backdrop.dataset.frame = '';
       }
-      context?.drawImage(video, 0, 0, backdrop.width, backdrop.height);
+      if (context) {
+        context.drawImage(video, 0, 0, backdrop.width, backdrop.height);
+        backdrop.dataset.frame = '';
+      }
+      previousFrame = frame;
     };
     const updateFrame: VideoFrameRequestCallback = (_now, frame) => {
       if (!active) return;
       drawFrame(frame.mediaTime);
       frameRequest = video.requestVideoFrameCallback(updateFrame);
     };
-    const updateFromTime = () => drawFrame(video.currentTime);
+    const updateFromTime = () => {
+      drawFrame(video.currentTime);
+      animationRequest = window.requestAnimationFrame(updateFromTime);
+    };
     if (typeof video.requestVideoFrameCallback === 'function') {
       frameRequest = video.requestVideoFrameCallback(updateFrame);
     } else {
-      video.addEventListener('timeupdate', updateFromTime);
+      animationRequest = window.requestAnimationFrame(updateFromTime);
     }
     const photo = new Image();
     photo.src = PHONE_SHOT;
@@ -149,7 +159,7 @@ export function EngageCinema(): JSX.Element {
       active = false;
       window.clearTimeout(startupTimer);
       if (frameRequest !== undefined) video.cancelVideoFrameCallback?.(frameRequest);
-      video.removeEventListener('timeupdate', updateFromTime);
+      if (animationRequest !== undefined) window.cancelAnimationFrame(animationRequest);
     };
   }, [moment.kind, hash, playFilm]);
 
@@ -170,9 +180,9 @@ export function EngageCinema(): JSX.Element {
     if (hash && moment.kind === 'film') setMoment({ kind: 'settled' });
   }, [hash, moment]);
 
-  const finishFilm = () => {
+  const finishFilm = (fromFilm: boolean) => {
     const continueFromLastFrame = () => {
-      setMoment((current) => current.kind === 'film' ? FIRST_NOTICE : current);
+      setMoment((current) => current.kind === 'film' ? { ...FIRST_NOTICE, fromFilm } : current);
     };
     if (shot.current?.complete || !shot.current?.decode) continueFromLastFrame();
     else void shot.current.decode().then(continueFromLastFrame, continueFromLastFrame);
@@ -188,13 +198,13 @@ export function EngageCinema(): JSX.Element {
       <h2 id="cinema-title" className="sr-only">{copy.title}</h2>
       <p className="sr-only">{copy.summary}</p>
       {moment.kind !== 'film' && !settled && <p className="sr-only" aria-live="polite">{announcement}</p>}
-      {moment.kind === 'film' ? (
-        <>
+      {(moment.kind === 'film' || filmHandoff) && (
+        <div className="film-stage" data-handoff={filmHandoff || undefined}>
           <canvas ref={filmBackdrop} className="film-backdrop" width={240} height={135} aria-hidden />
           <video
             className="film"
             ref={videoRef}
-            src={FILM_MEDIA + '/alexs-story-simplified.mp4'}
+            src={FILM_MEDIA + '/alexs-story-steady.mp4'}
             poster={CINEMA_MEDIA + '/alex-poster.webp'}
             muted
             playsInline
@@ -203,19 +213,20 @@ export function EngageCinema(): JSX.Element {
             aria-hidden
             onPlaying={() => setNeedsPlay(false)}
             onPause={(event) => { if (!event.currentTarget.ended) setNeedsPlay(true); }}
-            onEnded={finishFilm}
-            onError={finishFilm}
+            onEnded={() => finishFilm(true)}
+            onError={() => finishFilm(false)}
           />
-          {needsPlay ? (
+          {!filmHandoff && (needsPlay ? (
             <div className="film-actions" dir={locale.dir}>
               <button type="button" className="play-intro" onClick={playFilm}>{copy.play}</button>
               <button type="button" onClick={skip}>{copy.skip}</button>
             </div>
           ) : (
             <button type="button" className="skip-intro" onClick={skip}>{copy.skip}</button>
-          )}
-        </>
-      ) : (
+          ))}
+        </div>
+      )}
+      {moment.kind !== 'film' && (
         <div
           className="channel-reveal"
           data-animate={!settled || undefined}
