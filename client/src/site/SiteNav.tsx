@@ -17,6 +17,7 @@ import { SiteContainer, SiteMark } from './ui';
 
 interface SiteNavProps {
   isAuthenticated: boolean;
+  overFilm?: boolean;
 }
 
 type MenuId = SiteMenu['id'];
@@ -53,7 +54,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [ta
  * - Opening the mobile dialog moves focus into it; Tab cycles inside it while it is open; closing it returns focus to
  *   the menu toggle. The body does not scroll behind the dialog.
  */
-export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
+export function SiteNav({ isAuthenticated, overFilm = false }: SiteNavProps): JSX.Element {
   const catalog = useCatalog();
   const hrefFor = useSiteHref();
   const [open, setOpen] = useState<MenuId | null>(null);
@@ -138,13 +139,17 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
   // as the header. The blur is therefore dropped while the dialog is open.
   return (
     <header
-      className={`sticky top-0 z-40 border-b border-[#101828]/10 bg-[#f3f5f8]/90${mobile ? '' : ' backdrop-blur-md'}`}
+      className={cn(
+        'sticky top-0 z-40 border-b',
+        overFilm ? 'ms-nav--over-film' : 'border-[#101828]/10 bg-[#f3f5f8]/90',
+        !mobile && 'backdrop-blur-md',
+      )}
       onMouseLeave={() => setOpen(null)}
       onBlur={onHeaderBlur}
     >
       <SiteContainer>
-        <div className="flex h-16 items-center justify-between gap-4">
-          <Link to={hrefFor('/')} className="flex items-center gap-2.5 rounded-md text-[#101828]" aria-label={catalog.chrome.homeLabel}>
+        <div className="ms-nav__bar flex h-16 items-center justify-between gap-4">
+          <Link to={hrefFor('/')} className="ms-nav__brand flex items-center gap-2.5 rounded-md text-[#101828]" aria-label={catalog.chrome.homeLabel}>
             <SiteMark size={32} />
             <span className="text-[16px] font-medium tracking-[-0.02em]">{catalog.chrome.brand}</span>
           </Link>
@@ -162,7 +167,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
                       }}
                       type="button"
                       className={cn(
-                        'rounded-full px-3 py-2 text-[14px] text-[#3d4d63] transition-colors hover:bg-[#e7edf5] hover:text-[#101828]',
+                        'ms-nav__trigger rounded-full px-3 py-2 text-[14px] text-[#3d4d63] transition-colors hover:bg-[#e7edf5] hover:text-[#101828]',
                         expanded && 'bg-[#e7edf5] text-[#101828]',
                       )}
                       aria-expanded={expanded}
@@ -210,14 +215,14 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
 
           <div className="ms-nav__actions flex items-center gap-2">
             {isAuthenticated ? (
-              <Link to="/dashboard" className="hidden text-[14px] font-medium text-[#101828] lg:inline">
+              <Link to="/dashboard" className="ms-nav__account hidden text-[14px] font-medium text-[#101828] lg:inline">
                 {catalog.chrome.workspace}
               </Link>
             ) : (
               <Link
                 to="/login"
                 data-testid="site-login"
-                className="hidden rounded-full px-3 py-2 text-[14px] font-medium text-[#101828] hover:bg-[#e7edf5] lg:inline"
+                className="ms-nav__account hidden rounded-full px-3 py-2 text-[14px] font-medium text-[#101828] hover:bg-[#e7edf5] lg:inline"
               >
                 {catalog.chrome.login}
               </Link>
@@ -232,7 +237,7 @@ export function SiteNav({ isAuthenticated }: SiteNavProps): JSX.Element {
             <button
               ref={mobileToggleRef}
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#101828]/10 lg:hidden"
+              className="ms-nav__toggle inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#101828]/10 lg:hidden"
               aria-expanded={mobile}
               aria-controls={mobile ? 'site-mobile-menu' : undefined}
               aria-label={mobile ? catalog.chrome.closeMenu : catalog.chrome.openMenu}

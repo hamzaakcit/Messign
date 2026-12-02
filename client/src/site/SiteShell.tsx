@@ -6,7 +6,7 @@ import { LocaleProvider, useCatalog } from './i18n/LocaleContext';
 import { takeContentFocusRequest } from './i18n/LanguageSelector';
 import { LocaleNotice } from './i18n/LocaleNotice';
 import { PublicLocaleBoundary } from './i18n/LocaleLoading';
-import { pageLocaleForPathname } from './i18n/paths';
+import { pageLocaleForPathname, splitLocalePath } from './i18n/paths';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
 import './site.css';
@@ -87,6 +87,7 @@ function SiteChrome(): JSX.Element {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const catalog = useCatalog();
   const { pathname, hash } = useLocation();
+  const overFilm = splitLocalePath(pathname).rest === '/';
   // Runs after useHashNavigation (declared above), so a valid hash target has already taken focus when this runs.
   useHashNavigation();
 
@@ -114,8 +115,8 @@ function SiteChrome(): JSX.Element {
       >
         {catalog.chrome.skipToContent}
       </a>
-      <SiteNav isAuthenticated={isAuthenticated} />
-      <LocaleNotice />
+      <SiteNav isAuthenticated={isAuthenticated} overFilm={overFilm} />
+      {!overFilm && <LocaleNotice />}
       <main id="content" tabIndex={-1}>
         <Outlet />
       </main>
