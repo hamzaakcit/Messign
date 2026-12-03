@@ -76,6 +76,41 @@ test('offer detail: Write caption has the model write the caption, and then Look
   await expect(detail.getByRole('button', { name: 'Looks good' })).toBeEnabled();
 });
 
+test('Reel draft: mobile controls generate a long clip and open the saved video', async ({ page }) => {
+  const mock = await installApi(page);
+  mock.rows.get('ig-dora')?.tags.push('ig_format:reel');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const profiles = [
+    { id: 'studio', seconds: 8, costCents: 160 },
+    { id: 'extended_30', seconds: 30, costCents: 705 },
+  ];
+  const job = { id: 'clip-1', profile: 'extended_30', seconds: 30, costCents: 705, status: 'queued' };
+  await page.route(/\/api\/engage\/reel-videos\/ig-dora(?:\/|$)/, async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/access')) return route.fulfill({ json: { previewUrl: '/clip-1.mp4', downloadUrl: '/clip-1.mp4?download=1' } });
+    if (pathname.endsWith('/refresh')) return route.fulfill({ json: { job: { ...job, status: 'ready' } } });
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toMatchObject({ profile: 'extended_30', motion: 'reveal', costCents: 705 });
+      return route.fulfill({ status: 202, json: { job } });
+    }
+    return route.fulfill({ json: { configured: true, canConfigure: true, canGenerate: true, monthlyLimitCents: 2500, profiles, jobs: [] } });
+  });
+
+  await page.goto('/marketing?contentId=offer-dora');
+  const panel = page.getByRole('region', { name: 'Reel video' });
+  await expect(panel.getByRole('img', { name: 'Reel cover' })).toBeVisible();
+  const layout = panel.locator('.reel-video__layout');
+  expect(await layout.evaluate(element => element.clientWidth >= element.scrollWidth)).toBe(true);
+  await panel.getByText('Kling 4.0 · $7.05').click();
+  await panel.getByLabel('Camera motion').selectOption('reveal');
+  await panel.getByRole('button', { name: 'Generate video · est. $7.05' }).click();
+  await expect(panel.getByRole('status')).toContainText('Queued');
+  await panel.getByRole('button', { name: 'Open video' }).click();
+  await expect(panel.getByLabel('Reel video preview')).toHaveAttribute('src', '/clip-1.mp4');
+  await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/clip-1.mp4?download=1');
+  expect(mock.unmocked).toEqual([]);
+});
+
 test('campaigns: a name typed on New offer groups the offers, and the list filters by it', async ({ page }) => {
   const errors = watchErrors(page);
   const mock = await installApi(page);

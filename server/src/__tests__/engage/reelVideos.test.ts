@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import sharp from 'sharp';
+import { checkFalReel, submitFalReel } from '../../engage/reels/fal.js';
+import { reelInput, reelProfiles } from '../../engage/reels/profiles.js';
+import { assertExtendedReelCover, reelCoverUrl, saveReelVideo, signReelVideo } from '../../engage/reels/storage.js';
+
+const org = '6aef296b-e839-42ab-9f20-0876eb3306c9';
+const job = '051d2df4-dd89-41d9-824b-9548c5660291';
+const image = `https://media.example.com/storage/v1/object/public/marketing-images/${org}/instagram/cover.jpg`;
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('Reel video provider boundary', () => {
+  it('uses the selected profile and the price the user confirmed', async () => {
+    expect(() => reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 60 })).toThrow('estimate changed');
+    const input = reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ request_id: job, status_url: 'https://unexpected.example' }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await submitFalReel('test-only', input.quality.endpoint, input.quality.seconds, image, input.motion)).toBe(job);
+    const [url, opt] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://queue.fal.run/fal-ai/veo3.1/image-to-video');
+    expect(opt).toMatchObject({ method: 'POST', redirect: 'error', headers: { Authorization: 'Key test-only' } });
+    expect(JSON.parse(opt!.body as string)).toMatchObject({
+      image_url: image, duration: '8s', aspect_ratio: '9:16', resolution: '1080p', generate_audio: false,
+    });
+  });
+
+  it('does not fetch a result until Fal reports completion', async () => {
+    const cdn = 'https://v3b.fal.media/files/test/video.mp4';
+    const fake = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ status: 'IN_PROGRESS' }))
+      .mockResolvedValueOnce(Response.json({ status: 'COMPLETED' }))
+      .mockResolvedValueOnce(Response.json({ video: { url: cdn } }));
+    vi.stubGlobal('fetch', fake);
+    const endpoint = reelProfiles.fast.endpoint;
+    expect(await checkFalReel('test-only', endpoint, job)).toEqual({ status: 'rendering' });
+    expect(await checkFalReel('test-only', endpoint, job)).toEqual({ status: 'ready', url: cdn });
+    expect(fake.mock.calls.map(([url]) => url)).toEqual([
+      `https://queue.fal.run/fal-ai/veo3.1/requests/${job}/status`,
+      `https://queue.fal.run/fal-ai/veo3.1/requests/${job}/status`,
+      `https://queue.fal.run/fal-ai/veo3.1/requests/${job}`,
+    ]);
+  });
+
+  it.each([['extended_15', 15, 353], ['extended_30', 30, 705]] as const)('submits the Kling %s request at its confirmed estimate', async (profile, seconds, costCents) => {
+    const input = reelInput({ profile, motion: 'push_in', requestKey: job, costCents });
+    const fake = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ request_id: job }))
+      .mockResolvedValueOnce(Response.json({ status: 'IN_QUEUE' }));
+    vi.stubGlobal('fetch', fake);
+    await submitFalReel('test-only', input.quality.endpoint, input.quality.seconds, image, input.motion);
+    const [url, opts] = fake.mock.calls[0]!;
+    expect(url).toBe('https://queue.fal.run/kling/v4/image-to-video');
+    expect(JSON.parse(opts!.body as string)).toEqual({
+      start_image_url: image, prompt: expect.any(String), duration: seconds, resolution: '1080p', hdr: false,
+    });
+    await expect(checkFalReel('test-only', input.quality.endpoint, job)).resolves.toEqual({ status: 'queued' });
+    expect(fake.mock.calls[1]![0]).toBe(`https://queue.fal.run/kling/v4/requests/${job}/status`);
+  });
+
+  it('requires a vertical opening frame before using Kling', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://media.example.com');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only');
+    vi.stubEnv('MARKETING_IMAGE_BUCKET', 'marketing-images');
+    vi.stubEnv('ENGAGE_REEL_VIDEO_BUCKET', 'engage-reel-videos');
+    const jpeg = (height: number) => sharp({ create: { width: 360, height, channels: 3, background: 'white' } }).jpeg().toBuffer();
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(new Uint8Array(await jpeg(360))))
+      .mockResolvedValueOnce(new Response(new Uint8Array(await jpeg(640)))));
+    await expect(assertExtendedReelCover(org, image)).rejects.toThrow('9:16');
+    await expect(assertExtendedReelCover(org, image)).resolves.toBeUndefined();
+  });
+
+  it('allows only managed tenant covers and signs only a private saved MP4', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://media.example.com');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only');
+    vi.stubEnv('MARKETING_IMAGE_BUCKET', 'marketing-images');
+    vi.stubEnv('ENGAGE_REEL_VIDEO_BUCKET', 'engage-reel-videos');
+    expect(reelCoverUrl(org, image)).toBe(image);
+    expect(() => reelCoverUrl(job, image)).toThrow('stored Reel cover');
+    const fake = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fake);
+    await expect(saveReelVideo(org, job, 'https://fal.media.example.com/clip.mp4')).rejects.toThrow('Unexpected');
+    expect(fake).not.toHaveBeenCalled();
+    fake.mockResolvedValueOnce(new Response(Buffer.from('0000ftypmp42')))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ signedURL: `/object/sign/engage-reel-videos/${org}/${job}.mp4?token=test` }));
+    const key = await saveReelVideo(org, job, 'https://v3b.fal.media/clip.mp4');
+    expect(key).toBe(`${org}/${job}.mp4`);
+    expect(fake.mock.calls[0]![1]?.headers).toBeUndefined();
+    expect(fake.mock.calls[1]![0]).toBe(`https://media.example.com/storage/v1/object/engage-reel-videos/${key}`);
+    expect((await signReelVideo(key)).downloadUrl).toContain('download=messign-reel.mp4');
+  });
+});

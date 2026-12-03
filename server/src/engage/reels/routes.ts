@@ -1,0 +1,61 @@
+import { Router, type Request, type Response } from 'express';
+import { logError } from '../log.js';
+import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
+import { accessReelVideo, listReelVideos, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
+import { ReelError, uuid } from './profiles.js';
+
+export const reelVideoRouter = Router();
+reelVideoRouter.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (process.env.ENGAGE_REELS_ENABLED !== 'true') {
+    res.status(404).json({ error: 'Reel video generation is unavailable.' });
+    return;
+  }
+  next();
+});
+reelVideoRouter.use(requireEngageUser);
+
+function handle(fn: (req: Request, res: Response) => Promise<void>) {
+  return async (req: Request, res: Response) => {
+    try {
+      for (const field of ['contentId', 'jobId'] as const) {
+        const value = req.params[field];
+        if (value !== undefined && !uuid.test(value)) throw new ReelError(404, 'Reel video not found.');
+      }
+      await fn(req, res);
+    } catch (error) {
+      if (error instanceof ReelError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+      logError('reel video operation failed', { errorName: error instanceof Error ? error.name : 'unknown' });
+      res.status(500).json({ error: 'The Reel video operation could not be completed.' });
+    }
+  };
+}
+
+reelVideoRouter.put('/settings', requireEngageAdmin, handle(async (req, res) => {
+  await setReelSettings(req.engageUser!.organizationId, req.body);
+  res.json({ configured: true });
+}));
+
+reelVideoRouter.get('/:contentId', handle(async (req, res) => {
+  const user = req.engageUser!;
+  const view = await listReelVideos(user.organizationId, req.params.contentId!);
+  res.json({ ...view, canConfigure: user.role === 'admin' });
+}));
+
+reelVideoRouter.post('/:contentId', requireEngageAdmin, handle(async (req, res) => {
+  const user = req.engageUser!;
+  const job = await startReelVideo(user.organizationId, user.userId, req.params.contentId!, req.body);
+  res.status(202).json({ job });
+}));
+
+reelVideoRouter.post('/:contentId/:jobId/refresh', handle(async (req, res) => {
+  const job = await refreshReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!);
+  res.json({ job });
+}));
+
+reelVideoRouter.get('/:contentId/:jobId/access', handle(async (req, res) => {
+  res.json(await accessReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!));
+}));

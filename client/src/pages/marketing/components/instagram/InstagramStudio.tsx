@@ -6,6 +6,7 @@ import { parseReelPackage, reelExportText } from '../../lib/reelStoryboard';
 import { readStudioSheet } from '../../lib/offerSheetForm';
 import { instagramFormatFromTags } from '../../lib/instagramFormat';
 import type { ImageEngine } from '../../lib/imageEngine';
+import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
 
 export interface InstagramStudioContent {
   id?: string;
@@ -163,6 +164,9 @@ export function InstagramStudio({
             )}
           </div>
         </div>
+      ) : null}
+      {content.id && instagramFormatFromTags(content.tags) === 'reel' ? (
+        <ReelVideoPanel key={content.id} contentId={content.id} coverUrl={imageUrl} />
       ) : null}
       <InstagramCockpit
         caption={content.body ?? ''}

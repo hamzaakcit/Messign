@@ -30,6 +30,15 @@ async function seedMessage(c: pg.PoolClient, org: string): Promise<string> {
 }
 
 export const SEEDERS: Record<string, Seeder> = {
+  reel_video_settings: async (c, org) => {
+    await c.query(`INSERT INTO engage.reel_video_settings
+      (organization_id, monthly_limit_cents, secret_ciphertext, wrapped_data_key, key_id) VALUES ($1, 2500, $2, $2, 'k1')`, [org, DUMMY]);
+  },
+  reel_video_jobs: async (c, org) => {
+    await c.query(`INSERT INTO engage.reel_video_jobs
+      (organization_id, content_id, request_key, created_by, profile, motion, endpoint, seconds, cost_cents, status)
+      VALUES ($1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'fast', 'push_in', 'seed', 6, 60, 'failed')`, [org]);
+  },
   profiles: async (c, org) => { await seedProfile(c, org); },
   identifiers: async (c, org) => {
     const id = await seedProfile(c, org);

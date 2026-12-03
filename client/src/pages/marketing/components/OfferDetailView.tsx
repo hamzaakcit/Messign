@@ -12,6 +12,7 @@ import { offerReviewAction } from '../lib/offerReview';
 import { readStudioSheet, STILL_LOOKS } from '../lib/offerSheetForm';
 import { IMAGE_ENGINE_LABEL, imageEngineOptions, type ImageEngine } from '../lib/imageEngine';
 import { OfferSheetDetail } from './OfferSheetDetail';
+import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
 
 const FRAME_LABEL: Record<'feed' | 'story' | 'reel', string> = {
   feed: 'Feed (1:1 square)',
@@ -196,6 +197,10 @@ export function OfferDetailView({
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
+            <ReelVideoPanel key={instagram.id} contentId={instagram.id} coverUrl={instagram.image_url || instagram.reference_image_url} />
           ) : null}
 
           {mail ? (
