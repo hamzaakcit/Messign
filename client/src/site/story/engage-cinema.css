@@ -62,12 +62,11 @@
 
 .ms-engage-cinema .reveal-view {
   overflow: clip;
-  transition: filter .7s ease, transform .7s ease;
+  transition: filter .7s ease;
 }
 
 .ms-engage-cinema [data-interactive] .reveal-view {
   filter: blur(9px) saturate(.72);
-  transform: scale(1.035);
 }
 
 .ms-engage-cinema .reveal-plane {
@@ -88,11 +87,9 @@
 }
 
 .ms-engage-cinema [data-animate] .reveal-plane {
-  transition: width .70s cubic-bezier(.22,.65,.28,1),
-    height .70s cubic-bezier(.22,.65,.28,1),
-    left .70s cubic-bezier(.22,.65,.28,1),
-    top .70s cubic-bezier(.22,.65,.28,1),
-    mask-size .18s ease-out;
+  transition: width var(--camera-duration) ease-in-out, height var(--camera-duration) ease-in-out,
+    left var(--camera-duration) ease-in-out, top var(--camera-duration) ease-in-out,
+    mask-size var(--camera-duration) ease-in-out;
 }
 
 .ms-engage-cinema [data-camera='original'] .reveal-plane {
@@ -403,7 +400,7 @@
   z-index: 2;
   --launch-left: calc(var(--shot-left) + var(--shot-width) * var(--phone-x));
   --launch-top: calc(var(--shot-top) + var(--shot-height) * .306);
-  animation: ms-cinema-notice-flight var(--flight-duration) var(--flight-delay) cubic-bezier(.2,.75,.3,1) both;
+  animation: ms-cinema-notice-flight var(--flight-duration) var(--flight-delay) cubic-bezier(.16,.73,.28,1) both;
 }
 
 .ms-engage-cinema .channel-link[data-placement='moving'] .notification-card {
@@ -420,23 +417,18 @@
 
 @keyframes ms-cinema-notice-flight {
   0% { left: var(--launch-left); top: var(--launch-top); opacity: 0; transform: translate(-50%, -50%) scale(.52); }
-  13% { opacity: 1; }
-  72% {
-    left: calc(var(--card-left) + var(--flight-direction) * clamp(4px, .9vw, 14px));
-    top: calc(var(--card-top) - clamp(4px, 1.4vh, 16px));
-    transform: translate(-50%, -50%) scale(1.035);
-  }
+  16% { opacity: 1; }
   100% { left: var(--card-left); top: var(--card-top); transform: translate(-50%, -50%) scale(1); }
 }
 
 @keyframes ms-cinema-notice-to-glass {
-  0%, 17% { opacity: 1; }
-  62%, 100% { opacity: 0; }
+  0%, 32% { opacity: 1; }
+  76%, 100% { opacity: 0; }
 }
 
 @keyframes ms-cinema-glass-arrival {
-  0%, 17% { opacity: 0; }
-  66%, 100% { opacity: 1; }
+  0%, 27% { opacity: 0; }
+  69%, 100% { opacity: 1; }
 }
 
 @keyframes ms-cinema-edge-light {
@@ -478,12 +470,12 @@
     background: url('/assets/engage-cinema-v2/phone-shot.webp') center / cover;
     filter: blur(28px) brightness(.68) saturate(1.12);
     opacity: 0;
-    transition: opacity .7s ease-out;
+    transition: opacity var(--camera-duration) ease-in-out;
   }
   .ms-engage-cinema [data-camera='original']::before { opacity: 1; }
   .ms-engage-cinema .reveal-view {
     mask: linear-gradient(180deg, transparent, #000 12% 88%, transparent) center / 100% 140% no-repeat;
-    transition: mask-size .7s cubic-bezier(.22,.65,.28,1), filter .7s ease, transform .7s ease;
+    transition: mask-size var(--camera-duration) ease-in-out, filter .7s ease;
   }
   .ms-engage-cinema [data-camera='original'] .reveal-view { mask-size: 100% var(--shot-start-height); }
   .ms-engage-cinema [data-choices] {
