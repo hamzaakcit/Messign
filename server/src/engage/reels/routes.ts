@@ -13,7 +13,6 @@ reelVideoRouter.use((_req, res, next) => {
   }
   next();
 });
-reelVideoRouter.use(requireEngageUser);
 
 function handle(fn: (req: Request, res: Response) => Promise<void>) {
   return async (req: Request, res: Response) => {
@@ -34,28 +33,28 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
   };
 }
 
-reelVideoRouter.put('/settings', requireEngageAdmin, handle(async (req, res) => {
+reelVideoRouter.put('/settings', requireEngageUser, requireEngageAdmin, handle(async (req, res) => {
   await setReelSettings(req.engageUser!.organizationId, req.body);
   res.json({ configured: true });
 }));
 
-reelVideoRouter.get('/:contentId', handle(async (req, res) => {
+reelVideoRouter.get('/:contentId', requireEngageUser, handle(async (req, res) => {
   const user = req.engageUser!;
   const view = await listReelVideos(user.organizationId, req.params.contentId!);
   res.json({ ...view, canConfigure: user.role === 'admin' });
 }));
 
-reelVideoRouter.post('/:contentId', requireEngageAdmin, handle(async (req, res) => {
+reelVideoRouter.post('/:contentId', requireEngageUser, requireEngageAdmin, handle(async (req, res) => {
   const user = req.engageUser!;
   const job = await startReelVideo(user.organizationId, user.userId, req.params.contentId!, req.body);
   res.status(202).json({ job });
 }));
 
-reelVideoRouter.post('/:contentId/:jobId/refresh', handle(async (req, res) => {
+reelVideoRouter.post('/:contentId/:jobId/refresh', requireEngageUser, handle(async (req, res) => {
   const job = await refreshReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!);
   res.json({ job });
 }));
 
-reelVideoRouter.get('/:contentId/:jobId/access', handle(async (req, res) => {
+reelVideoRouter.get('/:contentId/:jobId/access', requireEngageUser, handle(async (req, res) => {
   res.json(await accessReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!));
 }));

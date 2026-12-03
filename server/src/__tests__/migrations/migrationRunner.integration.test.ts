@@ -132,14 +132,15 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     const after = await fingerprint(db);
     // Later migrations add only these public tables: migration 128 (WP-23: ai_call_telemetry and ai_tenant_budgets, with
     // their primary keys and four indexes) and migration 139 (marketing_instagram_connections: primary key, RLS on, one
-    // tenant policy). Columns and checks are not compared here.
+    // tenant policy). Migration 156 adds a restrictive policy to marketing_content so Engage can read only Reel covers.
+    // Columns and checks are not compared here.
     expect({ ...after, columns: before.columns, checks: before.checks }).toEqual({
       ...before,
       tables: before.tables + 3,
       primary_keys: before.primary_keys + 3,
       indexes: before.indexes + 5,
       rls_enabled: before.rls_enabled + 1,
-      policies: before.policies + 1,
+      policies: before.policies + 2,
     });
     const names = (await q<{ filename: string }>(db, 'SELECT filename FROM public.schema_migrations ORDER BY filename')).map((r) => r.filename);
     expect(names).toContain(BASELINE);
