@@ -40,6 +40,14 @@ function request<T>(path: string, method: 'POST' | 'PUT', body: object) {
   return fetchAPI<T>(path, { method, body: JSON.stringify(body) });
 }
 
+async function loadView(path: string) {
+  const data = await fetchAPI<ReelView>(path);
+  if (!Array.isArray(data?.profiles) || !Array.isArray(data.jobs)) {
+    throw new Error('Could not load Reel video settings. Reopen the Reel to try again.');
+  }
+  return data;
+}
+
 export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; coverUrl?: string | null }) {
   const path = `/engage/reel-videos/${encodeURIComponent(contentId)}`;
   const panelId = useId();
@@ -59,7 +67,7 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
 
   useEffect(() => {
     let cancelled = false;
-    fetchAPI<ReelView>(path).then(data => {
+    loadView(path).then(data => {
       if (!cancelled) {
         setView(data);
         if (data.monthlyLimitCents) setBudget(String(data.monthlyLimitCents / 100));
@@ -101,7 +109,7 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
     try {
       await request('/engage/reel-videos/settings', 'PUT', { apiKey, monthlyLimitCents: Math.round(Number(budget) * 100) });
       setApiKey('');
-      setView(await fetchAPI<ReelView>(path));
+      setView(await loadView(path));
     } catch (err) { setError(formatError(err)); }
     finally { setBusy(false); }
   }

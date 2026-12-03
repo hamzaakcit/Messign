@@ -78,7 +78,8 @@ test('offer detail: Write caption has the model write the caption, and then Look
 
 test('Reel draft: mobile controls generate a long clip and open the saved video', async ({ page }) => {
   const mock = await installApi(page);
-  mock.rows.get('ig-dora')?.tags.push('ig_format:reel');
+  const draft = mock.rows.get('ig-dora')!;
+  mock.rows.set(draft.id, { ...draft, tags: [...draft.tags, 'ig_format:reel'] });
   await page.setViewportSize({ width: 390, height: 844 });
   const profiles = [
     { id: 'studio', seconds: 8, costCents: 160 },
