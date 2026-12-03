@@ -9,6 +9,7 @@ export const home = {
     poweredBy: "Con tecnología de Messign",
     variant: "Zafiro / Naranja · US 6",
     choose: "¿Con qué canal quieres empezar?",
+    chooseDetail: "Elige un canal para ver un ejemplo de recuperación de carrito.",
     demo: "Ejemplo de recuperación de carritos",
     back: "Volver a los canales",
     email: "Correo electrónico",

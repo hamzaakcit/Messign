@@ -9,6 +9,7 @@ export const home = {
     poweredBy: "Com tecnologia Messign",
     variant: "Safira / Laranja · US 6",
     choose: "Por qual canal você quer começar?",
+    chooseDetail: "Escolha um canal para ver um exemplo de recuperação de carrinho.",
     demo: "Exemplo de recuperação de carrinho",
     back: "Voltar aos canais",
     email: "E-mail",

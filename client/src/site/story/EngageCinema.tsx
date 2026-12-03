@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 import { useSiteHref } from '../i18n/hooks';
 import { useCatalog, useLocale } from '../i18n/LocaleContext';
 import { SiteMark } from '../ui';
@@ -16,7 +17,7 @@ const SHOE_NAME = 'Sapphire Runner';
 // The fallback is the same 222-frame edit, exported as a single-play animation.
 const FILM_DURATION_MS = Math.round(222 / 24 * 1000);
 
-type Moment = { kind: 'film' | 'notice' | 'checkout' | 'tap' | 'confirmed' | 'settled' }
+type Moment = { kind: 'film' | 'notice' | 'checkout' | 'tap' | 'confirmed' | 'choices' | 'settled' }
   | { kind: 'handoff'; fromFilm: boolean };
 
 const CHANNEL_STAGGER_MS = 125;
@@ -37,6 +38,7 @@ function nextMoment(moment: Moment): { after: number; next: Moment } | undefined
   }
   if (moment.kind === 'checkout') return { after: 1310, next: { kind: 'tap' } };
   if (moment.kind === 'tap') return { after: 410, next: { kind: 'confirmed' } };
+  if (moment.kind === 'confirmed') return { after: 1340, next: { kind: 'choices' } };
 }
 
 export function EngageCinema(): JSX.Element {
@@ -48,13 +50,13 @@ export function EngageCinema(): JSX.Element {
   const [portrait] = useState(() => window.matchMedia?.(PORTRAIT_FILM).matches ?? false);
   const [animatedFilm, setAnimatedFilm] = useState(false);
   const [animationLoaded, setAnimationLoaded] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const shot = useRef<HTMLImageElement>();
 
   const filmSource = `${FILM_MEDIA}/alexs-story-compact-${portrait ? 'portrait' : 'landscape'}`;
   const settled = moment.kind === 'settled';
-  const confirmed = moment.kind === 'confirmed' || settled;
+  const choices = moment.kind === 'choices' || settled;
+  const confirmed = moment.kind === 'confirmed' || choices;
   const filmHandoff = moment.kind === 'handoff' && moment.fromFilm;
   const originalFraming = moment.kind === 'handoff' || moment.kind === 'notice';
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
@@ -131,7 +133,7 @@ export function EngageCinema(): JSX.Element {
     <section id="engage-cinema" className="ms-engage-cinema" data-testid="engage-cinema" aria-labelledby="cinema-title">
       <h2 id="cinema-title" className="sr-only">{copy.title}</h2>
       <p className="sr-only">{copy.summary}</p>
-      {moment.kind !== 'film' && !settled && <p className="sr-only" aria-live="polite">{announcement}</p>}
+      {!settled && <p className="sr-only" role="status">{choices ? copy.chooseDetail : ''}</p>}
       {(moment.kind === 'film' || filmHandoff) && (
         <div className="film-stage" data-handoff={filmHandoff || undefined}>
           {animatedFilm ? (
@@ -167,6 +169,7 @@ export function EngageCinema(): JSX.Element {
         <div
           className="channel-reveal"
           data-animate={!settled || undefined}
+          data-interactive={choices || undefined}
           data-camera={originalFraming ? 'original' : 'reframed'}
           data-testid="cinema-ending"
         >
@@ -219,13 +222,16 @@ export function EngageCinema(): JSX.Element {
           )}
           <nav
             className="channel-network"
-            data-choices={confirmed || undefined}
-            aria-hidden={!confirmed}
-            aria-labelledby={confirmed ? 'cinema-choices' : undefined}
+            data-choices={choices || undefined}
+            dir={locale.dir}
+            aria-hidden={!choices}
+            aria-labelledby={choices ? 'cinema-choices' : undefined}
+            aria-describedby={choices ? 'cinema-choice-guide' : undefined}
           >
-            {confirmed && (
-              <div className="channel-prompt" dir={locale.dir} onAnimationEnd={() => setAnnouncement(copy.choose)}>
+            {choices && (
+              <div className="channel-prompt">
                 <h3 id="cinema-choices">{copy.choose}</h3>
+                <p id="cinema-choice-guide">{copy.chooseDetail}</p>
               </div>
             )}
             {CINEMA_CHANNELS.map((channel, index) => {
@@ -240,8 +246,8 @@ export function EngageCinema(): JSX.Element {
                   to={hrefFor('/engage#channel-' + channel.id)}
                   data-channel={channel.id}
                   data-placement={placement}
-                  tabIndex={confirmed ? undefined : -1}
-                  onClick={(event) => { if (!confirmed) event.preventDefault(); }}
+                  tabIndex={choices ? undefined : -1}
+                  onClick={(event) => { if (!choices) event.preventDefault(); }}
                   aria-label={name}
                   style={{
                     '--x': channel.x,
@@ -250,11 +256,16 @@ export function EngageCinema(): JSX.Element {
                     '--flight-delay': `${index * CHANNEL_STAGGER_MS}ms`,
                     '--flight-duration': `${CHANNEL_FLIGHT_MS}ms`,
                     '--flight-direction': channel.x < 50 ? -1 : 1,
+                    '--choice-column': index % 4,
+                    '--choice-row': Math.floor(index / 4),
+                    '--mobile-choice-column': index % 2,
+                    '--mobile-choice-row': Math.floor(index / 2),
                   } as CSSProperties}
                 >
                   <span className="channel-glass" aria-hidden>
                     <img src={icon} width="44" height="44" alt="" />
-                    <span className="channel-name" dir={locale.dir}>{name}</span>
+                    <span className="channel-name">{name}</span>
+                    <ChevronRight className="channel-arrow" aria-hidden />
                   </span>
                   <span className="notification-card" aria-hidden>
                     <img src={icon} width="44" height="44" alt="" />

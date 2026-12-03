@@ -9,6 +9,7 @@ export const home = {
     poweredBy: "Mit Messign",
     variant: "Saphir / Orange · US 6",
     choose: "Mit welchem Kanal möchten Sie starten?",
+    chooseDetail: "Wählen Sie einen Kanal für ein Beispiel zur Warenkorbrettung.",
     demo: "Beispiel zur Warenkorbrückgewinnung",
     back: "Zurück zu den Kanälen",
     email: "E-Mail",
