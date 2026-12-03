@@ -28,5 +28,12 @@ test('the story plays automatically when the browser rejects video autoplay', as
   await expect(animation).toHaveAttribute('src', /portrait\.webp$/);
   await expect.poll(() => animation.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(cinema.locator('video, button')).toHaveCount(0);
-  await expect(cinema.getByTestId('cinema-ending')).toBeVisible({ timeout: 22000 });
+  const launching = cinema.locator('[data-placement="moving"]');
+  await expect(launching).toHaveCount(8, { timeout: 16000 });
+  await expect(launching.nth(0)).toHaveAttribute('style', /--flight-direction: 1/);
+  await expect(launching.nth(1)).toHaveAttribute('style', /--flight-direction: -1/);
+  await expect(cinema.getByRole('heading', { name: 'Order confirmed' })).toBeVisible();
+  await expect(cinema.getByText('Powered by Messign')).toBeVisible();
+  await expect(cinema.locator('.receipt-flight-plane svg')).toHaveCount(1);
+  await expect(cinema.locator('[data-placement="parked"]')).toHaveCount(8);
 });

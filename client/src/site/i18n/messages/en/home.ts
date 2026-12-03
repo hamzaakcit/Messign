@@ -6,6 +6,7 @@ export const home = {
     summary: "Alex leaves a pair of sneakers behind, gets a cart reminder and returns to complete his order.",
     placeOrder: "Place order",
     confirmed: "Order confirmed",
+    poweredBy: "Powered by Messign",
     variant: "Sapphire / Orange · US 6",
     choose: "Which channel will you start with?",
     demo: "Cart recovery example",

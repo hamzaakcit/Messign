@@ -6,6 +6,7 @@ export const home = {
     summary: "Alex deixa um par de tênis, recebe um lembrete do carrinho e volta para concluir a compra.",
     placeOrder: "Fazer pedido",
     confirmed: "Pedido confirmado",
+    poweredBy: "Com tecnologia Messign",
     variant: "Safira / Laranja · US 6",
     choose: "Por qual canal você quer começar?",
     demo: "Exemplo de recuperação de carrinho",

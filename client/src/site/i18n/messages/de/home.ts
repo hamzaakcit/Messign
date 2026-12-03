@@ -6,6 +6,7 @@ export const home = {
     summary: "Alex lässt ein Paar Sneaker zurück, erhält eine Erinnerung und schließt seine Bestellung ab.",
     placeOrder: "Jetzt bestellen",
     confirmed: "Bestellung bestätigt",
+    poweredBy: "Mit Messign",
     variant: "Saphir / Orange · US 6",
     choose: "Mit welchem Kanal möchten Sie starten?",
     demo: "Beispiel zur Warenkorbrückgewinnung",

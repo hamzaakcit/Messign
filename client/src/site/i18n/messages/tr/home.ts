@@ -6,6 +6,7 @@ export const home = {
     summary: "Alex beğendiği ayakkabıyı bırakır, sepet hatırlatması alır ve siparişini tamamlamak için geri döner.",
     placeOrder: "Sipariş ver",
     confirmed: "Sipariş onaylandı",
+    poweredBy: "Messign altyapısıyla",
     variant: "Safir / Turuncu · US 6",
     choose: "Hangi kanalla başlamak istersiniz?",
     demo: "Sepet kurtarma örneği",

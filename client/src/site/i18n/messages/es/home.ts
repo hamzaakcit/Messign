@@ -6,6 +6,7 @@ export const home = {
     summary: "Alex deja unas zapatillas, recibe un recordatorio del carrito y vuelve para completar su pedido.",
     placeOrder: "Confirmar pedido",
     confirmed: "Pedido confirmado",
+    poweredBy: "Con tecnología de Messign",
     variant: "Zafiro / Naranja · US 6",
     choose: "¿Con qué canal quieres empezar?",
     demo: "Ejemplo de recuperación de carritos",

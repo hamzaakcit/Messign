@@ -6,6 +6,7 @@ export const home = {
     summary: "Alex laisse une paire de baskets, reçoit un rappel et revient pour finaliser sa commande.",
     placeOrder: "Passer la commande",
     confirmed: "Commande confirmée",
+    poweredBy: "Propulsé par Messign",
     variant: "Saphir / Orange · US 6",
     choose: "Par quel canal souhaitez-vous commencer ?",
     demo: "Exemple de récupération de panier",
