@@ -3,6 +3,9 @@ export const home = {
   cinema: {
     title: "Alex’ Geschichte",
     reminder: "Alex, deine Sneaker sind noch im Warenkorb.",
+    buyNow: "Jetzt kaufen",
+    replay: "Story erneut abspielen",
+    shoeReminder: "Sapphire Runner wartet noch auf dich.",
     summary: "Alex lässt ein Paar Sneaker zurück, erhält eine Erinnerung und schließt seine Bestellung ab.",
     placeOrder: "Jetzt bestellen",
     confirmed: "Bestellung bestätigt",

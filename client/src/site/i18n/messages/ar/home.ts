@@ -3,6 +3,9 @@ export const home = {
   cinema: {
     title: "قصة أليكس",
     reminder: "أليكس، حذاؤك الرياضي ما زال في سلتك.",
+    buyNow: "اشتر الآن",
+    replay: "إعادة عرض القصة",
+    shoeReminder: "حذاء Sapphire Runner لا يزال بانتظارك.",
     summary: "يترك أليكس الحذاء الذي أعجبه، ثم يتلقى تذكيراً بالسلة ويعود لإتمام طلبه.",
     placeOrder: "تأكيد الطلب",
     confirmed: "تم تأكيد الطلب",

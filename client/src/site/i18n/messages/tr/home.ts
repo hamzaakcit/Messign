@@ -3,6 +3,9 @@ export const home = {
   cinema: {
     title: "Alex’in hikâyesi",
     reminder: "Alex, ayakkabıların hâlâ sepetinde.",
+    buyNow: "Şimdi satın al",
+    replay: "Hikâyeyi tekrar oynat",
+    shoeReminder: "Sapphire Runner hâlâ sepetinde.",
     summary: "Alex beğendiği ayakkabıyı bırakır, sepet hatırlatması alır ve siparişini tamamlamak için geri döner.",
     placeOrder: "Sipariş ver",
     confirmed: "Sipariş onaylandı",
