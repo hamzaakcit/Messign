@@ -9,7 +9,6 @@ export const home = {
     poweredBy: "Messign altyapısıyla",
     variant: "Safir / Turuncu · US 6",
     choose: "Hangi kanalla başlamak istersiniz?",
-    chooseDetail: "Sepet kurtarma örneğini görmek için bir kanal seçin.",
     demo: "Sepet kurtarma örneği",
     back: "Kanallara dön",
     email: "E-posta",

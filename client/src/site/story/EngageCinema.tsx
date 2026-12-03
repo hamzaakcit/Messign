@@ -17,11 +17,13 @@ const SHOE_NAME = 'Sapphire Runner';
 // The fallback is the same 222-frame edit, exported as a single-play animation.
 const FILM_DURATION_MS = Math.round(222 / 24 * 1000);
 
-type Moment = { kind: 'film' | 'notice' | 'checkout' | 'tap' | 'confirmed' | 'choices' | 'settled' }
+type Moment = { kind: 'film' | 'framing' | 'notice' | 'checkout' | 'tap' | 'confirmed' | 'choices' | 'settled' }
   | { kind: 'handoff'; fromFilm: boolean };
 
-const CHANNEL_STAGGER_MS = 125;
-const CHANNEL_FLIGHT_MS = 650;
+const CAMERA_DURATION_MS = 520;
+const CHANNEL_WAVE_MS = 135;
+const CHANNEL_SIDE_DELAY_MS = 55;
+const CHANNEL_FLIGHT_MS = 600;
 
 // The film plays once per document. Returning from a channel restores the receipt immediately.
 let storyCompleted = false;
@@ -31,9 +33,11 @@ function initialMoment(): Moment {
 }
 
 function nextMoment(moment: Moment): { after: number; next: Moment } | undefined {
-  if (moment.kind === 'handoff') return { after: moment.fromFilm ? 290 : 100, next: { kind: 'notice' } };
+  if (moment.kind === 'handoff') return { after: moment.fromFilm ? 340 : 100, next: { kind: 'framing' } };
+  if (moment.kind === 'framing') return { after: CAMERA_DURATION_MS + 48, next: { kind: 'notice' } };
   if (moment.kind === 'notice') {
-    const after = (CINEMA_CHANNELS.length - 1) * CHANNEL_STAGGER_MS + CHANNEL_FLIGHT_MS + 90;
+    const waveCount = Math.ceil(CINEMA_CHANNELS.length / 2);
+    const after = (waveCount - 1) * CHANNEL_WAVE_MS + CHANNEL_SIDE_DELAY_MS + CHANNEL_FLIGHT_MS + 90;
     return { after, next: { kind: 'checkout' } };
   }
   if (moment.kind === 'checkout') return { after: 1310, next: { kind: 'tap' } };
@@ -58,7 +62,7 @@ export function EngageCinema(): JSX.Element {
   const choices = moment.kind === 'choices' || settled;
   const confirmed = moment.kind === 'confirmed' || choices;
   const filmHandoff = moment.kind === 'handoff' && moment.fromFilm;
-  const originalFraming = moment.kind === 'handoff' || moment.kind === 'notice';
+  const originalFraming = moment.kind === 'handoff';
   const showOrderScreen = confirmed || moment.kind === 'checkout' || moment.kind === 'tap';
   const price = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: 'USD' }).format(129);
 
@@ -133,7 +137,7 @@ export function EngageCinema(): JSX.Element {
     <section id="engage-cinema" className="ms-engage-cinema" data-testid="engage-cinema" aria-labelledby="cinema-title">
       <h2 id="cinema-title" className="sr-only">{copy.title}</h2>
       <p className="sr-only">{copy.summary}</p>
-      {!settled && <p className="sr-only" role="status">{choices ? copy.chooseDetail : ''}</p>}
+      {!settled && <p className="sr-only" role="status">{choices ? copy.choose : ''}</p>}
       {(moment.kind === 'film' || filmHandoff) && (
         <div className="film-stage" data-handoff={filmHandoff || undefined}>
           {animatedFilm ? (
@@ -171,6 +175,7 @@ export function EngageCinema(): JSX.Element {
           data-animate={!settled || undefined}
           data-interactive={choices || undefined}
           data-camera={originalFraming ? 'original' : 'reframed'}
+          style={{ '--camera-duration': `${CAMERA_DURATION_MS}ms` } as CSSProperties}
           data-testid="cinema-ending"
         >
           <div className="reveal-view">
@@ -226,16 +231,14 @@ export function EngageCinema(): JSX.Element {
             dir={locale.dir}
             aria-hidden={!choices}
             aria-labelledby={choices ? 'cinema-choices' : undefined}
-            aria-describedby={choices ? 'cinema-choice-guide' : undefined}
           >
             {choices && (
               <div className="channel-prompt">
                 <h3 id="cinema-choices">{copy.choose}</h3>
-                <p id="cinema-choice-guide">{copy.chooseDetail}</p>
               </div>
             )}
             {CINEMA_CHANNELS.map((channel, index) => {
-              if (moment.kind === 'handoff') return null;
+              if (moment.kind === 'handoff' || moment.kind === 'framing') return null;
               const placement = moment.kind === 'notice' ? 'moving' : 'parked';
               const name = cinemaChannelLabel(channel.label, copy);
               const icon = CINEMA_MEDIA + '/icon-' + channel.id + '.svg';
@@ -250,12 +253,12 @@ export function EngageCinema(): JSX.Element {
                   onClick={(event) => { if (!choices) event.preventDefault(); }}
                   aria-label={name}
                   style={{
+                    '--channel-accent': channel.accent,
                     '--x': channel.x,
                     '--y': channel.y,
                     '--mobile-x': channel.mobileX,
-                    '--flight-delay': `${index * CHANNEL_STAGGER_MS}ms`,
+                    '--flight-delay': `${Math.floor(index / 2) * CHANNEL_WAVE_MS + (index % 2) * CHANNEL_SIDE_DELAY_MS}ms`,
                     '--flight-duration': `${CHANNEL_FLIGHT_MS}ms`,
-                    '--flight-direction': channel.x < 50 ? -1 : 1,
                     '--choice-column': index % 4,
                     '--choice-row': Math.floor(index / 4),
                     '--mobile-choice-column': index % 2,
@@ -263,9 +266,10 @@ export function EngageCinema(): JSX.Element {
                   } as CSSProperties}
                 >
                   <span className="channel-glass" aria-hidden>
-                    <img src={icon} width="44" height="44" alt="" />
+                    <span className="channel-facet" />
+                    <span className="channel-emblem"><img src={icon} width="44" height="44" alt="" /></span>
                     <span className="channel-name">{name}</span>
-                    <ChevronRight className="channel-arrow" aria-hidden />
+                    <span className="channel-action"><ChevronRight className="channel-arrow" /></span>
                   </span>
                   <span className="notification-card" aria-hidden>
                     <img src={icon} width="44" height="44" alt="" />

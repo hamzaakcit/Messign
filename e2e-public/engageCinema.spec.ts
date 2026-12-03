@@ -30,8 +30,15 @@ test('the story plays automatically when the browser rejects video autoplay', as
   await expect(cinema.locator('video, button')).toHaveCount(0);
   const launching = cinema.locator('[data-placement="moving"]');
   await expect(launching).toHaveCount(8, { timeout: 16000 });
-  await expect(launching.nth(0)).toHaveAttribute('style', /--flight-direction: 1/);
-  await expect(launching.nth(1)).toHaveAttribute('style', /--flight-direction: -1/);
+  const phoneShot = cinema.locator('.reveal-plane');
+  const launchShot = (await phoneShot.boundingBox())!;
+  const stage = (await cinema.boundingBox())!;
+  // The photographed phone center is 66.53% of the source frame.
+  expect(Math.abs(launchShot.x + launchShot.width * .6653 - (stage.x + stage.width / 2))).toBeLessThan(1);
+
+  await expect(cinema.locator('.order-screen[data-step="checkout"]')).toBeVisible();
+  expect(await phoneShot.boundingBox()).toEqual(launchShot);
+
   await expect(cinema.getByRole('heading', { name: 'Order confirmed' })).toBeVisible();
   await expect(cinema.getByText('Powered by Messign')).toBeVisible();
   await expect(cinema.locator('.receipt-flight-plane svg')).toHaveCount(1);
@@ -40,8 +47,9 @@ test('the story plays automatically when the browser rejects video autoplay', as
 
   const choices = cinema.getByRole('navigation', { name: 'Which channel will you start with?' });
   await expect(choices.getByRole('link')).toHaveCount(8);
-  await expect(choices.getByText('Select a channel to see a cart recovery example.')).toBeVisible();
+  await expect(choices.getByText('Select a channel to see a cart recovery example.')).toHaveCount(0);
   const whatsApp = choices.getByRole('link', { name: 'WhatsApp' });
+  await expect(whatsApp.locator('.channel-emblem img')).toBeVisible();
   await expect(whatsApp.locator('.channel-arrow')).toBeVisible();
   await whatsApp.focus();
   await whatsApp.press('Enter');
