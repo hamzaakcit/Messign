@@ -40,8 +40,9 @@ test('the story plays automatically when the browser rejects video autoplay', as
 
   const choices = cinema.getByRole('navigation', { name: 'Which channel will you start with?' });
   await expect(choices.getByRole('link')).toHaveCount(8);
-  await expect(choices.getByText('Select a channel to see a cart recovery example.')).toBeVisible();
+  await expect(choices.getByText('Select a channel to see a cart recovery example.')).toHaveCount(0);
   const whatsApp = choices.getByRole('link', { name: 'WhatsApp' });
+  await expect(whatsApp.locator('.channel-emblem img')).toBeVisible();
   await expect(whatsApp.locator('.channel-arrow')).toBeVisible();
   await whatsApp.focus();
   await whatsApp.press('Enter');

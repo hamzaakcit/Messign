@@ -9,7 +9,6 @@ export const home = {
     poweredBy: "Powered by Messign",
     variant: "Sapphire / Orange · US 6",
     choose: "Which channel will you start with?",
-    chooseDetail: "Select a channel to see a cart recovery example.",
     demo: "Cart recovery example",
     back: "Back to channels",
     email: "Email",

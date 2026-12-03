@@ -9,7 +9,6 @@ export const home = {
     poweredBy: "Propulsé par Messign",
     variant: "Saphir / Orange · US 6",
     choose: "Par quel canal souhaitez-vous commencer ?",
-    chooseDetail: "Choisissez un canal pour voir un exemple de récupération de panier.",
     demo: "Exemple de récupération de panier",
     back: "Retour aux canaux",
     email: "E-mail",

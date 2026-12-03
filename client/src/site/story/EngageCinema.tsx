@@ -133,7 +133,7 @@ export function EngageCinema(): JSX.Element {
     <section id="engage-cinema" className="ms-engage-cinema" data-testid="engage-cinema" aria-labelledby="cinema-title">
       <h2 id="cinema-title" className="sr-only">{copy.title}</h2>
       <p className="sr-only">{copy.summary}</p>
-      {!settled && <p className="sr-only" role="status">{choices ? copy.chooseDetail : ''}</p>}
+      {!settled && <p className="sr-only" role="status">{choices ? copy.choose : ''}</p>}
       {(moment.kind === 'film' || filmHandoff) && (
         <div className="film-stage" data-handoff={filmHandoff || undefined}>
           {animatedFilm ? (
@@ -226,12 +226,10 @@ export function EngageCinema(): JSX.Element {
             dir={locale.dir}
             aria-hidden={!choices}
             aria-labelledby={choices ? 'cinema-choices' : undefined}
-            aria-describedby={choices ? 'cinema-choice-guide' : undefined}
           >
             {choices && (
               <div className="channel-prompt">
                 <h3 id="cinema-choices">{copy.choose}</h3>
-                <p id="cinema-choice-guide">{copy.chooseDetail}</p>
               </div>
             )}
             {CINEMA_CHANNELS.map((channel, index) => {
@@ -250,6 +248,7 @@ export function EngageCinema(): JSX.Element {
                   onClick={(event) => { if (!choices) event.preventDefault(); }}
                   aria-label={name}
                   style={{
+                    '--channel-accent': channel.accent,
                     '--x': channel.x,
                     '--y': channel.y,
                     '--mobile-x': channel.mobileX,
@@ -263,9 +262,10 @@ export function EngageCinema(): JSX.Element {
                   } as CSSProperties}
                 >
                   <span className="channel-glass" aria-hidden>
-                    <img src={icon} width="44" height="44" alt="" />
+                    <span className="channel-facet" />
+                    <span className="channel-emblem"><img src={icon} width="44" height="44" alt="" /></span>
                     <span className="channel-name">{name}</span>
-                    <ChevronRight className="channel-arrow" aria-hidden />
+                    <span className="channel-action"><ChevronRight className="channel-arrow" /></span>
                   </span>
                   <span className="notification-card" aria-hidden>
                     <img src={icon} width="44" height="44" alt="" />
