@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest';
+import { draftLucyStudioContent, draftLucyStudioTurn, lucyDraftSchema, lucyTurnSchema } from '../../../services/marketing/lucyStudio.js';
+import { parseReelPackage } from '../../../services/marketing/workflows/reelStoryboard.js';
+
+const brief = {
+  channel: 'reel' as const, title: 'Kılıç nerede?', goal: 'Kısa bir tarihi komedi',
+  audience: 'Markayı takip eden genç yetişkinler', tone: 'Doğal ve komik', language: 'tr' as const,
+  creative: 'Napolyon ve bir subay, bir sahra çadırında tek kadrajda.',
+  shots: ['Napolyon arkadaşına güven verir.', 'Telefonuna bildirim gelir.', 'Kılıcını unuttuğunu fark eder.'],
+};
+
+describe('Lucy Studio', () => {
+  it('asks for missing context and passes the conversation to the next turn', async () => {
+    const call = vi.fn()
+      .mockResolvedValueOnce('{"kind":"question","message":"Kime hitap edelim?"}')
+      .mockResolvedValueOnce(JSON.stringify({ kind: 'brief', message: 'Tarihi komedi hazırlayalım.', brief }));
+    const first = lucyTurnSchema.parse({ shop: 'messign', messages: [{ role: 'user', text: 'Bir Napolyon Reel’i yapalım.' }] });
+    const question = await draftLucyStudioTurn(first, call);
+    expect(question).toEqual({ kind: 'question', message: 'Kime hitap edelim?' });
+    const next = lucyTurnSchema.parse({ ...first, messages: [
+      ...first.messages, { role: 'assistant', text: question.message },
+      { role: 'user', text: 'Markamızı takip eden genç yetişkinlere.' },
+    ] });
+    await expect(draftLucyStudioTurn(next, call)).resolves.toMatchObject({ kind: 'brief', brief: { language: 'tr', shots: brief.shots } });
+    expect(JSON.parse(call.mock.calls[1]![0].userMessage).conversation).toEqual(next.messages);
+  });
+
+  it('blocks contact details before calling the model', async () => {
+    const call = vi.fn();
+    const input = lucyTurnSchema.parse({ shop: 'messign', messages: [{ role: 'user', text: 'A draft for a@example.com' }] });
+    await expect(draftLucyStudioTurn(input, call)).rejects.toMatchObject({ status: 422 });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('persists the Reel draft in the existing cover and storyboard format', async () => {
+    const call = vi.fn().mockResolvedValue('Savaşa hazır… gibi.');
+    const { offer, draft } = await draftLucyStudioContent(
+      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief }),
+      call,
+    );
+    expect(offer.user_brief).toContain('truth_id: messign:lucy');
+    expect(draft.tags).toContain('ig_format:reel');
+    expect(draft.image_prompt).toContain('Vertical 9:16');
+    expect(parseReelPackage(draft.body!)).toMatchObject({ caption: 'Savaşa hazır… gibi.', shots: brief.shots.map((shot) => ({ shot })) });
+  });
+
+  it('passes an approved email brief to the visual designer and saves a builder manifest with opt-out', async () => {
+    const call = vi.fn().mockResolvedValue(JSON.stringify({
+      version: '2.0', theme: 'minimal', subject: 'Yeni sezon', preheader: 'Yeni sezonu inceleyin.',
+      sections: [{ type: 'hero', order: 1, content: { headline: 'Yeni sezon', ctaUrl: 'https://invented.example' } }],
+    }));
+    const { draft } = await draftLucyStudioContent(
+      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email' } }),
+      call,
+    );
+    expect(draft).toMatchObject({ channel: 'email', title: 'Yeni sezon', body_design: { va2_manifest: {
+      sections: [
+        { type: 'hero', content: { ctaUrl: '#' } },
+        { type: 'footer', content: { unsubscribeText: expect.stringContaining('{{unsubscribe_url}}') } },
+      ],
+    } } });
+    expect(call.mock.calls[0]![0].userMessage).toContain('Write in Turkish');
+  });
+});

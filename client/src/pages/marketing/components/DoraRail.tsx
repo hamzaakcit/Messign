@@ -184,8 +184,11 @@ export function DoraRail({
         <div className="max-h-[min(36vh,340px)] min-h-0 overflow-y-auto overflow-x-hidden px-2 py-2.5 sm:px-3">
           <MarketingComposerChannelButtons
             isLoading={isLoading}
-            onOpenInstagram={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
-            onOpenChannelModal={(ch) => setChannelModal(ch)}
+            onOpenInstagram={() => navigate(`${ROUTES.MARKETING_OFFER_NEW}?channel=instagram`)}
+            onOpenChannelModal={(ch) => {
+              if (ch === 'email') navigate(`${ROUTES.MARKETING_OFFER_NEW}?channel=email`);
+              else setChannelModal(ch);
+            }}
             variant="comfortable"
           />
         </div>

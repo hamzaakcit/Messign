@@ -269,6 +269,8 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
     const instagram = offerChildren.find((child) => (child.channel ?? '').toLowerCase() === 'instagram') ?? null;
     const email = offerChildren.find((child) => (child.channel ?? '').toLowerCase() === 'email') ?? null;
     const picture = readStudioSheet(instagram?.user_brief || content.user_brief);
+    const lucyImagePrompt = instagram?.tags?.some((tag) => tag.startsWith('lucy-draft:')) ? instagram.image_prompt?.trim() : '';
+    const picturePrompt = lucyImagePrompt || picture.scene;
     return (
       <OfferDetailView
         offer={content}
@@ -293,14 +295,15 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
         regenerating={isGeneratingImage}
         imageEngines={imageEngines}
         onRegenerate={
-          instagram && picture.scene
+          instagram && picturePrompt
             ? (imageEngine) => {
                 setIsGeneratingImage(true);
                 void marketingAPI
                   .regenerateContentImage(userId, instagram.id, {
-                    image_prompt: picture.scene,
+                    image_prompt: picturePrompt,
                     style_preset: picture.style,
                     image_provider: imageEngine,
+                    ...(lucyImagePrompt ? { aspect_ratio: aspectRatioForInstagramFormat(instagramFormatFromTags(instagram.tags)) } : {}),
                   })
                   .then(async (result) => {
                     if (!result.success) {

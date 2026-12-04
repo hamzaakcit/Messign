@@ -4,14 +4,14 @@ import type { MarketingChannelAgentModalId } from '@/pages/marketing/lib/marketi
 import { MARKETING_COMPOSER_QUICK_ACTIONS } from '@/pages/marketing/components/marketingDoraQuickActions';
 import { MarketingDoraQuickActionIcon } from '@/pages/marketing/components/MarketingDoraQuickActionIcon';
 
-const INSTAGRAM_TITLE = 'Instagram post — start a new offer: product, picture and words in five steps.';
+const INSTAGRAM_TITLE = 'Instagram post — create a draft with Lucy.';
 const WHATSAPP_TITLE = 'WhatsApp message — describe the audience and the offer, and Lucy drafts a short template.';
 
 /** Shared glass base so every tile reads “designed,” not flat. */
 const CHANNEL_TILE_BASE =
   'border bg-gradient-to-b from-slate-900/85 to-slate-950/95 shadow-sm shadow-black/20 hover:brightness-110';
 
-/** The Email tile opens the email brief. Its layouts (newsletter, flash sale, event invite) are chosen in that form. */
+/** The Email tile opens Lucy Studio from the rail. */
 function quickActionIdToModalChannel(id: string): MarketingChannelAgentModalId | null {
   return id === 'email' ? 'email' : null;
 }
@@ -28,9 +28,7 @@ export interface MarketingComposerChannelButtonsProps {
   variant?: 'comfortable' | 'compact';
 }
 
-/**
- * Instagram goes to New offer. Email and WhatsApp open a brief.
- */
+/** Instagram and email open Lucy Studio. WhatsApp opens its brief. */
 export function MarketingComposerChannelButtons({
   isLoading,
   onOpenInstagram,

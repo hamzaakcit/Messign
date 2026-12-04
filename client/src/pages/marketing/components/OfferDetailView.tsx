@@ -9,6 +9,7 @@ import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/OverflowMen
 import { instagramFormatFromTags } from '../lib/instagramFormat';
 import { journeyEmailSummary } from '../lib/journeyEmailSummary';
 import { offerReviewAction } from '../lib/offerReview';
+import { parseReelPackage } from '../lib/reelStoryboard';
 import { readStudioSheet, STILL_LOOKS } from '../lib/offerSheetForm';
 import { IMAGE_ENGINE_LABEL, imageEngineOptions, type ImageEngine } from '../lib/imageEngine';
 import { OfferSheetDetail } from './OfferSheetDetail';
@@ -87,12 +88,14 @@ export function OfferDetailView({
   const [engine, setEngine] = useState<ImageEngine>('fal');
   const selectedEngine = engines.includes(engine) ? engine : (engines[0] ?? 'fal');
   const still = instagram?.image_url || offer.image_url;
-  const caption = (instagram?.body || offer.body || '').trim();
+  const format = instagramFormatFromTags(instagram?.tags);
+  const body = (instagram?.body || offer.body || '').trim();
+  const caption = format === 'reel' ? parseReelPackage(body)?.caption ?? body : body;
   /** An email-only offer (cart, or an occasion without a post) has no still and no caption to wait for. */
   const hasPost = Boolean(instagram);
   const product = sheet.product || offer.title;
   const look = STILL_LOOKS.find((row) => row.id === sheet.style) ?? STILL_LOOKS[0];
-  const frame = FRAME_LABEL[instagramFormatFromTags(instagram?.tags) ?? 'feed'];
+  const frame = FRAME_LABEL[format ?? 'feed'];
   const review = offerReviewAction(instagram, email, canApprove && Boolean(onApprove));
   const mail = email ? journeyEmailSummary(email) : null;
   const reference = instagram?.reference_image_url ?? offer.reference_image_url;

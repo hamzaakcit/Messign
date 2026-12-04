@@ -112,10 +112,60 @@ test('Reel draft: mobile controls generate a long clip and open the saved video'
   expect(mock.unmocked).toEqual([]);
 });
 
+test('Lucy Studio asks a follow-up, refines the brief, and creates a Reel after confirmation', async ({ page }) => {
+  const errors = watchErrors(page);
+  const mock = await installApi(page);
+  const brief = {
+    channel: 'reel', title: 'Kılıcı unutan Napolyon', language: 'tr', goal: 'Kısa bir sürpriz',
+    audience: 'Instagram takipçileri', tone: 'Komik', creative: 'Tek kadrajda tarihi kostüm ve modern telefon.',
+    shots: ['Napolyon hazırlanır.', 'Telefon çalar.', 'Kılıcı unuttuğunu fark eder.'],
+  };
+  const requests: Array<{ messages: Array<{ role: string; text: string }> }> = [];
+  let confirmed = 0;
+  await page.route('**/api/marketing/lucy-studio/turn', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: requests.length === 1
+      ? { kind: 'question', message: 'Video kime hitap etsin?' }
+      : { kind: 'brief', message: 'Telefon bildirimini komedinin dönüm noktası yapalım.', brief } });
+  });
+  const parent = { ...mock.rows.get('offer-dora')!, id: 'offer-lucy', title: brief.title };
+  const child = { ...mock.rows.get('ig-dora')!, id: 'ig-lucy', title: brief.title, tags: ['ig_format:reel'],
+    parent_content_id: parent.id, image_url: null, image_prompt: brief.creative, body: 'Kılıç nerede?' };
+  await page.route('**/api/marketing/lucy-studio/draft', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ brief });
+    confirmed += 1;
+    mock.rows.set(parent.id, parent);
+    mock.rows.set(child.id, child);
+    return route.fulfill({ status: 201, json: { offer: parent, draft: child } });
+  });
+  await page.route('**/api/marketing/content/ig-lucy/regenerate-image', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ aspect_ratio: '9:16', image_prompt: brief.creative });
+    return route.fulfill({ json: { success: true, image_url: '/mock-cover.jpg' } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/marketing/offer/new');
+  await expect(page.getByRole('heading', { name: 'Create with Lucy' })).toBeVisible();
+  await page.getByLabel('Message Lucy').fill('Napolyon hakkında kısa bir Reel istiyorum.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Video kime hitap etsin?')).toBeVisible();
+  await page.getByLabel('Message Lucy').fill('Instagram takipçilerime. Bir telefon bildirimi olsun.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('heading', { name: brief.title })).toBeVisible();
+  expect(confirmed).toBe(0);
+  expect(requests[1]?.messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('img', { name: 'Generated Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
+  await expect(page.getByRole('button', { name: 'Open draft' })).toBeEnabled();
+  expect(confirmed).toBe(1);
+  expect(errors).toEqual([]);
+  expect(mock.unmocked).toEqual([]);
+});
+
 test('campaigns: a name typed on New offer groups the offers, and the list filters by it', async ({ page }) => {
   const errors = watchErrors(page);
   const mock = await installApi(page);
-  await page.goto('/marketing/offer/new');
+  await page.goto('/marketing/offer/new?mode=manual');
   const main = page.locator('#main-content');
 
   // No create-campaign step: the name is a field on the offer.
@@ -175,7 +225,7 @@ test('campaigns: the offer view names an offer under a campaign, and the post mo
 test('new offer: an email-only offer has four steps and keeps the tone it was given', async ({ page }) => {
   const errors = watchErrors(page);
   const mock = await installApi(page);
-  await page.goto('/marketing/offer/new');
+  await page.goto('/marketing/offer/new?mode=manual');
   const main = page.locator('#main-content');
   await main.locator('#offer-recipe').selectOption('cart');
   await expect(main.getByRole('listitem')).toHaveText(['Product', 'Words', 'Preview', 'Looks good']);
@@ -224,7 +274,7 @@ test('offer detail: the ⋯ menu lists the post and the email, and Escape closes
 test('new offer: five steps, a product drop needs a product, and Looks good saves a draft without posting', async ({ page }) => {
   const errors = watchErrors(page);
   const mock = await installApi(page);
-  await page.goto('/marketing/offer/new');
+  await page.goto('/marketing/offer/new?mode=manual');
   const main = page.locator('#main-content');
 
   // A product drop cannot leave the first step without a product.
