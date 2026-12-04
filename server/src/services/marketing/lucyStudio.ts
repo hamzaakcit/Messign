@@ -86,10 +86,11 @@ export function normalizeLucyStudioReply(reply: unknown): unknown {
   if (typeof brief.audience === 'string') brief.audience = clip(brief.audience, 650);
   if (typeof brief.tone === 'string') brief.tone = clip(brief.tone, 120);
   if (typeof brief.creative === 'string') {
-    brief.creative = clip(brief.creative, 1600);
-    if (brief.creative.length > 0 && brief.creative.length < 10) {
-      brief.creative = clip(`${brief.creative} Vertical marketing frame.`, 1600);
+    let creative = clip(brief.creative, 1600);
+    if (creative.length > 0 && creative.length < 10) {
+      creative = clip(`${creative} Vertical marketing frame.`, 1600);
     }
+    brief.creative = creative;
   }
   if (typeof brief.tagline === 'string') brief.tagline = clip(brief.tagline, 120);
   if (typeof brief.product === 'string') brief.product = clip(brief.product, 120);
