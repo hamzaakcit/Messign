@@ -160,8 +160,8 @@ describe('offer sheet on the detail panel', () => {
 
   it('puts a post in review or approved back to draft from the offer menu, and not before', async () => {
     render(<ContentDetailPanel contentId="offer-1" onUpdated={() => undefined} />);
-    await screen.findByRole('button', { name: 'Looks good' });
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Open Instagram post' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Back to draft' })).not.toBeInTheDocument();
   });
 
