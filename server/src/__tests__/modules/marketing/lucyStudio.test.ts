@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { draftLucyStudioContent, draftLucyStudioTurn, lucyDraftSchema, lucyTurnSchema } from '../../../services/marketing/lucyStudio.js';
+import {
+  coerceReelProfile,
+  draftLucyStudioContent,
+  draftLucyStudioTurn,
+  lucyBriefSchema,
+  lucyDraftSchema,
+  lucyTurnSchema,
+  normalizeLucyStudioReply,
+} from '../../../services/marketing/lucyStudio.js';
 import { parseReelPackage } from '../../../services/marketing/workflows/reelStoryboard.js';
 
 const brief = {
@@ -49,6 +57,69 @@ describe('Lucy Studio', () => {
       { role: 'assistant', text: question.message },
       { role: 'user', text: 'Mizah\nMarka bilinirliği\n\nAdditional user context:\nÜrün ismi geçmesin.' },
     ]);
+  });
+
+  it('maps duration labels and accepts messy briefs after a time choice', async () => {
+    expect(coerceReelProfile('Studio 8s')).toBe('studio');
+    expect(coerceReelProfile('extended_15 (15 saniye)')).toBe('extended_15');
+    expect(coerceReelProfile('30 sn Kling')).toBe('extended_30');
+    const messy = normalizeLucyStudioReply({
+      kind: 'brief',
+      message: 'Süre seçildi, brief hazır.',
+      brief: {
+        channel: 'reel',
+        title: 'Napoleon',
+        goal: 'Ürün hatırlatması',
+        audience: 'KOBİ pazarlama ekipleri',
+        tone: 'Mizahi',
+        creative: 'Kısa',
+        language: 'tr',
+        format: 'reel',
+        product: null,
+        tagline: null,
+        withAudio: 'true',
+        reelProfile: 'Studio 8s',
+        shots: ['Açılış', 'Bildirim', 'CTA Messign Engage'],
+      },
+    });
+    expect(lucyBriefSchema.parse((messy as { brief: unknown }).brief)).toMatchObject({
+      channel: 'reel',
+      creative: 'Kısa Vertical marketing frame.',
+      reelProfile: 'studio',
+      withAudio: true,
+      shots: ['Açılış', 'Bildirim', 'CTA Messign Engage'],
+    });
+    expect((messy as { brief: Record<string, unknown> }).brief.format).toBeUndefined();
+
+    const interaction = {
+      type: 'single' as const,
+      language: 'tr' as const,
+      options: ['Fast 6s', 'Studio 8s', 'Extended 15s', 'Extended 30s'],
+    };
+    const call = vi.fn().mockResolvedValue(JSON.stringify({
+      kind: 'brief',
+      message: '8 saniyelik Studio ile devam.',
+      brief: {
+        ...brief,
+        format: 'reel',
+        product: null,
+        withAudio: 'evet',
+        reelProfile: '8 saniye',
+      },
+    }));
+    const input = lucyTurnSchema.parse({
+      shop: 'messign',
+      messages: [
+        { role: 'user', text: 'Reel yapalım.' },
+        { role: 'assistant', text: 'Süre?', interaction },
+        { role: 'user', text: '', selected: [1] },
+      ],
+    });
+    await expect(draftLucyStudioTurn(input, call)).resolves.toMatchObject({
+      kind: 'brief',
+      brief: { reelProfile: 'studio', withAudio: true, channel: 'reel' },
+    });
+    expect(JSON.parse(call.mock.calls[0]![0].userMessage).conversation.at(-1).text).toContain('reelProfile=studio');
   });
 
   it('validates selections against the preceding question and falls back to text for invalid model options', async () => {
