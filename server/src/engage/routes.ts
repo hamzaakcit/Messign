@@ -22,6 +22,7 @@ import { campaignRouter } from './campaignRoutes.js';
 import { copyDraftRouter } from './copyDraftRoutes.js';
 import { settingsRouter } from './settingsRoutes.js';
 import { whatsappRouter } from './whatsappRoutes.js';
+import { reelVideoRouter } from './reels/routes.js';
 import { errorFields, logError, logInfo } from './log.js';
 import { websiteAdminRouter, websitePublicRouter, createInstallationForOrg } from './website/websiteRoutes.js';
 import { WebsiteError } from './website/errors.js';
@@ -44,6 +45,7 @@ engageRouter.use('/settings', settingsRouter);
 engageRouter.use('/website/v1', websitePublicRouter);
 engageRouter.use('/website', websiteAdminRouter);
 engageRouter.use('/whatsapp', whatsappRouter);
+engageRouter.use('/reel-videos', reelVideoRouter);
 
 engageRouter.get('/me', requireEngageUser, (req, res) => {
   const u = req.engageUser!;

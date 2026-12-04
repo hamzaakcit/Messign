@@ -9,14 +9,22 @@ import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/OverflowMen
 import { instagramFormatFromTags } from '../lib/instagramFormat';
 import { journeyEmailSummary } from '../lib/journeyEmailSummary';
 import { offerReviewAction } from '../lib/offerReview';
+import { parseReelPackage } from '../lib/reelStoryboard';
 import { readStudioSheet, STILL_LOOKS } from '../lib/offerSheetForm';
 import { IMAGE_ENGINE_LABEL, imageEngineOptions, type ImageEngine } from '../lib/imageEngine';
 import { OfferSheetDetail } from './OfferSheetDetail';
+import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
 
 const FRAME_LABEL: Record<'feed' | 'story' | 'reel', string> = {
   feed: 'Feed (1:1 square)',
   story: 'Story (9:16)',
   reel: 'Reel cover (9:16)',
+};
+
+const FRAME_ASPECT: Record<'feed' | 'story' | 'reel', string> = {
+  feed: 'aspect-square',
+  story: 'aspect-[9/16]',
+  reel: 'aspect-[9/16]',
 };
 
 export interface OfferDetailViewProps {
@@ -38,8 +46,6 @@ export interface OfferDetailViewProps {
   canApprove?: boolean;
   submitting?: boolean;
   onOpenChild?: (childId: string) => void;
-  onDraftJourneyEmail?: () => void;
-  draftingEmail?: boolean;
   /** The model writes the post's caption from the offer sheet. Offered while the post is a draft. */
   onWriteCaption?: (postId: string) => void;
   writingCaption?: boolean;
@@ -70,8 +76,6 @@ export function OfferDetailView({
   canApprove = false,
   submitting = false,
   onOpenChild,
-  onDraftJourneyEmail,
-  draftingEmail = false,
   onWriteCaption,
   writingCaption = false,
   onBackToDraft,
@@ -86,25 +90,26 @@ export function OfferDetailView({
   const [engine, setEngine] = useState<ImageEngine>('fal');
   const selectedEngine = engines.includes(engine) ? engine : (engines[0] ?? 'fal');
   const still = instagram?.image_url || offer.image_url;
-  const caption = (instagram?.body || offer.body || '').trim();
+  const format = instagramFormatFromTags(instagram?.tags);
+  const body = (instagram?.body || offer.body || '').trim();
+  const reel = format === 'reel' ? parseReelPackage(body) : null;
+  const caption = reel?.caption ?? body;
   /** An email-only offer (cart, or an occasion without a post) has no still and no caption to wait for. */
   const hasPost = Boolean(instagram);
   const product = sheet.product || offer.title;
   const look = STILL_LOOKS.find((row) => row.id === sheet.style) ?? STILL_LOOKS[0];
-  const frame = FRAME_LABEL[instagramFormatFromTags(instagram?.tags) ?? 'feed'];
+  const frame = FRAME_LABEL[format ?? 'feed'];
+  const frameAspect = FRAME_ASPECT[format ?? 'feed'];
   const review = offerReviewAction(instagram, email, canApprove && Boolean(onApprove));
   const mail = email ? journeyEmailSummary(email) : null;
   const reference = instagram?.reference_image_url ?? offer.reference_image_url;
 
   const menu: OverflowMenuItem[] = [];
-  if (instagram && onOpenChild) menu.push({ label: 'Open Instagram post', onSelect: () => onOpenChild(instagram.id) });
+  if (instagram && onOpenChild) menu.push({ label: format === 'reel' ? 'Open Reel' : 'Open Instagram post', onSelect: () => onOpenChild(instagram.id) });
   if (email && onOpenChild) menu.push({ label: 'Open email', onSelect: () => onOpenChild(email.id) });
   const reviewed = instagram ?? email;
   if (reviewed && onBackToDraft && ['in_review', 'approved', 'ready'].includes((reviewed.status ?? '').toLowerCase())) {
     menu.push({ label: 'Back to draft', onSelect: () => onBackToDraft(reviewed.id), disabled: submitting });
-  }
-  if (!email && onDraftJourneyEmail) {
-    menu.push({ label: draftingEmail ? 'Drafting email…' : 'Draft journey email', onSelect: onDraftJourneyEmail, disabled: draftingEmail });
   }
 
   return (
@@ -139,9 +144,9 @@ export function OfferDetailView({
         </header>
 
         {still ? (
-          <img src={still} alt="" className="aspect-[4/5] w-full object-cover" />
+          <img src={still} alt="" className={`${frameAspect} w-full object-cover`} />
         ) : hasPost ? (
-          <div className="flex aspect-[4/5] items-center justify-center bg-[#f4efe8] text-sm text-[#78716c]">
+          <div className={`flex ${frameAspect} items-center justify-center bg-[#f4efe8] text-sm text-[#78716c]`}>
             No still yet
           </div>
         ) : null}
@@ -198,6 +203,10 @@ export function OfferDetailView({
             </div>
           ) : null}
 
+          {instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
+            <ReelVideoPanel key={instagram.id} contentId={instagram.id} publishedMediaId={instagram.instagram_media_id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
+          ) : null}
+
           {mail ? (
             <section className="rounded-xl border border-[#e7e0d6] p-4 text-sm" data-testid="journey-email">
               <h4 className="text-xs font-medium uppercase tracking-wider text-[#78716c]">Journey email</h4>
@@ -219,7 +228,13 @@ export function OfferDetailView({
             returnedPrompt={instagram?.image_generation_metadata?.fal_returned_prompt ?? offer.image_generation_metadata?.fal_returned_prompt}
             referenceImageUrl={reference}
           />
-          {publishAllowed ? null : (
+          {publishAllowed ? (
+            instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
+              <p className="text-xs text-[#78716c]" data-testid="publish-reel-hint">
+                Publish the finished MP4 with <span className="font-medium text-[#44403c]">Publish Reel to Instagram</span> in the Reel video section above.
+              </p>
+            ) : null
+          ) : (
             <p className="text-xs text-[#78716c]" data-testid="publish-off">
               Publish is off for {brandName}.
             </p>

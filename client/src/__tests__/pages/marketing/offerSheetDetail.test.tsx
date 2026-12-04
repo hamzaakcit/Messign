@@ -160,8 +160,8 @@ describe('offer sheet on the detail panel', () => {
 
   it('puts a post in review or approved back to draft from the offer menu, and not before', async () => {
     render(<ContentDetailPanel contentId="offer-1" onUpdated={() => undefined} />);
-    await screen.findByRole('button', { name: 'Looks good' });
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Open Instagram post' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Back to draft' })).not.toBeInTheDocument();
   });
 
@@ -188,7 +188,7 @@ describe('offer sheet on the detail panel', () => {
     expect(screen.queryByRole('button', { name: 'Timing' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Engagement Score/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Access token/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId('publish-off')).toBeInTheDocument();
+    expect(screen.queryByTestId('publish-off')).not.toBeInTheDocument();
     expect(screen.getByTestId('scene-line')).toHaveTextContent(
       'Editorial photograph of a novel in the shop window, titled Kürk Mantolu Madonna, at Karaköy kitapçı vitrini. No letters, numbers, or logos.',
     );
@@ -308,8 +308,7 @@ describe('offer sheet on the detail panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(screen.getByRole('menuitem', { name: 'Open Instagram post' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Open email' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Draft journey email' }));
-    expect(marketingAPI.draftJourneyEmail).toHaveBeenCalledWith('user-1', 'offer-1');
+    expect(screen.queryByRole('menuitem', { name: 'Draft journey email' })).not.toBeInTheDocument();
   });
 
   it('shows the journey email on the offer without opening the builder', async () => {

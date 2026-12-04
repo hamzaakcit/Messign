@@ -2,6 +2,31 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-04 · Reel video üretimi ilk uygulama dilimi
+
+- Hızlı ve Stüdyo kalitesiyle Reel taslağından Fal Queue işi başlatan üretim API’si ve panel eklendi. Organizasyona özel şifreli Fal anahtarı, aylık rezervasyon, tekrarlı isteğe karşı koruma ve özel MP4 önizleme/indirme hazır.
+- İlk dilim varsayılan olarak kapalı. Yerel PostgreSQL başlatılırken paylaşımlı bellek izni engellendi. Gerçek veritabanı testleri, özel bucket’la pilot açılışı ve uygulama içinden canlı Fal doğrulaması bekliyor.
+
+## 2026-12-04 · RV-01 hareketli sahne ve iki dil
+
+- [Mesaj Gelmiş denemesi](../quality/instagram-reels-rv01.md#hareket-ve-çift-dil--mesaj-gelmiş) Veo 3.1 ile Türkçe ve İngilizce üretildi. İki MP4 8 saniye ve 1080×1920. Replikler videoların sesinden doğrulandı.
+- Ürün karşılaştırması 3/38. Buket ve ambalaj denemeleri, üretim servisinden API erişimi ve yayına hazırlık bekliyor.
+
+## 2026-12-03 · RV-01 Google Chrome denemeleri
+
+- Aynı kitap kapağı ve brief ile Veo 3.1 Fast, Veo 3.1 ve Kling 4.0 çıktıları tamamlandı. Üç MP4 1080×1920 ve H.264. Fal kredi farkı $3,21. [İlk sonuçlar](../quality/instagram-reels-rv01.md#ilk-sonuçlar--kitap-kapağı) içine iş kimlikleri, dosya özellikleri ve görsel değerlendirme eklendi.
+- 38 satırdan 3’ü tamamlandı. Kalan kredi $12,48. Tam karşılaştırma, bağımsız puanlama, sunucudan API erişimi ve model seçimi bekliyor.
+
+## 2026-12-03 · RV-01 karşılaştırma hazırlığı
+
+- [Reel model karşılaştırma paketi](../quality/instagram-reels-rv01.md) hazır. Üç özgün kaynak, iki detay kadrajı, dört eşlenik hareket brief’i, 38 satırlık çalışma matrisi ve kör puanlama tablosu eklendi.
+- Fal API adresi shell’de çözülemedi ve Fal tarayıcı erişimi onaylanmadı. Video isteği gönderilmedi. Sonraki adım izinli Fal erişiminde aynı kitap fotoğrafıyla Veo Fast ve Kling 4.0 üretimlerini doğrulamak.
+
+## 2026-12-03 · Instagram Reels planlama
+
+- Mevcut Reel storyboard, görsel yayın adaptörü ve tenant giriş noktaları incelendi. [Instagram Reels planı](instagram-reels-plan.md) Hızlı, Stüdyo ve Sinematik seçimiyle güncellendi. Fal Queue üzerinde Veo 3.1 başlangıç adayı, Kling 4.0 premium karşılaştırma adayı. Ürün koruma, aday seçimi, MP4 üretimi ve Meta pilot ölçütleri tanımlandı.
+- Sonraki paket RV-01. Karşılaştırma için önerilen tavan $50. Kling 4.0 hesap erişimi ve canlı Reel için test hesabının Meta izinleri doğrulanacak.
+
 ## 2026-12-01 · Website push notifications, Phase 7.1 (production readiness) — closed the gaps 7f left open
 - **Done, the six things asked for.** (1) **Click tracking**, end to end: a per-send HMAC token
   (`server/src/engage/website/pushClickToken.ts`, domain-separated from every other use of the master key) in

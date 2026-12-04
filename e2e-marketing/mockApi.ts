@@ -170,6 +170,7 @@ export async function installApi(page: Page): Promise<Mock> {
       }
       return json(row);
     }
+    if (path.startsWith('/engage/reel-videos/')) return json({ error: 'Reel video generation is unavailable.' }, 404);
     if (path.startsWith('/marketing/') || path.startsWith('/v2/')) {
       mock.unmocked.push(`${method} ${path}`);
       return json(path.endsWith('s') ? [] : {});

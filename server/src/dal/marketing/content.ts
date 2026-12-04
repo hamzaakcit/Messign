@@ -510,7 +510,13 @@ export async function createContent(ctx: CallerContext, data: CreateContentInput
   if (!tenantId) throw new Error('Tenant context required for createContent');
 
   return runInTenant(tenantId, async (client) => {
-    const result = await client.query(
+    const row = await insertContent(client, tenantId, ctx, data);
+    return (await getContentById(ctx, row.id)) ?? row;
+  });
+}
+
+async function insertContent(client: PoolClient, tenantId: string, ctx: CallerContext, data: CreateContentInput): Promise<Content> {
+  const result = await client.query(
       `INSERT INTO marketing_content (
          organization_id, campaign_id, title, content_type, channel, status, body,
          body_html, body_design, scheduled_date, scheduled_time, author_id, reviewer_id, tags,
@@ -552,7 +558,69 @@ export async function createContent(ctx: CallerContext, data: CreateContentInput
         tenantId,
       ],
     );
-    return (await getContentById(ctx, String(result.rows[0].id))) ?? mapContent(result.rows[0] as Record<string, unknown>);
+  return mapContent(result.rows[0] as Record<string, unknown>);
+}
+
+interface LucyDraft {
+  offer: Content;
+  draft: Content;
+}
+
+async function readLucyDraft(client: PoolClient, tenantId: string, ctx: CallerContext, requestId: string): Promise<LucyDraft | null> {
+  const result = await client.query(
+    `SELECT offer.*, to_jsonb(child) AS studio_child
+      FROM marketing_content AS offer
+      JOIN marketing_content AS child ON child.parent_content_id = offer.id AND child.organization_id = offer.organization_id
+      WHERE offer.organization_id = $1 AND offer.author_id = $2 AND offer.content_type = 'offer'
+        AND offer.tags ? $3 AND child.tags ? $3 LIMIT 1`,
+    [tenantId, reimbursementUsersPk(ctx), `lucy-draft:${requestId}`],
+  );
+  const row = result.rows[0];
+  return row ? { offer: mapContent(row), draft: mapContent(row.studio_child) } : null;
+}
+
+export async function getLucyDraft(ctx: CallerContext, requestId: string): Promise<LucyDraft | null> {
+  const tenantId = ctx.organizationId;
+  if (!tenantId) throw new Error('Tenant context required for Lucy Studio');
+  return runInTenant(tenantId, (client) => readLucyDraft(client, tenantId, ctx, requestId));
+}
+
+/** A Studio draft and its offer appear together, even when a write is retried. */
+export async function createLucyDraft(
+  ctx: CallerContext,
+  requestId: string,
+  offerData: CreateContentInput,
+  draftData: CreateContentInput,
+): Promise<LucyDraft> {
+  const tenantId = ctx.organizationId;
+  if (!tenantId) throw new Error('Tenant context required for Lucy Studio');
+  const requestTag = `lucy-draft:${requestId}`;
+  return runInTenant(tenantId, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${tenantId}:${ctx.userId}:${requestTag}`]);
+    const existing = await readLucyDraft(client, tenantId, ctx, requestId);
+    if (existing) return existing;
+    const offer = await insertContent(client, tenantId, ctx, {
+      ...offerData, status: 'draft', channel: 'internal', content_type: 'offer',
+      tags: [...(offerData.tags ?? []), requestTag],
+    });
+    const draft = await insertContent(client, tenantId, ctx, {
+      ...draftData, status: 'draft', parent_content_id: offer.id,
+      tags: [...(draftData.tags ?? []), requestTag],
+    });
+    return { offer, draft };
+  });
+}
+
+export async function reserveInstagramReelPublish(ctx: CallerContext, id: string, cover: string): Promise<boolean> {
+  const org = ctx.organizationId;
+  if (!org) throw new Error('Organization required');
+  return runInTenant(org, async (client) => {
+    const result = await client.query(`UPDATE marketing_content
+      SET tags = tags || '["ig-reel-publish-pending"]'::jsonb, updated_at = NOW()
+      WHERE id = $1 AND organization_id = $2 AND channel = 'instagram' AND image_url = $3
+        AND status IN ('draft', 'approved', 'in_review', 'idea') AND instagram_media_id IS NULL
+        AND tags ? 'ig_format:reel' AND NOT tags ? 'ig-reel-publish-pending'`, [id, org, cover]);
+    return result.rowCount === 1;
   });
 }
 
@@ -670,6 +738,7 @@ export async function updateContent(
  * marks the content `published` once the channel accepts it.
  */
 async function queueForPublisher(ctx: CallerContext, content: Content, scheduledAtIso: string): Promise<Content> {
+  if (content.tags.includes('ig_format:reel')) throw new Error('Share the finished video from the Reel video panel.');
   const tenantId = ctx.organizationId;
   if (!tenantId) throw new Error('Tenant context required to queue content for publishing');
   if (!content.channel) throw new Error('Content needs a channel before it can be published.');
