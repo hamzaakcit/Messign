@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { logError } from '../log.js';
 import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
-import { accessReelVideo, listReelVideos, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
+import { accessReelVideo, getReelOptions, listReelVideos, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
 import { ReelError, uuid } from './profiles.js';
 
 export const reelVideoRouter = Router();
@@ -36,6 +36,11 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
 reelVideoRouter.put('/settings', requireEngageUser, requireEngageAdmin, handle(async (req, res) => {
   await setReelSettings(req.engageUser!.organizationId, req.body);
   res.json({ configured: true });
+}));
+
+reelVideoRouter.get('/options', requireEngageUser, handle(async (req, res) => {
+  const user = req.engageUser!;
+  res.json({ ...await getReelOptions(user.organizationId), canConfigure: user.role === 'admin' });
 }));
 
 reelVideoRouter.get('/:contentId', requireEngageUser, handle(async (req, res) => {

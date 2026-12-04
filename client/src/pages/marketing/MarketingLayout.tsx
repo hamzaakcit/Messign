@@ -7,7 +7,7 @@ import { ROUTES } from '@/lib/routes';
 import { MarketingProvider, useMarketingContext } from './MarketingContext';
 import { MarketingWorkspaceLayout } from './MarketingWorkspaceLayout';
 import { LucyMarketingPage } from './LucyMarketingPage';
-import { NewOfferPage } from './NewOfferPage';
+import { LucyStudioPage } from './LucyStudioPage';
 import { LeadDetailPanel } from './components/LeadDetailPanel';
 import { BrandProfileManager } from './components/BrandProfileManager';
 import { TenantContentSetupPanel } from './components/TenantContentSetupPanel';
@@ -179,6 +179,7 @@ function MarketingPanels(): JSX.Element {
         {ctx.detail?.type === 'content' && (
           <Suspense fallback={<SectionFallback />}>
             <ContentDetailPanel
+              key={ctx.detail.id}
               contentId={ctx.detail.id}
               refreshKey={ctx.detailRefreshKey}
               onUpdated={handleDetailUpdated}
@@ -223,7 +224,7 @@ function MarketingRouter(): JSX.Element {
       <Route path="/marketing">
         {/* Hub — exact /marketing (handles ?panel= legacy too) */}
         <Route index element={<LegacyPanelRedirect />} />
-        <Route path="offer/new" element={<NewOfferPage />} />
+        <Route path="offer/new" element={<LucyStudioPage />} />
 
         {/* Workspace routes — wrapped in workspace layout with Outlet */}
         <Route element={<MarketingWorkspaceLayout />}>

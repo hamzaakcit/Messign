@@ -19,11 +19,6 @@ vi.mock('@/hooks/useMarketingApprovalQueue', () => ({
   useMarketingApprovalQueue: () => ({ items: [], approve: vi.fn() }),
 }));
 
-vi.mock('@/pages/marketing/components/DoraRail', () => ({
-  DoraRail: () => <div data-testid="dora-rail" />,
-  MARKETING_DORA_RAIL_OUTSET_RIGHT: 'right-6',
-}));
-
 vi.mock('@/lib/marketingApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/marketingApi')>();
   const minimalCc: import('@/lib/marketingApi').CommandCenterPayload = {
@@ -131,7 +126,7 @@ describe('shop counter', () => {
     renderLucy();
     expect(await screen.findByRole('button', { name: /Dora/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Kürk Mantolu Madonna/ })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('dora-rail')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Message Lucy')).not.toBeInTheDocument();
     expect(screen.queryByText('Live stats')).not.toBeInTheDocument();
   });
 
@@ -140,7 +135,7 @@ describe('shop counter', () => {
     renderLucy();
     await screen.findByRole('button', { name: /Dora/ });
     fireEvent.click(screen.getByRole('button', { name: 'Ask Lucy' }));
-    expect(await screen.findByTestId('dora-rail')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Message Lucy')).toBeInTheDocument();
   });
 
   it('lands the old Pipeline URL on the offer list, which More no longer links to', async () => {
@@ -211,11 +206,11 @@ describe('shop counter', () => {
     expect(await screen.findByRole('heading', { name: 'Shop settings' })).toBeInTheDocument();
   });
 
-  it('gives the tab bar one create button, New offer, and no create menu', async () => {
+  it('gives the tab bar one Ask Lucy button, and no create menu', async () => {
     renderLucy('/marketing/shop');
     await screen.findByRole('heading', { name: 'Shop settings' });
     const bar = screen.getByRole('navigation', { name: 'Marketing workspace' }).parentElement as HTMLElement;
-    expect(within(bar).getByRole('button', { name: 'New offer' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Ask Lucy' })).toBeInTheDocument();
     expect(screen.queryByTitle('Create new')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Campaign/ })).not.toBeInTheDocument();
   });

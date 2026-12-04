@@ -34,6 +34,7 @@ const publicJob = (job: Job) => ({
   id: job.id, profile: job.profile, seconds: job.seconds, costCents: job.cost_cents,
   status: job.status, errorCode: job.error_code, createdAt: job.created_at.toISOString(),
 });
+const publicProfiles = Object.values(reelProfiles).map(({ id, seconds, costCents }) => ({ id, seconds, costCents }));
 
 async function settings(client: PoolClient, org: string, lock = false) {
   return (await client.query<Settings>(`SELECT monthly_limit_cents, secret_ciphertext, wrapped_data_key, key_id
@@ -53,6 +54,11 @@ async function reelSource(client: PoolClient, org: string, contentId: string) {
     WHERE id = $1 AND organization_id = $2 AND channel = 'instagram' AND tags ? 'ig_format:reel'`, [contentId, org])).rows[0];
   if (!row) throw new ReelError(404, 'Reel draft not found.');
   return row;
+}
+
+export async function getReelOptions(org: string) {
+  const account = await withEngageTenant(org, client => settings(client, org));
+  return { configured: Boolean(account), profiles: publicProfiles };
 }
 
 async function expireStalledJobs(client: PoolClient, org: string) {
@@ -96,7 +102,7 @@ export async function listReelVideos(org: string, contentId: string) {
     return {
       enabled: true, configured: Boolean(account), monthlyLimitCents: account?.monthly_limit_cents ?? null,
       canGenerate: ['idea', 'draft', 'in_review', 'approved'].includes(source.status ?? '') && Boolean(source.image_url || source.reference_image_url),
-      profiles: Object.values(reelProfiles).map(({ id, seconds, costCents }) => ({ id, seconds, costCents })),
+      profiles: publicProfiles,
       jobs: jobs.map(publicJob),
     };
   });
@@ -147,7 +153,7 @@ export async function startReelVideo(org: string, userId: string, contentId: str
   }
   let providerId: string;
   try {
-    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion);
+    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, input.scene);
   } catch (error) {
     if (error instanceof FalReelError && rejectedSubmission.has(error.status)) {
       return updateReel(org, job, 'failed', { code: 'provider_rejected' });

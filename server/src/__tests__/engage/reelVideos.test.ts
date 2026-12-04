@@ -16,15 +16,18 @@ afterEach(() => {
 describe('Reel video provider boundary', () => {
   it('uses the selected profile and the price the user confirmed', async () => {
     expect(() => reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 60 })).toThrow('estimate changed');
-    const input = reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 });
+    const request = { profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 };
+    expect(() => reelInput({ ...request, shots: ['First beat', 'Second beat', 'Contact a@example.com'] })).toThrow('personal contact');
+    const input = reelInput({ ...request, shots: ['First beat', 'Second beat', 'Third beat'] });
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ request_id: job, status_url: 'https://unexpected.example' }));
     vi.stubGlobal('fetch', fetchMock);
-    expect(await submitFalReel('test-only', input.quality.endpoint, input.quality.seconds, image, input.motion)).toBe(job);
+    expect(await submitFalReel('test-only', input.quality.endpoint, input.quality.seconds, image, input.motion, input.scene)).toBe(job);
     const [url, opt] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://queue.fal.run/fal-ai/veo3.1/image-to-video');
     expect(opt).toMatchObject({ method: 'POST', redirect: 'error', headers: { Authorization: 'Key test-only' } });
     expect(JSON.parse(opt!.body as string)).toMatchObject({
       image_url: image, duration: '8s', aspect_ratio: '9:16', resolution: '1080p', generate_audio: false,
+      prompt: expect.stringContaining('1. First beat\n2. Second beat\n3. Third beat'),
     });
   });
 

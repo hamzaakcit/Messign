@@ -1,3 +1,5 @@
+import { containsPersonalData } from '../copy/personalData.js';
+
 export const KLING_REEL_ENDPOINT = 'kling/v4/image-to-video';
 
 export const reelProfiles = {
@@ -24,7 +26,7 @@ export class ReelError extends Error {
 }
 
 export function reelInput(body: Record<string, unknown> | undefined) {
-  const { profile, motion, requestKey, costCents } = body ?? {};
+  const { profile, motion, requestKey, costCents, shots } = body ?? {};
   if (typeof profile !== 'string' || !Object.hasOwn(reelProfiles, profile)
       || typeof motion !== 'string' || !Object.hasOwn(reelMotions, motion)
       || typeof requestKey !== 'string' || !uuid.test(requestKey)) {
@@ -32,5 +34,13 @@ export function reelInput(body: Record<string, unknown> | undefined) {
   }
   const quality = reelProfiles[profile as ReelProfile];
   if (costCents !== quality.costCents) throw new ReelError(409, 'The video estimate changed. Refresh and confirm the new amount.');
-  return { quality, motion: motion as ReelMotion, requestKey };
+  let scene: string | undefined;
+  if (shots !== undefined) {
+    if (!Array.isArray(shots) || shots.length < 3 || shots.length > 6 || shots.some((shot) => typeof shot !== 'string' || !shot.trim() || shot.length > 380)) {
+      throw new ReelError(422, 'Provide three to six short storyboard directions.');
+    }
+    scene = shots.map((shot: string, index) => `${index + 1}. ${shot.replace(/\s+/g, ' ').trim()}`).join('\n');
+    if (containsPersonalData(scene)) throw new ReelError(422, 'Remove personal contact or account details from the storyboard.');
+  }
+  return { quality, motion: motion as ReelMotion, requestKey, scene };
 }

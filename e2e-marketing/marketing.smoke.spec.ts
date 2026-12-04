@@ -3,7 +3,7 @@ import { installApi, signIn } from './mockApi';
 
 /**
  * UX-09: every primary action on the kept marketing screens, with the API mocked (see mockApi.ts). The screens are the
- * offer list, New offer, the offer detail, the calendar, Builder (email designs) and Shop settings. The tests click what a
+ * offer list, Lucy Studio, the offer detail, the calendar, Builder (email designs) and Shop settings. The tests click what a
  * person clicks and check what the page then shows and which writes it made. A page error or an unmocked marketing
  * call fails the test, so a control that points at nothing cannot hide.
  */
@@ -112,45 +112,273 @@ test('Reel draft: mobile controls generate a long clip and open the saved video'
   expect(mock.unmocked).toEqual([]);
 });
 
-test('campaigns: a name typed on New offer groups the offers, and the list filters by it', async ({ page }) => {
+test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video after approval', async ({ page }) => {
   const errors = watchErrors(page);
   const mock = await installApi(page);
-  await page.goto('/marketing/offer/new');
-  const main = page.locator('#main-content');
+  const brief = {
+    channel: 'reel', title: 'Kılıcı unutan Napolyon', language: 'tr', goal: 'Kısa bir sürpriz',
+    audience: 'Instagram takipçileri', tone: 'Komik', creative: 'Tek kadrajda tarihi kostüm ve modern telefon.',
+    shots: ['Napolyon hazırlanır.', 'Telefon çalar.', 'Kılıcı unuttuğunu fark eder.'], reelProfile: 'extended_15',
+  };
+  const requests: Array<{ messages: Array<{ role: string; text: string }> }> = [];
+  let confirmed = 0;
+  let videoRequests = 0;
+  const profiles = [{ id: 'extended_15', seconds: 15, costCents: 353 }];
+  const job = { id: 'clip-lucy', profile: 'extended_15', seconds: 15, costCents: 353, errorCode: null, status: 'queued' };
+  await page.route('**/api/engage/reel-videos/options', route => route.fulfill({ json: { configured: true, canConfigure: true, profiles } }));
+  await page.route(/\/api\/engage\/reel-videos\/ig-lucy(?:\/|$)/, route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/refresh')) return route.fulfill({ json: { job: { ...job, status: 'ready' } } });
+    if (pathname.endsWith('/access')) return route.fulfill({ json: { previewUrl: '/lucy.mp4', downloadUrl: '/lucy.mp4?download=1' } });
+    if (route.request().method() === 'POST') {
+      videoRequests += 1;
+      expect(mock.rows.get('ig-lucy')?.image_url).toBe('/mock-cover.jpg');
+      expect(route.request().postDataJSON()).toMatchObject({ profile: 'extended_15', costCents: 353, shots: brief.shots });
+      return route.fulfill({ status: 202, json: { job } });
+    }
+    return route.fulfill({ json: { configured: true, canConfigure: true, canGenerate: true, profiles, jobs: [job] } });
+  });
+  await page.route('**/api/marketing/lucy-studio/turn', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: requests.length === 1
+      ? { kind: 'question', message: 'Video kime hitap etsin?' }
+      : { kind: 'brief', message: 'Telefon bildirimini komedinin dönüm noktası yapalım.', brief } });
+  });
+  const parent = { ...mock.rows.get('offer-dora')!, id: 'offer-lucy', title: brief.title };
+  const child = { ...mock.rows.get('ig-dora')!, id: 'ig-lucy', title: brief.title, tags: ['ig_format:reel'],
+    parent_content_id: parent.id, image_url: null, image_prompt: brief.creative, body: 'Kılıç nerede?' };
+  await page.route('**/api/marketing/lucy-studio/draft', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ brief });
+    confirmed += 1;
+    mock.rows.set(parent.id, parent);
+    mock.rows.set(child.id, child);
+    return route.fulfill({ status: 201, json: { offer: parent, draft: child } });
+  });
+  await page.route('**/api/marketing/content/ig-lucy/regenerate-image', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ aspect_ratio: '9:16', image_prompt: brief.creative });
+    mock.rows.set(child.id, { ...child, image_url: '/mock-cover.jpg' });
+    return route.fulfill({ json: { success: true, image_url: '/mock-cover.jpg' } });
+  });
 
-  // No create-campaign step: the name is a field on the offer.
-  await expect.poll(() => main.locator('#offer-product option').count()).toBeGreaterThan(1); // the placeholder plus the shop's products
-  const options = await main.locator('#offer-product option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter(Boolean));
-  await main.locator('#offer-product').selectOption(options[0]);
-  await main.locator('#offer-campaign').fill('Smoke week');
-  await main.getByRole('button', { name: 'Next' }).click(); // Picture
-  await main.getByRole('button', { name: 'Next' }).click(); // Words
-  await main.locator('#offer-topic').fill('Smoke test drop');
-  await main.getByRole('button', { name: 'Next' }).click(); // Preview
-  await main.getByRole('button', { name: 'Next' }).click(); // Looks good
-  await expect(main.getByText('Campaign: Smoke week')).toBeVisible();
-  await main.getByRole('button', { name: 'Looks good' }).click();
-  await expect(page).toHaveURL(/\/marketing$/);
-
-  expect(mock.writes).toContain('POST /marketing/campaigns');
-  expect([...mock.campaigns.values()].map((c) => c.name)).toEqual(['Smoke week']);
-  const grouped = [...mock.rows.values()].filter((r) => r.campaign_name === 'Smoke week');
-  expect(grouped.length).toBeGreaterThanOrEqual(2); // the offer and its post
-
-  // Close the new offer; the list reloads and offers a campaign filter.
-  await expect(page.getByTestId('offer-detail')).toBeVisible(); // the panel loads lazily: wait to see it before closing it
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/marketing');
+  await page.getByRole('button', { name: 'Ask Lucy' }).click();
+  await expect(page.getByRole('heading', { name: 'Create with Lucy' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Manual form' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Instagram Reel', exact: true })).toHaveCount(0);
+  await page.getByLabel('Message Lucy').fill('Napolyon hakkında kısa bir Reel istiyorum.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Video kime hitap etsin?')).toBeVisible();
+  await page.getByLabel('Message Lucy').fill('Instagram takipçilerime. Bir telefon bildirimi olsun.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('heading', { name: brief.title })).toBeVisible();
+  expect(confirmed).toBe(0);
+  expect(videoRequests).toBe(0);
+  expect(requests[1]?.messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
+  await page.getByRole('button', { name: 'Approve & generate Reel · $3.53' }).click();
+  const panel = page.getByRole('region', { name: 'Reel video' });
+  await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
+  expect(confirmed).toBe(1);
+  expect(videoRequests).toBe(1);
+  await panel.getByRole('button', { name: 'Open video' }).click({ timeout: 16_000 });
+  await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/lucy.mp4?download=1');
+  await page.getByRole('button', { name: 'Open Reel editor' }).click();
+  await expect(page.getByRole('heading', { name: 'Content Detail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reel video' })).toHaveCount(2);
+  await expect(page).toHaveURL(/\/marketing\/offer\/new$/);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('offer-detail')).toHaveCount(0);
-  const list = main.locator('ul > li');
-  await expect(main.getByLabel('Campaign')).toBeVisible();
-  const before = await list.count();
-  expect(before).toBeGreaterThan(1);
-  await main.getByLabel('Campaign').selectOption({ label: 'Smoke week' });
-  await expect(list).toHaveCount(1);
-  await expect(list.first()).toContainText('Smoke week');
-  await main.getByLabel('Campaign').selectOption({ label: 'All campaigns' });
-  await expect(list).toHaveCount(before);
+  await expect(page.getByRole('heading', { name: 'Content Detail' })).toHaveCount(0);
+  await expect(panel.getByRole('link', { name: 'Download MP4' })).toBeVisible();
   expect(errors).toEqual([]);
+  expect(mock.unmocked).toEqual([]);
+});
+
+test('Lucy dictation appends editable speech and waits for Send', async ({ page }) => {
+  const mock = await installApi(page);
+  const requests: unknown[] = [];
+  await page.route('**/api/marketing/lucy-studio/turn', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { kind: 'question', message: 'Who is the email for?' } });
+  });
+  await page.addInitScript(() => {
+    class TestRecognition {
+      lang = '';
+      onstart?(): void;
+      onend?(): void;
+      onerror?(event: { error: string }): void;
+      onresult?(event: { resultIndex: number; results: unknown[] }): void;
+
+      start() {
+        if (this.lang === 'tr-TR') {
+          this.onerror?.({ error: 'not-allowed' });
+          return;
+        }
+        this.onstart?.();
+        this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'an email' }], { isFinal: false })] });
+      }
+
+      stop() {
+        this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'an email' }], { isFinal: true })] });
+        this.onend?.();
+      }
+
+      abort() { this.onend?.(); }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
+    Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: TestRecognition });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/marketing/offer/new');
+  const message = page.getByLabel('Message Lucy');
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await message.fill('Please write');
+  await page.getByRole('button', { name: 'Start dictation' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Allow microphone access in your browser to use dictation.');
+  await expect(message).toHaveValue('Please write');
+
+  await page.getByLabel('Dictation language').selectOption('en-US');
+  await page.getByRole('button', { name: 'Start dictation' }).click();
+  await expect(page.getByRole('status')).toContainText('Listening');
+  await expect(send).toBeDisabled();
+  await expect(message).toHaveValue('Please write');
+  await page.getByRole('button', { name: 'Stop dictation' }).click();
+  await expect(message).toHaveValue('Please write an email');
+  expect(requests).toEqual([]);
+
+  await message.fill('Please write an email in English.');
+  await send.click();
+  await expect(page.getByText('Who is the email for?')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ messages: [{ role: 'user', text: 'Please write an email in English.' }] });
+  expect(mock.unmocked).toEqual([]);
+});
+
+test('Lucy uses single and multiple choices and a typed answer to build an approval-ready brief', async ({ page }) => {
+  const mock = await installApi(page);
+  let turn = 0;
+  let draftRequested = false;
+  await page.route('**/api/marketing/lucy-studio/draft', route => {
+    draftRequested = true;
+    return route.fulfill({ status: 500 });
+  });
+  await page.route('**/api/marketing/lucy-studio/turn', route => {
+    const answer = route.request().postDataJSON().messages.at(-1);
+    turn++;
+    if (turn === 1) return route.fulfill({ json: { kind: 'question', message: 'Kime hitap edelim?',
+      interaction: { type: 'single', language: 'tr', options: ['İlk kez alışveriş yapacaklar', 'Mevcut müşteriler'] } } });
+    if (turn === 2 || turn === 3) {
+      expect(answer).toEqual({ role: 'user', text: '', selected: [1] });
+      if (turn === 2) return route.fulfill({ status: 502, json: { error: 'Geçici bağlantı sorunu' } });
+      return route.fulfill({ json: { kind: 'question', message: 'Hangi noktaları vurgulayalım?',
+        interaction: { type: 'multiple', language: 'tr', options: ['Yeni koleksiyon', 'Hediye fikri', 'Erken erişim'] } } });
+    }
+    if (turn === 4) {
+      expect(answer).toEqual({ role: 'user', text: 'Samimi bir ton kullanalım.', selected: [0, 1] });
+      return route.fulfill({ json: { kind: 'question', message: 'Koleksiyonun adı ne?', interaction: { type: 'text', language: 'tr' } } });
+    }
+    expect(answer).toEqual({ role: 'user', text: 'Bahar Seçkisi' });
+    return route.fulfill({ json: { kind: 'brief', message: 'Brief hazır.', brief: {
+      channel: 'email', language: 'tr', title: 'Bahar Seçkisi', goal: 'Yeni koleksiyonu hediye fikri olarak tanıtmak',
+      audience: 'Mevcut müşteriler', tone: 'Samimi', creative: 'Kısa bir giriş ve öne çıkan hediye önerileri.',
+    } } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/marketing/offer/new');
+  const composer = page.getByLabel('Message Lucy');
+  await composer.fill('Yeni koleksiyon için bir e-posta hazırlayalım.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+  const select = page.getByRole('button', { name: 'Seçimi gönder' });
+  await expect(select).toBeDisabled();
+  await page.getByRole('radio', { name: 'İlk kez alışveriş yapacaklar' }).check();
+  const audience = page.getByRole('radio', { name: 'Mevcut müşteriler' });
+  await audience.check();
+  await expect(page.getByRole('radio', { name: 'İlk kez alışveriş yapacaklar' })).not.toBeChecked();
+  await select.click();
+  await expect(page.getByRole('alert')).toContainText('Geçici bağlantı sorunu');
+  await expect(audience).toBeChecked();
+  await select.click();
+  await page.getByRole('checkbox', { name: 'Hediye fikri' }).check();
+  await page.getByRole('checkbox', { name: 'Yeni koleksiyon' }).check();
+  await composer.fill('Samimi bir ton kullanalım.');
+  await select.click();
+
+  await expect(composer).toHaveAttribute('placeholder', 'Kısa yanıtını yaz…');
+  await composer.fill('Bahar Seçkisi');
+  await page.getByRole('button', { name: 'Yanıtı gönder' }).click();
+  await expect(page.getByRole('heading', { name: 'Bahar Seçkisi' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve & create email' })).toBeEnabled();
+  expect(draftRequested).toBe(false);
+  expect(mock.unmocked).toEqual([]);
+});
+
+for (const channel of ['email', 'instagram'] as const) {
+  test(`Lucy revises the ${channel} brief before creating its draft`, async ({ page }) => {
+    const mock = await installApi(page);
+    const title = channel === 'email' ? 'A quiet newsletter' : 'A quiet Instagram post';
+    const brief = { channel, title, language: 'en', goal: 'Present the new collection', audience: 'Returning readers',
+      tone: 'Calm', creative: 'A clear introduction with the collection as the focus.', ...(channel === 'instagram' ? { format: 'feed' } : {}) };
+    let turns = 0;
+    let created = 0;
+    let pictures = 0;
+    await page.route('**/api/marketing/lucy-studio/turn', route => {
+      turns++;
+      return route.fulfill({ json: { kind: 'brief', message: 'Review this direction when ready.', brief: { ...brief, tone: turns === 1 ? 'Cheerful' : 'Calm' } } });
+    });
+    const parent = { ...mock.rows.get('offer-dora')!, id: 'offer-edited', title };
+    const child = { ...mock.rows.get('ig-dora')!, id: 'draft-edited', channel, title, parent_content_id: parent.id,
+      content_type: channel === 'email' ? 'email' : 'social', tags: [], image_url: null, image_prompt: channel === 'instagram' ? brief.creative : null,
+      body: 'A short introduction.', body_design: channel === 'email' ? { va2_manifest: { preheader: 'See the new collection' } } : null };
+    await page.route('**/api/marketing/lucy-studio/draft', route => {
+      expect(route.request().postDataJSON()).toMatchObject({ brief });
+      created++;
+      mock.rows.set(parent.id, parent);
+      mock.rows.set(child.id, child);
+      return route.fulfill({ json: { offer: parent, draft: child } });
+    });
+    await page.route('**/api/marketing/content/draft-edited/regenerate-image', route => {
+      pictures++;
+      expect(route.request().postDataJSON()).toMatchObject({ aspect_ratio: '1:1', image_prompt: brief.creative });
+      return route.fulfill({ json: { success: true, image_url: '/mock-post.jpg' } });
+    });
+    await page.goto('/marketing/offer/new');
+    const composer = page.getByLabel('Message Lucy');
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    const approve = page.getByRole('button', { name: channel === 'email' ? 'Approve & create email' : 'Approve & create post' });
+    await composer.fill(`Create a ${channel} for readers about our collection.`);
+    await send.click();
+    await expect(page.getByText('Cheerful', { exact: true })).toBeVisible();
+    await composer.fill('Make the tone calmer, please.');
+    await expect(approve).toBeDisabled();
+    await send.click();
+    await expect(page.getByText('Calm', { exact: true })).toBeVisible();
+    expect(created).toBe(0);
+    expect(pictures).toBe(0);
+    await approve.click();
+    if (channel === 'email') await expect(page.getByText('See the new collection')).toBeVisible();
+    else await expect(page.getByRole('img', { name: 'Generated Instagram creative' })).toHaveAttribute('src', '/mock-post.jpg');
+    await expect(page.getByRole('button', { name: channel === 'email' ? 'Open email editor' : 'Open post editor' })).toBeVisible();
+    expect(created).toBe(1);
+    expect(pictures).toBe(channel === 'instagram' ? 1 : 0);
+    expect(mock.writes.some((write) => /publish|schedule|send/.test(write))).toBe(false);
+    expect(mock.unmocked).toEqual([]);
+  });
+}
+
+test('a Reel link opens even when the item is missing from the offers list', async ({ page }) => {
+  const mock = await installApi(page);
+  await page.route('**/api/marketing/content/ig-linked', route => route.fulfill({ json: {
+    ...mock.rows.get('ig-dora'), id: 'ig-linked', title: 'Linked Reel', tags: ['ig_format:reel'],
+  } }));
+  await page.route('**/api/engage/reel-videos/ig-linked', route => route.fulfill({ json: {
+    configured: false, canConfigure: true, canGenerate: false, profiles: [], jobs: [],
+  } }));
+  await page.goto('/marketing?contentId=ig-linked');
+  await expect(dora(page)).toBeVisible();
+  await expect(page.getByTestId('instagram-studio')).toHaveAttribute('data-content-id', 'ig-linked');
+  await expect(page.getByRole('heading', { name: 'Content Detail' })).toBeVisible();
   expect(mock.unmocked).toEqual([]);
 });
 
@@ -170,32 +398,6 @@ test('campaigns: the offer view names an offer under a campaign, and the post mo
   await detail.getByLabel('Campaign').press('Enter');
   await expect.poll(() => mock.rows.get('offer-dora')?.campaign_id).toBeNull();
   expect(mock.rows.get('ig-dora')?.campaign_id).toBeNull();
-});
-
-test('new offer: an email-only offer has four steps and keeps the tone it was given', async ({ page }) => {
-  const errors = watchErrors(page);
-  const mock = await installApi(page);
-  await page.goto('/marketing/offer/new');
-  const main = page.locator('#main-content');
-  await main.locator('#offer-recipe').selectOption('cart');
-  await expect(main.getByRole('listitem')).toHaveText(['Product', 'Words', 'Preview', 'Looks good']);
-  await expect.poll(() => main.locator('#offer-product option').count()).toBeGreaterThan(1);
-  const options = await main.locator('#offer-product option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter(Boolean));
-  await main.locator('#offer-product').selectOption(options[0]);
-  await main.getByRole('button', { name: 'Next' }).click(); // straight to Words: no Picture step
-  await expect(main.locator('#offer-topic')).toBeVisible();
-  await expect(main.getByText('Direction for the email')).toBeVisible();
-  await main.locator('#offer-topic').fill('Still in your cart: a reminder');
-  await main.locator('#offer-tone').fill('quiet and literary');
-  await main.getByRole('button', { name: 'Next' }).click(); // Preview
-  await main.getByRole('button', { name: 'Next' }).click(); // Looks good
-  await main.getByRole('button', { name: 'Looks good' }).click();
-  await expect(page).toHaveURL(/\/marketing$/);
-  const offer = [...mock.rows.values()].find((r) => r.content_type === 'offer' && r.title === 'Still in your cart: a reminder');
-  expect(offer?.user_brief?.split('\n').slice(0, 2)).toEqual(['Still in your cart: a reminder', 'Tone: quiet and literary']);
-  // A cart offer makes only the email.
-  expect([...mock.rows.values()].filter((r) => r.channel === 'instagram' && r.title === 'Still in your cart: a reminder')).toHaveLength(0);
-  expect(errors).toEqual([]);
 });
 
 test('offer detail: a post in review goes back to draft from the ⋯ menu', async ({ page }) => {
@@ -219,38 +421,6 @@ test('offer detail: the ⋯ menu lists the post and the email, and Escape closes
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitem', { name: 'Open Instagram post' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Looks good' })).toBeVisible();
-});
-
-test('new offer: five steps, a product drop needs a product, and Looks good saves a draft without posting', async ({ page }) => {
-  const errors = watchErrors(page);
-  const mock = await installApi(page);
-  await page.goto('/marketing/offer/new');
-  const main = page.locator('#main-content');
-
-  // A product drop cannot leave the first step without a product.
-  await main.getByRole('button', { name: 'Next' }).click();
-  await expect(main.getByText(/Pick a product from this org/)).toBeVisible();
-
-  const options = await main.locator('#offer-product option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter(Boolean));
-  expect(options.length).toBeGreaterThan(0);
-  await main.locator('#offer-product').selectOption(options[0]);
-  await main.getByRole('button', { name: 'Next' }).click(); // Picture
-  await main.getByRole('button', { name: 'Next' }).click(); // Words
-  await main.locator('#offer-topic').fill('Smoke test drop');
-  await main.getByRole('button', { name: 'Next' }).click(); // Preview
-  await main.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(main.locator('#offer-topic')).toHaveValue('Smoke test drop');
-  await main.getByRole('button', { name: 'Next' }).click(); // Preview
-  await main.getByRole('button', { name: 'Next' }).click(); // Looks good
-  await expect(main.getByText('It does not schedule or post.')).toBeVisible();
-
-  await main.getByRole('button', { name: 'Looks good' }).click();
-  await expect(page).toHaveURL(/\/marketing$/);
-  expect(mock.writes.filter((w) => w === 'POST /marketing/content').length).toBeGreaterThanOrEqual(2);
-  expect(mock.writes.some((w) => /publish|schedule/.test(w))).toBe(false);
-  expect([...mock.rows.values()].every((r) => r.status === 'draft' || r.status === 'approved' || r.status === 'in_review')).toBe(true);
-  expect(errors).toEqual([]);
-  expect(mock.unmocked).toEqual([]);
 });
 
 test('calendar: an approved post waits in the tray and is scheduled by dragging it onto a day', async ({ page }) => {
@@ -290,27 +460,14 @@ test('calendar: when live sending is on the page says so', async ({ page }) => {
   await expect(page.getByTestId('live-send-warning')).toContainText('Live sending is on');
 });
 
-test('builder: email designs are listed, and New email opens its form and closes again', async ({ page }) => {
-  const errors = watchErrors(page);
+test('builder keeps existing email designs and opens Lucy for new content', async ({ page }) => {
   const mock = await installApi(page);
   await page.goto('/marketing/builder');
-
   await expect(page.getByText('Spring newsletter')).toBeVisible();
-  await page.getByRole('button', { name: 'New email' }).click();
-  await expect(page.getByRole('heading', { name: 'New email', level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Choose a template' })).toBeVisible();
-
-  // Creating without a design is refused with a reason, and nothing is written.
-  const form = page.locator('form');
-  await form.locator('input').nth(0).fill('Smoke email');
-  await form.locator('input').nth(1).fill('Smoke subject');
-  await page.getByRole('button', { name: 'Create email' }).click();
-  await expect(page.getByText(/Apply HTML & design/)).toBeVisible();
-  expect(mock.writes.filter((w) => w.includes('/emails'))).toEqual([]);
-
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('heading', { name: 'New email', level: 2 })).toHaveCount(0);
-  expect(errors).toEqual([]);
+  await expect(page.getByRole('button', { name: 'New email' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ask Lucy', exact: true }).click();
+  await expect(page.getByLabel('Message Lucy')).toBeVisible();
+  expect(mock.writes).toEqual([]);
 });
 
 test('shop settings: opened from More, with content setup for each shop and the brand profiles', async ({ page }) => {

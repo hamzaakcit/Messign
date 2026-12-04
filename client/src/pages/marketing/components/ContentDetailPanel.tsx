@@ -42,7 +42,6 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
-  const [draftingEmail, setDraftingEmail] = useState(false);
   const [writingCaption, setWritingCaption] = useState(false);
   const [savingCampaign, setSavingCampaign] = useState(false);
   const [publishMode, setPublishMode] = useState<'mock' | 'live'>('mock');
@@ -211,24 +210,6 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
     }
   };
 
-  const handleDraftJourneyEmail = async (stay = false) => {
-    if (!content) return;
-    setDraftingEmail(true);
-    try {
-      const email = await marketingAPI.draftJourneyEmail(userId, content.id);
-      toast.success('Journey email draft ready');
-      if (stay) setChildrenVersion((n) => n + 1);
-      else openDetail({ type: 'content', id: email.id });
-      onUpdated();
-    } catch (e) {
-      toast.error('Could not draft the journey email', {
-        description: e instanceof Error ? e.message : 'Request failed',
-      });
-    } finally {
-      setDraftingEmail(false);
-    }
-  };
-
   const handleManualSchedule = async () => {
     if (!content || !scheduleDate) return;
     try {
@@ -269,6 +250,8 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
     const instagram = offerChildren.find((child) => (child.channel ?? '').toLowerCase() === 'instagram') ?? null;
     const email = offerChildren.find((child) => (child.channel ?? '').toLowerCase() === 'email') ?? null;
     const picture = readStudioSheet(instagram?.user_brief || content.user_brief);
+    const lucyImagePrompt = instagram?.tags?.some((tag) => tag.startsWith('lucy-draft:')) ? instagram.image_prompt?.trim() : '';
+    const picturePrompt = lucyImagePrompt || picture.scene;
     return (
       <OfferDetailView
         offer={content}
@@ -286,21 +269,20 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
         campaignNames={campaigns.map((c) => c.name)}
         onCampaign={(name) => void handleCampaign(name)}
         savingCampaign={savingCampaign}
-        onDraftJourneyEmail={() => void handleDraftJourneyEmail(true)}
-        draftingEmail={draftingEmail}
         publishAllowed={contentTenant.publishAllowed}
         brandName={contentTenant.brandName}
         regenerating={isGeneratingImage}
         imageEngines={imageEngines}
         onRegenerate={
-          instagram && picture.scene
+          instagram && picturePrompt
             ? (imageEngine) => {
                 setIsGeneratingImage(true);
                 void marketingAPI
                   .regenerateContentImage(userId, instagram.id, {
-                    image_prompt: picture.scene,
+                    image_prompt: picturePrompt,
                     style_preset: picture.style,
                     image_provider: imageEngine,
+                    ...(lucyImagePrompt ? { aspect_ratio: aspectRatioForInstagramFormat(instagramFormatFromTags(instagram.tags)) } : {}),
                   })
                   .then(async (result) => {
                     if (!result.success) {
@@ -546,17 +528,6 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
 
         {isInstagram ? (
           <div className="flex flex-wrap items-center gap-2">
-            {(content.parent_content_id || content.content_type === 'offer') &&
-              !offerChildren.some((child) => (child.channel ?? '').toLowerCase() === 'email') && (
-              <button
-                type="button"
-                onClick={() => void handleDraftJourneyEmail()}
-                disabled={draftingEmail}
-                className="rounded-lg border border-[#e7e0d6] bg-white px-3 py-2 text-sm font-medium text-violet-100 hover:bg-violet-500/20 disabled:opacity-40"
-              >
-                {draftingEmail ? 'Drafting email…' : 'Draft journey email'}
-              </button>
-            )}
             {isInstagram && contentTenant.publishAllowed ? (
             <button
               type="button"
