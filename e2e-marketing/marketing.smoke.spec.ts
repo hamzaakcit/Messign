@@ -254,6 +254,66 @@ test('Lucy dictation appends editable speech and waits for Send', async ({ page 
   expect(mock.unmocked).toEqual([]);
 });
 
+test('Lucy uses single and multiple choices and a typed answer to build an approval-ready brief', async ({ page }) => {
+  const mock = await installApi(page);
+  let turn = 0;
+  let draftRequested = false;
+  await page.route('**/api/marketing/lucy-studio/draft', route => {
+    draftRequested = true;
+    return route.fulfill({ status: 500 });
+  });
+  await page.route('**/api/marketing/lucy-studio/turn', route => {
+    const answer = route.request().postDataJSON().messages.at(-1);
+    turn++;
+    if (turn === 1) return route.fulfill({ json: { kind: 'question', message: 'Kime hitap edelim?',
+      interaction: { type: 'single', language: 'tr', options: ['İlk kez alışveriş yapacaklar', 'Mevcut müşteriler'] } } });
+    if (turn === 2 || turn === 3) {
+      expect(answer).toEqual({ role: 'user', text: '', selected: [1] });
+      if (turn === 2) return route.fulfill({ status: 502, json: { error: 'Geçici bağlantı sorunu' } });
+      return route.fulfill({ json: { kind: 'question', message: 'Hangi noktaları vurgulayalım?',
+        interaction: { type: 'multiple', language: 'tr', options: ['Yeni koleksiyon', 'Hediye fikri', 'Erken erişim'] } } });
+    }
+    if (turn === 4) {
+      expect(answer).toEqual({ role: 'user', text: 'Samimi bir ton kullanalım.', selected: [0, 1] });
+      return route.fulfill({ json: { kind: 'question', message: 'Koleksiyonun adı ne?', interaction: { type: 'text', language: 'tr' } } });
+    }
+    expect(answer).toEqual({ role: 'user', text: 'Bahar Seçkisi' });
+    return route.fulfill({ json: { kind: 'brief', message: 'Brief hazır.', brief: {
+      channel: 'email', language: 'tr', title: 'Bahar Seçkisi', goal: 'Yeni koleksiyonu hediye fikri olarak tanıtmak',
+      audience: 'Mevcut müşteriler', tone: 'Samimi', creative: 'Kısa bir giriş ve öne çıkan hediye önerileri.',
+    } } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/marketing/offer/new');
+  const composer = page.getByLabel('Message Lucy');
+  await composer.fill('Yeni koleksiyon için bir e-posta hazırlayalım.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+  const select = page.getByRole('button', { name: 'Seçimi gönder' });
+  await expect(select).toBeDisabled();
+  await page.getByRole('radio', { name: 'İlk kez alışveriş yapacaklar' }).check();
+  const audience = page.getByRole('radio', { name: 'Mevcut müşteriler' });
+  await audience.check();
+  await expect(page.getByRole('radio', { name: 'İlk kez alışveriş yapacaklar' })).not.toBeChecked();
+  await select.click();
+  await expect(page.getByRole('alert')).toContainText('Geçici bağlantı sorunu');
+  await expect(audience).toBeChecked();
+  await select.click();
+  await page.getByRole('checkbox', { name: 'Hediye fikri' }).check();
+  await page.getByRole('checkbox', { name: 'Yeni koleksiyon' }).check();
+  await composer.fill('Samimi bir ton kullanalım.');
+  await select.click();
+
+  await expect(composer).toHaveAttribute('placeholder', 'Kısa yanıtını yaz…');
+  await composer.fill('Bahar Seçkisi');
+  await page.getByRole('button', { name: 'Yanıtı gönder' }).click();
+  await expect(page.getByRole('heading', { name: 'Bahar Seçkisi' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve & create email' })).toBeEnabled();
+  expect(draftRequested).toBe(false);
+  expect(mock.unmocked).toEqual([]);
+});
+
 for (const channel of ['email', 'instagram'] as const) {
   test(`Lucy revises the ${channel} brief before creating its draft`, async ({ page }) => {
     const mock = await installApi(page);

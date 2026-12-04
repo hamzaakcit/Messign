@@ -5,10 +5,12 @@ import type { ContentTenantKey } from './contentTenant';
 
 export type LucyChannel = 'instagram' | 'reel' | 'email';
 
-export interface LucyStudioMessage {
-  role: 'user' | 'assistant';
-  text: string;
-}
+export type LucyChoiceQuestion = { type: 'single' | 'multiple'; language: 'tr' | 'en'; options: string[] };
+export type LucyQuestion = LucyChoiceQuestion | { type: 'text'; language: 'tr' | 'en' };
+
+export type LucyStudioMessage =
+  | { role: 'user'; text: string; selected?: number[] }
+  | { role: 'assistant'; text: string; interaction?: LucyQuestion };
 
 export interface LucyStudioBrief {
   channel: LucyChannel;
@@ -25,7 +27,7 @@ export interface LucyStudioBrief {
 }
 
 export type LucyStudioReply =
-  | { kind: 'question'; message: string }
+  | { kind: 'question'; message: string; interaction?: LucyQuestion }
   | { kind: 'brief'; message: string; brief: LucyStudioBrief };
 
 export interface LucyStudioDraft {

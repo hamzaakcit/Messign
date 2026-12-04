@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Loader2, Send, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
@@ -10,6 +10,7 @@ import { useMarketingContext } from './MarketingContext';
 import { ViewportWrapper } from './components/bento/ViewportWrapper';
 import { ContentTenantSwitch } from './components/ContentTenantSwitch';
 import { appendDictation, LucyDictationControls, useLucyDictation } from './components/LucyDictation';
+import { LucyQuestionChoices } from './components/LucyQuestionChoices';
 import { useContentTenant, type ContentTenantKey } from './lib/contentTenant';
 import { parseReelPackage } from './lib/reelStoryboard';
 import { lucyStudioApi, type LucyChannel, type LucyStudioBrief, type LucyStudioDraft, type LucyStudioMessage } from './lib/lucyStudioApi';
@@ -20,6 +21,13 @@ const MESSAGE_LIMIT = 2000;
 
 function readChannel(value: string | null): LucyChannel | undefined {
   return value === 'instagram' || value === 'reel' || value === 'email' ? value : undefined;
+}
+
+function messageText(message: LucyStudioMessage, previous?: LucyStudioMessage): string {
+  const interaction = previous?.role === 'assistant' ? previous.interaction : undefined;
+  if (message.role !== 'user' || !message.selected || !interaction || interaction.type === 'text') return message.text;
+  const choices = message.selected.map((index) => interaction.options[index]).join(' · ');
+  return message.text ? `${choices}\n${message.text}` : choices;
 }
 
 export function LucyStudioPage(): JSX.Element {
@@ -56,6 +64,11 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     setInput((current) => appendDictation(current, text).slice(0, MESSAGE_LIMIT));
   });
   const dictating = dictation.phase !== null;
+  const questionIndex = messages.length - (stage === 'thinking' ? 2 : 1);
+  const questionMessage = messages[questionIndex];
+  const interaction = questionMessage?.role === 'assistant' ? questionMessage.interaction : undefined;
+  const questionInTurkish = interaction?.language === 'tr';
+  const questionId = `${id}-question-${questionIndex}`;
   const wantsVideo = brief?.channel === 'reel';
   const quote = wantsVideo && videoOptions && videoOptions !== 'unavailable' && videoOptions.configured && videoOptions.canConfigure
     ? videoOptions.profiles.find((profile) => profile.id === (brief.reelProfile ?? 'studio')) : undefined;
@@ -98,11 +111,10 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     requestAnimationFrame(() => inputRef.current?.focus());
   }
 
-  async function send(event: FormEvent) {
-    event.preventDefault();
+  async function send(selected?: number[]) {
     const text = input.trim();
-    if (!text || !userId || turnController.current || creating.current || composerDisabled || dictating) return;
-    const next: LucyStudioMessage[] = [...messages, { role: 'user', text }];
+    if ((!text && !selected?.length) || !userId || turnController.current || creating.current || composerDisabled || dictating) return;
+    const next: LucyStudioMessage[] = [...messages, { role: 'user', text, selected }];
     const controller = new AbortController();
     turnController.current = controller;
     setInput('');
@@ -112,7 +124,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     try {
       const reply = await lucyStudioApi.turn(userId, { shop, channel: channelHint, messages: next }, controller.signal);
       if (disposed.current) return;
-      setMessages([...next, { role: 'assistant', text: reply.message }]);
+      setMessages([...next, { role: 'assistant', text: reply.message, interaction: reply.kind === 'question' ? reply.interaction : undefined }]);
       setBrief(reply.kind === 'brief' ? reply.brief : null);
       draftRequestId.current = null;
     } catch (err) {
@@ -124,7 +136,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
       turnController.current = null;
       if (!disposed.current) {
         setStage(null);
-        requestAnimationFrame(() => inputRef.current?.focus());
+        if (!selected) requestAnimationFrame(() => inputRef.current?.focus());
       }
     }
   }
@@ -228,17 +240,26 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
               {messages.map((message, index) => (
                 <div key={index} className={`lucy-studio__message lucy-studio__message--${message.role}`}>
                   {message.role === 'assistant' ? <span className="lucy-studio__avatar" aria-hidden="true"><Sparkles size={16} /></span> : null}
-                  <p><span className="sr-only">{message.role === 'assistant' ? 'Lucy: ' : 'You: '}</span>{message.text}</p>
+                  <p id={message.role === 'assistant' ? `${id}-question-${index}` : undefined}>
+                    <span className="sr-only">{message.role === 'assistant' ? 'Lucy: ' : 'You: '}</span>{messageText(message, messages[index - 1])}
+                  </p>
                 </div>
               ))}
               {stage === 'thinking' ? <p role="status" className="lucy-studio__status"><Loader2 size={16} aria-hidden="true" /> Lucy is working on your brief…</p> : null}
               <div ref={latestRef} />
             </div>
             {error && !draftLocked ? <p role="alert" className="lucy-studio__error">{error}</p> : null}
-            <form className="lucy-studio__composer" onSubmit={(event) => void send(event)}>
+            {interaction && interaction.type !== 'text' ? (
+              <LucyQuestionChoices key={questionIndex} interaction={interaction} questionId={questionId}
+                disabled={composerDisabled || !userId || dictating} onAnswer={(selection) => void send(selection)} />
+            ) : null}
+            <form className="lucy-studio__composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
               <label className="sr-only" htmlFor={`${id}-idea`}>Message Lucy</label>
               <textarea id={`${id}-idea`} ref={inputRef} rows={2} maxLength={MESSAGE_LIMIT} value={input} disabled={composerDisabled}
-                placeholder={brief ? 'Tell Lucy what you would change…' : 'Describe your idea, audience or goal…'}
+                aria-describedby={interaction ? questionId : undefined}
+                placeholder={interaction?.type === 'text' ? (questionInTurkish ? 'Kısa yanıtını yaz…' : 'Type a short answer…')
+                  : interaction ? (questionInTurkish ? 'Kendi yanıtını yaz veya bir not ekle…' : 'Type your own answer or add a note…')
+                    : brief ? 'Tell Lucy what you would change…' : 'Describe your idea, audience or goal…'}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -248,7 +269,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
                 }} />
               <LucyDictationControls dictation={dictation} light />
               <button className="lucy-studio__primary" type="submit" disabled={!input.trim() || composerDisabled || !userId || dictating}>
-                <Send size={17} aria-hidden="true" /> Send
+                <Send size={17} aria-hidden="true" /> {interaction?.type === 'text' ? (questionInTurkish ? 'Yanıtı gönder' : 'Send answer') : 'Send'}
               </button>
               {messages.length >= 24 && !brief ? <p className="lucy-studio__status">Start a new conversation to try a shorter brief.</p> : null}
             </form>

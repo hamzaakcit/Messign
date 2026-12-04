@@ -32,6 +32,40 @@ describe('Lucy Studio', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('uses selected answer labels and the optional note in the next model turn', async () => {
+    const interaction = { type: 'multiple', language: 'tr', options: ['Ürün tanıtımı', 'Mizah', 'Marka bilinirliği'] };
+    const question = { kind: 'question', message: 'Reel hangi amaçlara hizmet etsin?', interaction };
+    const call = vi.fn().mockResolvedValueOnce(JSON.stringify(question))
+      .mockResolvedValueOnce(JSON.stringify({ kind: 'brief', message: 'Brief hazır.', brief }));
+    const input = { shop: 'messign', messages: [{ role: 'user', text: 'Bir Reel oluşturalım.' }] };
+    await expect(draftLucyStudioTurn(lucyTurnSchema.parse(input), call)).resolves.toEqual(question);
+    await draftLucyStudioTurn(lucyTurnSchema.parse({ ...input, messages: [
+      ...input.messages,
+      { role: 'assistant', text: question.message, interaction },
+      { role: 'user', text: 'Ürün ismi geçmesin.', selected: [1, 2] },
+    ] }), call);
+    expect(JSON.parse(call.mock.calls[1]![0].userMessage).conversation).toEqual([
+      ...input.messages,
+      { role: 'assistant', text: question.message },
+      { role: 'user', text: 'Mizah\nMarka bilinirliği\n\nAdditional user context:\nÜrün ismi geçmesin.' },
+    ]);
+  });
+
+  it('validates selections against the preceding question and falls back to text for invalid model options', async () => {
+    const messages = [
+      { role: 'user', text: 'Let’s make a post.' },
+      { role: 'assistant', text: 'Which format?', interaction: { type: 'single', language: 'en', options: ['Post', 'Story'] } },
+    ];
+    const answer = (selected: number[]) => lucyTurnSchema.safeParse({ shop: 'messign', messages: [...messages, { role: 'user', text: '', selected }] });
+    expect(answer([0]).success).toBe(true);
+    for (const badSelection of [[0, 1], [0, 0], [2], []]) expect(answer(badSelection).success).toBe(false);
+    const call = vi.fn().mockResolvedValue(JSON.stringify({
+      kind: 'question', message: 'Which format?', interaction: { type: 'single', language: 'en', options: ['Post', 'post'] },
+    }));
+    const input = lucyTurnSchema.parse({ shop: 'messign', messages: messages.slice(0, 1) });
+    await expect(draftLucyStudioTurn(input, call)).resolves.toEqual({ kind: 'question', message: 'Which format?' });
+  });
+
   it('persists the Reel draft in the existing cover and storyboard format', async () => {
     const call = vi.fn().mockResolvedValue('Savaşa hazır… gibi.');
     const { offer, draft } = await draftLucyStudioContent(
