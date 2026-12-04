@@ -3,7 +3,7 @@ import { ArrowDownToLine, Clapperboard, Film, Loader2, Play, Sparkles } from 'lu
 import { fetchAPI } from '@/lib/apiCore';
 import { marketingRequest } from '@/lib/marketingApi/helpers';
 import { useAuthStore } from '@/stores/authStore';
-import { reelVideoApi, reelVideoPath, type ReelJob, type ReelOptions, type ReelProfile as Profile, type ReelStatus as Status } from './reelVideoApi';
+import { reelPrice as usd, reelVideoApi, reelVideoPath, type ReelJob, type ReelOptions, type ReelProfile as Profile, type ReelStatus as Status } from './reelVideoApi';
 import './reel-video-panel.css';
 
 interface ReelView extends ReelOptions {
@@ -199,7 +199,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
                     <input name={`${panelId}-profile`} type="radio" value={item.id} checked={profile === item.id} onChange={() => setProfile(item.id)} />
                     <span className="reel-video__choice">
                       <span><strong>{presets[item.id].title}</strong> <span>{item.seconds}s</span></span>{' '}
-                      <small>{presets[item.id].description}</small>
+                      <small>{presets[item.id].description} · {usd(item.costCents)}</small>
                     </span>
                   </label>
                 ))}
@@ -217,7 +217,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
               <button className="reel-video__generate" type="button" aria-describedby={`${panelId}-format`} onClick={() => void generate()}
                 disabled={!view.canGenerate || !coverUrl || !quality || busy || Boolean(pendingJob)}>
                 {pendingJob || busy ? <Loader2 className="reel-video__spinner" size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
-                {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : 'Generate video'}
+                {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : `Generate video${quality ? ` · est. ${usd(quality.costCents)}` : ''}`}
               </button>
             </>
           ) : <p className="reel-video__help">{view.canConfigure ? 'Video generation is currently unavailable for this workspace.' : 'A workspace admin can generate videos for this Reel.'}</p>)}
