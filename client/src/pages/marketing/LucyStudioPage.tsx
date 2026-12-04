@@ -8,6 +8,7 @@ import { useMarketingContext } from './MarketingContext';
 import { NewOfferPage } from './NewOfferPage';
 import { ViewportWrapper } from './components/bento/ViewportWrapper';
 import { ContentTenantSwitch } from './components/ContentTenantSwitch';
+import { appendDictation, LucyDictationControls, useLucyDictation } from './components/LucyDictation';
 import { useContentTenant, type ContentTenantKey } from './lib/contentTenant';
 import { parseReelPackage } from './lib/reelStoryboard';
 import { lucyStudioApi, type LucyChannel, type LucyStudioBrief, type LucyStudioDraft, type LucyStudioMessage } from './lib/lucyStudioApi';
@@ -18,6 +19,7 @@ const channels = {
   reel: { label: 'Instagram Reel', icon: Film, start: 'I’d like to create an Instagram Reel.' },
   email: { label: 'Email', icon: Mail, start: 'I’d like to create an email.' },
 } satisfies Record<LucyChannel, { label: string; icon: typeof Instagram; start: string }>;
+const MESSAGE_LIMIT = 2000;
 
 function readChannel(value: string | null): LucyChannel | undefined {
   return value === 'instagram' || value === 'reel' || value === 'email' ? value : undefined;
@@ -53,6 +55,11 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   const creating = useRef(false);
   const disposed = useRef(false);
   const busy = stage !== null;
+  const composerDisabled = busy || draftLocked || messages.length >= 24;
+  const dictation = useLucyDictation(composerDisabled || !userId, (text) => {
+    setInput((current) => appendDictation(current, text).slice(0, MESSAGE_LIMIT));
+  });
+  const dictating = dictation.phase !== null;
 
   useEffect(() => {
     disposed.current = false;
@@ -64,6 +71,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   }, [messages, stage]);
 
   function reset() {
+    dictation.cancel();
     setMessages([]);
     setInput('');
     setHint(channelHint);
@@ -80,7 +88,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   async function send(event: FormEvent) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || !userId || turnController.current || creating.current || draftLocked || messages.length >= 24) return;
+    if (!text || !userId || turnController.current || creating.current || composerDisabled || dictating) return;
     const next: LucyStudioMessage[] = [...messages, { role: 'user', text }];
     const controller = new AbortController();
     turnController.current = controller;
@@ -109,7 +117,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   }
 
   async function createDraft() {
-    if (!brief || draft || turnController.current || creating.current || !userId) return;
+    if (!brief || draft || turnController.current || creating.current || !userId || dictating) return;
     creating.current = true;
     draftRequestId.current ??= crypto.randomUUID();
     setDraftLocked(true);
@@ -208,7 +216,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
             {error && !draftLocked ? <p role="alert" className="lucy-studio__error">{error}</p> : null}
             <form className="lucy-studio__composer" onSubmit={(event) => void send(event)}>
               <label className="sr-only" htmlFor={`${id}-idea`}>Message Lucy</label>
-              <textarea id={`${id}-idea`} ref={inputRef} rows={2} maxLength={2000} value={input} disabled={busy || draftLocked || messages.length >= 24}
+              <textarea id={`${id}-idea`} ref={inputRef} rows={2} maxLength={MESSAGE_LIMIT} value={input} disabled={composerDisabled}
                 placeholder={brief ? 'Tell Lucy what you would change…' : 'Describe your idea, audience or goal…'}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
@@ -217,7 +225,8 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
                     event.currentTarget.form?.requestSubmit();
                   }
                 }} />
-              <button className="lucy-studio__primary" type="submit" disabled={!input.trim() || busy || draftLocked || !userId || messages.length >= 24}>
+              <LucyDictationControls dictation={dictation} light />
+              <button className="lucy-studio__primary" type="submit" disabled={!input.trim() || composerDisabled || !userId || dictating}>
                 <Send size={17} aria-hidden="true" /> Send
               </button>
               {messages.length >= 24 && !brief ? <p className="lucy-studio__status">Start a new conversation to try a shorter brief.</p> : null}
@@ -261,7 +270,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
             {brief && !draft && !busy ? (
               <div className="lucy-studio__actions">
                 {!draftLocked ? <button className="lucy-studio__edit" type="button" onClick={() => inputRef.current?.focus()}><ArrowDown size={15} aria-hidden="true" /> Refine in chat</button> : null}
-                <button className="lucy-studio__primary" type="button" disabled={!userId || Boolean(input.trim())} onClick={() => void createDraft()}>
+                <button className="lucy-studio__primary" type="button" disabled={!userId || dictating || Boolean(input.trim())} onClick={() => void createDraft()}>
                   <Sparkles size={17} aria-hidden="true" /> {draftLocked ? 'Retry creating draft' : 'Create draft'}
                 </button>
               </div>

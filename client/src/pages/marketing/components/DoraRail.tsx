@@ -11,6 +11,7 @@ import type { MarketingChannelAgentModalId } from '@/pages/marketing/lib/marketi
 import { useMarketingContext } from '@/pages/marketing/MarketingContext';
 import { MarketingChannelAgentModal } from './MarketingChannelAgentModal';
 import { MarketingComposerChannelButtons } from './MarketingComposerChannelButtons';
+import { appendDictation, LucyDictationControls, useLucyDictation } from './LucyDictation';
 
 const noop = (): void => {};
 
@@ -71,6 +72,10 @@ export function DoraRail({
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastExecutePromptId = useRef<number | null>(null);
+  const dictation = useLucyDictation(isLoading || isStreaming, (text) => {
+    setInputValue((current) => appendDictation(current, text));
+  });
+  const dictating = dictation.phase !== null;
 
   useEffect(() => {
     const el = chatEndRef.current;
@@ -78,6 +83,13 @@ export function DoraRail({
       el.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isLoading]);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+  }, [inputValue]);
 
   useEffect(() => {
     if (instagramModalSignal > 0) navigate(ROUTES.MARKETING_OFFER_NEW);
@@ -92,14 +104,13 @@ export function DoraRail({
 
   const handleSend = useCallback(async () => {
     const q = inputValue.trim();
-    if (!q || isLoading) return;
+    if (!q || isLoading || dictating) return;
     setInputValue('');
-    if (inputRef.current) inputRef.current.style.height = 'auto';
     await sendMessage(q);
-  }, [inputValue, isLoading, sendMessage]);
+  }, [dictating, inputValue, isLoading, sendMessage]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void handleSend();
     }
@@ -130,7 +141,7 @@ export function DoraRail({
         </div>
         <button
           type="button"
-          onClick={() => { clearChat(); setInputValue(''); }}
+          onClick={() => { dictation.cancel(); clearChat(); setInputValue(''); }}
           className="p-1 rounded text-app-muted hover:text-app-text hover:bg-app-nav-hover"
           title="Clear"
         >
@@ -192,22 +203,18 @@ export function DoraRail({
             variant="comfortable"
           />
         </div>
-        <div className="flex items-end gap-2 border-t border-white/[0.05] px-2 py-2.5 sm:px-3">
+        <div className="flex flex-wrap items-end gap-2 border-t border-white/[0.05] px-2 py-2.5 sm:px-3">
           <textarea
             ref={inputRef}
             value={inputValue}
-            onChange={(e) => {
-              setInputValue(e.target.value);
-              const t = e.target;
-              t.style.height = 'auto';
-              t.style.height = `${Math.min(t.scrollHeight, 120)}px`;
-            }}
+            onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={layout === 'page' || layout === 'pageSplit' ? 'Ask Lucy\u2026' : 'Ask Dora\u2026'}
             disabled={isLoading}
             rows={2}
-            className="flex-1 min-h-[44px] max-h-[120px] px-3 py-2.5 rounded-xl text-sm leading-relaxed resize-none bg-app-inputBg border border-app-inputBorder text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+            className="flex-1 min-w-0 min-h-[44px] max-h-[120px] px-3 py-2.5 rounded-xl text-sm leading-relaxed resize-none bg-app-inputBg border border-app-inputBorder text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:ring-2 focus:ring-primary-500/30"
           />
+          <LucyDictationControls dictation={dictation} />
           {isStreaming ? (
             <button
               type="button"
@@ -221,7 +228,7 @@ export function DoraRail({
             <button
               type="button"
               onClick={() => void handleSend()}
-              disabled={!inputValue.trim() || isLoading}
+              disabled={!inputValue.trim() || isLoading || dictating}
               className="shrink-0 p-1.5 rounded-lg bg-primary-500 text-app-text hover:bg-primary-600 disabled:opacity-40"
               title="Send"
             >

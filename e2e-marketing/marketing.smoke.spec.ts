@@ -162,6 +162,67 @@ test('Lucy Studio asks a follow-up, refines the brief, and creates a Reel after 
   expect(mock.unmocked).toEqual([]);
 });
 
+test('Lucy dictation appends editable speech and waits for Send', async ({ page }) => {
+  const mock = await installApi(page);
+  const requests: unknown[] = [];
+  await page.route('**/api/marketing/lucy-studio/turn', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { kind: 'question', message: 'Who is the email for?' } });
+  });
+  await page.addInitScript(() => {
+    class TestRecognition {
+      lang = '';
+      onstart?(): void;
+      onend?(): void;
+      onerror?(event: { error: string }): void;
+      onresult?(event: { resultIndex: number; results: unknown[] }): void;
+
+      start() {
+        if (this.lang === 'tr-TR') {
+          this.onerror?.({ error: 'not-allowed' });
+          return;
+        }
+        this.onstart?.();
+        this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'an email' }], { isFinal: false })] });
+      }
+
+      stop() {
+        this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'an email' }], { isFinal: true })] });
+        this.onend?.();
+      }
+
+      abort() { this.onend?.(); }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
+    Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: TestRecognition });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/marketing/offer/new');
+  const message = page.getByLabel('Message Lucy');
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await message.fill('Please write');
+  await page.getByRole('button', { name: 'Start dictation' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Allow microphone access in your browser to use dictation.');
+  await expect(message).toHaveValue('Please write');
+
+  await page.getByLabel('Dictation language').selectOption('en-US');
+  await page.getByRole('button', { name: 'Start dictation' }).click();
+  await expect(page.getByRole('status')).toContainText('Listening');
+  await expect(send).toBeDisabled();
+  await expect(message).toHaveValue('Please write');
+  await page.getByRole('button', { name: 'Stop dictation' }).click();
+  await expect(message).toHaveValue('Please write an email');
+  expect(requests).toEqual([]);
+
+  await message.fill('Please write an email in English.');
+  await send.click();
+  await expect(page.getByText('Who is the email for?')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ messages: [{ role: 'user', text: 'Please write an email in English.' }] });
+  expect(mock.unmocked).toEqual([]);
+});
+
 test('campaigns: a name typed on New offer groups the offers, and the list filters by it', async ({ page }) => {
   const errors = watchErrors(page);
   const mock = await installApi(page);
