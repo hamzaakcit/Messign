@@ -519,7 +519,7 @@ router.post('/:id/caption', async (req: ReimbursementRequest, res: Response) => 
       buildCallLLM(orgId),
     );
     const reel = post.tags?.includes('ig_format:reel') ? parseReelPackage(post.body ?? '') : null;
-    const body = reel ? saveReelPackage({ ...reel, caption: caption.replace(/\s+/g, ' ').trim() }) ?? post.body : caption;
+    const body = reel ? saveReelPackage({ ...reel, caption: caption.replace(/\s+/g, ' ').trim() }) ?? caption : caption;
     const updated = await contentDal.updateContent(ctx, post.id, { body });
     res.json(updated);
   } catch (err) {

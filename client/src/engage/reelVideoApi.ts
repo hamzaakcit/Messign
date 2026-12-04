@@ -15,7 +15,7 @@ export const reelVideoApi = {
   },
   start(id: string, quote: ReelQuote, motion: string, requestKey: string, shots?: string[]) {
     return fetchAPI<{ job: ReelJob }>(reelVideoPath(id), {
-      method: 'POST', body: JSON.stringify({ profile: quote.id, costCents: quote.costCents, motion, requestKey, shots }),
+      method: 'POST', body: JSON.stringify({ profile: quote.id, motion, costCents: quote.costCents, requestKey, shots }),
     });
   },
 };
