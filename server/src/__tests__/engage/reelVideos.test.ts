@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
+import { publishInstagramReel } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
+import { platformReelKey } from '../../engage/reels/jobs.js';
 import { checkFalReel, submitFalReel } from '../../engage/reels/fal.js';
 import { reelInput, reelProfiles } from '../../engage/reels/profiles.js';
 import { assertExtendedReelCover, reelCoverUrl, saveReelVideo, signReelVideo } from '../../engage/reels/storage.js';
@@ -14,6 +16,34 @@ afterEach(() => {
 });
 
 describe('Reel video provider boundary', () => {
+  it('allows the existing Fal key only for the platform organization', () => {
+    vi.stubEnv('PLATFORM_ORG_SLUG', 'messign-test');
+    vi.stubEnv('FAL_KEY', 'fal-fixture');
+    expect(platformReelKey('messign-test')).toBe('fal-fixture');
+    expect(platformReelKey('another-tenant')).toBeUndefined();
+  });
+
+  it('uploads the MP4 and cover as a Reel, then publishes only after reserving the share', async () => {
+    const beforePublish = vi.fn(async () => {});
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ id: '123' }))
+      .mockResolvedValueOnce(Response.json({ status_code: 'FINISHED' }))
+      .mockImplementationOnce(async () => {
+        expect(beforePublish).toHaveBeenCalledOnce();
+        return Response.json({ id: '456' });
+      });
+    vi.stubGlobal('fetch', send);
+    const params = { token: 'meta-fixture', accountId: '987', videoUrl: 'https://example.com/video.mp4', coverUrl: image, caption: 'Reel caption', beforePublish };
+    vi.stubEnv('SEND_MODE', 'mock');
+    await expect(publishInstagramReel(params)).rejects.toThrow('live publishing is disabled');
+    expect(send).not.toHaveBeenCalled();
+    vi.stubEnv('SEND_MODE', 'live');
+    await expect(publishInstagramReel(params)).resolves.toBe('456');
+    expect(Object.fromEntries(send.mock.calls[0]![1]!.body as URLSearchParams)).toMatchObject({
+      media_type: 'REELS', video_url: params.videoUrl, cover_url: image, caption: params.caption,
+    });
+    expect(send.mock.calls[2]![0]).toMatch(/\/987\/media_publish$/);
+  });
   it('uses the selected profile and the price the user confirmed', async () => {
     expect(() => reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 60 })).toThrow('estimate changed');
     const request = { profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 };

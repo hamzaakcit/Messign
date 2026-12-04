@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { buildStorageKey, uploadToStorage } from '../../services/marketing/publishing/imageService/storage.js';
 import { ReelError } from './profiles.js';
 
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
@@ -69,6 +70,13 @@ export async function assertExtendedReelCover(organizationId: string, imageUrl: 
       || width * 16 !== height * 9 || orientation !== 1 || pages !== 1) {
     throw new ReelError(422, 'Extended Reels require a stored 9:16 Reel cover.');
   }
+}
+
+export async function prepareInstagramReelCover(org: string, contentId: string, imageUrl: string) {
+  const bytes = await readMedia(reelCoverUrl(org, imageUrl), MAX_KLING_COVER_BYTES, 12_000);
+  const jpeg = await sharp(bytes, { limitInputPixels: 40_000_000 }).rotate()
+    .resize(1080, 1920, { fit: 'cover' }).jpeg({ quality: 88 }).toBuffer();
+  return reelCoverUrl(org, await uploadToStorage(jpeg, buildStorageKey(org, contentId, 'jpg'), 'image/jpeg'));
 }
 
 export async function saveReelVideo(organizationId: string, jobId: string, remote: string): Promise<string> {

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Loader2, Send, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
-import { reelPrice, reelVideoApi, type ReelJob, type ReelOptions, type ReelQuote } from '@/engage/reelVideoApi';
+import { reelPrice, reelVideoApi, type ReelJob, type ReelOptions } from '@/engage/reelVideoApi';
 import { marketingAPI } from '@/lib/marketingApi';
 import { ROUTES } from '@/lib/routes';
 import { useAuthStore } from '@/stores/authStore';
@@ -55,7 +55,8 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   const latestRef = useRef<HTMLDivElement>(null);
   const turnController = useRef<AbortController | null>(null);
   const draftRequestId = useRef<string | null>(null);
-  const approvedVideo = useRef<ReelQuote>();
+  const videoRequestId = useRef<string>();
+  const [coverDirection, setCoverDirection] = useState('');
   const creating = useRef(false);
   const disposed = useRef(false);
   const busy = stage !== null;
@@ -107,7 +108,8 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     setVideoJob(null);
     setDraftLocked(false);
     draftRequestId.current = null;
-    approvedVideo.current = undefined;
+    videoRequestId.current = undefined;
+    setCoverDirection('');
     requestAnimationFrame(() => inputRef.current?.focus());
   }
 
@@ -146,7 +148,6 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     creating.current = true;
     if (!draftRequestId.current) {
       draftRequestId.current = crypto.randomUUID();
-      approvedVideo.current = quote;
     }
     const requestId = draftRequestId.current;
     setDraftLocked(true);
@@ -175,14 +176,51 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
       if (disposed.current) return;
       setImageUrl(cover);
       bumpContentDetail();
-      if (approvedVideo.current) {
-        if (!cover) throw new Error('The Reel needs a cover before the video can start.');
-        setStage('video');
-        const { job } = await reelVideoApi.start(result.draft.id, approvedVideo.current, 'push_in', requestId, brief.shots);
-        if (!disposed.current) setVideoJob(job);
-      }
     } catch (err) {
       if (!disposed.current) setError(err instanceof Error ? err.message : 'Could not create the draft. Try again.');
+    } finally {
+      creating.current = false;
+      if (!disposed.current) setStage(null);
+    }
+  }
+
+  async function regenerateCover() {
+    if (!draft || !brief || busy || creating.current) return;
+    creating.current = true;
+    setStage('image');
+    setError('');
+    try {
+      const revised = coverDirection.trim();
+      const result = await marketingAPI.regenerateContentImage(userId, draft.draft.id, {
+        image_prompt: revised
+          ? `Opening frame: ${brief.shots?.[0] ?? brief.creative}. Keep the same subject and setting. Cover adjustment: ${revised}.`
+          : draft.draft.image_prompt || brief.creative,
+        aspect_ratio: '9:16',
+      });
+      if (!result.success || !result.image_url) throw new Error(result.error || 'Could not update the Reel cover.');
+      setImageUrl(result.image_url);
+      bumpContentDetail();
+      setCoverDirection('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update the Reel cover.');
+    } finally {
+      creating.current = false;
+      if (!disposed.current) setStage(null);
+    }
+  }
+
+  async function generateReel() {
+    if (!draft || !brief || !quote || !imageUrl || busy || creating.current || coverDirection.trim()) return;
+    creating.current = true;
+    setStage('video');
+    setError('');
+    videoRequestId.current ??= crypto.randomUUID();
+    try {
+      const { job } = await reelVideoApi.start(draft.draft.id, quote, 'push_in', videoRequestId.current, brief.shots);
+      if (!disposed.current) setVideoJob(job);
+      videoRequestId.current = undefined;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start the Reel video.');
     } finally {
       creating.current = false;
       if (!disposed.current) setStage(null);
@@ -197,12 +235,12 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   const channel = brief?.channel ?? channelHint;
   const briefFormat = brief?.channel === 'instagram' && brief.format === 'story' ? 'Instagram Story'
     : channel ? channels[channel] : '';
-  const approvalLabel = draftLocked ? 'Retry creation' : quote ? `Approve & generate Reel · ${reelPrice(quote.costCents)}`
+  const approvalLabel = draftLocked ? 'Retry creation' : quote ? 'Approve & create Reel cover'
     : wantsVideo ? 'Approve & save Reel draft' : brief?.channel === 'email' ? 'Approve & create email' : 'Approve & create post';
   const videoNotice = videoOptions && videoOptions !== 'unavailable' && !videoOptions.canConfigure
     ? 'A workspace admin can generate this Reel. You can save the cover and storyboard now.'
     : videoOptions && videoOptions !== 'unavailable' && !videoOptions.configured
-      ? 'This workspace needs a Fal account and monthly limit. Save the draft, then open the Reel editor to configure video.'
+      ? 'The video connection is unavailable. You can still save the cover and storyboard.'
       : 'Video generation is unavailable for this workspace. You can still save the cover and storyboard.';
   const previewCaption = draft && (parseReelPackage(draft.draft.body ?? '')?.caption ?? draft.draft.body);
   const emailDesign = draft?.draft.body_design?.va2_manifest;
@@ -301,18 +339,34 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
                   <p className="lucy-studio__format"><Check size={14} aria-hidden="true" /> Saved as draft</p>
                   <h3>{draft.draft.title}</h3>
                   {preheader ? <p className="lucy-studio__caption">{preheader}</p> : null}
-                  {videoJob ? <ReelVideoPanel contentId={draft.draft.id} coverUrl={imageUrl} initialJob={videoJob} />
+                  {videoJob ? <ReelVideoPanel key={videoJob.id} contentId={draft.draft.id} coverUrl={imageUrl} initialJob={videoJob} onJobUpdate={setVideoJob} />
                     : imageUrl ? <img className="lucy-studio__image" src={imageUrl} alt={wantsVideo ? 'Generated Reel cover' : 'Generated Instagram creative'} /> : null}
                   {draft.draft.channel === 'email'
                     ? <p className="lucy-studio__muted">Open the draft to preview and edit the email design.</p>
                     : previewCaption ? <p className="lucy-studio__caption">{previewCaption}</p> : null}
+                  {wantsVideo && imageUrl && (!videoJob || ['ready', 'failed', 'unknown'].includes(videoJob.status)) ? (
+                    <div className="lucy-studio__preview-content" style={{ padding: 0 }}>
+                      <label htmlFor={`${id}-cover`}>Cover adjustments</label>
+                      <textarea id={`${id}-cover`} className="rounded-lg border border-[#e6ddd4] p-2" rows={2}
+                        maxLength={350} value={coverDirection} disabled={busy || Boolean(videoRequestId.current)}
+                        onChange={(event) => setCoverDirection(event.target.value)} placeholder="Describe what to change in the cover…" />
+                      <div className="flex flex-wrap gap-2">
+                        <button className="lucy-studio__primary" type="button" disabled={busy || Boolean(videoRequestId.current)}
+                          onClick={() => void regenerateCover()}>Regenerate cover</button>
+                        {quote && (!videoJob || videoJob.status === 'failed') ? <button className="lucy-studio__primary" type="button"
+                          disabled={busy || Boolean(coverDirection.trim())} onClick={() => void generateReel()}>
+                          Generate Reel · {reelPrice(quote.costCents)}
+                        </button> : null}
+                      </div>
+                    </div>
+                  ) : null}
                   {stage === 'image' ? <p role="status" className="lucy-studio__status"><Loader2 size={16} aria-hidden="true" /> Generating the {wantsVideo ? 'Reel cover' : 'image'}…</p> : null}
                   {stage === 'video' ? <p role="status" className="lucy-studio__status"><Loader2 size={16} aria-hidden="true" /> Starting video generation…</p> : null}
                 </>
               ) : null}
               {error && draftLocked ? <p role="alert" className="lucy-studio__error">{error}</p> : null}
             </div>
-            {brief && !busy && (!draft || error) ? (
+            {brief && !busy && (!draft || (error && !imageUrl)) ? (
               <div className="lucy-studio__actions">
                 {!draftLocked ? <p className="lucy-studio__muted">Review the brief or ask Lucy for changes in the chat.</p> : null}
                 <button className="lucy-studio__primary" type="button" disabled={!userId || dictating || Boolean(input.trim()) || (wantsVideo && !videoOptions)} onClick={() => void createDraft()}>

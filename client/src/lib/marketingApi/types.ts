@@ -83,6 +83,7 @@ export interface EmailTemplate {
 }
 
 export interface ContentItem {
+  instagram_media_id?: string | null;
   id: string;
   organization_id: string | null;
   campaign_id: string | null;

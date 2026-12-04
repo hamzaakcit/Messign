@@ -197,7 +197,7 @@ export function OfferDetailView({
           ) : null}
 
           {instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
-            <ReelVideoPanel key={instagram.id} contentId={instagram.id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
+            <ReelVideoPanel key={instagram.id} contentId={instagram.id} publishedMediaId={instagram.instagram_media_id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
           ) : null}
 
           {mail ? (

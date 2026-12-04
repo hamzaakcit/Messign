@@ -36,7 +36,10 @@ import {
   instagramPublishMode,
   instagramTestPublishBlock,
 } from '../../services/marketing/publishing/instagramPublishMode.js';
-import { publishInstagramPost } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
+import { publishInstagramPost, publishInstagramReel } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
+import { accessReelVideo } from '../../engage/reels/jobs.js';
+import { prepareInstagramReelCover } from '../../engage/reels/storage.js';
+import { uuid } from '../../engage/reels/profiles.js';
 import {
   deleteInstagramConnection,
   getInstagramConnection,
@@ -1049,7 +1052,7 @@ router.post('/:id/test-publish', async (req: ReimbursementRequest, res: Response
       res.status(404).json({ error: 'Content not found' });
       return;
     }
-    const block = instagramTestPublishBlock(content.channel);
+    const block = content.tags.includes('ig_format:reel') ? 'Share the finished video from the Reel video panel.' : instagramTestPublishBlock(content.channel);
     if (block) {
       res.status(400).json({ error: block });
       return;
@@ -1082,6 +1085,37 @@ router.post('/:id/test-publish', async (req: ReimbursementRequest, res: Response
   } catch (err) {
     console.error('[marketing/content/:id/test-publish POST]', err);
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to test publish' });
+  }
+});
+
+router.post('/:id/publish-reel', async (req: ReimbursementRequest, res: Response) => {
+  const ctx = buildCtx(req);
+  const org = ctx.organizationId;
+  if (!org || approvalRoleBlock('approved', null, ctx.role)) { res.status(403).json({ error: 'A manager or admin must share this Reel.' }); return; }
+  if (instagramPublishMode() !== 'live') { res.status(409).json({ error: 'Instagram live publishing is disabled.' }); return; }
+  const jobId = req.body?.jobId;
+  if (typeof jobId !== 'string' || !uuid.test(jobId) || !uuid.test(req.params.id)) { res.status(400).json({ error: 'Select a finished Reel video.' }); return; }
+  try {
+    const content = await contentDal.getContentById(ctx, req.params.id);
+    if (!content?.tags.includes('ig_format:reel') || !content.image_url) { res.status(404).json({ error: 'Reel cover not found.' }); return; }
+    if (content.instagram_media_id) { res.json({ mediaId: content.instagram_media_id }); return; }
+    if (content.tags.includes('ig-reel-publish-pending')) { res.status(409).json({ error: 'A share was already started. Check Instagram for the result.' }); return; }
+    const credentials = await getInstagramCredentials(org);
+    if (!credentials) { res.status(409).json({ error: 'Connect this workspace’s Instagram account before sharing.' }); return; }
+    const { previewUrl } = await accessReelVideo(org, content.id, jobId);
+    const cover = content.image_url;
+    const coverUrl = await prepareInstagramReelCover(org, content.id, cover);
+    const body = content.body ?? '';
+    const mediaId = await publishInstagramReel({ ...credentials, coverUrl, videoUrl: previewUrl,
+      caption: parseReelPackage(body)?.caption ?? body,
+      beforePublish: async () => {
+        if (!await contentDal.reserveInstagramReelPublish(ctx, content.id, cover)) throw new Error('This Reel changed or a share is already in progress. Reopen the draft.');
+      },
+    });
+    await contentDal.updateContent(ctx, content.id, { status: 'published', published_at: new Date().toISOString(), instagram_media_id: mediaId });
+    res.json({ mediaId });
+  } catch (error) {
+    res.status(409).json({ error: error instanceof Error ? error.message : 'Could not publish this Reel.' });
   }
 });
 

@@ -31,6 +31,32 @@ function metaCredentials(): { token: string; accountId: string } {
   };
 }
 
+export async function publishInstagramReel(args: {
+  token: string; accountId: string; videoUrl: string; coverUrl: string; caption: string;
+  beforePublish: () => Promise<void>;
+}): Promise<string> {
+  if (!isSendModeLive()) throw new Error('Instagram live publishing is disabled.');
+  if (!/^\d+$/.test(args.accountId)) throw new Error('The connected Instagram account is invalid.');
+  const base = 'https://graph.facebook.com/v27.0';
+  const headers = { Authorization: `Bearer ${args.token}` };
+  const container = await fetch(`${base}/${args.accountId}/media`, {
+    method: 'POST', headers, signal: AbortSignal.timeout(15_000),
+    body: new URLSearchParams({ media_type: 'REELS', video_url: args.videoUrl, cover_url: args.coverUrl, caption: args.caption, share_to_feed: 'true' }),
+  });
+  if (!container.ok) throw new Error(`Instagram could not prepare the Reel (${container.status}).`);
+  const { id } = await container.json() as MetaContainerResponse;
+  if (!/^\d+$/.test(id)) throw new Error('Instagram returned an invalid Reel container.');
+  await waitForContainerReady(id, args.token, 90_000, base);
+  await args.beforePublish();
+  const published = await fetch(`${base}/${args.accountId}/media_publish`, {
+    method: 'POST', headers, signal: AbortSignal.timeout(15_000), body: new URLSearchParams({ creation_id: id }),
+  });
+  if (!published.ok) throw new Error(`Instagram could not confirm publishing (${published.status}). Check your Instagram account before retrying.`);
+  const result = await published.json() as MetaPublishResponse;
+  if (!/^\d+$/.test(result.id)) throw new Error('Instagram could not confirm publishing. Check your Instagram account before retrying.');
+  return result.id;
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -163,12 +189,12 @@ async function publishViaMeta(args: {
   };
 }
 
-async function waitForContainerReady(containerId: string, token: string, maxWaitMs = 30_000): Promise<void> {
+async function waitForContainerReady(containerId: string, token: string, maxWaitMs = 30_000, base = META_GRAPH_BASE): Promise<void> {
   const start = Date.now();
   const pollInterval = 2000;
 
   while (Date.now() - start < maxWaitMs) {
-    const statusUrl = new URL(`${META_GRAPH_BASE}/${containerId}`);
+    const statusUrl = new URL(`${base}/${containerId}`);
     statusUrl.searchParams.set('fields', 'status_code');
     statusUrl.searchParams.set('access_token', token);
 

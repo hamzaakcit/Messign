@@ -9,6 +9,7 @@ import type { ImageEngine } from '../../lib/imageEngine';
 import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
 
 export interface InstagramStudioContent {
+  instagram_media_id?: string | null;
   id?: string;
   title?: string | null;
   body?: string | null;
@@ -166,7 +167,7 @@ export function InstagramStudio({
         </div>
       ) : null}
       {content.id && instagramFormatFromTags(content.tags) === 'reel' ? (
-        <ReelVideoPanel key={content.id} contentId={content.id} coverUrl={imageUrl} shots={reel?.shots.map(({ shot }) => shot)} />
+        <ReelVideoPanel key={content.id} contentId={content.id} publishedMediaId={content.instagram_media_id} coverUrl={imageUrl} shots={reel?.shots.map(({ shot }) => shot)} />
       ) : null}
       <InstagramCockpit
         caption={content.body ?? ''}

@@ -132,7 +132,7 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
     if (pathname.endsWith('/access')) return route.fulfill({ json: { previewUrl: '/lucy.mp4', downloadUrl: '/lucy.mp4?download=1' } });
     if (route.request().method() === 'POST') {
       videoRequests += 1;
-      expect(mock.rows.get('ig-lucy')?.image_url).toBe('/mock-cover.jpg');
+      expect(mock.rows.get('ig-lucy')?.image_url).toBe('/revised-cover.jpg');
       expect(route.request().postDataJSON()).toMatchObject({ profile: 'extended_15', costCents: 353, shots: brief.shots });
       return route.fulfill({ status: 202, json: { job } });
     }
@@ -155,9 +155,13 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
     return route.fulfill({ status: 201, json: { offer: parent, draft: child } });
   });
   await page.route('**/api/marketing/content/ig-lucy/regenerate-image', route => {
-    expect(route.request().postDataJSON()).toMatchObject({ aspect_ratio: '9:16', image_prompt: brief.creative });
-    mock.rows.set(child.id, { ...child, image_url: '/mock-cover.jpg' });
-    return route.fulfill({ json: { success: true, image_url: '/mock-cover.jpg' } });
+    const { image_prompt, aspect_ratio } = route.request().postDataJSON();
+    expect(aspect_ratio).toBe('9:16');
+    const isRevision = image_prompt !== brief.creative;
+    if (isRevision) expect(image_prompt).toContain('Telefon kadrajda görünsün');
+    const cover = isRevision ? '/revised-cover.jpg' : '/mock-cover.jpg';
+    mock.rows.set(child.id, { ...child, image_url: cover });
+    return route.fulfill({ json: { success: true, image_url: cover } });
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -175,13 +179,25 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
   expect(confirmed).toBe(0);
   expect(videoRequests).toBe(0);
   expect(requests[1]?.messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
-  await page.getByRole('button', { name: 'Approve & generate Reel · $3.53' }).click();
+  await page.getByRole('button', { name: 'Approve & create Reel cover' }).click();
+  await expect(page.getByRole('img', { name: 'Generated Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
+  expect(videoRequests).toBe(0);
+  await page.getByLabel('Cover adjustments').fill('Telefon kadrajda görünsün');
+  await page.getByRole('button', { name: 'Regenerate cover' }).click();
+  await expect(page.getByRole('img', { name: 'Generated Reel cover' })).toHaveAttribute('src', '/revised-cover.jpg');
+  await page.getByRole('button', { name: 'Generate Reel · $3.53' }).click();
   const panel = page.getByRole('region', { name: 'Reel video' });
-  await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
+  await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/revised-cover.jpg');
   expect(confirmed).toBe(1);
   expect(videoRequests).toBe(1);
   await panel.getByRole('button', { name: 'Open video' }).click({ timeout: 16_000 });
   await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/lucy.mp4?download=1');
+  await page.route('**/api/marketing/content/ig-lucy/publish-reel', route => {
+    expect(route.request().postDataJSON()).toEqual({ jobId: 'clip-lucy' });
+    return route.fulfill({ json: { mediaId: '12345' } });
+  });
+  await panel.getByRole('button', { name: 'Publish Reel to Instagram' }).click();
+  await expect(panel.getByText('Published on Instagram.')).toBeVisible();
   await page.getByRole('button', { name: 'Open Reel editor' }).click();
   await expect(page.getByRole('heading', { name: 'Content Detail' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Reel video' })).toHaveCount(2);

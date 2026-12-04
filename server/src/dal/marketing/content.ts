@@ -611,6 +611,19 @@ export async function createLucyDraft(
   });
 }
 
+export async function reserveInstagramReelPublish(ctx: CallerContext, id: string, cover: string): Promise<boolean> {
+  const org = ctx.organizationId;
+  if (!org) throw new Error('Organization required');
+  return runInTenant(org, async (client) => {
+    const result = await client.query(`UPDATE marketing_content
+      SET tags = tags || '["ig-reel-publish-pending"]'::jsonb, updated_at = NOW()
+      WHERE id = $1 AND organization_id = $2 AND channel = 'instagram' AND image_url = $3
+        AND status IN ('draft', 'approved', 'in_review', 'idea') AND instagram_media_id IS NULL
+        AND tags ? 'ig_format:reel' AND NOT tags ? 'ig-reel-publish-pending'`, [id, org, cover]);
+    return result.rowCount === 1;
+  });
+}
+
 export async function updateContent(
   ctx: CallerContext,
   contentId: string,
@@ -725,6 +738,7 @@ export async function updateContent(
  * marks the content `published` once the channel accepts it.
  */
 async function queueForPublisher(ctx: CallerContext, content: Content, scheduledAtIso: string): Promise<Content> {
+  if (content.tags.includes('ig_format:reel')) throw new Error('Share the finished video from the Reel video panel.');
   const tenantId = ctx.organizationId;
   if (!tenantId) throw new Error('Tenant context required to queue content for publishing');
   if (!content.channel) throw new Error('Content needs a channel before it can be published.');

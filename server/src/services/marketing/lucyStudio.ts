@@ -236,7 +236,7 @@ export async function draftLucyStudioContent(
   const caption = await draftOfferCaption({ brief: userBrief, title: brief.title, brandName: setup.brandName }, call);
   assertNoPersonalData(caption);
   const imagePrompt = [
-    brief.creative,
+    brief.channel === 'reel' ? `Match the first shot of the Reel exactly: ${brief.shots?.[0]}. ${brief.creative}` : brief.creative,
     brief.product && setup.productTruth.some((item) => item.name === brief.product) ? `Show ${brief.product} accurately.` : '',
     format === 'feed' ? 'Square 1:1 composition.' : 'Vertical 9:16 composition.',
     'One coherent image with no lettering or watermark.',
