@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { buildStorageKey, uploadToStorage } from '../../services/marketing/publishing/imageService/storage.js';
+import { randomUUID } from 'node:crypto';
 import { ReelError } from './profiles.js';
 
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
@@ -76,7 +76,14 @@ export async function prepareInstagramReelCover(org: string, contentId: string, 
   const bytes = await readMedia(reelCoverUrl(org, imageUrl), MAX_KLING_COVER_BYTES, 12_000);
   const jpeg = await sharp(bytes, { limitInputPixels: 40_000_000 }).rotate()
     .resize(1080, 1920, { fit: 'cover' }).jpeg({ quality: 88 }).toBuffer();
-  return reelCoverUrl(org, await uploadToStorage(jpeg, buildStorageKey(org, contentId, 'jpg'), 'image/jpeg'));
+  const { base, images, auth } = storageConfig();
+  const path = `${images}/${org}/instagram/${contentId}_${randomUUID()}.jpg`;
+  const uploaded = await fetch(`${base}/object/${path}`, {
+    method: 'POST', headers: { ...auth, 'Content-Type': 'image/jpeg' }, body: jpeg,
+    redirect: 'error', signal: AbortSignal.timeout(15_000),
+  });
+  if (!uploaded.ok) throw new ReelError(502, 'Could not save the Instagram Reel cover.');
+  return reelCoverUrl(org, `${base}/object/public/${path}`);
 }
 
 export async function saveReelVideo(organizationId: string, jobId: string, remote: string): Promise<string> {

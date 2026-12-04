@@ -1,4 +1,3 @@
-import { getFalApiKey } from '../../services/marketing/publishing/imageService/falImageGeneration.js';
 import type { PoolClient } from 'pg';
 import { decryptSecrets, encryptSecrets } from '../crypto.js';
 import { withEngageTenant } from '../db.js';
@@ -44,7 +43,8 @@ async function settings(client: PoolClient, org: string, lock = false) {
 }
 
 export function platformReelKey(orgSlug: string) {
-  return orgSlug === (process.env.PLATFORM_ORG_SLUG?.trim() || 'messign') ? getFalApiKey() : undefined;
+  if (orgSlug !== (process.env.PLATFORM_ORG_SLUG?.trim() || 'messign')) return undefined;
+  return process.env.FAL_KEY?.trim() || process.env.FAL_AI_API_KEY?.trim() || process.env.FALAI_API_KEY?.trim();
 }
 
 function falKey(org: string, row: Settings | undefined, platformKey?: string) {
