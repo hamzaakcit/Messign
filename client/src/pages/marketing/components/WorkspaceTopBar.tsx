@@ -77,14 +77,13 @@ export function WorkspaceTopBar(): JSX.Element {
       {/* Spacer */}
       <div className="flex-1 min-w-0" />
 
-      {/* One way to create: New offer (UX-08) */}
       <button
         type="button"
         onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
         className="flex shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1c1917] text-white hover:bg-[#292524] transition-colors"
       >
         <Plus className="w-3.5 h-3.5" />
-        <span>New offer</span>
+        <span>Ask Lucy</span>
       </button>
     </div>
   );

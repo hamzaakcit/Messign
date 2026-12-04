@@ -1,5 +1,6 @@
 import { marketingRequest } from '@/lib/marketingApi/helpers';
 import type { ContentItem } from '@/lib/marketingApi';
+import type { ReelProfile } from '@/engage/reelVideoApi';
 import type { ContentTenantKey } from './contentTenant';
 
 export type LucyChannel = 'instagram' | 'reel' | 'email';
@@ -20,6 +21,7 @@ export interface LucyStudioBrief {
   format?: 'feed' | 'story';
   product?: string;
   shots?: string[];
+  reelProfile?: ReelProfile;
 }
 
 export type LucyStudioReply =

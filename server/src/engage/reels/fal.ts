@@ -19,8 +19,9 @@ async function request(path: string, key: string, body?: object): Promise<unknow
   return response.json();
 }
 
-export async function submitFalReel(key: string, endpoint: string, seconds: number, imageUrl: string, motion: ReelMotion) {
-  const prompt = `${reelMotions[motion]} Preserve the subject's shape, colors, lettering and identity. Keep the subject in frame. Do not add text, logos or claims.`;
+export async function submitFalReel(key: string, endpoint: string, seconds: number, imageUrl: string, motion: ReelMotion, scene?: string) {
+  const direction = scene ? `Use the supplied image as the opening frame. Animate these visual beats in order within ${seconds} seconds.\n${scene}\nCamera direction where it fits the action: ${reelMotions[motion]} ` : `${reelMotions[motion]} `;
+  const prompt = `${direction}Preserve the subject's shape, colors, lettering and identity. Keep the subject in frame. Do not add text, logos or claims.`;
   const body = endpoint === KLING_REEL_ENDPOINT ? {
     start_image_url: imageUrl,
     prompt: `${prompt} Keep dialogue and music out of the scene.`,

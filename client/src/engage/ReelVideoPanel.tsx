@@ -1,17 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, Clapperboard, Film, Loader2, Play, Settings2, Sparkles } from 'lucide-react';
 import { fetchAPI } from '@/lib/apiCore';
+import { reelPrice as usd, reelVideoApi, reelVideoPath, type ReelJob, type ReelOptions, type ReelProfile as Profile, type ReelStatus as Status } from './reelVideoApi';
 import './reel-video-panel.css';
 
-type Status = 'submitting' | 'queued' | 'rendering' | 'ready' | 'failed' | 'unknown';
-type Profile = 'fast' | 'studio' | 'extended_15' | 'extended_30';
-interface ReelJob { id: string; profile: Profile; seconds: number; costCents: number; status: Status; errorCode: string | null }
-interface ReelView {
-  configured: boolean;
+interface ReelView extends ReelOptions {
   monthlyLimitCents: number | null;
-  canConfigure: boolean;
   canGenerate: boolean;
-  profiles: Array<{ id: Profile; seconds: number; costCents: number }>;
   jobs: ReelJob[];
 }
 interface ReelAccess { previewUrl: string; downloadUrl: string }
@@ -27,7 +22,6 @@ const labels: Record<Status, string> = {
 };
 const motions = [['push_in', 'Slow push-in'], ['reveal', 'Reveal the scene'], ['ambient', 'Subtle background motion']] as const;
 const active = (job: ReelJob) => ['submitting', 'queued', 'rendering'].includes(job.status);
-const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 const formatError = (error: unknown) => error instanceof Error ? error.message : 'Could not complete the video request.';
 const unavailable = (error: unknown) => [401, 403, 404].includes((error as { status?: number } | null)?.status ?? 0);
 const jobHelp: Record<string, string> = {
@@ -48,10 +42,17 @@ async function loadView(path: string) {
   return data;
 }
 
-export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; coverUrl?: string | null }) {
-  const path = `/engage/reel-videos/${encodeURIComponent(contentId)}`;
+export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots }: {
+  contentId: string;
+  coverUrl?: string | null;
+  initialJob?: ReelJob;
+  shots?: string[];
+}) {
+  const path = reelVideoPath(contentId);
   const panelId = useId();
-  const [view, setView] = useState<ReelView | null>(null);
+  const [view, setView] = useState<ReelView | null>(() => initialJob ? {
+    configured: true, monthlyLimitCents: null, canConfigure: false, canGenerate: false, profiles: [], jobs: [initialJob],
+  } : null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -66,15 +67,16 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
   const workingJob = pendingJob?.id;
 
   useEffect(() => {
+    if (initialJob) return;
     let cancelled = false;
     loadView(path).then(data => {
       if (!cancelled) {
         setView(data);
         if (data.monthlyLimitCents) setBudget(String(data.monthlyLimitCents / 100));
       }
-    }).catch(err => { if (!cancelled && !unavailable(err)) setError(formatError(err)); });
+    }).catch(err => { if (!cancelled) setError(formatError(err)); });
     return () => { cancelled = true; };
-  }, [path, coverUrl]);
+  }, [path, coverUrl, initialJob]);
 
   useEffect(() => {
     if (!workingJob) return;
@@ -98,9 +100,10 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
     return () => { cancelled = true; clearTimeout(timer); };
   }, [path, workingJob]);
 
-  if (!view) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null;
+  if (!view) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p role="status" className="text-sm">Loading Reel video…</p>;
   const quality = view.profiles.find(item => item.id === profile);
   const readyJob = view.jobs.find(job => job.id === access?.jobId) ?? view.jobs.find(job => job.status === 'ready');
+  const studioJob = initialJob ? view.jobs.find(job => job.id === initialJob.id) : null;
   const extended = profile === 'extended_15' || profile === 'extended_30';
 
   async function saveSettings() {
@@ -116,13 +119,13 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
 
   async function generate() {
     if (!quality || busy || workingJob || !view?.canGenerate || !coverUrl) return;
-    const shape = `${contentId}:${profile}:${motion}:${quality.costCents}`;
+    const shape = JSON.stringify([contentId, profile, motion, quality.costCents, shots]);
     if (requestKey.current?.shape !== shape) requestKey.current = { shape, id: crypto.randomUUID() };
     setBusy(true);
     setError('');
     setPollDelayed(false);
     try {
-      const result = await request<{ job: ReelJob }>(path, 'POST', { profile, motion, costCents: quality.costCents, requestKey: requestKey.current.id });
+      const result = await reelVideoApi.start(contentId, quality, motion, requestKey.current.id, shots);
       requestKey.current = undefined;
       setView(current => current && { ...current, jobs: [result.job, ...current.jobs.filter(job => job.id !== result.job.id)].slice(0, 8) });
     } catch (err) { setError(formatError(err)); }
@@ -144,7 +147,7 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
         <span className="reel-video__mark"><Clapperboard size={20} aria-hidden="true" /></span>
         <div>
           <h4 id={`${panelId}-title`}>Reel video</h4>
-          <p>Animate your cover into a vertical video.</p>
+          <p>{initialJob ? '1080p · 9:16 · MP4 · Silent' : 'Animate your cover into a vertical video.'}</p>
         </div>
       </header>
       <div className="reel-video__layout">
@@ -168,7 +171,7 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
           ) : null}
         </div>
         <div className="reel-video__controls">
-          {view.canConfigure && view.configured ? (
+          {!initialJob && (view.canConfigure && view.configured ? (
             <>
               <fieldset className="reel-video__presets" disabled={busy || Boolean(pendingJob)}>
                 <legend>Length and quality</legend>
@@ -196,10 +199,15 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
                 {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : `Generate video${quality ? ` · est. ${usd(quality.costCents)}` : ''}`}
               </button>
             </>
-          ) : <p className="reel-video__help">{view.canConfigure ? 'Connect Fal and set a monthly limit to start generating videos.' : 'A workspace admin can generate videos for this Reel.'}</p>}
+          ) : <p className="reel-video__help">{view.canConfigure ? 'Connect Fal and set a monthly limit to start generating videos.' : 'A workspace admin can generate videos for this Reel.'}</p>)}
           {pendingJob ? <p className="reel-video__help" role="status">{pollDelayed ? 'Status update delayed. Reopen this Reel to check progress.' : `${labels[pendingJob.status]} · You can leave and return to check progress.`}</p> : null}
+          {studioJob?.status === 'failed' || studioJob?.status === 'unknown' ? (
+            <p className="reel-video__error" role="alert">{studioJob.status === 'unknown'
+              ? 'The video result needs review. Check the workspace Fal account before retrying.'
+              : jobHelp[studioJob.errorCode ?? ''] ?? 'Video generation failed. Your cover and storyboard are saved.'}</p>
+          ) : null}
           {error ? <p className="reel-video__error" role="alert">{error}</p> : null}
-          {view.canConfigure ? (
+          {!initialJob && view.canConfigure ? (
             <details className="reel-video__settings" open={!view.configured || undefined}>
               <summary><Settings2 size={15} aria-hidden="true" /> Fal settings{view.monthlyLimitCents ? ` · ${usd(view.monthlyLimitCents)}/month` : ''}</summary>
               <form onSubmit={event => { event.preventDefault(); void saveSettings(); }}>
@@ -211,7 +219,7 @@ export function ReelVideoPanel({ contentId, coverUrl }: { contentId: string; cov
           ) : null}
         </div>
       </div>
-      {view.jobs.length ? (
+      {!initialJob && view.jobs.length ? (
         <section className="reel-video__history" aria-labelledby={`${panelId}-history`}>
           <h5 id={`${panelId}-history`}>Video history</h5>
           <ul>

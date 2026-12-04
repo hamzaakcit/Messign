@@ -159,14 +159,14 @@ export function InstagramStudio({
               </>
             ) : (
               <p className="text-[12px] text-[#78716c]">
-                A reel here is a cover still and a storyboard: a hook, three to six shots, on-screen lines, a caption, and an audio note.
+                There is no storyboard saved for this Reel yet.
               </p>
             )}
           </div>
         </div>
       ) : null}
       {content.id && instagramFormatFromTags(content.tags) === 'reel' ? (
-        <ReelVideoPanel key={content.id} contentId={content.id} coverUrl={imageUrl} />
+        <ReelVideoPanel key={content.id} contentId={content.id} coverUrl={imageUrl} shots={reel?.shots.map(({ shot }) => shot)} />
       ) : null}
       <InstagramCockpit
         caption={content.body ?? ''}

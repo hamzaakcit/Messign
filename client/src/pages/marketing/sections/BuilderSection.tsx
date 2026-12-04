@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { DoraInsightBar } from '@/components/dora/DoraInsightBar';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
@@ -10,7 +10,6 @@ import { useAuthStore } from '@/stores/authStore';
 import { marketingAPI, type EmailCampaign } from '@/lib/marketingApi';
 import { UnlayerEditor, type UnlayerEditorHandle } from '../components/UnlayerEditor';
 import { CampaignMetricsPanel } from '../components/CampaignMetricsPanel';
-import { getStarterTemplates } from '../unlayerTemplates/registry';
 
 type User = { id?: string; name?: string; email?: string } | null;
 
@@ -26,7 +25,6 @@ export function BuilderSection(): JSX.Element {
   const [items, setItems] = useState<EmailCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<EmailCampaign | null>(null);
-  const [creating, setCreating] = useState(false);
 
   const fetchAll = useCallback(async () => {
     if (!userId) return;
@@ -69,17 +67,6 @@ export function BuilderSection(): JSX.Element {
     <>
       <DoraInsightBar module="marketing" />
 
-      <div className="flex items-center justify-end mb-4">
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="px-3 py-2 rounded-lg text-sm font-medium bg-primary-500 text-app-text hover:bg-primary-600 flex items-center gap-1.5"
-        >
-          <Plus className="w-4 h-4" />
-          New email
-        </button>
-      </div>
-
       <DataTable
         data={items}
         columns={columns}
@@ -97,17 +84,6 @@ export function BuilderSection(): JSX.Element {
             user={user}
             onClose={() => setSelected(null)}
             onUpdated={() => { setSelected(null); void fetchAll(); }}
-          />
-        )}
-      </SlideOverPanel>
-
-      <SlideOverPanel isOpen={creating} onClose={() => setCreating(false)} title="New email" width={1200}>
-        {creating && (
-          <EmailCreatePanel
-            userId={userId}
-            user={user}
-            onClose={() => setCreating(false)}
-            onCreated={() => { setCreating(false); void fetchAll(); }}
           />
         )}
       </SlideOverPanel>
@@ -198,65 +174,5 @@ function EmailDetailPanel({
         </div>
       </div>
     </div>
-  );
-}
-
-function EmailCreatePanel({
-  userId,
-  user,
-  onClose,
-  onCreated,
-}: {
-  userId: string;
-  user: User;
-  onClose: () => void;
-  onCreated: () => void;
-}): JSX.Element {
-  const [form, setForm] = useState({
-    name: '',
-    subject: '',
-    from_name: 'Messign',
-    from_email: '',
-    body_html: '',
-    body_design: null as Record<string, unknown> | null,
-    recipient_count: '0',
-  });
-
-  const handleCreate = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!form.body_html?.trim()) {
-      toast.error('Use "Apply HTML & design" in the builder before creating.');
-      return;
-    }
-    await marketingAPI.createEmailCampaign(userId, {
-      name: form.name, subject: form.subject, from_name: form.from_name, from_email: form.from_email,
-      body_html: form.body_html, body_design: form.body_design, recipient_count: Number(form.recipient_count || 0),
-    });
-    toast.success('Email created.');
-    onCreated();
-  };
-
-  return (
-    <form onSubmit={handleCreate} className="p-6 space-y-4">
-      <div><label className="block text-sm text-app-muted mb-1">Name</label><input className={inputClass} value={form.name} onChange={(e) => setForm((c) => ({ ...c, name: e.target.value }))} required /></div>
-      <div><label className="block text-sm text-app-muted mb-1">Subject</label><input className={inputClass} value={form.subject} onChange={(e) => setForm((c) => ({ ...c, subject: e.target.value }))} required /></div>
-      <div className="grid grid-cols-2 gap-3">
-        <div><label className="block text-sm text-app-muted mb-1">From Name</label><input className={inputClass} value={form.from_name} onChange={(e) => setForm((c) => ({ ...c, from_name: e.target.value }))} /></div>
-        <div><label className="block text-sm text-app-muted mb-1">From Email</label><input className={inputClass} value={form.from_email} onChange={(e) => setForm((c) => ({ ...c, from_email: e.target.value }))} /></div>
-      </div>
-      <div><label className="block text-sm text-app-muted mb-1">Recipients</label><input className={inputClass} type="number" value={form.recipient_count} onChange={(e) => setForm((c) => ({ ...c, recipient_count: e.target.value }))} /></div>
-      <UnlayerEditor
-        displayMode="email"
-        editorKey="create-email"
-        initialDesign={null}
-        starterTemplates={getStarterTemplates('email')}
-        user={user ? { id: user.id, name: user.name, email: user.email } : undefined}
-        onApply={({ html, design }) => setForm((c) => ({ ...c, body_html: html, body_design: design }))}
-      />
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium border border-app-border text-app-text hover:bg-app-nav-hover">Cancel</button>
-        <button type="submit" className="px-4 py-2 rounded-lg text-sm font-medium bg-primary-500 text-app-text flex items-center gap-1.5">Create email</button>
-      </div>
-    </form>
   );
 }

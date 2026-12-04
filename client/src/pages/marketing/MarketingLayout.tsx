@@ -179,6 +179,7 @@ function MarketingPanels(): JSX.Element {
         {ctx.detail?.type === 'content' && (
           <Suspense fallback={<SectionFallback />}>
             <ContentDetailPanel
+              key={ctx.detail.id}
               contentId={ctx.detail.id}
               refreshKey={ctx.detailRefreshKey}
               onUpdated={handleDetailUpdated}

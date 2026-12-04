@@ -40,8 +40,6 @@ export interface OfferDetailViewProps {
   canApprove?: boolean;
   submitting?: boolean;
   onOpenChild?: (childId: string) => void;
-  onDraftJourneyEmail?: () => void;
-  draftingEmail?: boolean;
   /** The model writes the post's caption from the offer sheet. Offered while the post is a draft. */
   onWriteCaption?: (postId: string) => void;
   writingCaption?: boolean;
@@ -72,8 +70,6 @@ export function OfferDetailView({
   canApprove = false,
   submitting = false,
   onOpenChild,
-  onDraftJourneyEmail,
-  draftingEmail = false,
   onWriteCaption,
   writingCaption = false,
   onBackToDraft,
@@ -90,7 +86,8 @@ export function OfferDetailView({
   const still = instagram?.image_url || offer.image_url;
   const format = instagramFormatFromTags(instagram?.tags);
   const body = (instagram?.body || offer.body || '').trim();
-  const caption = format === 'reel' ? parseReelPackage(body)?.caption ?? body : body;
+  const reel = format === 'reel' ? parseReelPackage(body) : null;
+  const caption = reel?.caption ?? body;
   /** An email-only offer (cart, or an occasion without a post) has no still and no caption to wait for. */
   const hasPost = Boolean(instagram);
   const product = sheet.product || offer.title;
@@ -101,14 +98,11 @@ export function OfferDetailView({
   const reference = instagram?.reference_image_url ?? offer.reference_image_url;
 
   const menu: OverflowMenuItem[] = [];
-  if (instagram && onOpenChild) menu.push({ label: 'Open Instagram post', onSelect: () => onOpenChild(instagram.id) });
+  if (instagram && onOpenChild) menu.push({ label: format === 'reel' ? 'Open Reel' : 'Open Instagram post', onSelect: () => onOpenChild(instagram.id) });
   if (email && onOpenChild) menu.push({ label: 'Open email', onSelect: () => onOpenChild(email.id) });
   const reviewed = instagram ?? email;
   if (reviewed && onBackToDraft && ['in_review', 'approved', 'ready'].includes((reviewed.status ?? '').toLowerCase())) {
     menu.push({ label: 'Back to draft', onSelect: () => onBackToDraft(reviewed.id), disabled: submitting });
-  }
-  if (!email && onDraftJourneyEmail) {
-    menu.push({ label: draftingEmail ? 'Drafting email…' : 'Draft journey email', onSelect: onDraftJourneyEmail, disabled: draftingEmail });
   }
 
   return (
@@ -203,7 +197,7 @@ export function OfferDetailView({
           ) : null}
 
           {instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
-            <ReelVideoPanel key={instagram.id} contentId={instagram.id} coverUrl={instagram.image_url || instagram.reference_image_url} />
+            <ReelVideoPanel key={instagram.id} contentId={instagram.id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
           ) : null}
 
           {mail ? (

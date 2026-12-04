@@ -116,7 +116,7 @@ describe('the marketing page and engage as one page (ADR-016)', () => {
     for (const id of ['lucy', 'customers', 'journeys', 'segments', 'templates']) expect(screen.getByTestId(`hub-tab-${id}`)).toBeInTheDocument();
     expect(screen.getByTestId('hub-tab-lucy')).toHaveTextContent('Offers');
     expect(screen.getByTestId('hub-tab-lucy')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getAllByRole('button', { name: 'New offer' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Ask Lucy', exact: true })).toHaveLength(1);
     expect(screen.queryByTestId('hub-go-journeys')).toBeNull();
     openMore();
     expect(screen.getByRole('button', { name: /^Calendar$/i })).toBeInTheDocument();

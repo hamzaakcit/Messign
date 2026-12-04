@@ -12,6 +12,7 @@ import {
 } from '../../services/ai/marketing/productTruthValidator.js';
 import { runBrandVoiceCheck } from '../../services/ai/marketing/brandVoiceChecker.js';
 import { regenerateImageForContent } from '../../services/marketing/workflows/instagramContentWorkflow.js';
+import { parseReelPackage, saveReelPackage } from '../../services/marketing/workflows/reelStoryboard.js';
 import { draftOfferCaption, CaptionDraftError } from '../../services/marketing/offerCaption.js';
 import { buildCallLLM } from '../../services/marketing/batchService.js';
 import { generateImageVariations } from '../../services/marketing/workflows/instagramImagePipeline.js';
@@ -517,7 +518,9 @@ router.post('/:id/caption', async (req: ReimbursementRequest, res: Response) => 
       { brief, title: post.title, brandName: brandRaw.slice(0, 80) || null },
       buildCallLLM(orgId),
     );
-    const updated = await contentDal.updateContent(ctx, post.id, { body: caption });
+    const reel = post.tags?.includes('ig_format:reel') ? parseReelPackage(post.body ?? '') : null;
+    const body = reel ? saveReelPackage({ ...reel, caption: caption.replace(/\s+/g, ' ').trim() }) ?? post.body : caption;
+    const updated = await contentDal.updateContent(ctx, post.id, { body });
     res.json(updated);
   } catch (err) {
     if (err instanceof CaptionDraftError) {

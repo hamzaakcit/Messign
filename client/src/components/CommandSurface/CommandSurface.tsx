@@ -115,7 +115,7 @@ const UNFILTERED_ACTION_ITEMS: CommandItem[] = [
   { id: 'act-expense', label: 'Create Expense', icon: PlusCircle, path: '/finance', keywords: 'new expense add claim reimbursement', type: 'action', financeView: 'expenses' },
   { id: 'act-invoice', label: 'New Invoice', icon: FileText, path: '/finance', keywords: 'create invoice bill', type: 'action', financeView: 'invoices' },
   { id: 'act-task', label: 'New Task', icon: ListTodo, path: '/projects', keywords: 'create task todo', type: 'action' },
-  { id: 'act-offer', label: 'New Offer', icon: Megaphone, path: ROUTES.MARKETING_OFFER_NEW, keywords: 'create offer campaign marketing instagram email', type: 'action' },
+  { id: 'act-offer', label: 'Ask Lucy', icon: Megaphone, path: ROUTES.MARKETING_OFFER_NEW, keywords: 'create offer campaign marketing instagram email reel', type: 'action' },
   { id: 'act-ticket', label: 'Create Ticket', icon: Ticket, path: '/support', keywords: 'new ticket support request', type: 'action' },
   { id: 'act-job', label: 'Post Job', icon: UserPlus, path: ROUTES.RECRUITMENT, keywords: 'new job posting hire', type: 'action' },
   { id: 'act-dora', label: 'Ask Dora', icon: Sparkles, path: '/dora', keywords: 'ai question help assistant', type: 'action' },

@@ -308,8 +308,7 @@ describe('offer sheet on the detail panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(screen.getByRole('menuitem', { name: 'Open Instagram post' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Open email' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Draft journey email' }));
-    expect(marketingAPI.draftJourneyEmail).toHaveBeenCalledWith('user-1', 'offer-1');
+    expect(screen.queryByRole('menuitem', { name: 'Draft journey email' })).not.toBeInTheDocument();
   });
 
   it('shows the journey email on the offer without opening the builder', async () => {

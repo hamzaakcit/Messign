@@ -8,7 +8,6 @@ import { marketingAPI, type ContentItem } from '@/lib/marketingApi';
 import { useAuthStore } from '@/stores/authStore';
 import { ViewportWrapper } from '@/pages/marketing/components/bento/ViewportWrapper';
 import { ContentTenantSwitch } from '@/pages/marketing/components/ContentTenantSwitch';
-import { DoraRail } from '@/pages/marketing/components/DoraRail';
 import { useContentTenant } from '@/pages/marketing/lib/contentTenant';
 import { OFFER_FILTERS, parseOfferFilter, shopOfferRows, type ShopOfferRow } from '@/pages/marketing/lib/shopOffers';
 import { usedCampaigns } from '@/pages/marketing/lib/offerCampaign';
@@ -22,7 +21,7 @@ const MORE_LINKS: Array<{ label: string; path: string }> = [
 ];
 
 /**
- * Shop counter at `/marketing`. Offers for the selected shop. Lucy stays closed until asked.
+ * Shop counter at `/marketing`. Offers for the selected shop and one entry into Lucy Studio.
  *
  * Where the organization may use engage (ADR-016), the same page carries the engage sections as tabs after Offers,
  * their create actions under More, and their record panels.
@@ -38,7 +37,6 @@ export function LucyMarketingPage(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [lucyOpen, setLucyOpen] = useState(false);
   const engage = useEngageAccess();
   const workspace = useEngageWorkspace('lucy', engage.isAdmin);
   const onOffers = !engage.available || workspace.tab === 'lucy';
@@ -110,24 +108,24 @@ export function LucyMarketingPage(): JSX.Element {
 
   // Old Pipeline and approval links arrive as `?contentId=…`.
   const linkedId = searchParams.get('contentId');
+  const { openDetail, closeDetail } = ctx;
   useEffect(() => {
     if (!linkedId) return;
-    ctx.openDetail({ type: 'content', id: linkedId });
+    openDetail({ type: 'content', id: linkedId });
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
       params.delete('contentId');
       return params;
     }, { replace: true });
-  }, [linkedId, ctx, setSearchParams]);
+  }, [linkedId, openDetail, setSearchParams]);
 
+  // A newly saved or older draft may be outside the current list page. The editor fetches
+  // it directly and surfaces any access error. Close the editor when the user changes shop.
+  const previousShop = useRef(setup.orgKey);
   useEffect(() => {
-    if (loading || loadError) return;
-    if (ctx.detail?.type !== 'content') return;
-    const openId = ctx.detail.id;
-    const shopOffers = new Set(rows.map((row) => row.offer.id));
-    const visible = shopOffers.has(openId) || items.some((item) => item.id === openId && shopOffers.has(item.parent_content_id ?? ''));
-    if (!visible) ctx.closeDetail();
-  }, [loading, loadError, rows, items, ctx]);
+    if (previousShop.current !== setup.orgKey) closeDetail();
+    previousShop.current = setup.orgKey;
+  }, [setup.orgKey, closeDetail]);
 
   return (
     <ViewportWrapper className="relative min-h-0 flex-1 bg-[#f4efe8]">
@@ -138,13 +136,6 @@ export function LucyMarketingPage(): JSX.Element {
           </div>
           <button
             type="button"
-            className="mb-1 text-sm"
-            onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
-          >
-            New offer
-          </button>
-          <button
-            type="button"
             className="mb-1 text-sm text-[#78716c]"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((open) => !open)}
@@ -153,8 +144,8 @@ export function LucyMarketingPage(): JSX.Element {
           </button>
           <button
             type="button"
-            className="mb-1 ml-auto text-sm text-[#78716c]"
-            onClick={() => setLucyOpen(true)}
+            className="ml-auto min-h-10 rounded-xl bg-[#573868] px-4 text-sm font-medium text-white hover:bg-[#69487b]"
+            onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
           >
             Ask Lucy
           </button>
@@ -201,9 +192,6 @@ export function LucyMarketingPage(): JSX.Element {
               {!loading && !loadError && rows.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-[#e7e0d6] bg-white p-5">
                   <p className="text-sm text-[#78716c]">No offers for {setup.brandName}.</p>
-                  <button type="button" className="mt-3 text-sm" onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}>
-                    New offer
-                  </button>
                 </div>
               ) : null}
               {rows.length > 0 ? (
@@ -257,16 +245,6 @@ export function LucyMarketingPage(): JSX.Element {
           )}
         </div>
       </div>
-      {lucyOpen ? (
-        <div className="absolute inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-app-border bg-[#0a0c12] text-app-text" data-testid="lucy-drawer">
-          <div className="flex justify-end px-3 py-2">
-            <button type="button" className="text-sm text-app-muted" onClick={() => setLucyOpen(false)}>
-              Close Lucy
-            </button>
-          </div>
-          <DoraRail layout="pageSplit" />
-        </div>
-      ) : null}
       {engage.available ? (
         <div data-theme="light" className="text-app-text">
           <EngagePanels workspace={workspace} />
