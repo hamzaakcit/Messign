@@ -4,10 +4,12 @@ import { floristUsesMessignProduct, TENANT_CONTENT_SETUPS } from '@/pages/market
 describe('tenant content setup', () => {
   it('keeps Messign product names off the florist sheet', () => {
     const messign = TENANT_CONTENT_SETUPS.find((setup) => setup.orgKey === 'messign');
+    expect(messign?.publishAllowed).toBe(true);
     expect(messign?.productTruth.map((row) => row.name)).toEqual([
       'Dora',
       'Lucy',
       'Messign',
+      'Messign Engage',
       'Knowledge Hub',
       'Work Management',
     ]);

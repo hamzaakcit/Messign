@@ -26,7 +26,7 @@ export class ReelError extends Error {
 }
 
 export function reelInput(body: Record<string, unknown> | undefined) {
-  const { profile, motion, requestKey, costCents, shots } = body ?? {};
+  const { profile, motion, requestKey, costCents, shots, withAudio } = body ?? {};
   if (typeof profile !== 'string' || !Object.hasOwn(reelProfiles, profile)
       || typeof motion !== 'string' || !Object.hasOwn(reelMotions, motion)
       || typeof requestKey !== 'string' || !uuid.test(requestKey)) {
@@ -42,5 +42,7 @@ export function reelInput(body: Record<string, unknown> | undefined) {
     scene = shots.map((shot: string, index) => `${index + 1}. ${shot.replace(/\s+/g, ' ').trim()}`).join('\n');
     if (containsPersonalData(scene)) throw new ReelError(422, 'Remove personal contact or account details from the storyboard.');
   }
-  return { quality, motion: motion as ReelMotion, requestKey, scene };
+  // Veo Fast/Studio default to audio on. Kling has no audio switch — force off.
+  const audio = quality.endpoint === KLING_REEL_ENDPOINT ? false : withAudio !== false;
+  return { quality, motion: motion as ReelMotion, requestKey, scene, withAudio: audio };
 }

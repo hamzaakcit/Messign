@@ -1,5 +1,6 @@
 /**
- * Content-studio setup for one org. Publish stays off until a later send-gate decision.
+ * Content-studio setup for one org.
+ * Messign may publish when SEND_MODE=live; design-partner shops stay off until ready.
  * This is not an onboarding kit.
  */
 
@@ -25,7 +26,7 @@ export interface TenantContentSetup {
 }
 
 /** Names that belong to Messign. A florist sheet must not list them. */
-export const MESSIGN_PRODUCT_NAMES = ['Dora', 'Lucy', 'Messign', 'Knowledge Hub', 'Work Management', 'Gamification'] as const;
+export const MESSIGN_PRODUCT_NAMES = ['Dora', 'Lucy', 'Messign', 'Messign Engage', 'Knowledge Hub', 'Work Management', 'Gamification'] as const;
 
 /**
  * Product names another shop must not use. Messign itself stays off this list:
@@ -39,12 +40,13 @@ export const TENANT_CONTENT_SETUPS: readonly TenantContentSetup[] = [
     brandName: 'Messign',
     language: 'en',
     instagramHandle: 'messign',
-    publishAllowed: false,
+    publishAllowed: true,
     recipes: ['product_drop', 'occasion', 'cart'],
     productTruth: [
       { name: 'Dora', description: 'AI assistant for the workspace' },
       { name: 'Lucy', description: 'Marketing assistant' },
       { name: 'Messign', description: 'The engagement platform' },
+      { name: 'Messign Engage', description: 'Customer engagement product for messaging and journeys' },
       { name: 'Knowledge Hub', description: 'Shared docs and answers' },
       { name: 'Work Management', description: 'Tasks and projects' },
     ],
@@ -131,7 +133,7 @@ export function contentSetupComplete(setup: TenantContentSetup): boolean {
     setup.brandName.trim() &&
       (setup.language === 'tr' || setup.language === 'en') &&
       setup.instagramHandle.trim() &&
-      setup.publishAllowed === false &&
+      typeof setup.publishAllowed === 'boolean' &&
       setup.recipes.length > 0 &&
       setup.productTruth.length >= 3 &&
       setup.productTruth.every((row) => row.name.trim() && row.description.trim()),

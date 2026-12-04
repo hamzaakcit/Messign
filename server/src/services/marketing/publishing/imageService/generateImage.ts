@@ -539,9 +539,11 @@ async function upscaleRasterToTargetDimensions(
   const meta = await sharp(buffer).metadata();
   if (!meta.width || !meta.height) return buffer;
   if (meta.width === targetW && meta.height === targetH) return buffer;
-  if (meta.width >= targetW && meta.height >= targetH) return buffer;
+  // Always land on the requested pixel size. Cover-crop keeps Reel/Story 9:16 exact
+  // when Fal returns a near-portrait frame (e.g. 1056×1440) instead of 1080×1920.
   return sharp(buffer)
-    .resize(targetW, targetH, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+    .rotate()
+    .resize(targetW, targetH, { fit: 'cover', position: 'centre', kernel: sharp.kernel.lanczos3 })
     .jpeg({ quality: 96, mozjpeg: true, chromaSubsampling: '4:4:4' })
     .toBuffer();
 }

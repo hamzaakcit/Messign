@@ -72,18 +72,30 @@ export async function assertExtendedReelCover(organizationId: string, imageUrl: 
   }
 }
 
-export async function prepareInstagramReelCover(org: string, contentId: string, imageUrl: string) {
+/**
+ * Crop any stored Reel still to exact 1080×1920 so Kling accepts the opening frame.
+ * Returns the public URL of the normalized JPEG.
+ */
+export async function prepareInstagramReelCover(org: string, contentId: string, imageUrl: string): Promise<string> {
   const bytes = await readMedia(reelCoverUrl(org, imageUrl), MAX_KLING_COVER_BYTES, 12_000);
   const jpeg = await sharp(bytes, { limitInputPixels: 40_000_000 }).rotate()
-    .resize(1080, 1920, { fit: 'cover' }).jpeg({ quality: 88 }).toBuffer();
+    .resize(1080, 1920, { fit: 'cover', position: 'centre' })
+    .jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  const { width, height, orientation = 1 } = await sharp(jpeg).metadata();
+  if (width !== 1080 || height !== 1920 || orientation !== 1) {
+    throw new ReelError(502, 'Could not normalize the Instagram Reel cover to 9:16.');
+  }
   const { base, images, auth } = storageConfig();
-  const path = `${images}/${org}/instagram/${contentId}_${randomUUID()}.jpg`;
-  const uploaded = await fetch(`${base}/object/${path}`, {
-    method: 'POST', headers: { ...auth, 'Content-Type': 'image/jpeg' }, body: jpeg,
-    redirect: 'error', signal: AbortSignal.timeout(15_000),
+  const objectPath = `${org}/instagram/${contentId}_${randomUUID()}.jpg`;
+  const uploaded = await fetch(`${base}/object/${images}/${objectPath}`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+    body: jpeg,
+    redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
   });
   if (!uploaded.ok) throw new ReelError(502, 'Could not save the Instagram Reel cover.');
-  return reelCoverUrl(org, `${base}/object/public/${path}`);
+  return reelCoverUrl(org, `${base}/object/public/${images}/${objectPath}`);
 }
 
 export async function saveReelVideo(organizationId: string, jobId: string, remote: string): Promise<string> {

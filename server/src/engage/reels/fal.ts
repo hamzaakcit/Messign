@@ -19,7 +19,15 @@ async function request(path: string, key: string, body?: object): Promise<unknow
   return response.json();
 }
 
-export async function submitFalReel(key: string, endpoint: string, seconds: number, imageUrl: string, motion: ReelMotion, scene?: string) {
+export async function submitFalReel(
+  key: string,
+  endpoint: string,
+  seconds: number,
+  imageUrl: string,
+  motion: ReelMotion,
+  scene?: string,
+  withAudio = true,
+) {
   const direction = scene ? `Use the supplied image as the opening frame. Animate these visual beats in order within ${seconds} seconds.\n${scene}\nCamera direction where it fits the action: ${reelMotions[motion]} ` : `${reelMotions[motion]} `;
   const prompt = `${direction}Preserve the subject's shape, colors, lettering and identity. Keep the subject in frame. Do not add text, logos or claims.`;
   const body = endpoint === KLING_REEL_ENDPOINT ? {
@@ -34,7 +42,8 @@ export async function submitFalReel(key: string, endpoint: string, seconds: numb
     duration: `${seconds}s`,
     aspect_ratio: '9:16',
     resolution: '1080p',
-    generate_audio: false,
+    // Veo Fast/Studio can synthesize a soundtrack. Kling has no audio switch here.
+    generate_audio: withAudio,
   };
   const response = await request(endpoint, key, body) as { request_id?: unknown } | null;
   if (typeof response?.request_id !== 'string' || !REQUEST_ID.test(response.request_id)) {

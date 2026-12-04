@@ -42,9 +42,10 @@ async function settings(client: PoolClient, org: string, lock = false) {
     FROM engage.reel_video_settings WHERE organization_id = $1${lock ? ' FOR UPDATE' : ''}`, [org])).rows[0];
 }
 
-export function platformReelKey(orgSlug: string) {
-  if (orgSlug !== (process.env.PLATFORM_ORG_SLUG?.trim() || 'messign')) return undefined;
-  return process.env.FAL_KEY?.trim() || process.env.FAL_AI_API_KEY?.trim() || process.env.FALAI_API_KEY?.trim();
+export function platformReelKey(orgSlug: string): string | undefined {
+  // Same shared Fal key photos already use. Per-tenant reel_video_settings still win when present.
+  void orgSlug;
+  return process.env.FAL_KEY?.trim() || process.env.FAL_AI_API_KEY?.trim() || process.env.FALAI_API_KEY?.trim() || undefined;
 }
 
 function falKey(org: string, row: Settings | undefined, platformKey?: string) {
@@ -159,15 +160,30 @@ export async function startReelVideo(org: string, userId: string, contentId: str
     return updateReel(org, job, 'failed', { code: 'storage_unavailable' });
   }
   if (job.endpoint === KLING_REEL_ENDPOINT) {
-    try { await assertExtendedReelCover(org, image); }
-    catch {
-      try { image = await prepareInstagramReelCover(org, contentId, image); }
-      catch { return updateReel(org, job, 'failed', { code: 'extended_cover_required' }); }
+    // Kling follows the opening frame’s proportions — always normalize to exact 9:16
+    // (Lucy/Fal stills are often portrait but not 1080×1920).
+    try {
+      try {
+        await assertExtendedReelCover(org, image);
+      } catch {
+        image = await prepareInstagramReelCover(org, contentId, image);
+        await withEngageTenant(org, async client => {
+          await client.query(
+            `UPDATE public.marketing_content
+                SET image_url = $3, updated_at = now()
+              WHERE id = $1 AND organization_id = $2 AND channel = 'instagram'`,
+            [contentId, org, image],
+          );
+        });
+        await assertExtendedReelCover(org, image);
+      }
+    } catch {
+      return updateReel(org, job, 'failed', { code: 'extended_cover_required' });
     }
   }
   let providerId: string;
   try {
-    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, input.scene);
+    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, input.scene, input.withAudio);
   } catch (error) {
     if (error instanceof FalReelError && rejectedSubmission.has(error.status)) {
       return updateReel(org, job, 'failed', { code: 'provider_rejected' });

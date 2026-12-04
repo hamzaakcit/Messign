@@ -3,7 +3,7 @@ import { ArrowDownToLine, Clapperboard, Film, Loader2, Play, Sparkles } from 'lu
 import { fetchAPI } from '@/lib/apiCore';
 import { marketingRequest } from '@/lib/marketingApi/helpers';
 import { useAuthStore } from '@/stores/authStore';
-import { reelPrice as usd, reelVideoApi, reelVideoPath, type ReelJob, type ReelOptions, type ReelProfile as Profile, type ReelStatus as Status } from './reelVideoApi';
+import { reelVideoApi, reelVideoPath, type ReelJob, type ReelOptions, type ReelProfile as Profile, type ReelStatus as Status } from './reelVideoApi';
 import './reel-video-panel.css';
 
 interface ReelView extends ReelOptions {
@@ -28,7 +28,7 @@ const formatError = (error: unknown) => error instanceof Error ? error.message :
 const unavailable = (error: unknown) => [401, 403, 404].includes((error as { status?: number } | null)?.status ?? 0);
 const jobHelp: Record<string, string> = {
   storage_unavailable: 'The video could not be saved. Ask your workspace admin to check private storage.',
-  provider_rejected: 'Fal rejected the request. Check the account and cover, then try again.',
+  provider_rejected: 'The provider rejected this request. Check the cover and try again.',
   extended_cover_required: 'Save a 9:16 Reel cover before generating an extended video.',
 };
 
@@ -130,8 +130,11 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
     if (previewing) return;
     setPreviewing(true);
     setError('');
-    try { setAccess({ jobId, ...await fetchAPI<ReelAccess>(`${path}/${jobId}/access`) }); }
-    catch (err) { setError(formatError(err)); }
+    try {
+      const urls = await fetchAPI<ReelAccess>(`${path}/${jobId}/access`);
+      if (!urls?.previewUrl) throw new Error('Could not open the saved Reel video.');
+      setAccess({ jobId, ...urls });
+    } catch (err) { setError(formatError(err)); }
     finally { setPreviewing(false); }
   }
 
@@ -154,14 +157,23 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
         <span className="reel-video__mark"><Clapperboard size={20} aria-hidden="true" /></span>
         <div>
           <h4 id={`${panelId}-title`}>Reel video</h4>
-          <p>{initialJob ? '1080p · 9:16 · MP4 · Silent' : 'Animate your cover into a vertical video.'}</p>
+          <p>{initialJob ? '1080p · 9:16 · MP4' : 'Animate your cover into a vertical video.'}</p>
         </div>
       </header>
       <div className="reel-video__layout">
         <div className="reel-video__monitor">
           <div className="reel-video__frame">
             {access ? (
-              <video src={access.previewUrl} controls playsInline preload="metadata" aria-label="Reel video preview" />
+              <video
+                key={access.previewUrl}
+                src={access.previewUrl}
+                controls
+                playsInline
+                preload="auto"
+                autoPlay
+                aria-label="Reel video preview"
+                onError={() => setError('Preview could not play in the browser. Use Download MP4.')}
+              />
             ) : coverUrl ? (
               <img src={coverUrl} alt="Reel cover" loading="lazy" />
             ) : <Film size={30} aria-hidden="true" />}
@@ -173,7 +185,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
           {access ? <a className="reel-video__download" href={access.downloadUrl}><ArrowDownToLine size={15} aria-hidden="true" /> Download MP4</a> : null}
           {!access && readyJob ? (
             <button className="reel-video__download" disabled={previewing} type="button" onClick={() => void preview(readyJob.id)}>
-              <Play size={15} aria-hidden="true" /> Open video
+              <Play size={15} aria-hidden="true" /> {previewing ? 'Opening…' : 'Open video'}
             </button>
           ) : null}
         </div>
@@ -187,7 +199,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
                     <input name={`${panelId}-profile`} type="radio" value={item.id} checked={profile === item.id} onChange={() => setProfile(item.id)} />
                     <span className="reel-video__choice">
                       <span><strong>{presets[item.id].title}</strong> <span>{item.seconds}s</span></span>{' '}
-                      <small>{presets[item.id].description} · {usd(item.costCents)}</small>
+                      <small>{presets[item.id].description}</small>
                     </span>
                   </label>
                 ))}
@@ -197,13 +209,15 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
                   {motions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
-              <p className="reel-video__help" id={`${panelId}-format`}>1080p · 9:16 · MP4 · No dialogue track{extended ? ' · Requires a saved 9:16 cover' : ''}</p>
+              <p className="reel-video__help" id={`${panelId}-format`}>
+                1080p · 9:16 · MP4{extended ? ' · Silent · Requires a saved 9:16 cover' : ' · Audio on (Veo)'}
+              </p>
               {!coverUrl ? <p className="reel-video__help">Create a Reel cover to start.</p> : null}
               {coverUrl && !view.canGenerate ? <p className="reel-video__help">Video generation is available for Reel drafts and approved Reels.</p> : null}
               <button className="reel-video__generate" type="button" aria-describedby={`${panelId}-format`} onClick={() => void generate()}
                 disabled={!view.canGenerate || !coverUrl || !quality || busy || Boolean(pendingJob)}>
                 {pendingJob || busy ? <Loader2 className="reel-video__spinner" size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
-                {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : `Generate video${quality ? ` · est. ${usd(quality.costCents)}` : ''}`}
+                {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : 'Generate video'}
               </button>
             </>
           ) : <p className="reel-video__help">{view.canConfigure ? 'Video generation is currently unavailable for this workspace.' : 'A workspace admin can generate videos for this Reel.'}</p>)}
@@ -215,8 +229,13 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
           ) : null}
           {error ? <p className="reel-video__error" role="alert">{error}</p> : null}
           {sharedMedia ? <p role="status">Published on Instagram.</p> : readyJob && coverUrl && (role === 'admin' || role === 'manager') ? (
-            <button className="reel-video__generate" type="button" disabled={sharing || busy || Boolean(workingJob)}
-              onClick={() => void share(readyJob.id)}>{sharing ? 'Publishing…' : 'Publish Reel to Instagram'}</button>
+            <>
+              <button className="reel-video__generate" type="button" disabled={sharing || busy || Boolean(workingJob)}
+                onClick={() => void share(readyJob.id)}>{sharing ? 'Publishing…' : 'Publish Reel to Instagram'}</button>
+              <p className="reel-video__help">Live Instagram share for this finished MP4. Requires SEND_MODE=live and a connected Instagram account.</p>
+            </>
+          ) : readyJob && coverUrl ? (
+            <p className="reel-video__help">A workspace admin or manager can publish this Reel to Instagram.</p>
           ) : null}
         </div>
       </div>
