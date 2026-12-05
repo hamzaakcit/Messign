@@ -1,6 +1,19 @@
 import * as authSessionsDb from '../db/authSessionsDb.js';
 import { getPasswordPolicy } from '../db/settingsDb.js';
 
+/**
+ * A revoked session's already-issued access token stays valid (JWTs aren't checked against the DB on every
+ * request) unless it is also blacklisted (WP-31): without this, logout, admin force-logout, revoke-session,
+ * revoke-all-sessions and password-change all ended sessions in the database but left any access token issued
+ * before the call usable for the rest of its lifetime. Dynamic import avoids a cycle (authMiddleware -> authService
+ * -> sessionService).
+ */
+async function blacklistEach(sessionIds: string[]): Promise<void> {
+  if (!sessionIds.length) return;
+  const { blacklistSession } = await import('../middleware/authMiddleware.js');
+  await Promise.all(sessionIds.map((id) => blacklistSession(id)));
+}
+
 export async function createSession(params: {
   auth_user_id: string;
   refreshToken: string;
@@ -27,11 +40,15 @@ export async function createSession(params: {
 }
 
 export async function revokeSession(sessionId: string): Promise<boolean> {
-  return authSessionsDb.revokeById(sessionId);
+  const revoked = await authSessionsDb.revokeById(sessionId);
+  if (revoked) await blacklistEach([sessionId]);
+  return revoked;
 }
 
 export async function revokeAllForUser(authUserId: string, exceptSessionId?: string): Promise<number> {
-  return authSessionsDb.revokeAllForUser(authUserId, exceptSessionId);
+  const ids = await authSessionsDb.revokeAllForUser(authUserId, exceptSessionId);
+  await blacklistEach(ids);
+  return ids.length;
 }
 
 export async function getSessionsForUser(authUserId: string) {
