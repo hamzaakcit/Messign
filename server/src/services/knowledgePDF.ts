@@ -38,7 +38,9 @@ export async function generateDocumentPDF(documentId: string): Promise<Buffer | 
       </html>
     `;
 
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    // puppeteer-core 24.43.1 (WP-31 dependency fix) narrowed setContent's own type to exclude 'networkidle0',
+    // but the runtime option is unchanged; cast to preserve this file's existing wait behavior exactly.
+    await page.setContent(html, { waitUntil: 'networkidle0' as 'load' });
     const pdf = await page.pdf({ format: 'A4', margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } });
     await browser.close();
     return Buffer.from(pdf);

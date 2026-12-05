@@ -1,0 +1,112 @@
+{
+  "accepted": [
+    {
+      "id": "GHSA-xcpc-8h2w-3j85",
+      "package": "adm-zip",
+      "reason": "Breaking-change upgrade required (adm-zip major bump). Investigated under WP-31 point 3 (2026-12-05); non-breaking npm audit fix already applied for all resolvable advisories. Scheduled as a separate, controlled upgrade with regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-7q85-xj36-vmfc",
+      "package": "adm-zip",
+      "reason": "Breaking-change upgrade required (adm-zip major bump). Investigated under WP-31 point 3 (2026-12-05); non-breaking npm audit fix already applied for all resolvable advisories. Scheduled as a separate, controlled upgrade with regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-rcw4-f5rp-g42v",
+      "package": "adm-zip",
+      "reason": "Breaking-change upgrade required (adm-zip major bump). Investigated under WP-31 point 3 (2026-12-05); non-breaking npm audit fix already applied for all resolvable advisories. Scheduled as a separate, controlled upgrade with regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-j5f4-cc29-5x44",
+      "package": "adm-zip",
+      "reason": "Breaking-change upgrade required (adm-zip major bump). Investigated under WP-31 point 3 (2026-12-05); non-breaking npm audit fix already applied for all resolvable advisories. Scheduled as a separate, controlled upgrade with regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-8238-w5pm-2374",
+      "package": "adm-zip",
+      "reason": "Breaking-change upgrade required (adm-zip major bump). Investigated under WP-31 point 3 (2026-12-05); non-breaking npm audit fix already applied for all resolvable advisories. Scheduled as a separate, controlled upgrade with regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-c475-qrg2-pj4r",
+      "package": "basic-ftp",
+      "reason": "Transitive dependency of puppeteer-core's download client. Non-breaking npm audit fix (2026-12-05) already bumped basic-ftp from a much older vulnerable version to 5.3.1, which resolved 4 of 5 high/critical advisories; this one requires basic-ftp 6.x, available only via a Puppeteer major-version upgrade. Tracked with the Puppeteer family under WP-31 point 3.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-jmr9-qjv8-65gv",
+      "package": "extract-zip",
+      "reason": "Transitive dependency of puppeteer-core's browser-archive extraction. Requires a Puppeteer major-version upgrade to resolve. Tracked with the Puppeteer family under WP-31 point 3.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-7pqw-9j4j-h8q3",
+      "package": "extract-zip",
+      "reason": "Transitive dependency of puppeteer-core's browser-archive extraction. Requires a Puppeteer major-version upgrade to resolve. Tracked with the Puppeteer family under WP-31 point 3.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-5p2g-fcmc-qvqq",
+      "package": "image-size",
+      "reason": "Transitive dependency of pptxgenjs (slide image sizing), not Puppeteer. pptxgenjs (including its latest 4.0.1) still declares image-size as ^1.2.1, which cannot resolve to the patched 2.x line without an npm override forcing a major bump of image-size itself (image-size 2.x also dropped the sync/CJS API pptxgenjs's own code may rely on). npm's audit-fix suggestion to downgrade pptxgenjs to 4.0.0 does not change this and was not applied. Tracked under WP-31 point 3 (2026-12-05); see docs/quality/wp-31-dependency-remediation.md.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-w3rx-r6r6-pgpr",
+      "package": "image-size",
+      "reason": "Transitive dependency of pptxgenjs (slide image sizing), not Puppeteer. pptxgenjs (including its latest 4.0.1) still declares image-size as ^1.2.1, which cannot resolve to the patched 2.x line without an npm override forcing a major bump of image-size itself (image-size 2.x also dropped the sync/CJS API pptxgenjs's own code may rely on). npm's audit-fix suggestion to downgrade pptxgenjs to 4.0.0 does not change this and was not applied. Tracked under WP-31 point 3 (2026-12-05); see docs/quality/wp-31-dependency-remediation.md.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-x8j4-g9rr-8j87",
+      "package": "react-router",
+      "reason": "Pre-existing advisory, not resolved by the non-breaking npm audit fix (2026-12-05); outside the five packages (Puppeteer, Sharp, adm-zip, pptxgenjs, Zod) named for WP-31 point 3 deep investigation, flagged here for separate follow-up assessment of the required react-router version bump and its breaking-change surface.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-f88m-g3jw-g9cj",
+      "package": "sharp",
+      "reason": "Requires sharp 0.35.6 (breaking per npm's own classification: bundled libvips/libheif/librsvg update). Investigated under WP-31 point 3 (2026-12-05); scheduled as a controlled upgrade with image-processing regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-rgj7-g3m4-5g8c",
+      "package": "sharp",
+      "reason": "Requires sharp 0.35.6 (breaking per npm's own classification: bundled libvips/libheif/librsvg update). Investigated under WP-31 point 3 (2026-12-05); scheduled as a controlled upgrade with image-processing regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-wq5f-xc86-pv6w",
+      "package": "sharp",
+      "reason": "Requires sharp 0.35.6 (breaking per npm's own classification: bundled libvips/libheif/librsvg update). Investigated under WP-31 point 3 (2026-12-05); scheduled as a controlled upgrade with image-processing regression tests.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-37g9-w4hg-h9qr",
+      "package": "ws",
+      "reason": "Transitive via socket.io-client@4.8.3 -> engine.io-client@6.6.8 -> ws@8.21.3 (vulnerable range 8.0.0-8.22.2) on the client; the server's own socket.io/puppeteer paths already resolve to a patched ws@8.23.1. npm's suggested fix downgrades socket.io-client to 4.2.0, which is not acceptable. Needs a client-side socket.io-client version investigation instead. Tracked under WP-31 point 3.",
+      "reviewBy": "2027-01-04"
+    },
+    {
+      "id": "GHSA-4r6h-8v6p-xvw6",
+      "package": "xlsx",
+      "reason": "No upstream fix published by SheetJS for this package manager distribution channel as of the WP-31 audit (2026-12-05). Investigated under WP-31 point 4: reachability, blast radius and ExcelJS-migration feasibility assessed separately; do not remove spreadsheet functionality.",
+      "reviewBy": "2026-12-19"
+    },
+    {
+      "id": "GHSA-5pgg-2g8v-p4x9",
+      "package": "xlsx",
+      "reason": "No upstream fix published by SheetJS for this package manager distribution channel as of the WP-31 audit (2026-12-05). Investigated under WP-31 point 4: reachability, blast radius and ExcelJS-migration feasibility assessed separately; do not remove spreadsheet functionality.",
+      "reviewBy": "2026-12-19"
+    },
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "reason": "Direct dependency (npm flags isDirect: true) used by 18 of the app's own files, not merely transitive via Puppeteer's chromium-bidi. Requires a full Zod v3->v4 migration (breaking per npm's own classification, and genuinely breaking in practice: error-customization and string-format APIs changed). Scoped as its own dedicated work package under WP-31 point 3 (2026-12-05); see docs/quality/wp-31-dependency-remediation.md.",
+      "reviewBy": "2027-01-04"
+    }
+  ]
+}
