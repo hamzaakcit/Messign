@@ -633,14 +633,15 @@ export async function draftLucyStudioContent(
     let email = await emailGenerator(generatorInput, call);
     let parsed = resolveLucyEmailManifest(email.body, email.designManifest);
     if (!parsed.ok) {
+      const firstPassErrors = parsed.errors;
       console.warn('[lucyStudio] email manifest invalid; requesting one repair pass', {
-        errors: parsed.errors,
+        errors: firstPassErrors,
         bodyPreview: email.body.slice(0, 240),
       });
       const repairCall: LLMCallFunction = async (args) => call({
         ...args,
         systemPrompt: `${args.systemPrompt}\n\nA previous draft failed validation. Return a COMPLETE valid VA2 Design Manifest JSON only (version "2.0", theme, subject, preheader, sections). Do not truncate. Plain text only in content fields — no HTML tags, emails, or phone numbers.`,
-        userMessage: `${args.userMessage}\n\nRepair these validation errors:\n- ${parsed.errors.join('\n- ')}`,
+        userMessage: `${args.userMessage}\n\nRepair these validation errors:\n- ${firstPassErrors.join('\n- ')}`,
         maxTokens: Math.max(args.maxTokens ?? 0, 6000),
       });
       email = await emailGenerator(generatorInput, repairCall);
