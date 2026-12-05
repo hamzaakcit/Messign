@@ -560,6 +560,12 @@ export async function draftLucyStudioContent(
       emitEmailStudioQueued(ctx.organizationId, project.id);
     } catch (err) {
       const detail = err instanceof Error ? err.message : 'unknown error';
+      if (/foreign key|organizations/i.test(detail)) {
+        throw new LucyStudioError(
+          'Email Studio could not start: this organization is missing from the engage database. Point ENGAGE_DATABASE_URL at the same local DB Lucy uses (or seed the org), apply migration 161, then try again.',
+          502,
+        );
+      }
       throw new LucyStudioError(
         `Email Studio could not start (${detail}). Confirm migration 161 is applied, Redis is up, and this organization is engage-enabled.`,
         502,
