@@ -4,6 +4,7 @@ import { Editor, Frame, useEditor, type SerializedNodes } from '@craftjs/core';
 import { LayoutGrid, Layers as LayersIcon, Monitor, Redo2, Save, Smartphone, Tablet, Undo2, X, Eye } from 'lucide-react';
 import { craftNodesToPopupDocument, popupDocumentToCraftNodes } from './craftSchema';
 import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
+import { stableStringify } from './documentEquality';
 import { CRAFT_RESOLVER } from './craftComponents';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
@@ -24,15 +25,6 @@ import { Button, ErrorLine } from '../ui';
  */
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
-
-/** A `JSON.stringify` that sorts object keys recursively, so two values that differ only in key order
- * compare equal — see the dirty-detection comment below for why that distinction matters here. */
-function stableStringify(value: unknown): string {
-  return JSON.stringify(value, (_key, v) => {
-    if (v === null || typeof v !== 'object' || Array.isArray(v)) return v;
-    return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)));
-  });
-}
 
 function EditorToolbar({
   installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
