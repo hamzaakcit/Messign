@@ -149,7 +149,10 @@ describe('Lucy Studio', () => {
     );
     expect(offer.user_brief).toContain('truth_id: messign:lucy');
     expect(draft.tags).toContain('ig_format:reel');
-    expect(draft.image_prompt).toContain('Vertical 9:16');
+    expect(draft.image_prompt).toContain('frame 0 of the video');
+    expect(draft.image_prompt).toContain(brief.shots[0]);
+    expect(draft.image_prompt).toContain('Lighting, palette and set dressing only');
+    expect(draft.image_prompt).not.toContain(brief.shots[2]);
     expect(parseReelPackage(draft.body!)).toMatchObject({
       caption: 'Savaşa hazır… gibi.',
       audioNote: 'Sesli render (Veo). Storyboard’daki konuşma metinleri korunur.',

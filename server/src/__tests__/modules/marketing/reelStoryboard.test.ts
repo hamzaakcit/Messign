@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReelPackage, reelCoverRequest, reelExportText, reelPackageFromSheet, replaceReelShots, saveReelPackage, saveStoryFrames } from '../../../services/marketing/workflows/reelStoryboard.js';
+import { buildReelCoverPrompt, parseReelPackage, reelCoverRequest, reelExportText, reelPackageFromSheet, replaceReelShots, saveReelPackage, saveStoryFrames } from '../../../services/marketing/workflows/reelStoryboard.js';
 import { emptyOfferSheet } from '../../../services/marketing/offerSheet.js';
 
 const DRAFT = `
@@ -20,6 +20,21 @@ audio: Quiet street, no voice
 `;
 
 describe('reel storyboard', () => {
+  it('builds a cover prompt locked to the opening shot, not later beats', () => {
+    const prompt = buildReelCoverPrompt(
+      'Napoleon reassures an officer in a campaign tent',
+      'Warm lantern light, dusty canvas, historical comedy tone',
+      { product: 'Messign Engage', adjustment: 'Closer on the faces' },
+    );
+    expect(prompt).toContain('frame 0 of the video');
+    expect(prompt).toContain('Napoleon reassures an officer in a campaign tent');
+    expect(prompt).toContain('Warm lantern light, dusty canvas, historical comedy tone');
+    expect(prompt).toContain('Messign Engage');
+    expect(prompt).toContain('Closer on the faces');
+    expect(prompt).toContain('do not change the subject or invent later storyboard moments');
+    expect(prompt).not.toContain('Phone notification');
+  });
+
   it('returns a cover prompt plus three shots', () => {
     const pack = parseReelPackage(DRAFT);
     expect(pack?.coverPrompt).toContain('Bookstore window');

@@ -122,6 +122,32 @@ export function reelPackageFromSheet(sheet: OfferSheet): ReelPackage {
 }
 
 /**
+ * Flux prompt for the Reel cover still. Shot 1 is the photograph; creative is look only.
+ * Later storyboard beats must not appear in this frame — the video animates from this still.
+ */
+export function buildReelCoverPrompt(
+  openingShot: string,
+  creative: string,
+  options?: { product?: string; adjustment?: string },
+): string {
+  const shot = openingShot.replace(/\s+/g, ' ').trim();
+  const look = creative.replace(/\s+/g, ' ').trim();
+  const product = options?.product?.replace(/\s+/g, ' ').trim();
+  const adjustment = options?.adjustment?.replace(/\s+/g, ' ').trim();
+  const sameLook = look.length > 0 && look.toLowerCase() === shot.toLowerCase();
+  return [
+    'Photorealistic vertical Instagram Reel opening still (9:16). This image is frame 0 of the video — not a mid-reel or end frame.',
+    shot ? `Exact opening subject, wardrobe, setting and action: ${shot}` : '',
+    look && !sameLook
+      ? `Lighting, palette and set dressing only (do not change the subject or invent later storyboard moments): ${look}`
+      : '',
+    product ? `If it belongs in this opening frame, show ${product} accurately.` : '',
+    adjustment ? `Creator cover adjustment (keep the same opening subject): ${adjustment}` : '',
+    'Single coherent photograph. No lettering, logos, watermarks, end cards, split screens or collage of later shots.',
+  ].filter(Boolean).join(' ');
+}
+
+/**
  * Cover still request for Flux. Vertical frame only. No video file.
  */
 export function reelCoverRequest(coverPrompt: string): {

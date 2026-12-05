@@ -28,7 +28,9 @@ export async function submitFalReel(
   scene?: string,
   withAudio = true,
 ) {
-  const direction = scene ? `Use the supplied image as the opening frame. Animate these visual beats in order within ${seconds} seconds.\n${scene}\nCamera direction where it fits the action: ${reelMotions[motion]} ` : `${reelMotions[motion]} `;
+  const direction = scene
+    ? `Lock to the supplied image as beat 1 — same subject, wardrobe, setting, colors and framing. Animate these visual beats in order within ${seconds} seconds. Beat 1 must stay recognizable as the still; later beats may evolve from it without jumping to an unrelated scene.\n${scene}\nCamera direction where it fits the action: ${reelMotions[motion]} `
+    : `${reelMotions[motion]} `;
   const prompt = `${direction}Preserve the subject's shape, colors, lettering and identity. Keep the subject in frame. Do not add text, logos or claims.`;
   const body = endpoint === KLING_REEL_ENDPOINT ? {
     start_image_url: imageUrl,

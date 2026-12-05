@@ -138,7 +138,8 @@ export interface FeedRegenScene {
 }
 
 /**
- * Regen keeps the sheet scene. A brief with no product or place still uses the new prompt.
+ * Regen keeps the sheet scene on square feed posts.
+ * Story/Reel (9:16) covers follow the creator prompt — software products must not become blank brand posters.
  */
 export function feedRegenScene(params: {
   userBrief: string | null | undefined;
@@ -149,10 +150,24 @@ export function feedRegenScene(params: {
 }): FeedRegenScene {
   const sheet = parseOfferSheet(params.userBrief).sheet;
   const aspectRatio = params.aspectRatio ?? '1:1';
+  const narrativeCover = aspectRatio === '9:16';
   const active = Boolean(sheet.product.trim() || sheet.place.trim());
-  if (!active) {
-    const built = buildInstagramFeedT2iPrompt(params.newPrompt, params.stylePreset, undefined, aspectRatio);
-    return { prompt: built.prompt, direct: built.instagram_direct_prompt, shopStill: false, aspectRatio };
+  if (!active || narrativeCover) {
+    const built = buildInstagramFeedT2iPrompt(
+      params.newPrompt,
+      params.stylePreset,
+      narrativeCover
+        ? { userBrief: params.userBrief, brandLogoAttached: params.brandLogoAttached === true }
+        : undefined,
+      aspectRatio,
+    );
+    return {
+      prompt: built.prompt,
+      direct: built.instagram_direct_prompt,
+      // Skip Messign lockup stamp on vertical covers (I2V animates stamped logos into the Reel).
+      shopStill: narrativeCover,
+      aspectRatio,
+    };
   }
   const built = buildInstagramFeedT2iPrompt(params.newPrompt, params.stylePreset, {
     userBrief: params.userBrief,

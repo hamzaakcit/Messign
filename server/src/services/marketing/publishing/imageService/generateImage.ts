@@ -1933,13 +1933,15 @@ async function generateImageCore(input: ImageGenerationInput): Promise<ImageGene
 
       let stampedBrandMark: 'attached_logo' | 'messign_lockup' | false = false;
       const logoUrl = normalized.brand_logo_url?.trim();
+      // 9:16 Story/Reel covers feed image-to-video — never burn a lockup into the opening frame.
+      const stampBrandOnStill = normalized.instagram_feed === true && normalized.aspect_ratio !== '9:16';
       const messignStill =
-        normalized.instagram_feed === true &&
+        stampBrandOnStill &&
         isMessignBrandStill({
           product: normalized.scene_product,
           shopStill: normalized.shop_still === true,
         });
-      if (normalized.instagram_feed === true && !preserveOverlayAlpha && (messignStill || logoUrl)) {
+      if (stampBrandOnStill && !preserveOverlayAlpha && (messignStill || logoUrl)) {
         try {
           const logo = logoUrl ? await fetchReferenceImageBufferForFal(logoUrl) : undefined;
           if (messignStill) {

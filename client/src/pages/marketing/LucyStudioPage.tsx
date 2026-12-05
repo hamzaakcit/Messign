@@ -12,7 +12,7 @@ import { ContentTenantSwitch } from './components/ContentTenantSwitch';
 import { appendDictation, LucyDictationControls, useLucyDictation } from './components/LucyDictation';
 import { LucyQuestionChoices } from './components/LucyQuestionChoices';
 import { useContentTenant, type ContentTenantKey } from './lib/contentTenant';
-import { parseReelPackage } from './lib/reelStoryboard';
+import { buildReelCoverPrompt, parseReelPackage } from './lib/reelStoryboard';
 import { lucyStudioApi, type LucyChannel, type LucyStudioBrief, type LucyStudioDraft, type LucyStudioMessage } from './lib/lucyStudioApi';
 import './lucy-studio.css';
 
@@ -191,10 +191,14 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     setError('');
     try {
       const revised = coverDirection.trim();
+      const opening = brief.shots?.[0] ?? brief.creative;
+      // Always rebuild from shot 1 so stale drafts (weak prompts) cannot drift from the storyboard.
+      const imagePrompt = buildReelCoverPrompt(opening, brief.creative, {
+        product: brief.product,
+        adjustment: revised || undefined,
+      });
       const result = await marketingAPI.regenerateContentImage(userId, draft.draft.id, {
-        image_prompt: revised
-          ? `Opening frame: ${brief.shots?.[0] ?? brief.creative}. Keep the same subject and setting. Cover adjustment: ${revised}.`
-          : draft.draft.image_prompt || brief.creative,
+        image_prompt: imagePrompt,
         aspect_ratio: '9:16',
       });
       if (!result.success || !result.image_url) throw new Error(result.error || 'Could not update the Reel cover.');

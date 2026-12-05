@@ -94,4 +94,22 @@ describe('feedRegenScene', () => {
     expect(scene.prompt).toContain('Editorial photograph');
     expect(scene.prompt).not.toContain('Photorealistic');
   });
+
+  it('uses the creator prompt for 9:16 Reel covers even when the product is Messign Engage', () => {
+    const scene = feedRegenScene({
+      userBrief: [
+        'Goal — cart reminder. Direction — Napoleon comedy.',
+        'product: Messign Engage',
+        'language: tr',
+      ].join('\n'),
+      newPrompt: 'Napoleon in a campaign tent with a glowing phone, vertical opening frame',
+      stylePreset: 'photoreal',
+      aspectRatio: '9:16',
+    });
+    expect(scene.prompt).toContain('Napoleon in a campaign tent');
+    expect(scene.prompt).not.toContain('blank wall panels');
+    expect(scene.sceneProduct).toBeUndefined();
+    expect(scene.shopStill).toBe(true);
+    expect(scene.aspectRatio).toBe('9:16');
+  });
 });
