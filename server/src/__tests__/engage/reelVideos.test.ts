@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { publishInstagramReel } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
 import { platformReelKey } from '../../engage/reels/jobs.js';
 import { checkFalReel, submitFalReel } from '../../engage/reels/fal.js';
-import { reelInput, reelProfiles } from '../../engage/reels/profiles.js';
+import { REEL_SHOT_MAX_CHARS, reelInput, reelProfiles } from '../../engage/reels/profiles.js';
 import { assertExtendedReelCover, reelCoverUrl, saveReelVideo, signReelVideo } from '../../engage/reels/storage.js';
 
 const org = '6aef296b-e839-42ab-9f20-0876eb3306c9';
@@ -48,6 +48,13 @@ describe('Reel video provider boundary', () => {
     expect(() => reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 60 })).toThrow('estimate changed');
     const request = { profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 };
     expect(() => reelInput({ ...request, shots: ['First beat', 'Second beat', 'Contact a@example.com'] })).toThrow('personal contact');
+    const cinematic = `${'Napoleon in candlelight. '.repeat(20)}End.`;
+    expect(cinematic.length).toBeGreaterThan(380);
+    expect(cinematic.length).toBeLessThanOrEqual(REEL_SHOT_MAX_CHARS);
+    expect(() => reelInput({
+      ...request,
+      shots: [cinematic, 'Second beat with enough detail for the middle of the Reel.', 'Third beat closes on the reaction.'],
+    })).not.toThrow();
     const input = reelInput({ ...request, shots: ['First beat', 'Second beat', 'Third beat'] });
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ request_id: job, status_url: 'https://unexpected.example' }));
     vi.stubGlobal('fetch', fetchMock);

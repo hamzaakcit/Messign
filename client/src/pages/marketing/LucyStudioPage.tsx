@@ -17,7 +17,8 @@ import { lucyStudioApi, type LucyChannel, type LucyStudioBrief, type LucyStudioD
 import './lucy-studio.css';
 
 const channels = { instagram: 'Instagram post', reel: 'Instagram Reel', email: 'Email' } satisfies Record<LucyChannel, string>;
-const MESSAGE_LIMIT = 2000;
+/** Must fit a pasted multi-shot cinematic storyboard (server lucyTurnSchema). */
+const MESSAGE_LIMIT = 6000;
 
 function readChannel(value: string | null): LucyChannel | undefined {
   return value === 'instagram' || value === 'reel' || value === 'email' ? value : undefined;

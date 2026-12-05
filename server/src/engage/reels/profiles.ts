@@ -19,6 +19,9 @@ export const reelMotions = {
 export type ReelProfile = keyof typeof reelProfiles;
 export type ReelMotion = keyof typeof reelMotions;
 
+/** Max length per storyboard shot (cinematic prompts need room; was 380 and Lucy paraphrased them away). */
+export const REEL_SHOT_MAX_CHARS = 900;
+
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class ReelError extends Error {
@@ -36,8 +39,9 @@ export function reelInput(body: Record<string, unknown> | undefined) {
   if (costCents !== quality.costCents) throw new ReelError(409, 'The video estimate changed. Refresh and confirm the new amount.');
   let scene: string | undefined;
   if (shots !== undefined) {
-    if (!Array.isArray(shots) || shots.length < 3 || shots.length > 6 || shots.some((shot) => typeof shot !== 'string' || !shot.trim() || shot.length > 380)) {
-      throw new ReelError(422, 'Provide three to six short storyboard directions.');
+    if (!Array.isArray(shots) || shots.length < 3 || shots.length > 6
+        || shots.some((shot) => typeof shot !== 'string' || !shot.trim() || shot.length > REEL_SHOT_MAX_CHARS)) {
+      throw new ReelError(422, 'Provide three to six storyboard directions.');
     }
     scene = shots.map((shot: string, index) => `${index + 1}. ${shot.replace(/\s+/g, ' ').trim()}`).join('\n');
     if (containsPersonalData(scene)) throw new ReelError(422, 'Remove personal contact or account details from the storyboard.');
