@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  briefFromDurationSelection,
   coerceReelProfile,
   draftLucyStudioContent,
   draftLucyStudioTurn,
@@ -7,6 +8,7 @@ import {
   lucyDraftSchema,
   lucyTurnSchema,
   normalizeLucyStudioReply,
+  splitCinematicShots,
 } from '../../../services/marketing/lucyStudio.js';
 import { parseReelPackage } from '../../../services/marketing/workflows/reelStoryboard.js';
 
@@ -57,6 +59,58 @@ describe('Lucy Studio', () => {
       { role: 'assistant', text: question.message },
       { role: 'user', text: 'Mizah\nMarka bilinirliği\n\nAdditional user context:\nÜrün ismi geçmesin.' },
     ]);
+  });
+
+  it('splits a pasted multi-beat cinematography block into verbatim shots', () => {
+    const paste = [
+      'Cinematic medium shot of Emperor Napoleon Bonaparte inside a lavishly decorated 19th-century military command tent at dusk. Warm candlelight.',
+      'Close-up shot of Napoleon Bonaparte\'s white-gloved hand holding a modern sleek black smartphone with a Messign Engage notification.',
+      'Extreme close-up on Emperor Napoleon Bonaparte\'s face illuminated by the cold blue glow of a smartphone screen from below.',
+    ].join('\n\n');
+    const shots = splitCinematicShots(paste);
+    expect(shots).toHaveLength(3);
+    expect(shots[0]).toContain('Cinematic medium shot');
+    expect(shots[1]).toContain('Close-up shot');
+    expect(shots[2]).toContain('Extreme close-up');
+  });
+
+  it('assembles a Reel brief from a cinematic paste when the user only picks Extended 15s', async () => {
+    const paste = [
+      'Cinematic medium shot of Emperor Napoleon Bonaparte inside a lavishly decorated 19th-century military command tent at dusk. Warm candlelight and flickering oil lamps.',
+      'Close-up shot of Napoleon Bonaparte\'s white-gloved hand holding a modern sleek black smartphone. Messign Engage WhatsApp-style notification about a forgotten sword.',
+      'Extreme close-up on Emperor Napoleon Bonaparte\'s face inside the dim candlelit war tent, illuminated by the cold blue glow of a smartphone.',
+    ].join('\n\n');
+    const interaction = {
+      type: 'single' as const,
+      language: 'tr' as const,
+      options: ['Fast 6s', 'Studio 8s', 'Extended 15s', 'Extended 30s'],
+    };
+    const input = lucyTurnSchema.parse({
+      shop: 'messign',
+      channel: 'reel',
+      messages: [
+        { role: 'user', text: paste },
+        { role: 'assistant', text: 'Reel süresi için tercih ettiğiniz uzunluğu seçin:', interaction },
+        { role: 'user', text: '', selected: [2] },
+      ],
+    });
+    const assembled = briefFromDurationSelection(input);
+    expect(assembled).toMatchObject({
+      kind: 'brief',
+      brief: {
+        channel: 'reel',
+        reelProfile: 'extended_15',
+        product: 'Messign Engage',
+        withAudio: false,
+      },
+    });
+    expect(assembled?.kind === 'brief' && assembled.brief.shots?.[0]).toContain('Cinematic medium shot');
+    const call = vi.fn();
+    await expect(draftLucyStudioTurn(input, call)).resolves.toMatchObject({
+      kind: 'brief',
+      brief: { reelProfile: 'extended_15', shots: expect.arrayContaining([expect.stringContaining('Napoleon')]) },
+    });
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('maps duration labels and accepts messy briefs after a time choice', async () => {
