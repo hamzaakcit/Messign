@@ -3,7 +3,7 @@ import { decryptSecrets, encryptSecrets } from '../crypto.js';
 import { withEngageTenant } from '../db.js';
 import { checkFalReel, FalReelError, submitFalReel } from './fal.js';
 import { KLING_REEL_ENDPOINT, ReelError, reelInput, reelProfiles, type ReelProfile } from './profiles.js';
-import { assertExtendedReelCover, assertPrivateReelBucket, reelCoverUrl, saveReelVideo, signReelVideo } from './storage.js';
+import { assertExtendedReelCover, assertPrivateReelBucket, prepareInstagramReelCover, reelCoverUrl, saveReelVideo, signReelVideo } from './storage.js';
 
 type Status = 'submitting' | 'queued' | 'rendering' | 'ready' | 'failed' | 'unknown';
 interface Job {
@@ -28,6 +28,7 @@ interface Settings {
 }
 
 const active = new Set<Status>(['submitting', 'queued', 'rendering']);
+const platformMonthlyLimitCents = 2500;
 const rejectedSubmission = new Set([400, 401, 403, 404, 422, 429]);
 const binding = (organizationId: string) => ({ organizationId, accountId: `reel-video:${organizationId}` });
 const publicJob = (job: Job) => ({
@@ -41,8 +42,17 @@ async function settings(client: PoolClient, org: string, lock = false) {
     FROM engage.reel_video_settings WHERE organization_id = $1${lock ? ' FOR UPDATE' : ''}`, [org])).rows[0];
 }
 
-function falKey(org: string, row: Settings | undefined) {
-  if (!row) throw new ReelError(409, 'Set up the organization’s Fal account first.');
+export function platformReelKey(orgSlug: string): string | undefined {
+  // Same shared Fal key photos already use. Per-tenant reel_video_settings still win when present.
+  void orgSlug;
+  return process.env.FAL_KEY?.trim() || process.env.FAL_AI_API_KEY?.trim() || process.env.FALAI_API_KEY?.trim() || undefined;
+}
+
+function falKey(org: string, row: Settings | undefined, platformKey?: string) {
+  if (!row) {
+    if (platformKey) return platformKey;
+    throw new ReelError(409, 'Reel video connection is unavailable for this workspace.');
+  }
   const key = decryptSecrets({ secretCiphertext: row.secret_ciphertext, wrappedDataKey: row.wrapped_data_key, keyId: row.key_id }, binding(org)).api_key;
   if (!key) throw new ReelError(409, 'Set up the organization’s Fal account first.');
   return key;
@@ -56,9 +66,9 @@ async function reelSource(client: PoolClient, org: string, contentId: string) {
   return row;
 }
 
-export async function getReelOptions(org: string) {
+export async function getReelOptions(org: string, platformKey?: string) {
   const account = await withEngageTenant(org, client => settings(client, org));
-  return { configured: Boolean(account), profiles: publicProfiles };
+  return { configured: Boolean(account || platformKey), profiles: publicProfiles };
 }
 
 async function expireStalledJobs(client: PoolClient, org: string) {
@@ -93,14 +103,14 @@ export async function setReelSettings(org: string, body: Record<string, unknown>
   });
 }
 
-export async function listReelVideos(org: string, contentId: string) {
+export async function listReelVideos(org: string, contentId: string, platformKey?: string) {
   return withEngageTenant(org, async client => {
     const source = await reelSource(client, org, contentId);
     const account = await settings(client, org);
     const jobs = (await client.query<Job>(`SELECT * FROM engage.reel_video_jobs
       WHERE organization_id = $1 AND content_id = $2 ORDER BY created_at DESC, id DESC LIMIT 8`, [org, contentId])).rows;
     return {
-      enabled: true, configured: Boolean(account), monthlyLimitCents: account?.monthly_limit_cents ?? null,
+      enabled: true, configured: Boolean(account || platformKey), monthlyLimitCents: account?.monthly_limit_cents ?? null,
       canGenerate: ['idea', 'draft', 'in_review', 'approved'].includes(source.status ?? '') && Boolean(source.image_url || source.reference_image_url),
       profiles: publicProfiles,
       jobs: jobs.map(publicJob),
@@ -108,11 +118,12 @@ export async function listReelVideos(org: string, contentId: string) {
   });
 }
 
-export async function startReelVideo(org: string, userId: string, contentId: string, body: Record<string, unknown> | undefined) {
+export async function startReelVideo(org: string, userId: string, contentId: string, body: Record<string, unknown> | undefined, platformKey?: string) {
   const input = reelInput(body);
   const reserved = await withEngageTenant(org, async client => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`reel-video:${org}`]);
     const account = await settings(client, org, true);
-    const key = falKey(org, account);
+    const key = falKey(org, account, platformKey);
     const existing = (await client.query<Job>(`SELECT * FROM engage.reel_video_jobs
       WHERE organization_id = $1 AND request_key = $2`, [org, input.requestKey])).rows[0];
     if (existing) {
@@ -133,7 +144,7 @@ export async function startReelVideo(org: string, userId: string, contentId: str
         COALESCE(bool_or(status IN ('submitting', 'queued', 'rendering')), false) AS busy
       FROM engage.reel_video_jobs WHERE organization_id = $1`, [org])).rows[0]!;
     if (usage.busy) throw new ReelError(409, 'This organization already has a Reel in progress.');
-    if (usage.units + input.quality.costCents > account!.monthly_limit_cents) throw new ReelError(409, 'The monthly video budget would be exceeded.');
+    if (usage.units + input.quality.costCents > (account?.monthly_limit_cents ?? platformMonthlyLimitCents)) throw new ReelError(409, 'The workspace monthly video budget has been reached.');
     const job = (await client.query<Job>(`INSERT INTO engage.reel_video_jobs
       (organization_id, content_id, request_key, created_by, profile, motion, endpoint, seconds, cost_cents)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
@@ -141,19 +152,38 @@ export async function startReelVideo(org: string, userId: string, contentId: str
     return { job, key, image } as const;
   });
   if (!reserved.key) return publicJob(reserved.job);
-  const { job, key, image } = reserved;
+  const { job, key } = reserved;
+  let { image } = reserved;
   try {
     await assertPrivateReelBucket();
   } catch {
     return updateReel(org, job, 'failed', { code: 'storage_unavailable' });
   }
   if (job.endpoint === KLING_REEL_ENDPOINT) {
-    try { await assertExtendedReelCover(org, image); }
-    catch { return updateReel(org, job, 'failed', { code: 'extended_cover_required' }); }
+    // Kling follows the opening frame’s proportions — always normalize to exact 9:16
+    // (Lucy/Fal stills are often portrait but not 1080×1920).
+    try {
+      try {
+        await assertExtendedReelCover(org, image);
+      } catch {
+        image = await prepareInstagramReelCover(org, contentId, image);
+        await withEngageTenant(org, async client => {
+          await client.query(
+            `UPDATE public.marketing_content
+                SET image_url = $3, updated_at = now()
+              WHERE id = $1 AND organization_id = $2 AND channel = 'instagram'`,
+            [contentId, org, image],
+          );
+        });
+        await assertExtendedReelCover(org, image);
+      }
+    } catch {
+      return updateReel(org, job, 'failed', { code: 'extended_cover_required' });
+    }
   }
   let providerId: string;
   try {
-    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, input.scene);
+    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, input.scene, input.withAudio);
   } catch (error) {
     if (error instanceof FalReelError && rejectedSubmission.has(error.status)) {
       return updateReel(org, job, 'failed', { code: 'provider_rejected' });
@@ -177,7 +207,7 @@ async function updateReel(org: string, job: Job, status: Status, options: { prov
   });
 }
 
-export async function refreshReelVideo(org: string, contentId: string, jobId: string) {
+export async function refreshReelVideo(org: string, contentId: string, jobId: string, platformKey?: string) {
   const claimed = await withEngageTenant(org, async client => {
     await reelSource(client, org, contentId);
     await expireStalledJobs(client, org);
@@ -189,7 +219,7 @@ export async function refreshReelVideo(org: string, contentId: string, jobId: st
     const lease = await client.query(`UPDATE engage.reel_video_jobs SET check_after = now() + interval '100 seconds'
       WHERE organization_id = $1 AND content_id = $2 AND id = $3 AND status IN ('queued', 'rendering') AND check_after <= now()`, params);
     if (!lease.rowCount) return { job } as const;
-    return { job, key: falKey(org, await settings(client, org)) } as const;
+    return { job, key: falKey(org, await settings(client, org), platformKey) } as const;
   });
   const { job, key } = claimed;
   if (!key || !job.provider_id) return publicJob(job);

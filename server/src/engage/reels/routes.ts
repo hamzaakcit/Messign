@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { logError } from '../log.js';
 import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
-import { accessReelVideo, getReelOptions, listReelVideos, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
+import { accessReelVideo, getReelOptions, listReelVideos, platformReelKey, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
 import { ReelError, uuid } from './profiles.js';
 
 export const reelVideoRouter = Router();
@@ -40,23 +40,23 @@ reelVideoRouter.put('/settings', requireEngageUser, requireEngageAdmin, handle(a
 
 reelVideoRouter.get('/options', requireEngageUser, handle(async (req, res) => {
   const user = req.engageUser!;
-  res.json({ ...await getReelOptions(user.organizationId), canConfigure: user.role === 'admin' });
+  res.json({ ...await getReelOptions(user.organizationId, platformReelKey(user.orgSlug)), canConfigure: user.role === 'admin' });
 }));
 
 reelVideoRouter.get('/:contentId', requireEngageUser, handle(async (req, res) => {
   const user = req.engageUser!;
-  const view = await listReelVideos(user.organizationId, req.params.contentId!);
+  const view = await listReelVideos(user.organizationId, req.params.contentId!, platformReelKey(user.orgSlug));
   res.json({ ...view, canConfigure: user.role === 'admin' });
 }));
 
 reelVideoRouter.post('/:contentId', requireEngageUser, requireEngageAdmin, handle(async (req, res) => {
   const user = req.engageUser!;
-  const job = await startReelVideo(user.organizationId, user.userId, req.params.contentId!, req.body);
+  const job = await startReelVideo(user.organizationId, user.userId, req.params.contentId!, req.body, platformReelKey(user.orgSlug));
   res.status(202).json({ job });
 }));
 
 reelVideoRouter.post('/:contentId/:jobId/refresh', requireEngageUser, handle(async (req, res) => {
-  const job = await refreshReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!);
+  const job = await refreshReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!, platformReelKey(req.engageUser!.orgSlug));
   res.json({ job });
 }));
 

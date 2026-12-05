@@ -4,6 +4,7 @@ import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
 import { fetchAPI } from '@/lib/apiCore';
 
 vi.mock('@/lib/apiCore', () => ({ fetchAPI: vi.fn() }));
+vi.mock('@/stores/authStore', () => ({ useAuthStore: (select: (state: { user: { role: string } }) => unknown) => select({ user: { role: 'admin' } }) }));
 
 describe('Reel video panel', () => {
   it('sends the visible estimate with the selected quality and opens the saved MP4', async () => {

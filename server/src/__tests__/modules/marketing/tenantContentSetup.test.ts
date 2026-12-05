@@ -18,20 +18,22 @@ vi.mock('../../../services/ai/gateway.js', () => ({
 const callMock = vi.mocked(callModelSafe);
 
 describe('tenant content setup', () => {
-  it('completes Messign and the florist with publish left off', () => {
+  it('completes Messign with publish on and design partners with publish off', () => {
     expect(TENANT_CONTENT_SETUPS).toHaveLength(3);
     for (const setup of TENANT_CONTENT_SETUPS) {
       expect(contentSetupComplete(setup)).toBe(true);
-      expect(setup.publishAllowed).toBe(false);
       if (setup.orgKey === 'messign') {
+        expect(setup.publishAllowed).toBe(true);
         expect(setup.productTruth.map((row) => row.name)).toEqual([
           'Dora',
           'Lucy',
           'Messign',
+          'Messign Engage',
           'Knowledge Hub',
           'Work Management',
         ]);
       } else {
+        expect(setup.publishAllowed).toBe(false);
         expect(setup.productTruth).toHaveLength(3);
       }
     }

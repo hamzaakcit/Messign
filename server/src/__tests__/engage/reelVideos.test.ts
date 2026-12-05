@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
+import { publishInstagramReel } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
+import { platformReelKey } from '../../engage/reels/jobs.js';
 import { checkFalReel, submitFalReel } from '../../engage/reels/fal.js';
 import { reelInput, reelProfiles } from '../../engage/reels/profiles.js';
 import { assertExtendedReelCover, reelCoverUrl, saveReelVideo, signReelVideo } from '../../engage/reels/storage.js';
@@ -14,6 +16,34 @@ afterEach(() => {
 });
 
 describe('Reel video provider boundary', () => {
+  it('allows the existing Fal key as a workspace fallback', () => {
+    vi.stubEnv('PLATFORM_ORG_SLUG', 'messign-test');
+    vi.stubEnv('FAL_KEY', 'fal-fixture');
+    expect(platformReelKey('messign-test')).toBe('fal-fixture');
+    expect(platformReelKey('another-tenant')).toBe('fal-fixture');
+  });
+
+  it('uploads the MP4 and cover as a Reel, then publishes only after reserving the share', async () => {
+    const beforePublish = vi.fn(async () => {});
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ id: '123' }))
+      .mockResolvedValueOnce(Response.json({ status_code: 'FINISHED' }))
+      .mockImplementationOnce(async () => {
+        expect(beforePublish).toHaveBeenCalledOnce();
+        return Response.json({ id: '456' });
+      });
+    vi.stubGlobal('fetch', send);
+    const params = { token: 'meta-fixture', accountId: '987', videoUrl: 'https://example.com/video.mp4', coverUrl: image, caption: 'Reel caption', beforePublish };
+    vi.stubEnv('SEND_MODE', 'mock');
+    await expect(publishInstagramReel(params)).rejects.toThrow('live publishing is disabled');
+    expect(send).not.toHaveBeenCalled();
+    vi.stubEnv('SEND_MODE', 'live');
+    await expect(publishInstagramReel(params)).resolves.toBe('456');
+    expect(Object.fromEntries(send.mock.calls[0]![1]!.body as URLSearchParams)).toMatchObject({
+      media_type: 'REELS', video_url: params.videoUrl, cover_url: image, caption: params.caption,
+    });
+    expect(send.mock.calls[2]![0]).toMatch(/\/987\/media_publish$/);
+  });
   it('uses the selected profile and the price the user confirmed', async () => {
     expect(() => reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 60 })).toThrow('estimate changed');
     const request = { profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 };
@@ -26,7 +56,7 @@ describe('Reel video provider boundary', () => {
     expect(url).toBe('https://queue.fal.run/fal-ai/veo3.1/image-to-video');
     expect(opt).toMatchObject({ method: 'POST', redirect: 'error', headers: { Authorization: 'Key test-only' } });
     expect(JSON.parse(opt!.body as string)).toMatchObject({
-      image_url: image, duration: '8s', aspect_ratio: '9:16', resolution: '1080p', generate_audio: false,
+      image_url: image, duration: '8s', aspect_ratio: '9:16', resolution: '1080p', generate_audio: true,
       prompt: expect.stringContaining('1. First beat\n2. Second beat\n3. Third beat'),
     });
   });
@@ -74,6 +104,26 @@ describe('Reel video provider boundary', () => {
       .mockResolvedValueOnce(new Response(new Uint8Array(await jpeg(640)))));
     await expect(assertExtendedReelCover(org, image)).rejects.toThrow('9:16');
     await expect(assertExtendedReelCover(org, image)).resolves.toBeUndefined();
+  });
+
+  it('normalizes a 3:4 still into an exact 9:16 Reel cover for Kling', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://media.example.com');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only');
+    vi.stubEnv('MARKETING_IMAGE_BUCKET', 'marketing-images');
+    vi.stubEnv('ENGAGE_REEL_VIDEO_BUCKET', 'engage-reel-videos');
+    const { prepareInstagramReelCover } = await import('../../engage/reels/storage.js');
+    const portrait = await sharp({ create: { width: 1056, height: 1440, channels: 3, background: 'white' } }).jpeg().toBuffer();
+    const fake = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(new Uint8Array(portrait)))
+      .mockResolvedValueOnce(Response.json({}));
+    vi.stubGlobal('fetch', fake);
+    const url = await prepareInstagramReelCover(org, job, image);
+    expect(url).toMatch(/\/instagram\/051d2df4-dd89-41d9-824b-9548c5660291_[0-9a-f-]+\.jpg$/);
+    expect(fake.mock.calls[1]![0]).toMatch(/\/object\/marketing-images\/6aef296b-e839-42ab-9f20-0876eb3306c9\/instagram\//);
+    expect(fake.mock.calls[1]![1]?.headers).toMatchObject({ 'Content-Type': 'image/jpeg', 'x-upsert': 'true' });
+    const uploaded = Buffer.from(await (fake.mock.calls[1]![1]!.body as ArrayBuffer));
+    const meta = await sharp(uploaded).metadata();
+    expect(meta).toMatchObject({ width: 1080, height: 1920 });
   });
 
   it('allows only managed tenant covers and signs only a private saved MP4', async () => {

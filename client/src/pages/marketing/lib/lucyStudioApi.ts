@@ -24,6 +24,8 @@ export interface LucyStudioBrief {
   product?: string;
   shots?: string[];
   reelProfile?: ReelProfile;
+  tagline?: string;
+  withAudio?: boolean;
 }
 
 export type LucyStudioReply =

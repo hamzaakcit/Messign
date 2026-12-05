@@ -197,7 +197,7 @@ export function OfferDetailView({
           ) : null}
 
           {instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
-            <ReelVideoPanel key={instagram.id} contentId={instagram.id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
+            <ReelVideoPanel key={instagram.id} contentId={instagram.id} publishedMediaId={instagram.instagram_media_id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
           ) : null}
 
           {mail ? (
@@ -221,7 +221,13 @@ export function OfferDetailView({
             returnedPrompt={instagram?.image_generation_metadata?.fal_returned_prompt ?? offer.image_generation_metadata?.fal_returned_prompt}
             referenceImageUrl={reference}
           />
-          {publishAllowed ? null : (
+          {publishAllowed ? (
+            instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
+              <p className="text-xs text-[#78716c]" data-testid="publish-reel-hint">
+                Publish the finished MP4 with <span className="font-medium text-[#44403c]">Publish Reel to Instagram</span> in the Reel video section above.
+              </p>
+            ) : null
+          ) : (
             <p className="text-xs text-[#78716c]" data-testid="publish-off">
               Publish is off for {brandName}.
             </p>

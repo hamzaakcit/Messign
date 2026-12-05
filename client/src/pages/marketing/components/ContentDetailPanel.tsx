@@ -528,7 +528,7 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
 
         {isInstagram ? (
           <div className="flex flex-wrap items-center gap-2">
-            {isInstagram && contentTenant.publishAllowed ? (
+            {igFormat !== 'reel' && contentTenant.publishAllowed ? (
             <button
               type="button"
               onClick={() => {
@@ -552,7 +552,7 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
               <Rocket className="h-3.5 w-3.5" />
               {testPublishing ? 'Publishing…' : `Test publish · ${publishMode}`}
             </button>
-            ) : isInstagram ? (
+            ) : igFormat !== 'reel' ? (
               <p className="text-xs text-[#78716c]" data-testid="publish-off">
                 Publish is off for {contentTenant.brandName}.
               </p>

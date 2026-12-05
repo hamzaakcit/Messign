@@ -188,7 +188,7 @@ describe('offer sheet on the detail panel', () => {
     expect(screen.queryByRole('button', { name: 'Timing' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Engagement Score/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Access token/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId('publish-off')).toBeInTheDocument();
+    expect(screen.queryByTestId('publish-off')).not.toBeInTheDocument();
     expect(screen.getByTestId('scene-line')).toHaveTextContent(
       'Editorial photograph of a novel in the shop window, titled Kürk Mantolu Madonna, at Karaköy kitapçı vitrini. No letters, numbers, or logos.',
     );
