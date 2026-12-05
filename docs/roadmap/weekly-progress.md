@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-05 · Reel video: the platform Fal key is for the platform organization only
+- **Rule restored** (`engage/reels/jobs.ts`, `platformReelKey`): only the organization named by `PLATFORM_ORG_SLUG`
+  renders on the server's `FAL_KEY`. Every other organization needs its own saved key
+  (`PUT /api/engage/reel-videos/settings`) or gets a clear "no video account" message and nothing is sent to Fal.
+  PR #125 had first shipped this rule and a later commit in the same PR widened it to every organization.
+- **Not done:** there is still no self-serve form for the key in the app. Image generation still uses the server key.
+
 ## 2026-12-05 · Social: Instagram publishing and the Lucy Reel journey
 - **Publishing, one resumable flow** (`services/marketing/publishing/instagramShare.ts`, `POST /content/:id/publish-instagram`)
   for photo, story, carousel and Reel. The container id is kept on the draft (tags, no migration); a Reel that is still
