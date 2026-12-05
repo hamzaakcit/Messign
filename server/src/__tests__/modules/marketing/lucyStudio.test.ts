@@ -323,4 +323,71 @@ describe('Lucy Studio', () => {
     } } });
     expect(call.mock.calls[0]![0].userMessage).toContain('Write in Turkish');
   });
+
+  it('assembles email designs when the model omits version and stringifies section order', async () => {
+    const call = vi.fn().mockResolvedValue(`\`\`\`json
+{"theme":"luxury","subject":"Crimson stilettos","sections":[{"type":"hero","order":"1","content":{"headline":"Crimson","ctaUrl":"#"}}]}
+\`\`\``);
+    const { draft } = await draftLucyStudioContent(
+      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email', language: 'en' } }),
+      call,
+    );
+    expect(draft.body_design).toMatchObject({
+      va2_manifest: {
+        version: '2.0',
+        theme: 'luxury',
+        subject: 'Crimson stilettos',
+      },
+    });
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to a brief-based email design when the model returns unusable output twice', async () => {
+    const call = vi.fn().mockResolvedValue('Sorry, I cannot help with that.');
+    const { draft } = await draftLucyStudioContent(
+      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      lucyDraftSchema.parse({
+        shop: 'messign',
+        requestId: '6f4263be-c40f-4154-b898-91545909d777',
+        brief: { ...brief, channel: 'email', language: 'en', title: 'Crimson launch', goal: 'VIP early access' },
+      }),
+      call,
+    );
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(draft.body_design).toMatchObject({
+      va2_manifest: {
+        version: '2.0',
+        subject: 'Crimson launch',
+        metadata: { fallback: true },
+      },
+    });
+  });
+
+  it('strips HTML and invented emails from email section copy instead of failing', async () => {
+    const call = vi.fn().mockResolvedValue(JSON.stringify({
+      version: '2.0',
+      theme: 'minimal',
+      subject: 'Launch day',
+      preheader: 'A clean preview line for the inbox.',
+      sections: [{
+        type: 'hero',
+        order: 1,
+        content: {
+          headline: 'Launch <b>day</b>',
+          body: 'Write to vip@example.com for help',
+          ctaUrl: '#',
+        },
+      }],
+    }));
+    const { draft } = await draftLucyStudioContent(
+      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email', language: 'en' } }),
+      call,
+    );
+    const hero = (draft.body_design as { va2_manifest: { sections: Array<{ type: string; content: Record<string, string> }> } })
+      .va2_manifest.sections.find((section) => section.type === 'hero');
+    expect(hero?.content.headline).toBe('Launch day');
+    expect(hero?.content.body).not.toMatch(/@/);
+  });
 });
