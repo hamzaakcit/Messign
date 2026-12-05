@@ -116,7 +116,7 @@ describe.skipIf(!adminUrl)('AI metering and budget (real Postgres)', () => {
       kind: 'chat', tier: 'fast', provider: 'groq', model: 'openai/gpt-oss-120b', upstream_calls: 1,
       tokens_in: 1000, tokens_out: 500, outcome: 'ok', error_code: null, cost_estimated: false,
     });
-    expect(rows[0].cost).toBeCloseTo((1000 * 0.15 + 500 * 0.6) / 1e6, 6);
+    expect(rows[0].cost).toBeCloseTo((1000 * 0.33 + 500 * 0.71) / 1e6, 6);
     expect(rows[0].caller).toContain('aiMetering.integration.test');
   });
 

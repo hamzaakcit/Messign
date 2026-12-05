@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import type { ReimbursementRequest } from '../../middleware/reimbursementAuth.js';
 import { buildCtx } from './common.js';
 import { buildCallLLM } from '../../services/marketing/batchService.js';
+import { buildLucyChatCall } from '../../services/marketing/lucyChatModel.js';
 import {
   draftLucyStudioContent, draftLucyStudioTurn, LucyStudioError, lucyDraftBriefText, lucyDraftSchema, lucyTurnSchema,
 } from '../../services/marketing/lucyStudio.js';
@@ -31,7 +32,7 @@ router.post('/turn', async (req: ReimbursementRequest, res: Response) => {
   const input = lucyTurnSchema.safeParse(req.body);
   if (!input.success) { res.status(400).json({ error: 'Enter a short brief or start a new conversation.' }); return; }
   try {
-    res.json(await draftLucyStudioTurn(input.data, buildCallLLM(org)));
+    res.json(await draftLucyStudioTurn(input.data, buildLucyChatCall(org)));
   } catch (error) { reportError(res, error); }
 });
 

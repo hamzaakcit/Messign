@@ -2,6 +2,16 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-05 · Social: the model behind Lucy's chat
+- **Compared** on 12 sample Turkish and English briefs, twice each, through the real `draftLucyStudioTurn` (80 checks,
+  no real data): fast tier as deployed (Groq gpt-oss-120b) 32/80, 1 unparsable reply; Claude Haiku 5.5 72/80, 1
+  unparsable; GPT-6 Luna (low effort, JSON) 77/80, none. Estimated cost per 1000 conversations: $2.69 / $1.76 / $1.04.
+  Median reply time 0.7 s / 2.5 s / 2.6 s. Gemini was not tested (the key answered 402, billing).
+- **Changed:** only Lucy's chat turn (`POST /turn`) asks `gpt-6-luna` first and falls back to the fast tier on any
+  failure or without `OPENAI_API_KEY`; `LUCY_CHAT_MODEL=off` rolls back. Drafts and other agents are unchanged.
+  Price table corrected (gpt-oss-120b, claude-sonnet-5) and extended, so budgets count what is billed.
+- **Open:** a small sample; replies are about 2 s slower than before. The chat text now goes to OpenAI rather than Groq.
+
 ## 2026-12-05 · Reel video: the platform Fal key is for the platform organization only
 - **Rule restored** (`engage/reels/jobs.ts`, `platformReelKey`): only the organization named by `PLATFORM_ORG_SLUG`
   renders on the server's `FAL_KEY`. Every other organization needs its own saved key
