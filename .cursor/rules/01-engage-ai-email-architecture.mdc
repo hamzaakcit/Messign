@@ -1,0 +1,31 @@
+---
+description: Message Engage AI Email Studio backend, storage, BullMQ, and LiteLLM gateway rules
+globs: server/src/engage/email-studio/**/*,client/src/features/email-studio/**/*
+alwaysApply: false
+---
+
+# Message Engage — AI Email Studio Architecture Rules
+
+1. **Language Mandate (Strictly English):**
+   - All system prompts, LLM instructions, generated email copy, subject lines, preheaders, image generation prompts, code comments, and UI labels MUST be written in fluent, high-converting **English**, regardless of the developer's chat language.
+
+2. **LLM Gateway Integration:**
+   - NEVER instantiate raw `OpenAI`, `Anthropic`, or `Groq` SDK clients directly.
+   - Always route LLM calls through `server/src/services/ai/llmGateway.ts` (and `gateway.ts`).
+   - **Model Tier Mapping:**
+     - `CreativeDirectorAgent` (Art direction, layout architecture, color & typography systems): Use `frontier` or `complex` tier.
+     - `CopywriterAgent` (Conversion-focused English copywriting): Use `complex` tier.
+     - `CodeArchitectAgent` (React Email TSX code synthesis & self-healing): Use `frontier` or `complex` tier.
+     - `QACriticAgent` & fast micro-revisions: Use `fast` (Groq) or `balanced` tier.
+
+3. **Asset Generation & Supabase Storage:**
+   - Do NOT create a new S3 or Supabase client. Reuse `server/src/services/marketing/publishing/imageService/` and `uploadToStorage` from `storage.ts`.
+   - Upload all generated email assets to the public `MARKETING_IMAGE_BUCKET` (`marketing-images`) using the key pattern: `{orgId}/email/{projectId}_{timestamp}_{nonce}.png`.
+   - NEVER embed `base64` data URIs or temporary third-party CDN URLs inside email HTML. Only permanent Supabase public URLs are allowed.
+
+4. **Database & Multi-Tenant Isolation:**
+   - No ORMs. Use raw `pg` and the existing `withTenantQuery` / `withEngageTenant` helpers.
+   - Every table must enforce `organization_id` isolation and PostgreSQL Row-Level Security (RLS).
+
+5. **Async Execution & Realtime Streaming:**
+   - Multi-agent generation pipelines must NEVER block an HTTP request. Execute via `BullMQ` workers and emit granular stage updates (`stage`, `agentName`, `progressPercent`, `message`, `previewHtml`) over `Socket.io`.

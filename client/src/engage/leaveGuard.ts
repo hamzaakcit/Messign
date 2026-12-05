@@ -1,6 +1,6 @@
-/** Lets the Website consent editor stop a hub tab change while a draft is unsaved. */
+/** Lets an editor stop a hub tab change while a draft is unsaved. */
 
-export type EngageLeaveTab = 'lucy' | 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'website' | 'settings';
+export type EngageLeaveTab = 'lucy' | 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'lucy-messages' | 'website' | 'settings';
 
 type LeaveGuard = (next: EngageLeaveTab) => boolean;
 

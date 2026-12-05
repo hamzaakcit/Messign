@@ -1,7 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import { API_ORIGIN } from './apiCore';
 import { getAccessToken } from './authToken';
-import { mountsFrozenModules } from './productSurface';
 
 let socket: Socket | null = null;
 
@@ -33,9 +32,9 @@ export function getSocket(): Socket {
 
 export function connectSocket(_userId?: string) {
   const s = getSocket();
-  // The socket carries Company-OS broadcasts (presence, activity, chat); an engage session has none to receive, and the
-  // server refuses a tenant's handshake (ADR-017).
-  if (!mountsFrozenModules()) return s;
+  // Engage tenants are allowed on the socket for Email Studio progress only (server marks
+  // `engageTenant` and refuses Company-OS chat/presence handlers). Company-OS surfaces still
+  // use the same path for presence/activity/chat.
   if (!s.connected) {
     s.auth = { token: getAccessToken() };
     s.connect();

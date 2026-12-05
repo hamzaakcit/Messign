@@ -52,6 +52,17 @@
 | WP-33 | Onboarding kit (CSV templates, readiness checklist, DPA/DNS/başlık list, demo script) + runbook + kill-switch drill. The checklist includes: sender name set in Settings, and the email account's From name equal to it (the send gate denies a mismatch, `sender_identity_mismatch`) | P0 | W13 | done (kit in `docs/onboarding/` (`onboarding-checklist.md` is compared with `REQUIRED_READINESS` by `engageOnboardingChecklist`; CSV templates run through the real parsers; the checklist walked through the Settings API to a sending tenant); `docs/runbooks/pilot-runbook.md`; `npm run engage:kill-switch-drill` with a scratch-database result in `docs/quality/kill-switch-drill-wp33.md`. **Open for Hamza:** the drill on the real environment (Railway timing, runbook 6) was not run here, so pilot gate 6 is evidenced for the mechanism only) | Checklist maps 1:1 to `tenant_readiness`; a tenant with matching sender and From names sends, one with differing names is denied |
 | WP-34 | Business-start dry run: onboard a fresh synthetic tenant from zero using only the kit | P0 | W13 | todo | ≤ 1 working day; gates 4–8 evidenced |
 
+## Public Experiment Center
+
+Design, scope and acceptance are in [the Experiment Center roadmap](../public-site/experiment-center-roadmap.md). Each package is scoped to a session.
+
+| WP | Scope | Status |
+|---|---|---|
+| EC-01 | Homepage replay and Lucy campaign example | Implemented, browser review pending |
+| EC-02 | Scenario navigation, segments and message-channel choices | Implemented, browser review pending |
+| EC-03 | Lucy conversation and editable message drafts | Implemented in the administrator's Engage Studio, browser review pending |
+| EC-04 | Image, short video and multi-scene video production | todo |
+
 ## Content studio track (parallel — do not displace the Engage table)
 
 Detail: `content-studio-90-day.md`. Draft 2026-11-12. CS-D2 and CS-D3 approved 2026-11-12. CS-01 through CS-15 are done. Engage **WP-01** is done. Next Engage session defaults to **WP-02**.

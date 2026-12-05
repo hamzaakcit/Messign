@@ -57,6 +57,17 @@ export function buildLucyReferenceUploadStorageKey(orgId: string, ext: string): 
   return `${orgId}/reference/lucy_${nonce}.${safeExt}`;
 }
 
+/**
+ * AI Email Studio asset path inside the public marketing-images bucket.
+ */
+export function buildEmailAssetStorageKey(orgId: string, projectId: string, ext: 'png' | 'jpg' = 'png'): string {
+  const timestamp = Date.now();
+  const nonce = randomUUID().slice(0, 8);
+  const safeExt = ext === 'jpg' ? 'jpg' : 'png';
+  const safeProject = projectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'email';
+  return `${orgId}/email/${safeProject}_${timestamp}_${nonce}.${safeExt}`;
+}
+
 export async function uploadToStorage(
   buffer: Buffer,
   key: string,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { DoraInsightBar } from '@/components/dora/DoraInsightBar';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
@@ -8,6 +8,7 @@ import { SlideOverPanel } from '@/components/ui/SlideOverPanel';
 import { Badge } from '@/components/ui/Badge';
 import { useAuthStore } from '@/stores/authStore';
 import { marketingAPI, type EmailCampaign } from '@/lib/marketingApi';
+import { ROUTES } from '@/lib/routes';
 import { UnlayerEditor, type UnlayerEditorHandle } from '../components/UnlayerEditor';
 import { CampaignMetricsPanel } from '../components/CampaignMetricsPanel';
 
@@ -66,6 +67,19 @@ export function BuilderSection(): JSX.Element {
   return (
     <>
       <DoraInsightBar module="marketing" />
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+        <p className="text-sm text-app-muted">
+          Edit campaigns in Unlayer, or generate production HTML in AI Email Studio and bring it back here.
+        </p>
+        <Link
+          to={ROUTES.MARKETING_EMAIL_STUDIO}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1c1917] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#292524]"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Open AI Email Studio
+        </Link>
+      </div>
 
       <DataTable
         data={items}
@@ -140,14 +154,23 @@ function EmailDetailPanel({
 
   return (
     <div className="p-6 space-y-4">
-      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2">
           <button type="button" onClick={onClose} aria-label="Back" className="text-app-muted hover:text-app-text"><ArrowLeft className="w-4 h-4" /></button>
           <h2 className="text-lg font-semibold text-app-text">{meta.name}</h2>
         </div>
-        <button type="button" disabled={saving} onClick={() => void handleSave()} className="px-3 py-2 rounded-lg text-sm font-medium bg-primary-500 text-app-text hover:bg-primary-600 disabled:opacity-50">
-          {saving ? 'Saving…' : 'Save'}
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            to={`${ROUTES.MARKETING_EMAIL_STUDIO}?campaignId=${encodeURIComponent(item.id)}&returnTo=builder`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-app-border px-3 py-2 text-sm font-medium text-app-text hover:bg-app-card"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Design with AI Studio
+          </Link>
+          <button type="button" disabled={saving} onClick={() => void handleSave()} className="px-3 py-2 rounded-lg text-sm font-medium bg-primary-500 text-app-text hover:bg-primary-600 disabled:opacity-50">
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">

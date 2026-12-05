@@ -2,6 +2,47 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-05 · Engage · AI Email Studio (Phases 1–4 + E2E)
+
+- **Implemented:** zero-touch React Email pipeline (Creative Director → Copywriter + Visual Director → Code
+  Architect → QA Critic), BullMQ worker, Socket.io progress (`email-studio:join` / `email-studio:progress`),
+  surgical revision with deterministic asset/CTA patches, campaign export bridge, and `/marketing/email-studio`
+  client. Migration `161_engage_ai_email_studio.sql`. Architecture rules `01` / `02` under `.cursor/rules/`.
+- **Verified (real, non-mocked):** v1 HTML 20,754 bytes, QA 100, 5 Supabase `marketing-images` assets; v2 hero
+  regen + brushed-gold CTA, QA 100; export `{ generatorSource: 'ai-email-studio' }`. Server/client `tsc` clean.
+- **Next:** live tenant dogfood in the browser; optional resume path already in `e2e-verify-studio.ts`.
+
+## 2026-12-05 · Engage · EC-03 Lucy message drafts
+
+- **Implemented:** tenant admins open Lucy Studio on the Engage section of `/marketing`. A brief and at most one
+  clarification produce one campaign's editable email, SMS and WhatsApp drafts. AI revision replaces one channel's copy,
+  leaving the other drafts and review marks intact. Drafts are kept in the open Studio tab and can be copied.
+- **Checks:** all 1,221 client tests, workspace type-check and the production client build passed. Focused server tests
+  cover the reply shape, personal data screening and single-channel revision. Local port binding and scratch Postgres
+  blocked browser review and the full server run. The SDK hosting test hit the same port restriction.
+- **Next:** EC-04, image and video production.
+
+## 2026-12-05 · Public site · EC-02 Journeys and channels
+
+- **Implemented:** the Turkish and English Experiment Center has cart recovery, win-back and launch examples. Segment,
+  profile, first channel and optional fallback update the decision and preview for email, SMS, WhatsApp, web push and web
+  pop-up. The address carries the choices through reload and back navigation. The homepage and film channel links lead in.
+- **Verified:** all 1,220 client tests, workspace type-check and production client build passed. This environment denied
+  local port binding and scratch Postgres, which blocked browser QA and the complete workspace integration run.
+- **Next:** EC-03, the authenticated Lucy conversation and editable message drafts.
+
+## 2026-12-05 · Public site · EC-01 Film to Lucy
+
+- **Implemented:** the English and Turkish homepages open the Experiment Center from the film. A visitor can compare
+  the original cart reminder with an earlier order and inspect the send decision. The same product opens a scripted
+  Lucy brief with email, SMS, WhatsApp, image, short and long video storyboard, and social post previews.
+- **Verification:** 1,216 client tests passed, including the new public entry-point test. Workspace type-check and the
+  production client build passed. This session could not bind the local preview port or start scratch Postgres.
+  Server loopback tests did not complete and the SDK hosting test failed on the bind restriction (116 SDK tests passed).
+  The replay and Lucy content are browser-local examples.
+- **Next:** EC-02 scenario navigation, segments and channel behavior. The creative and social rollout is in the
+  [Experiment Center roadmap](../public-site/experiment-center-roadmap.md).
+
 ## 2026-12-05 · Social: the model behind Lucy's chat
 - **Compared** on 12 sample Turkish and English briefs, twice each, through the real `draftLucyStudioTurn` (80 checks,
   no real data): fast tier as deployed (Groq gpt-oss-120b) 32/80, 1 unparsable reply; Claude Haiku 5.5 72/80, 1

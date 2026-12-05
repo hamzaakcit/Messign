@@ -66,6 +66,7 @@ describe('the Lucy page on engage: sections, tiles and quick actions (WP-20)', (
     expect(screen.getByTestId('hub-tab-customers')).toHaveAttribute('aria-selected', 'true');
     for (const id of ['customers', 'journeys', 'segments', 'templates']) expect(screen.getByTestId(`hub-go-${id}`)).toBeInTheDocument();
     expect(screen.queryByTestId('hub-new-journey')).toBeNull();
+    expect(screen.queryByTestId('hub-tab-lucy-messages')).toBeNull();
     expect(screen.getByText(/Only a tenant admin can create or change journeys/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('hub-tab-journeys'));
     expect(await screen.findByTestId('hub-journeys')).toBeInTheDocument();
@@ -73,6 +74,44 @@ describe('the Lucy page on engage: sections, tiles and quick actions (WP-20)', (
     expect(await screen.findByTestId('hub-templates')).toBeInTheDocument();
     expect(screen.getByTestId('hub-tab-templates')).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+it('creates a Lucy campaign from a brief and revises SMS while preserving reviewed email', async () => {
+  mockApi((url, method) => {
+    if (url.endsWith('/lucy-messages/turn') && method === 'POST') {
+      if (posted('/lucy-messages/turn').length === 1) return json({ kind: 'question', question: 'Which collection?' });
+      return json({ kind: 'drafts', title: 'Book launch', drafts: {
+        email: { subject: 'New books', body: 'Discover the new books.' },
+        sms: { body: 'New books arrived today.' }, whatsapp: { body: 'See what just arrived.' },
+      } });
+    }
+    if (url.endsWith('/lucy-messages/revise') && method === 'POST') return json({ draft: { body: 'New books are here.' } });
+    return lists(url, method) ?? json({}, 404);
+  });
+  renderHub();
+  fireEvent.click(screen.getByTestId('hub-tab-lucy-messages'));
+  fireEvent.change(screen.getByLabelText(/Campaign brief/), { target: { value: 'Announce the new books to returning readers.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Prepare drafts' }));
+  fireEvent.change(await screen.findByLabelText('Which collection?'), { target: { value: 'Science fiction.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+
+  await screen.findByRole('heading', { name: 'Book launch' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reviewed' }));
+  const channels = within(screen.getByRole('group', { name: 'Draft channel' }));
+  fireEvent.click(channels.getByRole('button', { name: 'SMS' }));
+  fireEvent.change(screen.getByLabelText('Ask Lucy to revise SMS'), { target: { value: 'Make it shorter.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Revise SMS' }));
+  await waitFor(() => expect(screen.getByLabelText(/SMS message/)).toHaveValue('New books are here.'));
+  expect(posted('/lucy-messages/revise')[0]?.body).toMatchObject({
+    channel: 'sms', draft: { body: 'New books arrived today.' },
+    context: { clarification: { question: 'Which collection?', answer: 'Science fiction.' } },
+  });
+  fireEvent.click(channels.getByRole('button', { name: 'WhatsApp' }));
+  expect(screen.getByLabelText(/WhatsApp message/)).toHaveValue('See what just arrived.');
+  fireEvent.click(channels.getByRole('button', { name: 'Email' }));
+  expect(screen.getByLabelText('Subject')).toHaveValue('New books');
+  expect(screen.getByRole('checkbox', { name: 'Reviewed' })).toBeChecked();
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(3);
 });
 
 describe('journeys (WP-20)', () => {

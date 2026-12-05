@@ -374,6 +374,9 @@ const { attachSocketIoRedisAdapter } = await import('./services/socketIoRedisAda
 await attachSocketIoRedisAdapter(io);
 setupSocketHandlers(io);
 
+const { bindEmailStudioSocket } = await import('./engage/email-studio/queue/emailStudioRealtime.js');
+bindEmailStudioSocket(io);
+
 registerAllSubscribers();
 registerMarketingAutomationListeners();
 console.log('[Server] Event bus subscribers registered');

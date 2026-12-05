@@ -225,12 +225,15 @@ export function setupSocketHandlers(io: Server) {
         } catch { /* Redis unavailable — allow through */ }
       }
 
-      // The broadcasts on this socket carry Company-OS data (activity, presence, tasks); an engage tenant gets none (ADR-017).
-      if (await isEngageTenantOrg(payload.organizationId)) return next(new Error('Not available for this organization'));
+      // Engage tenants may connect for Email Studio progress only (ADR-016 Lucy / ADR-017).
+      // Company-OS chat/presence/activity handlers refuse engageTenant sockets below.
+      const engageTenant = await isEngageTenantOrg(payload.organizationId);
 
       socket.data.userId = payload.sub;
       socket.data.role = payload.role;
       socket.data.sessionId = payload.sessionId;
+      socket.data.organizationId = payload.organizationId;
+      socket.data.engageTenant = engageTenant;
       next();
     } catch {
       next(new Error('Invalid token'));
@@ -253,6 +256,13 @@ export function setupSocketHandlers(io: Server) {
         addUserSocket(userId, socket);
         socket.join(`user:${userId}`);
 
+        if (socket.data.engageTenant) {
+          const organizationId = socket.data.organizationId as string | undefined;
+          if (organizationId) socket.join(`org:${organizationId}`);
+          console.log(`Engage user ${userId} joined Email Studio surface`);
+          return;
+        }
+
         const user = await getEmployeeByIdAsUser(userId);
         if (user) {
           await updateEmployeeStatus(userId, 'online');
@@ -271,6 +281,50 @@ export function setupSocketHandlers(io: Server) {
       }
     });
 
+    socket.on('email-studio:join', async (data: { projectId?: string }) => {
+      try {
+        const userId = socket.data.userId as string | undefined;
+        const organizationId = socket.data.organizationId as string | undefined;
+        const projectId = typeof data?.projectId === 'string' ? data.projectId.trim() : '';
+        if (!userId || !organizationId) {
+          socket.emit('error', { message: 'Not authenticated', code: 'AUTH_REQUIRED' });
+          return;
+        }
+        if (!UUID_REGEX.test(projectId)) {
+          socket.emit('error', { message: 'Invalid Email Studio project id', code: 'EMAIL_STUDIO_BAD_PROJECT' });
+          return;
+        }
+
+        const { withEngageTenant } = await import('../engage/db.js');
+        const owned = await withEngageTenant(organizationId, async (client) => {
+          const result = await client.query(
+            `SELECT 1
+             FROM engage.ai_email_projects
+             WHERE id = $1 AND organization_id = $2
+             LIMIT 1`,
+            [projectId, organizationId],
+          );
+          return (result.rowCount ?? 0) > 0;
+        });
+        if (!owned) {
+          socket.emit('error', { message: 'Email Studio project not found', code: 'EMAIL_STUDIO_NOT_FOUND' });
+          return;
+        }
+
+        socket.join(`org:${organizationId}`);
+        socket.join(`email-project:${projectId}`);
+        socket.emit('email-studio:joined', { projectId, organizationId });
+      } catch (err) {
+        console.error('[socket] email-studio:join error:', err);
+        socket.emit('error', { message: 'Failed to join Email Studio project', code: 'EMAIL_STUDIO_JOIN_FAILED' });
+      }
+    });
+
+    socket.on('email-studio:leave', (data: { projectId?: string }) => {
+      const projectId = typeof data?.projectId === 'string' ? data.projectId.trim() : '';
+      if (UUID_REGEX.test(projectId)) socket.leave(`email-project:${projectId}`);
+    });
+
     // Handle new message (userId from JWT, not client)
     socket.on('message:send', async (data: {
       channelId: string;
@@ -279,6 +333,10 @@ export function setupSocketHandlers(io: Server) {
       mentions?: string[];
     }) => {
       try {
+        if (socket.data.engageTenant) {
+          socket.emit('error', { message: 'Not available for this organization', code: 'ENGAGE_SURFACE_ONLY' });
+          return;
+        }
         const userId = socket.data.userId as string;
         if (!userId) {
           socket.emit('error', { message: 'Not authenticated', code: 'AUTH_REQUIRED' });
@@ -503,6 +561,10 @@ export function setupSocketHandlers(io: Server) {
 
     socket.on('channel:join', async (channelId: string) => {
       try {
+        if (socket.data.engageTenant) {
+          socket.emit('error', { message: 'Not available for this organization', code: 'ENGAGE_SURFACE_ONLY' });
+          return;
+        }
         const userId = socket.data.userId as string;
         if (!userId) return;
         const channel = await getChannelById(channelId);

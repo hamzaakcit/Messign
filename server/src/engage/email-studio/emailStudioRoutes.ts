@@ -1,0 +1,221 @@
+/**
+ * HTTP API for AI Email Studio projects and async generation jobs.
+ */
+import { Router, type Response } from 'express';
+import { z } from 'zod';
+import { ZodError } from 'zod';
+import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
+import { errorFields, logError } from '../log.js';
+import { AiEmailRepository } from './aiEmailRepository.js';
+import { exportGenerationForCampaign } from './bridges/campaign-export.bridge.js';
+import { enqueueEmailStudioJob } from './queue/emailStudioQueue.js';
+import '../types.js';
+
+const HexOptional = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/)
+  .optional();
+
+const CreateProjectAndGenerateSchema = z.object({
+  title: z.string().trim().min(2).max(140).optional(),
+  prompt: z.string().trim().min(12).max(4000),
+  brandContext: z
+    .object({
+      brandName: z.string().trim().min(1).max(120).optional(),
+      logoUrl: z.union([z.string().url(), z.literal('')]).optional(),
+      primaryColor: HexOptional,
+      secondaryColor: HexOptional,
+      productDetails: z.string().max(4000).optional(),
+      offerDetails: z.string().max(4000).optional(),
+      targetAudience: z.string().max(1000).optional(),
+      toneOfVoice: z.string().max(500).optional(),
+    })
+    .optional()
+    .default({}),
+});
+
+const ReviseProjectSchema = z.object({
+  prompt: z.string().trim().min(12).max(3000),
+  parentVersion: z.number().int().positive().optional(),
+  targetSectionId: z.string().trim().min(1).max(64).optional(),
+});
+
+const ExportToCampaignSchema = z.object({
+  versionNumber: z.number().int().positive().optional(),
+});
+
+const ProjectIdSchema = z.string().uuid();
+
+function fail(res: Response, err: unknown): void {
+  if (err instanceof ZodError) {
+    res.status(400).json({ error: 'Invalid request body.', details: err.flatten() });
+    return;
+  }
+  logError('ai email studio request failed', errorFields(err));
+  res.status(500).json({ error: 'Request failed' });
+}
+
+export const emailStudioRouter = Router();
+
+emailStudioRouter.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+emailStudioRouter.get('/projects', requireEngageUser, async (req, res) => {
+  try {
+    const projects = await AiEmailRepository.listProjects(req.engageUser!.organizationId);
+    res.json({ projects });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+emailStudioRouter.post('/projects/generate', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const body = CreateProjectAndGenerateSchema.parse(req.body);
+    const organizationId = req.engageUser!.organizationId;
+    const userId = req.engageUser!.userId;
+    const derivedTitle =
+      body.title?.trim()
+      || `${body.prompt.slice(0, 64).trim()}${body.prompt.length > 64 ? '…' : ''}`;
+
+    const project = await AiEmailRepository.createProject(
+      organizationId,
+      userId,
+      derivedTitle,
+      body.brandContext,
+    );
+
+    emitQueued(organizationId, project.id);
+
+    const jobId = await enqueueEmailStudioJob({
+      jobType: 'full_generation',
+      organizationId,
+      userId,
+      projectId: project.id,
+      prompt: body.prompt,
+      brandContext: body.brandContext,
+    });
+
+    res.status(202).json({ project, jobId });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+emailStudioRouter.get('/projects/:projectId', requireEngageUser, async (req, res) => {
+  try {
+    const projectId = ProjectIdSchema.parse(req.params.projectId);
+    const data = await AiEmailRepository.getProjectWithVersions(req.engageUser!.organizationId, projectId);
+    if (!data) {
+      res.status(404).json({ error: 'AI Email Studio project not found.' });
+      return;
+    }
+    res.json(data);
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const projectId = ProjectIdSchema.parse(req.params.projectId);
+    const body = ReviseProjectSchema.parse(req.body);
+    const organizationId = req.engageUser!.organizationId;
+    const userId = req.engageUser!.userId;
+
+    const existing = await AiEmailRepository.getProjectWithVersions(organizationId, projectId);
+    if (!existing) {
+      res.status(404).json({ error: 'AI Email Studio project not found.' });
+      return;
+    }
+    if (existing.generations.length === 0) {
+      res.status(409).json({ error: 'This project has no generation to revise yet.' });
+      return;
+    }
+
+    await AiEmailRepository.updateProjectStatus(organizationId, projectId, 'queued');
+    emitQueued(organizationId, projectId);
+
+    const jobId = await enqueueEmailStudioJob({
+      jobType: 'surgical_revision',
+      organizationId,
+      userId,
+      projectId,
+      prompt: body.prompt,
+      parentVersion: body.parentVersion,
+      targetSectionId: body.targetSectionId,
+    });
+
+    res.status(202).json({
+      projectId,
+      jobId,
+      status: 'queued',
+    });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+emailStudioRouter.get('/projects/:projectId/export', requireEngageUser, async (req, res) => {
+  try {
+    const projectId = ProjectIdSchema.parse(req.params.projectId);
+    const versionRaw = typeof req.query.version === 'string' ? req.query.version : undefined;
+    const versionNumber = versionRaw ? z.coerce.number().int().positive().parse(versionRaw) : undefined;
+    const payload = await exportGenerationForCampaign({
+      organizationId: req.engageUser!.organizationId,
+      projectId,
+      versionNumber,
+    });
+    res.json({ export: payload });
+  } catch (err) {
+    if (err instanceof Error && /No generated email versions|does not contain compiled/i.test(err.message)) {
+      res.status(404).json({ error: err.message });
+      return;
+    }
+    fail(res, err);
+  }
+});
+
+emailStudioRouter.post('/projects/:projectId/export-to-campaign', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const projectId = ProjectIdSchema.parse(req.params.projectId);
+    const body = ExportToCampaignSchema.parse(req.body ?? {});
+    const payload = await exportGenerationForCampaign({
+      organizationId: req.engageUser!.organizationId,
+      projectId,
+      versionNumber: body.versionNumber,
+    });
+    res.json({
+      subjectLine: payload.subjectLine,
+      preheaderText: payload.preheaderText,
+      htmlBody: payload.htmlBody,
+      plainTextBody: payload.plainTextBody,
+      generatorSource: payload.generatorSource,
+      qaStatus: payload.qaStatus,
+      projectId: payload.projectId,
+      versionNumber: payload.versionNumber,
+    });
+  } catch (err) {
+    if (err instanceof Error && /No generated email versions|does not contain compiled/i.test(err.message)) {
+      res.status(404).json({ error: err.message });
+      return;
+    }
+    fail(res, err);
+  }
+});
+
+function emitQueued(organizationId: string, projectId: string): void {
+  void import('./queue/emailStudioRealtime.js')
+    .then(({ emitEmailStudioProgress }) => {
+      emitEmailStudioProgress(organizationId, {
+        projectId,
+        stage: 'queued',
+        agentName: 'StudioOrchestrator',
+        progressPercent: 1,
+        message: 'Email Studio job queued.',
+      });
+    })
+    .catch(() => undefined);
+}

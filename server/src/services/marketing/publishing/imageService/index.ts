@@ -37,6 +37,7 @@ export {
   buildStorageKey,
   buildReferenceUploadStorageKey,
   buildLucyReferenceUploadStorageKey,
+  buildEmailAssetStorageKey,
   uploadToStorage,
 } from './storage.js';
 

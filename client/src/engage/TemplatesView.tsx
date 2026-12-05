@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { takeEmailStudioExport } from '@/features/email-studio';
 import {
   ApiIssues, addTemplateVersion, createTemplate, getTemplate, listTemplates, previewTemplate, type Issue, type TemplatePreview,
   type WhatsappTemplateDetail, type WhatsappVariable,
@@ -76,9 +77,18 @@ export function NewTemplatePanel({ onSaved }: { onSaved: (id: string) => void })
   const [key, setKey] = useState('');
   const [name, setName] = useState('');
   const [channel, setChannel] = useState<'email' | 'whatsapp'>('email');
+  const [studioImport] = useState(() => takeEmailStudioExport());
+  const emailInitial = studioImport
+    ? { subject: studioImport.subjectLine, html: studioImport.html }
+    : { subject: '', html: STARTER };
   const saved = async (id: string) => { await qc.invalidateQueries({ queryKey: ['engage', 'templates'] }); onSaved(id); };
   return (
     <div>
+      {studioImport && (
+        <p className="mb-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-800" data-testid="email-studio-import-note">
+          Loaded HTML from AI Email Studio. Review the subject and body, then save as a new template version.
+        </p>
+      )}
       <div className="mb-3 grid gap-3 sm:grid-cols-3">
         <Field label="Channel">
           <Select value={channel} onChange={setChannel} ariaLabel="Template channel" testId="template-channel"
@@ -92,7 +102,7 @@ export function NewTemplatePanel({ onSaved }: { onSaved: (id: string) => void })
           const r = await createWhatsappTemplate({ key: key.trim(), name: name.trim(), content });
           await saved(r.template.id);
         }} />
-        : <ContentForm initial={{ subject: '', html: STARTER }} saveLabel="Save template" onSave={async (v) => {
+        : <ContentForm initial={emailInitial} saveLabel="Save template" onSave={async (v) => {
           const r = await createTemplate({ key: key.trim(), name: name.trim(), ...v });
           await saved(r.template.id);
         }} />}
