@@ -9,12 +9,12 @@
  * means: rotate that credential first (a deleted commit is still in every clone and fork), then fix the repository.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, openSync, fstatSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { isAllowed, scanText, type AllowEntry, type Finding } from './secretScan/rules.js';
 
-const SKIP_PATH = /(^|\/)(package-lock\.json|node_modules\/|dist\/|\.git\/)|\.(png|jpe?g|gif|webp|avif|ico|pdf|woff2?|ttf|otf|mp4|mov|zip|gz|dump|lock)$/i;
+const SKIP_PATH = /((^|\/)(package-lock\.json|node_modules\/|dist\/|\.git\/))|(\.(png|jpe?g|gif|webp|avif|ico|pdf|woff2?|ttf|otf|mp4|mov|zip|gz|dump|lock)$)/i;
 const MAX_BYTES = 1_500_000;
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -34,12 +34,19 @@ function scanTracked(): Array<Finding & { file: string }> {
   for (const file of files) {
     if (SKIP_PATH.test(file)) continue;
     const full = join(root, file);
-    let size = 0;
-    try { const st = statSync(full); if (!st.isFile()) continue; size = st.size; } catch { continue; } // deleted, or a directory (submodule)
-    if (size > MAX_BYTES) continue;
-    const buf = readFileSync(full);
-    if (buf.includes(0)) continue; // binary
-    for (const f of scanText(buf.toString('utf8'))) out.push({ ...f, file });
+    // fstat and read the same open descriptor (not stat-by-path then read-by-path), so a swap of the path in
+    // between can't change what's actually read.
+    let fd: number;
+    try { fd = openSync(full, 'r'); } catch { continue; } // deleted, or a directory (submodule)
+    try {
+      const st = fstatSync(fd);
+      if (!st.isFile() || st.size > MAX_BYTES) continue;
+      const buf = readFileSync(fd);
+      if (buf.includes(0)) continue; // binary
+      for (const f of scanText(buf.toString('utf8'))) out.push({ ...f, file });
+    } finally {
+      closeSync(fd);
+    }
   }
   return out;
 }
