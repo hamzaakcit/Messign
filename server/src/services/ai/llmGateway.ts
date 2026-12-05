@@ -73,6 +73,8 @@ export interface PromptConfig {
   jsonMode?: boolean;
   /** Correlation / logging */
   tenantId?: string;
+  /** An OpenAI model tried once before the tier's own model; any failure falls back to the tier. No tools. */
+  preferred?: { model: string; reasoningEffort?: 'low' | 'medium' | 'high' };
 }
 
 export interface NormalizedToolCall {
@@ -91,7 +93,7 @@ export interface LLMGatewayResult {
   toolCalls: NormalizedToolCall[];
   usage: LLMGatewayUsage;
   /** Which backend served the request */
-  provider: 'anthropic' | 'groq';
+  provider: 'anthropic' | 'groq' | 'openai';
   model: string;
 }
 
@@ -372,6 +374,65 @@ async function tryViaLiteLLM(config: PromptConfig): Promise<LLMGatewayResult | n
   }
 }
 
+const PREFERRED_TIMEOUT_MS = 15_000;
+
+async function callPreferred(
+  config: PromptConfig & { preferred: NonNullable<PromptConfig['preferred']> },
+  signal: AbortSignal,
+): Promise<LLMGatewayResult> {
+  const { model, reasoningEffort } = config.preferred;
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 0 });
+  const completion = await client.chat.completions.create({
+    model,
+    messages: [
+      {
+        role: 'system',
+        content: config.jsonMode
+          ? `${config.systemPrompt}\n\nYou must respond with a single valid JSON object only (no markdown fences).`
+          : config.systemPrompt,
+      },
+      { role: 'user', content: config.userMessage },
+    ],
+    // Reasoning models take max_completion_tokens and no temperature.
+    max_completion_tokens: config.maxTokens ?? 2048,
+    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+    ...(config.jsonMode ? { response_format: { type: 'json_object' as const } } : {}),
+  }, { signal });
+  const u = completion.usage;
+  recordServed({ provider: 'openai', model, tokensIn: u?.prompt_tokens, tokensOut: u?.completion_tokens });
+  const content = completion.choices?.[0]?.message?.content?.trim() ?? '';
+  if (!content) throw new LLMGatewayError('The preferred model returned no text', 'unknown');
+  return {
+    content,
+    toolCalls: [],
+    usage: { promptTokens: u?.prompt_tokens, completionTokens: u?.completion_tokens, totalTokens: u?.total_tokens },
+    provider: 'openai',
+    model,
+  };
+}
+
+/** Null when there is no preferred model, no key, or it failed: the caller then uses the tier. */
+async function tryPreferred(config: PromptConfig): Promise<LLMGatewayResult | null> {
+  const { preferred } = config;
+  if (!preferred || !process.env.OPENAI_API_KEY?.trim()) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PREFERRED_TIMEOUT_MS);
+  try {
+    return await callPreferred({ ...config, preferred }, controller.signal);
+  } catch (err) {
+    console.warn('[llmGateway] preferred model failed, using the tier model', {
+      model: preferred.model,
+      tier: config.tier,
+      tenantId: config.tenantId,
+      status: httpStatus(err),
+      errorName: err instanceof Error ? err.name : 'unknown',
+    });
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function executeOnce(config: PromptConfig, signal: AbortSignal): Promise<LLMGatewayResult> {
   const litellmResult = await tryViaLiteLLM(config);
   if (litellmResult) return litellmResult;
@@ -397,6 +458,9 @@ export function generateResponse(config: PromptConfig): Promise<LLMGatewayResult
 }
 
 async function generateResponseCore(config: PromptConfig): Promise<LLMGatewayResult> {
+  const preferred = await tryPreferred(config);
+  if (preferred) return preferred;
+
   const tierCfg = config.tier === LLM_TIER.FAST ? LLM_TIER_CONFIG.fast : LLM_TIER_CONFIG.complex;
   const maxRetries = tierCfg.maxRetries;
   const timeoutMs = tierCfg.timeoutMs;
