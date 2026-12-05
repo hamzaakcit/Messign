@@ -93,4 +93,9 @@ export const embeddingsQueue = new Queue('embeddings', {
 embeddingsQueue.on('error', (err) => onQueueError('embeddings', err));
 
 export { emailBulkResolveQueue, EMAIL_BULK_RESOLVE_QUEUE_NAME } from './emailBulkResolveQueue.js';
+export {
+  emailStudioQueue,
+  EMAIL_STUDIO_QUEUE_NAME,
+  enqueueEmailStudioJob,
+} from '../engage/email-studio/queue/emailStudioQueue.js';
 

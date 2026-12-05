@@ -1,8 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Filter, Globe, Mail, Send, Settings, Users, Workflow } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Filter, Globe, Mail, Send, Settings, Sparkles, Users, Workflow } from 'lucide-react';
 import { SlideOverPanel } from '@/components/ui/SlideOverPanel';
 import { cn } from '@/lib/utils';
+import { ROUTES } from '@/lib/routes';
 import { getProductSurface, type ProductSurface } from '@/lib/productSurface';
 import { useAuthStore } from '@/stores/authStore';
 import { engageMeQuery, hasAnsweredEngageMe } from './engageMe';
@@ -18,6 +20,7 @@ import { SettingsSection } from './SettingsView';
 import { useAttention } from './useAttention';
 import { allowEngageLeave } from './leaveGuard';
 import { VisitorDetail, WebsiteSection } from './WebsiteView';
+import { LucyMessagesView } from './LucyMessagesView';
 
 /**
  * The engage parts of the Lucy page (ADR-015, ADR-016): the sections as tabs, the "Go to" tiles and quick actions,
@@ -26,7 +29,7 @@ import { VisitorDetail, WebsiteSection } from './WebsiteView';
  * the host decides where each part goes.
  */
 
-export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'website' | 'settings';
+export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'lucy-messages' | 'website' | 'settings';
 /** `lucy` is the Company-OS chat; only the Lucy page has it. */
 export type Tab = 'lucy' | Section;
 export type Panel =
@@ -54,6 +57,7 @@ export const SECTIONS: Array<{ id: Section; label: string; icon: typeof Users; t
 ];
 /** Tenant admins only: website visitors, then sending settings. */
 const ADMIN_SECTIONS: Array<{ id: Section; label: string; icon: typeof Users; tint: string }> = [
+  { id: 'lucy-messages', label: 'Lucy Studio', icon: Sparkles, tint: 'text-violet-400/90' },
   { id: 'website', label: 'Website', icon: Globe, tint: 'text-cyan-300/90' },
   { id: 'settings', label: 'Settings', icon: Settings, tint: 'text-slate-300/90' },
 ];
@@ -131,9 +135,29 @@ export interface EngageWorkspace {
 export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorkspace {
   const [tab, setTab] = useState<Tab>(initial);
   const [panel, setPanel] = useState<Panel>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLinkConsumed = useRef(false);
   const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(null); }, []);
   const show = useCallback((t: Tab, p: Panel) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(p); }, []);
   const close = useCallback(() => setPanel(null), []);
+
+  useEffect(() => {
+    if (deepLinkConsumed.current || !isAdmin) return;
+    const engageTab = searchParams.get('engageTab');
+    const engagePanel = searchParams.get('engagePanel');
+    if (engageTab === 'templates' && engagePanel === 'template-new') {
+      deepLinkConsumed.current = true;
+      setTab('templates');
+      setPanel({ kind: 'template-new' });
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('engageTab');
+        next.delete('engagePanel');
+        return next;
+      }, { replace: true });
+    }
+  }, [isAdmin, searchParams, setSearchParams]);
+
   return { tab, panel, isAdmin, goTo, show, open: setPanel, close };
 }
 
@@ -170,11 +194,13 @@ export function EngageTabStrip({ workspace, withLucy = false, lucyLabel = 'Lucy'
 /** The section the workspace is on. Renders nothing while the Lucy chat tab is active. */
 export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace }): JSX.Element | null {
   const { tab, open } = workspace;
+  const userId = useAuthStore((state) => state.user?.id);
   if (tab === 'customers') return <CustomersSection onOpen={(id) => open({ kind: 'customer', id })} onNew={workspace.isAdmin ? () => open({ kind: 'customer-new' }) : undefined} />;
   if (tab === 'journeys') return <JourneysSection onOpen={(id) => open({ kind: 'journey', id })} onNew={() => open({ kind: 'journey-new' })} />;
   if (tab === 'campaigns') return <CampaignsSection onOpen={(id) => open({ kind: 'campaign', id })} onNew={() => open({ kind: 'campaign-new' })} />;
   if (tab === 'segments') return <SegmentsSection onOpen={(id) => open({ kind: 'segment', id })} onNew={() => open({ kind: 'segment-new' })} />;
   if (tab === 'templates') return <TemplatesSection onOpen={(id) => open({ kind: 'template', id })} onNew={() => open({ kind: 'template-new' })} onDrafts={() => open({ kind: 'copy-drafts' })} />;
+  if (tab === 'lucy-messages' && workspace.isAdmin) return <LucyMessagesView key={userId} />;
   if (tab === 'website' && workspace.isAdmin) return <WebsiteSection onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} />;
   if (tab === 'settings' && workspace.isAdmin) return <SettingsSection />;
   return null;
@@ -210,9 +236,12 @@ export function EngageQuickActions({ workspace }: { workspace: EngageWorkspace }
       <button type="button" onClick={() => workspace.show('segments', { kind: 'segment-new' })} className={TILE_BTN} data-testid="hub-new-segment">
         <Filter className="h-3.5 w-3.5 shrink-0 text-violet-400/90" /><span className="truncate">New segment</span>
       </button>
-      <button type="button" onClick={() => workspace.show('templates', { kind: 'template-new' })} className={cn(TILE_BTN, 'col-span-2')} data-testid="hub-new-template">
+      <button type="button" onClick={() => workspace.show('templates', { kind: 'template-new' })} className={TILE_BTN} data-testid="hub-new-template">
         <Mail className="h-3.5 w-3.5 shrink-0 text-emerald-400/90" /><span className="truncate">New template</span>
       </button>
+      <Link to={ROUTES.MARKETING_EMAIL_STUDIO} className={TILE_BTN} data-testid="hub-ai-email-studio">
+        <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" /><span className="truncate">AI Email Studio</span>
+      </Link>
     </>
   );
 }

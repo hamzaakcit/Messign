@@ -28,6 +28,9 @@ const ContentCalendarTab = React.lazy(() =>
 const BuilderSection = React.lazy(() =>
   import('./sections/BuilderSection').then((m) => ({ default: m.BuilderSection })),
 );
+const EmailStudioRoute = React.lazy(() =>
+  import('@/features/email-studio/EmailStudioRoute').then((m) => ({ default: m.EmailStudioRoute })),
+);
 
 // ---------------------------------------------------------------------------
 // Fallbacks
@@ -225,6 +228,16 @@ function MarketingRouter(): JSX.Element {
         {/* Hub — exact /marketing (handles ?panel= legacy too) */}
         <Route index element={<LegacyPanelRedirect />} />
         <Route path="offer/new" element={<LucyStudioPage />} />
+        <Route
+          path="email-studio"
+          element={
+            <ErrorBoundary resetKey="email-studio">
+              <Suspense fallback={<SectionFallback />}>
+                <EmailStudioRoute />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
 
         {/* Workspace routes — wrapped in workspace layout with Outlet */}
         <Route element={<MarketingWorkspaceLayout />}>

@@ -20,9 +20,11 @@ import { templateRouter } from './templateRoutes.js';
 import { journeyRouter } from './journeyRoutes.js';
 import { campaignRouter } from './campaignRoutes.js';
 import { copyDraftRouter } from './copyDraftRoutes.js';
+import { lucyMessageRouter } from './lucyMessageRoutes.js';
 import { settingsRouter } from './settingsRoutes.js';
 import { whatsappRouter } from './whatsappRoutes.js';
 import { reelVideoRouter } from './reels/routes.js';
+import { emailStudioRouter } from './email-studio/emailStudioRoutes.js';
 import { errorFields, logError, logInfo } from './log.js';
 import { websiteAdminRouter, websitePublicRouter, createInstallationForOrg } from './website/websiteRoutes.js';
 import { WebsiteError } from './website/errors.js';
@@ -45,12 +47,14 @@ engageRouter.use('/templates', templateRouter);
 engageRouter.use('/journeys', journeyRouter);
 engageRouter.use('/campaigns', campaignRouter);
 engageRouter.use('/copy-drafts', copyDraftRouter);
+engageRouter.use('/lucy-messages', lucyMessageRouter);
 engageRouter.use('/segments', segmentRouter);
 engageRouter.use('/settings', settingsRouter);
 engageRouter.use('/website/v1', websitePublicRouter);
 engageRouter.use('/website', websiteAdminRouter);
 engageRouter.use('/whatsapp', whatsappRouter);
 engageRouter.use('/reel-videos', reelVideoRouter);
+engageRouter.use('/email-studio', emailStudioRouter);
 
 engageRouter.get('/me', requireEngageUser, (req, res) => {
   const u = req.engageUser!;

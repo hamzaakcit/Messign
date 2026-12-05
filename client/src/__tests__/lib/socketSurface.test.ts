@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/** ADR-017: an engage session does not open the Company-OS socket (it carries presence, activity and chat broadcasts). */
+/**
+ * Engage tenants may open the socket for Email Studio progress
+ * (`email-studio:join` / `email-studio:progress`). The server still marks
+ * `engageTenant` and refuses Company-OS chat/presence handlers (ADR-017).
+ */
 
 const fake = vi.hoisted(() => ({ socket: { connected: false, auth: {} as unknown, connect: vi.fn(), emit: vi.fn(), disconnect: vi.fn(), on: vi.fn(), off: vi.fn() } }));
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => fake.socket) }));
@@ -25,20 +29,20 @@ describe('connectSocket by surface', () => {
     }
   });
 
-  it('does not connect on the engage build', async () => {
+  it('connects on the engage build for Email Studio progress', async () => {
     await connectOn('engage');
-    expect(fake.socket.connect).not.toHaveBeenCalled();
-    expect(fake.socket.emit).not.toHaveBeenCalled();
+    expect(fake.socket.connect).toHaveBeenCalledTimes(1);
+    expect(fake.socket.emit).toHaveBeenCalledWith('user:join');
   });
 
-  it('does not connect for a tenant session on a shared build', async () => {
+  it('connects for a tenant session on a shared build so Email Studio can receive progress', async () => {
     vi.stubEnv('VITE_PRODUCT_SURFACE', 'all');
     vi.resetModules();
     const { setSessionSurface } = await import('@/lib/productSurface');
     const { connectSocket } = await import('@/lib/socket');
     setSessionSurface('engage');
     connectSocket('u1');
-    expect(fake.socket.connect).not.toHaveBeenCalled();
+    expect(fake.socket.connect).toHaveBeenCalledTimes(1);
     setSessionSurface(null);
   });
 });

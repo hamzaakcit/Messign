@@ -206,6 +206,18 @@ export const SEEDERS: Record<string, Seeder> = {
   audit_log: async (c, org) => {
     await c.query(`SELECT engage.audit_append($1::uuid, 'system', 'tenant.created', 'tenant', $1::text, '{}'::jsonb)`, [org]);
   },
+  ai_email_projects: async (c, org) => {
+    await seedAiEmailProject(c, org);
+  },
+  ai_email_generations: async (c, org) => {
+    const projectId = await seedAiEmailProject(c, org);
+    await c.query(
+      `INSERT INTO engage.ai_email_generations
+        (organization_id, project_id, version_number, generation_type, prompt, generated_assets, metrics)
+       VALUES ($1, $2, 1, 'full', 'Seed prompt long enough for the check.', '{}'::jsonb, '{}'::jsonb)`,
+      [org, projectId],
+    );
+  },
   ops_alerts: async (c, org) => {
     await c.query(`INSERT INTO engage.ops_alerts (organization_id, rule, subject, severity, data) VALUES ($1, 'provider_failing', $2, 'warning', '{}'::jsonb)`, [org, `seed-${Math.random()}`]);
   },
@@ -443,5 +455,14 @@ async function seedSegment(c: pg.PoolClient, org: string): Promise<string> {
   const r = await c.query<{ id: string }>(
     `INSERT INTO engage.segments (organization_id, key, name) VALUES ($1, $2, 'seed') RETURNING id`,
     [org, `seed-${Math.random().toString(36).slice(2, 12)}`]);
+  return r.rows[0]!.id;
+}
+
+async function seedAiEmailProject(c: pg.PoolClient, org: string): Promise<string> {
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO engage.ai_email_projects (organization_id, created_by, title, brand_context, latest_status)
+     VALUES ($1, gen_random_uuid(), $2, '{}'::jsonb, 'idle') RETURNING id`,
+    [org, `Seed AI email ${Math.random().toString(36).slice(2, 8)}`],
+  );
   return r.rows[0]!.id;
 }
