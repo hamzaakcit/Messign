@@ -27,6 +27,7 @@ import {
   type ConsentCommand,
   parseConsentReceipt,
   parseEventsResult,
+  parsePopupCampaignsBody,
   parsePushConfigBody,
   parsePushStatusBody,
   parsePushSubscribeBody,
@@ -46,12 +47,28 @@ import {
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
+import type { FetchCampaignsOutcome, PopupHost } from './popup.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
+declare const __MESSIGN_POPUP_CHUNK__: string;
 
 const API_ORIGIN: string = __MESSIGN_API_ORIGIN__;
 const SDK_MAJOR: string = __MESSIGN_SDK_MAJOR__;
+const POPUP_CHUNK: string = __MESSIGN_POPUP_CHUNK__;
+/** Resolved from the loader's own `<script data-messign-runtime="1" src="...">` tag, which stays in the
+ * DOM after it runs — so the lazily-loaded popup chunk can be resolved relative to wherever *this*
+ * runtime file was actually served from, not a hardcoded host. Reading the tagged element rather than
+ * `document.currentScript` avoids depending on exactly when this code runs relative to script execution
+ * (inline-execution test harnesses in particular can leave `currentScript.src` empty even though the
+ * real tag, with its real `src`, is sitting right there in the DOM). */
+const RUNTIME_BASE: string | null = (() => {
+  try {
+    return document.querySelector<HTMLScriptElement>('script[data-messign-runtime="1"]')?.src || null;
+  } catch {
+    return null;
+  }
+})();
 const RESOLVE_PATH = '/api/engage/website/v1/resolve';
 const VISITOR_PATH = '/api/engage/website/v1/visitors';
 const POLICY_PATH = '/api/engage/website/v1/consent/policy';
@@ -61,6 +78,7 @@ const PUSH_CONFIG_PATH = '/api/engage/website/v1/push/config';
 const PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
 const PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 const PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
+const POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
 /** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
  * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
 const PUSH_SW_PATH = '/messign-push-sw.js';
@@ -153,6 +171,7 @@ function dispatch(args: unknown[]): void {
     else if (name === 'pushSubscribe') onPushSubscribe(args[1]);
     else if (name === 'pushUnsubscribe') onPushUnsubscribe(args[1]);
     else if (name === 'pushStatus') onPushStatus(args[1]);
+    else if (name === 'popups') onPopups();
     else debug('unsupported command', { command: commandName(name) });
   } catch {
     debug('command failed');
@@ -966,6 +985,113 @@ function onConsentBanner(payload: unknown): void {
   void mountConsentBanner(host, options);
 }
 
+/**
+ * `Messign('popups')` (Phase 8C): fetches eligible published campaigns and mounts whichever have
+ * `trigger.type === 'page_load'` — the only trigger with real meaning before 8F's trigger engine exists.
+ * Deliberately not part of `init`: showing a campaign on a live customer page is exactly the kind of
+ * "automatic production campaign activation" requirement §7 forbids, so a page must call this on
+ * purpose. `onPage` re-runs it (debounced) so an SPA route change can surface a newly-eligible campaign.
+ */
+type PopupChunkGlobal = { init: (host: PopupHost) => Promise<void>; refresh: (host: PopupHost) => Promise<void> };
+let popupsRequested = false;
+let popupChunkState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+let popupsRefreshAt = 0;
+const POPUPS_REFRESH_MIN_MS = 5000;
+
+function onPopups(): void {
+  if (!started || !activeSiteKey) {
+    debug('ignored popups');
+    return;
+  }
+  popupsRequested = true;
+  ensurePopupChunk(() => {
+    const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
+    const siteKey = activeSiteKey;
+    if (chunk && siteKey) void chunk.init(buildPopupHost(siteKey));
+  });
+}
+
+function maybeRefreshPopups(): void {
+  if (!popupsRequested || !activeSiteKey) return;
+  const now = Date.now();
+  if (now - popupsRefreshAt < POPUPS_REFRESH_MIN_MS) return;
+  popupsRefreshAt = now;
+  const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
+  if (chunk) void chunk.refresh(buildPopupHost(activeSiteKey));
+}
+
+/** Injects the popup chunk's `<script>` tag at most once per page, resolved relative to this runtime's
+ * own URL (`RUNTIME_BASE`). `onReady` runs once the chunk has registered its global, immediately if it
+ * already has (a second `Messign('popups')` call, or `onPage` racing the first load). */
+function ensurePopupChunk(onReady: () => void): void {
+  if (popupChunkState === 'ready') {
+    onReady();
+    return;
+  }
+  if (popupChunkState === 'loading') {
+    pendingPopupChunkCallbacks.push(onReady);
+    return;
+  }
+  if (popupChunkState === 'failed' || !RUNTIME_BASE) {
+    debug('popups chunk unavailable');
+    return;
+  }
+  popupChunkState = 'loading';
+  pendingPopupChunkCallbacks.push(onReady);
+  try {
+    const el = document.createElement('script');
+    el.async = true;
+    el.src = new URL(POPUP_CHUNK, RUNTIME_BASE).href;
+    el.setAttribute('data-messign-popup-chunk', '1');
+    el.onload = () => {
+      popupChunkState = 'ready';
+      const callbacks = pendingPopupChunkCallbacks.splice(0);
+      callbacks.forEach((cb) => cb());
+    };
+    el.onerror = () => {
+      popupChunkState = 'failed';
+      pendingPopupChunkCallbacks.length = 0;
+      debug('popups chunk failed to load');
+    };
+    (document.head || document.documentElement).appendChild(el);
+  } catch {
+    popupChunkState = 'failed';
+    pendingPopupChunkCallbacks.length = 0;
+  }
+}
+const pendingPopupChunkCallbacks: Array<() => void> = [];
+
+function buildPopupHost(siteKey: string): PopupHost {
+  return {
+    fetchCampaigns: () => fetchPopupCampaigns(siteKey),
+    reportEvent: (name, category, properties) => { void enqueueEvent(name, category, properties); },
+    debug,
+  };
+}
+
+async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutcome> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { kind: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}`, {
+      method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+    });
+    if (response.status !== 200) {
+      release(response);
+      return { kind: 'unavailable' };
+    }
+    const parsed = await readJson(response);
+    const body = parsePopupCampaignsBody(parsed);
+    return body ? { kind: 'ok', campaigns: body.campaigns } : { kind: 'unavailable' };
+  } catch (err) {
+    return { kind: isAbort(err) ? 'unavailable' : 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function consentTurn(
   siteKey: string,
   origin: string,
@@ -1435,6 +1561,7 @@ function onPage(payload: unknown): void {
     ...extra,
   };
   void enqueueEvent('page_view', null, properties);
+  maybeRefreshPopups();
 }
 
 function readPageProperties(payload: unknown): Record<string, unknown> | undefined {

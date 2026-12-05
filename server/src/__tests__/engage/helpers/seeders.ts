@@ -378,6 +378,24 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, $3)`,
       [org, campaign.rows[0]!.id, sub.rows[0]!.id]);
   },
+  website_popup_campaigns: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    await c.query(
+      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name)
+       VALUES ($1, $2, 'Seed campaign')`,
+      [org, id]);
+  },
+  website_popup_campaign_versions: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    const campaign = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name)
+       VALUES ($1, $2, 'Seed campaign') RETURNING id`,
+      [org, id]);
+    await c.query(
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, version, format, design_document)
+       VALUES ($1, $2, 1, 'centered_modal', '{"schemaVersion":"popup-v1","root":{"id":"root","type":"container","props":{}}}'::jsonb)`,
+      [org, campaign.rows[0]!.id]);
+  },
 };
 
 /** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */

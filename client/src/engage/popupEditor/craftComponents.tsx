@@ -1,0 +1,165 @@
+import React from 'react';
+import { useNode, type UserComponent } from '@craftjs/core';
+import { UNKNOWN_RESOLVED_NAME } from './craftSchema.js';
+
+/**
+ * Craft.js "user components" (Phase 8D.1) — the editor-only, React-based drag/drop/selection adapter
+ * `popupPlacement.ts`'s docs anticipated. These are intentionally simple today: enough for Craft.js to
+ * mount, select and serialize every node type the schema defines, which is what 8D.1 needs to prove.
+ * Pixel-accurate parity with `popupRender.ts`'s actual DOM output is 8D.7's job (visual-parity tests
+ * against the real SDK renderer) — these are not, and must never become, a second rendering engine for
+ * published campaigns; the published artifact a visitor sees is always `popupRender.ts`'s output, never
+ * this file's.
+ */
+
+function connectRef<T extends HTMLElement>(connect: (el: T) => T, drag: (el: T) => T) {
+  return (el: T | null) => { if (el) connect(drag(el)); };
+}
+
+const Heading: UserComponent<{ text?: string; level?: number }> = ({ text = 'Heading', level = 2 }) => {
+  const { connectors: { connect, drag } } = useNode();
+  const Tag = (`h${Math.min(6, Math.max(1, level))}` as unknown) as 'h1';
+  return <Tag ref={connectRef(connect, drag)}>{text}</Tag>;
+};
+Heading.craft = { displayName: 'Heading', props: { text: 'Heading', level: 2 } };
+
+const Text: UserComponent<{ text?: string }> = ({ text = 'Text' }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <p ref={connectRef(connect, drag)}>{text}</p>;
+};
+Text.craft = { displayName: 'Text', props: { text: 'Text' } };
+
+const ImageComponent: UserComponent<{ src?: string; alt?: string }> = ({ src, alt = '' }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return src
+    ? <img ref={connectRef(connect, drag)} src={src} alt={alt} style={{ maxWidth: '100%' }} />
+    : <div ref={connectRef(connect, drag)} style={{ padding: 24, textAlign: 'center', border: '1px dashed #ccc', color: '#888' }}>Image</div>;
+};
+ImageComponent.craft = { displayName: 'Image', props: { alt: '' } };
+
+const ButtonComponent: UserComponent<{ label?: string; action?: unknown }> = ({ label = 'Button' }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <button type="button" ref={connectRef(connect, drag)}>{label}</button>;
+};
+ButtonComponent.craft = { displayName: 'Button', props: { label: 'Button', action: { type: 'close' } } };
+
+function fieldComponent(displayName: string, inputType: string): UserComponent<{ label?: string; name?: string }> {
+  const Field: UserComponent<{ label?: string; name?: string }> = ({ label = displayName }) => {
+    const { connectors: { connect, drag } } = useNode();
+    return <label ref={connectRef(connect, drag)}><span>{label}</span><input type={inputType} readOnly /></label>;
+  };
+  Field.craft = { displayName, props: { label: displayName, name: displayName.toLowerCase().replace(/\s+/g, '_') } };
+  return Field;
+}
+const InputField = fieldComponent('Input Field', 'text');
+const EmailField = fieldComponent('Email Field', 'email');
+const PhoneField = fieldComponent('Phone Field', 'tel');
+
+const Checkbox: UserComponent<{ label?: string; name?: string }> = ({ label = 'Checkbox' }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <label ref={connectRef(connect, drag)}><input type="checkbox" readOnly /><span>{label}</span></label>;
+};
+Checkbox.craft = { displayName: 'Checkbox', props: { label: 'Checkbox', name: 'opt_in' } };
+
+const Divider: UserComponent = () => {
+  const { connectors: { connect, drag } } = useNode();
+  return <hr ref={connectRef(connect, drag)} />;
+};
+Divider.craft = { displayName: 'Divider', props: {} };
+
+const Spacer: UserComponent<{ height?: number }> = ({ height = 16 }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <div ref={connectRef(connect, drag)} style={{ height, background: 'repeating-linear-gradient(45deg,#eee,#eee 4px,#fff 4px,#fff 8px)' }} />;
+};
+Spacer.craft = { displayName: 'Spacer', props: { height: 16 } };
+
+const Countdown: UserComponent<{ endsAt?: string; expiredBehavior?: string }> = () => {
+  const { connectors: { connect, drag } } = useNode();
+  return <div ref={connectRef(connect, drag)} role="timer">00:00:00</div>;
+};
+Countdown.craft = { displayName: 'Countdown', props: { endsAt: new Date(Date.now() + 3600_000).toISOString(), expiredBehavior: 'hide' } };
+
+const CouponCode: UserComponent<{ code?: string }> = ({ code = 'CODE10' }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <div ref={connectRef(connect, drag)}><code>{code}</code></div>;
+};
+CouponCode.craft = { displayName: 'Coupon Code', props: { code: 'CODE10' } };
+
+const CloseButton: UserComponent = () => {
+  const { connectors: { connect, drag } } = useNode();
+  return <button type="button" ref={connectRef(connect, drag)} aria-label="Close">×</button>;
+};
+CloseButton.craft = { displayName: 'Close Button', props: {} };
+
+const ConsentCheckbox: UserComponent<{ label?: string; category?: string }> = ({ label = 'I agree to receive marketing messages' }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <label ref={connectRef(connect, drag)}><input type="checkbox" readOnly /><span>{label}</span></label>;
+};
+ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'website_marketing', label: 'I agree to receive marketing messages' } };
+
+const Container: UserComponent<{ children?: React.ReactNode }> = ({ children }) => {
+  const { connectors: { connect, drag } } = useNode();
+  const empty = React.Children.count(children) === 0;
+  return (
+    <div ref={connectRef(connect, drag)} style={{ minHeight: 24 }}>
+      {empty
+        ? <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13, border: '1px dashed #ddd', borderRadius: 6 }}>Drag or click a component to add it here</div>
+        : children}
+    </div>
+  );
+};
+Container.craft = { displayName: 'Container', isCanvas: true, props: {} };
+
+const Columns: UserComponent<{ count?: number; children?: React.ReactNode }> = ({ count = 2, children }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <div ref={connectRef(connect, drag)} style={{ display: 'grid', gridTemplateColumns: `repeat(${count}, 1fr)`, gap: 12 }}>{children}</div>;
+};
+Columns.craft = { displayName: 'Columns', isCanvas: true, props: { count: 2 } };
+
+const FormComponent: UserComponent<{ children?: React.ReactNode; submitAction?: unknown }> = ({ children }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <div ref={connectRef(connect, drag)} style={{ minHeight: 24, border: '1px dashed #ccc', padding: 8 }}>{children}</div>;
+};
+FormComponent.craft = { displayName: 'Form', isCanvas: true, props: { submitAction: { type: 'submit_form' } } };
+
+const Step: UserComponent<{ title?: string; children?: React.ReactNode }> = ({ title = 'Step', children }) => {
+  const { connectors: { connect, drag } } = useNode();
+  return <div ref={connectRef(connect, drag)} style={{ minHeight: 24 }}><strong>{title}</strong>{children}</div>;
+};
+Step.craft = { displayName: 'Step', isCanvas: true, props: { title: 'Step' } };
+
+/** What a node whose type isn't in this resolver map (a future schema version's component, same
+ * forward-compatibility case `popupRender.ts`'s own placeholder handles) shows in the editor — visible
+ * here, unlike the silent SDK placeholder, since an editor should tell a marketer something exists that
+ * this version of the tool cannot yet edit, rather than hiding it. */
+const Unknown: UserComponent = () => {
+  const { connectors: { connect, drag }, data } = useNode((node) => ({ data: node.data }));
+  return (
+    <div ref={connectRef(connect, drag)} style={{ padding: 12, border: '1px dashed #c00', color: '#c00', fontSize: 12 }}>
+      Unsupported component ({String(data.custom?.msType ?? 'unknown')}) — upgrade the editor to edit this.
+    </div>
+  );
+};
+Unknown.craft = { displayName: 'Unsupported' };
+
+export const CRAFT_RESOLVER: Record<string, UserComponent> = {
+  heading: Heading,
+  text: Text,
+  image: ImageComponent,
+  button: ButtonComponent,
+  input_field: InputField,
+  email_field: EmailField,
+  phone_field: PhoneField,
+  checkbox: Checkbox,
+  divider: Divider,
+  spacer: Spacer,
+  countdown: Countdown,
+  coupon_code: CouponCode,
+  close_button: CloseButton,
+  consent_checkbox: ConsentCheckbox,
+  container: Container,
+  columns: Columns,
+  form: FormComponent,
+  step: Step,
+  [UNKNOWN_RESOLVED_NAME]: Unknown,
+};

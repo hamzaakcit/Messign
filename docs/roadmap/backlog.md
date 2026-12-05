@@ -1,6 +1,6 @@
 # Backlog
 
-**Convention:** Work packages (WP) are session-sized and ordered. Status: `todo` · `in-progress` · `done` · `blocked(reason)` · `dropped`. Update this file at the end of every session. Week mapping: `90-day-roadmap.md`. Content studio packages (CS) are a parallel track: `content-studio-90-day.md`. The marketing counter (MC) is a parallel evening track: `marketing-counter-120-day.md`. Default the next session to the Engage WP table unless the founder picks an MC row.
+**Convention:** Work packages (WP) are session-sized and ordered. Status: `todo` · `in-progress` · `done` · `blocked(reason)` · `dropped`. Update this file at the end of every session. Week mapping: `90-day-roadmap.md`. Content studio packages (CS) are a parallel track: `content-studio-90-day.md`. The marketing counter (MC) is a parallel evening track: `marketing-counter-120-day.md`. Website pop-ups (8A–8L) are a parallel track: `phase8-popups-plan.md`. Default the next session to the Engage WP table unless the founder picks an MC row.
 
 ## Ready / committed (90 days)
 
@@ -51,6 +51,26 @@
 | WP-39 | Email domain authentication check: look up SPF, DKIM and DMARC for the domain of the email account's From address (DNS, read-only), show the result in Settings, and set the `email_domain_authenticated` readiness item from the result instead of by hand. Re-check on demand and before live mode | P1 | W11 | done (ADR-020; Settings card; a pass expires after 30 days in live mode; hourly scheduled re-check, migration 132) | A domain with SPF, DKIM and DMARC records marks the item satisfied; a domain missing any of them does not, and the live gate denies. The lookup never sends mail and never logs more than the domain name |
 | WP-33 | Onboarding kit (CSV templates, readiness checklist, DPA/DNS/başlık list, demo script) + runbook + kill-switch drill. The checklist includes: sender name set in Settings, and the email account's From name equal to it (the send gate denies a mismatch, `sender_identity_mismatch`) | P0 | W13 | done (kit in `docs/onboarding/` (`onboarding-checklist.md` is compared with `REQUIRED_READINESS` by `engageOnboardingChecklist`; CSV templates run through the real parsers; the checklist walked through the Settings API to a sending tenant); `docs/runbooks/pilot-runbook.md`; `npm run engage:kill-switch-drill` with a scratch-database result in `docs/quality/kill-switch-drill-wp33.md`. **Open for Hamza:** the drill on the real environment (Railway timing, runbook 6) was not run here, so pilot gate 6 is evidenced for the mechanism only) | Checklist maps 1:1 to `tenant_readiness`; a tenant with matching sender and From names sends, one with differing names is denied |
 | WP-34 | Business-start dry run: onboard a fresh synthetic tenant from zero using only the kit | P0 | W13 | todo | ≤ 1 working day; gates 4–8 evidenced |
+
+## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)
+
+Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export, business-start dry run) remain open P0 items on the main Engage table — Phase 8 proceeds in parallel per Hamza's 2026-12-01 decision, not in place of them. Full 8A–8L enterprise scope approved (no narrow-slice detour); AI generation (8K) deferred to the end; architecture (own schema, Craft.js editor shell, Shadow-DOM SDK renderer) confirmed.
+
+| WP | Title | Pri | Status | Acceptance (short) |
+|---|---|---|---|---|
+| 8A | Architecture audit, build-vs-integrate decisions, 8A–8L roadmap | P0 | done | Roadmap approved by Hamza; no app code |
+| 8B | Migrations, campaign model, lifecycle API | P0 | done (ADR-027; migration 154; `popupSchema.ts`/`popupCampaigns.ts`; 43 new tests) | Additive migrations; lifecycle API matches §3.5 |
+| 8C | SDK rendering engine (Shadow DOM runtime, public endpoints) | P0 | done (ADR-028; lazy-loaded chunk, +3.7%/+4.3% bundle cost when unused; 62 new tests) | Renders from schema only; unknown node types dropped |
+| 8D.1 | Craft.js integration, editor architecture, schema adapters | P0 | done (ADR-029; cross-workspace adapter; found + fixed an SDK-parser URL-validation gap) | Real Craft.js engine round-trips a document losslessly; zero Craft.js/React in the public SDK |
+| 8D.2-8D.8 | Visual drag-and-drop editor shell, properties, layers, responsive/multi-step editing, autosave, shared-renderer preview, polish (Craft.js shell) | P0 | todo | Component palette matches §4 list; no raw HTML/script path |
+| 8E | Responsive templates + asset integration | P1 | todo | Templates editable, responsive |
+| 8F | Behavioral trigger engine | P0 | todo | Triggers fire per §7; consent-gated |
+| 8G | Audience targeting + frequency capping + arbitration | P0 | todo | Extends `pushAudience.ts`; deterministic arbitration |
+| 8H | Lead capture + profile integration | P0 | todo | No silent profile overwrite; channel consent stays separate |
+| 8I | A/B testing | P1 | todo | Stable variant assignment; no automatic winner selection |
+| 8J | Analytics + conversion attribution | P0 | todo | Every metric has a written denominator |
+| 8K | AI campaign creation | P1 | todo | Drafts only; schema-validated output |
+| 8L | Security hardening, browser testing, performance, docs | P0 | todo | Dedicated security review closed |
 
 ## Content studio track (parallel — do not displace the Engage table)
 
