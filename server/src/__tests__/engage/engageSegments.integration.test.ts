@@ -148,7 +148,8 @@ describe.skipIf(!adminUrl)('segments (real Postgres, HTTP)', () => {
         if (k === 2) orders.push({ p: pid, at: day(150), total: 150 });
         if (k === 5) orders.push({ p: pid, at: day(150), total: 100 });
         if (k === 3) { orders.push({ p: pid, at: day(200), total: '75.50' }, { p: pid, at: day(20), total: 'not a number' }); }
-        if (k === 4) orders.push({ p: pid, at: day(120), total: 10 }, { p: pid, at: day(400), total: 20 });
+        // Stay inside the fixture's 399-day partition window (tenancyFixture / ensure_event_partition).
+        if (k === 4) orders.push({ p: pid, at: day(120), total: 10 }, { p: pid, at: day(390), total: 20 });
       });
       orders.push({ p: idOf.get('o-0')!, at: new Date(at.getTime() + 2 * DAY).toISOString(), total: 999 }); // after the evaluation time: not counted
       await f.admin.query(
