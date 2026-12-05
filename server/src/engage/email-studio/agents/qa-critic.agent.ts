@@ -201,25 +201,29 @@ export async function runEmailQACritic(params: {
     }
   }
 
-  // 2b. Unsubscribe merge-tag / opt-out affordance (engage send gate)
-  const htmlHasUnsub =
-    /\{\{\s*unsubscribe_url\s*\}\}/i.test(params.compiledHtml)
-    || /unsubscribe/i.test(params.compiledHtml);
-  const textHasUnsub =
-    /\{\{\s*unsubscribe_url\s*\}\}/i.test(params.plainText)
-    || /unsubscribe|abonelikten/i.test(params.plainText);
-  if (htmlHasUnsub || textHasUnsub) {
+  // 2b. Engage send gate requires the real merge-tag, not the English word alone.
+  const unsubTag = /\{\{\s*unsubscribe_url\s*\}\}/i;
+  const htmlHasUnsub = unsubTag.test(params.compiledHtml);
+  const textHasUnsub = unsubTag.test(params.plainText);
+  if (htmlHasUnsub && textHasUnsub) {
     checks.push({
       code: 'UNSUBSCRIBE_PRESENT',
       severity: 'pass',
-      message: 'Unsubscribe affordance or {{unsubscribe_url}} merge-tag is present.',
+      message: '{{unsubscribe_url}} merge-tag is present in HTML and plain text.',
+    });
+  } else if (htmlHasUnsub || textHasUnsub) {
+    score -= 10;
+    checks.push({
+      code: 'UNSUBSCRIBE_PARTIAL',
+      severity: 'warning',
+      message: '{{unsubscribe_url}} must appear in both compiled HTML and plain text.',
     });
   } else {
     score -= 25;
     checks.push({
       code: 'UNSUBSCRIBE_MISSING',
       severity: 'critical',
-      message: 'Footer must include {{unsubscribe_url}} (or clear unsubscribe copy) before the email can be marked ready.',
+      message: 'Footer must include {{unsubscribe_url}} before the email can be marked ready.',
     });
   }
 

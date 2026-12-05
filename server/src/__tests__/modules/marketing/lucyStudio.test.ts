@@ -10,6 +10,11 @@ vi.mock('../../../engage/email-studio/queue/emailStudioQueue.js', () => ({
   enqueueEmailStudioJob: vi.fn(),
 }));
 
+vi.mock('../../../engage/email-studio/queue/emailStudioRealtime.js', () => ({
+  emitEmailStudioQueued: vi.fn(),
+  emitEmailStudioProgress: vi.fn(),
+}));
+
 import {
   briefFromDurationSelection,
   coerceReelProfile,

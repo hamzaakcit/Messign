@@ -3,6 +3,7 @@
  * (subject, preheader, HTML, plain text) for engage templates / campaigns.
  */
 import { AiEmailRepository, type AiEmailGenerationRow } from './aiEmailRepository.js';
+import { rewriteEngageMergeTags } from './exportMergeTags.js';
 
 export interface CampaignReadyEmailPayload {
   projectId: string;
@@ -27,6 +28,7 @@ function readQaStatus(qa: AiEmailGenerationRow['qa_report']): string {
 /**
  * Loads a project generation and returns production-ready email fields for campaign handoff.
  * Defaults to the newest version when `versionNumber` is omitted.
+ * Merge tags are rewritten to Engage template grammar before return.
  */
 export async function exportGenerationForCampaign(params: {
   organizationId: string;
@@ -49,10 +51,10 @@ export async function exportGenerationForCampaign(params: {
   return {
     projectId: data.project.id,
     versionNumber: targetGen.version_number,
-    subjectLine: targetGen.copy_deck?.subjectLine || data.project.title,
-    preheaderText: targetGen.copy_deck?.preheaderText || '',
-    htmlBody: targetGen.compiled_html,
-    plainTextBody: targetGen.plain_text || '',
+    subjectLine: rewriteEngageMergeTags(targetGen.copy_deck?.subjectLine || data.project.title),
+    preheaderText: rewriteEngageMergeTags(targetGen.copy_deck?.preheaderText || ''),
+    htmlBody: rewriteEngageMergeTags(targetGen.compiled_html),
+    plainTextBody: rewriteEngageMergeTags(targetGen.plain_text || ''),
     generatorSource: 'ai-email-studio',
     qaStatus: readQaStatus(targetGen.qa_report),
   };

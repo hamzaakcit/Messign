@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Socket } from 'socket.io-client';
 import { fetchAPI } from '@/lib/apiCore';
+import { sanitizeBrandContextForApi } from '../lib/sanitizeBrandContext';
 import {
   useEmailStudioStore,
   type BrandContextDraft,
@@ -81,6 +82,56 @@ export interface EmailStudioProject {
   updated_at: string;
 }
 
+function hydratePipelineFromProject(project: EmailStudioProject): Partial<LivePipelineStatus> {
+  switch (project.latest_status) {
+    case 'queued':
+      return {
+        isRunning: true,
+        stage: 'queued',
+        agentName: 'StudioOrchestrator',
+        progressPercent: 5,
+        message: 'Email Studio job queued…',
+        error: undefined,
+      };
+    case 'generating':
+      return {
+        isRunning: true,
+        stage: 'creative_director',
+        agentName: 'StudioOrchestrator',
+        progressPercent: 20,
+        message: 'Multi-agent pipeline is running…',
+        error: undefined,
+      };
+    case 'failed':
+      return {
+        isRunning: false,
+        stage: 'failed',
+        agentName: 'PipelineGuard',
+        progressPercent: 100,
+        message: project.last_error || 'Generation failed.',
+        error: project.last_error || 'Generation failed.',
+      };
+    case 'ready':
+      return {
+        isRunning: false,
+        stage: 'completed',
+        agentName: 'StudioOrchestrator',
+        progressPercent: 100,
+        message: 'Ready.',
+        error: undefined,
+      };
+    default:
+      return {
+        isRunning: false,
+        stage: 'idle',
+        agentName: '',
+        progressPercent: 0,
+        message: '',
+        error: undefined,
+      };
+  }
+}
+
 export function useEmailStudioProjects() {
   return useQuery({
     queryKey: PROJECTS_KEY,
@@ -89,31 +140,88 @@ export function useEmailStudioProjects() {
 }
 
 export function useEmailStudioProjectDetail(projectId: string | null) {
-  return useQuery({
+  const brandHydratedRef = useRef<string | null>(null);
+  const statusHydratedRef = useRef<string | null>(null);
+
+  const query = useQuery({
     queryKey: projectId ? projectKey(projectId) : ['ai-email-studio', 'project', 'none'],
     queryFn: () =>
       fetchAPI<{ project: EmailStudioProject; generations: EmailGenerationVersion[] }>(
         `/engage/email-studio/projects/${projectId}`,
       ),
     enabled: Boolean(projectId),
+    refetchInterval: (q) => {
+      const status = q.state.data?.project.latest_status;
+      return status === 'queued' || status === 'generating' ? 4000 : false;
+    },
   });
+
+  useEffect(() => {
+    if (!projectId || !query.data?.project) return;
+    const project = query.data.project;
+    const store = useEmailStudioStore.getState();
+
+    if (brandHydratedRef.current !== projectId) {
+      brandHydratedRef.current = projectId;
+      const brand = project.brand_context ?? {};
+      store.updateBrandContext({
+        brandName: typeof brand.brandName === 'string' ? brand.brandName : '',
+        logoUrl: typeof brand.logoUrl === 'string' ? brand.logoUrl : '',
+        primaryColor: typeof brand.primaryColor === 'string' ? brand.primaryColor : '#111111',
+        secondaryColor: typeof brand.secondaryColor === 'string' ? brand.secondaryColor : '#C8A97E',
+        productDetails: typeof brand.productDetails === 'string' ? brand.productDetails : '',
+        offerDetails: typeof brand.offerDetails === 'string' ? brand.offerDetails : '',
+        targetAudience: typeof brand.targetAudience === 'string' ? brand.targetAudience : '',
+        toneOfVoice: typeof brand.toneOfVoice === 'string' ? brand.toneOfVoice : 'Editorial, refined, high-converting',
+      });
+      if (brand.language === 'tr' || brand.language === 'en') {
+        store.setLanguage(brand.language);
+      }
+    }
+
+    const statusKey = `${projectId}:${project.latest_status}:${project.last_error ?? ''}`;
+    const live = store.pipelineStatus;
+    const socketAhead =
+      live.isRunning
+      && live.stage !== 'idle'
+      && live.stage !== 'queued'
+      && (project.latest_status === 'queued' || project.latest_status === 'generating');
+
+    if (!socketAhead && statusHydratedRef.current !== statusKey) {
+      statusHydratedRef.current = statusKey;
+      store.updatePipelineStatus(hydratePipelineFromProject(project));
+    }
+
+    const gens = query.data.generations;
+    if (gens.length > 0 && store.selectedVersionNumber == null) {
+      store.setSelectedVersion(gens[0]!.version_number);
+    }
+  }, [projectId, query.data]);
+
+  return query;
 }
 
 export function useGenerateEmailMutation() {
   const queryClient = useQueryClient();
-  const { setActiveProject, updatePipelineStatus } = useEmailStudioStore();
+  const { setActiveProject, updatePipelineStatus, language } = useEmailStudioStore();
 
   return useMutation({
     mutationFn: (payload: {
       title?: string;
       prompt: string;
       brandContext: Partial<BrandContextDraft>;
+      language?: 'en' | 'tr';
     }) =>
       fetchAPI<{ project: EmailStudioProject; jobId: string }>(
         '/engage/email-studio/projects/generate',
         {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            title: payload.title,
+            prompt: payload.prompt,
+            language: payload.language ?? language,
+            brandContext: sanitizeBrandContextForApi(payload.brandContext),
+          }),
         },
       ),
     onMutate: () => {
@@ -144,7 +252,7 @@ export function useGenerateEmailMutation() {
 }
 
 export function useReviseEmailMutation() {
-  const { updatePipelineStatus } = useEmailStudioStore();
+  const { updatePipelineStatus, language } = useEmailStudioStore();
 
   return useMutation({
     mutationFn: (payload: {
@@ -152,6 +260,7 @@ export function useReviseEmailMutation() {
       prompt: string;
       parentVersion?: number;
       targetSectionId?: string;
+      language?: 'en' | 'tr';
     }) =>
       fetchAPI<{ projectId: string; jobId: string; status: string }>(
         `/engage/email-studio/projects/${payload.projectId}/revise`,
@@ -161,6 +270,7 @@ export function useReviseEmailMutation() {
             prompt: payload.prompt,
             parentVersion: payload.parentVersion,
             targetSectionId: payload.targetSectionId,
+            language: payload.language ?? language,
           }),
         },
       ),
@@ -207,16 +317,24 @@ export function useExportToCampaignMutation() {
 
 /**
  * Subscribes to Socket.io `email-studio:progress` events for the active project.
- * Joins via `email-studio:join` (server validates org ownership).
+ * Joins via `email-studio:join` after the socket is connected (server validates org ownership).
  */
 export function useEmailStudioSocketSync(socket: Socket | null, projectId: string | null): void {
   const queryClient = useQueryClient();
-  const { updatePipelineStatus, setSelectedVersion, setRevisionInput } = useEmailStudioStore();
+  const { updatePipelineStatus, setSelectedVersion, setRevisionInput, setPreviewHtml } = useEmailStudioStore();
 
   useEffect(() => {
     if (!socket || !projectId) return;
 
-    socket.emit('email-studio:join', { projectId });
+    const join = (): void => {
+      socket.emit('email-studio:join', { projectId });
+    };
+
+    if (socket.connected) {
+      join();
+    } else {
+      socket.once('connect', join);
+    }
 
     const handleProgress = (event: {
       projectId: string;
@@ -225,11 +343,30 @@ export function useEmailStudioSocketSync(socket: Socket | null, projectId: strin
       progressPercent: number;
       message: string;
       versionNumber?: number;
+      previewHtml?: string;
       error?: string;
     }) => {
       if (event.projectId !== projectId) return;
 
+      // Ignore premature completed without a persisted version (race with DB save).
+      if (event.stage === 'completed' && event.versionNumber == null) {
+        if (event.previewHtml) setPreviewHtml(event.previewHtml);
+        updatePipelineStatus({
+          isRunning: true,
+          stage: 'qa_critic',
+          agentName: event.agentName,
+          progressPercent: Math.min(event.progressPercent, 97),
+          message: event.message || 'Persisting compiled HTML…',
+          error: undefined,
+        });
+        return;
+      }
+
       const isTerminal = event.stage === 'completed' || event.stage === 'failed';
+
+      if (event.previewHtml) {
+        setPreviewHtml(event.previewHtml);
+      }
 
       updatePipelineStatus({
         isRunning: !isTerminal,
@@ -253,7 +390,8 @@ export function useEmailStudioSocketSync(socket: Socket | null, projectId: strin
     socket.on('email-studio:progress', handleProgress);
     return () => {
       socket.off('email-studio:progress', handleProgress);
+      socket.off('connect', join);
       socket.emit('email-studio:leave', { projectId });
     };
-  }, [socket, projectId, queryClient, updatePipelineStatus, setSelectedVersion, setRevisionInput]);
+  }, [socket, projectId, queryClient, updatePipelineStatus, setSelectedVersion, setRevisionInput, setPreviewHtml]);
 }

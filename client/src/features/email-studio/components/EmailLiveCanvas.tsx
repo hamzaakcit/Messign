@@ -7,6 +7,19 @@ interface EmailLiveCanvasProps {
   generation: EmailGenerationVersion | null;
 }
 
+function injectDarkPreview(html: string): string {
+  const darkOverrideScript = `
+      <style>
+        :root { color-scheme: dark !important; }
+        body { background-color: #0d0d0f !important; color: #f4f4f5 !important; }
+      </style>
+    `;
+  if (/<\/head>/i.test(html)) {
+    return html.replace(/<\/head>/i, `${darkOverrideScript}</head>`);
+  }
+  return `<head>${darkOverrideScript}</head>${html}`;
+}
+
 export const EmailLiveCanvas: React.FC<EmailLiveCanvasProps> = ({ generation }) => {
   const [qaOpen, setQaOpen] = useState(false);
   const {
@@ -16,21 +29,17 @@ export const EmailLiveCanvas: React.FC<EmailLiveCanvasProps> = ({ generation }) 
     setColorSchemeMode,
     inspectorTab,
     setInspectorTab,
+    previewHtml,
+    pipelineStatus,
   } = useEmailStudioStore();
 
-  const iframeSrcDoc = useMemo(() => {
-    if (!generation?.compiled_html) return '';
-    if (colorSchemeMode === 'light') return generation.compiled_html;
+  const liveHtml = generation?.compiled_html || (pipelineStatus.isRunning ? previewHtml : null) || '';
 
-    // Force dark mode preview simulation inside sandbox iframe
-    const darkOverrideScript = `
-      <style>
-        :root { color-scheme: dark !important; }
-        body { background-color: #0d0d0f !important; color: #f4f4f5 !important; }
-      </style>
-    `;
-    return generation.compiled_html.replace('</head>', `${darkOverrideScript}</head>`);
-  }, [generation?.compiled_html, colorSchemeMode]);
+  const iframeSrcDoc = useMemo(() => {
+    if (!liveHtml) return '';
+    if (colorSchemeMode === 'light') return liveHtml;
+    return injectDarkPreview(liveHtml);
+  }, [liveHtml, colorSchemeMode]);
 
   const htmlByteSize = generation?.qa_report?.htmlByteSize ?? generation?.metrics?.htmlByteSize;
   const byteSizeKb = htmlByteSize ? (htmlByteSize / 1024).toFixed(1) : null;
@@ -40,7 +49,7 @@ export const EmailLiveCanvas: React.FC<EmailLiveCanvasProps> = ({ generation }) 
     ?? (generation?.qa_report?.passed === false ? 'failed' : generation?.qa_report?.passed ? 'passed' : null);
   const qaChecks = generation?.qa_report?.checks ?? [];
 
-  if (!generation) {
+  if (!generation && !liveHtml) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center bg-zinc-950/40 border border-zinc-800/80 rounded-2xl p-12 text-center">
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500/20 to-rose-500/20 border border-amber-500/30 flex items-center justify-center mb-5">
@@ -52,6 +61,23 @@ export const EmailLiveCanvas: React.FC<EmailLiveCanvasProps> = ({ generation }) 
         <p className="text-sm text-zinc-400 max-w-md leading-relaxed">
           Describe your campaign, product, or brand vision in a single prompt. Our multi-agent studio will art-direct, write, shoot custom studio photography, and compile production-grade email HTML.
         </p>
+      </div>
+    );
+  }
+
+  // Progressive preview while agents run (no persisted generation yet).
+  if (!generation) {
+    return (
+      <div className="flex-1 flex flex-col bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl">
+        <div className="px-4 py-3 bg-zinc-900/90 border-b border-zinc-800 text-xs text-amber-400 font-medium">
+          Live pipeline preview
+        </div>
+        <iframe
+          title="Email Studio live preview"
+          sandbox=""
+          srcDoc={iframeSrcDoc}
+          className="flex-1 w-full min-h-[480px] bg-white"
+        />
       </div>
     );
   }

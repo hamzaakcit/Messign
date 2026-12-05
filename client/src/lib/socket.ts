@@ -35,10 +35,17 @@ export function connectSocket(_userId?: string) {
   // Engage tenants are allowed on the socket for Email Studio progress only (server marks
   // `engageTenant` and refuses Company-OS chat/presence handlers). Company-OS surfaces still
   // use the same path for presence/activity/chat.
+  const join = (): void => {
+    s.emit('user:join');
+  };
   if (!s.connected) {
     s.auth = { token: getAccessToken() };
+    // Emit after the connection opens — emitting immediately races and drops org room join,
+    // which breaks Email Studio progress events for Lucy handoffs.
+    s.once('connect', join);
     s.connect();
-    s.emit('user:join');
+  } else {
+    join();
   }
   return s;
 }

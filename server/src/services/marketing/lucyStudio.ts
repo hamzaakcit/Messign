@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { containsPersonalData } from '../../engage/copy/personalData.js';
 import { AiEmailRepository } from '../../engage/email-studio/aiEmailRepository.js';
 import { enqueueEmailStudioJob } from '../../engage/email-studio/queue/emailStudioQueue.js';
+import { emitEmailStudioQueued } from '../../engage/email-studio/queue/emailStudioRealtime.js';
 import type { CallerContext } from '../../dal/types.js';
 import type { CreateContentInput } from '../../dal/marketing/content.js';
 import type { LLMCallFunction } from './channelGenerators/types.js';
@@ -459,21 +460,29 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
 
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
+/** BullMQ / Zod job prompt ceiling (see emailStudioQueue EmailStudioJobPayloadSchema). */
+const EMAIL_STUDIO_PROMPT_MAX = 8000;
+
 /**
  * Builds the Email Studio generation prompt from an approved Lucy brief.
+ * Clipped to the job schema max so long creatives cannot fail enqueue.
  */
 function buildEmailStudioPrompt(brief: LucyBrief): string {
   const languageLabel = brief.language === 'tr' ? 'Turkish' : 'English';
-  return [
-    `Campaign title: ${oneLine(brief.title)}`,
-    `Goal: ${oneLine(brief.goal)}`,
-    `Audience: ${oneLine(brief.audience)}`,
-    `Tone: ${oneLine(brief.tone)}`,
-    `Creative direction: ${oneLine(brief.creative)}`,
+  const suffix = [
     `Customer-facing copy language: ${languageLabel} (${brief.language}).`,
     'Design a conversion-focused marketing email. Include a clear primary CTA and {{unsubscribe_url}} in the footer.',
     'Use only confirmed product facts from brand context. Never invent prices, discounts, or contact details.',
   ].join('\n');
+  const header = [
+    `Campaign title: ${oneLine(brief.title)}`,
+    `Goal: ${oneLine(brief.goal)}`,
+    `Audience: ${oneLine(brief.audience)}`,
+    `Tone: ${oneLine(brief.tone)}`,
+  ].join('\n');
+  const budget = EMAIL_STUDIO_PROMPT_MAX - header.length - suffix.length - 'Creative direction: \n\n'.length;
+  const creative = oneLine(brief.creative).slice(0, Math.max(80, budget));
+  return `${header}\nCreative direction: ${creative}\n${suffix}`.slice(0, EMAIL_STUDIO_PROMPT_MAX);
 }
 
 /**
@@ -495,57 +504,6 @@ function buildEmailStudioBrandContext(
     targetAudience: oneLine(brief.audience),
     toneOfVoice: oneLine(brief.tone),
     language: brief.language,
-  };
-}
-
-/** Last-resort VA2 manifest built from the approved brief when the model output cannot be repaired. */
-function buildFallbackEmailManifest(
-  brief: LucyBrief,
-  brandName: string,
-): Record<string, unknown> {
-  const subject = oneLine(brief.title).slice(0, 70) || 'Your next message';
-  const preheader = oneLine(`${brief.goal}. ${brief.creative}`).slice(0, 140);
-  return {
-    version: '2.0',
-    theme: 'minimal',
-    subject,
-    preheader,
-    sections: [
-      {
-        type: 'hero',
-        order: 1,
-        content: {
-          headline: subject,
-          subheadline: oneLine(brief.goal).slice(0, 160),
-          ctaText: brief.language === 'tr' ? 'İncele' : 'See details',
-          ctaUrl: '#',
-          altText: oneLine(brief.creative).slice(0, 120) || brandName,
-        },
-      },
-      {
-        type: 'text_block',
-        order: 2,
-        content: {
-          body: oneLine(brief.creative).slice(0, 400) || oneLine(brief.goal).slice(0, 400),
-        },
-      },
-      {
-        type: 'cta',
-        order: 3,
-        content: {
-          buttonText: brief.language === 'tr' ? 'Devam et' : 'Continue',
-          buttonUrl: '#',
-        },
-      },
-    ],
-    metadata: {
-      channel: 'email',
-      tone: brief.tone,
-      audience: brief.audience,
-      visual_density: 'minimal',
-      target_image_slots: 3,
-      fallback: true,
-    },
   };
 }
 
@@ -582,21 +540,31 @@ export async function draftLucyStudioContent(
     const brandContext = buildEmailStudioBrandContext(setup, brief);
     assertNoPersonalData({ prompt, brandContext });
 
-    const project = await AiEmailRepository.createProject(
-      ctx.organizationId,
-      ctx.userId,
-      oneLine(brief.title).slice(0, 140) || 'Lucy email',
-      brandContext,
-    );
-    await enqueueEmailStudioJob({
-      jobType: 'full_generation',
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      projectId: project.id,
-      prompt,
-      brandContext,
-      language: brief.language,
-    });
+    let project;
+    try {
+      project = await AiEmailRepository.createProject(
+        ctx.organizationId,
+        ctx.userId,
+        oneLine(brief.title).slice(0, 140) || 'Lucy email',
+        brandContext,
+      );
+      await enqueueEmailStudioJob({
+        jobType: 'full_generation',
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        projectId: project.id,
+        prompt,
+        brandContext,
+        language: brief.language,
+      });
+      emitEmailStudioQueued(ctx.organizationId, project.id);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'unknown error';
+      throw new LucyStudioError(
+        `Email Studio could not start (${detail}). Confirm migration 161 is applied, Redis is up, and this organization is engage-enabled.`,
+        502,
+      );
+    }
 
     const pendingBody = brief.language === 'tr'
       ? `Email Studio tasarımı hazırlanıyor…\n\nKonu: ${oneLine(brief.title)}\nHedef: ${oneLine(brief.goal)}\n\nUnsubscribe: {{unsubscribe_url}}`
