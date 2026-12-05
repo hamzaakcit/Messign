@@ -37,14 +37,23 @@ function FieldShell({ label, onReset, children }: { label: string; onReset?: () 
   );
 }
 
+/** `pattern`/`patternHint`: when given, a draft that doesn't match is never written via `onCommit` and
+ * stays visible with an inline error until the user fixes it or navigates away — used for the few text
+ * props the server's zod shape constrains with a regex (`coupon_code.code`, field names) rather than
+ * just a length cap. Deliberately does not revert the draft on invalid blur (unlike `UrlPropertyField`):
+ * reverting *and* leaving the error visible are mutually exclusive once `valid` is recomputed from the
+ * now-reverted draft on the next render, so the two cannot both be true at once — showing the user what
+ * they typed, with the reason it didn't save, is the more useful of the two. */
 export function TextPropertyField({
-  label, value, onCommit, onReset, maxLength, placeholder, testId,
+  label, value, onCommit, onReset, maxLength, placeholder, pattern, patternHint, testId,
 }: {
   label: string; value: string; onCommit: (v: string) => void; onReset?: () => void;
-  maxLength?: number; placeholder?: string; testId?: string;
+  maxLength?: number; placeholder?: string; pattern?: RegExp; patternHint?: string; testId?: string;
 }): JSX.Element {
   const [draft, setDraft] = useState(value);
+  const [touched, setTouched] = useState(false);
   useEffect(() => setDraft(value), [value]);
+  const valid = !pattern || draft.length === 0 || pattern.test(draft);
   return (
     <FieldShell label={label} onReset={onReset}>
       <input
@@ -53,10 +62,14 @@ export function TextPropertyField({
         maxLength={maxLength}
         data-testid={testId}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => { if (draft !== value) onCommit(draft); }}
+        onBlur={() => {
+          setTouched(true);
+          if (valid && draft !== value) onCommit(draft);
+        }}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        className={inputClass}
+        className={`${inputClass} ${touched && !valid ? 'border-red-500' : ''}`}
       />
+      {touched && !valid && patternHint && <p className="mt-1 text-[11px] text-red-600" role="alert">{patternHint}</p>}
     </FieldShell>
   );
 }
@@ -225,6 +238,44 @@ export function UrlPropertyField({
         className={`${inputClass} ${touched && !valid ? 'border-red-500' : ''}`}
       />
       {touched && !valid && <p className="mt-1 text-[11px] text-red-600" role="alert">Must be an http(s) URL.</p>}
+    </FieldShell>
+  );
+}
+
+/** `countdown.endsAt` is a required `z.string().datetime()` — an ISO-8601 UTC instant. The browser's
+ * `datetime-local` input works in the visitor's local wall-clock time with no timezone in the value, so
+ * this control converts in both directions rather than storing the local-time string directly; a draft
+ * that fails to parse as a real instant never commits, matching the other validating controls here. */
+export function DateTimePropertyField({
+  label, value, onCommit, onReset, testId,
+}: {
+  label: string; value: string; onCommit: (v: string) => void; onReset?: () => void; testId?: string;
+}): JSX.Element {
+  const toLocalInput = (iso: string): string => {
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const [draft, setDraft] = useState(toLocalInput(value));
+  useEffect(() => setDraft(toLocalInput(value)), [value]);
+  function commit(): void {
+    const ms = Date.parse(draft);
+    if (!Number.isFinite(ms)) { setDraft(toLocalInput(value)); return; }
+    const iso = new Date(ms).toISOString();
+    if (iso !== value) onCommit(iso);
+  }
+  return (
+    <FieldShell label={label} onReset={onReset}>
+      <input
+        type="datetime-local"
+        value={draft}
+        data-testid={testId}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        className={inputClass}
+      />
     </FieldShell>
   );
 }

@@ -1,7 +1,7 @@
 import { useEditor } from '@craftjs/core';
 import { LIBRARY_ITEMS } from './componentLibrary';
 import {
-  ColorPropertyField, MultilinePropertyField, NumberPropertyField, PropertyGroup,
+  ColorPropertyField, DateTimePropertyField, MultilinePropertyField, NumberPropertyField, PropertyGroup,
   SegmentedPropertyField, SelectPropertyField, TextPropertyField,
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
@@ -28,7 +28,10 @@ function GenericField({
   field: PropertyFieldDef; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void; testIdBase: string;
 }): JSX.Element {
   const value = readProp(props, field);
-  const hasOverride = props[field.key] !== undefined;
+  // A required field (`optional: false`) is always present (every node is created with it already set —
+  // see propertyRegistry.ts's file header) and must never offer Reset: deleting it would make the document
+  // fail server validation on save, not revert to a renderer default that doesn't exist for this key.
+  const hasOverride = field.optional && props[field.key] !== undefined;
   const onReset = hasOverride ? () => setProp((p) => { delete p[field.key]; }) : undefined;
   const testId = `${testIdBase}-${field.key}`;
 
@@ -37,6 +40,7 @@ function GenericField({
       return (
         <TextPropertyField
           label={field.label} value={String(value ?? '')} maxLength={field.control.maxLength} placeholder={field.control.placeholder}
+          pattern={field.control.pattern} patternHint={field.control.patternHint}
           onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
         />
       );
@@ -97,6 +101,20 @@ function GenericField({
           onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
         />
       );
+    case 'datetime':
+      return (
+        <DateTimePropertyField
+          label={field.label} value={String(value ?? '')}
+          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+        />
+      );
+    case 'action':
+      return (
+        <ActionPropertyField
+          label={field.label} value={value}
+          onCommit={(action) => setProp((p) => { p[field.key] = action; })} testId={testId}
+        />
+      );
     default:
       return <></>;
   }
@@ -108,25 +126,24 @@ function RegistryFields({
   type: string; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
+  if (fields.length === 0) {
+    return <p className="text-xs text-app-muted" data-testid="properties-fields-empty">This component has no editable properties.</p>;
+  }
   const groups: PropertyGroupName[] = ['content', 'style', 'layout'];
   return (
     <div className="space-y-3" data-testid="properties-fields">
       {groups.map((group) => {
-        const groupFields = fields.filter((f) => f.group === group);
-        if (groupFields.length === 0 && !(group === 'content' && type === 'button')) return null;
+        // Progressive disclosure (spec §15): a field whose `visibleWhen` sibling doesn't currently match
+        // is left out entirely, not shown disabled — e.g. `countdown.expiredMessage` only appears once
+        // `expiredBehavior` is actually `show_message`. The sibling being checked is always a required
+        // field (present on every node of this type), so reading it directly off `props` is exact.
+        const groupFields = fields.filter((f) => f.group === group && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
+        if (groupFields.length === 0) return null;
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
             {groupFields.map((field) => (
               <GenericField key={field.key} field={field} props={props} setProp={setProp} testIdBase={`prop-${type}`} />
             ))}
-            {group === 'content' && type === 'button' && (
-              <ActionPropertyField
-                label="When clicked"
-                value={props.action}
-                onCommit={(action) => setProp((p) => { p.action = action; })}
-                testId={`prop-${type}-action`}
-              />
-            )}
           </PropertyGroup>
         );
       })}
