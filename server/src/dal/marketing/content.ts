@@ -856,3 +856,67 @@ export async function getCalendarView(
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([date, items]) => ({ date, items }));
 }
+
+export interface SyncAiEmailStudioHtmlInput {
+  organizationId: string;
+  projectId: string;
+  subjectLine: string;
+  htmlBody: string;
+  plainTextBody: string;
+  /** Optional Engage template id stamped into body_design after publish. */
+  engageTemplateId?: string;
+  versionNumber?: number;
+}
+
+/**
+ * Writes compiled Email Studio HTML onto the matching Lucy `marketing_content` email row
+ * (linked via `body_design.ai_email_project_id`). Safe no-op when no draft exists yet.
+ */
+export async function syncAiEmailStudioHtmlToMarketingContent(
+  input: SyncAiEmailStudioHtmlInput,
+): Promise<{ contentId: string } | null> {
+  const orgId = input.organizationId.trim();
+  const projectId = input.projectId.trim();
+  if (!orgId || !projectId) return null;
+
+  const subject = input.subjectLine.trim().replace(/[\r\n]+/g, ' ').slice(0, 200) || 'Studio email';
+  const html = input.htmlBody;
+  const text = input.plainTextBody.trim() || subject;
+
+  return runInTenant(orgId, async (client) => {
+    const found = await client.query<{ id: string; body_design: Record<string, unknown> | null }>(
+      `SELECT id, body_design
+         FROM marketing_content
+        WHERE organization_id = $1
+          AND channel = 'email'
+          AND body_design->>'ai_email_project_id' = $2
+        ORDER BY updated_at DESC
+        LIMIT 1`,
+      [orgId, projectId],
+    );
+    const row = found.rows[0];
+    if (!row) return null;
+
+    const prev = row.body_design && typeof row.body_design === 'object' ? row.body_design : {};
+    const nextDesign: Record<string, unknown> = {
+      ...prev,
+      generatorSource: 'ai-email-studio',
+      ai_email_project_id: projectId,
+      ...(input.versionNumber != null ? { ai_email_version: input.versionNumber } : {}),
+      ...(input.engageTemplateId ? { engage_template_id: input.engageTemplateId } : {}),
+      synced_at: new Date().toISOString(),
+    };
+
+    await client.query(
+      `UPDATE marketing_content
+          SET title = $1,
+              body = $2,
+              body_html = $3,
+              body_design = $4::jsonb,
+              updated_at = NOW()
+        WHERE id = $5 AND organization_id = $6`,
+      [subject, text, html, JSON.stringify(nextDesign), row.id, orgId],
+    );
+    return { contentId: row.id };
+  });
+}

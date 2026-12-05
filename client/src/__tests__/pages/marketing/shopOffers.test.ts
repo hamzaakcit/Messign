@@ -77,6 +77,28 @@ describe('shop offers', () => {
     const approvedPost = item({ id: 'ig', parent_content_id: 'o', channel: 'instagram', status: 'approved', body: 'x', image_url: 'y' });
     expect(shopOfferRows([offer, approvedPost], contentSetupFor('bookstore'))[0]).toMatchObject({ step: 'Approved', stage: 'approved' });
     const reviewEmail = item({ id: 'em', parent_content_id: 'o', channel: 'email', status: 'in_review', body: 'SUBJECT: x' });
-    expect(shopOfferRows([offer, reviewEmail], contentSetupFor('bookstore'))[0]).toMatchObject({ step: 'In review', stage: 'review', child: { id: 'em' } });
+    expect(shopOfferRows([offer, reviewEmail], contentSetupFor('bookstore'))[0]).toMatchObject({
+      step: 'In review',
+      stage: 'review',
+      child: { id: 'em' },
+      emailChild: { id: 'em' },
+    });
+  });
+
+  it('keeps the email child when Instagram is also present', () => {
+    const offer = item({ id: 'o', content_type: 'offer', user_brief: 'product: Kürk Mantolu Madonna', status: 'draft' });
+    const ig = item({ id: 'ig', parent_content_id: 'o', channel: 'instagram', body: 'post', image_url: 'https://cdn.example/a.jpg' });
+    const em = item({
+      id: 'em',
+      parent_content_id: 'o',
+      channel: 'email',
+      body: 'hello',
+      body_html: '<html><body>hi</body></html>',
+      body_design: { generatorSource: 'ai-email-studio', ai_email_project_id: 'p1' },
+    });
+    const row = shopOfferRows([offer, ig, em], contentSetupFor('bookstore'))[0];
+    expect(row?.child?.id).toBe('ig');
+    expect(row?.emailChild?.id).toBe('em');
+    expect(row?.step).toBe('Ready for review');
   });
 });
