@@ -160,22 +160,26 @@ export async function startReelVideo(org: string, userId: string, contentId: str
     return updateReel(org, job, 'failed', { code: 'storage_unavailable' });
   }
   if (job.endpoint === KLING_REEL_ENDPOINT) {
-    // Kling follows the opening frame’s proportions — always normalize to exact 9:16
-    // (Lucy/Fal stills are often portrait but not 1080×1920).
+    // Kling follows the opening frame’s proportions. Lucy/Flux stills often look 9:16 in the UI
+    // but are not exact (e.g. 1056×1440). Normalize when needed — then trust local sharp output.
+    // Re-downloading for a second assert caused false `extended_cover_required` when CDN lagged.
     try {
       try {
         await assertExtendedReelCover(org, image);
       } catch {
         image = await prepareInstagramReelCover(org, contentId, image);
-        await withEngageTenant(org, async client => {
-          await client.query(
-            `UPDATE public.marketing_content
-                SET image_url = $3, updated_at = now()
-              WHERE id = $1 AND organization_id = $2 AND channel = 'instagram'`,
-            [contentId, org, image],
-          );
-        });
-        await assertExtendedReelCover(org, image);
+        try {
+          await withEngageTenant(org, async client => {
+            await client.query(
+              `UPDATE public.marketing_content
+                  SET image_url = $3, updated_at = now()
+                WHERE id = $1 AND organization_id = $2 AND channel = 'instagram'`,
+              [contentId, org, image],
+            );
+          });
+        } catch {
+          // Still submit with the normalized URL even if persisting the cover row fails.
+        }
       }
     } catch {
       return updateReel(org, job, 'failed', { code: 'extended_cover_required' });
@@ -183,7 +187,13 @@ export async function startReelVideo(org: string, userId: string, contentId: str
   }
   let providerId: string;
   try {
-    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, input.scene, input.withAudio);
+    providerId = await submitFalReel(key, job.endpoint, job.seconds, image, input.motion, {
+      scene: input.scene,
+      withAudio: input.withAudio,
+      negativePrompt: input.negativePrompt,
+      resolution: input.resolution,
+      seed: input.seed,
+    });
   } catch (error) {
     if (error instanceof FalReelError && rejectedSubmission.has(error.status)) {
       return updateReel(org, job, 'failed', { code: 'provider_rejected' });

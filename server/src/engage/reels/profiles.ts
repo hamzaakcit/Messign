@@ -16,11 +16,37 @@ export const reelMotions = {
   ambient: 'Keep the camera steady. Add gentle motion to the light and background.',
 } as const;
 
+export const reelResolutions = ['720p', '1080p', '4k'] as const;
+
 export type ReelProfile = keyof typeof reelProfiles;
 export type ReelMotion = keyof typeof reelMotions;
+export type ReelResolution = (typeof reelResolutions)[number];
 
-/** Max length per storyboard shot (cinematic prompts need room; was 380 and Lucy paraphrased them away). */
-export const REEL_SHOT_MAX_CHARS = 900;
+/**
+ * Fal OpenAPI maxLength for Veo 3.1 image-to-video `prompt`.
+ * @see https://fal.ai/models/fal-ai/veo3.1/image-to-video/api
+ */
+export const FAL_VEO_PROMPT_MAX_CHARS = 20_000;
+/**
+ * Fal OpenAPI maxLength for Kling v4 image-to-video `prompt`.
+ * @see https://fal.ai/models/kling/v4/image-to-video/api
+ */
+export const FAL_KLING_PROMPT_MAX_CHARS = 26_000;
+/** Reserved for lock/camera wrapper text prepended in submitFalReel. */
+export const REEL_PROMPT_WRAPPER_CHARS = 900;
+/** Combined storyboard/scene text (Veo is the tighter prompt cap). */
+export const REEL_SCENE_MAX_CHARS = FAL_VEO_PROMPT_MAX_CHARS - REEL_PROMPT_WRAPPER_CHARS;
+/**
+ * Per storyboard shot. Six shots plus numbering must fit REEL_SCENE_MAX_CHARS.
+ * Was 380 (then 900) — both truncated cinematic Fal-sized prompts.
+ */
+export const REEL_SHOT_MAX_CHARS = 3_000;
+/**
+ * Cover still / Flux T2I prompt budget (falImageGeneration truncates at 8000).
+ */
+export const REEL_COVER_PROMPT_MAX_CHARS = 8_000;
+/** Veo `negative_prompt` practical cap used elsewhere in the image stack. */
+export const FAL_NEGATIVE_PROMPT_MAX_CHARS = 2_000;
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,8 +54,18 @@ export class ReelError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
 
+function asResolution(value: unknown): ReelResolution {
+  if (typeof value === 'string' && (reelResolutions as readonly string[]).includes(value)) {
+    return value as ReelResolution;
+  }
+  return '1080p';
+}
+
+/**
+ * Validate a generate-video body. Accepts numbered shots and/or a full Fal `prompt`.
+ */
 export function reelInput(body: Record<string, unknown> | undefined) {
-  const { profile, motion, requestKey, costCents, shots, withAudio } = body ?? {};
+  const { profile, motion, requestKey, costCents, shots, withAudio, prompt, negativePrompt, resolution, seed } = body ?? {};
   if (typeof profile !== 'string' || !Object.hasOwn(reelProfiles, profile)
       || typeof motion !== 'string' || !Object.hasOwn(reelMotions, motion)
       || typeof requestKey !== 'string' || !uuid.test(requestKey)) {
@@ -37,16 +73,54 @@ export function reelInput(body: Record<string, unknown> | undefined) {
   }
   const quality = reelProfiles[profile as ReelProfile];
   if (costCents !== quality.costCents) throw new ReelError(409, 'The video estimate changed. Refresh and confirm the new amount.');
+
   let scene: string | undefined;
-  if (shots !== undefined) {
+  if (typeof prompt === 'string' && prompt.trim()) {
+    scene = prompt.replace(/\s+/g, ' ').trim();
+    if (scene.length > REEL_SCENE_MAX_CHARS) {
+      throw new ReelError(422, `Keep the video prompt under ${REEL_SCENE_MAX_CHARS} characters (Fal Veo limit minus wrapper).`);
+    }
+  } else if (shots !== undefined) {
     if (!Array.isArray(shots) || shots.length < 3 || shots.length > 6
         || shots.some((shot) => typeof shot !== 'string' || !shot.trim() || shot.length > REEL_SHOT_MAX_CHARS)) {
-      throw new ReelError(422, 'Provide three to six storyboard directions.');
+      throw new ReelError(422, 'Provide three to six storyboard directions, or one full video prompt.');
     }
     scene = shots.map((shot: string, index) => `${index + 1}. ${shot.replace(/\s+/g, ' ').trim()}`).join('\n');
-    if (containsPersonalData(scene)) throw new ReelError(422, 'Remove personal contact or account details from the storyboard.');
+    if (scene.length > REEL_SCENE_MAX_CHARS) {
+      throw new ReelError(422, `Combined storyboard is over ${REEL_SCENE_MAX_CHARS} characters.`);
+    }
   }
+  if (scene && containsPersonalData(scene)) {
+    throw new ReelError(422, 'Remove personal contact or account details from the storyboard.');
+  }
+
+  let negative: string | undefined;
+  if (typeof negativePrompt === 'string' && negativePrompt.trim()) {
+    negative = negativePrompt.replace(/\s+/g, ' ').trim().slice(0, FAL_NEGATIVE_PROMPT_MAX_CHARS);
+    if (containsPersonalData(negative)) {
+      throw new ReelError(422, 'Remove personal contact or account details from the negative prompt.');
+    }
+  }
+
+  let seedValue: number | undefined;
+  if (seed != null && seed !== '') {
+    const n = typeof seed === 'number' ? seed : Number(seed);
+    if (!Number.isInteger(n) || n < 0 || n > 2_147_483_646) {
+      throw new ReelError(422, 'Seed must be a whole number in the Fal range.');
+    }
+    seedValue = n;
+  }
+
   // Veo Fast/Studio default to audio on. Kling has no audio switch — force off.
   const audio = quality.endpoint === KLING_REEL_ENDPOINT ? false : withAudio !== false;
-  return { quality, motion: motion as ReelMotion, requestKey, scene, withAudio: audio };
+  return {
+    quality,
+    motion: motion as ReelMotion,
+    requestKey,
+    scene,
+    withAudio: audio,
+    negativePrompt: negative,
+    resolution: asResolution(resolution),
+    seed: seedValue,
+  };
 }

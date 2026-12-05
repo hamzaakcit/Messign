@@ -145,7 +145,7 @@ describe('Lucy Studio', () => {
       + 'He speaks with arrogant confidence and boasts to two uniformed generals standing beside him, gesturing dismissively with his hand '
       + 'as if victory is effortless. Historical drama cinematography, 35mm lens, shallow depth of field, rich textures, moody warm color grading.';
     expect(opening.length).toBeGreaterThan(380);
-    expect(opening.length).toBeLessThanOrEqual(900);
+    expect(opening.length).toBeLessThanOrEqual(3000);
     const normalized = normalizeLucyStudioReply({
       kind: 'brief',
       message: 'Brief hazır.',
