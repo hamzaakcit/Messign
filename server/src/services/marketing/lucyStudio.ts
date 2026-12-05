@@ -246,7 +246,8 @@ export function briefFromDurationSelection(
   if (!previous || previous.role !== 'assistant' || !previous.interaction || previous.interaction.type === 'text') {
     return null;
   }
-  const labels = last.selected.map((index) => previous.interaction!.options[index]!);
+  const interaction = previous.interaction;
+  const labels = last.selected.map((index) => interaction.options[index]!);
   const profiles = [...new Set(labels.map((label) => coerceReelProfile(label)).filter(Boolean))];
   if (profiles.length !== 1 || labels.some((label) => !coerceReelProfile(label))) return null;
 
