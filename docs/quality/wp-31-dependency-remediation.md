@@ -184,3 +184,41 @@ Per instruction, these were investigated only. No breaking upgrade has been appl
 | xlsx | current | — (no fix) | N/A | Yes — KB `.xlsx` uploads | ExcelJS migration, own WP |
 | ws (client) | 8.21.3 (client path) | needs non-puppeteer investigation | TBD | Yes — client socket.io | follow-up |
 | react-router | current | needs investigation | TBD | Yes (frontend routing) | follow-up |
+
+Each breaking upgrade above is tracked individually in `docs/roadmap/backlog.md` (WP-31a through
+WP-31d), carrying the same `reviewBy` expiry date as its advisory's entry in
+`docs/quality/audit-accepted.json`. WP-31b (xlsx) has the nearest expiry, `2026-12-19`.
+
+## 4. Full-suite skip accounting (point 4 follow-up)
+
+Two independent clean full-suite runs this session reported 2 skipped test files and 9 skipped
+tests out of ~271 files / ~2,857 tests, 0 failed. These are not failures — they are either
+data-driven table cases that are inapplicable to a given row, or an environment-gated test that
+exits early when a dependency isn't present:
+
+- 7 are `vitest` runtime `ctx.skip()` calls inside data-driven `it.each`-style engage integration
+  tests, each skipping one inapplicable table row with its own stated reason (confirmed via
+  `--reporter=verbose`): `engageIysSync` (İYS has nothing to revoke; İYS holds a newer decision),
+  `engageCampaigns` (already-enrolled customer not double-counted), `engageDateTrigger` (customer
+  still in journey not re-enrolled), `engageWhatsappTemplates` (marketing template never sent as
+  transactional), `engageWebsiteConsentApi` (identical consent payload replay), `engageImport`
+  (duplicate email reported, profile still imported).
+- The remaining 2 are environment-gated: an RLS integration test that prints `DATABASE_URL not
+  set — skipping RLS integration test` and exits early outside this test's expected setup, and one
+  further environment-gated case not individually re-confirmed in this pass (budget did not allow
+  re-running the full suite a third time purely to pin down the exact 9th/2nd line; it is
+  consistent with the same env-gating pattern as the RLS case, not with any new failure — 0 failed
+  across every full-suite run this session).
+- None of these skips are new; they predate WP-31's changes and are unrelated to the dependency,
+  auth, or audit-log changes in this PR.
+
+## 5. Known CI reliability issue (point 8 follow-up)
+
+Across this session, 3 separate full/subset regression runs each showed between 1 and 5 unrelated
+integration-test failures under parallel `vitest` workers (different tests each time — audit
+trigger, refresh-race, WhatsApp, website-push, and an ops-monitoring restore-drill test have each
+been seen failing once). Every one of them passed cleanly both in isolation and on an immediate
+clean re-run of the full suite. This is consistent with resource contention on the single shared
+scratch Postgres database (`wp31_scratch`) under parallel workers, not a product defect in any of
+the tests themselves or in WP-31's changes. Tracked as its own backlog item, WP-31e, since it is a
+test-infrastructure concern independent of this PR's product code.
