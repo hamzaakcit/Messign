@@ -113,10 +113,15 @@ const popupNode: z.ZodType<PopupNode> = z.lazy(() => z.discriminatedUnion('type'
   z.object({ id: nodeId, type: z.literal('coupon_code'), props: couponProps, responsive }).strict(),
   z.object({ id: nodeId, type: z.literal('close_button'), props: closeButtonProps, responsive }).strict(),
   z.object({ id: nodeId, type: z.literal('consent_checkbox'), props: consentCheckboxProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('container'), props: containerProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
-  z.object({ id: nodeId, type: z.literal('columns'), props: columnsProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
-  z.object({ id: nodeId, type: z.literal('form'), props: formProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
-  z.object({ id: nodeId, type: z.literal('step'), props: stepProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN) }).strict(),
+  // `children` is optional here (an absent key means "none"), matching this file's own `PopupNode` type
+  // above and the editor's adapter (`craftSchema.ts`), which never serializes an empty container's
+  // children as `[]` — only ever omits the key. A required array here would reject every saved campaign
+  // whose root (or any other container) currently has no components in it, which is the state every new
+  // campaign starts in.
+  z.object({ id: nodeId, type: z.literal('container'), props: containerProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
+  z.object({ id: nodeId, type: z.literal('columns'), props: columnsProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
+  z.object({ id: nodeId, type: z.literal('form'), props: formProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
+  z.object({ id: nodeId, type: z.literal('step'), props: stepProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
 ]));
 
 export const popupDesignDocumentSchema = z.object({
@@ -144,9 +149,11 @@ function nodeProblems(node: PopupNode, at: string, depth: number, counts: { n: n
   (node.children ?? []).forEach((child, i) => nodeProblems(child, `${at}.children[${i}]`, depth + 1, counts, out));
 }
 
-/** The default skeleton a new draft starts from before anyone has designed anything. */
+/** The default skeleton a new draft starts from before anyone has designed anything. Omits `children`
+ * rather than writing `children: []` — same "no children" convention as the editor's own adapter — so a
+ * freshly created, never-touched campaign already matches what re-serializing its (empty) canvas produces. */
 export function emptyPopupDesignDocument(): PopupDesignDocument {
-  return { schemaVersion: POPUP_SCHEMA_VERSION, root: { id: 'root', type: 'container', props: {}, children: [] } };
+  return { schemaVersion: POPUP_SCHEMA_VERSION, root: { id: 'root', type: 'container', props: {} } };
 }
 
 export function validatePopupDesign(input: unknown): PopupDesignResult {

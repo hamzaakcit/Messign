@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Editor, Frame, useEditor, type SerializedNodes } from '@craftjs/core';
 import { LayoutGrid, Layers as LayersIcon, Monitor, Redo2, Save, Smartphone, Tablet, Undo2, X, Eye } from 'lucide-react';
 import { craftNodesToPopupDocument, popupDocumentToCraftNodes } from './craftSchema';
+import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
 import { CRAFT_RESOLVER } from './craftComponents';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
 import { savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
-import { ErrorLine } from '../ui';
+import { Button, ErrorLine } from '../ui';
 
 /**
  * The three-panel editor shell (Phase 8D.2). Everything that needs Craft.js's `query`/`actions` lives
@@ -25,10 +26,10 @@ import { ErrorLine } from '../ui';
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 function EditorToolbar({
-  installation, campaign, viewport, onViewport, saveState, onSave, onExit,
+  installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
-  onViewport: (v: EditorViewport) => void; saveState: SaveState; onSave: () => void; onExit: () => void;
+  onViewport: (v: EditorViewport) => void; saveState: SaveState; onSave: () => void; onExit: () => void; dirty: boolean;
 }): JSX.Element {
   const format = campaign.draft.format;
   return (
@@ -40,7 +41,7 @@ function EditorToolbar({
           <p className="truncate text-sm font-medium text-app-text" data-testid="toolbar-campaign-name">{campaign.name}</p>
           <p className="text-xs text-app-muted">{installation.label ?? installation.origin} · {CAMPAIGN_FORMAT_LABELS[format]}</p>
         </div>
-        <SaveStatusBadge state={saveState} />
+        <SaveStatusBadge state={saveState} dirty={dirty} />
       </div>
 
       <div className="flex items-center gap-1 rounded-md border border-app-border p-0.5" role="group" aria-label="Preview viewport">
@@ -89,8 +90,11 @@ function EditorToolbar({
   );
 }
 
-function SaveStatusBadge({ state }: { state: SaveState }): JSX.Element | null {
-  if (state === 'idle') return null;
+function SaveStatusBadge({ state, dirty }: { state: SaveState; dirty: boolean }): JSX.Element | null {
+  if (state === 'idle') {
+    if (!dirty) return null;
+    return <span className="text-xs text-amber-600" data-testid="save-status">Unsaved changes</span>;
+  }
   const text = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save failed';
   const cls = state === 'error' ? 'text-red-600' : 'text-app-muted';
   return <span className={`text-xs ${cls}`} data-testid="save-status">{text}</span>;
@@ -129,8 +133,9 @@ function EditorInner({
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
 }): JSX.Element {
-  const { query } = useEditor();
+  const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [confirmExit, setConfirmExit] = useState(false);
 
   const { targetContainerId } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
@@ -139,26 +144,76 @@ function EditorInner({
     return { targetContainerId };
   });
 
+  // The document last confirmed saved (or, before any save, the one the editor opened with) — compared
+  // against the live Craft.js tree below to decide whether there are unsaved edits. `state.nodes` (not
+  // Craft.js's `events`, where selection lives) only changes reference when the node tree itself changes,
+  // so this never flags a mere selection as a dirty edit.
+  //
+  // Round-tripped through the same adapter pair "current" below goes through, rather than stored as-is:
+  // the document the editor opened with did not necessarily come from this adapter (an older saved draft,
+  // for instance, may still have an explicit `children: []` from before `emptyPopupDesignDocument` stopped
+  // writing one), and `craftNodesToPopupDocument` never re-emits that form. Comparing an un-normalized
+  // baseline against an always-normalized "current" would flag a campaign as dirty the instant it opens,
+  // with nothing actually edited.
+  const baselineRef = useRef<PopupDesignDocument>(
+    craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument)),
+  );
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    const current = craftNodesToPopupDocument(query.getSerializedNodes());
+    const isDirty = JSON.stringify(current) !== JSON.stringify(baselineRef.current);
+    setDirty(isDirty);
+    // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
+    // showing once the saved content and the live draft have diverged again.
+    if (isDirty) setSaveState((prior) => (prior === 'saved' || prior === 'error' ? 'idle' : prior));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes]);
+
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
       const document = craftNodesToPopupDocument(nodes);
-      return savePopupDraft(installation.id, campaign.id, { designDocument: document });
+      const version = await savePopupDraft(installation.id, campaign.id, { designDocument: document });
+      return { version, document };
     },
     onMutate: () => setSaveState('saving'),
-    onSuccess: (version) => {
+    onSuccess: ({ version, document }) => {
       setSaveState('saved');
+      baselineRef.current = document;
+      setDirty(false);
       onSaved({ ...campaign, draft: version });
     },
     onError: () => setSaveState('error'),
   });
 
+  function requestExit(): void {
+    if (dirty) {
+      setConfirmExit(true);
+      return;
+    }
+    onExit();
+  }
+
   return (
     <div className="flex h-full flex-col">
       <EditorToolbar
         installation={installation} campaign={campaign} viewport={viewport} onViewport={onViewport}
-        saveState={saveState} onSave={() => save.mutate()} onExit={onExit}
+        saveState={saveState} dirty={dirty} onSave={() => save.mutate()} onExit={requestExit}
       />
+      {confirmExit && (
+        <div
+          role="group" aria-labelledby="popup-discard-title" data-testid="popup-discard-guard"
+          className="border-b border-app-border bg-amber-500/5 px-4 py-3"
+        >
+          <p id="popup-discard-title" className="text-sm font-medium text-app-text">Discard unsaved changes?</p>
+          <p className="text-sm text-app-text">This campaign has edits that have not been saved. Leaving the editor discards them.</p>
+          <div className="mt-2 flex gap-2">
+            <Button kind="danger" onClick={onExit} testId="popup-discard">Discard changes</Button>
+            <Button onClick={() => setConfirmExit(false)} testId="popup-keep-editing">Keep editing</Button>
+          </div>
+        </div>
+      )}
       {save.isError && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
       <div className="flex min-h-0 flex-1">
         <LeftSidebar targetContainerId={targetContainerId} />
@@ -185,7 +240,7 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved }: {
   const pinnedCampaign = useMemo(() => campaign, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-app" data-testid="popup-editor-shell">
+    <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
       <Editor resolver={CRAFT_RESOLVER}>
         <EditorInner
           key={campaignId}

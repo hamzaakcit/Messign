@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import {
@@ -6,7 +6,6 @@ import {
   type PopupCampaign, type PopupFormat, type WebsiteInstallation,
 } from '../websiteApi';
 import { Button, Empty, ErrorLine, Field, Select, formatTime, inputClass } from '../ui';
-import { PopupEditorShell } from './PopupEditorShell';
 import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
 
 /**
@@ -14,7 +13,13 @@ import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
  * exact list-then-detail pattern `WebsitePush.tsx` already established for this section. The editor itself
  * takes over the full screen (a "design studio," not a form embedded in the regular tabbed page) while this
  * component still owns the campaign list and routing context underneath it.
+ *
+ * `PopupEditorShell` is lazy — it, and everything it alone pulls in (Craft.js and the rest of
+ * popupEditor/*), would otherwise sit in the app's main eager bundle for every visitor, not just the ones
+ * who open a pop-up campaign. Measured impact of making it static instead: +103 kB raw / +30 kB gzip on
+ * the main chunk (client build, this phase's work vs. origin/main, 2026-12-05).
  */
+const PopupEditorShell = lazy(() => import('./PopupEditorShell').then((m) => ({ default: m.PopupEditorShell })));
 
 const FORMAT_OPTIONS: Array<{ value: PopupFormat; label: string }> = (Object.keys(CAMPAIGN_FORMAT_LABELS) as PopupFormat[])
   .map((value) => ({ value, label: CAMPAIGN_FORMAT_LABELS[value] }));
@@ -143,7 +148,11 @@ export function WebsitePopups({ installation }: { installation: WebsiteInstallat
     if (editing.isError || !editing.data) {
       return <EditorLoadError error={editing.error ?? new Error('Not found')} onBack={() => setEditingId(null)} />;
     }
-    return <PopupEditorShell installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave} />;
+    return (
+      <Suspense fallback={<div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>}>
+        <PopupEditorShell installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave} />
+      </Suspense>
+    );
   }
 
   if (statusOf(list.error) === 403) {

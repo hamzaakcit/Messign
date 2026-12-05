@@ -7,10 +7,37 @@ import { emptyPopupDesignDocument, validatePopupDesign, type PopupNode } from '.
 function withRoot(children: PopupNode[]) {
   return { schemaVersion: 'popup-v1' as const, root: { id: 'root', type: 'container', props: {}, children } };
 }
+function withRootNode(root: PopupNode) {
+  return { schemaVersion: 'popup-v1' as const, root };
+}
 
 describe('popup design schema', () => {
   it('accepts the empty default skeleton', () => {
     const result = validatePopupDesign(emptyPopupDesignDocument());
+    expect(result.ok).toBe(true);
+  });
+
+  it('accepts the empty default skeleton with no `children` key at all (not even `[]`)', () => {
+    // Regression test: the editor's adapter (craftSchema.ts) never serializes an empty container's
+    // children as `[]`, only omits the key — so every brand-new, never-edited campaign reaches this
+    // validator (via the save route) in exactly this shape. `children` used to be required on every
+    // container-type branch, which rejected this with "Invalid designDocument: Required" the first time
+    // anyone saved an untouched campaign (found via real-browser verification, Phase 8D.2 Checkpoint G).
+    expect(emptyPopupDesignDocument().root).not.toHaveProperty('children');
+    const result = validatePopupDesign(emptyPopupDesignDocument());
+    expect(result.ok).toBe(true);
+  });
+
+  it('accepts a container, columns, form and step each with `children` omitted', () => {
+    const doc = withRootNode({
+      id: 'root', type: 'container', props: {},
+      children: [
+        { id: 'cols', type: 'columns', props: { count: 2 } } as unknown as PopupNode,
+        { id: 'form', type: 'form', props: { submitAction: { type: 'submit_form' } } } as unknown as PopupNode,
+        { id: 'step', type: 'step', props: { title: 'Step one' } } as unknown as PopupNode,
+      ],
+    });
+    const result = validatePopupDesign(doc);
     expect(result.ok).toBe(true);
   });
 
