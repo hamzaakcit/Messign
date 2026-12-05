@@ -347,8 +347,18 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
                   <p className="lucy-studio__format"><Check size={14} aria-hidden="true" /> Saved as draft</p>
                   <h3>{draft.draft.title}</h3>
                   {preheader ? <p className="lucy-studio__caption">{preheader}</p> : null}
-                  {videoJob ? <ReelVideoPanel key={videoJob.id} contentId={draft.draft.id} coverUrl={imageUrl} initialJob={videoJob} onJobUpdate={setVideoJob} />
-                    : imageUrl ? <img className="lucy-studio__image" src={imageUrl} alt={wantsVideo ? 'Generated Reel cover' : 'Generated Instagram creative'} /> : null}
+                  {wantsVideo && imageUrl ? (
+                    <ReelVideoPanel
+                      key={draft.draft.id}
+                      contentId={draft.draft.id}
+                      coverUrl={imageUrl}
+                      initialJob={videoJob ?? undefined}
+                      shots={brief?.shots}
+                      onJobUpdate={setVideoJob}
+                    />
+                  ) : imageUrl ? (
+                    <img className="lucy-studio__image" src={imageUrl} alt="Generated Instagram creative" />
+                  ) : null}
                   {draft.draft.channel === 'email'
                     ? <p className="lucy-studio__muted">Open the draft to preview and edit the email design.</p>
                     : previewCaption ? <p className="lucy-studio__caption">{previewCaption}</p> : null}

@@ -66,7 +66,8 @@ describe.skipIf(!adminUrl)('Reel video generation with tenant storage and mocked
     expect(submitted).toBe(1);
     expect((await api.listReelVideos(orgA, draft)).jobs[0]).toMatchObject({ id: first.id, status: 'queued' });
     await f.admin.query('UPDATE engage.reel_video_jobs SET check_after = now() WHERE id = $1', [first.id]);
-    expect(await api.refreshReelVideo(orgA, draft, first.id)).toMatchObject({ status: 'ready' });
+    // Reopening Lucy lists jobs and persists the Fal MP4 without a separate refresh click.
+    expect((await api.listReelVideos(orgA, draft)).jobs[0]).toMatchObject({ id: first.id, status: 'ready' });
     expect((await api.accessReelVideo(orgA, draft, first.id)).previewUrl).toContain(`${orgA}/${first.id}.mp4?token=fixture`);
     await expect(api.accessReelVideo(orgB, draft, first.id)).rejects.toMatchObject({ status: 404 });
     await f.admin.query('DELETE FROM public.marketing_content WHERE id = $1', [draft]);

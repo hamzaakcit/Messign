@@ -106,7 +106,6 @@ test('Reel draft: mobile controls generate a long clip and open the saved video'
   await panel.getByLabel('Camera motion').selectOption('reveal');
   await panel.getByRole('button', { name: 'Generate video · est. $7.05' }).click();
   await expect(panel.getByRole('status')).toContainText('Queued');
-  await panel.getByRole('button', { name: 'Open video' }).click();
   await expect(panel.getByLabel('Reel video preview')).toHaveAttribute('src', '/clip-1.mp4');
   await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/clip-1.mp4?download=1');
   expect(mock.unmocked).toEqual([]);
@@ -125,6 +124,7 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
   let videoRequests = 0;
   const profiles = [{ id: 'extended_15', seconds: 15, costCents: 353 }];
   const job = { id: 'clip-lucy', profile: 'extended_15', seconds: 15, costCents: 353, errorCode: null, status: 'queued' };
+  let listedJobs: Array<typeof job> = [];
   await page.route('**/api/engage/reel-videos/options', route => route.fulfill({ json: { configured: true, canConfigure: true, profiles } }));
   await page.route(/\/api\/engage\/reel-videos\/ig-lucy(?:\/|$)/, route => {
     const { pathname } = new URL(route.request().url());
@@ -134,9 +134,10 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
       videoRequests += 1;
       expect(mock.rows.get('ig-lucy')?.image_url).toBe('/revised-cover.jpg');
       expect(route.request().postDataJSON()).toMatchObject({ profile: 'extended_15', costCents: 353, shots: brief.shots });
+      listedJobs = [job];
       return route.fulfill({ status: 202, json: { job } });
     }
-    return route.fulfill({ json: { configured: true, canConfigure: true, canGenerate: true, profiles, jobs: [job] } });
+    return route.fulfill({ json: { configured: true, canConfigure: true, canGenerate: true, profiles, jobs: listedJobs } });
   });
   await page.route('**/api/marketing/lucy-studio/turn', route => {
     requests.push(route.request().postDataJSON());
@@ -180,17 +181,16 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
   expect(videoRequests).toBe(0);
   expect(requests[1]?.messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
   await page.getByRole('button', { name: 'Approve & create Reel cover' }).click();
-  await expect(page.getByRole('img', { name: 'Generated Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
+  const panel = page.getByRole('region', { name: 'Reel video' });
+  await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
   expect(videoRequests).toBe(0);
   await page.getByLabel('Cover adjustments').fill('Telefon kadrajda görünsün');
   await page.getByRole('button', { name: 'Regenerate cover' }).click();
-  await expect(page.getByRole('img', { name: 'Generated Reel cover' })).toHaveAttribute('src', '/revised-cover.jpg');
-  await page.getByRole('button', { name: 'Generate Reel · $3.53' }).click();
-  const panel = page.getByRole('region', { name: 'Reel video' });
   await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/revised-cover.jpg');
+  await page.getByRole('button', { name: 'Generate Reel · $3.53' }).click();
   expect(confirmed).toBe(1);
   expect(videoRequests).toBe(1);
-  await panel.getByRole('button', { name: 'Open video' }).click({ timeout: 16_000 });
+  await expect(panel.getByLabel('Reel video preview')).toHaveAttribute('src', '/lucy.mp4');
   await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/lucy.mp4?download=1');
   await page.route('**/api/marketing/content/ig-lucy/publish-reel', route => {
     expect(route.request().postDataJSON()).toEqual({ jobId: 'clip-lucy' });
