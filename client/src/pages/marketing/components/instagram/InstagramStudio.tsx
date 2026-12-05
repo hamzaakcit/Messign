@@ -39,6 +39,7 @@ export interface InstagramStudioProps {
   onUploadReferenceImage?: (file: File) => Promise<void>;
   onUploadBrandLogo?: (file: File) => Promise<void>;
   onApplyAiPhotoEdit?: (editPrompt: string, stylePreset: string) => Promise<void>;
+  publishAllowed?: boolean;
 }
 
 function visibleImageUrl(content: InstagramStudioContent): string | null {
@@ -77,6 +78,7 @@ export function InstagramStudio({
   onUploadBrandLogo,
   onApplyAiPhotoEdit,
   imageEngines,
+  publishAllowed,
 }: InstagramStudioProps): ReactElement {
   const [slideIndex, setSlideIndex] = useState(0);
   const slides = asCarousel(content.carousel_images);
@@ -167,7 +169,7 @@ export function InstagramStudio({
         </div>
       ) : null}
       {content.id && instagramFormatFromTags(content.tags) === 'reel' ? (
-        <ReelVideoPanel key={content.id} contentId={content.id} publishedMediaId={content.instagram_media_id} coverUrl={imageUrl} shots={reel?.shots.map(({ shot }) => shot)} />
+        <ReelVideoPanel key={content.id} contentId={content.id} publishedMediaId={content.instagram_media_id} publishAllowed={publishAllowed} caption={reel?.caption ?? content.body} coverUrl={imageUrl} shots={reel?.shots.map(({ shot }) => shot)} />
       ) : null}
       <InstagramCockpit
         caption={content.body ?? ''}

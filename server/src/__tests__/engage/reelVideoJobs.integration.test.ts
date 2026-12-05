@@ -56,7 +56,7 @@ describe.skipIf(!adminUrl)('Reel video generation with tenant storage and mocked
       throw new Error('Unexpected provider request in test');
     });
     vi.stubGlobal('fetch', response);
-    const input = { requestKey, profile: 'studio', motion: 'push_in', costCents: 160 };
+    const input = { requestKey, profile: 'studio', motion: 'push_in', costCents: 160, withAudio: false };
     await expect(api.startReelVideo(orgB, owner, draft, input)).rejects.toMatchObject({ status: 404 });
     expect(response).not.toHaveBeenCalled();
     const [first, repeated] = await Promise.all([

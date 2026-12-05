@@ -2,6 +2,22 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-05 · Social: Instagram publishing and the Lucy Reel journey
+- **Publishing, one resumable flow** (`services/marketing/publishing/instagramShare.ts`, `POST /content/:id/publish-instagram`)
+  for photo, story, carousel and Reel. The container id is kept on the draft (tags, no migration); a Reel that is still
+  processing answers `processing` and the screen asks again; a lost publish answer never becomes a second post. Meta's
+  error reason now reaches the screen and the server log. Fixed on the way: stories were sent as feed posts, carousels
+  published only the first slide, the manual photo share left the draft unpublished (a second click posted again), and
+  the calendar publisher ignored the workspace's saved connection and marked a mock as published in live mode.
+- **Video cost:** the estimate and the monthly cap used the silent price while sound was on by default (up to 2x). Both
+  prices are now reserved correctly; Fast is the default; 4K is gone (Instagram refuses frames wider than 1920).
+- **Lucy Studio:** length, price and sound are chosen on the brief without another model turn; one Generate button
+  (there were two, with different defaults); greetings and the opening menu cost no model call; the menu no longer
+  offers analytics that Studio cannot do.
+- **Not done here:** no live publish was performed from this session. `SEND_MODE=live` on the API server is the owner's
+  decision (it is global: it also allows engage and legacy channel sends). Every organization still falls back to the
+  platform `FAL_KEY` for video (PR #125), which should be revisited before a tenant can create Reels.
+
 ## 2026-12-01 · Website push notifications, Phase 7.1 (production readiness) — closed the gaps 7f left open
 - **Done, the six things asked for.** (1) **Click tracking**, end to end: a per-send HMAC token
   (`server/src/engage/website/pushClickToken.ts`, domain-separated from every other use of the master key) in

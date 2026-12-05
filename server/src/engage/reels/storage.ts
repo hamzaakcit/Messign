@@ -114,12 +114,12 @@ export async function saveReelVideo(organizationId: string, jobId: string, remot
   return objectKey;
 }
 
-export async function signReelVideo(objectKey: string) {
+export async function signReelVideo(objectKey: string, expiresInSeconds = 600) {
   const { base, origin, bucket, auth } = storageConfig();
   const path = `/object/sign/${bucket}/${objectKey}`;
   const response = await fetch(`${base}${path}`, {
     method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ expiresIn: 600 }), signal: AbortSignal.timeout(8_000), redirect: 'error',
+    body: JSON.stringify({ expiresIn: expiresInSeconds }), signal: AbortSignal.timeout(8_000), redirect: 'error',
   });
   const result = response.ok ? await response.json() as { signedURL?: string } : null;
   if (!result?.signedURL?.startsWith(`${path}?`)) throw new ReelError(502, 'Could not open the saved Reel video.');

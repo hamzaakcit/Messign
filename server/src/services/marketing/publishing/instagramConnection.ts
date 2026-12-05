@@ -4,8 +4,7 @@
  */
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypto';
 import { withTenantQuery } from '../../../middleware/tenantContext.js';
-
-const META_GRAPH_API_VERSION = 'v19.0';
+import { assertCanPublish, InstagramGraphError, META_GRAPH_BASE } from './instagramGraph.js';
 
 export interface InstagramConnectionPublic {
   connected: boolean;
@@ -78,12 +77,12 @@ export function decryptInstagramToken(payload: string): string {
   throw new Error(IG_TOKEN_UNREADABLE);
 }
 
-/** Confirms the token can see this Instagram professional account. */
+/** Confirms the token can see this Instagram professional account and is allowed to publish to it. */
 export async function verifyInstagramCredentials(
   accountId: string,
   token: string,
 ): Promise<{ username: string | null }> {
-  const url = new URL(`https://graph.facebook.com/${META_GRAPH_API_VERSION}/${accountId}`);
+  const url = new URL(`${META_GRAPH_BASE}/${accountId}`);
   url.searchParams.set('fields', 'id,username');
   url.searchParams.set('access_token', token);
   const res = await fetch(url.toString(), { signal: AbortSignal.timeout(20_000) });
@@ -94,6 +93,12 @@ export async function verifyInstagramCredentials(
   if (!res.ok) {
     const message = body.error?.message?.replace(token, '') || `Instagram refused the connection (${res.status}).`;
     throw new Error(message);
+  }
+  try {
+    await assertCanPublish(accountId, token);
+  } catch (error) {
+    // Only a missing permission blocks the connection; a slow or unrelated answer must not.
+    if (error instanceof InstagramGraphError && error.kind === 'permission') throw error;
   }
   return { username: body.username?.trim() || null };
 }

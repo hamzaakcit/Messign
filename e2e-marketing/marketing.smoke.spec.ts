@@ -103,9 +103,9 @@ test('Reel draft: mobile controls generate a long clip and open the saved video'
   const layout = panel.locator('.reel-video__layout');
   expect(await layout.evaluate(element => element.clientWidth >= element.scrollWidth)).toBe(true);
   await panel.getByText('Kling 4.0 · $7.05').click();
+  await panel.getByText('Advanced: motion, prompt and quality').click();
   await panel.getByLabel('Camera motion').selectOption('reveal');
   await panel.getByRole('button', { name: 'Generate video · est. $7.05' }).click();
-  await expect(panel.getByRole('status')).toContainText('Queued');
   await expect(panel.getByLabel('Reel video preview')).toHaveAttribute('src', '/clip-1.mp4');
   await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/clip-1.mp4?download=1');
   expect(mock.unmocked).toEqual([]);
@@ -133,7 +133,9 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
     if (route.request().method() === 'POST') {
       videoRequests += 1;
       expect(mock.rows.get('ig-lucy')?.image_url).toBe('/revised-cover.jpg');
-      expect(route.request().postDataJSON()).toMatchObject({ profile: 'extended_15', costCents: 353, shots: brief.shots });
+      expect(route.request().postDataJSON()).toMatchObject({
+        profile: 'extended_15', costCents: 353, prompt: expect.stringContaining(brief.shots[0]!),
+      });
       listedJobs = [job];
       return route.fulfill({ status: 202, json: { job } });
     }
@@ -184,20 +186,34 @@ test('Lucy asks a follow-up, quotes the Reel, then creates and opens the video a
   const panel = page.getByRole('region', { name: 'Reel video' });
   await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/mock-cover.jpg');
   expect(videoRequests).toBe(0);
+  await page.getByText('Change the cover').click();
   await page.getByLabel('Cover adjustments').fill('Telefon kadrajda görünsün');
   await page.getByRole('button', { name: 'Regenerate cover' }).click();
   await expect(panel.getByRole('img', { name: 'Reel cover' })).toHaveAttribute('src', '/revised-cover.jpg');
-  await page.getByRole('button', { name: 'Generate Reel · $3.53' }).click();
+  await page.route('**/api/marketing/content/instagram-publish-mode', route => route.fulfill({ json: { mode: 'live' } }));
+  await page.route('**/api/marketing/content/instagram-connection', route => route.fulfill({
+    json: { connected: true, accountId: '17841400000000000', username: 'messign', needsReconnect: false },
+  }));
+  await panel.getByRole('button', { name: 'Generate video · est. $3.53' }).click();
   expect(confirmed).toBe(1);
   expect(videoRequests).toBe(1);
   await expect(panel.getByLabel('Reel video preview')).toHaveAttribute('src', '/lucy.mp4');
   await expect(panel.getByRole('link', { name: 'Download MP4' })).toHaveAttribute('href', '/lucy.mp4?download=1');
-  await page.route('**/api/marketing/content/ig-lucy/publish-reel', route => {
+  let publishCalls = 0;
+  await page.route('**/api/marketing/content/ig-lucy/publish-instagram', route => {
     expect(route.request().postDataJSON()).toEqual({ jobId: 'clip-lucy' });
-    return route.fulfill({ json: { mediaId: '12345' } });
+    publishCalls += 1;
+    // Instagram needs a moment with a video: the screen waits and asks again by itself.
+    return publishCalls === 1
+      ? route.fulfill({ status: 202, json: { state: 'processing' } })
+      : route.fulfill({ json: { state: 'published', mediaId: '12345', permalink: 'https://www.instagram.com/reel/abc/' } });
   });
   await panel.getByRole('button', { name: 'Publish Reel to Instagram' }).click();
-  await expect(panel.getByText('Published on Instagram.')).toBeVisible();
+  expect(publishCalls).toBe(0);
+  await panel.getByRole('button', { name: 'Publish now' }).click();
+  await expect(panel.getByText('Instagram is preparing the Reel.', { exact: false })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'View on Instagram' })).toBeVisible();
+  expect(publishCalls).toBe(2);
   await page.getByRole('button', { name: 'Open Reel editor' }).click();
   await expect(page.getByRole('heading', { name: 'Content Detail' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Reel video' })).toHaveCount(2);

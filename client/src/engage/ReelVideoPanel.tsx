@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, Clapperboard, Film, Loader2, Play, Sparkles } from 'lucide-react';
 import { fetchAPI } from '@/lib/apiCore';
-import { marketingRequest } from '@/lib/marketingApi/helpers';
-import { useAuthStore } from '@/stores/authStore';
-import { InstagramConnectionCard } from './InstagramConnectionCard';
+import { InstagramPublish } from './InstagramPublish';
 import {
+  reelCost,
+  reelHasAudio,
   reelPrice as usd,
   reelVideoApi,
   reelVideoPath,
@@ -57,20 +57,27 @@ async function loadView(path: string) {
   return data;
 }
 
-export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUpdate, publishedMediaId }: {
+export function ReelVideoPanel({
+  contentId, coverUrl, initialJob, shots, onJobUpdate, publishedMediaId, initialProfile, initialWithAudio, caption, blockedReason, onPublished, publishAllowed = true,
+}: {
   contentId: string;
   coverUrl?: string | null;
   initialJob?: ReelJob;
   shots?: string[];
   onJobUpdate?: (job: ReelJob) => void;
   publishedMediaId?: string | null;
+  /** The length and sound agreed in the brief, so the creator does not choose them twice. */
+  initialProfile?: Profile;
+  initialWithAudio?: boolean;
+  caption?: string | null;
+  /** Why a new video should not be started yet (an unapplied cover change). */
+  blockedReason?: string;
+  onPublished?: () => void;
+  /** False for a shop whose publishing is switched off; no share control is shown. */
+  publishAllowed?: boolean;
 }) {
   const path = reelVideoPath(contentId);
   const panelId = useId();
-  const role = useAuthStore((state) => state.user?.role);
-  const [sharing, setSharing] = useState(false);
-  const [reconnectIg, setReconnectIg] = useState(false);
-  const [sharedMedia, setSharedMedia] = useState(publishedMediaId);
   const [view, setView] = useState<ReelView | null>(() => initialJob ? {
     configured: true, monthlyLimitCents: null, canConfigure: false, canGenerate: false, profiles: [], jobs: [initialJob],
   } : null);
@@ -78,10 +85,11 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [pollDelayed, setPollDelayed] = useState(false);
-  const [profile, setProfile] = useState<Profile>('studio');
+  // The cheapest render is the default: in the side-by-side test Veo Fast and Veo 3.1 looked close.
+  const [profile, setProfile] = useState<Profile>(initialProfile ?? 'fast');
   const [motion, setMotion] = useState<(typeof motions)[number][0]>('push_in');
   const [resolution, setResolution] = useState<ReelResolution>('1080p');
-  const [withAudio, setWithAudio] = useState(true);
+  const [withAudio, setWithAudio] = useState(initialWithAudio ?? true);
   const [scenePrompt, setScenePrompt] = useState(() => (shots ?? []).map((shot, i) => `${i + 1}. ${shot}`).join('\n'));
   const [negativePrompt, setNegativePrompt] = useState('');
   const [seed, setSeed] = useState('');
@@ -186,18 +194,21 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
   if (!view) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p role="status" className="text-sm">Loading Reel video…</p>;
   const quality = view.profiles.find(item => item.id === profile);
   const readyJob = view.jobs.find(job => job.id === access?.jobId) ?? view.jobs.find(job => job.status === 'ready');
-  const studioJob = initialJob ? view.jobs.find(job => job.id === initialJob.id) : view.jobs.find(job => job.status === 'failed' || job.status === 'unknown') ?? null;
-  const extended = profile === 'extended_15' || profile === 'extended_30';
+  // Only the newest attempt can still need attention; an old failure is history.
+  const latestJob = view.jobs[0];
+  const extended = !reelHasAudio(profile);
+  const audio = withAudio && !extended;
+  const estimate = quality ? reelCost(quality, audio) : 0;
 
   async function generate() {
-    if (!quality || busy || workingJob || !view?.canGenerate || !coverUrl) return;
+    if (!quality || busy || workingJob || !view?.canGenerate || !coverUrl || blockedReason) return;
     const prompt = scenePrompt.trim().slice(0, SCENE_PROMPT_MAX);
     const seedValue = seed.trim() === '' ? undefined : Number(seed);
     if (seedValue != null && (!Number.isInteger(seedValue) || seedValue < 0)) {
       setError('Seed must be a whole number ≥ 0.');
       return;
     }
-    const shape = JSON.stringify([contentId, profile, motion, quality.costCents, prompt, withAudio, resolution, negativePrompt, seedValue]);
+    const shape = JSON.stringify([contentId, profile, motion, estimate, prompt, withAudio, resolution, negativePrompt, seedValue]);
     if (requestKey.current?.shape !== shape) requestKey.current = { shape, id: crypto.randomUUID() };
     setBusy(true);
     setError('');
@@ -205,7 +216,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
     try {
       const result = await reelVideoApi.start(contentId, quality, motion, requestKey.current.id, {
         ...(prompt ? { prompt } : shots ? { shots } : {}),
-        withAudio: extended ? false : withAudio,
+        withAudio: audio,
         resolution,
         ...(negativePrompt.trim() && !extended ? { negativePrompt: negativePrompt.trim() } : {}),
         ...(seedValue != null && !extended ? { seed: seedValue } : {}),
@@ -228,23 +239,6 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
       setAccess({ jobId, ...urls });
     } catch (err) { setError(formatError(err)); }
     finally { setPreviewing(false); }
-  }
-
-  async function share(jobId: string) {
-    if (sharing || sharedMedia || busy || workingJob) return;
-    setSharing(true);
-    setError('');
-    try {
-      const result = await marketingRequest<{ mediaId: string }>(`/content/${encodeURIComponent(contentId)}/publish-reel`, {
-        method: 'POST', body: JSON.stringify({ jobId }),
-      }, undefined, 150_000);
-      setSharedMedia(result.mediaId);
-      setReconnectIg(false);
-    } catch (err) {
-      const message = formatError(err);
-      setError(message);
-      if (/reconnect Instagram|unreadable|Connect this workspace/i.test(message)) setReconnectIg(true);
-    } finally { setSharing(false); }
   }
 
   return (
@@ -295,96 +289,101 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
                     <input name={`${panelId}-profile`} type="radio" value={item.id} checked={profile === item.id} onChange={() => setProfile(item.id)} />
                     <span className="reel-video__choice">
                       <span><strong>{presets[item.id].title}</strong> <span>{item.seconds}s</span></span>{' '}
-                      <small>{presets[item.id].description} · {usd(item.costCents)}</small>
+                      <small>{presets[item.id].description} · {usd(reelCost(item, withAudio && reelHasAudio(item.id)))}</small>
                     </span>
                   </label>
                 ))}
               </fieldset>
-              <label className="reel-video__field">Camera motion
-                <select value={motion} disabled={busy || Boolean(pendingJob)} onChange={event => setMotion(event.target.value as typeof motion)}>
-                  {motions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-              <label className="reel-video__field">Resolution
-                <select value={resolution} disabled={busy || Boolean(pendingJob)} onChange={event => setResolution(event.target.value as ReelResolution)}>
-                  <option value="720p">720p</option>
-                  <option value="1080p">1080p</option>
-                  <option value="4k">4K</option>
-                </select>
-              </label>
-              <label className="reel-video__field">Fal prompt / storyboard
-                <textarea
-                  rows={6}
-                  maxLength={SCENE_PROMPT_MAX}
-                  value={scenePrompt}
-                  disabled={busy || Boolean(pendingJob)}
-                  onChange={event => setScenePrompt(event.target.value)}
-                  placeholder="Describe the motion beats Fal should animate from the cover…"
-                />
-              </label>
               {!extended ? (
-                <>
-                  <label className="reel-video__check">
-                    <input type="checkbox" checked={withAudio} disabled={busy || Boolean(pendingJob)} onChange={event => setWithAudio(event.target.checked)} />
-                    Generate audio (Veo)
-                  </label>
-                  <label className="reel-video__field">Negative prompt
-                    <textarea
-                      rows={2}
-                      maxLength={2000}
-                      value={negativePrompt}
-                      disabled={busy || Boolean(pendingJob)}
-                      onChange={event => setNegativePrompt(event.target.value)}
-                      placeholder="Optional — what Fal should avoid"
-                    />
-                  </label>
-                  <label className="reel-video__field">Seed
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={seed}
-                      disabled={busy || Boolean(pendingJob)}
-                      onChange={event => setSeed(event.target.value)}
-                      placeholder="Optional"
-                    />
-                  </label>
-                </>
+                <label className="reel-video__check">
+                  <input type="checkbox" checked={withAudio} disabled={busy || Boolean(pendingJob)} onChange={event => setWithAudio(event.target.checked)} />
+                  Generate audio (Veo)
+                </label>
               ) : null}
+              <details className="reel-video__advanced">
+                <summary>Advanced: motion, prompt and quality</summary>
+                <label className="reel-video__field">Camera motion
+                  <select value={motion} disabled={busy || Boolean(pendingJob)} onChange={event => setMotion(event.target.value as typeof motion)}>
+                    {motions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="reel-video__field">Resolution
+                  <select value={resolution} disabled={busy || Boolean(pendingJob)} onChange={event => setResolution(event.target.value as ReelResolution)}>
+                    <option value="720p">720p</option>
+                    <option value="1080p">1080p</option>
+                  </select>
+                </label>
+                <label className="reel-video__field">Fal prompt / storyboard
+                  <textarea
+                    rows={6}
+                    maxLength={SCENE_PROMPT_MAX}
+                    value={scenePrompt}
+                    disabled={busy || Boolean(pendingJob)}
+                    onChange={event => setScenePrompt(event.target.value)}
+                    placeholder="Describe the motion beats Fal should animate from the cover…"
+                  />
+                </label>
+                {!extended ? (
+                  <>
+                    <label className="reel-video__field">Negative prompt
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        value={negativePrompt}
+                        disabled={busy || Boolean(pendingJob)}
+                        onChange={event => setNegativePrompt(event.target.value)}
+                        placeholder="Optional — what Fal should avoid"
+                      />
+                    </label>
+                    <label className="reel-video__field">Seed
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={seed}
+                        disabled={busy || Boolean(pendingJob)}
+                        onChange={event => setSeed(event.target.value)}
+                        placeholder="Optional"
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </details>
               <p className="reel-video__help" id={`${panelId}-format`}>
                 {resolution} · 9:16 · MP4{extended ? ' · Silent (Kling) · Cover auto-normalized to 9:16' : withAudio ? ' · Audio on (Veo)' : ' · Silent (Veo)'}
               </p>
               {!coverUrl ? <p className="reel-video__help">Create a Reel cover to start.</p> : null}
               {coverUrl && !view.canGenerate ? <p className="reel-video__help">Video generation is available for Reel drafts and approved Reels.</p> : null}
               <button className="reel-video__generate" type="button" aria-describedby={`${panelId}-format`} onClick={() => void generate()}
-                disabled={!view.canGenerate || !coverUrl || !quality || busy || Boolean(pendingJob)}>
+                disabled={!view.canGenerate || !coverUrl || !quality || busy || Boolean(pendingJob) || Boolean(blockedReason)}>
                 {pendingJob || busy ? <Loader2 className="reel-video__spinner" size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
-                {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : `Generate video${quality ? ` · est. ${usd(quality.costCents)}` : ''}`}
+                {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : `${readyJob ? 'Generate another video' : 'Generate video'}${quality ? ` · est. ${usd(estimate)}` : ''}`}
               </button>
+              {blockedReason ? <p className="reel-video__help">{blockedReason}</p> : null}
             </>
           ) : <p className="reel-video__help">{view.canConfigure ? 'Video generation is currently unavailable for this workspace.' : 'A workspace admin can generate videos for this Reel.'}</p>}
           {pendingJob ? <p className="reel-video__help" role="status">{pollDelayed ? 'Status update delayed. Reopen this Reel to check progress.' : `${labels[pendingJob.status]} · You can leave and return to check progress.`}</p> : null}
-          {studioJob?.status === 'failed' || studioJob?.status === 'unknown' ? (
-            <p className="reel-video__error" role="alert">{studioJob.status === 'unknown'
+          {latestJob?.status === 'failed' || latestJob?.status === 'unknown' ? (
+            <p className="reel-video__error" role="alert">{latestJob.status === 'unknown'
               ? 'The video result needs review. Check the workspace Fal account before retrying.'
-              : jobHelp[studioJob.errorCode ?? ''] ?? 'Video generation failed. Your cover and storyboard are saved.'}</p>
+              : jobHelp[latestJob.errorCode ?? ''] ?? 'Video generation failed. Your cover and storyboard are saved.'}</p>
           ) : null}
           {error ? <p className="reel-video__error" role="alert">{error}</p> : null}
-          {sharedMedia ? <p role="status">Published on Instagram.</p> : readyJob && coverUrl && (role === 'admin' || role === 'manager') ? (
+          {publishAllowed && (publishedMediaId || (readyJob && coverUrl)) ? (
             <>
-              <InstagramConnectionCard
-                open={reconnectIg}
-                onChange={(connection) => {
-                  if (connection.connected && !connection.needsReconnect) setReconnectIg(false);
-                  if (connection.needsReconnect) setReconnectIg(true);
-                }}
+              {readyJob && access?.jobId === readyJob.id && view.jobs.filter(job => job.status === 'ready').length > 1
+                ? <p className="reel-video__help">The video shown in the preview is the one that will be published.</p> : null}
+              <InstagramPublish
+                key={readyJob?.id ?? 'published'}
+                contentId={contentId}
+                kind="reel"
+                jobId={readyJob?.id}
+                caption={caption}
+                publishedMediaId={publishedMediaId}
+                blockedReason={pendingJob ? 'Wait for the new video to finish.' : undefined}
+                onPublished={onPublished}
               />
-              <button className="reel-video__generate" type="button" disabled={sharing || busy || Boolean(workingJob)}
-                onClick={() => void share(readyJob.id)}>{sharing ? 'Publishing…' : 'Publish Reel to Instagram'}</button>
-              <p className="reel-video__help">Live Instagram share for this finished MP4. Requires SEND_MODE=live and a readable Instagram Graph connection.</p>
             </>
-          ) : readyJob && coverUrl ? (
-            <p className="reel-video__help">A workspace admin or manager can publish this Reel to Instagram.</p>
           ) : null}
         </div>
       </div>

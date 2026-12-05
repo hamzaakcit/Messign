@@ -35,7 +35,8 @@ const publicJob = (job: Job) => ({
   id: job.id, profile: job.profile, seconds: job.seconds, costCents: job.cost_cents,
   status: job.status, errorCode: job.error_code, createdAt: job.created_at.toISOString(),
 });
-const publicProfiles = Object.values(reelProfiles).map(({ id, seconds, costCents }) => ({ id, seconds, costCents }));
+const publicProfiles = Object.values(reelProfiles)
+  .map(({ id, seconds, costCents, audioCostCents }) => ({ id, seconds, costCents, audioCostCents }));
 
 async function settings(client: PoolClient, org: string, lock = false) {
   return (await client.query<Settings>(`SELECT monthly_limit_cents, secret_ciphertext, wrapped_data_key, key_id
@@ -153,11 +154,11 @@ export async function startReelVideo(org: string, userId: string, contentId: str
         COALESCE(bool_or(status IN ('submitting', 'queued', 'rendering')), false) AS busy
       FROM engage.reel_video_jobs WHERE organization_id = $1`, [org])).rows[0]!;
     if (usage.busy) throw new ReelError(409, 'This organization already has a Reel in progress.');
-    if (usage.units + input.quality.costCents > (account?.monthly_limit_cents ?? platformMonthlyLimitCents)) throw new ReelError(409, 'The workspace monthly video budget has been reached.');
+    if (usage.units + input.reserveCents > (account?.monthly_limit_cents ?? platformMonthlyLimitCents)) throw new ReelError(409, 'The workspace monthly video budget has been reached.');
     const job = (await client.query<Job>(`INSERT INTO engage.reel_video_jobs
       (organization_id, content_id, request_key, created_by, profile, motion, endpoint, seconds, cost_cents)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-    [org, contentId, input.requestKey, userId, input.quality.id, input.motion, input.quality.endpoint, input.quality.seconds, input.quality.costCents])).rows[0]!;
+    [org, contentId, input.requestKey, userId, input.quality.id, input.motion, input.quality.endpoint, input.quality.seconds, input.reserveCents])).rows[0]!;
     return { job, key, image } as const;
   });
   if (!reserved.key) return publicJob(reserved.job);
@@ -177,18 +178,6 @@ export async function startReelVideo(org: string, userId: string, contentId: str
         await assertExtendedReelCover(org, image);
       } catch {
         image = await prepareInstagramReelCover(org, contentId, image);
-        try {
-          await withEngageTenant(org, async client => {
-            await client.query(
-              `UPDATE public.marketing_content
-                  SET image_url = $3, updated_at = now()
-                WHERE id = $1 AND organization_id = $2 AND channel = 'instagram'`,
-              [contentId, org, image],
-            );
-          });
-        } catch {
-          // Still submit with the normalized URL even if persisting the cover row fails.
-        }
       }
     } catch {
       return updateReel(org, job, 'failed', { code: 'extended_cover_required' });
@@ -257,12 +246,12 @@ export async function refreshReelVideo(org: string, contentId: string, jobId: st
   }
 }
 
-export async function accessReelVideo(org: string, contentId: string, jobId: string) {
+export async function accessReelVideo(org: string, contentId: string, jobId: string, expiresInSeconds?: number) {
   const key = await withEngageTenant(org, async client => {
     await reelSource(client, org, contentId);
     return (await client.query<{ object_key: string }>(`SELECT object_key FROM engage.reel_video_jobs
       WHERE organization_id = $1 AND content_id = $2 AND id = $3 AND status = 'ready'`, [org, contentId, jobId])).rows[0]?.object_key;
   });
   if (key !== `${org}/${jobId}.mp4`) throw new ReelError(404, 'Reel video not found.');
-  return signReelVideo(key);
+  return signReelVideo(key, expiresInSeconds);
 }

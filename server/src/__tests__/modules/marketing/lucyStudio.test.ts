@@ -217,6 +217,25 @@ describe('Lucy Studio', () => {
     expect(JSON.parse(call.mock.calls[0]![0].userMessage).conversation.at(-1).text).toContain('reelProfile=studio');
   });
 
+  it('greets and follows the opening menu without calling a model', async () => {
+    const call = vi.fn();
+    const menu = await draftLucyStudioTurn({ shop: 'messign', messages: [{ role: 'user', text: 'Merhaba' }] }, call);
+    expect(menu).toMatchObject({ kind: 'question', interaction: { type: 'single', language: 'tr' } });
+    if (menu.kind !== 'question') throw new Error('expected a question');
+    const interaction = menu.interaction as { type: 'single'; language: 'tr'; options: string[] };
+    // Studio makes posts, stories, Reels and email; it does not offer what it cannot do.
+    expect(interaction.options).toHaveLength(4);
+    const picked = await draftLucyStudioTurn({ shop: 'messign', messages: [
+      { role: 'user', text: 'Merhaba' },
+      { role: 'assistant', text: menu.message, interaction },
+      { role: 'user', text: '', selected: [2] },
+    ] }, call);
+    expect(picked).toMatchObject({ kind: 'question', message: expect.stringContaining('Reel'), interaction: { type: 'text' } });
+    const hinted = await draftLucyStudioTurn({ shop: 'messign', channel: 'email', messages: [{ role: 'user', text: 'hi' }] }, call);
+    expect(hinted).toMatchObject({ kind: 'question', interaction: { type: 'text', language: 'en' } });
+    expect(call).not.toHaveBeenCalled();
+  });
+
   it('validates selections against the preceding question and falls back to text for invalid model options', async () => {
     const messages = [
       { role: 'user', text: 'Let’s make a post.' },

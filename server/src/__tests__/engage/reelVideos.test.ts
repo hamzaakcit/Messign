@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
-import { publishInstagramReel } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
 import { platformReelKey } from '../../engage/reels/jobs.js';
 import { checkFalReel, submitFalReel } from '../../engage/reels/fal.js';
 import { REEL_SCENE_MAX_CHARS, REEL_SHOT_MAX_CHARS, reelInput, reelProfiles } from '../../engage/reels/profiles.js';
@@ -23,30 +22,14 @@ describe('Reel video provider boundary', () => {
     expect(platformReelKey('another-tenant')).toBe('fal-fixture');
   });
 
-  it('uploads the MP4 and cover as a Reel, then publishes only after reserving the share', async () => {
-    const beforePublish = vi.fn(async () => {});
-    const send = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ id: '123' }))
-      .mockResolvedValueOnce(Response.json({ status_code: 'FINISHED' }))
-      .mockImplementationOnce(async () => {
-        expect(beforePublish).toHaveBeenCalledOnce();
-        return Response.json({ id: '456' });
-      });
-    vi.stubGlobal('fetch', send);
-    const params = { token: 'meta-fixture', accountId: '987', videoUrl: 'https://example.com/video.mp4', coverUrl: image, caption: 'Reel caption', beforePublish };
-    vi.stubEnv('SEND_MODE', 'mock');
-    await expect(publishInstagramReel(params)).rejects.toThrow('live publishing is disabled');
-    expect(send).not.toHaveBeenCalled();
-    vi.stubEnv('SEND_MODE', 'live');
-    await expect(publishInstagramReel(params)).resolves.toBe('456');
-    expect(Object.fromEntries(send.mock.calls[0]![1]!.body as URLSearchParams)).toMatchObject({
-      media_type: 'REELS', video_url: params.videoUrl, cover_url: image, caption: params.caption,
-    });
-    expect(send.mock.calls[2]![0]).toMatch(/\/987\/media_publish$/);
-  });
   it('uses the selected profile and the price the user confirmed', async () => {
     expect(() => reelInput({ profile: 'studio', motion: 'push_in', requestKey: job, costCents: 60 })).toThrow('estimate changed');
-    const request = { profile: 'studio', motion: 'push_in', requestKey: job, costCents: 160 };
+    // The default render has audio, which fal charges at twice the silent price.
+    const request = { profile: 'studio', motion: 'push_in', requestKey: job, costCents: 320 };
+    expect(reelInput(request)).toMatchObject({ withAudio: true, reserveCents: 320, resolution: '1080p' });
+    expect(() => reelInput({ ...request, costCents: 160 })).toThrow('estimate changed');
+    expect(reelInput({ ...request, withAudio: false, costCents: 160, resolution: '4k' }))
+      .toMatchObject({ reserveCents: 160, resolution: '1080p' });
     expect(() => reelInput({ ...request, shots: ['First beat', 'Second beat', 'Contact a@example.com'] })).toThrow('personal contact');
     const cinematic = `${'Napoleon in candlelight. '.repeat(20)}End.`;
     expect(cinematic.length).toBeGreaterThan(380);
@@ -63,6 +46,7 @@ describe('Reel video provider boundary', () => {
       negativePrompt: 'cartoon, text overlay',
       seed: 42,
       withAudio: false,
+      costCents: 160,
     })).not.toThrow();
     const input = reelInput({ ...request, shots: ['First beat', 'Second beat', 'Third beat'] });
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ request_id: job, status_url: 'https://unexpected.example' }));
