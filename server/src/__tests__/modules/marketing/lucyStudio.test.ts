@@ -74,6 +74,47 @@ describe('Lucy Studio', () => {
     expect(shots[2]).toContain('Extreme close-up');
   });
 
+  it('does not split “Cinematic medium shot” into a stub “Cinematic” beat', () => {
+    const paste = [
+      'Cinematic medium shot of Emperor Napoleon Bonaparte inside a lavishly decorated 19th-century military command tent at dusk. Warm candlelight and maps on the table, photorealistic.',
+      'Close-up shot of Napoleon Bonaparte\'s white-gloved hand holding a modern sleek black smartphone with a Messign Engage notification about a sword.',
+      'Extreme close-up on Emperor Napoleon Bonaparte\'s face illuminated by the cold blue glow of a smartphone screen from below with sweat on his brow.',
+    ].join(' ');
+    const shots = splitCinematicShots(paste);
+    expect(shots.length).toBeGreaterThanOrEqual(3);
+    expect(shots[0]).toMatch(/^Cinematic medium shot/);
+    expect(shots.every((shot) => shot.length >= 40)).toBe(true);
+    expect(shots).not.toContain('Cinematic');
+  });
+
+  it('assembles a brief when the cinematic paste is typed with the duration choice', async () => {
+    const paste = [
+      'Cinematic medium shot of Emperor Napoleon Bonaparte inside a lavishly decorated 19th-century military command tent at dusk. Warm candlelight.',
+      'Close-up shot of Napoleon Bonaparte\'s white-gloved hand holding a modern sleek black smartphone with a Messign Engage notification.',
+      'Extreme close-up on Emperor Napoleon Bonaparte\'s face illuminated by the cold blue glow of a smartphone screen from below.',
+    ].join('\n\n');
+    const interaction = {
+      type: 'single' as const,
+      language: 'tr' as const,
+      options: ['Fast 6s', 'Studio 8s', 'Extended 15s', 'Extended 30s'],
+    };
+    const input = lucyTurnSchema.parse({
+      shop: 'messign',
+      channel: 'reel',
+      messages: [
+        { role: 'user', text: 'Reel yapalım' },
+        { role: 'assistant', text: 'Reel süresi için tercih ettiğiniz uzunluğu seçin:', interaction },
+        { role: 'user', text: paste, selected: [1] },
+      ],
+    });
+    const call = vi.fn().mockRejectedValue(new Error('LLM must not run'));
+    await expect(draftLucyStudioTurn(input, call)).resolves.toMatchObject({
+      kind: 'brief',
+      brief: { reelProfile: 'studio', channel: 'reel' },
+    });
+    expect(call).not.toHaveBeenCalled();
+  });
+
   it('assembles a Reel brief from a cinematic paste when the user only picks Extended 15s', async () => {
     const paste = [
       'Cinematic medium shot of Emperor Napoleon Bonaparte inside a lavishly decorated 19th-century military command tent at dusk. Warm candlelight and flickering oil lamps.',

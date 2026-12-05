@@ -17,7 +17,10 @@ function reportError(res: Response, error: unknown) {
     res.status(error.status).json({ error: error.message });
     return;
   }
-  console.error('[lucy-studio] request failed', error instanceof Error ? error.name : 'unknown');
+  console.error(
+    '[lucy-studio] request failed',
+    error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',
+  );
   res.status(502).json({ error: 'Lucy could not complete the request. Try again.' });
 }
 
