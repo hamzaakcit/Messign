@@ -17,7 +17,8 @@ import { lucyStudioApi, type LucyChannel, type LucyStudioBrief, type LucyStudioD
 import './lucy-studio.css';
 
 const channels = { instagram: 'Instagram post', reel: 'Instagram Reel', email: 'Email' } satisfies Record<LucyChannel, string>;
-const MESSAGE_LIMIT = 2000;
+/** Must fit a full Fal-sized cinematic paste (Kling prompt max 26k / server lucyTurnSchema). */
+const MESSAGE_LIMIT = 26_000;
 
 function readChannel(value: string | null): LucyChannel | undefined {
   return value === 'instagram' || value === 'reel' || value === 'email' ? value : undefined;
@@ -220,7 +221,10 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
     setError('');
     videoRequestId.current ??= crypto.randomUUID();
     try {
-      const { job } = await reelVideoApi.start(draft.draft.id, quote, 'push_in', videoRequestId.current, brief.shots);
+      const { job } = await reelVideoApi.start(draft.draft.id, quote, 'push_in', videoRequestId.current, {
+        shots: brief.shots,
+        withAudio: brief.withAudio !== false && (brief.reelProfile === 'fast' || brief.reelProfile === 'studio' || !brief.reelProfile),
+      });
       if (!disposed.current) setVideoJob(job);
       videoRequestId.current = undefined;
     } catch (err) {

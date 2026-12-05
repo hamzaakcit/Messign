@@ -137,6 +137,33 @@ describe('Lucy Studio', () => {
     await expect(draftLucyStudioTurn(input, call)).resolves.toEqual({ kind: 'question', message: 'Which format?' });
   });
 
+  it('keeps long cinematic shot copy instead of clipping at 380 characters', () => {
+    const opening =
+      'Cinematic medium shot of Emperor Napoleon Bonaparte inside a lavishly decorated 19th-century military command tent at dusk. '
+      + 'Warm candlelight and flickering oil lamps illuminate the space. Napoleon, wearing his iconic bicorne hat and detailed dark blue '
+      + 'military uniform with gold epaulettes, leans over a large wooden table covered in parchment maps and brass compasses. '
+      + 'He speaks with arrogant confidence and boasts to two uniformed generals standing beside him, gesturing dismissively with his hand '
+      + 'as if victory is effortless. Historical drama cinematography, 35mm lens, shallow depth of field, rich textures, moody warm color grading.';
+    expect(opening.length).toBeGreaterThan(380);
+    expect(opening.length).toBeLessThanOrEqual(3000);
+    const normalized = normalizeLucyStudioReply({
+      kind: 'brief',
+      message: 'Brief hazır.',
+      brief: {
+        ...brief,
+        creative: opening,
+        shots: [
+          opening,
+          'Close-up of a white-gloved hand holding a sleek black smartphone with a Messign Engage WhatsApp-style notification about a forgotten sword.',
+          'Extreme close-up of Napoleon’s face lit by cold phone glow — smirk gone, wide-eyed shock.',
+        ],
+      },
+    });
+    const parsed = lucyBriefSchema.parse((normalized as { brief: unknown }).brief);
+    expect(parsed.shots?.[0]).toBe(opening);
+    expect(parsed.creative).toBe(opening);
+  });
+
   it('persists the Reel draft in the existing cover and storyboard format', async () => {
     const call = vi.fn().mockResolvedValue('Savaşa hazır… gibi.');
     const { offer, draft } = await draftLucyStudioContent(

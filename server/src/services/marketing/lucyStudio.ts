@@ -8,7 +8,17 @@ import type { LLMCallFunction } from './channelGenerators/types.js';
 import { draftOfferCaption } from './offerCaption.js';
 import { fixtureTruthId, productTruthMarkdown, TENANT_CONTENT_SETUPS, type TenantContentSetup } from './tenantContentSetup.js';
 import { flattenEmailManifestForGatekeepers, parseAndValidateEmailManifestDraft } from './validateEmailManifestDraft.js';
+import {
+  FAL_KLING_PROMPT_MAX_CHARS,
+  REEL_COVER_PROMPT_MAX_CHARS,
+  REEL_SHOT_MAX_CHARS,
+} from '../../engage/reels/profiles.js';
 import { buildReelCoverPrompt, saveReelPackage } from './workflows/reelStoryboard.js';
+
+/** Cover / Flux T2I budget (see falImageGeneration 8000-char truncate). */
+const CREATIVE_MAX_CHARS = REEL_COVER_PROMPT_MAX_CHARS;
+/** Chat turns must fit a full Fal-sized cinematic paste (Kling prompt max). */
+const STUDIO_MESSAGE_MAX_CHARS = FAL_KLING_PROMPT_MAX_CHARS;
 
 const channel = z.enum(['instagram', 'reel', 'email']);
 const shopKey = z.enum(['messign', 'florist', 'bookstore']);
@@ -86,9 +96,9 @@ export function normalizeLucyStudioReply(reply: unknown): unknown {
   if (typeof brief.audience === 'string') brief.audience = clip(brief.audience, 650);
   if (typeof brief.tone === 'string') brief.tone = clip(brief.tone, 120);
   if (typeof brief.creative === 'string') {
-    let creative = clip(brief.creative, 1600);
+    let creative = clip(brief.creative, CREATIVE_MAX_CHARS);
     if (creative.length > 0 && creative.length < 10) {
-      creative = clip(`${creative} Vertical marketing frame.`, 1600);
+      creative = clip(`${creative} Vertical marketing frame.`, CREATIVE_MAX_CHARS);
     }
     brief.creative = creative;
   }
@@ -105,7 +115,7 @@ export function normalizeLucyStudioReply(reply: unknown): unknown {
   if (Array.isArray(brief.shots)) {
     brief.shots = brief.shots
       .filter((shot): shot is string => typeof shot === 'string')
-      .map((shot) => clip(shot, 380))
+      .map((shot) => clip(shot, REEL_SHOT_MAX_CHARS))
       .filter(Boolean)
       .slice(0, 6);
     if ((brief.shots as string[]).length < 3) delete brief.shots;
@@ -121,7 +131,7 @@ export const lucyBriefSchema = z.object({
   goal: briefText,
   audience: briefText,
   tone: z.string().trim().min(1).max(120),
-  creative: z.string().trim().min(10).max(1600),
+  creative: z.string().trim().min(10).max(CREATIVE_MAX_CHARS),
   language: z.enum(['tr', 'en']),
   format: z.preprocess(
     (value) => (value === 'feed' || value === 'story' ? value : undefined),
@@ -130,7 +140,7 @@ export const lucyBriefSchema = z.object({
   product: optionalString(z.string().trim().max(120)),
   shots: z.preprocess(
     (value) => (value == null ? undefined : value),
-    z.array(z.string().trim().min(1).max(380)).min(3).max(6).optional(),
+    z.array(z.string().trim().min(1).max(REEL_SHOT_MAX_CHARS)).min(3).max(6).optional(),
   ),
   reelProfile: z.preprocess(
     (value) => coerceReelProfile(value),
@@ -165,8 +175,8 @@ export const lucyTurnSchema = z.object({
   shop: shopKey,
   channel: channel.optional(),
   messages: z.array(z.discriminatedUnion('role', [
-    z.object({ role: z.literal('user'), text: z.string().trim().max(2000), selected: selectedOptions.optional() }),
-    z.object({ role: z.literal('assistant'), text: z.string().trim().min(1).max(2000), interaction: questionInteraction.optional() }),
+    z.object({ role: z.literal('user'), text: z.string().trim().max(STUDIO_MESSAGE_MAX_CHARS), selected: selectedOptions.optional() }),
+    z.object({ role: z.literal('assistant'), text: z.string().trim().min(1).max(STUDIO_MESSAGE_MAX_CHARS), interaction: questionInteraction.optional() }),
   ])).min(1).max(24),
 }).refine(({ messages }) => messages.at(-1)?.role === 'user' && messages.every((message, i) => {
   if (message.role !== (i % 2 === 0 ? 'user' : 'assistant')) return false;
@@ -276,7 +286,8 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
   const shop = setupFor(input.shop);
   const raw = await call({
     model: 'fast',
-    maxTokens: 1500,
+    // Briefs can carry Fal-sized cinematic shots plus an 8k cover creative.
+    maxTokens: 8000,
     systemPrompt: [
       'You are Lucy, a practical, creative marketing director inside Messign Studio.',
       'Help the customer refine and approve a brief for an Instagram post or story, an Instagram Reel video, or an email. WhatsApp drafting is paused. If asked, explain this and ask if they want a supported format. Do not silently replace their chosen channel.',
@@ -285,7 +296,7 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
       'Only ask a follow-up if it changes the result. Once there is enough direction, return the brief. Carry the user’s answers and latest corrections into its fields. A user reply can be one or several selected labels, with one label per line; treat them as the user’s choices, not suggestions.',
       'For a choice between plausible directions (e.g. the audience, objective, tone, format or Reel length), provide complete supported options for that capability instead of partial samples. Use single for mutually exclusive choices and multiple only for options the customer can combine. Offer a reasonable default such as “Lucy can decide” when useful. For facts or original wording you cannot guess (e.g. product name, campaign detail or CTA copy), ask for text. Keep the options and question in the conversation language. Do not put a numbered list in message.',
       'If the customer delegates a decision or asks to work with the available details, pick sensible creative defaults. Explain important assumptions in one concise sentence. Do not invent prices, promotions, stock, dates, URLs, product facts, or testimonials.',
-      'For Reels, creative must describe ONLY the opening still photograph (frame 0): subject, wardrobe, setting, lighting — never mid-reel or end-card moments. shots are physical action in time order; shots[0] must depict that same opening frame; shots[1+] are later motion only. Reel durations are fast (6s), studio (8s), extended_15 (15s), and extended_30 (30s). When asking Reel-length choices, list all four durations in the first Reel-related choice using short labels such as “Fast 6s”, “Studio 8s”, “Extended 15s”, “Extended 30s”; do not hide longer options unless the user asked to constrain them. Default to studio only when the user delegates. If their exact duration is unavailable, state the nearest supported duration.',
+      'For Reels, creative must describe ONLY the opening still photograph (frame 0): subject, wardrobe, setting, lighting — never mid-reel or end-card moments. shots are physical action in time order; shots[0] must depict that same opening frame; shots[1+] are later motion only. When the customer pastes detailed cinematography or multi-beat shot copy, split it into shots and keep their wording nearly verbatim — do not paraphrase into short summaries. Each shot may be up to 3000 characters; creative (cover still) up to 8000 to match Flux. Combined shots must stay within Fal Veo’s ~19k scene budget. Reel durations are fast (6s), studio (8s), extended_15 (15s), and extended_30 (30s). When asking Reel-length choices, list all four durations in the first Reel-related choice using short labels such as “Fast 6s”, “Studio 8s”, “Extended 15s”, “Extended 30s”; do not hide longer options unless the user asked to constrain them. Default to studio only when the user delegates. If their exact duration is unavailable, state the nearest supported duration.',
       'After the customer picks a duration, set brief.reelProfile to exactly one of: fast, studio, extended_15, extended_30. Never put “8s”, “15 saniye”, or a sentence in reelProfile. Omit optional fields instead of sending null.',
       'If the customer asks for sound, dialogue, music or voiceover, set withAudio to the boolean true and keep spoken lines as storyboard notes. Fast and Studio (Veo) can render with audio. Extended (Kling) stays silent — say so once, then continue. Never claim a video was already created.',
       'When the customer supplies a tagline, CTA or end-card line (e.g. “Messign Engage”), copy it into brief.tagline with the exact spelling and spacing. Do not merge words (Messignengages), invent punctuation, or substitute a slogan. Put the same exact line in the last shot description.',

@@ -1,10 +1,25 @@
-import { KLING_REEL_ENDPOINT, reelMotions, type ReelMotion } from './profiles.js';
+import {
+  FAL_VEO_PROMPT_MAX_CHARS,
+  FAL_KLING_PROMPT_MAX_CHARS,
+  KLING_REEL_ENDPOINT,
+  reelMotions,
+  type ReelMotion,
+  type ReelResolution,
+} from './profiles.js';
 
 const QUEUE = 'https://queue.fal.run';
 const REQUEST_ID = /^[a-z0-9-]{8,100}$/i;
 
 export class FalReelError extends Error {
   constructor(public readonly status: number) { super(`Fal video request returned ${status}`); }
+}
+
+export interface FalReelSubmitOptions {
+  scene?: string;
+  withAudio?: boolean;
+  negativePrompt?: string;
+  resolution?: ReelResolution;
+  seed?: number;
 }
 
 async function request(path: string, key: string, body?: object): Promise<unknown> {
@@ -19,33 +34,47 @@ async function request(path: string, key: string, body?: object): Promise<unknow
   return response.json();
 }
 
+function buildPrompt(seconds: number, motion: ReelMotion, scene: string | undefined, kling: boolean): string {
+  const direction = scene
+    ? `Lock to the supplied image as beat 1 — same subject, wardrobe, setting, colors and framing. Animate these visual beats in order within ${seconds} seconds. Beat 1 must stay recognizable as the still; later beats may evolve from it without jumping to an unrelated scene.\n${scene}\nCamera direction where it fits the action: ${reelMotions[motion]} `
+    : `${reelMotions[motion]} `;
+  const base = `${direction}Preserve the subject's shape, colors, lettering and identity. Keep the subject in frame. Do not add text, logos or claims.`;
+  const full = kling ? `${base} Keep dialogue and music out of the scene.` : base;
+  const max = kling ? FAL_KLING_PROMPT_MAX_CHARS : FAL_VEO_PROMPT_MAX_CHARS;
+  return full.length <= max ? full : full.slice(0, max).trim();
+}
+
 export async function submitFalReel(
   key: string,
   endpoint: string,
   seconds: number,
   imageUrl: string,
   motion: ReelMotion,
-  scene?: string,
-  withAudio = true,
+  sceneOrOptions?: string | FalReelSubmitOptions,
+  withAudioArg = true,
 ) {
-  const direction = scene
-    ? `Lock to the supplied image as beat 1 — same subject, wardrobe, setting, colors and framing. Animate these visual beats in order within ${seconds} seconds. Beat 1 must stay recognizable as the still; later beats may evolve from it without jumping to an unrelated scene.\n${scene}\nCamera direction where it fits the action: ${reelMotions[motion]} `
-    : `${reelMotions[motion]} `;
-  const prompt = `${direction}Preserve the subject's shape, colors, lettering and identity. Keep the subject in frame. Do not add text, logos or claims.`;
-  const body = endpoint === KLING_REEL_ENDPOINT ? {
+  const options: FalReelSubmitOptions = typeof sceneOrOptions === 'string' || sceneOrOptions === undefined
+    ? { scene: sceneOrOptions, withAudio: withAudioArg }
+    : sceneOrOptions;
+  const kling = endpoint === KLING_REEL_ENDPOINT;
+  const prompt = buildPrompt(seconds, motion, options.scene, kling);
+  const resolution = options.resolution ?? '1080p';
+  const body = kling ? {
     start_image_url: imageUrl,
-    prompt: `${prompt} Keep dialogue and music out of the scene.`,
+    prompt,
     duration: seconds,
-    resolution: '1080p',
+    resolution,
     hdr: false,
   } : {
     image_url: imageUrl,
     prompt,
     duration: `${seconds}s`,
-    aspect_ratio: '9:16',
-    resolution: '1080p',
+    aspect_ratio: '9:16' as const,
+    resolution,
     // Veo Fast/Studio can synthesize a soundtrack. Kling has no audio switch here.
-    generate_audio: withAudio,
+    generate_audio: options.withAudio !== false,
+    ...(options.negativePrompt ? { negative_prompt: options.negativePrompt } : {}),
+    ...(options.seed != null ? { seed: options.seed } : {}),
   };
   const response = await request(endpoint, key, body) as { request_id?: unknown } | null;
   if (typeof response?.request_id !== 'string' || !REQUEST_ID.test(response.request_id)) {

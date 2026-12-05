@@ -3,8 +3,20 @@ import { ArrowDownToLine, Clapperboard, Film, Loader2, Play, Sparkles } from 'lu
 import { fetchAPI } from '@/lib/apiCore';
 import { marketingRequest } from '@/lib/marketingApi/helpers';
 import { useAuthStore } from '@/stores/authStore';
-import { reelPrice as usd, reelVideoApi, reelVideoPath, type ReelJob, type ReelOptions, type ReelProfile as Profile, type ReelStatus as Status } from './reelVideoApi';
+import {
+  reelPrice as usd,
+  reelVideoApi,
+  reelVideoPath,
+  type ReelJob,
+  type ReelOptions,
+  type ReelProfile as Profile,
+  type ReelResolution,
+  type ReelStatus as Status,
+} from './reelVideoApi';
 import './reel-video-panel.css';
+
+/** Veo scene budget minus wrapper — keep editable prompt under Fal OpenAPI max. */
+const SCENE_PROMPT_MAX = 19_100;
 
 interface ReelView extends ReelOptions {
   monthlyLimitCents: number | null;
@@ -29,7 +41,7 @@ const unavailable = (error: unknown) => [401, 403, 404].includes((error as { sta
 const jobHelp: Record<string, string> = {
   storage_unavailable: 'The video could not be saved. Ask your workspace admin to check private storage.',
   provider_rejected: 'The provider rejected this request. Check the cover and try again.',
-  extended_cover_required: 'Save a 9:16 Reel cover before generating an extended video.',
+  extended_cover_required: 'Could not normalize the cover to exact 9:16 for Extended (Kling). Regenerate the Reel cover, then try again.',
 };
 
 function request<T>(path: string, method: 'POST' | 'PUT', body: object) {
@@ -66,10 +78,20 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
   const [pollDelayed, setPollDelayed] = useState(false);
   const [profile, setProfile] = useState<Profile>('studio');
   const [motion, setMotion] = useState<(typeof motions)[number][0]>('push_in');
+  const [resolution, setResolution] = useState<ReelResolution>('1080p');
+  const [withAudio, setWithAudio] = useState(true);
+  const [scenePrompt, setScenePrompt] = useState(() => (shots ?? []).map((shot, i) => `${i + 1}. ${shot}`).join('\n'));
+  const [negativePrompt, setNegativePrompt] = useState('');
+  const [seed, setSeed] = useState('');
   const [access, setAccess] = useState<(ReelAccess & { jobId: string }) | null>(null);
   const requestKey = useRef<{ shape: string; id: string }>();
   const pendingJob = view?.jobs.find(active);
   const workingJob = pendingJob?.id;
+
+  useEffect(() => {
+    if (!shots?.length) return;
+    setScenePrompt((current) => current.trim() ? current : shots.map((shot, i) => `${i + 1}. ${shot}`).join('\n'));
+  }, [shots]);
 
   useEffect(() => {
     if (initialJob) return;
@@ -113,13 +135,25 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
 
   async function generate() {
     if (!quality || busy || workingJob || !view?.canGenerate || !coverUrl) return;
-    const shape = JSON.stringify([contentId, profile, motion, quality.costCents, shots]);
+    const prompt = scenePrompt.trim().slice(0, SCENE_PROMPT_MAX);
+    const seedValue = seed.trim() === '' ? undefined : Number(seed);
+    if (seedValue != null && (!Number.isInteger(seedValue) || seedValue < 0)) {
+      setError('Seed must be a whole number ≥ 0.');
+      return;
+    }
+    const shape = JSON.stringify([contentId, profile, motion, quality.costCents, prompt, withAudio, resolution, negativePrompt, seedValue]);
     if (requestKey.current?.shape !== shape) requestKey.current = { shape, id: crypto.randomUUID() };
     setBusy(true);
     setError('');
     setPollDelayed(false);
     try {
-      const result = await reelVideoApi.start(contentId, quality, motion, requestKey.current.id, shots);
+      const result = await reelVideoApi.start(contentId, quality, motion, requestKey.current.id, {
+        ...(prompt ? { prompt } : shots ? { shots } : {}),
+        withAudio: extended ? false : withAudio,
+        resolution,
+        ...(negativePrompt.trim() && !extended ? { negativePrompt: negativePrompt.trim() } : {}),
+        ...(seedValue != null && !extended ? { seed: seedValue } : {}),
+      });
       requestKey.current = undefined;
       setView(current => current && { ...current, jobs: [result.job, ...current.jobs.filter(job => job.id !== result.job.id)].slice(0, 8) });
     } catch (err) { setError(formatError(err)); }
@@ -209,8 +243,54 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
                   {motions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
+              <label className="reel-video__field">Resolution
+                <select value={resolution} disabled={busy || Boolean(pendingJob)} onChange={event => setResolution(event.target.value as ReelResolution)}>
+                  <option value="720p">720p</option>
+                  <option value="1080p">1080p</option>
+                  <option value="4k">4K</option>
+                </select>
+              </label>
+              <label className="reel-video__field">Fal prompt / storyboard
+                <textarea
+                  rows={6}
+                  maxLength={SCENE_PROMPT_MAX}
+                  value={scenePrompt}
+                  disabled={busy || Boolean(pendingJob)}
+                  onChange={event => setScenePrompt(event.target.value)}
+                  placeholder="Describe the motion beats Fal should animate from the cover…"
+                />
+              </label>
+              {!extended ? (
+                <>
+                  <label className="reel-video__check">
+                    <input type="checkbox" checked={withAudio} disabled={busy || Boolean(pendingJob)} onChange={event => setWithAudio(event.target.checked)} />
+                    Generate audio (Veo)
+                  </label>
+                  <label className="reel-video__field">Negative prompt
+                    <textarea
+                      rows={2}
+                      maxLength={2000}
+                      value={negativePrompt}
+                      disabled={busy || Boolean(pendingJob)}
+                      onChange={event => setNegativePrompt(event.target.value)}
+                      placeholder="Optional — what Fal should avoid"
+                    />
+                  </label>
+                  <label className="reel-video__field">Seed
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={seed}
+                      disabled={busy || Boolean(pendingJob)}
+                      onChange={event => setSeed(event.target.value)}
+                      placeholder="Optional"
+                    />
+                  </label>
+                </>
+              ) : null}
               <p className="reel-video__help" id={`${panelId}-format`}>
-                1080p · 9:16 · MP4{extended ? ' · Silent · Requires a saved 9:16 cover' : ' · Audio on (Veo)'}
+                {resolution} · 9:16 · MP4{extended ? ' · Silent (Kling) · Cover auto-normalized to 9:16' : withAudio ? ' · Audio on (Veo)' : ' · Silent (Veo)'}
               </p>
               {!coverUrl ? <p className="reel-video__help">Create a Reel cover to start.</p> : null}
               {coverUrl && !view.canGenerate ? <p className="reel-video__help">Video generation is available for Reel drafts and approved Reels.</p> : null}
