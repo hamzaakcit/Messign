@@ -267,7 +267,7 @@ export function briefFromDurationSelection(
   if (shots.length < 3) return null;
 
   const profile = profiles[0]!;
-  const language = looksTurkish(source) || looksTurkish(last.text) || looksTurkish(previous.message) ? 'tr' : 'en';
+  const language = looksTurkish(source) || looksTurkish(last.text) || looksTurkish(previous.text) ? 'tr' : 'en';
   const titleSource = shots[0]!.slice(0, 80);
   const title = clip(
     /napoleon|napolyon/i.test(source) ? (language === 'tr' ? 'Napolyon Reel' : 'Napoleon Reel') : titleSource,
