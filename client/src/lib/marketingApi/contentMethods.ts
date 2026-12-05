@@ -45,23 +45,26 @@ export const contentMethods = {
   instagramPublishMode: (userId: string) =>
     marketingRequest<{ mode: 'mock' | 'live' }>('/content/instagram-publish-mode', {}, userId),
   getInstagramConnection: (userId: string) =>
-    marketingRequest<{ connected: boolean; accountId: string | null; username: string | null }>(
-      '/content/instagram-connection',
-      {},
-      userId,
-    ),
+    marketingRequest<{
+      connected: boolean;
+      accountId: string | null;
+      username: string | null;
+      needsReconnect?: boolean;
+    }>('/content/instagram-connection', {}, userId),
   saveInstagramConnection: (userId: string, body: { accountId: string; accessToken: string }) =>
-    marketingRequest<{ connected: boolean; accountId: string | null; username: string | null }>(
-      '/content/instagram-connection',
-      { method: 'PUT', body: JSON.stringify(body) },
-      userId,
-    ),
+    marketingRequest<{
+      connected: boolean;
+      accountId: string | null;
+      username: string | null;
+      needsReconnect?: boolean;
+    }>('/content/instagram-connection', { method: 'PUT', body: JSON.stringify(body) }, userId),
   deleteInstagramConnection: (userId: string) =>
-    marketingRequest<{ connected: boolean; accountId: string | null; username: string | null }>(
-      '/content/instagram-connection',
-      { method: 'DELETE' },
-      userId,
-    ),
+    marketingRequest<{
+      connected: boolean;
+      accountId: string | null;
+      username: string | null;
+      needsReconnect?: boolean;
+    }>('/content/instagram-connection', { method: 'DELETE' }, userId),
   /** Calls the Instagram adapter directly. Does not enqueue the legacy publisher cron. */
   testPublishInstagram: (userId: string, contentId: string) =>
     marketingRequest<{

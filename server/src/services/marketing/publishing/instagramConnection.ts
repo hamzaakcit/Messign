@@ -11,6 +11,8 @@ export interface InstagramConnectionPublic {
   connected: boolean;
   accountId: string | null;
   username: string | null;
+  /** True when a row exists but the Graph token cannot be opened with current server secrets. */
+  needsReconnect: boolean;
 }
 
 export interface InstagramCredentials {
@@ -98,16 +100,26 @@ export async function verifyInstagramCredentials(
 
 export async function getInstagramConnection(organizationId: string): Promise<InstagramConnectionPublic> {
   const row = await withTenantQuery(organizationId, async (client) => {
-    const result = await client.query<{ account_id: string; username: string | null }>(
-      `SELECT account_id, username
+    const result = await client.query<{ account_id: string; username: string | null; access_token_enc: string }>(
+      `SELECT account_id, username, access_token_enc
        FROM marketing_instagram_connections
        WHERE organization_id = $1`,
       [organizationId],
     );
     return result.rows[0] ?? null;
   });
-  if (!row) return { connected: false, accountId: null, username: null };
-  return { connected: true, accountId: row.account_id, username: row.username };
+  if (!row) return { connected: false, accountId: null, username: null, needsReconnect: false };
+  try {
+    decryptInstagramToken(row.access_token_enc);
+    return { connected: true, accountId: row.account_id, username: row.username, needsReconnect: false };
+  } catch {
+    return {
+      connected: false,
+      accountId: row.account_id,
+      username: row.username,
+      needsReconnect: true,
+    };
+  }
 }
 
 export async function getInstagramCredentials(organizationId: string): Promise<InstagramCredentials | null> {

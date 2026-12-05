@@ -3,6 +3,7 @@ import { ArrowDownToLine, Clapperboard, Film, Loader2, Play, Sparkles } from 'lu
 import { fetchAPI } from '@/lib/apiCore';
 import { marketingRequest } from '@/lib/marketingApi/helpers';
 import { useAuthStore } from '@/stores/authStore';
+import { InstagramConnectionCard } from './InstagramConnectionCard';
 import {
   reelPrice as usd,
   reelVideoApi,
@@ -68,6 +69,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
   const panelId = useId();
   const role = useAuthStore((state) => state.user?.role);
   const [sharing, setSharing] = useState(false);
+  const [reconnectIg, setReconnectIg] = useState(false);
   const [sharedMedia, setSharedMedia] = useState(publishedMediaId);
   const [view, setView] = useState<ReelView | null>(() => initialJob ? {
     configured: true, monthlyLimitCents: null, canConfigure: false, canGenerate: false, profiles: [], jobs: [initialJob],
@@ -181,8 +183,12 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
         method: 'POST', body: JSON.stringify({ jobId }),
       }, undefined, 150_000);
       setSharedMedia(result.mediaId);
-    } catch (err) { setError(formatError(err)); }
-    finally { setSharing(false); }
+      setReconnectIg(false);
+    } catch (err) {
+      const message = formatError(err);
+      setError(message);
+      if (/reconnect Instagram|unreadable|Connect this workspace/i.test(message)) setReconnectIg(true);
+    } finally { setSharing(false); }
   }
 
   return (
@@ -310,9 +316,16 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
           {error ? <p className="reel-video__error" role="alert">{error}</p> : null}
           {sharedMedia ? <p role="status">Published on Instagram.</p> : readyJob && coverUrl && (role === 'admin' || role === 'manager') ? (
             <>
+              <InstagramConnectionCard
+                open={reconnectIg}
+                onChange={(connection) => {
+                  if (connection.connected && !connection.needsReconnect) setReconnectIg(false);
+                  if (connection.needsReconnect) setReconnectIg(true);
+                }}
+              />
               <button className="reel-video__generate" type="button" disabled={sharing || busy || Boolean(workingJob)}
                 onClick={() => void share(readyJob.id)}>{sharing ? 'Publishing…' : 'Publish Reel to Instagram'}</button>
-              <p className="reel-video__help">Live Instagram share for this finished MP4. Requires SEND_MODE=live and a connected Instagram account.</p>
+              <p className="reel-video__help">Live Instagram share for this finished MP4. Requires SEND_MODE=live and a readable Instagram Graph connection.</p>
             </>
           ) : readyJob && coverUrl ? (
             <p className="reel-video__help">A workspace admin or manager can publish this Reel to Instagram.</p>
