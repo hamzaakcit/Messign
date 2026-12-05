@@ -110,20 +110,25 @@ describe('executeSurgicalRevision', () => {
       ],
     };
 
-    vi.mocked(callStudioJson).mockResolvedValue({
-      needsVisualRegeneration: true,
-      slotIdsToRegenerate: ['hero_banner'],
-      updatedBrief,
-      updatedCopyDeck: {
-        ...copy,
-        sections: copy.sections.map((section) =>
-          section.sectionId === 'hero'
-            ? { ...section, headline: 'Darker linen. Clear intent.' }
-            : section,
-        ),
-      },
-      architectInstructions: 'Update the hero headline and swap the hero image URL. Keep footer and feature intact.',
-    });
+    // 1) revision plan  2) attempt-2 LLM patch JSON (ignored once compile still fails)
+    vi.mocked(callStudioJson)
+      .mockResolvedValueOnce({
+        needsVisualRegeneration: true,
+        slotIdsToRegenerate: ['hero_banner'],
+        updatedBrief,
+        updatedCopyDeck: {
+          ...copy,
+          sections: copy.sections.map((section) =>
+            section.sectionId === 'hero'
+              ? { ...section, headline: 'Darker linen. Clear intent.' }
+              : section,
+          ),
+        },
+        architectInstructions: 'Update the hero headline and swap the hero image URL. Keep footer and feature intact.',
+      })
+      .mockResolvedValueOnce({
+        replacements: [{ find: 'GeneratedEmail', replace: 'GeneratedEmail' }],
+      });
 
     vi.mocked(generateEmailAssets).mockResolvedValue({
       hero_banner: {
@@ -136,18 +141,25 @@ describe('executeSurgicalRevision', () => {
       },
     });
 
-    vi.mocked(callStudioModel)
-      .mockResolvedValueOnce('broken {')
-      .mockResolvedValueOnce('export default function GeneratedEmail(){ return null }');
+    // Attempt 3 full rewrite (callStudioModel only runs on the third compile pass).
+    vi.mocked(callStudioModel).mockResolvedValueOnce(
+      'export default function GeneratedEmail(){ return null }',
+    );
 
     vi.mocked(compileReactEmailTsx)
       .mockResolvedValueOnce({ success: false, warnings: ['FORBIDDEN_CSS'], error: 'lint failed' })
+      .mockResolvedValueOnce({ success: false, warnings: ['FORBIDDEN_CSS'], error: 'lint failed again' })
       .mockResolvedValueOnce({
         success: true,
         warnings: [],
-        html: '<html>ok</html>',
-        plainText: 'ok',
-        byteSize: 12,
+        html: [
+          '<html><head><meta name="color-scheme" content="light dark" />',
+          '<style>@media (prefers-color-scheme: dark){.dark-bg{background:#000}}</style></head>',
+          '<body><img src="https://media.example.com/email/hero-v2.png" alt="Folded linen" />',
+          '<a href="{{unsubscribe_url}}">Unsubscribe</a></body></html>',
+        ].join(''),
+        plainText: 'Quiet fabric. Clear light. Shop the edit. Unsubscribe: {{unsubscribe_url}}',
+        byteSize: 280,
       });
 
     const result = await executeSurgicalRevision({
@@ -175,8 +187,8 @@ describe('executeSurgicalRevision', () => {
       slots: [expect.objectContaining({ slotId: 'hero_banner' })],
     }));
     expect(result.generatedAssets.hero_banner?.publicUrl).toContain('hero-v2');
-    expect(result.compileAttempts).toBe(2);
+    expect(result.compileAttempts).toBe(3);
     expect(result.compiledHtml).toContain('<html>');
-    expect(callStudioModel).toHaveBeenCalledTimes(2);
+    expect(callStudioModel).toHaveBeenCalledTimes(1);
   });
 });

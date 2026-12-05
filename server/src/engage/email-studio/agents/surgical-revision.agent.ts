@@ -3,6 +3,7 @@
  * Prefers deterministic URL/palette patches; falls back to LLM only when needed.
  */
 import { z, ZodError } from 'zod';
+import { logWarn } from '../../log.js';
 import {
   CopyDeckSchema,
   CreativeBriefSchema,
@@ -180,7 +181,7 @@ async function planSurgicalRevision(input: SurgicalRevisionInput): Promise<Revis
         : firstError instanceof Error
           ? firstError.message
           : String(firstError);
-    console.warn('[email-studio/surgical-revision] plan failed; repairing', {
+    logWarn('email-studio/surgical-revision plan failed; repairing', {
       message: firstError instanceof Error ? firstError.message : String(firstError),
     });
     return callStudioJson({
@@ -288,7 +289,7 @@ export async function executeSurgicalRevision(input: SurgicalRevisionInput): Pro
           lastError,
         );
       } catch (patchError) {
-        console.warn('[email-studio/surgical-revision] patch JSON failed; falling back to full rewrite', {
+        logWarn('email-studio/surgical-revision patch JSON failed; falling back to full rewrite', {
           message: patchError instanceof Error ? patchError.message : String(patchError),
         });
       }

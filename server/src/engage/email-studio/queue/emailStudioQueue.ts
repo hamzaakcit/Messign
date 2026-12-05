@@ -4,6 +4,7 @@
 import { Queue } from 'bullmq';
 import type { ConnectionOptions } from 'bullmq';
 import { z } from 'zod';
+import { logWarn } from '../../log.js';
 import { redisConnection } from '../../../queue/connection.js';
 
 const connection = redisConnection as unknown as ConnectionOptions;
@@ -17,6 +18,8 @@ export const EmailStudioJobPayloadSchema = z.object({
   projectId: z.string().uuid(),
   prompt: z.string().trim().min(12).max(8000),
   brandContext: z.record(z.unknown()).optional(),
+  /** Customer-facing copy locale (system prompts stay English). */
+  language: z.enum(['en', 'tr']).optional().default('en'),
   parentVersion: z.number().int().positive().optional(),
   targetSectionId: z.string().min(1).max(64).optional(),
 });
@@ -34,7 +37,7 @@ export const emailStudioQueue = new Queue<EmailStudioJobPayload>(EMAIL_STUDIO_QU
 });
 
 emailStudioQueue.on('error', (err: Error) => {
-  console.warn(`[Queues] ${EMAIL_STUDIO_QUEUE_NAME} error (Redis?):`, err.message);
+  logWarn(`Queues ${EMAIL_STUDIO_QUEUE_NAME} error (Redis?)`, { message: err.message });
 });
 
 /**

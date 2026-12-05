@@ -1,6 +1,7 @@
 /**
  * Synthesizes React Email TSX and self-heals against the compiler lint loop.
  */
+import { logWarn } from '../../log.js';
 import type { CompileEmailResult } from '../compiler/index.js';
 import { compileReactEmailTsx } from '../compiler/index.js';
 import type { CopyDeck, CreativeBrief } from '../schemas/index.js';
@@ -24,6 +25,16 @@ Hard requirements:
 - Editorial spacing: section vertical rhythm 36–56px; inner padding 28–44px.
 - Typography: eyebrows 11px uppercase letterSpacing 0.16em; H1 34–44px; H2 22–26px; body 15–16px lineHeight 1.65.
 - Primary CTA padding 16px 34px with high-contrast colors from the palette.
+- Footer MUST include an <a href="{{unsubscribe_url}}"> unsubscribe link (use localized label from the copy deck when present).
+- Honor each section's layoutType recipe:
+  - minimal-header-bar: centered brand wordmark, hairline bottom border, 28–36px vertical padding
+  - full-bleed-hero: full-width Img then headline/CTA stack with 40–56px section padding
+  - editorial-split-50-50 / asymmetric-feature-40-60: Row+Column with explicit widths, image + copy
+  - two-column-product-grid: two equal Columns with product cards
+  - single-spotlight-card: elevated surface card, generous padding, one CTA
+  - social-proof-quote: left 3px accent border pull-quote
+  - offer-urgency-banner: accent band with short headline + CTA
+  - luxury-footer: muted legal stack + {{unsubscribe_url}}
 - Keep compiled HTML under 102KB.
 - Output ONLY the TSX source. No markdown fences unless unavoidable.`;
 
@@ -95,7 +106,7 @@ async function synthesizeTsx(
       temperature: 0.25,
     });
   } catch (frontierError) {
-    console.warn('[email-studio/code-architect] frontier failed; falling back to complex', {
+    logWarn('email-studio/code-architect frontier failed; falling back to complex', {
       message: frontierError instanceof Error ? frontierError.message : String(frontierError),
     });
     return callStudioModel({

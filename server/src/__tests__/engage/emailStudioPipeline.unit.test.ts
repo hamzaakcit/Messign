@@ -2,6 +2,9 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 vi.mock('../../services/ai/gateway.js', () => ({
   callModelSafe: vi.fn(),
+  // ADR-002: engage imports these via gateway, not llmGateway.
+  LLM_TIER: { COMPLEX: 'complex', FAST: 'fast' },
+  generateResponse: vi.fn(),
 }));
 
 vi.mock('../../services/ai/llmGateway.js', () => ({
@@ -15,8 +18,7 @@ vi.mock('../../services/marketing/publishing/imageService/index.js', () => ({
   buildEmailAssetStorageKey: vi.fn(() => 'org/email/project_1.png'),
 }));
 
-import { callModelSafe } from '../../services/ai/gateway.js';
-import { generateResponse } from '../../services/ai/llmGateway.js';
+import { callModelSafe, generateResponse } from '../../services/ai/gateway.js';
 import {
   generateImage,
   uploadToStorage,
@@ -113,7 +115,12 @@ const copy = {
       bulletPoints: [],
     },
     { sectionId: 'feature', headline: 'Why linen', bodyParagraphs: ['Breathable. Soft. Honest.'], bulletPoints: [] },
-    { sectionId: 'footer', secondaryNote: 'Unsubscribe anytime.', bodyParagraphs: [], bulletPoints: [] },
+    {
+      sectionId: 'footer',
+      secondaryNote: 'Unsubscribe anytime: {{unsubscribe_url}}',
+      bodyParagraphs: [],
+      bulletPoints: [],
+    },
   ],
 };
 
@@ -145,6 +152,9 @@ export default function GeneratedEmail() {
             <Img src="${assetUrl}" width="600" alt="Folded linen beside a ceramic cup" />
             <Text className="dark-text" style={{ fontSize: '34px', lineHeight: '1.12', color: '#1C1917' }}>Quiet fabric. Clear light.</Text>
             <Button href="{{campaign.primary_url}}" style={{ padding: '16px 34px', backgroundColor: '#1C1917', color: '#FFFFFF' }}>Shop the edit</Button>
+            <Text className="dark-muted" style={{ fontSize: '12px', color: '#78716C' }}>
+              <a href="{{unsubscribe_url}}">Unsubscribe</a>
+            </Text>
           </Section>
         </Container>
       </Body>

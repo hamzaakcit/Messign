@@ -2,11 +2,10 @@
  * Fast QA critic: Gmail size, live asset HEAD checks, dark-mode meta, plain-text, and semantic alignment.
  */
 import { z } from 'zod';
-import { LLM_TIER } from '../../../services/ai/llmGateway.js';
 import type { CompileEmailResult } from '../compiler/index.js';
 import type { CopyDeck, CreativeBrief } from '../schemas/index.js';
 import type { EmailAssetMap } from './visual-director.agent.js';
-import { callStudioJsonViaLlmGateway } from './llm.js';
+import { callStudioJsonViaLlmGateway, LLM_TIER } from './llm.js';
 
 export interface QACheckItem {
   code: string;
@@ -200,6 +199,28 @@ export async function runEmailQACritic(params: {
         });
       }
     }
+  }
+
+  // 2b. Unsubscribe merge-tag / opt-out affordance (engage send gate)
+  const htmlHasUnsub =
+    /\{\{\s*unsubscribe_url\s*\}\}/i.test(params.compiledHtml)
+    || /unsubscribe/i.test(params.compiledHtml);
+  const textHasUnsub =
+    /\{\{\s*unsubscribe_url\s*\}\}/i.test(params.plainText)
+    || /unsubscribe|abonelikten/i.test(params.plainText);
+  if (htmlHasUnsub || textHasUnsub) {
+    checks.push({
+      code: 'UNSUBSCRIBE_PRESENT',
+      severity: 'pass',
+      message: 'Unsubscribe affordance or {{unsubscribe_url}} merge-tag is present.',
+    });
+  } else {
+    score -= 25;
+    checks.push({
+      code: 'UNSUBSCRIBE_MISSING',
+      severity: 'critical',
+      message: 'Footer must include {{unsubscribe_url}} (or clear unsubscribe copy) before the email can be marked ready.',
+    });
   }
 
   // 3. Dark mode & responsive meta verification

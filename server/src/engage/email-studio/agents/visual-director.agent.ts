@@ -102,15 +102,24 @@ async function materializeSlot(
   }
 
   const sourceBuffer = await downloadImageBuffer(generated.image_url);
-  const png = await sharp(sourceBuffer, { limitInputPixels: 40_000_000 })
+  const displayWidth = Math.min(600, Math.max(120, slot.targetWidthPx));
+  // 2× display width for retina / high-DPI mail clients.
+  const width = Math.min(1200, displayWidth * 2);
+  const height = Math.round(
+    width * (
+      slot.aspectRatio === '16:9' ? 9 / 16
+        : slot.aspectRatio === '4:3' ? 3 / 4
+          : slot.aspectRatio === '3:4' ? 4 / 3
+            : 1
+    ),
+  );
+  const jpeg = await sharp(sourceBuffer, { limitInputPixels: 40_000_000 })
     .rotate()
-    .png()
+    .resize(width, height, { fit: 'cover', position: 'attention' })
+    .jpeg({ quality: 80, mozjpeg: true })
     .toBuffer();
-  const meta = await sharp(png).metadata();
-  const width = meta.width ?? slot.targetWidthPx;
-  const height = meta.height ?? Math.round(slot.targetWidthPx * 1.2);
-  const storageKey = buildEmailAssetStorageKey(organizationId, projectId, 'png');
-  const publicUrl = await uploadToStorage(png, storageKey, 'image/png');
+  const storageKey = buildEmailAssetStorageKey(organizationId, projectId, 'jpg');
+  const publicUrl = await uploadToStorage(jpeg, storageKey, 'image/jpeg');
 
   return {
     slotId: slot.slotId,

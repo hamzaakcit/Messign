@@ -6,21 +6,22 @@ alwaysApply: false
 
 # Message Engage — AI Email Studio Architecture Rules
 
-1. **Language Mandate (Strictly English):**
-   - All system prompts, LLM instructions, generated email copy, subject lines, preheaders, image generation prompts, code comments, and UI labels MUST be written in fluent, high-converting **English**, regardless of the developer's chat language.
+1. **Language Mandate:**
+   - System prompts, LLM instructions, image art-direction prompts, code comments, and operator UI chrome stay in fluent **English**.
+   - Customer-facing copy (subject, preheader, headlines, body, CTAs, footer legal) follows the job `language` field (`en` | `tr`). Turkish e-commerce tenants (Kitapyurdu, Lilyana) must receive Turkish copy when Lucy briefs set `language: tr`.
 
 2. **LLM Gateway Integration:**
    - NEVER instantiate raw `OpenAI`, `Anthropic`, or `Groq` SDK clients directly.
    - Always route LLM calls through `server/src/services/ai/llmGateway.ts` (and `gateway.ts`).
    - **Model Tier Mapping:**
      - `CreativeDirectorAgent` (Art direction, layout architecture, color & typography systems): Use `frontier` or `complex` tier.
-     - `CopywriterAgent` (Conversion-focused English copywriting): Use `complex` tier.
+     - `CopywriterAgent` (Conversion-focused locale-aware copywriting): Use `complex` tier.
      - `CodeArchitectAgent` (React Email TSX code synthesis & self-healing): Use `frontier` or `complex` tier.
      - `QACriticAgent` & fast micro-revisions: Use `fast` (Groq) or `balanced` tier.
 
 3. **Asset Generation & Supabase Storage:**
    - Do NOT create a new S3 or Supabase client. Reuse `server/src/services/marketing/publishing/imageService/` and `uploadToStorage` from `storage.ts`.
-   - Upload all generated email assets to the public `MARKETING_IMAGE_BUCKET` (`marketing-images`) using the key pattern: `{orgId}/email/{projectId}_{timestamp}_{nonce}.png`.
+   - Upload all generated email assets to the public `MARKETING_IMAGE_BUCKET` (`marketing-images`) using the key pattern: `{orgId}/email/{projectId}_{timestamp}_{nonce}.jpg` (or `.png` when transparency is required).
    - NEVER embed `base64` data URIs or temporary third-party CDN URLs inside email HTML. Only permanent Supabase public URLs are allowed.
 
 4. **Database & Multi-Tenant Isolation:**

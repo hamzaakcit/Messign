@@ -18,6 +18,11 @@ const ALLOWED_OUTSIDE = [
   /^services\/ai\/gateway$/,
   /^services\/jobQueue$/,
   /^dal\/marketing\//,
+  // Shared Redis connection for BullMQ (Email Studio workers). No Company-OS business logic.
+  /^queue\/connection$/,
+  // Shared Fal → Sharp → Supabase image pipeline used by Email Studio Visual Director (architecture rule:
+  // reuse marketing imageService; do not fork a second storage client).
+  /^services\/marketing\/publishing\/imageService(\/index)?$/,
   // Incident remediation (2026-12-02): the credential-isolation guard is shared, narrow (no Company-OS
   // business logic, nothing database-shaped beyond process.env string handling), and used by both engage/db.ts
   // and the legacy db/index.ts — it cannot live inside engage/ without the legacy side breaking ADR-002 in the
@@ -90,7 +95,12 @@ describe('engage import lint', () => {
 
   it('engage code logs only through the redacting logger', () => {
     const offenders = engageFiles(ENGAGE)
-      .filter((p) => !p.endsWith('engage/log.ts') && /\bconsole\.(log|info|warn|error|debug)\b/.test(readFileSync(p, 'utf-8')))
+      .filter((p) => {
+        const rel = relative(SRC, p).replace(/\\/g, '/');
+        // CLI smoke/e2e scripts under engage/**/scripts may use console for operator output.
+        if (rel.endsWith('engage/log.ts') || /\/scripts\//.test(rel)) return false;
+        return /\bconsole\.(log|info|warn|error|debug)\b/.test(readFileSync(p, 'utf-8'));
+      })
       .map((p) => relative(SRC, p).replace(/\\/g, '/'));
     expect(offenders).toEqual([]);
   });

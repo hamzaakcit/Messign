@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,17 +9,19 @@ import { marketingAPI } from '@/lib/marketingApi';
 import { EmailStudioPage } from './EmailStudioPage';
 import { stashEmailStudioExport } from './exportHandoff';
 import type { CampaignExportResponse } from './hooks/useEmailStudioApi';
+import { useEmailStudioStore } from './stores/useEmailStudioStore';
 
 /**
  * Authenticated entry for AI Email Studio (`/marketing/email-studio`).
  * "Use in Campaign" calls the export-to-campaign bridge, then either updates a
- * Builder campaign or opens Engage Templates with the compiled HTML prefilled.
+ * Builder campaign, Lucy content child HTML, or Engage Templates with the compiled HTML prefilled.
  */
 export function EmailStudioRoute(): JSX.Element {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
   const userId = user?.authUserId || user?.id || '';
+  const setActiveProject = useEmailStudioStore((s) => s.setActiveProject);
 
   const socket = useMemo(() => {
     if (user?.id) return connectSocket(user.id);
@@ -27,10 +29,37 @@ export function EmailStudioRoute(): JSX.Element {
   }, [user?.id]);
 
   const campaignId = searchParams.get('campaignId');
+  const contentId = searchParams.get('contentId');
+  const projectId = searchParams.get('projectId');
   const returnTo = searchParams.get('returnTo');
+
+  useEffect(() => {
+    if (projectId) setActiveProject(projectId);
+  }, [projectId, setActiveProject]);
 
   const handleExportToCampaign = (payload: CampaignExportResponse): void => {
     void (async () => {
+      if (contentId && userId) {
+        try {
+          await marketingAPI.updateContent(userId, contentId, {
+            title: payload.subjectLine,
+            body: payload.plainTextBody || payload.subjectLine,
+            body_html: payload.htmlBody,
+            body_design: {
+              generatorSource: 'ai-email-studio',
+              ai_email_project_id: payload.projectId,
+              language: searchParams.get('language') || undefined,
+            },
+          });
+          toast.success('Compiled HTML saved to the Lucy email draft.');
+          navigate(returnTo === 'lucy' ? ROUTES.MARKETING_OFFER_NEW : ROUTES.MARKETING);
+          return;
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : 'Could not save HTML to the draft.');
+          return;
+        }
+      }
+
       if (campaignId && userId) {
         try {
           await marketingAPI.updateEmailCampaign(userId, campaignId, {
@@ -56,11 +85,16 @@ export function EmailStudioRoute(): JSX.Element {
     })();
   };
 
+  const backTo =
+    returnTo === 'lucy' ? ROUTES.MARKETING_OFFER_NEW
+      : returnTo === 'builder' || campaignId ? ROUTES.MARKETING_BUILDER
+        : ROUTES.MARKETING;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-2">
         <Link
-          to={returnTo === 'builder' || campaignId ? ROUTES.MARKETING_BUILDER : ROUTES.MARKETING}
+          to={backTo}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />

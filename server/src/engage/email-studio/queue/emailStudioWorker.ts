@@ -3,6 +3,7 @@
  */
 import { Worker, type Job } from 'bullmq';
 import type { ConnectionOptions } from 'bullmq';
+import { logWarn } from '../../log.js';
 import { redisConnection } from '../../../queue/connection.js';
 import { AiEmailRepository } from '../aiEmailRepository.js';
 import { runEmailStudioPipeline } from '../agents/pipeline.orchestrator.js';
@@ -19,7 +20,16 @@ const connection = redisConnection as unknown as ConnectionOptions;
 async function processEmailStudioJob(job: Job<EmailStudioJobPayload>): Promise<{ versionNumber: number }> {
   const startTime = Date.now();
   const payload = EmailStudioJobPayloadSchema.parse(job.data);
-  const { organizationId, projectId, prompt, brandContext, jobType, parentVersion, targetSectionId } = payload;
+  const {
+    organizationId,
+    projectId,
+    prompt,
+    brandContext,
+    jobType,
+    parentVersion,
+    targetSectionId,
+    language,
+  } = payload;
 
   await AiEmailRepository.updateProjectStatus(organizationId, projectId, 'generating');
 
@@ -33,6 +43,7 @@ async function processEmailStudioJob(job: Job<EmailStudioJobPayload>): Promise<{
           brandContextRaw: brandContext ?? {},
           contextSource: 'manual',
           tenantId: organizationId,
+          language,
         },
         async (step) => {
           emitEmailStudioProgress(organizationId, {
@@ -173,7 +184,7 @@ const emailStudioWorker = new Worker<EmailStudioJobPayload>(
 );
 
 emailStudioWorker.on('error', (err: Error) => {
-  console.warn(`[Workers] ${EMAIL_STUDIO_QUEUE_NAME} error (Redis?):`, err.message);
+  logWarn(`Workers ${EMAIL_STUDIO_QUEUE_NAME} error (Redis?)`, { message: err.message });
 });
 
 export default emailStudioWorker;

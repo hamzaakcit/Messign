@@ -19,6 +19,7 @@ const HexOptional = z
 const CreateProjectAndGenerateSchema = z.object({
   title: z.string().trim().min(2).max(140).optional(),
   prompt: z.string().trim().min(12).max(4000),
+  language: z.enum(['en', 'tr']).optional().default('en'),
   brandContext: z
     .object({
       brandName: z.string().trim().min(1).max(120).optional(),
@@ -96,6 +97,7 @@ emailStudioRouter.post('/projects/generate', requireEngageUser, requireEngageAdm
       projectId: project.id,
       prompt: body.prompt,
       brandContext: body.brandContext,
+      language: body.language,
     });
 
     res.status(202).json({ project, jobId });

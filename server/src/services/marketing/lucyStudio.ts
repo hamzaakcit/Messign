@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import { containsPersonalData } from '../../engage/copy/personalData.js';
+import { AiEmailRepository } from '../../engage/email-studio/aiEmailRepository.js';
+import { enqueueEmailStudioJob } from '../../engage/email-studio/queue/emailStudioQueue.js';
 import type { CallerContext } from '../../dal/types.js';
 import type { CreateContentInput } from '../../dal/marketing/content.js';
-import { validateEmailManifestInput } from '../../modules/marketing/emailManifestValidate.js';
-import { emailGenerator } from './channelGenerators/emailGenerator.js';
 import type { LLMCallFunction } from './channelGenerators/types.js';
 import { draftOfferCaption } from './offerCaption.js';
 import { fixtureTruthId, productTruthMarkdown, TENANT_CONTENT_SETUPS, type TenantContentSetup } from './tenantContentSetup.js';
-import { flattenEmailManifestForGatekeepers, parseAndValidateEmailManifestDraft } from './validateEmailManifestDraft.js';
 import {
   FAL_KLING_PROMPT_MAX_CHARS,
   REEL_COVER_PROMPT_MAX_CHARS,
@@ -461,130 +460,41 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 /**
- * Accept either the raw LLM body or an already-extracted designManifest from emailGenerator.
+ * Builds the Email Studio generation prompt from an approved Lucy brief.
  */
-function resolveLucyEmailManifest(
-  body: string,
-  designManifest: Record<string, unknown> | undefined,
-): { ok: true; manifest: Record<string, unknown> } | { ok: false; errors: string[] } {
-  const fromBody = parseAndValidateEmailManifestDraft(body);
-  if (fromBody.ok) {
-    const validated = validateEmailManifestInput(fromBody.manifest);
-    if (validated.valid) return fromBody;
-    return {
-      ok: false,
-      errors: validated.errors.map((issue) => `${issue.field}: ${issue.message}`),
-    };
-  }
-
-  if (designManifest) {
-    const fromExtracted = parseAndValidateEmailManifestDraft(JSON.stringify(designManifest));
-    if (fromExtracted.ok) {
-      const validated = validateEmailManifestInput(fromExtracted.manifest);
-      if (validated.valid) return fromExtracted;
-      return {
-        ok: false,
-        errors: [
-          ...fromBody.errors,
-          ...validated.errors.map((issue) => `${issue.field}: ${issue.message}`),
-        ],
-      };
-    }
-    return {
-      ok: false,
-      errors: [...fromBody.errors, ...fromExtracted.errors],
-    };
-  }
-
-  return fromBody;
-}
-
-/** Strip model HTML / script protocols so builder copy stays plain text. */
-function scrubEmailDesignText(value: string): string {
-  return value
-    .replace(/<(?:script|style)[\s\S]*?<\/(?:script|style)>/gi, ' ')
-    .replace(/<\/?[a-z][^>]*>/gi, ' ')
-    .replace(/(?:javascript|vbscript|data)\s*:/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+function buildEmailStudioPrompt(brief: LucyBrief): string {
+  const languageLabel = brief.language === 'tr' ? 'Turkish' : 'English';
+  return [
+    `Campaign title: ${oneLine(brief.title)}`,
+    `Goal: ${oneLine(brief.goal)}`,
+    `Audience: ${oneLine(brief.audience)}`,
+    `Tone: ${oneLine(brief.tone)}`,
+    `Creative direction: ${oneLine(brief.creative)}`,
+    `Customer-facing copy language: ${languageLabel} (${brief.language}).`,
+    'Design a conversion-focused marketing email. Include a clear primary CTA and {{unsubscribe_url}} in the footer.',
+    'Use only confirmed product facts from brand context. Never invent prices, discounts, or contact details.',
+  ].join('\n');
 }
 
 /**
- * Remove identifier-shaped strings models invent in footer/contact copy so personal-data
- * screening does not reject an otherwise usable design.
+ * Brand / product context handed to AI Email Studio (manual commerce adapter).
  */
-function scrubInventedIdentifiers(value: string): string {
-  return value
-    .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/giu, '')
-    .replace(/(?<![\w+])\+?\d(?:[\s().-]{0,3}\d){7,20}(?![\w])/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** The email builder needs plain draft copy and approved destinations, never model-authored HTML. */
-function safeEmailDesign(value: unknown, confirmedBrief: string, key = ''): unknown {
-  if (typeof value === 'string') {
-    if (/(?:url|href|src)$/i.test(key)) {
-      if (value === '#' || value === '' || value === '{{unsubscribe_url}}') return value;
-      return /^https:\/\/[^\s"'<>]+$/i.test(value) && confirmedBrief.includes(value) ? value : '#';
-    }
-    return scrubInventedIdentifiers(scrubEmailDesignText(value));
-  }
-  if (Array.isArray(value)) return value.map((item) => safeEmailDesign(item, confirmedBrief, key));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, safeEmailDesign(item, confirmedBrief, name)]));
-  }
-  return value;
-}
-
-/** Last-resort VA2 manifest built from the approved brief when the model output cannot be repaired. */
-function buildFallbackEmailManifest(
+function buildEmailStudioBrandContext(
+  setup: TenantContentSetup,
   brief: LucyBrief,
-  brandName: string,
 ): Record<string, unknown> {
-  const subject = oneLine(brief.title).slice(0, 70) || 'Your next message';
-  const preheader = oneLine(`${brief.goal}. ${brief.creative}`).slice(0, 140);
+  const product = brief.product
+    ? setup.productTruth.find((row) => row.name === brief.product)
+    : undefined;
   return {
-    version: '2.0',
-    theme: 'minimal',
-    subject,
-    preheader,
-    sections: [
-      {
-        type: 'hero',
-        order: 1,
-        content: {
-          headline: subject,
-          subheadline: oneLine(brief.goal).slice(0, 160),
-          ctaText: brief.language === 'tr' ? 'İncele' : 'See details',
-          ctaUrl: '#',
-          altText: oneLine(brief.creative).slice(0, 120) || brandName,
-        },
-      },
-      {
-        type: 'text_block',
-        order: 2,
-        content: {
-          body: oneLine(brief.creative).slice(0, 400) || oneLine(brief.goal).slice(0, 400),
-        },
-      },
-      {
-        type: 'cta',
-        order: 3,
-        content: {
-          buttonText: brief.language === 'tr' ? 'Devam et' : 'Continue',
-          buttonUrl: '#',
-        },
-      },
-    ],
-    metadata: {
-      channel: 'email',
-      tone: brief.tone,
-      audience: brief.audience,
-      visual_density: 'minimal',
-      target_image_slots: 3,
-      fallback: true,
-    },
+    brandName: setup.brandName,
+    productDetails: product
+      ? `${product.name}\n${product.description}`
+      : setup.productTruth.slice(0, 5).map((row) => `${row.name}: ${row.description}`).join('\n'),
+    offerDetails: oneLine(brief.goal),
+    targetAudience: oneLine(brief.audience),
+    toneOfVoice: oneLine(brief.tone),
+    language: brief.language,
   };
 }
 
@@ -614,67 +524,46 @@ export async function draftLucyStudioContent(
   const offer = { title: brief.title, content_type: 'offer', user_brief: userBrief, tags };
 
   if (brief.channel === 'email') {
-    const heroBody = `${userBrief}\nWrite in ${brief.language === 'tr' ? 'Turkish' : 'English'}. Use plain text in section content fields. Use only confirmed facts. Never invent prices, discounts, claims, contact information or links. Use # as an unfinished CTA destination if none was supplied.`;
-    const brandProfile = { brand_name: setup.brandName, tone_keywords: [brief.tone], forbidden_words: [], voice_examples: [] as string[] };
-    const generatorInput = {
-      heroContent: {
-        id: requestId,
-        title: brief.title,
-        body: heroBody,
-        channel: 'email' as const,
-        metadata: {},
-        organization_id: ctx.organizationId,
-      },
-      brandProfile,
+    // AI Email Studio path — never Unlayer / VA2 flatten dump.
+    void call;
+    void requestId;
+    const prompt = buildEmailStudioPrompt(brief);
+    const brandContext = buildEmailStudioBrandContext(setup, brief);
+    assertNoPersonalData({ prompt, brandContext });
+
+    const project = await AiEmailRepository.createProject(
+      ctx.organizationId,
+      ctx.userId,
+      oneLine(brief.title).slice(0, 140) || 'Lucy email',
+      brandContext,
+    );
+    await enqueueEmailStudioJob({
+      jobType: 'full_generation',
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-    };
+      projectId: project.id,
+      prompt,
+      brandContext,
+      language: brief.language,
+    });
 
-    let email = await emailGenerator(generatorInput, call);
-    let parsed = resolveLucyEmailManifest(email.body, email.designManifest);
-    if (!parsed.ok) {
-      const firstPassErrors = parsed.errors;
-      console.warn('[lucyStudio] email manifest invalid; requesting one repair pass', {
-        errors: firstPassErrors,
-        bodyPreview: email.body.slice(0, 240),
-      });
-      const repairCall: LLMCallFunction = async (args) => call({
-        ...args,
-        systemPrompt: `${args.systemPrompt}\n\nA previous draft failed validation. Return a COMPLETE valid VA2 Design Manifest JSON only (version "2.0", theme, subject, preheader, sections). Do not truncate. Plain text only in content fields — no HTML tags, emails, or phone numbers.`,
-        userMessage: `${args.userMessage}\n\nRepair these validation errors:\n- ${firstPassErrors.join('\n- ')}`,
-        maxTokens: Math.max(args.maxTokens ?? 0, 6000),
-      });
-      email = await emailGenerator(generatorInput, repairCall);
-      parsed = resolveLucyEmailManifest(email.body, email.designManifest);
-    }
-    if (!parsed.ok) {
-      console.warn('[lucyStudio] email manifest still invalid after repair; using brief fallback', {
-        errors: parsed.errors,
-        bodyPreview: email.body.slice(0, 400),
-      });
-      parsed = { ok: true, manifest: buildFallbackEmailManifest(brief, setup.brandName) };
-    }
+    const pendingBody = brief.language === 'tr'
+      ? `Email Studio tasarımı hazırlanıyor…\n\nKonu: ${oneLine(brief.title)}\nHedef: ${oneLine(brief.goal)}\n\nUnsubscribe: {{unsubscribe_url}}`
+      : `Email Studio is designing this message…\n\nSubject: ${oneLine(brief.title)}\nGoal: ${oneLine(brief.goal)}\n\nUnsubscribe: {{unsubscribe_url}}`;
 
-    const scrubbed = safeEmailDesign(parsed.manifest, userBrief) as Record<string, unknown>;
-    assertNoPersonalData(scrubbed);
-    const manifest = scrubbed;
-    const sections = (manifest.sections as Array<{ type: string; order: number; content: Record<string, unknown> }>)
-      .filter(({ type }) => type !== 'footer');
-    const footerOrder = Math.max(0, ...sections.map(({ order }) => order)) + 1;
-    manifest.sections = [...sections, {
-      type: 'footer', order: footerOrder,
-      content: {
-        companyName: setup.brandName, address: '',
-        unsubscribeText: `<a href="{{unsubscribe_url}}">${brief.language === 'tr' ? 'Abonelikten çık' : 'Unsubscribe'}</a>`,
-      },
-    }];
     return {
       offer,
       draft: {
-        title: String(manifest.subject).slice(0, 200),
-        content_type: 'email', channel: 'email', user_brief: userBrief,
-        body: `${flattenEmailManifestForGatekeepers(manifest)}\n\nUnsubscribe: {{unsubscribe_url}}`,
-        body_design: { va2_manifest: manifest },
+        title: oneLine(brief.title).slice(0, 200),
+        content_type: 'email',
+        channel: 'email',
+        user_brief: userBrief,
+        body: pendingBody,
+        body_design: {
+          generatorSource: 'ai-email-studio',
+          ai_email_project_id: project.id,
+          language: brief.language,
+        },
       },
     };
   }

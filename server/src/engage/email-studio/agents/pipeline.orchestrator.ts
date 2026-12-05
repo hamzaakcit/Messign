@@ -106,6 +106,7 @@ export async function runEmailStudioPipeline(
         brief,
         manualContext,
         tenantId,
+        language: input.language ?? 'en',
       }),
       runVisualDirectorAgent({
         organizationId: input.organizationId,

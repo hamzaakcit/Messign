@@ -1,9 +1,13 @@
 /**
- * Shared LLM helpers for Email Studio agents — always via gateway / llmGateway.
+ * Shared LLM helpers for Email Studio agents — always via services/ai/gateway (ADR-002 allowlist).
  */
 import { z } from 'zod';
-import { callModelSafe, type ModelTier } from '../../../services/ai/gateway.js';
-import { generateResponse, LLM_TIER } from '../../../services/ai/llmGateway.js';
+import {
+  callModelSafe,
+  generateResponse,
+  LLM_TIER,
+  type ModelTier,
+} from '../../../services/ai/gateway.js';
 
 /**
  * Extracts the first JSON object or array from an LLM response (strips fences).
@@ -76,7 +80,7 @@ export async function callStudioModel(options: {
 }
 
 /**
- * Complex / fast JSON turns via llmGateway (Anthropic / Groq with jsonMode).
+ * Complex / fast JSON turns via gateway-exported llmGateway (Anthropic / Groq with jsonMode).
  */
 export async function callStudioJsonViaLlmGateway<T>(options: {
   tier: typeof LLM_TIER.COMPLEX | typeof LLM_TIER.FAST;
@@ -136,3 +140,5 @@ export function formatManualContext(context: {
   if (context.targetAudience) lines.push(`Target audience: ${context.targetAudience}`);
   return lines.length > 0 ? lines.join('\n') : 'No additional brand kit was provided.';
 }
+
+export { LLM_TIER };

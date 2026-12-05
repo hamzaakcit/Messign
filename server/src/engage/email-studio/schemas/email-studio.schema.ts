@@ -121,6 +121,8 @@ export const EmailGenerationInputSchema = z.object({
   brandContextRaw: z.record(z.unknown()).optional(),
   contextSource: z.enum(['manual', 'tg_max', 'ikas', 'ideasoft']).optional(),
   tenantId: z.string().min(1).optional(),
+  /** Customer-facing copy locale. Art direction prompts stay English. */
+  language: z.enum(['en', 'tr']).optional().default('en'),
 });
 
 export type AestheticDirection = z.infer<typeof AestheticDirectionEnum>;

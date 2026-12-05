@@ -1,4 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../engage/email-studio/aiEmailRepository.js', () => ({
+  AiEmailRepository: {
+    createProject: vi.fn(),
+  },
+}));
+
+vi.mock('../../../engage/email-studio/queue/emailStudioQueue.js', () => ({
+  enqueueEmailStudioJob: vi.fn(),
+}));
+
 import {
   briefFromDurationSelection,
   coerceReelProfile,
@@ -11,6 +22,8 @@ import {
   splitCinematicShots,
 } from '../../../services/marketing/lucyStudio.js';
 import { parseReelPackage } from '../../../services/marketing/workflows/reelStoryboard.js';
+import { AiEmailRepository } from '../../../engage/email-studio/aiEmailRepository.js';
+import { enqueueEmailStudioJob } from '../../../engage/email-studio/queue/emailStudioQueue.js';
 
 const brief = {
   channel: 'reel' as const, title: 'Kılıç nerede?', goal: 'Kısa bir tarihi komedi',
@@ -305,89 +318,51 @@ describe('Lucy Studio', () => {
     });
   });
 
-  it('passes an approved email brief to the visual designer and saves a builder manifest with opt-out', async () => {
-    const call = vi.fn().mockResolvedValue(JSON.stringify({
-      version: '2.0', theme: 'minimal', subject: 'Yeni sezon', preheader: 'Yeni sezonu inceleyin.',
-      sections: [{ type: 'hero', order: 1, content: { headline: 'Yeni sezon', ctaUrl: 'https://invented.example' } }],
-    }));
-    const { draft } = await draftLucyStudioContent(
-      { userId: 'actor', organizationId: 'org', role: 'employee' },
-      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email' } }),
-      call,
-    );
-    expect(draft).toMatchObject({ channel: 'email', title: 'Yeni sezon', body_design: { va2_manifest: {
-      sections: [
-        { type: 'hero', content: { ctaUrl: '#' } },
-        { type: 'footer', content: { unsubscribeText: expect.stringContaining('{{unsubscribe_url}}') } },
-      ],
-    } } });
-    expect(call.mock.calls[0]![0].userMessage).toContain('Write in Turkish');
-  });
-
-  it('assembles email designs when the model omits version and stringifies section order', async () => {
-    const call = vi.fn().mockResolvedValue(`\`\`\`json
-{"theme":"luxury","subject":"Crimson stilettos","sections":[{"type":"hero","order":"1","content":{"headline":"Crimson","ctaUrl":"#"}}]}
-\`\`\``);
-    const { draft } = await draftLucyStudioContent(
-      { userId: 'actor', organizationId: 'org', role: 'employee' },
-      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email', language: 'en' } }),
-      call,
-    );
-    expect(draft.body_design).toMatchObject({
-      va2_manifest: {
-        version: '2.0',
-        theme: 'luxury',
-        subject: 'Crimson stilettos',
-      },
+  it('hands an approved email brief to AI Email Studio (not Unlayer/VA2 flatten)', async () => {
+    const projectId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    vi.mocked(AiEmailRepository.createProject).mockResolvedValue({
+      id: projectId,
+      organization_id: '11111111-1111-1111-1111-111111111111',
+      created_by: 'actor',
+      title: 'Yeni sezon',
+      brand_context: {},
+      current_version: 0,
+      latest_status: 'queued',
+      last_error: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     });
-    expect(call).toHaveBeenCalledTimes(1);
-  });
+    vi.mocked(enqueueEmailStudioJob).mockResolvedValue('job-1');
 
-  it('falls back to a brief-based email design when the model returns unusable output twice', async () => {
-    const call = vi.fn().mockResolvedValue('Sorry, I cannot help with that.');
+    const call = vi.fn();
     const { draft } = await draftLucyStudioContent(
-      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      { userId: 'actor', organizationId: '11111111-1111-1111-1111-111111111111', role: 'employee' },
       lucyDraftSchema.parse({
         shop: 'messign',
         requestId: '6f4263be-c40f-4154-b898-91545909d777',
-        brief: { ...brief, channel: 'email', language: 'en', title: 'Crimson launch', goal: 'VIP early access' },
+        brief: { ...brief, channel: 'email', title: 'Yeni sezon' },
       }),
       call,
     );
-    expect(call).toHaveBeenCalledTimes(2);
-    expect(draft.body_design).toMatchObject({
-      va2_manifest: {
-        version: '2.0',
-        subject: 'Crimson launch',
-        metadata: { fallback: true },
+
+    expect(call).not.toHaveBeenCalled();
+    expect(AiEmailRepository.createProject).toHaveBeenCalled();
+    expect(enqueueEmailStudioJob).toHaveBeenCalledWith(expect.objectContaining({
+      jobType: 'full_generation',
+      projectId,
+      language: 'tr',
+    }));
+    expect(draft).toMatchObject({
+      channel: 'email',
+      title: 'Yeni sezon',
+      body_design: {
+        generatorSource: 'ai-email-studio',
+        ai_email_project_id: projectId,
+        language: 'tr',
       },
     });
-  });
-
-  it('strips HTML and invented emails from email section copy instead of failing', async () => {
-    const call = vi.fn().mockResolvedValue(JSON.stringify({
-      version: '2.0',
-      theme: 'minimal',
-      subject: 'Launch day',
-      preheader: 'A clean preview line for the inbox.',
-      sections: [{
-        type: 'hero',
-        order: 1,
-        content: {
-          headline: 'Launch <b>day</b>',
-          body: 'Write to vip@example.com for help',
-          ctaUrl: '#',
-        },
-      }],
-    }));
-    const { draft } = await draftLucyStudioContent(
-      { userId: 'actor', organizationId: 'org', role: 'employee' },
-      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email', language: 'en' } }),
-      call,
-    );
-    const hero = (draft.body_design as { va2_manifest: { sections: Array<{ type: string; content: Record<string, string> }> } })
-      .va2_manifest.sections.find((section) => section.type === 'hero');
-    expect(hero?.content.headline).toBe('Launch day');
-    expect(hero?.content.body).not.toMatch(/@/);
+    expect(draft.body).not.toMatch(/Section \w+: \{/);
+    expect(draft.body).toContain('{{unsubscribe_url}}');
+    expect(draft.body_design).not.toHaveProperty('va2_manifest');
   });
 });

@@ -2,6 +2,7 @@
  * World-class creative director: turns a user brief into a validated CreativeBrief.
  */
 import { ZodError } from 'zod';
+import { logWarn } from '../../log.js';
 import {
   CreativeBriefSchema,
   type CreativeBrief,
@@ -104,7 +105,7 @@ export async function runCreativeDirectorAgent(input: CreativeDirectorInput): Pr
       temperature: 0.35,
     });
   } catch (frontierError) {
-    console.warn('[email-studio/creative-director] frontier failed; repairing via complex', {
+    logWarn('email-studio/creative-director frontier failed; repairing via complex', {
       message: frontierError instanceof Error ? frontierError.message : String(frontierError),
     });
 
