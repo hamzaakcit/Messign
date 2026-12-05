@@ -460,6 +460,67 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
 
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
+/**
+ * Accept either the raw LLM body or an already-extracted designManifest from emailGenerator.
+ */
+function resolveLucyEmailManifest(
+  body: string,
+  designManifest: Record<string, unknown> | undefined,
+): { ok: true; manifest: Record<string, unknown> } | { ok: false; errors: string[] } {
+  const fromBody = parseAndValidateEmailManifestDraft(body);
+  if (fromBody.ok) {
+    const validated = validateEmailManifestInput(fromBody.manifest);
+    if (validated.valid) return fromBody;
+    return {
+      ok: false,
+      errors: validated.errors.map((issue) => `${issue.field}: ${issue.message}`),
+    };
+  }
+
+  if (designManifest) {
+    const fromExtracted = parseAndValidateEmailManifestDraft(JSON.stringify(designManifest));
+    if (fromExtracted.ok) {
+      const validated = validateEmailManifestInput(fromExtracted.manifest);
+      if (validated.valid) return fromExtracted;
+      return {
+        ok: false,
+        errors: [
+          ...fromBody.errors,
+          ...validated.errors.map((issue) => `${issue.field}: ${issue.message}`),
+        ],
+      };
+    }
+    return {
+      ok: false,
+      errors: [...fromBody.errors, ...fromExtracted.errors],
+    };
+  }
+
+  return fromBody;
+}
+
+/** Strip model HTML / script protocols so builder copy stays plain text. */
+function scrubEmailDesignText(value: string): string {
+  return value
+    .replace(/<(?:script|style)[\s\S]*?<\/(?:script|style)>/gi, ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ')
+    .replace(/(?:javascript|vbscript|data)\s*:/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Remove identifier-shaped strings models invent in footer/contact copy so personal-data
+ * screening does not reject an otherwise usable design.
+ */
+function scrubInventedIdentifiers(value: string): string {
+  return value
+    .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/giu, '')
+    .replace(/(?<![\w+])\+?\d(?:[\s().-]{0,3}\d){7,20}(?![\w])/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** The email builder needs plain draft copy and approved destinations, never model-authored HTML. */
 function safeEmailDesign(value: unknown, confirmedBrief: string, key = ''): unknown {
   if (typeof value === 'string') {
@@ -467,16 +528,64 @@ function safeEmailDesign(value: unknown, confirmedBrief: string, key = ''): unkn
       if (value === '#' || value === '' || value === '{{unsubscribe_url}}') return value;
       return /^https:\/\/[^\s"'<>]+$/i.test(value) && confirmedBrief.includes(value) ? value : '#';
     }
-    if (/[<>]|(?:javascript|vbscript|data)\s*:/i.test(value)) {
-      throw new LucyStudioError('Lucy returned unsupported formatting in the email design. Try again.', 502);
-    }
-    return value;
+    return scrubInventedIdentifiers(scrubEmailDesignText(value));
   }
   if (Array.isArray(value)) return value.map((item) => safeEmailDesign(item, confirmedBrief, key));
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, safeEmailDesign(item, confirmedBrief, name)]));
   }
   return value;
+}
+
+/** Last-resort VA2 manifest built from the approved brief when the model output cannot be repaired. */
+function buildFallbackEmailManifest(
+  brief: LucyBrief,
+  brandName: string,
+): Record<string, unknown> {
+  const subject = oneLine(brief.title).slice(0, 70) || 'Your next message';
+  const preheader = oneLine(`${brief.goal}. ${brief.creative}`).slice(0, 140);
+  return {
+    version: '2.0',
+    theme: 'minimal',
+    subject,
+    preheader,
+    sections: [
+      {
+        type: 'hero',
+        order: 1,
+        content: {
+          headline: subject,
+          subheadline: oneLine(brief.goal).slice(0, 160),
+          ctaText: brief.language === 'tr' ? 'İncele' : 'See details',
+          ctaUrl: '#',
+          altText: oneLine(brief.creative).slice(0, 120) || brandName,
+        },
+      },
+      {
+        type: 'text_block',
+        order: 2,
+        content: {
+          body: oneLine(brief.creative).slice(0, 400) || oneLine(brief.goal).slice(0, 400),
+        },
+      },
+      {
+        type: 'cta',
+        order: 3,
+        content: {
+          buttonText: brief.language === 'tr' ? 'Devam et' : 'Continue',
+          buttonUrl: '#',
+        },
+      },
+    ],
+    metadata: {
+      channel: 'email',
+      tone: brief.tone,
+      audience: brief.audience,
+      visual_density: 'minimal',
+      target_image_slots: 3,
+      fallback: true,
+    },
+  };
 }
 
 export function lucyDraftBriefText(shopKey: TenantContentSetup['orgKey'], brief: LucyBrief) {
@@ -505,25 +614,50 @@ export async function draftLucyStudioContent(
   const offer = { title: brief.title, content_type: 'offer', user_brief: userBrief, tags };
 
   if (brief.channel === 'email') {
-    const email = await emailGenerator({
+    const heroBody = `${userBrief}\nWrite in ${brief.language === 'tr' ? 'Turkish' : 'English'}. Use plain text in section content fields. Use only confirmed facts. Never invent prices, discounts, claims, contact information or links. Use # as an unfinished CTA destination if none was supplied.`;
+    const brandProfile = { brand_name: setup.brandName, tone_keywords: [brief.tone], forbidden_words: [], voice_examples: [] as string[] };
+    const generatorInput = {
       heroContent: {
         id: requestId,
         title: brief.title,
-        body: `${userBrief}\nWrite in ${brief.language === 'tr' ? 'Turkish' : 'English'}. Use plain text in section content fields. Use only confirmed facts. Never invent prices, discounts, claims, contact information or links. Use # as an unfinished CTA destination if none was supplied.`,
-        channel: 'email',
+        body: heroBody,
+        channel: 'email' as const,
         metadata: {},
         organization_id: ctx.organizationId,
       },
-      brandProfile: { brand_name: setup.brandName, tone_keywords: [brief.tone], forbidden_words: [], voice_examples: [] },
+      brandProfile,
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-    }, call);
-    const parsed = parseAndValidateEmailManifestDraft(email.body);
-    if (!parsed.ok || !validateEmailManifestInput(parsed.manifest).valid) {
-      throw new LucyStudioError('Lucy could not assemble an email design. Try again.', 502);
+    };
+
+    let email = await emailGenerator(generatorInput, call);
+    let parsed = resolveLucyEmailManifest(email.body, email.designManifest);
+    if (!parsed.ok) {
+      const firstPassErrors = parsed.errors;
+      console.warn('[lucyStudio] email manifest invalid; requesting one repair pass', {
+        errors: firstPassErrors,
+        bodyPreview: email.body.slice(0, 240),
+      });
+      const repairCall: LLMCallFunction = async (args) => call({
+        ...args,
+        systemPrompt: `${args.systemPrompt}\n\nA previous draft failed validation. Return a COMPLETE valid VA2 Design Manifest JSON only (version "2.0", theme, subject, preheader, sections). Do not truncate. Plain text only in content fields — no HTML tags, emails, or phone numbers.`,
+        userMessage: `${args.userMessage}\n\nRepair these validation errors:\n- ${firstPassErrors.join('\n- ')}`,
+        maxTokens: Math.max(args.maxTokens ?? 0, 6000),
+      });
+      email = await emailGenerator(generatorInput, repairCall);
+      parsed = resolveLucyEmailManifest(email.body, email.designManifest);
     }
-    assertNoPersonalData(parsed.manifest);
-    const manifest = safeEmailDesign(parsed.manifest, userBrief) as Record<string, unknown>;
+    if (!parsed.ok) {
+      console.warn('[lucyStudio] email manifest still invalid after repair; using brief fallback', {
+        errors: parsed.errors,
+        bodyPreview: email.body.slice(0, 400),
+      });
+      parsed = { ok: true, manifest: buildFallbackEmailManifest(brief, setup.brandName) };
+    }
+
+    const scrubbed = safeEmailDesign(parsed.manifest, userBrief) as Record<string, unknown>;
+    assertNoPersonalData(scrubbed);
+    const manifest = scrubbed;
     const sections = (manifest.sections as Array<{ type: string; order: number; content: Record<string, unknown> }>)
       .filter(({ type }) => type !== 'footer');
     const footerOrder = Math.max(0, ...sections.map(({ order }) => order)) + 1;
