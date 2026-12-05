@@ -498,6 +498,57 @@ function buildEmailStudioBrandContext(
   };
 }
 
+/** Last-resort VA2 manifest built from the approved brief when the model output cannot be repaired. */
+function buildFallbackEmailManifest(
+  brief: LucyBrief,
+  brandName: string,
+): Record<string, unknown> {
+  const subject = oneLine(brief.title).slice(0, 70) || 'Your next message';
+  const preheader = oneLine(`${brief.goal}. ${brief.creative}`).slice(0, 140);
+  return {
+    version: '2.0',
+    theme: 'minimal',
+    subject,
+    preheader,
+    sections: [
+      {
+        type: 'hero',
+        order: 1,
+        content: {
+          headline: subject,
+          subheadline: oneLine(brief.goal).slice(0, 160),
+          ctaText: brief.language === 'tr' ? 'İncele' : 'See details',
+          ctaUrl: '#',
+          altText: oneLine(brief.creative).slice(0, 120) || brandName,
+        },
+      },
+      {
+        type: 'text_block',
+        order: 2,
+        content: {
+          body: oneLine(brief.creative).slice(0, 400) || oneLine(brief.goal).slice(0, 400),
+        },
+      },
+      {
+        type: 'cta',
+        order: 3,
+        content: {
+          buttonText: brief.language === 'tr' ? 'Devam et' : 'Continue',
+          buttonUrl: '#',
+        },
+      },
+    ],
+    metadata: {
+      channel: 'email',
+      tone: brief.tone,
+      audience: brief.audience,
+      visual_density: 'minimal',
+      target_image_slots: 3,
+      fallback: true,
+    },
+  };
+}
+
 export function lucyDraftBriefText(shopKey: TenantContentSetup['orgKey'], brief: LucyBrief) {
   assertNoPersonalData(brief);
   const setup = setupFor(shopKey);
