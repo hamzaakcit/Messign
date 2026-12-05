@@ -22,7 +22,7 @@ Everything below happens in one AWS region. The examples use `eu-central-1` (Fra
 
 ## 2. Messign side
 
-1. **Production must have migrations 116, 117 and 118 applied** (`npm run db:migrate` with the admin URL, as before).
+1. **Production must have migrations 116, 117 and 118 applied** (`npm run db:migrate:production -- --confirm-database <db>`; see docs/runbooks/release-and-rollback.md — not the admin URL any more).
 2. **Create the tenant if none exists** (`SELECT id, name FROM organizations WHERE product='engage'` returns nothing). From `server/`, with `DATABASE_ADMIN_URL` in the environment:
    ```bash
    npm run engage:provision -- --name "Demo Kitap" --slug demo-kitap --admin-email you@example.com --admin-name "Demo Admin"

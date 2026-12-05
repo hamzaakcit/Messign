@@ -1,6 +1,13 @@
 import pg from 'pg';
 import os from 'os';
+import { stripAmbientProductionCredentials } from './prodCredentialGuard.js';
 const { Pool } = pg;
+
+// Incident remediation (2026-12-02): scripts that import this module directly (db:seed,
+// db:finance-seed, db:seed-marketing, db:reset, engage:provision, engage:platform) may run with
+// `dotenv/config` only, never importing env.ts, so the guard is repeated here rather than assumed
+// to have already run. See server/src/db/prodCredentialGuard.ts.
+stripAmbientProductionCredentials();
 
 // Local dev fallback: use current OS user (Mac username) instead of postgres
 const localUser = process.env.USER || os.userInfo().username || 'postgres';

@@ -12,3 +12,13 @@
 - **Verification:** a database built from the baseline matches production on a text diff of `pg_dump -s` except 96 CHECK expressions that PostgreSQL 17.8 and 17.11 print differently (same constraint); CI instead compares 15 structural counts against the live values. The integration suite builds the schema with the real runner, which also tests migration 111 and engage provisioning against the real tables (it caught a missing `reimbursement_users.tenant_id`).
 - **Consequences:** + a fresh database equals production; schema history is one file plus numbered migrations; CI proves it. − the baseline needs pgvector (CI uses `pgvector/pgvector:pg17`); − Postgres 16 without pgvector cannot run the database tests (they skip); − the old per-migration history is only in git; − RLS scripts under `db/` still sit outside the runner (already reflected in the baseline's policies).
 - **Rejected:** replaying the 110 old files (does not reproduce production); keeping both folders; a checksum table (the baseline is read-only by convention and test).
+
+**Addendum (2026-12-02, incident remediation — see `docs/runbooks/release-and-rollback.md`):** `npm run db:migrate`
+is no longer a single, generic, implicit-fallback command. It refuses outright; `db:migrate:local`,
+`db:migrate:check`, and `db:migrate:production` replace it, each reading exactly one connection variable, never
+falling back to another. This does not reopen the "checksum table" rejected above — that rejection was about
+verifying the read-only baseline file itself, which is already proven by the CI structural-count comparison
+against production. Migration 155 instead adds one `checksum` column to `schema_migrations`, recorded per
+migration from 155 onward, to catch a migration file that was edited after being recorded as applied — a
+narrower, additive mechanism, not a baseline-verification scheme. See
+`docs/runbooks/incident-2026-12-02-migration-checksums.md`.

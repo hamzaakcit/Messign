@@ -26,6 +26,7 @@
     "db:setup": "npm run db:setup --workspace=server",
     "db:migrate": "npm run db:migrate --workspace=server",
     "db:migrate:local": "npm run db:migrate:local --workspace=server",
+    "db:migrate:staging": "npm run db:migrate:staging --workspace=server",
     "db:verify-rls": "npm run db:verify-rls --workspace=server",
     "db:diagnose-rls": "npm run db:diagnose-rls --workspace=server",
     "db:apply-rls": "npm run db:apply-rls --workspace=server",

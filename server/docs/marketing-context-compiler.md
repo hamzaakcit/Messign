@@ -41,7 +41,7 @@ Legacy JSON `marketing_brand_profile` is merged into [`buildBrandVoiceProfile`](
 ## Run locally
 
 ```bash
-npm run db:migrate   # apply 072
+npm run db:migrate:local   # apply 072 (see docs/runbooks/release-and-rollback.md for local setup)
 npm run marketing:print-context
 ```
 
