@@ -323,4 +323,23 @@ describe('Lucy Studio', () => {
     } } });
     expect(call.mock.calls[0]![0].userMessage).toContain('Write in Turkish');
   });
+
+  it('assembles email designs when the model omits version and stringifies section order', async () => {
+    const call = vi.fn().mockResolvedValue(`\`\`\`json
+{"theme":"luxury","subject":"Crimson stilettos","sections":[{"type":"hero","order":"1","content":{"headline":"Crimson","ctaUrl":"#"}}]}
+\`\`\``);
+    const { draft } = await draftLucyStudioContent(
+      { userId: 'actor', organizationId: 'org', role: 'employee' },
+      lucyDraftSchema.parse({ shop: 'messign', requestId: '6f4263be-c40f-4154-b898-91545909d777', brief: { ...brief, channel: 'email', language: 'en' } }),
+      call,
+    );
+    expect(draft.body_design).toMatchObject({
+      va2_manifest: {
+        version: '2.0',
+        theme: 'luxury',
+        subject: 'Crimson stilettos',
+      },
+    });
+    expect(call).toHaveBeenCalledTimes(1);
+  });
 });

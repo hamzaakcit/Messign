@@ -460,6 +460,45 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
 
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
+/**
+ * Accept either the raw LLM body or an already-extracted designManifest from emailGenerator.
+ */
+function resolveLucyEmailManifest(
+  body: string,
+  designManifest: Record<string, unknown> | undefined,
+): { ok: true; manifest: Record<string, unknown> } | { ok: false; errors: string[] } {
+  const fromBody = parseAndValidateEmailManifestDraft(body);
+  if (fromBody.ok) {
+    const validated = validateEmailManifestInput(fromBody.manifest);
+    if (validated.valid) return fromBody;
+    return {
+      ok: false,
+      errors: validated.errors.map((issue) => `${issue.field}: ${issue.message}`),
+    };
+  }
+
+  if (designManifest) {
+    const fromExtracted = parseAndValidateEmailManifestDraft(JSON.stringify(designManifest));
+    if (fromExtracted.ok) {
+      const validated = validateEmailManifestInput(fromExtracted.manifest);
+      if (validated.valid) return fromExtracted;
+      return {
+        ok: false,
+        errors: [
+          ...fromBody.errors,
+          ...validated.errors.map((issue) => `${issue.field}: ${issue.message}`),
+        ],
+      };
+    }
+    return {
+      ok: false,
+      errors: [...fromBody.errors, ...fromExtracted.errors],
+    };
+  }
+
+  return fromBody;
+}
+
 /** The email builder needs plain draft copy and approved destinations, never model-authored HTML. */
 function safeEmailDesign(value: unknown, confirmedBrief: string, key = ''): unknown {
   if (typeof value === 'string') {
@@ -505,21 +544,43 @@ export async function draftLucyStudioContent(
   const offer = { title: brief.title, content_type: 'offer', user_brief: userBrief, tags };
 
   if (brief.channel === 'email') {
-    const email = await emailGenerator({
+    const heroBody = `${userBrief}\nWrite in ${brief.language === 'tr' ? 'Turkish' : 'English'}. Use plain text in section content fields. Use only confirmed facts. Never invent prices, discounts, claims, contact information or links. Use # as an unfinished CTA destination if none was supplied.`;
+    const brandProfile = { brand_name: setup.brandName, tone_keywords: [brief.tone], forbidden_words: [], voice_examples: [] as string[] };
+    const generatorInput = {
       heroContent: {
         id: requestId,
         title: brief.title,
-        body: `${userBrief}\nWrite in ${brief.language === 'tr' ? 'Turkish' : 'English'}. Use plain text in section content fields. Use only confirmed facts. Never invent prices, discounts, claims, contact information or links. Use # as an unfinished CTA destination if none was supplied.`,
-        channel: 'email',
+        body: heroBody,
+        channel: 'email' as const,
         metadata: {},
         organization_id: ctx.organizationId,
       },
-      brandProfile: { brand_name: setup.brandName, tone_keywords: [brief.tone], forbidden_words: [], voice_examples: [] },
+      brandProfile,
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-    }, call);
-    const parsed = parseAndValidateEmailManifestDraft(email.body);
-    if (!parsed.ok || !validateEmailManifestInput(parsed.manifest).valid) {
+    };
+
+    let email = await emailGenerator(generatorInput, call);
+    let parsed = resolveLucyEmailManifest(email.body, email.designManifest);
+    if (!parsed.ok) {
+      console.warn('[lucyStudio] email manifest invalid; requesting one repair pass', {
+        errors: parsed.errors,
+        bodyPreview: email.body.slice(0, 240),
+      });
+      const repairCall: LLMCallFunction = async (args) => call({
+        ...args,
+        systemPrompt: `${args.systemPrompt}\n\nA previous draft failed validation. Return a COMPLETE valid VA2 Design Manifest JSON only (version "2.0", theme, subject, preheader, sections). Do not truncate.`,
+        userMessage: `${args.userMessage}\n\nRepair these validation errors:\n- ${parsed.errors.join('\n- ')}`,
+        maxTokens: Math.max(args.maxTokens ?? 0, 6000),
+      });
+      email = await emailGenerator(generatorInput, repairCall);
+      parsed = resolveLucyEmailManifest(email.body, email.designManifest);
+    }
+    if (!parsed.ok) {
+      console.error('[lucyStudio] email manifest still invalid after repair', {
+        errors: parsed.errors,
+        bodyPreview: email.body.slice(0, 400),
+      });
       throw new LucyStudioError('Lucy could not assemble an email design. Try again.', 502);
     }
     assertNoPersonalData(parsed.manifest);
