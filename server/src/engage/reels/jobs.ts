@@ -43,16 +43,21 @@ async function settings(client: PoolClient, org: string, lock = false) {
     FROM engage.reel_video_settings WHERE organization_id = $1${lock ? ' FOR UPDATE' : ''}`, [org])).rows[0];
 }
 
+const noAccount = 'This workspace has no video account. Ask Messign to connect the workspace’s own Fal key.';
+
+/**
+ * Messign's own Fal key, for Messign's own organization only (named by PLATFORM_ORG_SLUG, as for platform admins).
+ * Every other organization renders on the key saved in its reel_video_settings, never on this one.
+ */
 export function platformReelKey(orgSlug: string): string | undefined {
-  // Same shared Fal key photos already use. Per-tenant reel_video_settings still win when present.
-  void orgSlug;
+  if (orgSlug !== (process.env.PLATFORM_ORG_SLUG?.trim() || 'messign')) return undefined;
   return process.env.FAL_KEY?.trim() || process.env.FAL_AI_API_KEY?.trim() || process.env.FALAI_API_KEY?.trim() || undefined;
 }
 
 function falKey(org: string, row: Settings | undefined, platformKey?: string) {
   if (!row) {
     if (platformKey) return platformKey;
-    throw new ReelError(409, 'Reel video connection is unavailable for this workspace.');
+    throw new ReelError(409, noAccount);
   }
   const key = decryptSecrets({ secretCiphertext: row.secret_ciphertext, wrappedDataKey: row.wrapped_data_key, keyId: row.key_id }, binding(org)).api_key;
   if (!key) throw new ReelError(409, 'Set up the organization’s Fal account first.');

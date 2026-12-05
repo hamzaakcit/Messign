@@ -15,11 +15,14 @@ afterEach(() => {
 });
 
 describe('Reel video provider boundary', () => {
-  it('allows the existing Fal key as a workspace fallback', () => {
+  it('lends the platform Fal key to the platform organization only', () => {
     vi.stubEnv('PLATFORM_ORG_SLUG', 'messign-test');
     vi.stubEnv('FAL_KEY', 'fal-fixture');
     expect(platformReelKey('messign-test')).toBe('fal-fixture');
-    expect(platformReelKey('another-tenant')).toBe('fal-fixture');
+    expect(platformReelKey('another-tenant')).toBeUndefined();
+    vi.stubEnv('PLATFORM_ORG_SLUG', '');
+    expect(platformReelKey('messign')).toBe('fal-fixture');
+    expect(platformReelKey('messign-test')).toBeUndefined();
   });
 
   it('uses the selected profile and the price the user confirmed', async () => {

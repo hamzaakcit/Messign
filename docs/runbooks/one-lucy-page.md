@@ -20,7 +20,9 @@ On the `all` surface a tenant is refused every Company-OS route at the server an
 2. `client/.env.local`: `VITE_PRODUCT_SURFACE=all`.
 3. Apply the migrations (the engage ones go up to 126) and enable the platform organization, from `server/`:
    ```bash
-   npm run db:migrate
+   npm run db:migrate:local                                  # a loopback Postgres (DATABASE_MIGRATE_URL)
+   # or, against the real database:
+   npm run db:migrate:production -- --confirm-database <db>  # interactive; see docs/runbooks/release-and-rollback.md
    npm run engage:platform
    ```
 4. Restart the server and the client, sign in as a Messign user, open **Marketing**.

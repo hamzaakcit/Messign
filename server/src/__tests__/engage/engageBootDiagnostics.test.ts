@@ -60,7 +60,12 @@ describe('ENGAGE_DATABASE_URL validation', () => {
   });
   it('mountEngage logs the format error as the reason', async () => {
     const { getEngagePool } = await vi.importActual<typeof import('../../engage/db.js')>('../../engage/db.js');
-    vi.stubEnv('ENGAGE_DATABASE_URL', 'postgres.railway.internal:5432');
+    // Not `postgres.railway.internal:5432` (the original fixture): that string contains "railway", so the
+    // incident-remediation credential guard (prodCredentialGuard.ts) now blanks it before assertValidEngageUrl
+    // ever sees it, changing the reason to "is required" — a different, equally safe outcome (still refuses
+    // to mount), not a regression, but it stops testing what this test is actually about. A malformed value
+    // that does not look like a remote host isolates the format check this test means to exercise.
+    vi.stubEnv('ENGAGE_DATABASE_URL', 'localhost:5432');
     assertEngageRoleSafe.mockImplementation(() => { getEngagePool(); });
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await mountEngage({ use: vi.fn() } as unknown as import('express').Express)).toBe(false);

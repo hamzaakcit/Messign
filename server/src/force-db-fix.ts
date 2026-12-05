@@ -7,14 +7,21 @@
  *
  * Destructive: DROP NOT NULL on tenant_id, matview OWNER/GRANT, DISABLE RLS, optional SUPERUSER.
  * Set ULTIMATE_FIX_SUPERUSER=1 to attempt ALTER ROLE messign_app WITH SUPERUSER (not recommended).
+ *
+ * Incident remediation (2026-12-02): found during the final database safety review to be the single most
+ * dangerous unguarded script in the repository — the same ambient DATABASE_ADMIN_URL/PUBLIC_URL/URL
+ * fallback as the migration runner, but destructive (disables RLS, can grant SUPERUSER). Now routed
+ * through server/src/db/prodCredentialGuard.ts.
  */
 import { Pool } from 'pg';
 import dotenv from 'dotenv';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { stripAmbientProductionCredentials } from './db/prodCredentialGuard.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, '../.env') });
+stripAmbientProductionCredentials();
 
 function isRailwayInternal(url: string): boolean {
   return /railway\.internal/i.test(url);

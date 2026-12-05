@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { stripAmbientProductionCredentials } from './db/prodCredentialGuard.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const serverRoot = join(__dirname, '..');
@@ -23,6 +24,11 @@ if (existsSync(cwdServerEnv)) {
   dotenv.config({ path: cwdServerEnv });
 }
 dotenv.config();
+
+// Incident remediation (2026-12-02): a database URL loaded above may name a remote/production host.
+// Strip it unless this is a real production process or the operator explicitly opted in for this
+// one invocation. See server/src/db/prodCredentialGuard.ts for why.
+stripAmbientProductionCredentials();
 
 if (!process.env.GRAPHHOPPER_API_KEY) {
   console.warn('[server] GRAPHHOPPER_API_KEY not set; mileage calculator will use fallback 10 km.');

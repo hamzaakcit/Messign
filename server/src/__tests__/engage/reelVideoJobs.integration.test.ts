@@ -35,6 +35,16 @@ describe.skipIf(!adminUrl)('Reel video generation with tenant storage and mocked
     const providerId = randomUUID();
     const requestKey = randomUUID();
     const keySetup = { apiKey: 'fake-fal-key-always-mocked', monthlyLimitCents: 160 };
+    // No saved key and no platform key (every organization but Messign's own): nothing is sent to the provider.
+    const untouched = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', untouched);
+    const unconnected = { requestKey: randomUUID(), profile: 'studio', motion: 'push_in', costCents: 160, withAudio: false };
+    expect(await api.getReelOptions(orgA)).toMatchObject({ configured: false });
+    await expect(api.startReelVideo(orgA, owner, draft, unconnected)).rejects.toMatchObject({
+      status: 409, message: expect.stringContaining('no video account'),
+    });
+    expect(untouched).not.toHaveBeenCalled();
+    expect(await api.getReelOptions(orgA, 'platform-fixture-key')).toMatchObject({ configured: true });
     await api.setReelSettings(orgA, keySetup);
     await api.setReelSettings(orgB, keySetup);
     for (const id of [draft, another]) {

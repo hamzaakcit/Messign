@@ -46,4 +46,9 @@ describe('local migration target', () => {
       DATABASE_MIGRATE_URL: 'postgresql://hamzaakcit@localhost:5432/engage_scratch',
     }, async () => { throw new Error('dns'); })).rejects.toThrow(/Could not resolve/);
   });
+
+  it('refuses when production or check mode is also selected (conflicting configuration)', async () => {
+    await expect(verifyLocalMigrateTarget({ ...localEnv, MESSIGN_MIGRATE_PRODUCTION: '1' }, loopback)).rejects.toThrow(/Conflicting migration mode/);
+    await expect(verifyLocalMigrateTarget({ ...localEnv, MESSIGN_MIGRATE_CHECK: '1' }, loopback)).rejects.toThrow(/Conflicting migration mode/);
+  });
 });

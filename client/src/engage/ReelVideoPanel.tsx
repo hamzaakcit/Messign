@@ -361,7 +361,7 @@ export function ReelVideoPanel({
               </button>
               {blockedReason ? <p className="reel-video__help">{blockedReason}</p> : null}
             </>
-          ) : <p className="reel-video__help">{view.canConfigure ? 'Video generation is currently unavailable for this workspace.' : 'A workspace admin can generate videos for this Reel.'}</p>}
+          ) : <p className="reel-video__help">{view.canConfigure ? 'This workspace has no video account yet. Ask Messign to connect the workspace’s own Fal key. Your cover and storyboard are saved.' : 'A workspace admin can generate videos for this Reel.'}</p>}
           {pendingJob ? <p className="reel-video__help" role="status">{pollDelayed ? 'Status update delayed. Reopen this Reel to check progress.' : `${labels[pendingJob.status]} · You can leave and return to check progress.`}</p> : null}
           {latestJob?.status === 'failed' || latestJob?.status === 'unknown' ? (
             <p className="reel-video__error" role="alert">{latestJob.status === 'unknown'

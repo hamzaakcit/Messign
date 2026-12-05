@@ -14,8 +14,15 @@
  * then set RLS_VERIFY_DATABASE_URL to that role's connection string.
  *
  * Run: npm run db:verify-rls (from server/)
+ *
+ * Incident remediation (2026-12-02): RLS_VERIFY_DATABASE_URL added to prodCredentialGuard.ts's guarded
+ * list for defense in depth, even though this script does not load .env itself (it reads only what the
+ * shell already exported).
  */
 import pg from 'pg';
+import { stripAmbientProductionCredentials } from '../db/prodCredentialGuard.js';
+
+stripAmbientProductionCredentials();
 
 const RLS_TABLE = 'support_tickets';
 

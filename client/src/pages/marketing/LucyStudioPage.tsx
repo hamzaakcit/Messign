@@ -246,7 +246,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
   const videoNotice = videoOptions && videoOptions !== 'unavailable' && !videoOptions.canConfigure
     ? 'A workspace admin can generate this Reel. You can save the cover and storyboard now.'
     : videoOptions && videoOptions !== 'unavailable' && !videoOptions.configured
-      ? 'The video connection is unavailable. You can still save the cover and storyboard.'
+      ? 'This workspace has no video account yet. Ask Messign to connect its own Fal key. You can still save the cover and storyboard.'
       : 'Video generation is unavailable for this workspace. You can still save the cover and storyboard.';
   const previewCaption = draft && (parseReelPackage(draft.draft.body ?? '')?.caption ?? draft.draft.body);
   const emailDesign = draft?.draft.body_design?.va2_manifest;

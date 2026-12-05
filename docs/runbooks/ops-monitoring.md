@@ -7,7 +7,7 @@
 | `ENGAGE_OPS_HEARTBEAT_URL` | A dead-man URL (any service that alerts when its URL is not called for 15 minutes); pinged after each clean run of the ops check | Recommended: it is the only thing that tells you the ops check itself stopped |
 | `ENGAGE_OPS_*` | Thresholds, for example `ENGAGE_OPS_FAIL_RATE_WARNING=0.3`, `ENGAGE_OPS_MIN_ATTEMPTS=20`. The names are the keys of `ops/thresholds.ts` in upper snake case. An invalid value is ignored | No |
 
-The job `engage/ops-check` runs every five minutes once the server has its job queue. Apply migration 136 first (`npm run db:migrate`).
+The job `engage/ops-check` runs every five minutes once the server has its job queue. Apply migration 136 first — locally with `npm run db:migrate:local`, against the real database with `npm run db:migrate:production -- --confirm-database <db>` (see docs/runbooks/release-and-rollback.md).
 
 ## Prove the channel works (the alert drill)
 ```bash

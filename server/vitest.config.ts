@@ -13,6 +13,7 @@ export default defineConfig({
       'src/__tests__/agents/**/*.test.ts',
       'src/__tests__/ai/**/*.test.ts',
       'src/__tests__/dal/**/*.test.ts',
+      'src/__tests__/db/**/*.test.ts',
       'src/__tests__/engage/**/*.test.ts',
       'src/__tests__/migrations/**/*.test.ts',
       'src/__tests__/middleware/**/*.test.ts',
