@@ -362,7 +362,12 @@ for (const channel of ['email', 'instagram'] as const) {
     const parent = { ...mock.rows.get('offer-dora')!, id: 'offer-edited', title };
     const child = { ...mock.rows.get('ig-dora')!, id: 'draft-edited', channel, title, parent_content_id: parent.id,
       content_type: channel === 'email' ? 'email' : 'social', tags: [], image_url: null, image_prompt: channel === 'instagram' ? brief.creative : null,
-      body: 'A short introduction.', body_design: channel === 'email' ? { va2_manifest: { preheader: 'See the new collection' } } : null };
+      body: channel === 'email'
+        ? 'Email Studio is designing this message…\n\nSubject: A quiet newsletter\nGoal: Present the new collection\n\nUnsubscribe: {{unsubscribe_url}}'
+        : 'A short introduction.',
+      body_design: channel === 'email'
+        ? { generatorSource: 'ai-email-studio', ai_email_project_id: '11111111-1111-1111-1111-111111111111', language: 'en' }
+        : null };
     await page.route('**/api/marketing/lucy-studio/draft', route => {
       expect(route.request().postDataJSON()).toMatchObject({ brief });
       created++;
@@ -389,8 +394,12 @@ for (const channel of ['email', 'instagram'] as const) {
     expect(created).toBe(0);
     expect(pictures).toBe(0);
     await approve.click();
-    if (channel === 'email') await expect(page.getByText('See the new collection')).toBeVisible();
-    else await expect(page.getByRole('img', { name: 'Generated Instagram creative' })).toHaveAttribute('src', '/mock-post.jpg');
+    if (channel === 'email') {
+      await expect(page.getByText(/Email Studio/i)).toBeVisible();
+      await expect(page.getByText(/Unlayer is not used/i)).toBeVisible();
+    } else {
+      await expect(page.getByRole('img', { name: 'Generated Instagram creative' })).toHaveAttribute('src', '/mock-post.jpg');
+    }
     await expect(page.getByRole('button', { name: channel === 'email' ? 'Open email editor' : 'Open post editor' })).toBeVisible();
     expect(created).toBe(1);
     expect(pictures).toBe(channel === 'instagram' ? 1 : 0);

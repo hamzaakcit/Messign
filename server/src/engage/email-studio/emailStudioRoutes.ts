@@ -19,7 +19,7 @@ const HexOptional = z
 const CreateProjectAndGenerateSchema = z.object({
   title: z.string().trim().min(2).max(140).optional(),
   prompt: z.string().trim().min(12).max(4000),
-  language: z.enum(['en', 'tr']).optional().default('en'),
+  language: z.enum(['en', 'tr']).optional(),
   brandContext: z
     .object({
       brandName: z.string().trim().min(1).max(120).optional(),

@@ -43,7 +43,7 @@ async function processEmailStudioJob(job: Job<EmailStudioJobPayload>): Promise<{
           brandContextRaw: brandContext ?? {},
           contextSource: 'manual',
           tenantId: organizationId,
-          language,
+          language: language ?? 'en',
         },
         async (step) => {
           emitEmailStudioProgress(organizationId, {

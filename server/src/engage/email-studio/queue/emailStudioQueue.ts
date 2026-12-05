@@ -19,7 +19,7 @@ export const EmailStudioJobPayloadSchema = z.object({
   prompt: z.string().trim().min(12).max(8000),
   brandContext: z.record(z.unknown()).optional(),
   /** Customer-facing copy locale (system prompts stay English). */
-  language: z.enum(['en', 'tr']).optional().default('en'),
+  language: z.enum(['en', 'tr']).optional(),
   parentVersion: z.number().int().positive().optional(),
   targetSectionId: z.string().min(1).max(64).optional(),
 });
