@@ -1,0 +1,285 @@
+import { cleanupRenderedTree, renderNode, type RenderContext } from './popupRender.js';
+import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
+
+/**
+ * Campaign placement (Phase 8C, phase8-popups-plan.md §3.3/§5): one Shadow DOM host per mounted campaign
+ * instance, so several can coexist safely. Placement owns positioning, open/close transitions, overlay,
+ * dismissal, focus management and the countdown/multi-step cleanup — the renderer (popupRender.ts) never
+ * knows which format it's inside, so the same render contract will serve the 8D editor preview unchanged.
+ *
+ * z-index sits just below the consent banner's tier (banner.ts uses 2147483000/2147483001) — a campaign
+ * must never be able to cover the tenant's own privacy controls.
+ */
+
+export type CampaignFormat =
+  | 'centered_modal' | 'slide_in' | 'floating_notification' | 'top_announcement_bar' | 'bottom_announcement_bar'
+  | 'fullscreen_overlay' | 'embedded_form' | 'floating_button' | 'multi_step';
+
+export interface MountableCampaign {
+  campaignId: string;
+  versionId: string;
+  format: CampaignFormat;
+  designDocument: PopupDesignDocument;
+}
+
+export interface PlacementEvents {
+  onImpression: () => void;
+  onOpen: () => void;
+  onDismiss: () => void;
+  onAction: (action: Record<string, unknown>, node: PopupNode) => void;
+}
+
+export interface CampaignInstance {
+  format: CampaignFormat;
+  dismiss: () => void;
+}
+
+const MODAL_FORMATS = new Set<CampaignFormat>(['centered_modal', 'fullscreen_overlay', 'multi_step']);
+const Z = 2147482000;
+
+const CSS = `
+:host { all: initial; }
+* { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+.ms-overlay { position: fixed; inset: 0; z-index: ${Z}; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); }
+.ms-panel { background: #fff; color: #111; border-radius: 12px; padding: 24px; max-width: 480px; width: calc(100% - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; }
+.ms-panel.ms-fullscreen { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+.ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
+.ms-anchored.ms-floating-notification { left: 16px; bottom: 16px; max-width: 320px; padding: 12px; }
+.ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ms-bar.ms-top { top: 0; }
+.ms-bar.ms-bottom { bottom: 0; }
+.ms-embedded { position: static; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
+.ms-fab { position: fixed; right: 16px; bottom: 16px; z-index: ${Z}; width: 56px; height: 56px; border-radius: 50%; background: #111; color: #fff; border: none; font-size: 20px; cursor: pointer; }
+.ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+.ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
+.ms-coupon { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #999; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.ms-coupon code { font-weight: 700; letter-spacing: 1px; }
+button { cursor: pointer; }
+.ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
+.ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }
+}
+@keyframes ms-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) {
+  .ms-anchored { left: 12px; right: 12px; max-width: none; }
+  .ms-panel { width: calc(100% - 16px); }
+}
+`;
+
+function focusableIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => !el.hasAttribute('disabled'));
+}
+
+/** Shared by every modal-ish format (centered_modal, fullscreen_overlay, multi_step): Tab cycles inside
+ * the panel, Escape dismisses, the triggering element regains focus on close — the exact contract
+ * banner.ts's PreferencesPanel already established for this codebase. */
+function trapFocus(panel: HTMLElement, onEscape: () => void): (event: KeyboardEvent) => void {
+  return (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onEscape();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = focusableIn(panel);
+    if (items.length === 0) return;
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    const activeInside = panel.contains(document.activeElement);
+    if (!activeInside) {
+      event.preventDefault();
+      first.focus();
+      return;
+    }
+    if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    }
+  };
+}
+
+function embeddedAnchor(campaignId: string): Element | null {
+  return document.querySelector(`[data-messign-popup-embed="${cssEscape(campaignId)}"]`);
+}
+function cssEscape(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+export function mountCampaign(campaign: MountableCampaign, events: PlacementEvents): CampaignInstance {
+  const host = document.createElement('div');
+  host.setAttribute('data-messign-popup', campaign.campaignId);
+  const shadow = typeof host.attachShadow === 'function' ? host.attachShadow({ mode: 'open' }) : null;
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  const root = shadow ?? (host as unknown as ShadowRoot);
+  if (shadow) shadow.append(style);
+  else host.append(style);
+
+  let lastFocus: Element | null = null;
+  let keyHandler: ((event: KeyboardEvent) => void) | null = null;
+  let destroyed = false;
+  let embedded = false;
+
+  const dismiss = (): void => {
+    if (destroyed) return;
+    destroyed = true;
+    if (keyHandler) document.removeEventListener('keydown', keyHandler, true);
+    cleanupRenderedTree(root);
+    host.remove();
+    if (lastFocus instanceof HTMLElement) lastFocus.focus();
+    events.onDismiss();
+  };
+
+  const ctx: RenderContext = {
+    onAction: (action, node) => {
+      events.onAction(action, node);
+      const type = action.type;
+      if (type === 'close') dismiss();
+      else if (type === 'next_step' || type === 'previous_step') advanceStep(type === 'next_step' ? 1 : -1);
+      else if (type === 'open_url' && typeof action.url === 'string') {
+        try {
+          const url = new URL(action.url);
+          if (url.protocol === 'http:' || url.protocol === 'https:') {
+            if (action.newTab === true) window.open(url.toString(), '_blank', 'noopener,noreferrer');
+            else window.location.assign(url.toString());
+          }
+        } catch { /* a malformed URL is simply not navigated */ }
+      }
+      // submit_form intentionally does nothing yet — the lead-capture backend is Phase 8H.
+    },
+  };
+
+  let stepIndex = 0;
+  const steps = campaign.format === 'multi_step' ? (campaign.designDocument.root.children ?? []).filter((c) => c.type === 'step') : [];
+  let panelEl: HTMLElement | null = null;
+
+  function renderBody(): HTMLElement {
+    if (steps.length > 0) return renderStepBody();
+    return renderNode(campaign.designDocument.root, ctx);
+  }
+
+  function renderStepBody(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.append(renderNode(steps[stepIndex]!, ctx));
+    return wrap;
+  }
+
+  function advanceStep(delta: number): void {
+    if (steps.length === 0 || !panelEl) return;
+    const next = stepIndex + delta;
+    if (next < 0 || next >= steps.length) return; // refuse to go past either end, never wraps
+    stepIndex = next;
+    const old = panelEl.querySelector('[data-ms-body]');
+    const body = renderBody();
+    body.setAttribute('data-ms-body', '1');
+    old?.replaceWith(body);
+  }
+
+  function buildPanel(extraClass: string, roleDialog: boolean): HTMLElement {
+    const panel = document.createElement('div');
+    panel.className = extraClass;
+    if (roleDialog) {
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.tabIndex = -1;
+    } else {
+      panel.setAttribute('role', 'region');
+    }
+    const body = renderBody();
+    body.setAttribute('data-ms-body', '1');
+    panel.append(body);
+    return panel;
+  }
+
+  switch (campaign.format) {
+    case 'centered_modal':
+    case 'fullscreen_overlay': {
+      const overlay = document.createElement('div');
+      overlay.className = 'ms-overlay';
+      panelEl = buildPanel(campaign.format === 'fullscreen_overlay' ? 'ms-panel ms-fullscreen' : 'ms-panel', true);
+      overlay.append(panelEl);
+      root.append(overlay);
+      break;
+    }
+    case 'multi_step': {
+      const overlay = document.createElement('div');
+      overlay.className = 'ms-overlay';
+      panelEl = buildPanel('ms-panel', true);
+      if (steps.length > 1) {
+        const nav = document.createElement('div');
+        nav.className = 'ms-step-nav';
+        nav.textContent = `Step ${stepIndex + 1} of ${steps.length}`;
+        panelEl.append(nav);
+      }
+      overlay.append(panelEl);
+      root.append(overlay);
+      break;
+    }
+    case 'slide_in':
+      panelEl = buildPanel('ms-anchored ms-slide-in', false);
+      root.append(panelEl);
+      break;
+    case 'floating_notification':
+      panelEl = buildPanel('ms-anchored ms-floating-notification', false);
+      root.append(panelEl);
+      break;
+    case 'top_announcement_bar':
+      panelEl = buildPanel('ms-bar ms-top', false);
+      root.append(panelEl);
+      break;
+    case 'bottom_announcement_bar':
+      panelEl = buildPanel('ms-bar ms-bottom', false);
+      root.append(panelEl);
+      break;
+    case 'embedded_form': {
+      const anchor = embeddedAnchor(campaign.campaignId);
+      panelEl = buildPanel('ms-embedded', false);
+      if (anchor) { anchor.append(host); embedded = true; }
+      else root.append(panelEl); // documented fallback: no matching slot on this page (8E picks placement)
+      break;
+    }
+    case 'floating_button': {
+      const fab = document.createElement('button');
+      fab.type = 'button';
+      fab.className = 'ms-fab';
+      fab.setAttribute('aria-label', 'Open');
+      fab.textContent = '★';
+      let expanded: HTMLElement | null = null;
+      fab.addEventListener('click', () => {
+        if (expanded) { expanded.remove(); expanded = null; return; }
+        lastFocus = document.activeElement;
+        expanded = buildPanel('ms-anchored ms-slide-in', true);
+        root.append(expanded);
+        panelEl = expanded;
+        keyHandler = trapFocus(expanded, dismiss);
+        document.addEventListener('keydown', keyHandler, true);
+        focusableIn(expanded)[0]?.focus();
+        events.onOpen();
+      });
+      root.append(fab);
+      break;
+    }
+    default:
+      panelEl = buildPanel('ms-embedded', false);
+      root.append(panelEl);
+  }
+
+  if (!embedded) (document.body ?? document.documentElement).append(host);
+
+  if (MODAL_FORMATS.has(campaign.format) && panelEl) {
+    lastFocus = document.activeElement;
+    keyHandler = trapFocus(panelEl, dismiss);
+    document.addEventListener('keydown', keyHandler, true);
+    panelEl.focus();
+  }
+  // Floating button starts collapsed: no impression until it's actually opened by the visitor.
+  if (campaign.format !== 'floating_button') events.onImpression();
+
+  return { format: campaign.format, dismiss };
+}

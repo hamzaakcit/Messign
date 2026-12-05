@@ -35,6 +35,145 @@ Append one entry per session: date · session · WP · done · remaining · next
   decision (it is global: it also allows engage and legacy channel sends). Every organization still falls back to the
   platform `FAL_KEY` for video (PR #125), which should be revisited before a tenant can create Reels.
 
+## 2026-12-01 · Phase 8D.1 (website pop-ups: Craft.js integration, editor architecture, schema adapters)
+- **Done:** verified the 8A-8C branch/dependency chain was intact before starting (main unmoved, four prior
+  commits linear). Evaluated Craft.js for real — React-version compatibility, license (MIT), actual npm
+  download counts (95k/week, 422k/month, confirmed via npm's own API after a web search first returned an
+  implausible, stale "13 weekly downloads" figure from a mismatched third-party index), and maintenance
+  status (GitHub API: no code pushed in ~10 months, 226 open issues — a real, documented, moderate risk,
+  not a blocker). Installed `@craftjs/core@0.2.12` pinned exactly, client-only. Found a real, pre-existing
+  `lodash` CVE shared with `recharts` via Craft.js's dependency graph; fixed with a root `package.json`
+  `overrides` entry, confirmed resolved via `npm audit`, left the larger pre-existing audit backlog alone
+  (WP-31's territory). Built the bidirectional `PopupNode <-> Craft.js` adapter
+  (`client/src/engage/popupEditor/craftSchema.ts`), importing the SDK's own schema types directly via a
+  now-proven cross-workspace relative import — no third schema copy, a materially better answer than 8A/8B
+  had to "investigate sharing schema contracts." Built real, mountable Craft.js components for all 18
+  schema types the audit actually found (`craftComponents.tsx`) plus an `Unsupported` placeholder for
+  forward compatibility.
+- **Found and fixed:** the client's new schema-parity tests (SDK parser vs. server zod schema on the same
+  documents, now possible because both import cleanly from `client`) caught a real gap within an hour of
+  being written — the SDK's `parsePopupDesignDocument` accepted a `javascript:` URL on a button's
+  `open_url` action that the server correctly rejects. Not exploitable in the shipped 8C runtime (the
+  renderer and placement code already re-validate every URL independently at the point of use, proven by
+  8C's own tests), but a real, undocumented inconsistency between the two "mirror" schemas the architecture
+  always said would need watching. Fixed in `sdk/src/popupSchema.ts` (exported `isSafeHttpUrl`/
+  `isSafeImageSrc`, checked on every node's `src`/`action.url` fields regardless of type); added
+  `sdk/src/popupSchema.test.ts`, a file that never existed before this session despite the parser it tests
+  being the thing 8C's whole security story rests on for malformed/forged responses.
+- **Verified:** server, SDK and client `tsc --noEmit` all clean. New tests: 15 adapter/round-trip (every
+  leaf and container type, nested structures, responsive overrides, id stability, forward-compat unknown
+  types), 3 integration tests mounting the REAL Craft.js engine (not just this repo's own conversion
+  functions) and confirming a full mount-then-reserialize round trip matches the original document exactly,
+  12 new direct SDK-parser unit tests (client + SDK, all passing). Full pre-existing SDK suite (125 tests)
+  re-run clean. Confirmed zero occurrences of "craft" or "react" in either built public SDK bundle file.
+- **Not done (explicitly 8D.2 onward):** no editor shell UI, canvas, toolbar, layers panel, property
+  panels, drag-and-drop polish, undo/redo, responsive/multi-step editing UI, autosave, asset picker, or the
+  shared-renderer iframe preview (architecture decided in ADR-029 §6, not built yet). Nothing from this
+  session is reachable from the dashboard — library code and tests only, so the data model is provably
+  sound before a screen is built on it. No real-browser screenshot this session (nothing to show yet beyond
+  jsdom-rendered component output); the first one belongs to 8D.2.
+- **Branch:** `feat/engage-website-popups-8a` (continues carrying all of Phase 8). **Next:** 8D.2 — the
+  three-panel editor shell, canvas and component library, built on `craftSchema.ts`/`craftComponents.tsx`.
+
+## 2026-12-01 · Phase 8C (website pop-ups: rendering runtime, campaign formats, public API)
+- **Done:** a framework-free rendering runtime (`sdk/src/popupSchema.ts`/`popupRender.ts`/`popupPlacement.ts`/
+  `popup.ts`) covering all 16 Phase 8 components plus a new `step` type (+`previous_step` button action)
+  added for the multi_step format — a documented, tested schema extension on both server and SDK, not an
+  undocumented property. All 9 campaign formats have real placement: centered/fullscreen/multi_step modal
+  with focus trap, Escape and focus restoration; slide-in, floating notification, top/bottom bars as
+  non-modal regions; embedded_form mounts at a page-chosen slot; floating_button toggles open/closed.
+  Shadow DOM isolation verified both directions in a real local Chromium browser (screenshot sent). The
+  only new server endpoint is `GET /popup-campaigns` (`popupPublic.ts`) — impressions, clicks, dismissals,
+  opens and step transitions all reuse the existing generic events pipeline, not a new analytics system.
+  Consent is separated exactly as the spec asked: display needs no consent category at all (a newsletter
+  pop-up must be showable before any decision exists), tracking needs `analytics`, confirmed by a test that
+  shows the campaign rendering with zero consent decision on record while zero events are sent.
+- **Bundle size (measured):** bundling the renderer directly into the main runtime cost +15.7KB raw /
+  +4.5KB gzip (+26%/+29%) on every page load. Rebuilt as a lazy-loaded second chunk instead (ADR-028):
+  `client/scripts/build-sdk.mjs` now builds the popup code as its own `messign-popups.<hash>.js`, fetched
+  only when a page calls `Messign('popups')`. Net cost to everyone else: +2.3KB raw / +0.7KB gzip
+  (+3.7%/+4.3%) for the dispatch glue that has to exist either way.
+- **Verified:** server and SDK `tsc --noEmit` clean. 18 schema tests (server, incl. 2 new for multi_step),
+  15 campaign-validator tests, 12 lifecycle + 9 public-fetch real-Postgres/HTTP integration tests (draft/
+  paused/archived/out-of-window exclusion, `audienceRule` never in the public response, cross-tenant
+  isolation, rate limiting), 8 SDK tests against the real built runtime + popup chunk in JSDOM (the same
+  real-bundle-in-JSDOM technique `banner.test.ts` established), all passing, plus the full pre-existing SDK
+  suite (125 tests) with no regressions. One real local browser check via the Browser pane: a
+  centered_modal with every component type, live countdown, Escape-to-dismiss and consent-gated event
+  reporting, rendered correctly inside Shadow DOM on a host page with a deliberately hostile global CSS
+  reset — confirmed no leak either direction via computed-style inspection, not just a screenshot.
+- **Not verified this session:** a live mobile-viewport render — the available browser tooling's viewport
+  emulation did not take effect for this tab (`window.innerWidth` stayed at the desktop value after three
+  attempts, confirmed a tooling limitation, not application behavior); the mobile media query itself is
+  present and correct in the shipped CSS. Per-format live screenshots beyond centered_modal were not taken
+  (the other formats are covered by the automated test suite, not a live render). Both are reasonable
+  follow-ups for 8L's browser-testing pass, not blockers for 8D.
+- **Security:** dedicated review against the 13-point list in the completion report (chat) — XSS, CSS
+  injection, unsafe URLs, cross-tenant retrieval, forged interactions, consent bypass, draft/stale leakage,
+  oversized trees, resource exhaustion and sensitive-data exposure (`audienceRule`) are each closed by
+  construction or by an existing, already-adversarially-tested mechanism, not a new bespoke one. No
+  findings requiring a fix.
+- **Branch:** `feat/engage-website-popups-8a` (continues carrying all of Phase 8). **Next:** 8D — the
+  Craft.js visual editor, rendering its preview through this exact same `popupRender.ts` contract.
+
+## 2026-12-01 · Phase 8B (website pop-ups: database foundation and campaign lifecycle)
+- **Done:** restated and confirmed the four 8A decisions (proceed now; full scope; architecture confirmed;
+  AI deferred — unchanged, see the 8A entry below) before writing any code, per the instruction to surface
+  them again. Migration `154_engage_website_popup_campaigns.sql`: `website_popup_campaigns` (the admin
+  serving dial) and `website_popup_campaign_versions` (the versioned, immutable-once-published component
+  schema document), RLS, two triggers (published-version immutability; archived-is-terminal), column grants.
+  `server/src/engage/website/popupSchema.ts`: the canonical versioned component schema — zod, closed
+  allow-list (heading/text/image/button/fields/checkbox/divider/spacer/container/columns/countdown/
+  coupon/form/close/consent-checkbox), independent of Craft.js, no html/script node type or prop anywhere,
+  so "no arbitrary JS" and "no unsanitized HTML" hold by construction rather than by sanitizing after the
+  fact. `server/src/engage/website/popupCampaigns.ts`: create/list/get/listVersions/saveDraft (autosave)/
+  publish (supersede + open a fresh draft, one transaction)/rollback (copies old content into the draft,
+  never auto-publishes)/schedule/activate/pause/unschedule/archive, plus `isPopupCampaignEffectivelyActive`
+  for 8C's future eligibility query. Decided and recorded in ADR-027: drafts need real autosave (unlike
+  journeys' one-shot definitions), so immutability here is a database trigger, not an absent column grant —
+  a deliberate, documented departure from ADR-011's mechanism. Audience targeting reuses `pushAudience.ts`'s
+  `AudienceRule` unchanged, per the 8A decision. Admin routes wired under
+  `/website/installations/:id/popup-campaigns*` (same `requireEngageUser, requireEngageAdmin` as push).
+- **Verified:** server `tsc --noEmit` clean. New tests: `popupSchema.test.ts` (16, pure),
+  `popupCampaignValidators.test.ts` (15, pure), `engageWebsitePopupCampaigns.integration.test.ts` (12, real
+  Postgres + HTTP — autosave-in-place, publish/supersede/new-draft, DB-level immutability of a published
+  version, rollback-without-publish, the full draft→active→paused→active→archived transition table,
+  archived-is-terminal at the DB level, cross-tenant 404s on read/save/publish/archive, cross-tenant create
+  refused and list scoped to nothing). Seeders added to `helpers/seeders.ts` for the generic per-table
+  adversarial suite, which now covers both new tables cleanly.
+- **Not done:** no SDK, no editor UI (8C/8D). Trigger/frequency-cap config store only the few real values
+  named in 8A (`page_load`/`manual`; a handful of cap fields) — 8F/8G add more without a migration.
+- **Known environment issue, not this branch's code:** the shared local scratch Postgres this session
+  tested against currently grants `messign_engage` full `arwd` on `engage.consents` and a few other
+  legacy-ish tables (confirmed via `\dp`), and has `engage.audit_log`/`audit_append` installed — both traced
+  to `claude/wp-31-totp-2fa`, an unmerged branch from a different concurrent session on this machine, not to
+  anything in this branch or migration 154. It made ~12 unrelated pre-existing test files fail locally (same
+  class of problem the Phase 7.1 session already hit and documented: a concurrent session resets the
+  fine-grained grants on the one shared dev database). This branch's own scope — migration 154, the two new
+  tables' seeders, `popupSchema.ts`, `popupCampaigns.ts`, the three new test files — is green and repeatable
+  in isolation. Did not attempt to fix the other session's tables; per the established precedent, CI's
+  isolated ephemeral Postgres is the authoritative signal for the full suite.
+- **Branch:** `feat/engage-website-popups-8a` (continues carrying all of Phase 8). **Next:** 8C — SDK
+  rendering engine (Shadow DOM runtime, public eligibility/impression/interaction endpoints).
+
+## 2026-12-01 · Phase 8A (website pop-ups: architecture audit and roadmap, docs only)
+- **Done:** read-only audit of the website engage substrate (installations, visitors, consent, events, the
+  `pushAudience.ts` audience DSL, push campaign lifecycle, SDK build/CORS pattern — all confirmed reusable
+  as-is) and of the Unlayer-based email Visual Architect/VA2 pipeline (reusable *pattern* — versioned manifest
+  schema, design tokens, `callLLM` AI contract, "apply to review" gate — but Unlayer's own HTML export is not
+  safe to reuse directly for public, untrusted injection, since it isn't sanitized and allows custom
+  HTML/script blocks). Wrote the architecture proposal and 8A–8L roadmap:
+  `docs/roadmap/phase8-popups-plan.md`. Flagged, per the master-prompt scope filter, that WP-31/34/35 are
+  still open P0 backlog items and no design partner has asked for pop-ups yet.
+- **Decisions (Hamza, 2026-12-01):** proceed with Phase 8 now (WP-31/34/35 stay open, not displaced); build
+  the full 8A–8L scope, not a narrow slice first; confirmed the proposed architecture — a new versioned
+  component schema (no raw HTML/JS), Craft.js as the admin-only editor shell, a from-scratch Shadow-DOM SDK
+  renderer, extending `pushAudience.ts` for targeting; defer AI campaign creation (8K) to the end.
+- **Not done:** no application code, no migrations, no tests — 8A is planning only, as specified. No PR yet
+  (nothing to review beyond the doc; will open one once 8B lands actual code, or sooner if asked).
+- **Branch:** `feat/engage-website-popups-8a`. **Next:** 8B — migrations and lifecycle API only for
+  `website_popup_campaigns` (no editor, no SDK yet), one work package per session.
+
 ## 2026-12-01 · Website push notifications, Phase 7.1 (production readiness) — closed the gaps 7f left open
 - **Done, the six things asked for.** (1) **Click tracking**, end to end: a per-send HMAC token
   (`server/src/engage/website/pushClickToken.ts`, domain-separated from every other use of the master key) in
