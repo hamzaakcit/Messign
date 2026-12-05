@@ -154,4 +154,83 @@ describe('popup editor: unsaved-changes handling', () => {
     await insertHeading();
     await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
   });
+
+  it('an edit made while a save is in flight is not marked saved when that save completes (document A saved, document B still dirty)', async () => {
+    // A controllable save: document A (the first heading) is captured the instant `.mutate()` runs, so an
+    // edit made before it resolves produces a live tree (document B, two headings) the resolved save never
+    // saw. Clearing `dirty` unconditionally on success would show "Saved" over B's unsaved edit.
+    let resolveSave!: (v: PopupVersion) => void;
+    saveMock.mockImplementation(() => new Promise<PopupVersion>((resolve) => { resolveSave = resolve; }));
+    const onSaved = vi.fn();
+    renderShell(vi.fn(), onSaved);
+
+    await insertHeading(); // document A
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saving…'));
+
+    await insertHeading(); // document B — made while A's save is still pending
+
+    resolveSave({ ...draft(), version: 2 });
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+
+    // A was saved, but the live document has since moved to B — must read dirty, not "Saved".
+    expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes');
+  });
+});
+
+describe('popup editor: browser-level navigation guard', () => {
+  beforeEach(() => { saveMock.mockReset(); });
+
+  function dispatchBeforeUnload(): boolean {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it('does not register a beforeunload warning on a clean campaign', async () => {
+    renderShell(vi.fn(), vi.fn());
+    await screen.findByTestId('editor-toolbar');
+    expect(dispatchBeforeUnload()).toBe(false);
+  });
+
+  it('warns on refresh/close while dirty, and stops warning once saved', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2 });
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+    expect(dispatchBeforeUnload()).toBe(true);
+
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    expect(dispatchBeforeUnload()).toBe(false);
+  });
+
+  it('removes the beforeunload listener on unmount, even while dirty', async () => {
+    const { unmount } = renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+    unmount();
+    expect(dispatchBeforeUnload()).toBe(false);
+  });
+
+  it('reports dirty state to the parent via onDirtyChange, and clears it on unmount', async () => {
+    const onDirtyChange = vi.fn();
+    const { unmount } = render(
+      <QueryClientProvider client={client()}>
+        <PopupEditorShell installation={INSTALLATION} campaign={campaign()} onExit={vi.fn()} onSaved={vi.fn()} onDirtyChange={onDirtyChange} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('editor-toolbar');
+    expect(onDirtyChange).toHaveBeenCalledWith(false);
+
+    onDirtyChange.mockClear();
+    await insertHeading();
+    await waitFor(() => expect(onDirtyChange).toHaveBeenCalledWith(true));
+
+    onDirtyChange.mockClear();
+    unmount();
+    expect(onDirtyChange).toHaveBeenCalledWith(false);
+  });
 });

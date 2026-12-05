@@ -137,10 +137,11 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
 }
 
 function EditorInner({
-  installation, campaign, viewport, onViewport, onExit, onSaved,
+  installation, campaign, viewport, onViewport, onExit, onSaved, onDirtyChange,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }): JSX.Element {
   const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -174,13 +175,20 @@ function EditorInner({
   // harmless reorder alone used to read as a real edit on the very first render — this phase's own version
   // of the 8D.2 false-dirty-state bug. `stableStringify` below recursively sorts object keys before
   // comparing, so the dirty check is a genuine structural diff, not a textual one.
+  // `craftNodesToPopupDocument`'s second argument defaults to the *current* `POPUP_SCHEMA_VERSION` — correct
+  // for a brand-new document, but wrong to rely on implicitly here: once a second schema version exists,
+  // defaulting would silently upgrade an older campaign's `schemaVersion` on every save, rather than leaving
+  // a document the server already accepted exactly as it was ("do not rewrite published campaign documents",
+  // spec Section 4). Passing the document's own version through explicitly makes that the opened document's
+  // actual version always wins, never the constant.
+  const schemaVersion = campaign.draft.designDocument.schemaVersion;
   const baselineRef = useRef<PopupDesignDocument>(
-    craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument)),
+    craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument), schemaVersion),
   );
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    const current = craftNodesToPopupDocument(query.getSerializedNodes());
+    const current = craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion);
     const isDirty = stableStringify(current) !== stableStringify(baselineRef.current);
     setDirty(isDirty);
     // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
@@ -189,18 +197,45 @@ function EditorInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
 
+  // Propagates to the Website hub (WebsiteView) so it can guard sub-tab and main-nav moves the same way
+  // it already guards the consent editor, and clears itself on unmount so closing the editor never leaves
+  // a stale "dirty" flag registered upstream.
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty]);
+
+  // Browser-level navigation (refresh, tab close) has no React lifecycle to hook into, so it needs its own
+  // native listener — registered only while dirty, torn down the instant it isn't, per spec Section 2.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onLeave = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [dirty]);
+
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
-      const document = craftNodesToPopupDocument(nodes);
+      const document = craftNodesToPopupDocument(nodes, schemaVersion);
       const version = await savePopupDraft(installation.id, campaign.id, { designDocument: document });
       return { version, document };
     },
     onMutate: () => setSaveState('saving'),
     onSuccess: ({ version, document }) => {
-      setSaveState('saved');
       baselineRef.current = document;
-      setDirty(false);
+      // The save that just completed captured the document at the moment `.mutate()` was called — if the
+      // user kept editing while it was in flight, the live tree has since moved past it. Recomputing against
+      // the *current* tree (rather than unconditionally clearing `dirty`) is what makes the editor report
+      // "document A was saved, document B is still unsaved" instead of a stale "Saved" badge over live edits.
+      const current = craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion);
+      const stillDirty = stableStringify(current) !== stableStringify(document);
+      setDirty(stillDirty);
+      setSaveState(stillDirty ? 'idle' : 'saved');
       onSaved({ ...campaign, draft: version });
     },
     onError: () => setSaveState('error'),
@@ -249,8 +284,9 @@ function EditorInner({
   );
 }
 
-export function PopupEditorShell({ installation, campaign, onExit, onSaved }: {
+export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDirtyChange }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; onExit: () => void; onSaved: (c: PopupCampaign) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }): JSX.Element {
   const [viewport, setViewport] = useState<EditorViewport>('desktop');
   // Pinned to the campaign id (see file header) — Frame's initial `data` is read once, inside EditorInner,
@@ -269,6 +305,7 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved }: {
           onViewport={setViewport}
           onExit={onExit}
           onSaved={onSaved}
+          onDirtyChange={onDirtyChange}
         />
       </Editor>
     </div>
