@@ -25,6 +25,15 @@ import { Button, ErrorLine } from '../ui';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
+/** A `JSON.stringify` that sorts object keys recursively, so two values that differ only in key order
+ * compare equal — see the dirty-detection comment below for why that distinction matters here. */
+function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => {
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) return v;
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)));
+  });
+}
+
 function EditorToolbar({
   installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
 }: {
@@ -155,6 +164,16 @@ function EditorInner({
   // writing one), and `craftNodesToPopupDocument` never re-emits that form. Comparing an un-normalized
   // baseline against an always-normalized "current" would flag a campaign as dirty the instant it opens,
   // with nothing actually edited.
+  //
+  // This round-trip still does not make "baseline" byte-identical to "current": Craft.js's own engine
+  // (never exercised by this synchronous round-trip, only by the real `<Frame>` mount `current` reads from)
+  // merges each resolved component's static `craft.props` defaults into a freshly-mounted node's props as
+  // `{...craft.props, ...suppliedProps}`, which reorders object keys whenever a node carries a prop outside
+  // its component's declared defaults (e.g. a heading's `align`, a button's `style` — exactly the Phase
+  // 8D.3 property-registry fields) without changing any value. `JSON.stringify` is order-sensitive, so that
+  // harmless reorder alone used to read as a real edit on the very first render — this phase's own version
+  // of the 8D.2 false-dirty-state bug. `stableStringify` below recursively sorts object keys before
+  // comparing, so the dirty check is a genuine structural diff, not a textual one.
   const baselineRef = useRef<PopupDesignDocument>(
     craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument)),
   );
@@ -162,7 +181,7 @@ function EditorInner({
 
   useEffect(() => {
     const current = craftNodesToPopupDocument(query.getSerializedNodes());
-    const isDirty = JSON.stringify(current) !== JSON.stringify(baselineRef.current);
+    const isDirty = stableStringify(current) !== stableStringify(baselineRef.current);
     setDirty(isDirty);
     // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
     // showing once the saved content and the live draft have diverged again.

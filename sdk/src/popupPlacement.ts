@@ -57,6 +57,8 @@ const CSS = `
 .ms-coupon code { font-weight: 700; letter-spacing: 1px; }
 button { cursor: pointer; }
 .ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
+button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #111; }
+button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }

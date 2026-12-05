@@ -54,8 +54,46 @@ async function insertHeading(): Promise<void> {
   fireEvent.click(await screen.findByTestId('library-item-heading'));
 }
 
+function campaignWithRegistryProps(): PopupCampaign {
+  // A heading `align` and a button `style` — both outside their Craft components' declared `craft.props`
+  // defaults (`{ text, level }` and `{ label, action }` respectively, in craftComponents.tsx). Craft.js's
+  // real engine merges those defaults into a freshly-mounted node's props as `{...defaults, ...supplied}`,
+  // which reorders keys whenever a node carries a prop the defaults don't declare — exactly these two.
+  // Before PopupEditorShell's dirty check used an order-insensitive comparison, that harmless reorder alone
+  // made a campaign with either property read as dirty the instant it opened, with nothing edited.
+  return {
+    id: 'camp-2', name: 'Promo', status: 'draft', audienceRule: { all: true }, trigger: { type: 'immediate' },
+    frequencyCaps: {}, scheduledAt: null, endsAt: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    draft: {
+      id: 'draft-2', version: 1, format: 'centered_modal',
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [
+            { id: 'h1', type: 'heading', props: { text: 'Hi', align: 'center', level: 2 } },
+            { id: 'b1', type: 'button', props: { label: 'Go', style: 'secondary', action: { type: 'close' } } },
+          ],
+        },
+      },
+      createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
+    },
+    current: null,
+  };
+}
+
 describe('popup editor: unsaved-changes handling', () => {
   beforeEach(() => { saveMock.mockReset(); });
+
+  it('a saved heading `align` and button `style` do not read as dirty on a fresh mount (regression for the Phase 8D.3 craft.props-merge reorder)', async () => {
+    render(
+      <QueryClientProvider client={client()}>
+        <PopupEditorShell installation={INSTALLATION} campaign={campaignWithRegistryProps()} onExit={vi.fn()} onSaved={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('editor-toolbar');
+    expect(screen.queryByTestId('save-status')).toBeNull();
+  });
 
   it('shows no unsaved indicator and exits immediately when nothing has changed', async () => {
     const onExit = vi.fn();
