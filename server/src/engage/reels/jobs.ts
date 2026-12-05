@@ -104,7 +104,7 @@ export async function setReelSettings(org: string, body: Record<string, unknown>
 }
 
 export async function listReelVideos(org: string, contentId: string, platformKey?: string) {
-  return withEngageTenant(org, async client => {
+  const view = await withEngageTenant(org, async client => {
     const source = await reelSource(client, org, contentId);
     const account = await settings(client, org);
     const jobs = (await client.query<Job>(`SELECT * FROM engage.reel_video_jobs
@@ -116,6 +116,15 @@ export async function listReelVideos(org: string, contentId: string, platformKey
       jobs: jobs.map(publicJob),
     };
   });
+  // Persist Fal results when the creator reopens Lucy — do not wait for the panel poll loop.
+  const due = view.jobs.find(job => active.has(job.status));
+  if (!due) return view;
+  try {
+    const job = await refreshReelVideo(org, contentId, due.id, platformKey);
+    return { ...view, jobs: view.jobs.map(existing => (existing.id === job.id ? { ...existing, ...job } : existing)) };
+  } catch {
+    return view;
+  }
 }
 
 export async function startReelVideo(org: string, userId: string, contentId: string, body: Record<string, unknown> | undefined, platformKey?: string) {

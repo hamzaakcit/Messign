@@ -87,6 +87,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
   const [seed, setSeed] = useState('');
   const [access, setAccess] = useState<(ReelAccess & { jobId: string }) | null>(null);
   const requestKey = useRef<{ shape: string; id: string }>();
+  const autoPreviewFor = useRef<string | null>(null);
   const pendingJob = view?.jobs.find(active);
   const workingJob = pendingJob?.id;
 
@@ -95,16 +96,41 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
     setScenePrompt((current) => current.trim() ? current : shots.map((shot, i) => `${i + 1}. ${shot}`).join('\n'));
   }, [shots]);
 
+  // Always reload from the API so finished MP4s in engage.reel_video_jobs reappear like covers.
   useEffect(() => {
-    if (initialJob) return;
     let cancelled = false;
     loadView(path).then(data => {
-      if (!cancelled) {
-        setView(data);
-      }
+      if (cancelled) return;
+      setView(current => {
+        const local = current?.jobs ?? [];
+        const byId = new Map<string, ReelJob>();
+        for (const job of data.jobs) byId.set(job.id, job);
+        for (const job of local) {
+          if (!byId.has(job.id)) byId.set(job.id, job);
+        }
+        return { ...data, jobs: [...byId.values()].slice(0, 8) };
+      });
     }).catch(err => { if (!cancelled) setError(formatError(err)); });
     return () => { cancelled = true; };
-  }, [path, coverUrl, initialJob]);
+  }, [path, coverUrl]);
+
+  useEffect(() => {
+    if (!initialJob) return;
+    setView(current => {
+      if (!current) {
+        return {
+          configured: true, monthlyLimitCents: null, canConfigure: false, canGenerate: false, profiles: [], jobs: [initialJob],
+        };
+      }
+      const exists = current.jobs.some(job => job.id === initialJob.id);
+      return {
+        ...current,
+        jobs: exists
+          ? current.jobs.map(job => (job.id === initialJob.id ? { ...job, ...initialJob } : job))
+          : [initialJob, ...current.jobs].slice(0, 8),
+      };
+    });
+  }, [initialJob]);
 
   useEffect(() => {
     if (!workingJob) return;
@@ -125,14 +151,43 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
       }
       timer = setTimeout(poll, 8000);
     };
-    timer = setTimeout(poll, 6500);
+    timer = setTimeout(poll, 0);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [path, workingJob, onJobUpdate]);
+
+  // Open a saved MP4 automatically once it is ready (same as a cover image appearing).
+  useEffect(() => {
+    const readyId = view?.jobs.find(job => job.status === 'ready')?.id;
+    if (!readyId || access?.jobId === readyId || autoPreviewFor.current === readyId) return;
+    let cancelled = false;
+    autoPreviewFor.current = readyId;
+    setPreviewing(true);
+    setError('');
+    void fetchAPI<ReelAccess>(`${path}/${readyId}/access`)
+      .then((urls) => {
+        if (cancelled) return;
+        if (!urls?.previewUrl) throw new Error('Could not open the saved Reel video.');
+        setAccess({ jobId: readyId, ...urls });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        autoPreviewFor.current = null;
+        setError(formatError(err));
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewing(false);
+      });
+    return () => {
+      cancelled = true;
+      // Allow a remount/effect re-run to retry if this attempt never landed access.
+      if (autoPreviewFor.current === readyId) autoPreviewFor.current = null;
+    };
+  }, [view, access?.jobId, path]);
 
   if (!view) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p role="status" className="text-sm">Loading Reel video…</p>;
   const quality = view.profiles.find(item => item.id === profile);
   const readyJob = view.jobs.find(job => job.id === access?.jobId) ?? view.jobs.find(job => job.status === 'ready');
-  const studioJob = initialJob ? view.jobs.find(job => job.id === initialJob.id) : null;
+  const studioJob = initialJob ? view.jobs.find(job => job.id === initialJob.id) : view.jobs.find(job => job.status === 'failed' || job.status === 'unknown') ?? null;
   const extended = profile === 'extended_15' || profile === 'extended_30';
 
   async function generate() {
@@ -158,6 +213,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
       });
       requestKey.current = undefined;
       setView(current => current && { ...current, jobs: [result.job, ...current.jobs.filter(job => job.id !== result.job.id)].slice(0, 8) });
+      onJobUpdate?.(result.job);
     } catch (err) { setError(formatError(err)); }
     finally { setBusy(false); }
   }
@@ -169,6 +225,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
     try {
       const urls = await fetchAPI<ReelAccess>(`${path}/${jobId}/access`);
       if (!urls?.previewUrl) throw new Error('Could not open the saved Reel video.');
+      autoPreviewFor.current = jobId;
       setAccess({ jobId, ...urls });
     } catch (err) { setError(formatError(err)); }
     finally { setPreviewing(false); }
@@ -197,7 +254,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
         <span className="reel-video__mark"><Clapperboard size={20} aria-hidden="true" /></span>
         <div>
           <h4 id={`${panelId}-title`}>Reel video</h4>
-          <p>{initialJob ? '1080p · 9:16 · MP4' : 'Animate your cover into a vertical video.'}</p>
+          <p>Animate your cover into a vertical video.</p>
         </div>
       </header>
       <div className="reel-video__layout">
@@ -230,7 +287,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
           ) : null}
         </div>
         <div className="reel-video__controls">
-          {!initialJob && (view.canConfigure && view.configured ? (
+          {view.canConfigure && view.configured ? (
             <>
               <fieldset className="reel-video__presets" disabled={busy || Boolean(pendingJob)}>
                 <legend>Length and quality</legend>
@@ -306,7 +363,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
                 {pendingJob ? 'Video in progress' : busy ? 'Submitting…' : `Generate video${quality ? ` · est. ${usd(quality.costCents)}` : ''}`}
               </button>
             </>
-          ) : <p className="reel-video__help">{view.canConfigure ? 'Video generation is currently unavailable for this workspace.' : 'A workspace admin can generate videos for this Reel.'}</p>)}
+          ) : <p className="reel-video__help">{view.canConfigure ? 'Video generation is currently unavailable for this workspace.' : 'A workspace admin can generate videos for this Reel.'}</p>}
           {pendingJob ? <p className="reel-video__help" role="status">{pollDelayed ? 'Status update delayed. Reopen this Reel to check progress.' : `${labels[pendingJob.status]} · You can leave and return to check progress.`}</p> : null}
           {studioJob?.status === 'failed' || studioJob?.status === 'unknown' ? (
             <p className="reel-video__error" role="alert">{studioJob.status === 'unknown'
@@ -332,7 +389,7 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
           ) : null}
         </div>
       </div>
-      {!initialJob && view.jobs.length ? (
+      {view.jobs.length ? (
         <section className="reel-video__history" aria-labelledby={`${panelId}-history`}>
           <h5 id={`${panelId}-history`}>Video history</h5>
           <ul>
