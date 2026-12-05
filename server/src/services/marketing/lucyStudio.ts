@@ -210,6 +210,91 @@ function looksTurkish(text: string): boolean {
   return /[ığüşöçıİĞÜŞÖÇ]|(?:\bmerhaba\b|\bselam\b|\bnasıl\b|\bhangi\b|\bolsun\b|\bistiyorum\b)/i.test(text);
 }
 
+/**
+ * Split a pasted multi-beat cinematography block into 3–6 storyboard shots.
+ * Prefers blank-line paragraphs, then shot-type openings — never paraphrases.
+ */
+export function splitCinematicShots(raw: string): string[] {
+  const text = raw.replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const byParagraph = text
+    .split(/\n{2,}/)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .map((part) => clip(part, REEL_SHOT_MAX_CHARS));
+  if (byParagraph.length >= 3) return byParagraph.slice(0, 6);
+  const byBeat = text
+    .split(/(?=\b(?:Cinematic|Close-up|Extreme close-up|Wide shot|Medium shot|Macro shot|Tracking shot)\b)/i)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .map((part) => clip(part, REEL_SHOT_MAX_CHARS));
+  if (byBeat.length >= 3) return byBeat.slice(0, 6);
+  return byParagraph.length >= 3 ? byParagraph.slice(0, 6) : [];
+}
+
+/**
+ * When the user already pasted a full cinematic storyboard and only picks a Reel
+ * duration, assemble the brief on the server. Asking the model to re-emit 2k+ chars
+ * of JSON is what surfaces “Lucy could not format the brief.”
+ */
+export function briefFromDurationSelection(
+  input: z.infer<typeof lucyTurnSchema>,
+): z.infer<typeof studioReply> | null {
+  const last = input.messages.at(-1);
+  const previous = input.messages.at(-2);
+  if (!last || last.role !== 'user' || !last.selected?.length) return null;
+  if (!previous || previous.role !== 'assistant' || !previous.interaction || previous.interaction.type === 'text') {
+    return null;
+  }
+  const labels = last.selected.map((index) => previous.interaction!.options[index]!);
+  const profiles = [...new Set(labels.map((label) => coerceReelProfile(label)).filter(Boolean))];
+  if (profiles.length !== 1 || labels.some((label) => !coerceReelProfile(label))) return null;
+
+  const paste = [...input.messages]
+    .reverse()
+    .find((message) => message.role === 'user' && !message.selected && message.text.trim().length >= 200);
+  if (!paste || paste.role !== 'user') return null;
+  const shots = splitCinematicShots(paste.text);
+  if (shots.length < 3) return null;
+
+  const profile = profiles[0]!;
+  const language = looksTurkish(paste.text) || looksTurkish(last.text) ? 'tr' : 'en';
+  const titleSource = shots[0]!.slice(0, 80);
+  const title = clip(
+    /napoleon|napolyon/i.test(paste.text) ? (language === 'tr' ? "Napolyon Reel" : 'Napoleon Reel') : titleSource,
+    150,
+  );
+  const product = /\bmessign engage\b/i.test(paste.text) ? 'Messign Engage' : undefined;
+  const tagline = product;
+  const brief = lucyBriefSchema.parse({
+    channel: 'reel',
+    title,
+    goal: language === 'tr'
+      ? 'Uzun sinematik prompt ile Instagram Reel videosu'
+      : 'Instagram Reel from the supplied cinematic storyboard',
+    audience: language === 'tr' ? 'Markayı takip eden genel izleyici' : 'General brand followers',
+    tone: language === 'tr' ? 'Sinematik ve dramatik' : 'Cinematic and dramatic',
+    creative: shots[0],
+    language,
+    shots,
+    reelProfile: profile,
+    ...(product ? { product } : {}),
+    ...(tagline ? { tagline } : {}),
+    withAudio: profile === 'fast' || profile === 'studio',
+  });
+  return {
+    kind: 'brief',
+    message: language === 'tr'
+      ? (profile.startsWith('extended')
+        ? 'Süre seçildi. Extended (Kling) sessiz render edilir; storyboard’daki konuşma metinleri not olarak kalır. Brief’i kontrol edip oluşturabilirsin.'
+        : 'Süre seçildi. Brief’i kontrol edip oluşturabilirsin.')
+      : (profile.startsWith('extended')
+        ? 'Duration set. Extended (Kling) renders silent — spoken lines stay as storyboard notes. Review the brief, then create.'
+        : 'Duration set. Review the brief, then create.'),
+    brief,
+  };
+}
+
 function initialCapabilityQuestion(input: z.infer<typeof lucyTurnSchema>): z.infer<typeof studioReply> | null {
   if (input.messages.length !== 1) return null;
   const first = input.messages[0];
@@ -270,6 +355,16 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
   assertNoPersonalData(input.messages);
   const kickoff = initialCapabilityQuestion(input);
   if (kickoff) return kickoff;
+  const durationBrief = briefFromDurationSelection(input);
+  if (durationBrief) {
+    assertNoPersonalData(durationBrief);
+    const shop = setupFor(input.shop);
+    if (durationBrief.kind === 'brief' && durationBrief.brief.product
+      && !shop.productTruth.some((row) => row.name === durationBrief.brief.product)) {
+      delete durationBrief.brief.product;
+    }
+    return durationBrief;
+  }
   const conversation = input.messages.map(({ role, text }, index) => {
     const message = input.messages[index]!;
     const previous = input.messages[index - 1];
@@ -315,10 +410,22 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
   try {
     reply = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
   } catch {
+    const fallback = briefFromDurationSelection(input);
+    if (fallback) {
+      assertNoPersonalData(fallback);
+      return fallback;
+    }
     throw new LucyStudioError('Lucy could not format the brief. Try again.', 502);
   }
   const result = studioReply.safeParse(normalizeLucyStudioReply(reply));
-  if (!result.success) throw new LucyStudioError('Lucy could not format the brief. Try again.', 502);
+  if (!result.success) {
+    const fallback = briefFromDurationSelection(input);
+    if (fallback) {
+      assertNoPersonalData(fallback);
+      return fallback;
+    }
+    throw new LucyStudioError('Lucy could not format the brief. Try again.', 502);
+  }
   if (result.data.kind === 'question') {
     const { kind, message, interaction: rawInteraction } = result.data;
     const interaction = questionInteraction.safeParse(rawInteraction);
