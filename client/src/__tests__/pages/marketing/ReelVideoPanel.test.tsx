@@ -68,4 +68,13 @@ describe('Reel video panel', () => {
     expect(fetch).toHaveBeenCalledWith('/engage/reel-videos/reel-2');
     expect(fetch).toHaveBeenCalledWith('/engage/reel-videos/reel-2/ready-1/access');
   });
+
+  it('says what to do when the workspace has no video account, and offers no generate button', async () => {
+    vi.mocked(fetchAPI).mockReset().mockResolvedValueOnce({
+      configured: false, monthlyLimitCents: null, canConfigure: true, canGenerate: true, jobs: [], profiles,
+    });
+    render(<ReelVideoPanel contentId="reel-3" coverUrl="https://example.com/cover.jpg" />);
+    expect(await screen.findByText(/no video account yet\. Ask Messign to connect/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Generate video/ })).not.toBeInTheDocument();
+  });
 });
