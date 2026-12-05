@@ -19,6 +19,7 @@
 
 import type { Request, RequestHandler } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { skipsGlobalApiLimit } from '../engage/rateLimit.js';
 
 export interface ApiLimits {
   /** Requests a minute per address, counted before any token is checked. */
@@ -56,12 +57,13 @@ export function createFloodLimiter(limits: ApiLimits): RequestHandler {
   });
 }
 
-/** Mount after `optionalJwt`, so `req.userId` is known. */
+/** Mount after `optionalJwt`, so `req.userId` is known. The engage API has its own limits, per address, per user and per key (engage/rateLimit.ts, WP-31). */
 export function createApiLimiter(limits: ApiLimits): RequestHandler {
   return rateLimit({
     windowMs: 60_000,
     limit: (req) => (req.userId ? limits.user : limits.anonymous),
     keyGenerator: rateLimitKey,
+    skip: (req) => skipsGlobalApiLimit(req.originalUrl),
     message: MESSAGE,
   });
 }

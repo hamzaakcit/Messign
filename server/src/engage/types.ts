@@ -14,6 +14,7 @@ export interface EngageApiKeyContext {
   organizationId: string;
   keyId: string;
   scopes: ApiKeyScope[];
+  rateLimitPerMin: number;
 }
 
 declare global {
