@@ -1,0 +1,17 @@
+---
+description: Always publish completed work (commit, push, PR) without waiting to be asked
+alwaysApply: true
+---
+
+# Publish every time
+
+When a work package produces meaningful repo changes and is ready to share:
+
+1. **Commit** on a feature/fix branch (never commit unrelated junk, secrets, or `.env`).
+2. **Push** to origin (`-u` when the branch is new).
+3. **Open or update a PR** with `gh pr create` / push to the existing PR branch.
+4. If the user said **publish** and CI is green / mergeable, **merge** the PR (squash unless they specified otherwise) and report the PR URL + merge commit.
+
+Do not wait for a separate “commit” or “PR” request after finishing the task — publishing is part of done.
+
+Still never: force-push main, skip hooks, amend others’ commits, run production migrations, or set `MESSIGN_ALLOW_PRODUCTION_CREDENTIALS=1`.
