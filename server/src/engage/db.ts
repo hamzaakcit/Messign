@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { errorFields, logError } from './log.js';
 import { stripAmbientProductionCredentials } from '../db/prodCredentialGuard.js';
+import { currentActor } from './actor.js';
 
 /**
  * The only DB access for engage code (ADR-002). Uses its own pool on the dedicated messign_engage role.
@@ -85,7 +86,12 @@ async function inTransaction<T>(setup: (client: pg.PoolClient) => Promise<void>,
 export function withEngageTenant<T>(organizationId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   if (!UUID_RE.test(organizationId)) throw new Error('withEngageTenant requires a UUID organization id.');
   return inTransaction(
-    (client) => client.query("SELECT set_config('app.current_tenant', $1, true)", [organizationId]).then(() => undefined),
+    async (client) => {
+      await client.query("SELECT set_config('app.current_tenant', $1, true)", [organizationId]);
+      // The audit log names who made each change (migration 158); withEngageTenant copies the request's actor in.
+      const actor = currentActor();
+      if (actor) await client.query("SELECT set_config('engage.actor', $1, true)", [actor]);
+    },
     fn,
   );
 }

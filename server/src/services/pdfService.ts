@@ -84,7 +84,9 @@ export async function generateInvoicePdf(invoiceId: string): Promise<string> {
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
   });
   const page = await browser.newPage();
-  await page.setContent(html, { waitUntil: 'networkidle0' });
+  // puppeteer-core 24.43.1 (WP-31 dependency fix) narrowed setContent's own type to exclude 'networkidle0',
+  // but the runtime option is unchanged; cast to preserve this file's existing wait behavior exactly.
+  await page.setContent(html, { waitUntil: 'networkidle0' as 'load' });
 
   const pdfPath = join(INVOICE_DIR, `${inv.invoice_number}.pdf`);
   await page.pdf({
