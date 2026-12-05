@@ -26,17 +26,28 @@ export function parseInstagramAccountId(value: string): string | null {
   return id;
 }
 
-function encryptionKey(): Buffer {
-  const secret = process.env.JWT_SECRET?.trim() || process.env.SESSION_SECRET?.trim();
-  if (!secret) {
-    throw new Error('Instagram credentials need JWT_SECRET on the server before they can be saved.');
-  }
+const IG_TOKEN_UNREADABLE =
+  'Instagram connection is unreadable. Disconnect and reconnect Instagram for this workspace.';
+
+/** Prefer JWT_SECRET for new writes; SESSION_SECRET remains a decrypt fallback after env changes. */
+function encryptionSecrets(): string[] {
+  const secrets = [process.env.JWT_SECRET, process.env.SESSION_SECRET]
+    .map((value) => value?.trim() ?? '')
+    .filter(Boolean);
+  return [...new Set(secrets)];
+}
+
+function encryptionKey(secret: string): Buffer {
   return scryptSync(secret, 'messign-ig-connection', 32);
 }
 
 export function encryptInstagramToken(token: string): string {
+  const secret = encryptionSecrets()[0];
+  if (!secret) {
+    throw new Error('Instagram credentials need JWT_SECRET on the server before they can be saved.');
+  }
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(secret), iv);
   const encrypted = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
@@ -44,11 +55,25 @@ export function encryptInstagramToken(token: string): string {
 
 export function decryptInstagramToken(payload: string): string {
   const [ivPart, tagPart, dataPart] = payload.split('.');
-  if (!ivPart || !tagPart || !dataPart) throw new Error('Saved Instagram token is unreadable.');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(ivPart, 'base64url'));
-  decipher.setAuthTag(Buffer.from(tagPart, 'base64url'));
-  const plain = Buffer.concat([decipher.update(Buffer.from(dataPart, 'base64url')), decipher.final()]);
-  return plain.toString('utf8');
+  if (!ivPart || !tagPart || !dataPart) throw new Error(IG_TOKEN_UNREADABLE);
+  const secrets = encryptionSecrets();
+  if (secrets.length === 0) {
+    throw new Error('Instagram credentials need JWT_SECRET on the server before they can be read.');
+  }
+  const iv = Buffer.from(ivPart, 'base64url');
+  const tag = Buffer.from(tagPart, 'base64url');
+  const data = Buffer.from(dataPart, 'base64url');
+  for (const secret of secrets) {
+    try {
+      const decipher = createDecipheriv('aes-256-gcm', encryptionKey(secret), iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+    } catch {
+      // Wrong key or rotated secret — try the next candidate.
+    }
+  }
+  // Node’s raw AES-GCM failure is “Unsupported state or unable to authenticate data”.
+  throw new Error(IG_TOKEN_UNREADABLE);
 }
 
 /** Confirms the token can see this Instagram professional account. */

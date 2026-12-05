@@ -7,11 +7,14 @@ import {
 import { localMarketingFilePath } from '../../../services/marketing/publishing/instagramPublicImage.js';
 
 describe('instagram connection', () => {
-  const previous = process.env.JWT_SECRET;
+  const previousJwt = process.env.JWT_SECRET;
+  const previousSession = process.env.SESSION_SECRET;
 
   afterEach(() => {
-    if (previous == null) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = previous;
+    if (previousJwt == null) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousJwt;
+    if (previousSession == null) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = previousSession;
   });
 
   it('accepts a numeric business account id', () => {
@@ -22,10 +25,29 @@ describe('instagram connection', () => {
 
   it('round-trips the token without storing it in the clear', () => {
     process.env.JWT_SECRET = 'test-secret-for-instagram-connection';
+    delete process.env.SESSION_SECRET;
     const token = 'EAA-test-token-value-that-is-long-enough';
     const stored = encryptInstagramToken(token);
     expect(stored).not.toContain(token);
     expect(decryptInstagramToken(stored)).toBe(token);
+  });
+
+  it('still decrypts a token sealed under SESSION_SECRET after JWT_SECRET is introduced', () => {
+    delete process.env.JWT_SECRET;
+    process.env.SESSION_SECRET = 'session-secret-used-at-save-time';
+    const token = 'EAA-test-token-value-that-is-long-enough';
+    const stored = encryptInstagramToken(token);
+    process.env.JWT_SECRET = 'newer-jwt-secret-that-is-different';
+    expect(decryptInstagramToken(stored)).toBe(token);
+  });
+
+  it('asks the operator to reconnect when no server secret can open the token', () => {
+    process.env.JWT_SECRET = 'secret-a';
+    delete process.env.SESSION_SECRET;
+    const stored = encryptInstagramToken('EAA-test-token-value-that-is-long-enough');
+    process.env.JWT_SECRET = 'secret-b-rotated';
+    expect(() => decryptInstagramToken(stored)).toThrow(/reconnect Instagram/i);
+    expect(() => decryptInstagramToken(stored)).not.toThrow(/authenticate data/i);
   });
 
   it('rejects a local upload path that leaves the marketing folder', () => {
