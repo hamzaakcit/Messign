@@ -210,6 +210,49 @@
 .reel-video :disabled ~ .reel-video__choice { cursor: default; }
 .reel-video__error { color: #a02620; font-size: 0.75rem; }
 
+.reel-video__ig {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--reel-border);
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.reel-video__ig-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.reel-video__ig-form label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--reel-muted);
+  font-size: 0.75rem;
+}
+
+.reel-video__ig-form input {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--reel-border);
+  border-radius: 0.5rem;
+  background: #fffcf8;
+  color: var(--reel-ink);
+  font-size: 0.8125rem;
+}
+
+.reel-video__text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--reel-accent);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .reel-video__settings {
   padding-top: 0.625rem;
   border-top: 1px solid var(--reel-border);

@@ -1,7 +1,16 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const queryMock = vi.fn();
+
+vi.mock('../../../middleware/tenantContext.js', () => ({
+  withTenantQuery: async (_tenantId: string, fn: (client: { query: typeof queryMock }) => Promise<unknown>) =>
+    fn({ query: queryMock }),
+}));
+
 import {
   decryptInstagramToken,
   encryptInstagramToken,
+  getInstagramConnection,
   parseInstagramAccountId,
 } from '../../../services/marketing/publishing/instagramConnection.js';
 import { localMarketingFilePath } from '../../../services/marketing/publishing/instagramPublicImage.js';
@@ -15,6 +24,7 @@ describe('instagram connection', () => {
     else process.env.JWT_SECRET = previousJwt;
     if (previousSession == null) delete process.env.SESSION_SECRET;
     else process.env.SESSION_SECRET = previousSession;
+    queryMock.mockReset();
   });
 
   it('accepts a numeric business account id', () => {
@@ -48,6 +58,23 @@ describe('instagram connection', () => {
     process.env.JWT_SECRET = 'secret-b-rotated';
     expect(() => decryptInstagramToken(stored)).toThrow(/reconnect Instagram/i);
     expect(() => decryptInstagramToken(stored)).not.toThrow(/authenticate data/i);
+  });
+
+  it('flags needsReconnect when GET finds a sealed token that current secrets cannot open', async () => {
+    process.env.JWT_SECRET = 'secret-a';
+    delete process.env.SESSION_SECRET;
+    const stored = encryptInstagramToken('EAA-test-token-value-that-is-long-enough');
+    process.env.JWT_SECRET = 'secret-b-rotated';
+    queryMock.mockResolvedValue({
+      rows: [{ account_id: '17841400000000000', username: 'messign', access_token_enc: stored }],
+    });
+
+    await expect(getInstagramConnection('org-1')).resolves.toEqual({
+      connected: false,
+      accountId: '17841400000000000',
+      username: 'messign',
+      needsReconnect: true,
+    });
   });
 
   it('rejects a local upload path that leaves the marketing folder', () => {

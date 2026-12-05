@@ -104,7 +104,12 @@ vi.mock('@/lib/marketingApi', () => ({
       error: null,
     }),
     instagramPublishMode: vi.fn().mockResolvedValue({ mode: 'mock' }),
-    getInstagramConnection: vi.fn().mockResolvedValue({ connected: false, accountId: null, username: null }),
+    getInstagramConnection: vi.fn().mockResolvedValue({
+      connected: false,
+      accountId: null,
+      username: null,
+      needsReconnect: false,
+    }),
   },
 }));
 

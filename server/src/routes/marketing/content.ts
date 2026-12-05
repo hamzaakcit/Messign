@@ -365,7 +365,7 @@ router.get('/instagram-connection', async (req: ReimbursementRequest, res: Respo
   try {
     const orgId = buildCtx(req).organizationId;
     if (!orgId) {
-      res.json({ connected: false, accountId: null, username: null });
+      res.json({ connected: false, accountId: null, username: null, needsReconnect: false });
       return;
     }
     res.json(await getInstagramConnection(orgId));
@@ -394,7 +394,7 @@ router.put('/instagram-connection', async (req: ReimbursementRequest, res: Respo
     }
     const verified = await verifyInstagramCredentials(accountId, token);
     await saveInstagramConnection(orgId, accountId, token, verified.username);
-    res.json({ connected: true, accountId, username: verified.username });
+    res.json({ connected: true, accountId, username: verified.username, needsReconnect: false });
   } catch (err) {
     console.error('[marketing/instagram-connection PUT]', err instanceof Error ? err.message : err);
     res.status(400).json({ error: err instanceof Error ? err.message : 'Instagram connection failed' });
@@ -409,7 +409,7 @@ router.delete('/instagram-connection', async (req: ReimbursementRequest, res: Re
       return;
     }
     await deleteInstagramConnection(orgId);
-    res.json({ connected: false, accountId: null, username: null });
+    res.json({ connected: false, accountId: null, username: null, needsReconnect: false });
   } catch (err) {
     console.error('[marketing/instagram-connection DELETE]', err);
     res.status(400).json({ error: 'Could not disconnect Instagram' });
