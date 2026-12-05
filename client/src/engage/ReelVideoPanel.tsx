@@ -155,19 +155,20 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
     return () => { cancelled = true; clearTimeout(timer); };
   }, [path, workingJob, onJobUpdate]);
 
+  const readyPreviewId = view?.jobs.find(job => job.status === 'ready')?.id ?? null;
+
   // Open a saved MP4 automatically once it is ready (same as a cover image appearing).
   useEffect(() => {
-    const readyId = view?.jobs.find(job => job.status === 'ready')?.id;
-    if (!readyId || access?.jobId === readyId || autoPreviewFor.current === readyId) return;
+    if (!readyPreviewId || access?.jobId === readyPreviewId || autoPreviewFor.current === readyPreviewId) return;
     let cancelled = false;
-    autoPreviewFor.current = readyId;
+    autoPreviewFor.current = readyPreviewId;
     setPreviewing(true);
     setError('');
-    void fetchAPI<ReelAccess>(`${path}/${readyId}/access`)
+    void fetchAPI<ReelAccess>(`${path}/${readyPreviewId}/access`)
       .then((urls) => {
         if (cancelled) return;
         if (!urls?.previewUrl) throw new Error('Could not open the saved Reel video.');
-        setAccess({ jobId: readyId, ...urls });
+        setAccess({ jobId: readyPreviewId, ...urls });
       })
       .catch((err) => {
         if (cancelled) return;
@@ -175,14 +176,12 @@ export function ReelVideoPanel({ contentId, coverUrl, initialJob, shots, onJobUp
         setError(formatError(err));
       })
       .finally(() => {
-        if (!cancelled) setPreviewing(false);
+        setPreviewing(false);
       });
     return () => {
       cancelled = true;
-      // Allow a remount/effect re-run to retry if this attempt never landed access.
-      if (autoPreviewFor.current === readyId) autoPreviewFor.current = null;
     };
-  }, [view, access?.jobId, path]);
+  }, [readyPreviewId, access?.jobId, path]);
 
   if (!view) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p role="status" className="text-sm">Loading Reel video…</p>;
   const quality = view.profiles.find(item => item.id === profile);
