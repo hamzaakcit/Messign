@@ -11,6 +11,7 @@ import {
   Loader2,
   Plus,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { getSocket } from '@/lib/socket';
 import { useEmailStudioStore } from './stores/useEmailStudioStore';
 import {
@@ -28,11 +29,14 @@ interface EmailStudioPageProps {
   /** Existing Socket.io client (from `getSocket` / `connectSocket`). Defaults to the app singleton. */
   socket?: Socket | null;
   onExportHtmlToCampaign?: (payload: CampaignExportResponse) => void;
+  /** Primary export CTA label (Lucy draft vs campaign vs templates). */
+  exportLabel?: string;
 }
 
 export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
   socket = null,
   onExportHtmlToCampaign,
+  exportLabel = 'Use in Campaign',
 }) => {
   const liveSocket = socket ?? getSocket();
   const [copiedHtml, setCopiedHtml] = React.useState(false);
@@ -53,6 +57,9 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
     brandContext,
     updateBrandContext,
     pipelineStatus,
+    language,
+    setLanguage,
+    resetPipelineStatus,
   } = useEmailStudioStore();
 
   useEmailStudioSocketSync(liveSocket, activeProjectId);
@@ -73,6 +80,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
     generateMutation.mutate({
       prompt: promptInput.trim(),
       brandContext,
+      language,
     });
   };
 
@@ -84,6 +92,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
       prompt: revisionInput.trim(),
       parentVersion: activeGeneration?.version_number,
       targetSectionId: selectedSectionId || undefined,
+      language,
     });
   };
 
@@ -114,6 +123,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
             onClick={() => {
               setActiveProject(null);
               setPromptInput('');
+              resetPipelineStatus();
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 transition"
           >
@@ -127,18 +137,29 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
           onSubmit={handleGenerateNew}
           className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex flex-col gap-4"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Creative Direction Prompt
             </label>
-            <button
-              type="button"
-              onClick={() => toggleContextDrawer()}
-              className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 transition"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {isContextDrawerOpen ? 'Hide Brand Data' : 'Brand & Product Context'}
-            </button>
+            <div className="flex items-center gap-2">
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value === 'tr' ? 'tr' : 'en')}
+                className="rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300"
+                aria-label="Copy language"
+              >
+                <option value="en">EN</option>
+                <option value="tr">TR</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => toggleContextDrawer()}
+                className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 transition"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                {isContextDrawerOpen ? 'Hide Brand Data' : 'Brand & Product Context'}
+              </button>
+            </div>
           </div>
 
           <textarea
@@ -310,12 +331,15 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
                       },
                       {
                         onSuccess: (payload) => onExportHtmlToCampaign(payload),
+                        onError: (err) => {
+                          toast.error(err instanceof Error ? err.message : 'Export failed.');
+                        },
                       },
                     );
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-zinc-950 text-xs font-semibold transition"
                 >
-                  {exportMutation.isPending ? 'Exporting…' : 'Use in Campaign'}
+                  {exportMutation.isPending ? 'Exporting…' : exportLabel}
                 </button>
               )}
             </div>

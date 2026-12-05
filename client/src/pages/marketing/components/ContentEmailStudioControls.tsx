@@ -3,11 +3,14 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import type { ContentItem } from '@/lib/marketingApi';
 import { ROUTES } from '@/lib/routes';
 
+function isStudioDesign(design: ContentItem['body_design']): boolean {
+  return Boolean(design && typeof design === 'object' && design.generatorSource === 'ai-email-studio');
+}
+
 function studioProjectId(content: ContentItem): string | null {
   const design = content.body_design;
-  if (!design || typeof design !== 'object') return null;
-  if (design.generatorSource !== 'ai-email-studio') return null;
-  const id = design.ai_email_project_id;
+  if (!isStudioDesign(design)) return null;
+  const id = design!.ai_email_project_id;
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
 
@@ -71,5 +74,5 @@ export function ContentEmailStudioControls({
 
 /** True when content was created via AI Email Studio (not Unlayer/VA2). */
 export function isAiEmailStudioContent(content: ContentItem): boolean {
-  return studioProjectId(content) != null;
+  return isStudioDesign(content.body_design);
 }

@@ -3,6 +3,7 @@
  * CommerceContext -> CreativeDirector -> (Copywriter || VisualDirector) -> CodeArchitect -> QACritic
  */
 import { resolveEmailManualContext } from '../commerce/index.js';
+import { EmailStudioQaRejectedError } from '../errors.js';
 import {
   EmailGenerationInputSchema,
   type CopyDeck,
@@ -147,7 +148,7 @@ export async function runEmailStudioPipeline(
     });
 
     if (!qa.passed) {
-      throw new Error(`QA Critic rejected the email: ${qa.issues.join('; ') || qa.summary}`);
+      throw new EmailStudioQaRejectedError(`QA Critic rejected the email: ${qa.issues.join('; ') || qa.summary}`);
     }
 
     const html = code.compile.html ?? '';

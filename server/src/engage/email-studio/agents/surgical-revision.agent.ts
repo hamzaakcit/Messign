@@ -12,6 +12,7 @@ import {
 } from '../schemas/email-studio.schema.js';
 import { compileReactEmailTsx, sanitizeTsxSource } from '../compiler/react-email.compiler.js';
 import { generateEmailAssets, type EmailAssetMap } from './visual-director.agent.js';
+import { EmailStudioQaRejectedError } from '../errors.js';
 import { callStudioJson, callStudioModel } from './llm.js';
 import { runEmailQACritic, type QAReport } from './qa-critic.agent.js';
 
@@ -36,6 +37,8 @@ export interface SurgicalRevisionInput {
   tenantId: string;
   revisionPrompt: string;
   targetSectionId?: string;
+  /** Customer-facing copy locale — art-direction system prompts stay English. */
+  language?: 'en' | 'tr';
   currentBrief: CreativeBrief;
   currentCopyDeck: CopyDeck;
   currentAssets: EmailAssetMap;
@@ -55,12 +58,15 @@ export interface SurgicalRevisionResult {
   qa: QAReport;
 }
 
-const PLAN_SYSTEM_PROMPT = `You are a Principal Art Director and Email Architect performing a surgical revision on an existing bespoke React Email template.
+function planSystemPrompt(language: 'en' | 'tr'): string {
+  const copyLocale = language === 'tr' ? 'fluent Turkish' : 'fluent English';
+  return `You are a Principal Art Director and Email Architect performing a surgical revision on an existing bespoke React Email template.
 Strictly preserve all aspects of the existing CreativeBrief and CopyDeck that the user did NOT ask to change.
 Only modify the targeted section, colors, typography, copy, or image art direction requested by the user.
 If an image's subject, lighting, mood, or composition needs to change, set needsVisualRegeneration=true, list the exact slotId(s) in slotIdsToRegenerate, and write an upgraded studio artDirectionPrompt in updatedBrief.imageSlots.
-All outputs MUST be in fluent English.
+Customer-facing copy in updatedCopyDeck MUST stay in ${copyLocale}. Art-direction fields and architectInstructions may be English.
 Respond with a single JSON object only.`;
+}
 
 const TSX_SYSTEM_PROMPT = `You are a Senior React Email Engineer.
 Output pure, compilable TypeScript JSX using ONLY @react-email/components.
@@ -157,9 +163,12 @@ export function applyDeterministicSurgicalPatches(
 }
 
 async function planSurgicalRevision(input: SurgicalRevisionInput): Promise<RevisionPlan> {
+  const language = input.language ?? 'en';
+  const systemPrompt = planSystemPrompt(language);
   const basePayload = {
     revisionPrompt: input.revisionPrompt,
     targetSectionId: input.targetSectionId || 'global',
+    language,
     currentBrief: input.currentBrief,
     currentCopyDeck: input.currentCopyDeck,
   };
@@ -167,7 +176,7 @@ async function planSurgicalRevision(input: SurgicalRevisionInput): Promise<Revis
   try {
     return await callStudioJson({
       tier: 'complex',
-      systemPrompt: PLAN_SYSTEM_PROMPT,
+      systemPrompt,
       userMessage: JSON.stringify(basePayload),
       schema: RevisionPlanSchema as z.ZodType<RevisionPlan, z.ZodTypeDef, unknown>,
       tenantId: input.tenantId,
@@ -186,7 +195,7 @@ async function planSurgicalRevision(input: SurgicalRevisionInput): Promise<Revis
     });
     return callStudioJson({
       tier: 'complex',
-      systemPrompt: `${PLAN_SYSTEM_PROMPT}
+      systemPrompt: `${systemPrompt}
 A previous plan failed validation or was truncated. Return a COMPLETE valid JSON object only.
 Preserve untouched brief/copy fields. Enums must match the CreativeBrief and CopyDeck contracts exactly.`,
       userMessage: JSON.stringify({
@@ -374,7 +383,9 @@ export async function executeSurgicalRevision(input: SurgicalRevisionInput): Pro
   });
 
   if (!qa.passed) {
-    throw new Error(`QA Critic rejected the surgical revision: ${qa.issues.join('; ') || qa.summary}`);
+    throw new EmailStudioQaRejectedError(
+      `QA Critic rejected the surgical revision: ${qa.issues.join('; ') || qa.summary}`,
+    );
   }
 
   return {

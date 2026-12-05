@@ -4,12 +4,14 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { ZodError } from 'zod';
-import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
+import { requireEngageUser } from '../middleware/auth.js';
 import { errorFields, logError } from '../log.js';
 import { AiEmailRepository } from './aiEmailRepository.js';
 import { exportGenerationForCampaign } from './bridges/campaign-export.bridge.js';
 import { enqueueEmailStudioJob } from './queue/emailStudioQueue.js';
 import '../types.js';
+
+const IN_FLIGHT = new Set(['queued', 'generating']);
 
 const HexOptional = z
   .string()
@@ -37,6 +39,7 @@ const CreateProjectAndGenerateSchema = z.object({
 
 const ReviseProjectSchema = z.object({
   prompt: z.string().trim().min(12).max(3000),
+  language: z.enum(['en', 'tr']).optional(),
   parentVersion: z.number().int().positive().optional(),
   targetSectionId: z.string().trim().min(1).max(64).optional(),
 });
@@ -72,7 +75,7 @@ emailStudioRouter.get('/projects', requireEngageUser, async (req, res) => {
   }
 });
 
-emailStudioRouter.post('/projects/generate', requireEngageUser, requireEngageAdmin, async (req, res) => {
+emailStudioRouter.post('/projects/generate', requireEngageUser, async (req, res) => {
   try {
     const body = CreateProjectAndGenerateSchema.parse(req.body);
     const organizationId = req.engageUser!.organizationId;
@@ -88,18 +91,24 @@ emailStudioRouter.post('/projects/generate', requireEngageUser, requireEngageAdm
       body.brandContext,
     );
 
+    let jobId: string;
+    try {
+      jobId = await enqueueEmailStudioJob({
+        jobType: 'full_generation',
+        organizationId,
+        userId,
+        projectId: project.id,
+        prompt: body.prompt,
+        brandContext: body.brandContext,
+        language: body.language,
+      });
+    } catch (enqueueErr) {
+      const detail = enqueueErr instanceof Error ? enqueueErr.message : 'enqueue failed';
+      await AiEmailRepository.updateProjectStatus(organizationId, project.id, 'failed', detail).catch(() => undefined);
+      throw enqueueErr;
+    }
+
     emitQueued(organizationId, project.id);
-
-    const jobId = await enqueueEmailStudioJob({
-      jobType: 'full_generation',
-      organizationId,
-      userId,
-      projectId: project.id,
-      prompt: body.prompt,
-      brandContext: body.brandContext,
-      language: body.language,
-    });
-
     res.status(202).json({ project, jobId });
   } catch (err) {
     fail(res, err);
@@ -120,7 +129,7 @@ emailStudioRouter.get('/projects/:projectId', requireEngageUser, async (req, res
   }
 });
 
-emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, requireEngageAdmin, async (req, res) => {
+emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, async (req, res) => {
   try {
     const projectId = ProjectIdSchema.parse(req.params.projectId);
     const body = ReviseProjectSchema.parse(req.body);
@@ -136,20 +145,37 @@ emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, require
       res.status(409).json({ error: 'This project has no generation to revise yet.' });
       return;
     }
+    if (IN_FLIGHT.has(existing.project.latest_status)) {
+      res.status(409).json({ error: 'A generation is already in progress for this project.' });
+      return;
+    }
+
+    const brandLanguage = existing.project.brand_context?.language;
+    const language =
+      body.language
+      ?? (brandLanguage === 'tr' || brandLanguage === 'en' ? brandLanguage : undefined);
 
     await AiEmailRepository.updateProjectStatus(organizationId, projectId, 'queued');
+
+    let jobId: string;
+    try {
+      jobId = await enqueueEmailStudioJob({
+        jobType: 'surgical_revision',
+        organizationId,
+        userId,
+        projectId,
+        prompt: body.prompt,
+        parentVersion: body.parentVersion,
+        targetSectionId: body.targetSectionId,
+        language,
+      });
+    } catch (enqueueErr) {
+      const detail = enqueueErr instanceof Error ? enqueueErr.message : 'enqueue failed';
+      await AiEmailRepository.updateProjectStatus(organizationId, projectId, 'failed', detail).catch(() => undefined);
+      throw enqueueErr;
+    }
+
     emitQueued(organizationId, projectId);
-
-    const jobId = await enqueueEmailStudioJob({
-      jobType: 'surgical_revision',
-      organizationId,
-      userId,
-      projectId,
-      prompt: body.prompt,
-      parentVersion: body.parentVersion,
-      targetSectionId: body.targetSectionId,
-    });
-
     res.status(202).json({
       projectId,
       jobId,
@@ -180,7 +206,7 @@ emailStudioRouter.get('/projects/:projectId/export', requireEngageUser, async (r
   }
 });
 
-emailStudioRouter.post('/projects/:projectId/export-to-campaign', requireEngageUser, requireEngageAdmin, async (req, res) => {
+emailStudioRouter.post('/projects/:projectId/export-to-campaign', requireEngageUser, async (req, res) => {
   try {
     const projectId = ProjectIdSchema.parse(req.params.projectId);
     const body = ExportToCampaignSchema.parse(req.body ?? {});
@@ -210,14 +236,8 @@ emailStudioRouter.post('/projects/:projectId/export-to-campaign', requireEngageU
 
 function emitQueued(organizationId: string, projectId: string): void {
   void import('./queue/emailStudioRealtime.js')
-    .then(({ emitEmailStudioProgress }) => {
-      emitEmailStudioProgress(organizationId, {
-        projectId,
-        stage: 'queued',
-        agentName: 'StudioOrchestrator',
-        progressPercent: 1,
-        message: 'Email Studio job queued.',
-      });
+    .then(({ emitEmailStudioQueued }) => {
+      emitEmailStudioQueued(organizationId, projectId);
     })
     .catch(() => undefined);
 }

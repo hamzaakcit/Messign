@@ -44,6 +44,9 @@ interface EmailStudioState {
   isContextDrawerOpen: boolean;
   brandContext: BrandContextDraft;
   pipelineStatus: LivePipelineStatus;
+  /** Progressive HTML from socket while a job is running (before DB versions exist). */
+  previewHtml: string | null;
+  language: 'en' | 'tr';
 
   // Actions
   setActiveProject: (projectId: string | null) => void;
@@ -58,6 +61,8 @@ interface EmailStudioState {
   updateBrandContext: (patch: Partial<BrandContextDraft>) => void;
   updatePipelineStatus: (patch: Partial<LivePipelineStatus>) => void;
   resetPipelineStatus: () => void;
+  setPreviewHtml: (html: string | null) => void;
+  setLanguage: (language: 'en' | 'tr') => void;
 }
 
 const INITIAL_BRAND_CONTEXT: BrandContextDraft = {
@@ -91,6 +96,8 @@ export const useEmailStudioStore = create<EmailStudioState>((set) => ({
   isContextDrawerOpen: false,
   brandContext: INITIAL_BRAND_CONTEXT,
   pipelineStatus: INITIAL_PIPELINE_STATUS,
+  previewHtml: null,
+  language: 'en',
 
   setActiveProject: (projectId) =>
     set({
@@ -98,6 +105,8 @@ export const useEmailStudioStore = create<EmailStudioState>((set) => ({
       selectedVersionNumber: null,
       selectedSectionId: null,
       inspectorTab: 'canvas',
+      pipelineStatus: INITIAL_PIPELINE_STATUS,
+      previewHtml: null,
     }),
   setSelectedVersion: (versionNumber) => set({ selectedVersionNumber: versionNumber }),
   setViewportMode: (viewportMode) => set({ viewportMode }),
@@ -112,5 +121,7 @@ export const useEmailStudioStore = create<EmailStudioState>((set) => ({
     set((s) => ({ brandContext: { ...s.brandContext, ...patch } })),
   updatePipelineStatus: (patch) =>
     set((s) => ({ pipelineStatus: { ...s.pipelineStatus, ...patch } })),
-  resetPipelineStatus: () => set({ pipelineStatus: INITIAL_PIPELINE_STATUS }),
+  resetPipelineStatus: () => set({ pipelineStatus: INITIAL_PIPELINE_STATUS, previewHtml: null }),
+  setPreviewHtml: (previewHtml) => set({ previewHtml }),
+  setLanguage: (language) => set({ language }),
 }));

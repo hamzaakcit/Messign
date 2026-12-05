@@ -129,16 +129,20 @@ function EmailDetailPanel({
   });
   const [bodyHtml, setBodyHtml] = useState(item.body_html ?? '');
   const [bodyDesign, setBodyDesign] = useState<Record<string, unknown> | null>(item.body_design ?? null);
+  const isStudioCampaign = bodyDesign?.generatorSource === 'ai-email-studio';
 
   const handleSave = async () => {
     setSaving(true);
     try {
       let html = bodyHtml;
       let design = bodyDesign;
-      try {
-        const exported = await editorRef.current?.exportNow();
-        if (exported) { html = exported.html; design = exported.design; }
-      } catch { /* editor not ready */ }
+      // Never re-export Unlayer over Studio HTML — that clobbers the compiled design.
+      if (!isStudioCampaign) {
+        try {
+          const exported = await editorRef.current?.exportNow();
+          if (exported) { html = exported.html; design = exported.design; }
+        } catch { /* editor not ready */ }
+      }
 
       await marketingAPI.updateEmailCampaign(userId, item.id, {
         name: meta.name, subject: meta.subject, from_name: meta.from_name || null,
@@ -185,15 +189,34 @@ function EmailDetailPanel({
         </div>
 
         <div className="lg:col-span-3 min-w-0">
-          <UnlayerEditor
-            displayMode="email"
-            ref={editorRef}
-            editorKey={item.id}
-            initialDesign={bodyDesign}
-            initialHtml={bodyHtml}
-            user={user ? { id: user.id, name: user.name, email: user.email } : undefined}
-            onApply={({ html, design }) => { setBodyHtml(html); setBodyDesign(design); }}
-          />
+          {isStudioCampaign ? (
+            <div className="overflow-hidden rounded-xl border border-app-border bg-white" data-testid="builder-studio-html-preview">
+              <div className="flex items-center justify-between border-b border-app-border bg-app-surface-tertiary px-3 py-2">
+                <span className="text-[10px] uppercase tracking-wider text-app-muted">AI Email Studio HTML</span>
+                <Link
+                  to={`${ROUTES.MARKETING_EMAIL_STUDIO}?campaignId=${encodeURIComponent(item.id)}&projectId=${encodeURIComponent(String(bodyDesign?.ai_email_project_id ?? ''))}&returnTo=builder`}
+                  className="text-xs font-medium text-primary-600 hover:underline"
+                >
+                  Open in Studio
+                </Link>
+              </div>
+              {bodyHtml.trim() ? (
+                <iframe title="Studio email preview" sandbox="" srcDoc={bodyHtml} className="h-[560px] w-full" />
+              ) : (
+                <p className="p-4 text-sm text-app-muted">No compiled HTML yet — open Email Studio to generate.</p>
+              )}
+            </div>
+          ) : (
+            <UnlayerEditor
+              displayMode="email"
+              ref={editorRef}
+              editorKey={item.id}
+              initialDesign={bodyDesign}
+              initialHtml={bodyHtml}
+              user={user ? { id: user.id, name: user.name, email: user.email } : undefined}
+              onApply={({ html, design }) => { setBodyHtml(html); setBodyDesign(design); }}
+            />
+          )}
         </div>
       </div>
     </div>
