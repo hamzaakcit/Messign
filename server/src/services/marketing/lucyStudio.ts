@@ -210,26 +210,33 @@ function looksTurkish(text: string): boolean {
   return /[ığüşöçıİĞÜŞÖÇ]|(?:\bmerhaba\b|\bselam\b|\bnasıl\b|\bhangi\b|\bolsun\b|\bistiyorum\b)/i.test(text);
 }
 
+const SHOT_OPENING =
+  '(?:Cinematic(?:\\s+\\w+)?\\s+shot|Close-up\\s+shot|Extreme\\s+close-up|Wide\\s+shot|Medium\\s+shot|Macro\\s+shot|Tracking\\s+shot)';
+
 /**
  * Split a pasted multi-beat cinematography block into 3–6 storyboard shots.
- * Prefers blank-line paragraphs, then shot-type openings — never paraphrases.
+ * Prefers blank-line paragraphs, then shot openings after a sentence end — never paraphrases.
+ * Do not split on bare “medium shot” / “close-up” inside an earlier sentence (that produced “Cinematic” stubs).
  */
 export function splitCinematicShots(raw: string): string[] {
   const text = raw.replace(/\r\n/g, '\n').trim();
   if (!text) return [];
-  const byParagraph = text
-    .split(/\n{2,}/)
+  const clean = (parts: string[]): string[] => parts
     .map((part) => part.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
+    .filter((part) => part.length >= 40)
     .map((part) => clip(part, REEL_SHOT_MAX_CHARS));
+  const byParagraph = clean(text.split(/\n{2,}/));
   if (byParagraph.length >= 3) return byParagraph.slice(0, 6);
-  const byBeat = text
-    .split(/(?=\b(?:Cinematic|Close-up|Extreme close-up|Wide shot|Medium shot|Macro shot|Tracking shot)\b)/i)
-    .map((part) => part.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .map((part) => clip(part, REEL_SHOT_MAX_CHARS));
+  const byBeat = clean(text.split(new RegExp(`(?<=[.!?…'\"”])\\s+(?=${SHOT_OPENING}\\b)`, 'i')));
   if (byBeat.length >= 3) return byBeat.slice(0, 6);
-  return byParagraph.length >= 3 ? byParagraph.slice(0, 6) : [];
+  // Single block: keep as shot 1 and derive two continuation beats so duration pick still works.
+  const one = clip(text.replace(/\s+/g, ' ').trim(), REEL_SHOT_MAX_CHARS);
+  if (one.length < 40) return [];
+  return [
+    one,
+    clip(`Continue from the opening frame. ${one}`, REEL_SHOT_MAX_CHARS),
+    clip(`Hold on the subject for the final beat. ${one.slice(0, 400)}`, REEL_SHOT_MAX_CHARS),
+  ];
 }
 
 /**
@@ -251,38 +258,44 @@ export function briefFromDurationSelection(
   const profiles = [...new Set(labels.map((label) => coerceReelProfile(label)).filter(Boolean))];
   if (profiles.length !== 1 || labels.some((label) => !coerceReelProfile(label))) return null;
 
+  // Prefer an earlier paste; also accept a long note typed with the duration choice itself.
   const paste = [...input.messages]
     .reverse()
-    .find((message) => message.role === 'user' && !message.selected && message.text.trim().length >= 200);
-  if (!paste || paste.role !== 'user') return null;
-  const shots = splitCinematicShots(paste.text);
+    .find((message) => message.role === 'user' && message.text.trim().length >= 80);
+  const source = paste && paste.role === 'user' ? paste.text.trim() : '';
+  const shots = source ? splitCinematicShots(source) : [];
   if (shots.length < 3) return null;
 
   const profile = profiles[0]!;
-  const language = looksTurkish(paste.text) || looksTurkish(last.text) ? 'tr' : 'en';
+  const language = looksTurkish(source) || looksTurkish(last.text) || looksTurkish(previous.text) ? 'tr' : 'en';
   const titleSource = shots[0]!.slice(0, 80);
   const title = clip(
-    /napoleon|napolyon/i.test(paste.text) ? (language === 'tr' ? "Napolyon Reel" : 'Napoleon Reel') : titleSource,
+    /napoleon|napolyon/i.test(source) ? (language === 'tr' ? 'Napolyon Reel' : 'Napoleon Reel') : titleSource,
     150,
   );
-  const product = /\bmessign engage\b/i.test(paste.text) ? 'Messign Engage' : undefined;
+  const product = /\bmessign engage\b/i.test(source) ? 'Messign Engage' : undefined;
   const tagline = product;
-  const brief = lucyBriefSchema.parse({
-    channel: 'reel',
-    title,
-    goal: language === 'tr'
-      ? 'Uzun sinematik prompt ile Instagram Reel videosu'
-      : 'Instagram Reel from the supplied cinematic storyboard',
-    audience: language === 'tr' ? 'Markayı takip eden genel izleyici' : 'General brand followers',
-    tone: language === 'tr' ? 'Sinematik ve dramatik' : 'Cinematic and dramatic',
-    creative: shots[0],
-    language,
-    shots,
-    reelProfile: profile,
-    ...(product ? { product } : {}),
-    ...(tagline ? { tagline } : {}),
-    withAudio: profile === 'fast' || profile === 'studio',
-  });
+  let brief: LucyBrief;
+  try {
+    brief = lucyBriefSchema.parse({
+      channel: 'reel',
+      title,
+      goal: language === 'tr'
+        ? 'Uzun sinematik prompt ile Instagram Reel videosu'
+        : 'Instagram Reel from the supplied cinematic storyboard',
+      audience: language === 'tr' ? 'Markayı takip eden genel izleyici' : 'General brand followers',
+      tone: language === 'tr' ? 'Sinematik ve dramatik' : 'Cinematic and dramatic',
+      creative: shots[0],
+      language,
+      shots,
+      reelProfile: profile,
+      ...(product ? { product } : {}),
+      ...(tagline ? { tagline } : {}),
+      withAudio: profile === 'fast' || profile === 'studio',
+    });
+  } catch {
+    throw new LucyStudioError('Lucy could not format the brief. Try again.', 502);
+  }
   return {
     kind: 'brief',
     message: language === 'tr'
