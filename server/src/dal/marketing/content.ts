@@ -611,16 +611,60 @@ export async function createLucyDraft(
   });
 }
 
-export async function reserveInstagramReelPublish(ctx: CallerContext, id: string, cover: string): Promise<boolean> {
-  const org = ctx.organizationId;
-  if (!org) throw new Error('Organization required');
-  return runInTenant(org, async (client) => {
+/** What publishing to Instagram needs from a content row. */
+export interface InstagramShareSource {
+  id: string;
+  channel: string | null;
+  status: string;
+  body: string | null;
+  image_url: string | null;
+  carousel_images: unknown;
+  tags: string[];
+  instagram_media_id: string | null;
+}
+
+export async function getInstagramShareSource(organizationId: string, id: string): Promise<InstagramShareSource | null> {
+  return runInTenant(organizationId, async (client) => {
+    const result = await client.query(`SELECT id, channel, status, body, image_url, carousel_images, tags, instagram_media_id
+      FROM marketing_content WHERE id = $1 AND organization_id = $2`, [id, organizationId]);
+    const row = result.rows[0] as InstagramShareSource | undefined;
+    return row ? { ...row, tags: Array.isArray(row.tags) ? row.tags : [] } : null;
+  });
+}
+
+/**
+ * Adds an Instagram publishing state tag only when no tag with the same prefix exists, so two requests cannot both
+ * hold it. State lives in tags: `ig-container:<fingerprint>:<id>` and `ig-claim:<epoch ms>`.
+ */
+export async function addInstagramStateTag(organizationId: string, id: string, prefix: string, value: string): Promise<boolean> {
+  return runInTenant(organizationId, async (client) => {
     const result = await client.query(`UPDATE marketing_content
-      SET tags = tags || '["ig-reel-publish-pending"]'::jsonb, updated_at = NOW()
-      WHERE id = $1 AND organization_id = $2 AND channel = 'instagram' AND image_url = $3
-        AND status IN ('draft', 'approved', 'in_review', 'idea') AND instagram_media_id IS NULL
-        AND tags ? 'ig_format:reel' AND NOT tags ? 'ig-reel-publish-pending'`, [id, org, cover]);
+      SET tags = COALESCE(tags, '[]'::jsonb) || jsonb_build_array($3::text || $4::text), updated_at = NOW()
+      WHERE id = $1 AND organization_id = $2 AND instagram_media_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(tags, '[]'::jsonb)) AS t(tag) WHERE starts_with(t.tag, $3))`,
+    [id, organizationId, prefix, value]);
     return result.rowCount === 1;
+  });
+}
+
+export async function removeInstagramStateTags(organizationId: string, id: string, prefixes: string[]): Promise<void> {
+  await runInTenant(organizationId, async (client) => {
+    await client.query(`UPDATE marketing_content
+      SET tags = (SELECT COALESCE(jsonb_agg(t.tag), '[]'::jsonb) FROM jsonb_array_elements_text(COALESCE(tags, '[]'::jsonb)) AS t(tag)
+                  WHERE NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS p(prefix) WHERE starts_with(t.tag, p.prefix))),
+          updated_at = NOW()
+      WHERE id = $1 AND organization_id = $2`, [id, organizationId, prefixes]);
+  });
+}
+
+export async function markInstagramPublished(organizationId: string, id: string, mediaId: string, statePrefixes: string[]): Promise<void> {
+  await runInTenant(organizationId, async (client) => {
+    await client.query(`UPDATE marketing_content
+      SET status = 'published', published_at = COALESCE(published_at, NOW()), instagram_media_id = $3,
+          tags = (SELECT COALESCE(jsonb_agg(t.tag), '[]'::jsonb) FROM jsonb_array_elements_text(COALESCE(tags, '[]'::jsonb)) AS t(tag)
+                  WHERE NOT EXISTS (SELECT 1 FROM unnest($4::text[]) AS p(prefix) WHERE starts_with(t.tag, p.prefix))),
+          updated_at = NOW()
+      WHERE id = $1 AND organization_id = $2`, [id, organizationId, mediaId, statePrefixes]);
   });
 }
 

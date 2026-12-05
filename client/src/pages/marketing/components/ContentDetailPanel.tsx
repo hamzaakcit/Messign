@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Calendar, Clock, Eye, Rocket, Send } from 'lucide-react';
+import { Calendar, Clock, Eye, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { marketingAPI, type ContentItem } from '@/lib/marketingApi';
 import { useAuthStore } from '@/stores/authStore';
+import { InstagramPublish } from '@/engage/InstagramPublish';
 import { InstagramStudio } from './instagram/InstagramStudio';
 import { OfferDetailView } from './OfferDetailView';
 import {
@@ -44,8 +45,6 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
   const [submittingReview, setSubmittingReview] = useState(false);
   const [writingCaption, setWritingCaption] = useState(false);
   const [savingCampaign, setSavingCampaign] = useState(false);
-  const [publishMode, setPublishMode] = useState<'mock' | 'live'>('mock');
-  const [testPublishing, setTestPublishing] = useState(false);
   const [offerChildrenLine, setOfferChildrenLine] = useState<string | null>(null);
   const [offerChildren, setOfferChildren] = useState<ContentItem[]>([]);
   const [imageEngines, setImageEngines] = useState<Array<Exclude<ImageEngine, 'all'>> | undefined>(undefined);
@@ -66,19 +65,6 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
       cancelled = true;
     };
   }, [userId]);
-
-  useEffect(() => {
-    if (!userId || (content?.channel ?? '').toLowerCase() !== 'instagram') return;
-    let cancelled = false;
-    void marketingAPI.instagramPublishMode(userId).then((row) => {
-      if (!cancelled) setPublishMode(row.mode === 'live' ? 'live' : 'mock');
-    }).catch(() => {
-      if (!cancelled) setPublishMode('mock');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, content?.channel]);
 
   const offerId = content?.content_type === 'offer' ? content.id : content?.parent_content_id ?? null;
   useEffect(() => {
@@ -414,6 +400,7 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
 
         {isInstagram ? (
           <InstagramStudio
+            publishAllowed={contentTenant.publishAllowed}
             content={content}
             isGenerating={isGeneratingImage}
             imageEngines={imageEngines}
@@ -520,7 +507,7 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
 
         {(content.tags?.length ?? 0) > 0 && (
           <div className="flex flex-wrap gap-1">
-            {content.tags?.map((tag) => (
+            {content.tags?.filter((tag) => !/^(ig-container:|ig-claim:|ig-reel-publish-pending|lucy-(draft|brief):)/.test(tag)).map((tag) => (
               <span key={tag} className="px-1.5 py-0.5 rounded text-[10px] bg-white border border-[#e7e0d6] text-[#78716c]">{tag}</span>
             ))}
           </div>
@@ -528,35 +515,23 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
 
         {isInstagram ? (
           <div className="flex flex-wrap items-center gap-2">
-            {igFormat !== 'reel' && contentTenant.publishAllowed ? (
-            <button
-              type="button"
-              onClick={() => {
-                setTestPublishing(true);
-                void marketingAPI.testPublishInstagram(userId, content.id).then((result) => {
-                  const mode = result.mode === 'live' ? 'live' : 'mock';
-                  setPublishMode(mode);
-                  toast.success(
-                    result.skipped ? `Share · ${mode} skipped` : mode === 'live' ? 'Shared to Instagram' : `Test publish · ${mode}`,
-                    { description: result.publishedUrl },
-                  );
-                  void fetchContent();
-                  onUpdated();
-                }).catch((err: unknown) => {
-                  toast.error(err instanceof Error ? err.message : 'Share failed');
-                }).finally(() => setTestPublishing(false));
-              }}
-              disabled={testPublishing || !(content.image_url ?? '').trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e0d6] bg-white px-3 py-2 text-sm font-medium text-[#44403c] hover:border-[#a8a29e] disabled:opacity-40"
-            >
-              <Rocket className="h-3.5 w-3.5" />
-              {testPublishing ? 'Publishing…' : `Test publish · ${publishMode}`}
-            </button>
-            ) : igFormat !== 'reel' ? (
+            {igFormat === 'reel' ? null : contentTenant.publishAllowed ? (
+              <div className="w-full">
+                <InstagramPublish
+                  key={content.id}
+                  contentId={content.id}
+                  kind={igFormat === 'story' ? 'story' : (content.carousel_images?.length ?? 0) > 1 ? 'carousel' : 'photo'}
+                  caption={content.body}
+                  publishedMediaId={content.instagram_media_id}
+                  blockedReason={(content.image_url ?? '').trim() ? undefined : 'Create or upload an image first.'}
+                  onPublished={() => { void fetchContent(); onUpdated(); }}
+                />
+              </div>
+            ) : (
               <p className="text-xs text-[#78716c]" data-testid="publish-off">
                 Publish is off for {contentTenant.brandName}.
               </p>
-            ) : null}
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-1.5">

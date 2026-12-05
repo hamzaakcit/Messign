@@ -32,18 +32,13 @@ import {
   journeyEmailCreateInput,
   reviewBlockedByMissingOptOut,
 } from '../../services/marketing/journeyEmailDraft.js';
-import {
-  instagramPublishMode,
-  instagramTestPublishBlock,
-} from '../../services/marketing/publishing/instagramPublishMode.js';
-import { publishInstagramPost, publishInstagramReel } from '../../services/marketing/publishing/adapters/instagramAdapter.js';
-import { accessReelVideo } from '../../engage/reels/jobs.js';
-import { prepareInstagramReelCover } from '../../engage/reels/storage.js';
-import { uuid } from '../../engage/reels/profiles.js';
+import { instagramPublishMode } from '../../services/marketing/publishing/instagramPublishMode.js';
+import { InstagramShareError, shareToInstagram } from '../../services/marketing/publishing/instagramShare.js';
+import { InstagramGraphError } from '../../services/marketing/publishing/instagramGraph.js';
+import { ReelError, uuid } from '../../engage/reels/profiles.js';
 import {
   deleteInstagramConnection,
   getInstagramConnection,
-  getInstagramCredentials,
   parseInstagramAccountId,
   saveInstagramConnection,
   verifyInstagramCredentials,
@@ -1044,78 +1039,43 @@ router.put('/:id', async (req: ReimbursementRequest, res: Response) => {
   }
 });
 
-router.post('/:id/test-publish', async (req: ReimbursementRequest, res: Response) => {
-  try {
-    const ctx = buildCtx(req);
-    const content = await contentDal.getContentById(ctx, req.params.id);
-    if (!content) {
-      res.status(404).json({ error: 'Content not found' });
-      return;
-    }
-    const block = content.tags.includes('ig_format:reel') ? 'Share the finished video from the Reel video panel.' : instagramTestPublishBlock(content.channel);
-    if (block) {
-      res.status(400).json({ error: block });
-      return;
-    }
-    const orgId = ctx.organizationId;
-    const saved = orgId ? await getInstagramCredentials(orgId) : null;
-    const mode = instagramPublishMode();
-    const result = await publishInstagramPost({
-      calendar: {
-        id: content.id,
-        workspace_id: content.organization_id ?? 'studio',
-        content_id: content.id,
-        campaign_id: content.campaign_id,
-        scheduled_at: new Date().toISOString(),
-        channel: 'instagram',
-        status: 'test',
-      },
-      content: {
-        title: content.title,
-        body: content.body,
-        body_html: content.body_html,
-        content_type: content.content_type,
-        channel: content.channel,
-        image_url: content.image_url,
-      },
-      credentials: saved ? { token: saved.token, accountId: saved.accountId } : undefined,
-      live: Boolean(saved),
-    });
-    res.json({ mode, ...result });
-  } catch (err) {
-    console.error('[marketing/content/:id/test-publish POST]', err);
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to test publish' });
-  }
-});
-
-router.post('/:id/publish-reel', async (req: ReimbursementRequest, res: Response) => {
+/**
+ * Publishes a photo, story, carousel or Reel draft now. Answers `processing` while Instagram prepares the media;
+ * the screen calls again until the answer is `published`.
+ */
+router.post('/:id/publish-instagram', async (req: ReimbursementRequest, res: Response) => {
   const ctx = buildCtx(req);
   const org = ctx.organizationId;
-  if (!org || approvalRoleBlock('approved', null, ctx.role)) { res.status(403).json({ error: 'A manager or admin must share this Reel.' }); return; }
-  if (instagramPublishMode() !== 'live') { res.status(409).json({ error: 'Instagram live publishing is disabled.' }); return; }
-  const jobId = req.body?.jobId;
-  if (typeof jobId !== 'string' || !uuid.test(jobId) || !uuid.test(req.params.id)) { res.status(400).json({ error: 'Select a finished Reel video.' }); return; }
+  if (!org || approvalRoleBlock('approved', null, ctx.role)) {
+    res.status(403).json({ error: 'A manager or admin must publish to Instagram.' });
+    return;
+  }
+  const jobId: unknown = req.body?.jobId;
+  if (!uuid.test(req.params.id) || (jobId !== undefined && (typeof jobId !== 'string' || !uuid.test(jobId)))) {
+    res.status(400).json({ error: 'Select a draft to publish.' });
+    return;
+  }
   try {
-    const content = await contentDal.getContentById(ctx, req.params.id);
-    if (!content?.tags.includes('ig_format:reel') || !content.image_url) { res.status(404).json({ error: 'Reel cover not found.' }); return; }
-    if (content.instagram_media_id) { res.json({ mediaId: content.instagram_media_id }); return; }
-    if (content.tags.includes('ig-reel-publish-pending')) { res.status(409).json({ error: 'A share was already started. Check Instagram for the result.' }); return; }
-    const credentials = await getInstagramCredentials(org);
-    if (!credentials) { res.status(409).json({ error: 'Connect this workspace’s Instagram account before sharing.' }); return; }
-    const { previewUrl } = await accessReelVideo(org, content.id, jobId);
-    const cover = content.image_url;
-    const coverUrl = await prepareInstagramReelCover(org, content.id, cover);
-    const body = content.body ?? '';
-    const mediaId = await publishInstagramReel({ ...credentials, coverUrl, videoUrl: previewUrl,
-      caption: parseReelPackage(body)?.caption ?? body,
-      beforePublish: async () => {
-        if (!await contentDal.reserveInstagramReelPublish(ctx, content.id, cover)) throw new Error('This Reel changed or a share is already in progress. Reopen the draft.');
-      },
+    const result = await shareToInstagram({
+      organizationId: org,
+      contentId: req.params.id,
+      jobId: jobId as string | undefined,
+      confirmNotPosted: req.body?.confirmNotPosted === true,
     });
-    await contentDal.updateContent(ctx, content.id, { status: 'published', published_at: new Date().toISOString(), instagram_media_id: mediaId });
-    res.json({ mediaId });
+    res.status(result.state === 'processing' ? 202 : 200).json(result);
   } catch (error) {
-    res.status(409).json({ error: error instanceof Error ? error.message : 'Could not publish this Reel.' });
+    const known = error instanceof InstagramShareError || error instanceof InstagramGraphError || error instanceof ReelError;
+    console.error('[marketing/content/:id/publish-instagram]', {
+      contentId: req.params.id,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',
+      ...(error instanceof InstagramGraphError ? { code: error.code, subcode: error.subcode } : {}),
+    });
+    const status = error instanceof InstagramShareError || error instanceof ReelError ? error.status : 502;
+    // Unreadable-token errors from the saved connection carry their own instruction.
+    const message = known || (error instanceof Error && /reconnect Instagram/i.test(error.message))
+      ? (error as Error).message
+      : 'Could not publish to Instagram. Try again.';
+    res.status(status).json({ error: message });
   }
 });
 

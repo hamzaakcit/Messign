@@ -14,6 +14,7 @@ import { readStudioSheet, STILL_LOOKS } from '../lib/offerSheetForm';
 import { IMAGE_ENGINE_LABEL, imageEngineOptions, type ImageEngine } from '../lib/imageEngine';
 import { OfferSheetDetail } from './OfferSheetDetail';
 import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
+import { InstagramPublish } from '@/engage/InstagramPublish';
 
 const FRAME_LABEL: Record<'feed' | 'story' | 'reel', string> = {
   feed: 'Feed (1:1 square)',
@@ -197,7 +198,7 @@ export function OfferDetailView({
           ) : null}
 
           {instagram && instagramFormatFromTags(instagram.tags) === 'reel' ? (
-            <ReelVideoPanel key={instagram.id} contentId={instagram.id} publishedMediaId={instagram.instagram_media_id} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
+            <ReelVideoPanel key={instagram.id} contentId={instagram.id} publishedMediaId={instagram.instagram_media_id} publishAllowed={publishAllowed} caption={caption} coverUrl={instagram.image_url || instagram.reference_image_url} shots={reel?.shots.map(({ shot }) => shot)} />
           ) : null}
 
           {mail ? (
@@ -226,6 +227,15 @@ export function OfferDetailView({
               <p className="text-xs text-[#78716c]" data-testid="publish-reel-hint">
                 Publish the finished MP4 with <span className="font-medium text-[#44403c]">Publish Reel to Instagram</span> in the Reel video section above.
               </p>
+            ) : instagram && (instagram.status === 'approved' || instagram.instagram_media_id) ? (
+              <InstagramPublish
+                key={instagram.id}
+                contentId={instagram.id}
+                kind={format === 'story' ? 'story' : (instagram.carousel_images?.length ?? 0) > 1 ? 'carousel' : 'photo'}
+                caption={caption}
+                publishedMediaId={instagram.instagram_media_id}
+                blockedReason={instagram.image_url ? undefined : 'Create the image first.'}
+              />
             ) : null
           ) : (
             <p className="text-xs text-[#78716c]" data-testid="publish-off">

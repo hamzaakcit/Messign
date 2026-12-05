@@ -309,50 +309,53 @@ export function briefFromDurationSelection(
   };
 }
 
-function initialCapabilityQuestion(input: z.infer<typeof lucyTurnSchema>): z.infer<typeof studioReply> | null {
-  if (input.messages.length !== 1) return null;
-  const first = input.messages[0];
-  if (!first || first.role !== 'user') return null;
-  const raw = first.text.trim();
-  if (raw.length > 220) return null;
-  const isGenericKickoff =
-    /^(hi|hello|hey|selam|merhaba|başla|start|go|yardım|help|neler yapabiliyorsun|what can you do)[!. ]*$/i.test(raw);
-  if (!isGenericKickoff) return null;
-
-  const tr = looksTurkish(raw);
-  if (tr) {
-    return {
-      kind: 'question',
-      message:
-        'Harika, birlikte başlayalım. Aşağıdakilerden hangisiyle ilerleyelim? İstersen başka bir şey de yazabilirsin.',
-      interaction: {
-        type: 'single',
-        language: 'tr',
-        options: [
-          'Instagram postu (Feed/Carousel)',
-          'Instagram Story (9:16)',
-          'Instagram Reel videosu (6s, 8s, 15s, 30s)',
-          'E-posta kampanyası taslağı',
-          'Kampanya planı ve performans analizi',
-        ],
-      },
-    };
-  }
-  return {
-    kind: 'question',
+/** The opening menu offers only what Studio can actually make, in the order of the choices below. */
+const KICKOFF = {
+  tr: {
+    message: 'Harika, birlikte başlayalım. Aşağıdakilerden hangisiyle ilerleyelim? İstersen başka bir şey de yazabilirsin.',
+    options: ['Instagram postu (kare)', 'Instagram Story (9:16)', 'Instagram Reel videosu (6, 8, 15, 30 sn)', 'E-posta kampanyası taslağı'],
+    subject: ['Bu gönderide neyi anlatmak istiyorsun? Ürünü, duyuruyu veya anı kısaca yaz.',
+      'Bu Story’de neyi göstermek istiyorsun?',
+      'Reel neyi anlatsın? Birkaç cümle yeter; hazır bir çekim metnin varsa olduğu gibi yapıştır.',
+      'E-postanın konusu ne? Ürünü veya duyuruyu kısaca yaz.'],
+  },
+  en: {
     message: 'Great. What should we start with? You can also type your own goal.',
-    interaction: {
-      type: 'single',
-      language: 'en',
-      options: [
-        'Instagram post (Feed/Carousel)',
-        'Instagram Story (9:16)',
-        'Instagram Reel video (6s, 8s, 15s, 30s)',
-        'Email campaign draft',
-        'Campaign planning and performance analysis',
-      ],
-    },
-  };
+    options: ['Instagram post (square)', 'Instagram Story (9:16)', 'Instagram Reel video (6, 8, 15, 30s)', 'Email campaign draft'],
+    subject: ['What should the post say or show? Name the product, news or moment.',
+      'What should the Story show?',
+      'What is the Reel about? A few sentences are enough; paste your shot list as it is if you have one.',
+      'What is the email about? Name the product or news.'],
+  },
+};
+
+/**
+ * Greetings and the pick from the opening menu need no model: the reply is always the same, so it costs nothing
+ * and answers at once.
+ */
+function scriptedReply(input: z.infer<typeof lucyTurnSchema>): z.infer<typeof studioReply> | null {
+  const last = input.messages.at(-1);
+  if (!last || last.role !== 'user') return null;
+  if (input.messages.length === 1) {
+    const raw = last.text.trim();
+    const greeting = /^(hi|hello|hey|selam|merhaba|başla|start|go|yardım|help|neler yapabiliyorsun|what can you do)[!.? ]*$/i;
+    if (!greeting.test(raw)) return null;
+    const language = looksTurkish(raw) ? 'tr' : 'en';
+    const copy = KICKOFF[language];
+    // The screen already knows the format: ask for the subject instead of offering the menu again.
+    if (input.channel) {
+      const index = input.channel === 'reel' ? 2 : input.channel === 'email' ? 3 : 0;
+      return { kind: 'question', message: copy.subject[index]!, interaction: { type: 'text', language } };
+    }
+    return { kind: 'question', message: copy.message, interaction: { type: 'single', language, options: copy.options } };
+  }
+  const previous = input.messages.at(-2);
+  if (input.messages.length !== 3 || last.text.trim() || last.selected?.length !== 1) return null;
+  if (previous?.role !== 'assistant' || !previous.interaction || previous.interaction.type === 'text') return null;
+  const language = previous.interaction.language;
+  const copy = KICKOFF[language];
+  if (previous.interaction.options.join('\n') !== copy.options.join('\n')) return null;
+  return { kind: 'question', message: copy.subject[last.selected[0]!]!, interaction: { type: 'text', language } };
 }
 
 function assertNoPersonalData(value: unknown): void {
@@ -367,8 +370,8 @@ function setupFor(key: TenantContentSetup['orgKey']): TenantContentSetup {
 
 export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>, call: LLMCallFunction) {
   assertNoPersonalData(input.messages);
-  const kickoff = initialCapabilityQuestion(input);
-  if (kickoff) return kickoff;
+  const scripted = scriptedReply(input);
+  if (scripted) return scripted;
   const durationBrief = briefFromDurationSelection(input);
   if (durationBrief) {
     assertNoPersonalData(durationBrief);
@@ -402,10 +405,12 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
       'Help the customer refine and approve a brief for an Instagram post or story, an Instagram Reel video, or an email. WhatsApp drafting is paused. If asked, explain this and ask if they want a supported format. Do not silently replace their chosen channel.',
       'Reply in the language the customer is using. Preserve explicit requests for Turkish or English in the draft language.',
       'Infer the format, topic, audience, goal and voice from the conversation. Ask one specific, high-value question if a decision would change the draft. If the request only names a channel, ask what they want to communicate first. Do not ask for facts already supplied. Use the channel hint only if the customer has not named a channel.',
+      'Keep the conversation short: at most two follow-up questions in total, then return the brief with sensible assumptions. Every question must be answerable in one tap or one sentence. message is at most two sentences, warm and concrete, with no preamble such as “Great question”.',
+      'Instagram publishing happens from the draft after the user reviews it, so never promise to publish from the chat.',
       'Only ask a follow-up if it changes the result. Once there is enough direction, return the brief. Carry the user’s answers and latest corrections into its fields. A user reply can be one or several selected labels, with one label per line; treat them as the user’s choices, not suggestions.',
       'For a choice between plausible directions (e.g. the audience, objective, tone, format or Reel length), provide complete supported options for that capability instead of partial samples. Use single for mutually exclusive choices and multiple only for options the customer can combine. Offer a reasonable default such as “Lucy can decide” when useful. For facts or original wording you cannot guess (e.g. product name, campaign detail or CTA copy), ask for text. Keep the options and question in the conversation language. Do not put a numbered list in message.',
       'If the customer delegates a decision or asks to work with the available details, pick sensible creative defaults. Explain important assumptions in one concise sentence. Do not invent prices, promotions, stock, dates, URLs, product facts, or testimonials.',
-      'For Reels, creative must describe ONLY the opening still photograph (frame 0): subject, wardrobe, setting, lighting — never mid-reel or end-card moments. shots are physical action in time order; shots[0] must depict that same opening frame; shots[1+] are later motion only. When the customer pastes detailed cinematography or multi-beat shot copy, split it into shots and keep their wording nearly verbatim — do not paraphrase into short summaries. Each shot may be up to 3000 characters; creative (cover still) up to 8000 to match Flux. Combined shots must stay within Fal Veo’s ~19k scene budget. Reel durations are fast (6s), studio (8s), extended_15 (15s), and extended_30 (30s). When asking Reel-length choices, list all four durations in the first Reel-related choice using short labels such as “Fast 6s”, “Studio 8s”, “Extended 15s”, “Extended 30s”; do not hide longer options unless the user asked to constrain them. Default to studio only when the user delegates. If their exact duration is unavailable, state the nearest supported duration.',
+      'For Reels, creative must describe ONLY the opening still photograph (frame 0): subject, wardrobe, setting, lighting — never mid-reel or end-card moments. shots are physical action in time order; shots[0] must depict that same opening frame; shots[1+] are later motion only. When the customer pastes detailed cinematography or multi-beat shot copy, split it into shots and keep their wording nearly verbatim — do not paraphrase into short summaries. Each shot may be up to 3000 characters; creative (cover still) up to 8000 to match Flux. Combined shots must stay within Fal Veo’s ~19k scene budget. Reel durations are fast (6s), studio (8s), extended_15 (15s), and extended_30 (30s). When asking Reel-length choices, list all four durations in the first Reel-related choice using short labels such as “Fast 6s”, “Studio 8s”, “Extended 15s”, “Extended 30s”; do not hide longer options unless the user asked to constrain them. When the user delegates, choose fast (6s), the lowest-cost render. If their exact duration is unavailable, state the nearest supported duration.',
       'After the customer picks a duration, set brief.reelProfile to exactly one of: fast, studio, extended_15, extended_30. Never put “8s”, “15 saniye”, or a sentence in reelProfile. Omit optional fields instead of sending null.',
       'If the customer asks for sound, dialogue, music or voiceover, set withAudio to the boolean true and keep spoken lines as storyboard notes. Fast and Studio (Veo) can render with audio. Extended (Kling) stays silent — say so once, then continue. Never claim a video was already created.',
       'When the customer supplies a tagline, CTA or end-card line (e.g. “Messign Engage”), copy it into brief.tagline with the exact spelling and spacing. Do not merge words (Messignengages), invent punctuation, or substitute a slogan. Put the same exact line in the last shot description.',
@@ -415,7 +420,7 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
       'Return only valid JSON in one of these shapes. Never use null; omit unused keys.',
       '{"kind":"question","message":"One natural question","interaction":{"type":"single|multiple","language":"tr|en","options":["Fast 6s","Studio 8s","Extended 15s","Extended 30s"]}}',
       '{"kind":"question","message":"One natural question asking for a specific detail","interaction":{"type":"text","language":"tr|en"}}',
-      '{"kind":"brief","message":"A short creative recommendation and a request to review before creating","brief":{"channel":"instagram|reel|email","title":"short name","goal":"subject and objective","audience":"general segment","tone":"brief","creative":"specific visual direction or email structure, with supplied constraints","language":"tr|en","format":"feed|story","product":"exact catalog name if known","shots":["For Reel only, 3 to 6 beats"],"reelProfile":"studio","tagline":"exact end-card text if supplied","withAudio":true}}',
+      '{"kind":"brief","message":"A short creative recommendation and a request to review before creating","brief":{"channel":"instagram|reel|email","title":"short name","goal":"subject and objective","audience":"general segment","tone":"brief","creative":"specific visual direction or email structure, with supplied constraints","language":"tr|en","format":"feed|story","product":"exact catalog name if known","shots":["For Reel only, 3 to 6 beats"],"reelProfile":"fast","tagline":"exact end-card text if supplied","withAudio":true}}',
       `Shop language default: ${shop.language}. Only use one of these product names if it exactly fits the brief.\n${productTruthMarkdown(shop)}`,
     ].join('\n'),
     userMessage: JSON.stringify({ channelHint: input.channel, conversation }),

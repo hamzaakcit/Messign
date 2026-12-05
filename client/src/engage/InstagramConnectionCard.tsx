@@ -10,7 +10,7 @@ export interface InstagramConnectionState {
 }
 
 /**
- * Connect / reconnect the workspace Instagram Graph account used for Reel publish.
+ * Connect / reconnect the workspace Instagram Graph account used for publishing.
  */
 export function InstagramConnectionCard({
   open,
@@ -105,7 +105,7 @@ export function InstagramConnectionCard({
   return (
     <section className="reel-video__ig" aria-label="Instagram connection">
       {state?.connected && !state.needsReconnect ? (
-        <p className="reel-video__help" role="status">
+        <p className="reel-video__help">
           Instagram connected{state.username ? ` as @${state.username}` : ''}.
           {' '}
           <button type="button" className="reel-video__text-btn" disabled={busy} onClick={() => setExpanded((value) => !value)}>
@@ -117,10 +117,10 @@ export function InstagramConnectionCard({
           </button>
         </p>
       ) : (
-        <p className="reel-video__help" role="status">
+        <p className="reel-video__help">
           {state?.needsReconnect
             ? 'Saved Instagram token cannot be read after a server secret change. Paste a fresh Graph token to reconnect.'
-            : 'Connect the Instagram professional account to publish Reels.'}
+            : 'Connect the Instagram professional account to publish.'}
         </p>
       )}
       {needsForm ? (
@@ -158,6 +158,10 @@ export function InstagramConnectionCard({
               minLength={20}
             />
           </label>
+          <p className="reel-video__help">
+            Use a long-lived token with instagram_basic, instagram_content_publish and pages_read_engagement.
+            A Graph API Explorer token expires within hours.
+          </p>
           <button className="reel-video__secondary" type="submit" disabled={busy || accountId.trim().length < 5 || accessToken.trim().length < 20}>
             {busy ? 'Saving…' : state?.needsReconnect ? 'Reconnect Instagram' : 'Connect Instagram'}
           </button>

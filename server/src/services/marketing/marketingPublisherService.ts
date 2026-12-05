@@ -230,11 +230,11 @@ export async function pollAndPublish(
         await markCalendarRescheduledAfterSkip(
           ws,
           cal.id,
-          `Deferred: Instagram needs image_url before publish. Will retry automatically in ~${retryMins} min (or regenerate image in cockpit).`,
+          `Deferred: Instagram needs an image, or is still processing the media. Will retry automatically in ~${retryMins} min.`,
           retryMins,
         );
         deferred++;
-        errors.push(`${cal.id}: deferred (instagram — no image_url, rescheduled +${retryMins}m)`);
+        errors.push(`${cal.id}: deferred (instagram — not ready, rescheduled +${retryMins}m)`);
         console.warn('[marketingPublisherService] Instagram skip — calendar row rescheduled', {
           calendarId: cal.id,
           contentId: cal.content_id,

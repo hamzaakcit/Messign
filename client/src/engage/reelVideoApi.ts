@@ -2,9 +2,12 @@ import { fetchAPI } from '@/lib/apiCore';
 
 export type ReelProfile = 'fast' | 'studio' | 'extended_15' | 'extended_30';
 export type ReelStatus = 'submitting' | 'queued' | 'rendering' | 'ready' | 'failed' | 'unknown';
-export type ReelResolution = '720p' | '1080p' | '4k';
+export type ReelResolution = '720p' | '1080p';
 export interface ReelJob { id: string; profile: ReelProfile; seconds: number; costCents: number; status: ReelStatus; errorCode: string | null }
-export interface ReelQuote { id: ReelProfile; seconds: number; costCents: number }
+export interface ReelQuote { id: ReelProfile; seconds: number; costCents: number; audioCostCents?: number }
+/** What the server will reserve: Veo with a soundtrack costs more than a silent render; Kling is always silent. */
+export const reelCost = (quote: ReelQuote, withAudio: boolean) => (withAudio ? quote.audioCostCents ?? quote.costCents : quote.costCents);
+export const reelHasAudio = (profile: ReelProfile) => profile === 'fast' || profile === 'studio';
 export interface ReelOptions { configured: boolean; canConfigure: boolean; profiles: ReelQuote[] }
 
 /** Fal I2V fields the generate endpoint accepts (aligned with submitFalReel). */
@@ -31,7 +34,7 @@ export const reelVideoApi = {
       body: JSON.stringify({
         profile: quote.id,
         motion,
-        costCents: quote.costCents,
+        costCents: reelCost(quote, reelHasAudio(quote.id) && options.withAudio !== false),
         requestKey,
         ...(options.prompt?.trim()
           ? { prompt: options.prompt.trim() }

@@ -2,12 +2,17 @@ import { containsPersonalData } from '../copy/personalData.js';
 
 export const KLING_REEL_ENDPOINT = 'kling/v4/image-to-video';
 
+/**
+ * `costCents` is the silent price and `audioCostCents` the price with Veo's soundtrack (fal list prices at 720p/1080p,
+ * checked 2026-12: Veo 3.1 Fast $0.10/s silent and $0.15/s with audio; Veo 3.1 $0.20/s and $0.40/s). Reserving the
+ * silent price for an audio render let the monthly cap spend up to twice its limit.
+ */
 export const reelProfiles = {
-  fast: { id: 'fast', endpoint: 'fal-ai/veo3.1/fast/image-to-video', seconds: 6, costCents: 60 },
-  studio: { id: 'studio', endpoint: 'fal-ai/veo3.1/image-to-video', seconds: 8, costCents: 160 },
-  // Kling SDR 1080p is 23.5 cents per second. Reserve whole cents rounded up.
-  extended_15: { id: 'extended_15', endpoint: KLING_REEL_ENDPOINT, seconds: 15, costCents: 353 },
-  extended_30: { id: 'extended_30', endpoint: KLING_REEL_ENDPOINT, seconds: 30, costCents: 705 },
+  fast: { id: 'fast', endpoint: 'fal-ai/veo3.1/fast/image-to-video', seconds: 6, costCents: 60, audioCostCents: 90 },
+  studio: { id: 'studio', endpoint: 'fal-ai/veo3.1/image-to-video', seconds: 8, costCents: 160, audioCostCents: 320 },
+  // Kling SDR 1080p is 23.5 cents per second. Reserve whole cents rounded up. No audio switch.
+  extended_15: { id: 'extended_15', endpoint: KLING_REEL_ENDPOINT, seconds: 15, costCents: 353, audioCostCents: 353 },
+  extended_30: { id: 'extended_30', endpoint: KLING_REEL_ENDPOINT, seconds: 30, costCents: 705, audioCostCents: 705 },
 } as const;
 
 export const reelMotions = {
@@ -16,7 +21,8 @@ export const reelMotions = {
   ambient: 'Keep the camera steady. Add gentle motion to the light and background.',
 } as const;
 
-export const reelResolutions = ['720p', '1080p', '4k'] as const;
+/** No 4K: Instagram accepts at most 1920 pixels across, and a 9:16 4K frame is 2160. */
+export const reelResolutions = ['720p', '1080p'] as const;
 
 export type ReelProfile = keyof typeof reelProfiles;
 export type ReelMotion = keyof typeof reelMotions;
@@ -72,7 +78,10 @@ export function reelInput(body: Record<string, unknown> | undefined) {
     throw new ReelError(400, 'Choose a video quality and motion preset.');
   }
   const quality = reelProfiles[profile as ReelProfile];
-  if (costCents !== quality.costCents) throw new ReelError(409, 'The video estimate changed. Refresh and confirm the new amount.');
+  // Veo Fast/Studio default to audio on. Kling has no audio switch — force off.
+  const audio = quality.endpoint === KLING_REEL_ENDPOINT ? false : withAudio !== false;
+  const reserveCents = audio ? quality.audioCostCents : quality.costCents;
+  if (costCents !== reserveCents) throw new ReelError(409, 'The video estimate changed. Refresh and confirm the new amount.');
 
   let scene: string | undefined;
   if (typeof prompt === 'string' && prompt.trim()) {
@@ -111,10 +120,9 @@ export function reelInput(body: Record<string, unknown> | undefined) {
     seedValue = n;
   }
 
-  // Veo Fast/Studio default to audio on. Kling has no audio switch — force off.
-  const audio = quality.endpoint === KLING_REEL_ENDPOINT ? false : withAudio !== false;
   return {
     quality,
+    reserveCents,
     motion: motion as ReelMotion,
     requestKey,
     scene,

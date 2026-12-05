@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { publishInstagramPost } from '../../../services/marketing/publishing/adapters/instagramAdapter.js';
 import {
   instagramPublishMode,
-  instagramTestPublishBlock,
 } from '../../../services/marketing/publishing/instagramPublishMode.js';
 
 const CALENDAR = {
@@ -64,87 +63,18 @@ describe('instagram publish mode', () => {
     expect(graphCalls(fetchSpy)).toEqual([]);
   });
 
-  it('live SEND_MODE calls Graph when credentials exist', async () => {
-    process.env.SEND_MODE = 'live';
-    process.env.META_GRAPH_ACCESS_TOKEN = 'test-token';
-    process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID = '17840000000000000';
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes('graph.facebook.com') && url.includes('media_publish')) {
-        return json({ id: 'media-1' });
-      }
-      if (url.includes('graph.facebook.com') && url.includes('/media')) {
-        return json({ id: 'container-1' });
-      }
-      if (url.includes('graph.facebook.com') && url.includes('status_code')) {
-        return json({ status_code: 'FINISHED' });
-      }
-      if (url.includes('graph.facebook.com')) {
-        return json({ permalink: 'https://www.instagram.com/p/media-1/' });
-      }
-      return new Response(null, { status: 200, headers: { 'content-type': 'image/jpeg' } });
-    });
-
-    const result = await publishInstagramPost({ calendar: CALENDAR, content: CONTENT });
-
-    expect(instagramPublishMode()).toBe('live');
-    expect(result.publishedUrl).toBe('https://www.instagram.com/p/media-1/');
-    expect(graphCalls(fetchSpy).length).toBeGreaterThan(0);
-  });
-
-  it('a studio share with saved credentials stays on mock when SEND_MODE is unset', async () => {
+  it('the calendar publisher stays on mock when SEND_MODE is unset', async () => {
     delete process.env.SEND_MODE;
     delete process.env.META_GRAPH_ACCESS_TOKEN;
     delete process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-    const result = await publishInstagramPost({
-      calendar: CALENDAR,
-      content: CONTENT,
-      live: true,
-      credentials: { token: 'org-token', accountId: '17840000000000000' },
-    });
+    const result = await publishInstagramPost({ calendar: CALENDAR, content: CONTENT });
 
     expect(result.externalPostId).toMatch(/^ig_mock_/);
     expect(graphCalls(fetchSpy)).toHaveLength(0);
   });
 
-  it('a studio share uses the organization credentials when SEND_MODE is live', async () => {
-    process.env.SEND_MODE = 'live';
-    delete process.env.META_GRAPH_ACCESS_TOKEN;
-    delete process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes('graph.facebook.com') && url.includes('media_publish')) {
-        return json({ id: 'media-1' });
-      }
-      if (url.includes('graph.facebook.com') && url.includes('/media')) {
-        return json({ id: 'container-1' });
-      }
-      if (url.includes('graph.facebook.com') && url.includes('status_code')) {
-        return json({ status_code: 'FINISHED' });
-      }
-      if (url.includes('graph.facebook.com')) {
-        return json({ permalink: 'https://www.instagram.com/p/media-1/' });
-      }
-      return new Response(null, { status: 200, headers: { 'content-type': 'image/jpeg' } });
-    });
-
-    const result = await publishInstagramPost({
-      calendar: CALENDAR,
-      content: CONTENT,
-      live: true,
-      credentials: { token: 'org-token', accountId: '17840000000000000' },
-    });
-
-    expect(result.publishedUrl).toBe('https://www.instagram.com/p/media-1/');
-    expect(graphCalls(fetchSpy).some((url) => url.includes('org-token'))).toBe(true);
-  });
-
-  it('refuses to publish an email child to a network', () => {
-    expect(instagramTestPublishBlock('email')).toBe('Email is not published to a network.');
-    expect(instagramTestPublishBlock('instagram')).toBeNull();
-  });
 });
 
 function restore(key: string, value: string | undefined): void {

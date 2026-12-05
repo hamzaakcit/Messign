@@ -5,6 +5,14 @@ vi.mock('../../../services/marketing/publishing/adapters/instagramImageUrl.js', 
   verifyInstagramImageUrlReachable: async () => ({ ok: true }),
 }));
 
+// The live Instagram path reads the draft from the database; instagramShare.test.ts covers it. Here only the gate matters.
+vi.mock('../../../services/marketing/publishing/instagramShare.js', () => ({
+  shareToInstagram: async () => {
+    await fetch('https://graph.facebook.com/gate');
+    return { state: 'published', mediaId: '1', permalink: null };
+  },
+}));
+
 const calendar = {
   id: 'cal-1',
   workspace_id: 'ws-1',

@@ -7,7 +7,7 @@ vi.mock('@/lib/apiCore', () => ({ fetchAPI: vi.fn() }));
 vi.mock('@/stores/authStore', () => ({ useAuthStore: (select: (state: { user: { role: string } }) => unknown) => select({ user: { role: 'admin' } }) }));
 
 const profiles = [
-  { id: 'fast', seconds: 6, costCents: 60 }, { id: 'studio', seconds: 8, costCents: 160 },
+  { id: 'fast', seconds: 6, costCents: 60, audioCostCents: 90 }, { id: 'studio', seconds: 8, costCents: 160, audioCostCents: 320 },
   { id: 'extended_15', seconds: 15, costCents: 353 }, { id: 'extended_30', seconds: 30, costCents: 705 },
 ];
 
@@ -20,7 +20,10 @@ describe('Reel video panel', () => {
     }).mockResolvedValueOnce({ job: { id: 'video-1', profile: 'extended_30', seconds: 30, costCents: 705, status: 'ready' } })
       .mockResolvedValueOnce({ previewUrl: 'https://example.com/preview', downloadUrl: 'https://example.com/download' });
     render(<ReelVideoPanel contentId="reel-1" coverUrl="https://example.com/cover.jpg" />);
-    expect(await screen.findByRole('button', { name: 'Generate video · est. $1.60' })).toBeEnabled();
+    // The cheapest render is preselected, priced with its soundtrack; switching sound off changes the estimate.
+    expect(await screen.findByRole('button', { name: 'Generate video · est. $0.90' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Generate audio (Veo)' }));
+    expect(screen.getByRole('button', { name: 'Generate video · est. $0.60' })).toBeEnabled();
     expect(screen.getByRole('img', { name: 'Reel cover' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Extended 15s Kling 4.0 · $3.53' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Extended 30s Kling 4.0 · $7.05' }));

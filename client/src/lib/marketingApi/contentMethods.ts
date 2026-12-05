@@ -65,14 +65,6 @@ export const contentMethods = {
       username: string | null;
       needsReconnect?: boolean;
     }>('/content/instagram-connection', { method: 'DELETE' }, userId),
-  /** Calls the Instagram adapter directly. Does not enqueue the legacy publisher cron. */
-  testPublishInstagram: (userId: string, contentId: string) =>
-    marketingRequest<{
-      mode: 'mock' | 'live';
-      publishedUrl?: string;
-      externalPostId?: string;
-      skipped?: boolean;
-    }>(`/content/${contentId}/test-publish`, { method: 'POST' }, userId),
   /** The model writes the caption for an Instagram draft from the offer sheet. Returns the updated post. */
   writeCaption: (userId: string, contentId: string, brandName?: string) =>
     marketingRequest<ContentItem>(
