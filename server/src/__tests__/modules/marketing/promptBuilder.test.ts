@@ -197,4 +197,34 @@ describe('buildDirectInstagramFalPrompt', () => {
     expect(out).toContain('a trade-show booth');
     expect(out).toContain('No wordmark, no tagline, and no subtitle.');
   });
+
+  it('keeps a Reel cover subject when the sheet product is Messign Engage', () => {
+    const out = buildDirectInstagramFalPrompt({
+      userBrief: [
+        'Goal — cart reminder comedy. Direction — Napoleon in a campaign tent.',
+        'audience: SMB marketers',
+        'language: tr',
+        'truth_id: messign:lucy',
+        'product: Messign Engage',
+      ].join('\n'),
+      imagePrompt:
+        'Exact opening subject, wardrobe, setting and action: Napoleon reassures an officer in a campaign tent. Cover adjustment: napolyon.',
+      aspectRatio: '9:16',
+    });
+    expect(out).toContain('Napoleon reassures an officer');
+    expect(out).toContain('napolyon');
+    expect(out).toContain('Vertical 9:16');
+    expect(out).not.toContain('blank wall panels');
+    expect(out).not.toContain('Leave the lower quarter');
+  });
+
+  it('falls back to the creator prompt when a Messign product sheet has no physical place', () => {
+    const out = buildDirectInstagramFalPrompt({
+      userBrief: 'product: Messign Engage\nlanguage: tr',
+      imagePrompt: 'Napoleon holds a glowing phone in a dusty campaign tent',
+      aspectRatio: '1:1',
+    });
+    expect(out).toContain('Napoleon holds a glowing phone');
+    expect(out).not.toContain('blank wall panels');
+  });
 });

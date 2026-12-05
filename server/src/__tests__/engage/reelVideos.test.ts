@@ -55,10 +55,12 @@ describe('Reel video provider boundary', () => {
     const [url, opt] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://queue.fal.run/fal-ai/veo3.1/image-to-video');
     expect(opt).toMatchObject({ method: 'POST', redirect: 'error', headers: { Authorization: 'Key test-only' } });
-    expect(JSON.parse(opt!.body as string)).toMatchObject({
+    const body = JSON.parse(opt!.body as string);
+    expect(body).toMatchObject({
       image_url: image, duration: '8s', aspect_ratio: '9:16', resolution: '1080p', generate_audio: true,
-      prompt: expect.stringContaining('1. First beat\n2. Second beat\n3. Third beat'),
     });
+    expect(body.prompt).toContain('Lock to the supplied image as beat 1');
+    expect(body.prompt).toContain('1. First beat\n2. Second beat\n3. Third beat');
   });
 
   it('does not fetch a result until Fal reports completion', async () => {

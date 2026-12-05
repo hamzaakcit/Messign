@@ -8,7 +8,7 @@ import type { LLMCallFunction } from './channelGenerators/types.js';
 import { draftOfferCaption } from './offerCaption.js';
 import { fixtureTruthId, productTruthMarkdown, TENANT_CONTENT_SETUPS, type TenantContentSetup } from './tenantContentSetup.js';
 import { flattenEmailManifestForGatekeepers, parseAndValidateEmailManifestDraft } from './validateEmailManifestDraft.js';
-import { saveReelPackage } from './workflows/reelStoryboard.js';
+import { buildReelCoverPrompt, saveReelPackage } from './workflows/reelStoryboard.js';
 
 const channel = z.enum(['instagram', 'reel', 'email']);
 const shopKey = z.enum(['messign', 'florist', 'bookstore']);
@@ -285,7 +285,7 @@ export async function draftLucyStudioTurn(input: z.infer<typeof lucyTurnSchema>,
       'Only ask a follow-up if it changes the result. Once there is enough direction, return the brief. Carry the user’s answers and latest corrections into its fields. A user reply can be one or several selected labels, with one label per line; treat them as the user’s choices, not suggestions.',
       'For a choice between plausible directions (e.g. the audience, objective, tone, format or Reel length), provide complete supported options for that capability instead of partial samples. Use single for mutually exclusive choices and multiple only for options the customer can combine. Offer a reasonable default such as “Lucy can decide” when useful. For facts or original wording you cannot guess (e.g. product name, campaign detail or CTA copy), ask for text. Keep the options and question in the conversation language. Do not put a numbered list in message.',
       'If the customer delegates a decision or asks to work with the available details, pick sensible creative defaults. Explain important assumptions in one concise sentence. Do not invent prices, promotions, stock, dates, URLs, product facts, or testimonials.',
-      'For Reels, describe the opening frame in creative and the physical action in shots in time order. Reel durations are fast (6s), studio (8s), extended_15 (15s), and extended_30 (30s). When asking Reel-length choices, list all four durations in the first Reel-related choice using short labels such as “Fast 6s”, “Studio 8s”, “Extended 15s”, “Extended 30s”; do not hide longer options unless the user asked to constrain them. Default to studio only when the user delegates. If their exact duration is unavailable, state the nearest supported duration.',
+      'For Reels, creative must describe ONLY the opening still photograph (frame 0): subject, wardrobe, setting, lighting — never mid-reel or end-card moments. shots are physical action in time order; shots[0] must depict that same opening frame; shots[1+] are later motion only. Reel durations are fast (6s), studio (8s), extended_15 (15s), and extended_30 (30s). When asking Reel-length choices, list all four durations in the first Reel-related choice using short labels such as “Fast 6s”, “Studio 8s”, “Extended 15s”, “Extended 30s”; do not hide longer options unless the user asked to constrain them. Default to studio only when the user delegates. If their exact duration is unavailable, state the nearest supported duration.',
       'After the customer picks a duration, set brief.reelProfile to exactly one of: fast, studio, extended_15, extended_30. Never put “8s”, “15 saniye”, or a sentence in reelProfile. Omit optional fields instead of sending null.',
       'If the customer asks for sound, dialogue, music or voiceover, set withAudio to the boolean true and keep spoken lines as storyboard notes. Fast and Studio (Veo) can render with audio. Extended (Kling) stays silent — say so once, then continue. Never claim a video was already created.',
       'When the customer supplies a tagline, CTA or end-card line (e.g. “Messign Engage”), copy it into brief.tagline with the exact spelling and spacing. Do not merge words (Messignengages), invent punctuation, or substitute a slogan. Put the same exact line in the last shot description.',
@@ -410,12 +410,17 @@ export async function draftLucyStudioContent(
 
   const caption = await draftOfferCaption({ brief: userBrief, title: brief.title, brandName: setup.brandName }, call);
   assertNoPersonalData(caption);
-  const imagePrompt = [
-    brief.channel === 'reel' ? `Match the first shot of the Reel exactly: ${brief.shots?.[0]}. ${brief.creative}` : brief.creative,
-    brief.product && setup.productTruth.some((item) => item.name === brief.product) ? `Show ${brief.product} accurately.` : '',
-    format === 'feed' ? 'Square 1:1 composition.' : 'Vertical 9:16 composition.',
-    'One coherent image with no lettering or watermark.',
-  ].filter(Boolean).join(' ');
+  const catalogProduct = brief.product && setup.productTruth.some((item) => item.name === brief.product)
+    ? brief.product
+    : undefined;
+  const imagePrompt = brief.channel === 'reel'
+    ? buildReelCoverPrompt(brief.shots?.[0] ?? brief.creative, brief.creative, { product: catalogProduct })
+    : [
+      brief.creative,
+      catalogProduct ? `Show ${catalogProduct} accurately.` : '',
+      format === 'feed' ? 'Square 1:1 composition.' : 'Vertical 9:16 composition.',
+      'One coherent image with no lettering or watermark.',
+    ].filter(Boolean).join(' ');
   const tagline = brief.tagline?.trim() ?? '';
   const withAudio = brief.withAudio === true && (brief.reelProfile === 'fast' || brief.reelProfile === 'studio' || !brief.reelProfile);
   const body = brief.channel === 'reel' && brief.shots ? saveReelPackage({

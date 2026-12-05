@@ -197,41 +197,53 @@ export function buildDirectInstagramFalPrompt(params: {
   const vertical = useSheet
     ? inferEcommerceVertical([sheet.product, sheet.place, materials].filter(Boolean).join('\n'))
     : null;
+  // Story/Reel covers are creator-directed stills that become motion — not Messign product posters.
+  const narrativeCover = params.aspectRatio === '9:16';
   const messignBrand =
+    !narrativeCover &&
     isMessignBrandStill({
       product: sheet.product,
       brief: params.userBrief,
       shopStill: vertical === 'bookstore' || vertical === 'florist',
     });
-  let scene = useSheet
-    ? offerStillSceneSentence({
-        product: messignBrand ? '' : sheet.product,
-        place: sheet.place,
-        materials: messignBrand ? '' : materials,
-        inFrame: messignBrand ? stripBrandCopy(sheet.inFrame) : sheet.inFrame,
-        keepOut: messignBrand ? stripBrandCopy(sheet.keepOut) : sheet.keepOut,
-        look,
-      })
-    : sceneFromImagePrompt(params.imagePrompt, params.userBrief);
-  if (messignBrand && !useSheet) scene = stripBrandCopy(scene);
+  const promptScene = sceneFromImagePrompt(params.imagePrompt, params.userBrief);
+  let scene = narrativeCover
+    ? promptScene
+    : useSheet
+      ? offerStillSceneSentence({
+          product: messignBrand ? '' : sheet.product,
+          place: sheet.place,
+          materials: messignBrand ? '' : materials,
+          inFrame: messignBrand ? stripBrandCopy(sheet.inFrame) : sheet.inFrame,
+          keepOut: messignBrand ? stripBrandCopy(sheet.keepOut) : sheet.keepOut,
+          look,
+        })
+      : promptScene;
+  // Software-product sheets often clear the subject (Messign Engage has no physical prop). Keep the creator prompt.
+  if (!scene.trim()) scene = promptScene;
+  if (messignBrand) scene = stripBrandCopy(scene);
   if (messignBrand && !scene.trim()) {
     scene = `${stillLook(look).opener} of a physical space with blank wall panels and blank screens. No letters, numbers, or logos.`;
   }
   const shopLine =
-    vertical === 'bookstore'
-      ? 'Show the named book in the named shop. Do not replace it with a flower still-life.'
-      : vertical === 'florist'
-        ? 'Show the named flowers in the named shop. Do not replace them with a bookstore aisle.'
-        : null;
+    narrativeCover
+      ? null
+      : vertical === 'bookstore'
+        ? 'Show the named book in the named shop. Do not replace it with a flower still-life.'
+        : vertical === 'florist'
+          ? 'Show the named flowers in the named shop. Do not replace them with a bookstore aisle.'
+          : null;
 
   const realismLines = stillRealismLines(look);
   const blankSignage = blankSignageLine();
-  const brandMark = brandMarkLine({
-    product: sheet.product,
-    brief: params.userBrief,
-    shopStill: vertical === 'bookstore' || vertical === 'florist',
-    logoAttached: params.brandLogoAttached === true,
-  });
+  const brandMark = narrativeCover
+    ? null
+    : brandMarkLine({
+        product: sheet.product,
+        brief: params.userBrief,
+        shopStill: vertical === 'bookstore' || vertical === 'florist',
+        logoAttached: params.brandLogoAttached === true,
+      });
 
   const frame = instagramFrameLine(params.aspectRatio);
   return [scene, shopLine, realismLines, blankSignage, brandMark, frame].filter(Boolean).join('\n\n').trim();
