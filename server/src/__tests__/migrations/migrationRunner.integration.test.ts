@@ -291,7 +291,12 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
 
     it('clean local database: the full current migration set (without 154, which is not on this branch) applies cleanly', async () => {
       const db = await newDb();
-      const dir = buildDir(155);
+      // Unbounded (every real file, not capped at 155): this branch was cut when 155 was the newest
+      // migration, but main has since gained more (156, 157, ...) via unrelated, already-merged PRs, and
+      // CI checks out this branch merged with current main. Capping at a number hardcoded when this test
+      // was written would silently stop testing "the full set" the moment main grows past it — found
+      // exactly this way, by CI failing once main added migrations past 155.
+      const dir = buildDir(Infinity);
       try {
         const result = await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
         expect(result.applied).toEqual(allRealFiles());
@@ -302,12 +307,14 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     it('a database already through migration 140 applies the remaining real migrations (141-153) plus 155 in one run', async () => {
       const db = await newDb();
       const dirTo140 = buildDir(140);
-      const dirFull = buildDir(155);
+      const dirFull = buildDir(155); // deliberately capped at 155 — this test is specifically about that range
       try {
         const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo140, ...quiet });
         expect(first.applied).toEqual(allRealFiles().filter((f) => numberOf(f) <= 140));
         const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
-        expect(second.applied).toEqual(allRealFiles().filter((f) => numberOf(f) > 140));
+        // Bounded to match dirFull's own cap (<=155), not left open-ended — main may have since gained
+        // migrations past 155 (unrelated, already-merged PRs) that dirFull never copied in.
+        expect(second.applied).toEqual(allRealFiles().filter((f) => numberOf(f) > 140 && numberOf(f) <= 155));
       } finally { rmSync(dirTo140, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
     }, 60_000);
 
