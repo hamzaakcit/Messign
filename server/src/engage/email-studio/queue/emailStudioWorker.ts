@@ -15,8 +15,41 @@ import {
   type EmailStudioJobPayload,
 } from './emailStudioQueue.js';
 import { emitEmailStudioProgress } from './emailStudioRealtime.js';
+import { rewriteEngageMergeTags } from '../exportMergeTags.js';
 
 const connection = redisConnection as unknown as ConnectionOptions;
+
+/**
+ * Persists compiled HTML onto the Lucy marketing_content draft (if linked).
+ * Failures are logged only — generation success must not depend on Lucy sync.
+ */
+async function syncCompiledHtmlToLucyDraft(params: {
+  organizationId: string;
+  projectId: string;
+  subjectLine: string;
+  htmlBody: string;
+  plainTextBody: string;
+  versionNumber: number;
+}): Promise<void> {
+  try {
+    const { syncAiEmailStudioHtmlToMarketingContent } = await import(
+      '../../../dal/marketing/content.js'
+    );
+    await syncAiEmailStudioHtmlToMarketingContent({
+      organizationId: params.organizationId,
+      projectId: params.projectId,
+      subjectLine: rewriteEngageMergeTags(params.subjectLine),
+      htmlBody: rewriteEngageMergeTags(params.htmlBody),
+      plainTextBody: rewriteEngageMergeTags(params.plainTextBody),
+      versionNumber: params.versionNumber,
+    });
+  } catch (err) {
+    logWarn('Email Studio Lucy draft sync failed', {
+      projectId: params.projectId,
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
 
 async function processEmailStudioJob(job: Job<EmailStudioJobPayload>): Promise<{ versionNumber: number }> {
   const startTime = Date.now();
@@ -80,6 +113,15 @@ async function processEmailStudioJob(job: Job<EmailStudioJobPayload>): Promise<{
           htmlByteSize: result.byteSize,
           compileAttempts: result.code.attempts,
         },
+      });
+
+      await syncCompiledHtmlToLucyDraft({
+        organizationId,
+        projectId,
+        subjectLine: result.copy?.subjectLine || 'Studio email',
+        htmlBody: result.html,
+        plainTextBody: result.plainText || '',
+        versionNumber: saved.version_number,
       });
 
       emitEmailStudioProgress(organizationId, {
@@ -156,6 +198,15 @@ async function processEmailStudioJob(job: Job<EmailStudioJobPayload>): Promise<{
         htmlByteSize: revResult.byteSize,
         compileAttempts: revResult.compileAttempts,
       },
+    });
+
+    await syncCompiledHtmlToLucyDraft({
+      organizationId,
+      projectId,
+      subjectLine: revResult.copyDeck?.subjectLine || 'Studio email',
+      htmlBody: revResult.compiledHtml,
+      plainTextBody: revResult.plainText || '',
+      versionNumber: saved.version_number,
     });
 
     emitEmailStudioProgress(organizationId, {

@@ -72,6 +72,15 @@ export interface CampaignExportResponse {
   versionNumber: number;
 }
 
+export interface PublishStudioTemplateResponse extends CampaignExportResponse {
+  templateId: string;
+  templateKey: string;
+  templateName: string;
+  version: number;
+  created: boolean;
+  marketingContentId: string | null;
+}
+
 export interface EmailStudioProject {
   id: string;
   title: string;
@@ -312,6 +321,29 @@ export function useExportToCampaignMutation() {
           }),
         },
       ),
+  });
+}
+
+/**
+ * Publishes compiled Studio HTML as an Engage email template (create or new version).
+ */
+export function usePublishStudioTemplateMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { projectId: string; versionNumber?: number; templateId?: string }) =>
+      fetchAPI<PublishStudioTemplateResponse>(
+        `/engage/email-studio/projects/${payload.projectId}/publish-template`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            ...(payload.versionNumber != null ? { versionNumber: payload.versionNumber } : {}),
+            ...(payload.templateId ? { templateId: payload.templateId } : {}),
+          }),
+        },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['engage', 'templates'] });
+    },
   });
 }
 
