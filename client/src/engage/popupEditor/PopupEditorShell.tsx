@@ -284,18 +284,22 @@ function EditorInner({
   // surfaced as an error, since from the user's point of view nothing went wrong (the newer save won).
   const saveSeqRef = useRef(0);
 
+  // The concurrency token's *own* latest-known value (migration 162: revision + draftId together — revision
+  // alone is not unique across a publish rotation, since a new draft row also restarts at 1). This is
+  // deliberately a ref separate from `campaign` / `baselineRef`: `campaign` (and the `pinnedCampaign` it
+  // comes from, in the parent) is pinned for a different reason entirely — it is Craft.js's *initial* mount
+  // data, which must never change just because metadata moved on — but a save mutation must always send the
+  // *current* acknowledged token, not the one from whenever this editor session happened to open. Seeded
+  // once from the opened draft, then advanced only by this editor's own successful saves (never by a
+  // background refetch of `campaign`, and never by guessing — only the server's own response is trusted).
+  const ackRef = useRef<{ revision: number; draftId: string }>({ revision: campaign.draft.revision, draftId: campaign.draft.id });
+
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
       const document = craftNodesToPopupDocument(nodes, schemaVersion);
-      // The draft's own `revision` as last known here is the optimistic-concurrency token (migration 162):
-      // if another tab/person has saved since, the server refuses rather than silently overwrites them. A
-      // plain counter, not `updatedAt` — two distinct accepted saves could otherwise share one timestamp.
-      // `expectedDraftId` travels with it: `revision` alone is not unique across a publish rotation (a new
-      // draft row also starts at revision 1), so the server pairs both to tell "same row, moved on" apart
-      // from "different row that happens to be at the same count".
       const version = await savePopupDraft(installation.id, campaign.id, {
-        designDocument: document, expectedRevision: campaign.draft.revision, expectedDraftId: campaign.draft.id,
+        designDocument: document, expectedRevision: ackRef.current.revision, expectedDraftId: ackRef.current.draftId,
       });
       return { version, document };
     },
@@ -305,6 +309,10 @@ function EditorInner({
     },
     onSuccess: ({ version, document }, _vars, context) => {
       if (context.seq !== saveSeqRef.current) return; // superseded by a newer save; this response is stale
+      // The token for the *next* save: always what the server just returned, never computed locally — so a
+      // second consecutive save in this same session is sent with the revision that is actually current, not
+      // the one this editor happened to open with (the bug Phase 8D.3 Finalization §2 fixes).
+      ackRef.current = { revision: version.revision, draftId: version.id };
       baselineRef.current = document;
       // The save that just completed captured the document at the moment `.mutate()` was called — if the
       // user kept editing while it was in flight, the live tree has since moved past it. Recomputing against

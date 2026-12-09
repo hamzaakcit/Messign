@@ -208,6 +208,103 @@ describe('popup editor: unsaved-changes handling', () => {
     expect(input.expectedDraftId).toBe(draft().id);
   });
 
+  type SaveInput = { expectedRevision?: number; expectedDraftId?: string };
+  function saveInput(callIndex: number): SaveInput {
+    return saveMock.mock.calls[callIndex]![2] as SaveInput;
+  }
+
+  // Phase 8D.3 Finalization §2/§5 regression: the pinned `campaign` object Craft.js is initialized from must
+  // never be the source of the save mutation's concurrency token — only the server's own last response may
+  // be. Before the fix, every save after the first resent the token the editor opened with, so the server
+  // (correctly) refused it as a conflict though nothing else had touched the draft.
+  it('a second consecutive save in the same session uses the revision the first save returned, not the one the editor opened with', async () => {
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 2, revision: 2 });
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 3, revision: 3 });
+    renderShell(vi.fn(), vi.fn());
+
+    await insertHeading();
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    expect(saveInput(0).expectedRevision).toBe(1);
+
+    await insertHeading();
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    // This is the regression itself: without the fix this is still `1` (the stale, already-consumed token),
+    // which the real server refuses with `draft_conflict` even though no one else touched the draft.
+    expect(saveInput(1).expectedRevision).toBe(2);
+    expect(saveInput(1).expectedDraftId).toBe(draft().id);
+
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    expect(screen.queryByTestId('popup-conflict-banner')).toBeNull();
+    // The editor is still the same mounted session — no remount was needed to pick up the new token.
+    expect(screen.getByTestId('toolbar-campaign-name')).toHaveTextContent(campaign().name);
+  });
+
+  it('five sequential edit-and-save cycles in one session each use the previous save\'s returned revision, with no false conflict', async () => {
+    for (let n = 2; n <= 6; n += 1) saveMock.mockResolvedValueOnce({ ...draft(), version: n, revision: n });
+    renderShell(vi.fn(), vi.fn());
+
+    for (let i = 0; i < 5; i += 1) {
+      await insertHeading();
+      fireEvent.click(screen.getByTestId('toolbar-save'));
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(i + 1));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+      expect(saveInput(i).expectedRevision).toBe(i + 1); // 1, 2, 3, 4, 5 — always the previous response's value
+    }
+    expect(screen.queryByTestId('popup-conflict-banner')).toBeNull();
+  });
+
+  it('an edit made while a save is in flight still gets saved with the in-flight save\'s returned revision, not the stale opening one', async () => {
+    let resolveFirst!: (v: PopupVersion) => void;
+    saveMock.mockImplementationOnce(() => new Promise<PopupVersion>((resolve) => { resolveFirst = resolve; }));
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 3, revision: 3 });
+    renderShell(vi.fn(), vi.fn());
+
+    await insertHeading(); // document A
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(saveInput(0).expectedRevision).toBe(1);
+
+    await insertHeading(); // document B, made while A's save is still pending
+    resolveFirst({ ...draft(), version: 2, revision: 2 });
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes')); // B still dirty
+
+    fireEvent.click(screen.getByTestId('toolbar-save')); // saves B
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveInput(1).expectedRevision).toBe(2); // A's acknowledged revision, not the stale opening `1`
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+  });
+
+  // A genuine conflict (two independent editing sessions, not this bug) must still be refused exactly as
+  // before — the fix above must not weaken real optimistic-concurrency protection. Two independent
+  // `PopupEditorShell` instances, both opened from the same revision-1 draft, stand in for two browser tabs.
+  it('a real two-session conflict is still reported correctly after the first session saves', async () => {
+    saveMock.mockImplementation((_inst: string, _camp: string, input: SaveInput) => {
+      if (input.expectedRevision === 1) return Promise.resolve({ ...draft(), version: 2, revision: 2 });
+      return Promise.reject(Object.assign(new Error('conflict'), { status: 409, body: { code: 'draft_conflict' } }));
+    });
+
+    renderShell(vi.fn(), vi.fn()); // session A
+    const sessionB = render(
+      <QueryClientProvider client={client()}>
+        <PopupEditorShell installation={INSTALLATION} campaign={campaign()} onExit={vi.fn()} onSaved={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    // Session A edits and saves first — succeeds, advances the real draft to revision 2.
+    fireEvent.click(await screen.findAllByTestId('library-item-heading').then((els) => els[0]!));
+    fireEvent.click(screen.getAllByTestId('toolbar-save')[0]!);
+    await waitFor(() => expect(screen.getAllByTestId('save-status')[0]).toHaveTextContent('Saved'));
+
+    // Session B never saw A's save — it still has its own opening (now-stale) token, so its save is a real conflict.
+    fireEvent.click(sessionB.getAllByTestId('library-item-heading')[0]!);
+    fireEvent.click(sessionB.getAllByTestId('toolbar-save')[0]!);
+    await waitFor(() => expect(sessionB.getAllByTestId('popup-conflict-banner')[0]).toBeInTheDocument());
+    // B's unsaved edit is kept, not discarded.
+    await waitFor(() => expect(sessionB.getAllByTestId('save-status')[0]).toHaveTextContent('Save conflict'));
+  });
+
   it('a conflict banner lets the user keep editing without discarding anything — typing further dismisses it', async () => {
     saveMock.mockRejectedValue(Object.assign(new Error('conflict'), { status: 409, body: { code: 'draft_conflict' } }));
     renderShell(vi.fn(), vi.fn());
