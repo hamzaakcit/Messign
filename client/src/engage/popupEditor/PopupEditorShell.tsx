@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Editor, Frame, useEditor, type SerializedNodes } from '@craftjs/core';
 import { LayoutGrid, Layers as LayersIcon, Monitor, Redo2, Save, Smartphone, Tablet, Undo2, X, Eye } from 'lucide-react';
@@ -419,7 +420,18 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDi
     setRemountNonce((n) => n + 1);
   }
 
-  return (
+  // Rendered through a portal to `document.body` (Phase 8D.3 Finalization §7): this is meant to take over the
+  // whole browser viewport, but it mounts inside the Lucy hub's own card chrome, which has a `backdrop-blur`
+  // a few levels up — and per the CSS spec, a `backdrop-filter` (like `transform` or `filter`) makes its
+  // element the containing block for any `position: fixed` descendant, so `inset-0` resized to that card's
+  // box instead of the viewport. That was the actual mechanism behind the viewport-toggle defect: "desktop"
+  // mode (a `width: 100%` canvas) measured against that shrunken box, sometimes ending up narrower than
+  // "tablet"'s fixed 768px — not merely visually subtle, but backwards. The portal is the general fix (it
+  // also makes the rest of the page correctly inert and non-interactive while the editor is open, which
+  // nesting inside the card never fully guaranteed); FormatCanvas's own `flex-shrink`/centering fix is still
+  // required on top of this, for the three modes to differ from each other at all once sized against the
+  // real viewport.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
       <Editor resolver={CRAFT_RESOLVER}>
         <EditorInner
@@ -434,6 +446,7 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDi
           onReload={handleReload}
         />
       </Editor>
-    </div>
+    </div>,
+    document.body,
   );
 }
