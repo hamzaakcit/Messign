@@ -48,7 +48,7 @@ function campaign() {
     draft: {
       id: 'draft-1', version: 1, format: 'centered_modal',
       designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } },
-      createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
+      createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
     },
     current: null,
   };

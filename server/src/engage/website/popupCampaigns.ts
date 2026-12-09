@@ -108,6 +108,16 @@ function validateDesignDocument(value: unknown): PopupDesignDocument {
   if (!result.ok) throw new WebsiteError(400, `Invalid designDocument: ${result.errors[0]?.message ?? 'invalid shape'}`, 'invalid_design');
   return result.document;
 }
+/** Optimistic-concurrency token for `savePopupDraft` (checkpoint 8D.3G): omitted means "save unconditionally"
+ * (the pre-existing, still-supported behavior); given, it must be a real instant — an unparseable value is a
+ * caller bug (400), not a conflict (409), so it is rejected distinctly from a stale-but-well-formed one. */
+export function validateExpectedUpdatedAt(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) {
+    throw new WebsiteError(400, 'Invalid expectedUpdatedAt', 'invalid');
+  }
+  return value;
+}
 
 export interface CreatePopupCampaignInput {
   name: unknown;
@@ -117,11 +127,11 @@ export interface CreatePopupCampaignInput {
   frequencyCaps?: unknown;
   designDocument?: unknown;
 }
-export interface SaveDraftInput { format?: unknown; designDocument?: unknown }
+export interface SaveDraftInput { format?: unknown; designDocument?: unknown; expectedUpdatedAt?: unknown }
 
 export interface PopupVersionView {
   id: string; version: number; format: PopupFormat; designDocument: PopupDesignDocument;
-  createdVia: 'manual' | 'ai_draft'; createdAt: string; publishedAt: string | null; isDraft: boolean; isCurrent: boolean;
+  createdVia: 'manual' | 'ai_draft'; createdAt: string; updatedAt: string; publishedAt: string | null; isDraft: boolean; isCurrent: boolean;
 }
 export interface PopupCampaignView {
   id: string; name: string; status: string; audienceRule: AudienceRule; trigger: PopupTrigger; frequencyCaps: PopupFrequencyCaps;
@@ -181,7 +191,7 @@ export async function listPopupCampaignVersions(orgId: string, installationId: s
   return withEngageTenant(orgId, async (c) => {
     await assertOwned(c, orgId, installationId, campaignId);
     const rows = await c.query<VersionRow>(
-      `SELECT id, version, format, design_document, created_via, created_at, published_at, superseded_at
+      `SELECT id, version, format, design_document, created_via, created_at, updated_at, published_at, superseded_at
          FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 ORDER BY version DESC`,
       [orgId, campaignId],
     );
@@ -191,7 +201,14 @@ export async function listPopupCampaignVersions(orgId: string, installationId: s
 
 /** Autosave: updates the campaign's one open draft in place. Refused once that draft has already been
  * published out from under the caller (the trigger in migration 154 would refuse the UPDATE anyway; this
- * check exists to give a clear 409 instead of a raw constraint error). */
+ * check exists to give a clear 409 instead of a raw constraint error).
+ *
+ * `expectedUpdatedAt` (migration 161, checkpoint 8D.3G): optional optimistic-concurrency token. Two tabs
+ * (or two people) autosaving the same draft used to be unconditional last-write-wins — the second save
+ * silently erased the first's edits with no signal to either caller. When the token is given and the row
+ * has moved on since the caller last read it, the UPDATE is refused (409 draft_conflict) rather than
+ * applied — the caller must reload the current draft before saving again. Omitting it keeps the old
+ * unconditional behavior, so existing callers are unaffected. */
 export async function savePopupDraft(
   orgId: string, installationId: string, campaignId: string, raw: SaveDraftInput,
 ): Promise<PopupVersionView> {
@@ -200,14 +217,27 @@ export async function savePopupDraft(
     const draft = await loadDraftRow(c, orgId, campaignId);
     const format = raw.format === undefined ? draft.format : validateFormat(raw.format);
     const designDocument = raw.designDocument === undefined ? (draft.design_document as PopupDesignDocument) : validateDesignDocument(raw.designDocument);
+    const expectedUpdatedAt = validateExpectedUpdatedAt(raw.expectedUpdatedAt);
     const updated = await c.query<VersionRow>(
       `UPDATE engage.website_popup_campaign_versions SET format = $1, design_document = $2::jsonb
         WHERE organization_id = $3 AND id = $4 AND published_at IS NULL
-        RETURNING id, version, format, design_document, created_via, created_at, published_at, superseded_at`,
-      [format, JSON.stringify(designDocument), orgId, draft.id],
+          AND ($5::timestamptz IS NULL OR updated_at = $5::timestamptz)
+        RETURNING id, version, format, design_document, created_via, created_at, updated_at, published_at, superseded_at`,
+      [format, JSON.stringify(designDocument), orgId, draft.id, expectedUpdatedAt ?? null],
     );
-    if (!updated.rows[0]) throw new WebsiteError(409, 'The draft has already been published; reload to get the new draft', 'draft_already_published');
-    return toVersionView(updated.rows[0]);
+    if (updated.rows[0]) return toVersionView(updated.rows[0]);
+    // The UPDATE matched no row — disambiguate why, so the caller gets the right 409 code: the draft may
+    // have been published (a pre-existing race, unrelated to the token) or it may simply have moved on
+    // since the caller's own last read (the race this token exists to catch). Re-reading here instead of
+    // folding both checks into one WHERE clause keeps each error message specific to its actual cause.
+    const current = await c.query<{ published_at: Date | null }>(
+      `SELECT published_at FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND id = $2`,
+      [orgId, draft.id],
+    );
+    if (!current.rows[0] || current.rows[0].published_at !== null) {
+      throw new WebsiteError(409, 'The draft has already been published; reload to get the new draft', 'draft_already_published');
+    }
+    throw new WebsiteError(409, 'This draft was changed elsewhere; reload before saving to avoid overwriting it', 'draft_conflict');
   });
 }
 
@@ -341,19 +371,19 @@ async function assertOwned(c: PoolClient, orgId: string, installationId: string,
 
 interface VersionRow {
   id: string; version: number; format: PopupFormat; design_document: PopupDesignDocument;
-  created_via: 'manual' | 'ai_draft'; created_at: Date; published_at: Date | null; superseded_at: Date | null;
+  created_via: 'manual' | 'ai_draft'; created_at: Date; updated_at: Date; published_at: Date | null; superseded_at: Date | null;
 }
 function toVersionView(row: VersionRow): PopupVersionView {
   return {
     id: row.id, version: row.version, format: row.format, designDocument: row.design_document, createdVia: row.created_via,
-    createdAt: row.created_at.toISOString(), publishedAt: row.published_at ? row.published_at.toISOString() : null,
+    createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), publishedAt: row.published_at ? row.published_at.toISOString() : null,
     isDraft: row.published_at === null, isCurrent: row.published_at !== null && row.superseded_at === null,
   };
 }
 
 async function loadDraftRow(c: PoolClient, orgId: string, campaignId: string): Promise<VersionRow> {
   const row = await c.query<VersionRow>(
-    `SELECT id, version, format, design_document, created_via, created_at, published_at, superseded_at
+    `SELECT id, version, format, design_document, created_via, created_at, updated_at, published_at, superseded_at
        FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 AND published_at IS NULL`,
     [orgId, campaignId],
   );
@@ -374,7 +404,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   if (!campaign) throw new WebsiteError(404, 'Campaign not found', 'not_found');
 
   const versions = await c.query<VersionRow>(
-    `SELECT id, version, format, design_document, created_via, created_at, published_at, superseded_at
+    `SELECT id, version, format, design_document, created_via, created_at, updated_at, published_at, superseded_at
        FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 AND (published_at IS NULL OR superseded_at IS NULL)`,
     [orgId, campaignId],
   );

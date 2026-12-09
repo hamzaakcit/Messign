@@ -96,6 +96,91 @@ describe.skipIf(!adminUrl)('website popup campaigns (real Postgres, HTTP)', () =
     expect((versions.json.versions as unknown[]).length).toBe(1);
   });
 
+  it('autosave omitting expectedUpdatedAt still saves unconditionally (pre-existing callers are unaffected)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('v1') } });
+    const second = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('v2') } });
+    expect(second.status).toBe(200);
+  });
+
+  it('autosave with the correct expectedUpdatedAt succeeds and returns a fresh updatedAt to chain the next save on', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const firstUpdatedAt = (created.json.draft as Record<string, unknown>).updatedAt as string;
+    expect(typeof firstUpdatedAt).toBe('string');
+
+    const saved = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('v2'), expectedUpdatedAt: firstUpdatedAt },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.json.updatedAt).toBeTruthy();
+    expect(saved.json.updatedAt).not.toBe(firstUpdatedAt);
+  });
+
+  it('autosave with a stale expectedUpdatedAt is refused as a conflict, not silently applied (checkpoint 8D.3G)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const staleUpdatedAt = (created.json.draft as Record<string, unknown>).updatedAt as string;
+
+    // Someone else's save moves the row on.
+    const first = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('Winner') },
+    });
+    expect(first.status).toBe(200);
+
+    // A second caller still holding the pre-save token must be refused, not allowed to overwrite the winner.
+    const conflicted = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('Loser'), expectedUpdatedAt: staleUpdatedAt },
+    });
+    expect(conflicted.status).toBe(409);
+    expect(conflicted.json.code).toBe('draft_conflict');
+
+    // The winner's content is untouched — the refused save was never applied.
+    const after = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}`, { token: t.admin, method: 'GET' });
+    const doc = (after.json.draft as Record<string, unknown>).designDocument as { root: { children: Array<{ props: { text: string } }> } };
+    expect(doc.root.children[0]!.props.text).toBe('Winner');
+  });
+
+  it('a stale token against the draft that publish just rolled over is also draft_conflict — the open draft is a different row now', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const staleUpdatedAt = (created.json.draft as Record<string, unknown>).updatedAt as string;
+
+    await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('Live') } });
+    const published = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/publish`, { token: t.admin, body: {} });
+    expect(published.status).toBe(200);
+
+    // staleUpdatedAt belonged to version 1 (now published); the open draft is version 2, a freshly cloned
+    // row with its own updated_at — a stale token against it is the same "the draft moved on" case, not the
+    // publish-race case (which would require a true concurrent save+publish on the very same still-open row).
+    const afterPublish = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('Too late'), expectedUpdatedAt: staleUpdatedAt },
+    });
+    expect(afterPublish.status).toBe(409);
+    expect(afterPublish.json.code).toBe('draft_conflict');
+  });
+
+  it('rejects a malformed expectedUpdatedAt as a 400, distinct from a stale-but-well-formed one', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const r = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('x'), expectedUpdatedAt: 'not-a-date' },
+    });
+    expect(r.status).toBe(400);
+    expect(r.json.code).toBe('invalid');
+  });
+
   it('publishing moves the draft to current and opens a new draft cloned from it — editing after publish never changes what is live', async () => {
     const t = await tenant();
     const inst = await install(t);

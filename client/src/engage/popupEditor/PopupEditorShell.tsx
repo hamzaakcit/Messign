@@ -24,7 +24,11 @@ import { Button, ErrorLine } from '../ui';
  * (a new id) remounts `<Frame>` with fresh initial data.
  */
 
-type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+
+function errorCode(err: unknown): string | undefined {
+  return (err as { body?: { code?: string } } | null)?.body?.code;
+}
 
 function EditorToolbar({
   installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
@@ -95,6 +99,13 @@ function SaveStatusBadge({ state, dirty }: { state: SaveState; dirty: boolean })
   if (state === 'idle') {
     if (!dirty) return null;
     return <span className="text-xs text-amber-600" data-testid="save-status">Unsaved changes</span>;
+  }
+  if (state === 'conflict') {
+    return (
+      <span className="text-xs text-red-600" data-testid="save-status">
+        Someone else edited this draft — reload before saving again
+      </span>
+    );
   }
   const text = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save failed';
   const cls = state === 'error' ? 'text-red-600' : 'text-app-muted';
@@ -185,7 +196,7 @@ function EditorInner({
     setDirty(isDirty);
     // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
     // showing once the saved content and the live draft have diverged again.
-    if (isDirty) setSaveState((prior) => (prior === 'saved' || prior === 'error' ? 'idle' : prior));
+    if (isDirty) setSaveState((prior) => (prior === 'saved' || prior === 'error' || prior === 'conflict' ? 'idle' : prior));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
 
@@ -214,7 +225,11 @@ function EditorInner({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
       const document = craftNodesToPopupDocument(nodes, schemaVersion);
-      const version = await savePopupDraft(installation.id, campaign.id, { designDocument: document });
+      // The draft's own `updatedAt` as last known here is the optimistic-concurrency token (migration 161):
+      // if another tab/person has saved since, the server refuses rather than silently overwrites them.
+      const version = await savePopupDraft(installation.id, campaign.id, {
+        designDocument: document, expectedUpdatedAt: campaign.draft.updatedAt,
+      });
       return { version, document };
     },
     onMutate: () => setSaveState('saving'),
@@ -230,7 +245,11 @@ function EditorInner({
       setSaveState(stillDirty ? 'idle' : 'saved');
       onSaved({ ...campaign, draft: version });
     },
-    onError: () => setSaveState('error'),
+    // `draft_conflict` means the UPDATE was refused, not applied — the live edits are intact and still
+    // dirty, but retrying blindly would just re-send the same stale token and conflict again, so this is
+    // reported distinctly from a generic failure: the user needs to reload the current draft, not just
+    // retry. (`dirty` is left exactly as it was; nothing here discards anything the user typed.)
+    onError: (err) => setSaveState(errorCode(err) === 'draft_conflict' ? 'conflict' : 'error'),
   });
 
   function requestExit(): void {

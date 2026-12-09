@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WebsiteError } from '../../engage/website/errors.js';
 import {
-  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupTrigger,
+  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupTrigger, validateExpectedUpdatedAt,
 } from '../../engage/website/popupCampaigns.js';
 
 /** Pure unit coverage for the campaign-level (not design-document) validators and the SDK eligibility
@@ -43,6 +43,22 @@ describe('parsePopupFrequencyCaps', () => {
   });
   it('rejects a boolean field given as a string', () => {
     expect(() => parsePopupFrequencyCaps({ suppressAfterDismiss: 'true' })).toThrow(WebsiteError);
+  });
+});
+
+describe('validateExpectedUpdatedAt', () => {
+  it('omitted (undefined or null) means "save unconditionally" — the pre-existing behavior', () => {
+    expect(validateExpectedUpdatedAt(undefined)).toBeUndefined();
+    expect(validateExpectedUpdatedAt(null)).toBeUndefined();
+  });
+  it('a real ISO instant passes through unchanged', () => {
+    expect(validateExpectedUpdatedAt('2026-06-01T12:00:00.000Z')).toBe('2026-06-01T12:00:00.000Z');
+  });
+  it('rejects a non-string', () => {
+    expect(() => validateExpectedUpdatedAt(12345)).toThrow(WebsiteError);
+  });
+  it('rejects a string that is not a parseable instant', () => {
+    expect(() => validateExpectedUpdatedAt('not-a-date')).toThrow(WebsiteError);
   });
 });
 

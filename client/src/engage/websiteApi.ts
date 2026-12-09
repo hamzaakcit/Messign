@@ -372,6 +372,7 @@ export interface PopupVersion {
   designDocument: PopupDesignDocument;
   createdVia: 'manual' | 'ai_draft';
   createdAt: string;
+  updatedAt: string;
   publishedAt: string | null;
   isDraft: boolean;
   isCurrent: boolean;
@@ -414,8 +415,13 @@ export async function listPopupCampaignVersions(installationId: string, campaign
   return body.versions;
 }
 /** Autosave/explicit-save both call this — it only ever touches the campaign's one open draft (ADR-027);
- * the published, live version never changes until an explicit `publishPopupDraft` call. */
-export async function savePopupDraft(installationId: string, campaignId: string, input: { format?: PopupFormat; designDocument?: PopupDesignDocument }): Promise<PopupVersion> {
+ * the published, live version never changes until an explicit `publishPopupDraft` call. `expectedUpdatedAt`
+ * is the optimistic-concurrency token (migration 161): pass the draft's own `updatedAt` as last read, and
+ * the server refuses (409 `draft_conflict`) rather than overwrites if someone else has saved since. */
+export async function savePopupDraft(
+  installationId: string, campaignId: string,
+  input: { format?: PopupFormat; designDocument?: PopupDesignDocument; expectedUpdatedAt?: string },
+): Promise<PopupVersion> {
   return fetchAPI<PopupVersion>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/draft`, {
     method: 'PUT',
     body: JSON.stringify(input),

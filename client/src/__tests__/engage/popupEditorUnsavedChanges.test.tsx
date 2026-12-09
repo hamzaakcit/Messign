@@ -27,7 +27,7 @@ function draft(): PopupVersion {
     // No `children` key (not an empty array) — craftSchema.ts's adapter normalizes "no children" this way,
     // never round-tripping to `children: []`, so the fixture must match that to start out clean/not-dirty.
     designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } },
-    createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
+    createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
   };
 }
 function campaign(): PopupCampaign {
@@ -76,7 +76,7 @@ function campaignWithRegistryProps(): PopupCampaign {
           ],
         },
       },
-      createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
+      createdVia: 'manual', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', publishedAt: null, isDraft: true, isCurrent: true,
     },
     current: null,
   };
@@ -177,6 +177,28 @@ describe('popup editor: unsaved-changes handling', () => {
 
     // A was saved, but the live document has since moved to B — must read dirty, not "Saved".
     expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes');
+  });
+
+  it('a draft_conflict save failure (checkpoint 8D.3G: another tab/person saved first) is reported distinctly, and the edit is kept, not discarded', async () => {
+    saveMock.mockRejectedValue(Object.assign(new Error('conflict'), { status: 409, body: { code: 'draft_conflict' } }));
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent(/Someone else edited this draft/));
+    // The refused save never touched the live tree — the edit is still there and still unsaved, not lost.
+    fireEvent.click(screen.getByTestId('toolbar-exit'));
+    expect(await screen.findByTestId('popup-discard')).toBeInTheDocument();
+  });
+
+  it('threads the draft\'s own updatedAt through as the concurrency token on save', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2 });
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(saveMock).toHaveBeenCalled());
+    const [, , input] = saveMock.mock.calls[0] as [string, string, { expectedUpdatedAt?: string }];
+    expect(input.expectedUpdatedAt).toBe(draft().updatedAt);
   });
 });
 
