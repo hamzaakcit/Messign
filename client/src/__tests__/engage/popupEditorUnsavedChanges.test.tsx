@@ -11,9 +11,14 @@ import type { PopupCampaign, PopupVersion, WebsiteInstallation } from '../../eng
  */
 
 const saveMock = vi.fn();
+const getCampaignMock = vi.fn();
 vi.mock('../../engage/websiteApi', async () => {
   const actual = await vi.importActual<typeof import('../../engage/websiteApi')>('../../engage/websiteApi');
-  return { ...actual, savePopupDraft: (...args: unknown[]) => saveMock(...args) };
+  return {
+    ...actual,
+    savePopupDraft: (...args: unknown[]) => saveMock(...args),
+    getPopupCampaign: (...args: unknown[]) => getCampaignMock(...args),
+  };
 });
 
 const INSTALLATION: WebsiteInstallation = {
@@ -23,7 +28,7 @@ const INSTALLATION: WebsiteInstallation = {
 
 function draft(): PopupVersion {
   return {
-    id: 'draft-1', version: 1, format: 'centered_modal',
+    id: 'draft-1', version: 1, revision: 1, format: 'centered_modal',
     // No `children` key (not an empty array) — craftSchema.ts's adapter normalizes "no children" this way,
     // never round-tripping to `children: []`, so the fixture must match that to start out clean/not-dirty.
     designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } },
@@ -65,7 +70,7 @@ function campaignWithRegistryProps(): PopupCampaign {
     id: 'camp-2', name: 'Promo', status: 'draft', audienceRule: { all: true }, trigger: { type: 'immediate' },
     frequencyCaps: {}, scheduledAt: null, endsAt: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
     draft: {
-      id: 'draft-2', version: 1, format: 'centered_modal',
+      id: 'draft-2', version: 1, revision: 1, format: 'centered_modal',
       designDocument: {
         schemaVersion: 'popup-v1',
         root: {
@@ -83,7 +88,7 @@ function campaignWithRegistryProps(): PopupCampaign {
 }
 
 describe('popup editor: unsaved-changes handling', () => {
-  beforeEach(() => { saveMock.mockReset(); });
+  beforeEach(() => { saveMock.mockReset(); getCampaignMock.mockReset(); });
 
   it('a saved heading `align` and button `style` do not read as dirty on a fresh mount (regression for the Phase 8D.3 craft.props-merge reorder)', async () => {
     render(
@@ -185,21 +190,76 @@ describe('popup editor: unsaved-changes handling', () => {
     await insertHeading();
     fireEvent.click(screen.getByTestId('toolbar-save'));
 
-    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent(/Someone else edited this draft/));
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Save conflict'));
+    expect(await screen.findByTestId('popup-conflict-banner')).toBeInTheDocument();
     // The refused save never touched the live tree — the edit is still there and still unsaved, not lost.
     fireEvent.click(screen.getByTestId('toolbar-exit'));
     expect(await screen.findByTestId('popup-discard')).toBeInTheDocument();
   });
 
-  it('threads the draft\'s own updatedAt through as the concurrency token on save', async () => {
-    saveMock.mockResolvedValue({ ...draft(), version: 2 });
+  it('threads the draft\'s own revision through as the concurrency token on save', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2, revision: 2 });
     renderShell(vi.fn(), vi.fn());
     await insertHeading();
     fireEvent.click(screen.getByTestId('toolbar-save'));
     await waitFor(() => expect(saveMock).toHaveBeenCalled());
-    const [, , input] = saveMock.mock.calls[0] as [string, string, { expectedUpdatedAt?: string }];
-    expect(input.expectedUpdatedAt).toBe(draft().updatedAt);
+    const [, , input] = saveMock.mock.calls[0] as [string, string, { expectedRevision?: number; expectedDraftId?: string }];
+    expect(input.expectedRevision).toBe(draft().revision);
+    expect(input.expectedDraftId).toBe(draft().id);
   });
+
+  it('a conflict banner lets the user keep editing without discarding anything — typing further dismisses it', async () => {
+    saveMock.mockRejectedValue(Object.assign(new Error('conflict'), { status: 409, body: { code: 'draft_conflict' } }));
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await screen.findByTestId('popup-conflict-banner');
+
+    await insertHeading(); // keep editing, as the banner invites
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+    expect(screen.queryByTestId('popup-conflict-banner')).toBeNull();
+  });
+
+  it('"Reload latest draft" requires confirmation, then discards local edits and remounts with the server\'s latest draft', async () => {
+    saveMock.mockRejectedValue(Object.assign(new Error('conflict'), { status: 409, body: { code: 'draft_conflict' } }));
+    const latest: PopupCampaign = { ...campaign(), draft: { ...draft(), version: 3, revision: 3 } };
+    getCampaignMock.mockResolvedValue(latest);
+    const onSaved = vi.fn();
+    renderShell(vi.fn(), onSaved);
+    await insertHeading();
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await screen.findByTestId('popup-conflict-banner');
+
+    // Clicking the reload action asks for confirmation first — it must not fetch or discard anything yet.
+    fireEvent.click(screen.getByTestId('popup-conflict-reload'));
+    expect(getCampaignMock).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('popup-conflict-reload-confirm')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('popup-conflict-reload-confirm'));
+    await waitFor(() => expect(getCampaignMock).toHaveBeenCalledWith(INSTALLATION.id, campaign().id));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(latest));
+    // The remounted editor opens clean on the freshly loaded draft — no conflict, no leftover "unsaved" badge.
+    await waitFor(() => expect(screen.queryByTestId('save-status')).toBeNull());
+  });
+
+  it('double-clicking Save while the first save is in flight issues only one request — the toolbar button disables itself', async () => {
+    saveMock.mockImplementation(() => new Promise<PopupVersion>(() => {})); // never resolves within this test
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('toolbar-save')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('toolbar-save')); // a disabled button fires no click in the DOM
+    expect(saveMock).toHaveBeenCalledTimes(1);
+  });
+
+  // The seq-based out-of-order guard in PopupEditorShell.tsx (an older save response landing after a newer
+  // one already applied must never overwrite it) has no path to exercise through today's UI, specifically
+  // because of the disabled-button test above: with only the explicit Save button as a trigger, two saves
+  // can never be in flight at once. It is deliberately written now anyway, as infrastructure for 8D.6
+  // autosave (spec Phase 8D.3 Finalization §5/§19), which will introduce a trigger not gated by that button
+  // (a timer) and make this race reachable. Re-verify it with a UI-level test once that lands.
 });
 
 describe('popup editor: browser-level navigation guard', () => {

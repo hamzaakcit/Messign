@@ -10,7 +10,7 @@ import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
-import { savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
+import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 
 /**
@@ -101,15 +101,68 @@ function SaveStatusBadge({ state, dirty }: { state: SaveState; dirty: boolean })
     return <span className="text-xs text-amber-600" data-testid="save-status">Unsaved changes</span>;
   }
   if (state === 'conflict') {
-    return (
-      <span className="text-xs text-red-600" data-testid="save-status">
-        Someone else edited this draft — reload before saving again
-      </span>
-    );
+    // The full explanation and the reload action live in the banner below the toolbar (ConflictBanner) —
+    // this badge is just the at-a-glance status, same role it plays for every other state.
+    return <span className="text-xs text-red-600" data-testid="save-status">Save conflict</span>;
   }
   const text = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save failed';
   const cls = state === 'error' ? 'text-red-600' : 'text-app-muted';
   return <span className={`text-xs ${cls}`} data-testid="save-status">{text}</span>;
+}
+
+/**
+ * Shown below the toolbar whenever a save was refused as a conflict (checkpoint 8D.3G). Unlike the badge,
+ * this is the surface that satisfies the four things the user must actually understand (spec Phase 8D.3
+ * Finalization §6): another version of this draft has been saved; their current changes were never
+ * persisted; those changes were never silently overwritten either (they are still sitting right here,
+ * unchanged, in the editor); and reloading to see the latest saved draft would discard them, so it is a
+ * deliberate, confirmed action, never automatic — there is no "save anyway" here, because that would be
+ * exactly the silent-overwrite this checkpoint exists to prevent.
+ */
+function ConflictBanner({ onReload }: { onReload: () => Promise<void> }): JSX.Element {
+  const [confirming, setConfirming] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+
+  async function confirmReload(): Promise<void> {
+    setReloading(true);
+    setReloadError(null);
+    try {
+      await onReload();
+    } catch {
+      setReloadError('Could not load the latest draft. Check your connection and try again.');
+    } finally {
+      setReloading(false);
+    }
+  }
+
+  return (
+    <div role="alert" data-testid="popup-conflict-banner" className="border-b border-app-border bg-red-50 px-4 py-3">
+      <p className="text-sm font-medium text-app-text">Someone else saved a newer version of this draft</p>
+      <p className="mt-0.5 text-sm text-app-text">
+        Your changes here were not saved, but they have not been lost or overwritten either — everything you
+        typed is still right here in the editor. Reloading will replace it with the latest saved draft and
+        discard your local changes, so it needs your confirmation first.
+      </p>
+      {!confirming ? (
+        <div className="mt-2 flex gap-2">
+          <Button testId="popup-conflict-keep-editing" onClick={() => setConfirming(false)}>Keep editing</Button>
+          <Button kind="danger" testId="popup-conflict-reload" onClick={() => setConfirming(true)}>Reload latest draft…</Button>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <p className="text-sm font-medium text-app-text">Discard your unsaved changes and load the latest saved draft?</p>
+          {reloadError && <p className="mt-1 text-sm text-red-600">{reloadError}</p>}
+          <div className="mt-2 flex gap-2">
+            <Button testId="popup-conflict-reload-cancel" onClick={() => setConfirming(false)} disabled={reloading}>Cancel</Button>
+            <Button kind="danger" testId="popup-conflict-reload-confirm" onClick={confirmReload} disabled={reloading}>
+              {reloading ? 'Loading…' : 'Discard and reload'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.Element {
@@ -140,11 +193,11 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
 }
 
 function EditorInner({
-  installation, campaign, viewport, onViewport, onExit, onSaved, onDirtyChange,
+  installation, campaign, viewport, onViewport, onExit, onSaved, onDirtyChange, onReload,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
-  onDirtyChange?: (dirty: boolean) => void;
+  onDirtyChange?: (dirty: boolean) => void; onReload: (fresh: PopupCampaign) => void;
 }): JSX.Element {
   const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -221,19 +274,37 @@ function EditorInner({
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [dirty]);
 
+  // Monotonic counter, bumped once per `.mutate()` call (in `onMutate`, which every call gets its own of).
+  // Guards against an out-of-order network response: if a second save is issued while the first is still in
+  // flight (not reachable through the toolbar button, which disables itself while saving, but reachable by
+  // a future autosave caller, per spec Phase 8D.3 Finalization §5), responses can arrive in either order.
+  // Without this, an older response landing after a newer one already applied could stomp the newer save's
+  // already-confirmed baseline/revision with stale data. Only the response whose sequence number is still
+  // the latest issued is allowed to update anything; an outdated one is silently dropped — not retried, not
+  // surfaced as an error, since from the user's point of view nothing went wrong (the newer save won).
+  const saveSeqRef = useRef(0);
+
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
       const document = craftNodesToPopupDocument(nodes, schemaVersion);
-      // The draft's own `updatedAt` as last known here is the optimistic-concurrency token (migration 161):
-      // if another tab/person has saved since, the server refuses rather than silently overwrites them.
+      // The draft's own `revision` as last known here is the optimistic-concurrency token (migration 162):
+      // if another tab/person has saved since, the server refuses rather than silently overwrites them. A
+      // plain counter, not `updatedAt` — two distinct accepted saves could otherwise share one timestamp.
+      // `expectedDraftId` travels with it: `revision` alone is not unique across a publish rotation (a new
+      // draft row also starts at revision 1), so the server pairs both to tell "same row, moved on" apart
+      // from "different row that happens to be at the same count".
       const version = await savePopupDraft(installation.id, campaign.id, {
-        designDocument: document, expectedUpdatedAt: campaign.draft.updatedAt,
+        designDocument: document, expectedRevision: campaign.draft.revision, expectedDraftId: campaign.draft.id,
       });
       return { version, document };
     },
-    onMutate: () => setSaveState('saving'),
-    onSuccess: ({ version, document }) => {
+    onMutate: () => {
+      setSaveState('saving');
+      return { seq: ++saveSeqRef.current };
+    },
+    onSuccess: ({ version, document }, _vars, context) => {
+      if (context.seq !== saveSeqRef.current) return; // superseded by a newer save; this response is stale
       baselineRef.current = document;
       // The save that just completed captured the document at the moment `.mutate()` was called — if the
       // user kept editing while it was in flight, the live tree has since moved past it. Recomputing against
@@ -249,8 +320,16 @@ function EditorInner({
     // dirty, but retrying blindly would just re-send the same stale token and conflict again, so this is
     // reported distinctly from a generic failure: the user needs to reload the current draft, not just
     // retry. (`dirty` is left exactly as it was; nothing here discards anything the user typed.)
-    onError: (err) => setSaveState(errorCode(err) === 'draft_conflict' ? 'conflict' : 'error'),
+    onError: (err, _vars, context) => {
+      if (context && context.seq !== saveSeqRef.current) return; // superseded; see onSuccess
+      setSaveState(errorCode(err) === 'draft_conflict' ? 'conflict' : 'error');
+    },
   });
+
+  async function reloadLatestDraft(): Promise<void> {
+    const fresh = await getPopupCampaign(installation.id, campaign.id);
+    onReload(fresh);
+  }
 
   function requestExit(): void {
     if (dirty) {
@@ -279,7 +358,8 @@ function EditorInner({
           </div>
         </div>
       )}
-      {save.isError && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
+      {saveState === 'conflict' && <ConflictBanner onReload={reloadLatestDraft} />}
+      {save.isError && saveState !== 'conflict' && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
       <div className="flex min-h-0 flex-1">
         <LeftSidebar targetContainerId={targetContainerId} />
         <div className="min-w-0 flex-1" data-testid="editor-canvas">
@@ -303,13 +383,39 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDi
   // Pinned to the campaign id (see file header) — Frame's initial `data` is read once, inside EditorInner,
   // from the `campaign` this component was first given for this id.
   const campaignId = campaign.id;
-  const pinnedCampaign = useMemo(() => campaign, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const basePinnedCampaign = useMemo(() => campaign, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A confirmed "reload latest draft" (from the conflict banner) is the one deliberate exception to "a
+  // background refetch never resets live edits": the user explicitly asked to discard their local changes
+  // and start from what the server now has. `reloadedCampaign` overrides the normal pin, and `remountNonce`
+  // forces `<EditorInner>` to remount with it — a prop change alone would not reset Craft.js's live tree or
+  // `baselineRef`, by the same design this file documents for the normal (non-reload) case above.
+  const [reloadedCampaign, setReloadedCampaign] = useState<PopupCampaign | null>(null);
+  const [remountNonce, setRemountNonce] = useState(0);
+  useEffect(() => { setReloadedCampaign(null); }, [campaignId]); // opening a different campaign drops any pending reload
+  const pinnedCampaign = reloadedCampaign ?? basePinnedCampaign;
+
+  // Notifying the parent (keeping its own copy of the campaign in sync with what the editor now shows) is
+  // deliberately a separate effect, not called directly from `handleReload`: that call lands in the middle
+  // of forcing `<EditorInner>` to remount (the `remountNonce` bump below), and Craft.js's own `<Frame>`
+  // performs further setState as it reinitializes on that remount — calling back up into the parent in the
+  // same tick raced with that and tripped React's "update while rendering a different component" warning.
+  // Deferring it to its own effect, after the remount has committed, avoids the race entirely.
+  useEffect(() => {
+    if (reloadedCampaign) onSaved(reloadedCampaign);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadedCampaign]);
+
+  function handleReload(fresh: PopupCampaign): void {
+    setReloadedCampaign(fresh);
+    setRemountNonce((n) => n + 1);
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
       <Editor resolver={CRAFT_RESOLVER}>
         <EditorInner
-          key={campaignId}
+          key={`${campaignId}:${remountNonce}`}
           installation={installation}
           campaign={pinnedCampaign}
           viewport={viewport}
@@ -317,6 +423,7 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDi
           onExit={onExit}
           onSaved={onSaved}
           onDirtyChange={onDirtyChange}
+          onReload={handleReload}
         />
       </Editor>
     </div>

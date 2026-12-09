@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WebsiteError } from '../../engage/website/errors.js';
 import {
-  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupTrigger, validateExpectedUpdatedAt,
+  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupTrigger, validateExpectedDraftId, validateExpectedRevision,
 } from '../../engage/website/popupCampaigns.js';
 
 /** Pure unit coverage for the campaign-level (not design-document) validators and the SDK eligibility
@@ -46,19 +46,41 @@ describe('parsePopupFrequencyCaps', () => {
   });
 });
 
-describe('validateExpectedUpdatedAt', () => {
+describe('validateExpectedRevision', () => {
   it('omitted (undefined or null) means "save unconditionally" — the pre-existing behavior', () => {
-    expect(validateExpectedUpdatedAt(undefined)).toBeUndefined();
-    expect(validateExpectedUpdatedAt(null)).toBeUndefined();
+    expect(validateExpectedRevision(undefined)).toBeUndefined();
+    expect(validateExpectedRevision(null)).toBeUndefined();
   });
-  it('a real ISO instant passes through unchanged', () => {
-    expect(validateExpectedUpdatedAt('2026-06-01T12:00:00.000Z')).toBe('2026-06-01T12:00:00.000Z');
+  it('a positive integer passes through unchanged', () => {
+    expect(validateExpectedRevision(1)).toBe(1);
+    expect(validateExpectedRevision(42)).toBe(42);
+  });
+  it('rejects a non-number', () => {
+    expect(() => validateExpectedRevision('1')).toThrow(WebsiteError);
+    expect(() => validateExpectedRevision('2026-06-01T12:00:00.000Z')).toThrow(WebsiteError);
+  });
+  it('rejects a non-integer', () => {
+    expect(() => validateExpectedRevision(1.5)).toThrow(WebsiteError);
+  });
+  it('rejects zero or a negative number — revision starts at 1 and only increases', () => {
+    expect(() => validateExpectedRevision(0)).toThrow(WebsiteError);
+    expect(() => validateExpectedRevision(-1)).toThrow(WebsiteError);
+  });
+});
+
+describe('validateExpectedDraftId', () => {
+  it('omitted (undefined or null) passes through as undefined', () => {
+    expect(validateExpectedDraftId(undefined)).toBeUndefined();
+    expect(validateExpectedDraftId(null)).toBeUndefined();
+  });
+  it('a non-empty string passes through unchanged', () => {
+    expect(validateExpectedDraftId('d1a2b3c4-0000-0000-0000-000000000000')).toBe('d1a2b3c4-0000-0000-0000-000000000000');
   });
   it('rejects a non-string', () => {
-    expect(() => validateExpectedUpdatedAt(12345)).toThrow(WebsiteError);
+    expect(() => validateExpectedDraftId(42)).toThrow(WebsiteError);
   });
-  it('rejects a string that is not a parseable instant', () => {
-    expect(() => validateExpectedUpdatedAt('not-a-date')).toThrow(WebsiteError);
+  it('rejects an empty string', () => {
+    expect(() => validateExpectedDraftId('')).toThrow(WebsiteError);
   });
 });
 
