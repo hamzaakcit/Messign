@@ -74,8 +74,22 @@ async function main(): Promise<void> {
   const blockedCustomer = await pick('blocked');
   if (!sentCustomer || !blockedCustomer) throw new Error('The simulation produced no sent or no blocked message');
 
+  // A website installation for the pop-up editor browser tests (Phase 8D.3 Finalization §8/§15) — the
+  // campaign itself is created through the UI in those tests, the same way templates/segments/journeys are.
+  // `ENGAGE_WEBSITE_ENVIRONMENT` must match what the webServer entry in playwright.engage.config.ts sets,
+  // since the running app process (not this script) is what actually serves the installation afterwards.
+  process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
+  const { createInstallation, activateInstallation } = await import('../engage/website/installations.js');
+  const created = await createInstallation(org, t.admin.userId, { origin: `https://e2e-shop-${suffix}.example.com`, environment: 'production' });
+  // Activation requires a current domain verification; skip the real DNS/meta-tag challenge for this seed the
+  // same way engageWebsitePopupPublic.integration.test.ts's own installation fixture already does.
+  await admin.query(
+    `UPDATE engage.website_installations SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+       WHERE organization_id = $1 AND id = $2`, [org, created.id]);
+  const installation = await activateInstallation(org, created.id);
+
   mkdirSync(path.dirname(seedFile), { recursive: true });
-  writeFileSync(seedFile, JSON.stringify({ email, password, organizationId: org, sentCustomer, blockedCustomer }, null, 2), { mode: 0o600 });
+  writeFileSync(seedFile, JSON.stringify({ email, password, organizationId: org, sentCustomer, blockedCustomer, installationId: installation.id }, null, 2), { mode: 0o600 });
   await db.closeEngagePool();
   await admin.end();
   const legacy = await import('../db/index.js');
