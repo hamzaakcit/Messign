@@ -100,6 +100,9 @@ function renderButton(node: PopupNode, ctx: RenderContext): HTMLElement {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = str(node.props.label, 'Continue');
+  // 'secondary'/'link' get a modifier class; 'primary' (and no `style` at all, the pre-existing default)
+  // adds nothing, so a campaign saved before this property existed renders byte-for-byte as before.
+  if (node.props.style === 'secondary' || node.props.style === 'link') btn.classList.add(`ms-style-${node.props.style}`);
   const action = node.props.action;
   btn.addEventListener('click', () => {
     if (action && typeof action === 'object' && !Array.isArray(action)) ctx.onAction(action as Record<string, unknown>, node);

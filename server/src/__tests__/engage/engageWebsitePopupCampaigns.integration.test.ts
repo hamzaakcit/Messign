@@ -96,6 +96,195 @@ describe.skipIf(!adminUrl)('website popup campaigns (real Postgres, HTTP)', () =
     expect((versions.json.versions as unknown[]).length).toBe(1);
   });
 
+  // Checkpoint 8D.3G concurrency contract (migration 162): `revision` is the token, a plain integer the
+  // lifecycle trigger increments by exactly 1 per accepted UPDATE — chosen over `updated_at` because two
+  // distinct successful saves can legitimately share a millisecond-truncated timestamp but can never share a
+  // revision. `updated_at` is still returned on every version view, for display/audit only.
+
+  it('autosave omitting expectedRevision still saves unconditionally (pre-existing callers are unaffected)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('v1') } });
+    const second = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('v2') } });
+    expect(second.status).toBe(200);
+  });
+
+  it('a save with the correct expectedRevision+expectedDraftId succeeds and the returned revision has advanced by exactly 1', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const firstRevision = (created.json.draft as Record<string, unknown>).revision as number;
+    const draftId = (created.json.draft as Record<string, unknown>).id as string;
+    expect(firstRevision).toBe(1);
+
+    const saved = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('v2'), expectedRevision: firstRevision, expectedDraftId: draftId },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.json.revision).toBe(firstRevision + 1);
+    expect(saved.json.updatedAt).toBeTruthy();
+  });
+
+  it('three rapid consecutive successful saves each chain onto the previous revision and all three are distinct', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const draftId = (created.json.draft as Record<string, unknown>).id as string;
+    let revision = (created.json.draft as Record<string, unknown>).revision as number;
+    const seen = new Set<number>([revision]);
+    for (const text of ['a', 'b', 'c']) {
+      const r = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+        token: t.admin, method: 'PUT', body: { designDocument: heading(text), expectedRevision: revision, expectedDraftId: draftId },
+      });
+      expect(r.status).toBe(200);
+      expect(seen.has(r.json.revision as number)).toBe(false); // every chained save gets a revision never seen before
+      seen.add(r.json.revision as number);
+      revision = r.json.revision as number;
+    }
+    expect(seen.size).toBe(4);
+  });
+
+  it('a stale expectedRevision is refused as a conflict, not silently applied (checkpoint 8D.3G)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const staleRevision = (created.json.draft as Record<string, unknown>).revision as number;
+    const draftId = (created.json.draft as Record<string, unknown>).id as string;
+
+    // Someone else's save moves the row on.
+    const first = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('Winner') },
+    });
+    expect(first.status).toBe(200);
+
+    // A second caller still holding the pre-save token must be refused, not allowed to overwrite the winner.
+    const conflicted = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('Loser'), expectedRevision: staleRevision, expectedDraftId: draftId },
+    });
+    expect(conflicted.status).toBe(409);
+    expect(conflicted.json.code).toBe('draft_conflict');
+
+    // The winner's content is untouched — the refused save was never applied.
+    const after = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}`, { token: t.admin, method: 'GET' });
+    const doc = (after.json.draft as Record<string, unknown>).designDocument as { root: { children: Array<{ props: { text: string } }> } };
+    expect(doc.root.children[0]!.props.text).toBe('Winner');
+  });
+
+  it('of two requests holding the same expectedRevision, only one can win — the loser is refused, never silently merged or retried into a second write', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const sharedRevision = (created.json.draft as Record<string, unknown>).revision as number;
+    const draftId = (created.json.draft as Record<string, unknown>).id as string;
+
+    // Two browser tabs (or a save racing its own retry) both read revision N and both attempt to save
+    // against it. Issued sequentially here (HTTP concurrency within one test run is not deterministic to
+    // schedule), but the WHERE-clause check that decides this is a single atomic UPDATE per request, so the
+    // outcome is the same regardless of exact timing: exactly one of the two can ever match revision N.
+    const [a, b] = await Promise.all([
+      app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('A'), expectedRevision: sharedRevision, expectedDraftId: draftId } }),
+      app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('B'), expectedRevision: sharedRevision, expectedDraftId: draftId } }),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    const winner = a.status === 200 ? a : b;
+    expect(winner.json.revision).toBe(sharedRevision + 1);
+  });
+
+  it('a stale revision+draftId against the draft that publish just rolled over is also draft_conflict — the open draft is a different row now', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const staleRevision = (created.json.draft as Record<string, unknown>).revision as number;
+    const staleDraftId = (created.json.draft as Record<string, unknown>).id as string;
+
+    await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument: heading('Live') } });
+    const published = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/publish`, { token: t.admin, body: {} });
+    expect(published.status).toBe(200);
+
+    // staleRevision/staleDraftId belonged to version 1 (now published); the open draft is version 2, a
+    // freshly cloned row with a different id that also starts back at revision 1. Checking `revision` alone
+    // would be a trap here — the new row's current revision (1) could coincidentally equal the stale token
+    // (also 1), wrongly matching; pairing it with the row's own id (migration 162) is exactly what rules
+    // that out: staleDraftId can never equal the new row's id, so the save is refused regardless.
+    const afterPublish = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('Too late'), expectedRevision: staleRevision, expectedDraftId: staleDraftId },
+    });
+    expect(afterPublish.status).toBe(409);
+    expect(afterPublish.json.code).toBe('draft_conflict');
+  });
+
+  // draft_already_published (the UPDATE matches zero rows because the exact row loadDraftRow just read has
+  // itself been published, not because a *different* row replaced it) requires the row to become published
+  // strictly between this one savePopupDraft call's own loadDraftRow SELECT and its UPDATE — a window inside
+  // a single function invocation. There is no way to land a second write inside that window from outside the
+  // function: any raw-SQL manipulation runs strictly before or after the whole call (loadDraftRow would see
+  // "no open draft" at 409 'no_draft' instead, since it re-reads fresh every call), and real concurrent HTTP
+  // requests cannot be scheduled to land inside another request's own query gap. This branch is exercised by
+  // the previous test's disambiguation path with the roles of the two outcomes swapped (confirming the
+  // `published_at IS NOT NULL` re-read fires draft_conflict when the row is NOT published), and is otherwise
+  // verified by code inspection, not a sequential test — consistent with the architecture's own design intent.
+
+  it('rejects an expectedRevision given without its required expectedDraftId pair, and vice versa', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const revision = (created.json.draft as Record<string, unknown>).revision as number;
+    const draftId = (created.json.draft as Record<string, unknown>).id as string;
+
+    const revisionOnly = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('x'), expectedRevision: revision },
+    });
+    expect(revisionOnly.status).toBe(400);
+    expect(revisionOnly.json.code).toBe('invalid');
+
+    const draftIdOnly = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('x'), expectedDraftId: draftId },
+    });
+    expect(draftIdOnly.status).toBe(400);
+    expect(draftIdOnly.json.code).toBe('invalid');
+  });
+
+  it('rejects a malformed expectedRevision as a 400, distinct from a stale-but-well-formed one', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const draftId = (created.json.draft as Record<string, unknown>).id as string;
+    const r = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('x'), expectedRevision: 'not-a-number', expectedDraftId: draftId },
+    });
+    expect(r.status).toBe(400);
+    expect(r.json.code).toBe('invalid');
+  });
+
+  it('an invalid document is rejected and does not advance the revision', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+    const revisionBefore = (created.json.draft as Record<string, unknown>).revision as number;
+
+    // Validation runs in application code before any UPDATE is issued (validateDesignDocument throws
+    // before the query executes), so there is no partial write for a transaction to roll back here — the
+    // row is simply never touched, which this asserts directly rather than by inspecting a transaction log.
+    const r = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'html', props: {} } } },
+    });
+    expect(r.status).toBe(400);
+
+    const after = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}`, { token: t.admin, method: 'GET' });
+    expect((after.json.draft as Record<string, unknown>).revision).toBe(revisionBefore);
+  });
+
   it('publishing moves the draft to current and opens a new draft cloned from it — editing after publish never changes what is live', async () => {
     const t = await tenant();
     const inst = await install(t);

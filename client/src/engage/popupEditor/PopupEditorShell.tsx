@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Editor, Frame, useEditor, type SerializedNodes } from '@craftjs/core';
 import { LayoutGrid, Layers as LayersIcon, Monitor, Redo2, Save, Smartphone, Tablet, Undo2, X, Eye } from 'lucide-react';
 import { craftNodesToPopupDocument, popupDocumentToCraftNodes } from './craftSchema';
 import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
+import { stableStringify } from './documentEquality';
 import { CRAFT_RESOLVER } from './craftComponents';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
-import { savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
+import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 
 /**
@@ -23,7 +25,11 @@ import { Button, ErrorLine } from '../ui';
  * (a new id) remounts `<Frame>` with fresh initial data.
  */
 
-type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+
+function errorCode(err: unknown): string | undefined {
+  return (err as { body?: { code?: string } } | null)?.body?.code;
+}
 
 function EditorToolbar({
   installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
@@ -95,9 +101,69 @@ function SaveStatusBadge({ state, dirty }: { state: SaveState; dirty: boolean })
     if (!dirty) return null;
     return <span className="text-xs text-amber-600" data-testid="save-status">Unsaved changes</span>;
   }
+  if (state === 'conflict') {
+    // The full explanation and the reload action live in the banner below the toolbar (ConflictBanner) —
+    // this badge is just the at-a-glance status, same role it plays for every other state.
+    return <span className="text-xs text-red-600" data-testid="save-status">Save conflict</span>;
+  }
   const text = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save failed';
   const cls = state === 'error' ? 'text-red-600' : 'text-app-muted';
   return <span className={`text-xs ${cls}`} data-testid="save-status">{text}</span>;
+}
+
+/**
+ * Shown below the toolbar whenever a save was refused as a conflict (checkpoint 8D.3G). Unlike the badge,
+ * this is the surface that satisfies the four things the user must actually understand (spec Phase 8D.3
+ * Finalization §6): another version of this draft has been saved; their current changes were never
+ * persisted; those changes were never silently overwritten either (they are still sitting right here,
+ * unchanged, in the editor); and reloading to see the latest saved draft would discard them, so it is a
+ * deliberate, confirmed action, never automatic — there is no "save anyway" here, because that would be
+ * exactly the silent-overwrite this checkpoint exists to prevent.
+ */
+function ConflictBanner({ onReload }: { onReload: () => Promise<void> }): JSX.Element {
+  const [confirming, setConfirming] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+
+  async function confirmReload(): Promise<void> {
+    setReloading(true);
+    setReloadError(null);
+    try {
+      await onReload();
+    } catch {
+      setReloadError('Could not load the latest draft. Check your connection and try again.');
+    } finally {
+      setReloading(false);
+    }
+  }
+
+  return (
+    <div role="alert" data-testid="popup-conflict-banner" className="border-b border-app-border bg-red-50 px-4 py-3">
+      <p className="text-sm font-medium text-app-text">Someone else saved a newer version of this draft</p>
+      <p className="mt-0.5 text-sm text-app-text">
+        Your changes here were not saved, but they have not been lost or overwritten either — everything you
+        typed is still right here in the editor. Reloading will replace it with the latest saved draft and
+        discard your local changes, so it needs your confirmation first.
+      </p>
+      {!confirming ? (
+        <div className="mt-2 flex gap-2">
+          <Button testId="popup-conflict-keep-editing" onClick={() => setConfirming(false)}>Keep editing</Button>
+          <Button kind="danger" testId="popup-conflict-reload" onClick={() => setConfirming(true)}>Reload latest draft…</Button>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <p className="text-sm font-medium text-app-text">Discard your unsaved changes and load the latest saved draft?</p>
+          {reloadError && <p className="mt-1 text-sm text-red-600">{reloadError}</p>}
+          <div className="mt-2 flex gap-2">
+            <Button testId="popup-conflict-reload-cancel" onClick={() => setConfirming(false)} disabled={reloading}>Cancel</Button>
+            <Button kind="danger" testId="popup-conflict-reload-confirm" onClick={confirmReload} disabled={reloading}>
+              {reloading ? 'Loading…' : 'Discard and reload'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.Element {
@@ -128,10 +194,11 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
 }
 
 function EditorInner({
-  installation, campaign, viewport, onViewport, onExit, onSaved,
+  installation, campaign, viewport, onViewport, onExit, onSaved, onDirtyChange, onReload,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
+  onDirtyChange?: (dirty: boolean) => void; onReload: (fresh: PopupCampaign) => void;
 }): JSX.Element {
   const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -155,37 +222,123 @@ function EditorInner({
   // writing one), and `craftNodesToPopupDocument` never re-emits that form. Comparing an un-normalized
   // baseline against an always-normalized "current" would flag a campaign as dirty the instant it opens,
   // with nothing actually edited.
+  //
+  // This round-trip still does not make "baseline" byte-identical to "current": Craft.js's own engine
+  // (never exercised by this synchronous round-trip, only by the real `<Frame>` mount `current` reads from)
+  // merges each resolved component's static `craft.props` defaults into a freshly-mounted node's props as
+  // `{...craft.props, ...suppliedProps}`, which reorders object keys whenever a node carries a prop outside
+  // its component's declared defaults (e.g. a heading's `align`, a button's `style` — exactly the Phase
+  // 8D.3 property-registry fields) without changing any value. `JSON.stringify` is order-sensitive, so that
+  // harmless reorder alone used to read as a real edit on the very first render — this phase's own version
+  // of the 8D.2 false-dirty-state bug. `stableStringify` below recursively sorts object keys before
+  // comparing, so the dirty check is a genuine structural diff, not a textual one.
+  // `craftNodesToPopupDocument`'s second argument defaults to the *current* `POPUP_SCHEMA_VERSION` — correct
+  // for a brand-new document, but wrong to rely on implicitly here: once a second schema version exists,
+  // defaulting would silently upgrade an older campaign's `schemaVersion` on every save, rather than leaving
+  // a document the server already accepted exactly as it was ("do not rewrite published campaign documents",
+  // spec Section 4). Passing the document's own version through explicitly makes that the opened document's
+  // actual version always wins, never the constant.
+  const schemaVersion = campaign.draft.designDocument.schemaVersion;
   const baselineRef = useRef<PopupDesignDocument>(
-    craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument)),
+    craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument), schemaVersion),
   );
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    const current = craftNodesToPopupDocument(query.getSerializedNodes());
-    const isDirty = JSON.stringify(current) !== JSON.stringify(baselineRef.current);
+    const current = craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion);
+    const isDirty = stableStringify(current) !== stableStringify(baselineRef.current);
     setDirty(isDirty);
     // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
     // showing once the saved content and the live draft have diverged again.
-    if (isDirty) setSaveState((prior) => (prior === 'saved' || prior === 'error' ? 'idle' : prior));
+    if (isDirty) setSaveState((prior) => (prior === 'saved' || prior === 'error' || prior === 'conflict' ? 'idle' : prior));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
+
+  // Propagates to the Website hub (WebsiteView) so it can guard sub-tab and main-nav moves the same way
+  // it already guards the consent editor, and clears itself on unmount so closing the editor never leaves
+  // a stale "dirty" flag registered upstream.
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty]);
+
+  // Browser-level navigation (refresh, tab close) has no React lifecycle to hook into, so it needs its own
+  // native listener — registered only while dirty, torn down the instant it isn't, per spec Section 2.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onLeave = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [dirty]);
+
+  // Monotonic counter, bumped once per `.mutate()` call (in `onMutate`, which every call gets its own of).
+  // Guards against an out-of-order network response: if a second save is issued while the first is still in
+  // flight (not reachable through the toolbar button, which disables itself while saving, but reachable by
+  // a future autosave caller, per spec Phase 8D.3 Finalization §5), responses can arrive in either order.
+  // Without this, an older response landing after a newer one already applied could stomp the newer save's
+  // already-confirmed baseline/revision with stale data. Only the response whose sequence number is still
+  // the latest issued is allowed to update anything; an outdated one is silently dropped — not retried, not
+  // surfaced as an error, since from the user's point of view nothing went wrong (the newer save won).
+  const saveSeqRef = useRef(0);
+
+  // The concurrency token's *own* latest-known value (migration 162: revision + draftId together — revision
+  // alone is not unique across a publish rotation, since a new draft row also restarts at 1). This is
+  // deliberately a ref separate from `campaign` / `baselineRef`: `campaign` (and the `pinnedCampaign` it
+  // comes from, in the parent) is pinned for a different reason entirely — it is Craft.js's *initial* mount
+  // data, which must never change just because metadata moved on — but a save mutation must always send the
+  // *current* acknowledged token, not the one from whenever this editor session happened to open. Seeded
+  // once from the opened draft, then advanced only by this editor's own successful saves (never by a
+  // background refetch of `campaign`, and never by guessing — only the server's own response is trusted).
+  const ackRef = useRef<{ revision: number; draftId: string }>({ revision: campaign.draft.revision, draftId: campaign.draft.id });
 
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
-      const document = craftNodesToPopupDocument(nodes);
-      const version = await savePopupDraft(installation.id, campaign.id, { designDocument: document });
+      const document = craftNodesToPopupDocument(nodes, schemaVersion);
+      const version = await savePopupDraft(installation.id, campaign.id, {
+        designDocument: document, expectedRevision: ackRef.current.revision, expectedDraftId: ackRef.current.draftId,
+      });
       return { version, document };
     },
-    onMutate: () => setSaveState('saving'),
-    onSuccess: ({ version, document }) => {
-      setSaveState('saved');
+    onMutate: () => {
+      setSaveState('saving');
+      return { seq: ++saveSeqRef.current };
+    },
+    onSuccess: ({ version, document }, _vars, context) => {
+      if (context.seq !== saveSeqRef.current) return; // superseded by a newer save; this response is stale
+      // The token for the *next* save: always what the server just returned, never computed locally — so a
+      // second consecutive save in this same session is sent with the revision that is actually current, not
+      // the one this editor happened to open with (the bug Phase 8D.3 Finalization §2 fixes).
+      ackRef.current = { revision: version.revision, draftId: version.id };
       baselineRef.current = document;
-      setDirty(false);
+      // The save that just completed captured the document at the moment `.mutate()` was called — if the
+      // user kept editing while it was in flight, the live tree has since moved past it. Recomputing against
+      // the *current* tree (rather than unconditionally clearing `dirty`) is what makes the editor report
+      // "document A was saved, document B is still unsaved" instead of a stale "Saved" badge over live edits.
+      const current = craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion);
+      const stillDirty = stableStringify(current) !== stableStringify(document);
+      setDirty(stillDirty);
+      setSaveState(stillDirty ? 'idle' : 'saved');
       onSaved({ ...campaign, draft: version });
     },
-    onError: () => setSaveState('error'),
+    // `draft_conflict` means the UPDATE was refused, not applied — the live edits are intact and still
+    // dirty, but retrying blindly would just re-send the same stale token and conflict again, so this is
+    // reported distinctly from a generic failure: the user needs to reload the current draft, not just
+    // retry. (`dirty` is left exactly as it was; nothing here discards anything the user typed.)
+    onError: (err, _vars, context) => {
+      if (context && context.seq !== saveSeqRef.current) return; // superseded; see onSuccess
+      setSaveState(errorCode(err) === 'draft_conflict' ? 'conflict' : 'error');
+    },
   });
+
+  async function reloadLatestDraft(): Promise<void> {
+    const fresh = await getPopupCampaign(installation.id, campaign.id);
+    onReload(fresh);
+  }
 
   function requestExit(): void {
     if (dirty) {
@@ -214,7 +367,8 @@ function EditorInner({
           </div>
         </div>
       )}
-      {save.isError && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
+      {saveState === 'conflict' && <ConflictBanner onReload={reloadLatestDraft} />}
+      {save.isError && saveState !== 'conflict' && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
       <div className="flex min-h-0 flex-1">
         <LeftSidebar targetContainerId={targetContainerId} />
         <div className="min-w-0 flex-1" data-testid="editor-canvas">
@@ -230,28 +384,69 @@ function EditorInner({
   );
 }
 
-export function PopupEditorShell({ installation, campaign, onExit, onSaved }: {
+export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDirtyChange }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; onExit: () => void; onSaved: (c: PopupCampaign) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }): JSX.Element {
   const [viewport, setViewport] = useState<EditorViewport>('desktop');
   // Pinned to the campaign id (see file header) — Frame's initial `data` is read once, inside EditorInner,
   // from the `campaign` this component was first given for this id.
   const campaignId = campaign.id;
-  const pinnedCampaign = useMemo(() => campaign, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const basePinnedCampaign = useMemo(() => campaign, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return (
+  // A confirmed "reload latest draft" (from the conflict banner) is the one deliberate exception to "a
+  // background refetch never resets live edits": the user explicitly asked to discard their local changes
+  // and start from what the server now has. `reloadedCampaign` overrides the normal pin, and `remountNonce`
+  // forces `<EditorInner>` to remount with it — a prop change alone would not reset Craft.js's live tree or
+  // `baselineRef`, by the same design this file documents for the normal (non-reload) case above.
+  const [reloadedCampaign, setReloadedCampaign] = useState<PopupCampaign | null>(null);
+  const [remountNonce, setRemountNonce] = useState(0);
+  useEffect(() => { setReloadedCampaign(null); }, [campaignId]); // opening a different campaign drops any pending reload
+  const pinnedCampaign = reloadedCampaign ?? basePinnedCampaign;
+
+  // Notifying the parent (keeping its own copy of the campaign in sync with what the editor now shows) is
+  // deliberately a separate effect, not called directly from `handleReload`: that call lands in the middle
+  // of forcing `<EditorInner>` to remount (the `remountNonce` bump below), and Craft.js's own `<Frame>`
+  // performs further setState as it reinitializes on that remount — calling back up into the parent in the
+  // same tick raced with that and tripped React's "update while rendering a different component" warning.
+  // Deferring it to its own effect, after the remount has committed, avoids the race entirely.
+  useEffect(() => {
+    if (reloadedCampaign) onSaved(reloadedCampaign);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadedCampaign]);
+
+  function handleReload(fresh: PopupCampaign): void {
+    setReloadedCampaign(fresh);
+    setRemountNonce((n) => n + 1);
+  }
+
+  // Rendered through a portal to `document.body` (Phase 8D.3 Finalization §7): this is meant to take over the
+  // whole browser viewport, but it mounts inside the Lucy hub's own card chrome, which has a `backdrop-blur`
+  // a few levels up — and per the CSS spec, a `backdrop-filter` (like `transform` or `filter`) makes its
+  // element the containing block for any `position: fixed` descendant, so `inset-0` resized to that card's
+  // box instead of the viewport. That was the actual mechanism behind the viewport-toggle defect: "desktop"
+  // mode (a `width: 100%` canvas) measured against that shrunken box, sometimes ending up narrower than
+  // "tablet"'s fixed 768px — not merely visually subtle, but backwards. The portal is the general fix (it
+  // also makes the rest of the page correctly inert and non-interactive while the editor is open, which
+  // nesting inside the card never fully guaranteed); FormatCanvas's own `flex-shrink`/centering fix is still
+  // required on top of this, for the three modes to differ from each other at all once sized against the
+  // real viewport.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
       <Editor resolver={CRAFT_RESOLVER}>
         <EditorInner
-          key={campaignId}
+          key={`${campaignId}:${remountNonce}`}
           installation={installation}
           campaign={pinnedCampaign}
           viewport={viewport}
           onViewport={setViewport}
           onExit={onExit}
           onSaved={onSaved}
+          onDirtyChange={onDirtyChange}
+          onReload={handleReload}
         />
       </Editor>
-    </div>
+    </div>,
+    document.body,
   );
 }

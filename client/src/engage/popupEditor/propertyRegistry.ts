@@ -1,0 +1,177 @@
+/**
+ * Property registry (Phase 8D.3B/C/F). Covers all 18 component types the schema defines — see
+ * phase-8d3a-architecture-audit.md §2/§3 for the full inventory and the reasoning behind this shape.
+ *
+ * This is a data table describing *how* an already-schema-valid property is edited — it has no authority
+ * over what is valid. Every `control`'s constraints below are copied by hand from the corresponding zod
+ * shape in `server/src/engage/website/popupSchema.ts` (the actual trust boundary); this file must be kept
+ * in sync with that one the same way the SDK's own hand-rolled schema already is (ADR-028/029), not
+ * re-derived automatically — there is no runtime zod-introspection step, by design (audit §3). A field
+ * only appears here when the SDK renderer (`sdk/src/popupRender.ts`) actually reads it — e.g. `checkbox`'s
+ * schema shape (`fieldProps`) technically allows a `placeholder`, but `renderCheckbox` never reads one, so
+ * it is deliberately left out of this table rather than exposed as a dead control.
+ *
+ * `optional` must match the zod shape exactly: `true` for a prop the shape marks `.optional()` (omitting
+ * the key is valid, so a Reset button may delete it), `false` for one the shape requires (every node of
+ * this type is created with the key already present — see each component's `.craft.props` default in
+ * `craftComponents.tsx` — and deleting it would make the document fail server validation on save, so no
+ * Reset is offered; `GenericField` enforces this). Getting this wrong in either direction is a correctness
+ * bug, not a cosmetic one: marking a required field `optional` lets a user reset their way to an
+ * unsaveable document; marking an optional field `false` permanently denies "revert to renderer default."
+ *
+ * A type with no entry here is not claimed as done: `PropertiesPanel` falls back to the pre-8D.3 summary
+ * view for it.
+ */
+
+export type ControlKind =
+  | { kind: 'text'; maxLength?: number; placeholder?: string; pattern?: RegExp; patternHint?: string }
+  | { kind: 'multiline'; maxLength?: number }
+  | { kind: 'number'; min: number; max: number; step?: number }
+  | { kind: 'select'; options: ReadonlyArray<{ value: string; label: string }>; numeric?: boolean }
+  | { kind: 'segmented'; options: ReadonlyArray<{ value: string; label: string }> }
+  | { kind: 'toggle' }
+  | { kind: 'color' }
+  | { kind: 'url' }
+  | { kind: 'datetime' }
+  /** Renders `ActionPropertyField` (actionEditor.tsx) against this field's own key — `button.action` and
+   * `form.submitAction` both use this, generically, instead of PropertiesPanel special-casing a type name. */
+  | { kind: 'action' };
+
+export type PropertyGroupName = 'content' | 'style' | 'layout';
+
+export interface PropertyFieldDef {
+  key: string;
+  label: string;
+  group: PropertyGroupName;
+  control: ControlKind;
+  /** Whether the server's zod shape marks this prop `.optional()` — see the file-level comment; governs
+   * whether a Reset control may ever be shown for this field. */
+  optional: boolean;
+  /** Absent in the document means "renderer default" — a reset deletes the key rather than writing this
+   * value back in (audit §3's normalization contract). This value is only what the control displays when
+   * the key is absent. For a required field (`optional: false`) this is only the seed value new instances
+   * are created with (`craftComponents.tsx`'s `.craft.props`), never a state the control can revert to. */
+  default: unknown;
+  /** Progressive disclosure (spec §15): hide this field unless a sibling prop currently equals the given
+   * value — e.g. `countdown.expiredMessage` only makes sense once `expiredBehavior` is `show_message`.
+   * Purely a display filter; never affects what is read, written or validated. */
+  visibleWhen?: { key: string; equals: unknown };
+}
+
+const ALIGN_OPTIONS = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }] as const;
+const FIELD_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+const FIELD_NAME_HINT = 'Lowercase letters, numbers and underscores only, starting with a letter.';
+
+/** `name`/`label`[/`placeholder`/`required`] for `input_field`/`email_field`/`phone_field` — identical
+ * shape (`fieldProps`), differing only in which fields the renderer reads (see file header; `checkbox`
+ * shares the schema shape but not this helper, since it has no `placeholder`). */
+function textFieldEntries(): PropertyFieldDef[] {
+  return [
+    { key: 'name', label: 'Field name', group: 'content', optional: false, default: 'field_name', control: { kind: 'text', maxLength: 64, pattern: FIELD_NAME_PATTERN, patternHint: FIELD_NAME_HINT } },
+    { key: 'label', label: 'Label', group: 'content', optional: false, default: 'Label', control: { kind: 'text', maxLength: 150 } },
+    { key: 'placeholder', label: 'Placeholder', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },
+    { key: 'required', label: 'Required field', group: 'content', optional: true, default: false, control: { kind: 'toggle' } },
+  ];
+}
+
+export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
+  heading: [
+    { key: 'text', label: 'Text', group: 'content', optional: false, control: { kind: 'text', maxLength: 300 }, default: 'Heading' },
+    {
+      key: 'level', label: 'Heading level', group: 'content', optional: false, default: 2,
+      control: { kind: 'select', numeric: true, options: [1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `H${n}` })) },
+    },
+    { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+  ],
+  text: [
+    { key: 'text', label: 'Text', group: 'content', optional: false, control: { kind: 'multiline', maxLength: 2000 }, default: 'Text' },
+    { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+  ],
+  image: [
+    { key: 'src', label: 'Image URL', group: 'content', optional: false, control: { kind: 'url' }, default: '' },
+    { key: 'alt', label: 'Alt text', group: 'content', optional: false, control: { kind: 'text', maxLength: 300, placeholder: 'Describes the image for screen readers' }, default: '' },
+    {
+      key: 'objectFit', label: 'Fit', group: 'style', optional: true, default: 'cover',
+      control: { kind: 'select', options: [{ value: 'cover', label: 'Cover (crop to fill)' }, { value: 'contain', label: 'Contain (show whole image)' }] },
+    },
+  ],
+  button: [
+    { key: 'label', label: 'Label', group: 'content', optional: false, control: { kind: 'text', maxLength: 100 }, default: 'Button' },
+    { key: 'action', label: 'When clicked', group: 'content', optional: false, control: { kind: 'action' }, default: { type: 'close' } },
+    {
+      key: 'style', label: 'Style', group: 'style', optional: true, default: 'primary',
+      control: { kind: 'segmented', options: [{ value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'link', label: 'Link' }] },
+    },
+  ],
+  spacer: [
+    { key: 'height', label: 'Height (px)', group: 'layout', optional: false, control: { kind: 'number', min: 0, max: 400 }, default: 16 },
+  ],
+  container: [
+    { key: 'background', label: 'Background color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
+    { key: 'padding', label: 'Padding (px)', group: 'layout', optional: true, control: { kind: 'number', min: 0, max: 200 }, default: 0 },
+  ],
+
+  // --- Phase 8D.3F: the remaining 12 component types -----------------------------------------------
+
+  input_field: textFieldEntries(),
+  email_field: textFieldEntries(),
+  phone_field: textFieldEntries(),
+  checkbox: [
+    { key: 'name', label: 'Field name', group: 'content', optional: false, default: 'opt_in', control: { kind: 'text', maxLength: 64, pattern: FIELD_NAME_PATTERN, patternHint: FIELD_NAME_HINT } },
+    { key: 'label', label: 'Label', group: 'content', optional: false, default: 'Checkbox', control: { kind: 'text', maxLength: 150 } },
+    { key: 'required', label: 'Required field', group: 'content', optional: true, default: false, control: { kind: 'toggle' } },
+  ],
+  divider: [],
+  countdown: [
+    { key: 'endsAt', label: 'Ends at', group: 'content', optional: false, default: '', control: { kind: 'datetime' } },
+    {
+      key: 'expiredBehavior', label: 'When it ends', group: 'content', optional: false, default: 'hide',
+      control: { kind: 'select', options: [{ value: 'hide', label: 'Hide the countdown' }, { value: 'show_message', label: 'Show a message' }] },
+    },
+    {
+      key: 'expiredMessage', label: 'Expired message', group: 'content', optional: true, default: 'Offer expired',
+      control: { kind: 'text', maxLength: 200 }, visibleWhen: { key: 'expiredBehavior', equals: 'show_message' },
+    },
+  ],
+  coupon_code: [
+    { key: 'code', label: 'Coupon code', group: 'content', optional: false, default: 'CODE10', control: { kind: 'text', maxLength: 64, pattern: /^[A-Za-z0-9_-]{1,64}$/, patternHint: 'Letters, numbers, underscores and hyphens only.' } },
+    { key: 'revealLabel', label: 'Reveal button label', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 100 } },
+  ],
+  close_button: [
+    { key: 'ariaLabel', label: 'Accessible label', group: 'content', optional: true, default: 'Close', control: { kind: 'text', maxLength: 100, placeholder: 'Close' } },
+  ],
+  // `category` options mirror CONSENT_CATEGORIES in server/src/engage/website/popupSchema.ts by hand,
+  // same convention as every other constraint in this file.
+  consent_checkbox: [
+    {
+      key: 'category', label: 'Consent category', group: 'content', optional: false, default: 'website_marketing',
+      control: {
+        kind: 'select',
+        options: [
+          { value: 'essential', label: 'Essential' }, { value: 'analytics', label: 'Analytics' },
+          { value: 'personalization', label: 'Personalization' }, { value: 'website_marketing', label: 'Marketing' },
+        ],
+      },
+    },
+    { key: 'label', label: 'Label', group: 'content', optional: false, default: 'I agree', control: { kind: 'text', maxLength: 300 } },
+    { key: 'required', label: 'Required field', group: 'content', optional: true, default: false, control: { kind: 'toggle' } },
+  ],
+  columns: [
+    {
+      key: 'count', label: 'Columns', group: 'layout', optional: false, default: 2,
+      control: { kind: 'select', numeric: true, options: [{ value: '2', label: '2 columns' }, { value: '3', label: '3 columns' }] },
+    },
+  ],
+  form: [
+    { key: 'submitAction', label: 'On submit', group: 'content', optional: false, control: { kind: 'action' }, default: { type: 'submit_form' } },
+    { key: 'successMessage', label: 'Success message', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 300 } },
+  ],
+  step: [
+    { key: 'title', label: 'Step title', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },
+  ],
+};
+
+export const PROPERTY_GROUP_LABELS: Record<PropertyGroupName, string> = { content: 'Content', style: 'Style', layout: 'Layout' };
