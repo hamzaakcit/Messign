@@ -94,12 +94,17 @@ was received (the application's own installation-row lock, `docs/architecture/de
 serializes writes but does not control the database clock those writes are timestamped with). Migration
 162 removes `recorded_at` from the comparison entirely, so this cannot recur going forward.
 
-The concrete risk if it already happened: a visitor who withdrew consent after previously granting it
-could have the cache keep showing `granted` while the ledger correctly recorded `withdrawn` — i.e. a
-withdrawal silently not taking effect for anything that reads `website_consent_state` (not the ledger).
-The opposite direction (a stale `withdrawn` hiding a real `granted`) is also possible in principle but
-has no compliance consequence by itself, since it only makes the system more restrictive than it should
-be.
+Either direction is a data-integrity defect and both are worth reporting in full, never assumed away:
+- A stale `granted` surviving a real `withdrawn` means the cache keeps telling a visitor-facing check
+  (`categoryGranted()`) that consent still holds when the ledger says it was taken back. This is the
+  higher-priority case: it risks treating someone as opted in when their own, correctly-recorded
+  decision was to opt out.
+- A stale `withdrawn` (or `denied`) hiding a real `granted` means the cache under-represents consent the
+  visitor actually gave — a different but still real defect (an inaccurate consent record, and
+  potentially an incorrectly blocked category), not a "safe because it's more restrictive" non-issue.
+  Whether, and how, either direction carries a legal consequence is a question for the people who can
+  give that assessment, not something this runbook or a coding agent should conclude on its own — report
+  the facts (direction, counts, identifiers) and let that review happen separately.
 
 Whether this has actually affected any real decision: per this project's own operating notes, the
 engage product has no live tenants yet (development stage only) — so there is currently no production
@@ -109,10 +114,10 @@ coding agent). Once real tenants exist, running this script against that databas
 separate, explicit authorization, never on a coding agent's own judgment — is how to find out whether any
 of their historical decisions were ever affected before relying on this assessment again.
 
-If a mismatch is ever found on a database that has real tenant data, treat it as the compliance question
-it is, not just a data-integrity one: a stale `granted` is a GDPR/KVKK-relevant failure to honor a
-withdrawal, and reporting it should say which direction each mismatch points for exactly that reason
-(see "If it finds something," above).
+If a mismatch is ever found on a database that has real tenant data, report exactly what the script
+printed and which direction each mismatch points (see "If it finds something," above) to the person who
+can authorize next steps and, for anything that may carry a legal consequence, arrange the appropriate
+legal review before characterizing it further yourself.
 
 ## Expected result on a database that already has the fix
 

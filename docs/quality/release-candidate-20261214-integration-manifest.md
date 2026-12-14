@@ -33,6 +33,20 @@ draft-concurrency migration from PR #156, renumbered from its original 162 to re
 Both are additive-only (new trigger function / new columns — see each file), consistent with this
 project's "migration before code" release discipline (`docs/runbooks/release-and-rollback.md`).
 
+## Historical form-action compatibility — verified, not assumed
+
+Re-checked beyond "no UI existed to set a non-default `submitAction`": on `origin/main`, **the entire
+website-popup-campaign feature does not exist at all** — server schema included, not just the editor.
+`server/src/engage/website/popupSchema.ts` is absent from `main`'s history entirely; `git log --all`
+shows its origin commits (`3d73e0a5` "Phase 8B - popup campaign database and lifecycle", `052ba26c`
+"Phase 8C - website pop-up rendering runtime and public API") are ancestors of PR #149's branch only,
+confirmed via `git merge-base --is-ancestor`, and are not reachable from `main`. The only "popup" on
+`main` is an unrelated legacy Company-OS feature (`server/src/routes/marketing/popups.ts`, a flat
+`name`/`body_html` record with no relation to `PopupNode`/`submitAction` at all). There is therefore no
+earlier API, admin tool, or seed path that could have created a canonical document with a non-default
+`submitAction` — not because no UI existed, but because no version of this feature, in any form, has
+ever been reachable from `main`.
+
 ## Test results (integration-candidate-20261214, fresh scratch DB, 2026-12-14)
 
 | Suite | Result |
