@@ -21,7 +21,9 @@ import { canInsertComponentType } from './structuralRules';
  * does not need this — it drives Craft.js's own drag tracking, which already consults the same rules.
  */
 
-const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+/** Keyed by `LibraryItem.icon`; exported so other editor panels (the Layers panel's per-type icons) show
+ * the exact same icon for a given schema type, rather than maintaining a second lookup by hand. */
+export const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Square, Columns3, MoveVertical, Minus, Heading, Type, Image, MousePointerClick, X, Timer, Ticket,
   ClipboardList, TextCursorInput, Mail, Phone, CheckSquare, ShieldCheck, Layers,
 };

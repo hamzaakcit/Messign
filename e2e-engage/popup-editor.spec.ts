@@ -119,3 +119,55 @@ test.describe('pop-up editor: the viewport toggle produces distinct, measured wi
     });
   }
 });
+
+test.describe('pop-up editor: Layers panel rename and reordering (Phase 8D.4B)', () => {
+  test('a real double-click rename, reset-to-automatic, and an Up-button reorder all work against the live Craft.js tree', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Layers ${suffix}`);
+
+    // Insert a heading, then a button, via the existing keyboard/click-accessible insertion path — both
+    // land as root-level siblings, heading first.
+    await heading(page).click();
+    await page.getByTestId('library-item-button').click();
+
+    await page.getByTestId('tab-layers').click();
+    const layersPanel = page.getByTestId('layers-panel');
+    const rows = layersPanel.getByRole('treeitem');
+    // Row 0 is always the root container; insertion order puts the heading at row 1, the button at row 2.
+    // Locating by position (not by text) survives the rename below, which replaces the heading row's own
+    // text content with a plain "Hero Headline" — a `hasText: 'Heading'` filter would stop matching it.
+    const headingRow = rows.nth(1);
+    const buttonRow = rows.nth(2);
+    await expect(headingRow).toContainText('Heading');
+    await expect(buttonRow).toContainText('Button');
+
+    // Rename the heading layer: double-click its label to enter inline edit, type a custom name, commit
+    // with Enter. The Rename/reset/reorder controls are CSS :hover-revealed (Tailwind `group-hover`), so
+    // a real pointer hover — not just a click — is required first, exactly as a user would discover them.
+    await headingRow.hover();
+    await headingRow.locator('[data-testid^="layer-label-"]').dblclick();
+    const renameInput = layersPanel.locator('input[data-testid^="layer-rename-input-"]');
+    await expect(renameInput).toBeVisible();
+    await renameInput.fill('Hero Headline');
+    await renameInput.press('Enter');
+    await expect(headingRow).toContainText('Hero Headline');
+    await expect(headingRow).not.toContainText('Heading — Hero Headline');
+
+    // Reset-to-automatic: only offered once a custom name exists, removes it, auto name comes back.
+    await headingRow.hover();
+    await headingRow.getByLabel('Reset to automatic name').click();
+    await expect(headingRow).not.toContainText('Hero Headline');
+    await expect(headingRow).toContainText('Heading');
+
+    // Reorder: the button (inserted second, so below the heading) moves up one slot via the real engine's
+    // `actions.move`, swapping with the heading — verified by DOM order, not just that a click happened.
+    await buttonRow.hover();
+    await buttonRow.getByLabel('Move up').click();
+    await expect(rows.nth(1)).toContainText('Button');
+    await expect(rows.nth(2)).toContainText('Heading');
+
+    // None of this is persisted-but-unsaved by accident, and none of it touched the save/conflict machinery.
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+  });
+});

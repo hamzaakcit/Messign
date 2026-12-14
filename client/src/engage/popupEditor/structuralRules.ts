@@ -120,15 +120,27 @@ function maxRelativeDepth(helpers: NodeHelpersType, nodeId: string): number {
 
 /**
  * The three size/depth caps every container type shares, independent of any type-specific allow-list.
- * Checked against the *target* (`self`) and the nodes about to move in. This deliberately does not sum
- * every incoming node's own descendant count before comparing to `MAX_NODES` for a multi-node drag — an
- * approximation, acceptable per the architecture doc §3 ("client-side rejection is UX, not the trust
- * boundary"): `validatePopupDesign` re-checks the final document on every save regardless of what this
- * editor's UI allowed through, so an edge case here under-rejecting is a UX miss, never a safety gap.
+ * Checked against the *target* (`self`) and the nodes about to move in. This backs only `canMoveIn`,
+ * which Craft.js calls for an *existing* node's drag/move (never for a brand-new one — `canInsertOneMore`
+ * below is the insert-time counterpart with its own, simpler "+1" accounting). That distinction matters
+ * for two of the three checks:
+ *   - A node already parented under `self` (a same-container reorder — 8D.4B's Up/Down controls, and
+ *     8D.4C's future in-panel drag) must not be counted as a *new* child of `self`: `self`'s own child
+ *     count does not change when one of its existing children just changes position among its siblings.
+ *     Without this, reordering the last slot of a container already at `MAX_CHILDREN` would wrongly be
+ *     rejected as "31 children," even though the move adds none.
+ *   - No `actions.move` of an existing node ever changes the document's *total* node count — it leaves
+ *     one parent's list and joins another's, so the total is the same before and after regardless of
+ *     where it moves from or to. Adding `incoming.length` to `totalNodeCount` here (as earlier code did)
+ *     double-counted every moved node against its own document, which would reject a legitimate move in a
+ *     document already at exactly `MAX_NODES` even though the move keeps the total unchanged.
+ * Depth has no equivalent double-count risk: `self`'s own depth and the moved node's relative depth are
+ * both read fresh from the live tree, so the check is correct whether or not `self` was already its parent.
  */
 function withinSizeAndDepthCaps(incoming: Node[], self: Node, helpers: NodeHelpersType): boolean {
-  if (helpers(self.id).childNodes().length + incoming.length > MAX_CHILDREN) return false;
-  if (totalNodeCount(helpers) + incoming.length > MAX_NODES) return false;
+  const joiningSelf = incoming.filter((node) => node.data.parent !== self.id);
+  if (helpers(self.id).childNodes().length + joiningSelf.length > MAX_CHILDREN) return false;
+  if (totalNodeCount(helpers) > MAX_NODES) return false;
   const selfDepth = depthOf(helpers, self.id);
   return incoming.every((node) => selfDepth + 1 + maxRelativeDepth(helpers, node.id) <= MAX_NODE_DEPTH);
 }

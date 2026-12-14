@@ -149,6 +149,51 @@ describe('structural rules enforced by the real Craft.js engine (Phase 8D.4A)', 
     expect(query.node('target').descendants()).toContain('extra');
   });
 
+  it('accepts a same-parent reorder (swap with next sibling) even when the parent is already at MAX_CHILDREN (30) — the move adds no child', async () => {
+    const children = Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, type: 'text', props: {} }));
+    const doc: PopupDesignDocument = {
+      schemaVersion: 'popup-v1',
+      root: { id: 'root', type: 'container', props: {}, children: [{ id: 'target', type: 'container', props: {}, children }] },
+    };
+    const { actions, query } = await mountEditor(popupDocumentToCraftNodes(doc));
+    // Craft.js's own move semantics insert-then-remove-old-occurrence: moving an element forward within
+    // its own array needs target index = desiredFinalIndex + 1 (confirmed empirically; see
+    // layerReorder.ts's own doc comment). c0 (index 0) swapping with c1 (index 1) needs target index 2.
+    act(() => { actions.move('c0', 'target', 2); });
+    const order = query.node('target').get().data.nodes;
+    expect(order.slice(0, 2)).toEqual(['c1', 'c0']);
+    expect(order).toHaveLength(30);
+  });
+
+  it('accepts a move of an existing node when the whole document is already at MAX_NODES (300) — the move adds no node', async () => {
+    // root + a + movable + b + ten filler containers (<=29 leaves each, so no single parent ever nears
+    // MAX_CHILDREN) totaling exactly 300 nodes, so this move tests MAX_NODES specifically, not MAX_CHILDREN.
+    const fillers: PopupNode[] = [];
+    let remaining = 300 - 4;
+    let fi = 0;
+    while (remaining > 0) {
+      const leafCount = Math.min(29, remaining - 1);
+      const leaves = Array.from({ length: leafCount }, (_, i) => ({ id: `f${fi}-${i}`, type: 'text', props: {} }));
+      fillers.push({ id: `filler${fi}`, type: 'container', props: {}, children: leaves });
+      remaining -= 1 + leafCount;
+      fi += 1;
+    }
+    const doc: PopupDesignDocument = {
+      schemaVersion: 'popup-v1',
+      root: {
+        id: 'root', type: 'container', props: {},
+        children: [
+          { id: 'a', type: 'container', props: {}, children: [{ id: 'movable', type: 'text', props: {} }] },
+          { id: 'b', type: 'container', props: {} },
+          ...fillers,
+        ],
+      },
+    };
+    const { actions, query } = await mountEditor(popupDocumentToCraftNodes(doc));
+    act(() => { actions.move('movable', 'b', 0); });
+    expect(query.node('b').descendants()).toContain('movable');
+  });
+
   it('rejects a move that would push a subtree past MAX_NODE_DEPTH (10)', async () => {
     // root(1) -> wrapper(2) -> c0(3) -> c1(4) -> ... -> c7(10): a valid document at exactly the depth cap.
     // Moving one more (even leaf) node into c7 would land it at depth 11.

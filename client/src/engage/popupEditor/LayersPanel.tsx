@@ -1,37 +1,121 @@
-import { useEditor } from '@craftjs/core';
-import { ChevronRight } from 'lucide-react';
+import { useEditor, type Node } from '@craftjs/core';
+import { ChevronDown, ChevronRight, ChevronUp, Pencil, RotateCcw, Square } from 'lucide-react';
 import { useState } from 'react';
+import { ICONS } from './ComponentLibraryPanel';
+import { LIBRARY_ITEMS } from './componentLibrary';
+import { DISPLAY_NAMES } from './craftSchema';
+import { autoLayerName } from './layerNaming';
+import { moveSibling, siblingReorderBounds } from './layerReorder';
 
 /**
- * Layers tab (Phase 8D.2, requirement §2/§8): the component hierarchy, synchronized with canvas selection
- * in both directions. This is deliberately a read/select-only tree — reordering, renaming and multi-step
- * structure display are 8D.4's "advanced layer management," per the scope boundary this subphase was given.
- * It is never a second source of truth: every label and nesting level comes from `query.node(id).get()`,
- * the same Craft.js state the canvas itself renders from.
+ * Layers tab (Phase 8D.2 §2/§8, extended by 8D.4B's "advanced layer management" per the architecture
+ * doc §4: expand/collapse, per-type icons, sibling reordering, bidirectional selection sync, custom
+ * layer renaming, multi-step display). Deliberately still never a second source of truth — every label,
+ * icon and nesting level comes straight off `query.node(id).get()`, the same Craft.js state the canvas
+ * itself renders from. Full native drag-and-drop (pointer drag with insertion indicators, auto-scroll,
+ * cross-container moves by dragging) is 8D.4C's job; the Up/Down controls here cover same-parent
+ * reordering now via the identical underlying `actions.move` call a drag would make, gated by the same
+ * 8D.4A `rules`.
  */
 
+const MAX_LAYER_NAME_LENGTH = 80;
+const ICON_KEY_BY_TYPE: Record<string, string> = Object.fromEntries(LIBRARY_ITEMS.map((item) => [item.type, item.icon]));
+
+function schemaTypeOf(node: Node): string {
+  return String((node.data.custom as { msType?: string } | undefined)?.msType ?? '');
+}
+
+function customNameOf(node: Node): string | undefined {
+  return (node.data.custom as { msName?: string } | undefined)?.msName;
+}
+
+/** 1-based position among same-type `step` siblings, for "Step 1", "Step 2" display — `null` for any
+ * other type, or a step with no parent (shouldn't happen outside the root itself, which is never a step). */
+function stepPosition(query: ReturnType<typeof useEditor>['query'], node: Node): number | null {
+  if (schemaTypeOf(node) !== 'step') return null;
+  const parentId = node.data.parent;
+  if (!parentId) return null;
+  const parent = query.node(parentId).get();
+  if (!parent) return null;
+  const siblingSteps = (parent.data.nodes ?? []).filter((childId) => schemaTypeOf(query.node(childId).get()) === 'step');
+  const index = siblingSteps.indexOf(node.id);
+  return index >= 0 ? index + 1 : null;
+}
+
+/** The label a layer row shows. A user-set custom name replaces the generic type label outright (a
+ * rename is the user's own chosen label, not an annotation on top of "Button") — except for a `step`,
+ * where the 1-based position among its siblings is structural, navigation-relevant information kept
+ * alongside any name: "Step 2 — Welcome" whether "Welcome" came from the title prop or a custom rename,
+ * or plain "Step 2" with neither. With no custom name, the content-derived auto name (`layerNaming.ts`)
+ * is used instead. */
+function labelFor(query: ReturnType<typeof useEditor>['query'], node: Node): string {
+  const schemaType = schemaTypeOf(node);
+  const typeLabel = DISPLAY_NAMES[schemaType] ?? node.data.displayName;
+  const stepNumber = stepPosition(query, node);
+  const custom = customNameOf(node);
+  if (custom) return stepNumber !== null ? `Step ${stepNumber} — ${custom}` : custom;
+  const auto = autoLayerName(schemaType, typeLabel, (node.data.props ?? {}) as Record<string, unknown>);
+  if (stepNumber === null) return auto;
+  return auto === typeLabel ? `Step ${stepNumber}` : `Step ${stepNumber}${auto.slice(typeLabel.length)}`;
+}
+
 function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | null {
-  const { query, actions, selected, hovered } = useEditor((state) => ({
+  // `node` is pulled into the selector itself (not read fresh off `query` during render) so this row
+  // re-renders whenever ITS OWN node data changes — a rename (`actions.setCustom`), a sibling reorder
+  // (`actions.move`, which changes `data.nodes`/`data.parent`), or a props edit made elsewhere (e.g. the
+  // Properties panel) that feeds `labelFor`'s auto name. `selected`/`hovered` are still read separately
+  // since those live on `state.events`, not on the node itself.
+  const { query, actions, node, selected, hovered } = useEditor((state) => ({
     selected: state.events.selected,
     hovered: state.events.hovered,
+    node: state.nodes[id] as Node | undefined,
   }));
   const [expanded, setExpanded] = useState(true);
-  const node = query.node(id).get();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   if (!node) return null;
+  // Rebound to a plain `Node` (not `Node | undefined`) so the closures below — called later, from a
+  // click/keydown handler, not during this render — keep TypeScript's narrowing from the guard above.
+  const currentNode: Node = node;
   const childIds = node.data.nodes ?? [];
   const isSelected = selected.has(id);
   const isHovered = hovered.has(id);
+  const isRoot = id === 'ROOT';
+  const schemaType = schemaTypeOf(node);
+  const Icon = ICONS[ICON_KEY_BY_TYPE[schemaType]] ?? Square;
+  const hasCustomName = Boolean(customNameOf(node));
+  const { canMoveUp, canMoveDown } = siblingReorderBounds(node, query.node);
+
+  function startEditing(): void {
+    setDraft(customNameOf(currentNode) ?? '');
+    setEditing(true);
+  }
+
+  function commitEdit(): void {
+    const trimmed = draft.trim().slice(0, MAX_LAYER_NAME_LENGTH);
+    actions.setCustom(id, (custom) => {
+      if (trimmed) custom.msName = trimmed;
+      else delete custom.msName;
+    });
+    setEditing(false);
+  }
+
+  function resetToAutomatic(e: React.MouseEvent): void {
+    e.stopPropagation();
+    actions.setCustom(id, (custom) => { delete custom.msName; });
+  }
+
   return (
     <div>
       <div
         role="treeitem"
         aria-selected={isSelected}
-        tabIndex={0}
+        tabIndex={editing ? -1 : 0}
         data-testid={`layer-${id}`}
-        onClick={() => actions.selectNode(id)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); actions.selectNode(id); } }}
+        onClick={() => { if (!editing) actions.selectNode(id); }}
+        onKeyDown={(e) => { if (!editing && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); actions.selectNode(id); } }}
         style={{ paddingLeft: depth * 16 }}
-        className={`flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 text-sm ${isSelected ? 'bg-primary-500/15 text-app-text' : isHovered ? 'bg-app-muted/10 text-app-text' : 'text-app-muted hover:bg-app-muted/5'}`}
+        className={`group flex items-center gap-1 rounded px-1.5 py-1 text-sm ${editing ? '' : 'cursor-pointer'} ${isSelected ? 'bg-primary-500/15 text-app-text' : isHovered ? 'bg-app-muted/10 text-app-text' : 'text-app-muted hover:bg-app-muted/5'}`}
       >
         {childIds.length > 0 ? (
           <button
@@ -43,8 +127,75 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
             <ChevronRight className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} />
           </button>
         ) : <span className="w-3.5 shrink-0" />}
-        <span className="truncate">{node.data.displayName}</span>
+        <Icon className="h-3.5 w-3.5 shrink-0" />
+        {editing ? (
+          <input
+            autoFocus
+            data-testid={`layer-rename-input-${id}`}
+            value={draft}
+            maxLength={MAX_LAYER_NAME_LENGTH}
+            placeholder="Automatic name"
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitEdit}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') commitEdit();
+              else if (e.key === 'Escape') setEditing(false);
+            }}
+            className="min-w-0 flex-1 rounded border border-primary-500/40 bg-app-surface px-1 text-app-text outline-none"
+          />
+        ) : (
+          <span
+            data-testid={`layer-label-${id}`}
+            className="min-w-0 flex-1 truncate"
+            onDoubleClick={(e) => { if (!isRoot) { e.stopPropagation(); startEditing(); } }}
+          >
+            {labelFor(query, node)}
+          </span>
+        )}
+        {!editing && !isRoot && (
+          <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
+            {hasCustomName && (
+              <button type="button" onClick={resetToAutomatic} aria-label="Reset to automatic name" title="Reset to automatic name" className="rounded p-0.5 hover:bg-app-muted/10">
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); startEditing(); }}
+              aria-label="Rename layer"
+              title="Rename"
+              className="rounded p-0.5 hover:bg-app-muted/10"
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              disabled={!canMoveUp}
+              onClick={(e) => { e.stopPropagation(); moveSibling(id, -1, query, actions); }}
+              aria-label="Move up"
+              title="Move up"
+              className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronUp className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              disabled={!canMoveDown}
+              onClick={(e) => { e.stopPropagation(); moveSibling(id, 1, query, actions); }}
+              aria-label="Move down"
+              title="Move down"
+              className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          </span>
+        )}
       </div>
+      {expanded && childIds.length === 0 && node.data.isCanvas && (
+        <p style={{ paddingLeft: (depth + 1) * 16 }} className="py-0.5 text-xs italic text-app-muted/70">Empty</p>
+      )}
       {expanded && childIds.map((childId) => <LayerRow key={childId} id={childId} depth={depth + 1} />)}
     </div>
   );
