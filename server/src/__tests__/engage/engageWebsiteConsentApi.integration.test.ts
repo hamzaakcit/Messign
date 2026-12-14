@@ -349,6 +349,47 @@ describe.skipIf(!adminUrl)('website consent API (real Postgres, HTTP)', () => {
     }
   });
 
+  /**
+   * The installation-row lock in recordSubmission() serializes every consent write for one
+   * installation against every other write for that *same* installation (see ADR-031) - it does
+   * not, and must not, serialize unrelated subjects or unrelated installations against each
+   * other. Two different visitors hitting the same shop concurrently must both succeed with their
+   * own independent state; two different shops (same org) must not block each other at all.
+   */
+  it('does not serialize or cross-contaminate unrelated subjects or unrelated installations', async () => {
+    const t = await tenant();
+    const shopA = await install(t);
+    const shopB = await install(t);
+    for (const shop of [shopA, shopB]) {
+      await app.http(`/website/installations/${shop.id}/consent-policy`, {
+        token: t.admin, method: 'PUT', body: { policyText: TEXT, categories: ['essential'] },
+      });
+      expect((await app.http(`/website/installations/${shop.id}/consent-policy/publish`, { token: t.admin, body: {} })).status).toBe(200);
+    }
+    const subject1 = randomUUID();
+    const subject2 = randomUUID();
+    const [a1, a2, b1] = await Promise.all([
+      call('POST', '/consent', shopA.origin, shopA.siteKey, submission({ clientConsentId: subject1, choices: choices(['essential', 'granted']) })),
+      call('POST', '/consent', shopA.origin, shopA.siteKey, submission({ clientConsentId: subject2, choices: choices(['essential', 'denied']) })),
+      call('POST', '/consent', shopB.origin, shopB.siteKey, submission({ clientConsentId: subject1, choices: choices(['essential', 'denied']) })),
+    ]);
+    expect(a1.status).toBe(200);
+    expect(a2.status).toBe(200);
+    expect(b1.status).toBe(200);
+    const stateOf = async (installationId: string, clientConsentId: string) => (await f.admin.query<{ decision: string }>(
+      `SELECT decision FROM engage.website_consent_state
+        WHERE organization_id = $1 AND installation_id = $2 AND client_consent_id = $3 AND category = 'essential'`,
+      [t.org, installationId, clientConsentId],
+    )).rows[0]?.decision;
+    // Each subject's decision on shop A is exactly what that subject itself submitted there -
+    // neither was overwritten or skipped because the other ran "at the same time".
+    expect(await stateOf(shopA.id, subject1)).toBe('granted');
+    expect(await stateOf(shopA.id, subject2)).toBe('denied');
+    // subject1's decision is tracked per installation, not globally: granted on shop A, denied on
+    // shop B, both for the exact same clientConsentId, with no interference either direction.
+    expect(await stateOf(shopB.id, subject1)).toBe('denied');
+  });
+
   it('waits out a publish and then rejects the old version', async () => {
     const t = await tenant();
     const shop = await install(t);
