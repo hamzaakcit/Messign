@@ -22,7 +22,8 @@ export const emailGenerator: ChannelGenerator = async (
     model: 'creative',
     systemPrompt,
     userMessage,
-    maxTokens: 2000,
+    // Full VA2 manifests (hero + body + footer + artDirection) routinely exceed 2k tokens.
+    maxTokens: 6000,
   });
 
   const manifest = extractManifestJson(llmResponse);
@@ -47,7 +48,9 @@ Your task is to create a Visual Architect v2 Design Manifest — a structured JS
 that drives an automated email assembly system.
 
 Output a single JSON object wrapped in \`\`\`json code fences.
-The JSON must be valid — no trailing commas, no comments, no single quotes.
+The JSON must be valid and COMPLETE — no trailing commas, no comments, no single quotes, never truncate mid-object.
+Always include top-level "version": "2.0", "theme", "subject", "preheader", and a non-empty "sections" array.
+Numeric section "order" values must be numbers (not strings).
 
 Canonical manifest JSON (same as Content Strategist — extend with concrete sections):
 ${VA2_EMAIL_MANIFEST_SCHEMA_JSON_MIN}
@@ -90,18 +93,35 @@ Choose a theme that matches the content tone.`;
 }
 
 function extractManifestJson(llmResponse: string): Record<string, unknown> | null {
-  const fenceMatch = llmResponse.match(/```json\s*\n?([\s\S]*?)\n?\s*```/);
-  if (!fenceMatch) return null;
-  try {
-    return JSON.parse(fenceMatch[1]);
-  } catch {
-    const cleaned = fenceMatch[1]
-      .replace(/,\s*([}\]])/g, '$1')
-      .replace(/'/g, '"');
+  const fenceMatch = llmResponse.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/i);
+  const candidates = [
+    fenceMatch?.[1],
+    llmResponse,
+  ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+
+  for (const candidate of candidates) {
     try {
-      return JSON.parse(cleaned);
+      const parsed = JSON.parse(candidate.trim()) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
     } catch {
-      return null;
+      const cleaned = candidate
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/'/g, '"');
+      const braceStart = cleaned.indexOf('{');
+      const braceEnd = cleaned.lastIndexOf('}');
+      if (braceStart === -1 || braceEnd <= braceStart) continue;
+      try {
+        const parsed = JSON.parse(cleaned.slice(braceStart, braceEnd + 1)) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        /* try next candidate */
+      }
     }
   }
+  return null;
 }

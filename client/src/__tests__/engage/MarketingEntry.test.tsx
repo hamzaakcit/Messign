@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { setSessionSurface } from '@/lib/productSurface';
 import { MarketingEntry } from '@/engage/MarketingEntry';
+
+vi.mock('@/features/email-studio/EmailStudioRoute', () => ({
+  EmailStudioRoute: () => <div data-testid="email-studio-route" />,
+}));
 
 /**
  * Which page /marketing is (ADR-015, ADR-016): the organization decides. A tenant never gets the Company-OS Lucy page,
@@ -16,9 +21,11 @@ function mockMe(answer: () => Promise<Response> | Response) {
   urls = [];
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => { urls.push(String(input)); return answer(); }) as typeof fetch;
 }
-const show = () => render(
+const show = (path = '/marketing') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MarketingEntry lucy={<div data-testid="lucy-page" />} hub={<div data-testid="engage-page" />} />
+    <MemoryRouter initialEntries={[path]}>
+      <MarketingEntry lucy={<div data-testid="lucy-page" />} hub={<div data-testid="engage-page" />} />
+    </MemoryRouter>
   </QueryClientProvider>,
 );
 
@@ -78,5 +85,14 @@ describe('MarketingEntry', () => {
     answer(json({ organizationId: 'o', userId: 'u', role: 'admin', product: 'engage' }));
     expect(await screen.findByTestId('engage-page')).toBeInTheDocument();
     expect(screen.queryByTestId('lucy-page')).toBeNull();
+  });
+
+  it('mounts AI Email Studio on /marketing/email-studio even on the engage surface', async () => {
+    vi.stubEnv('VITE_PRODUCT_SURFACE', 'engage');
+    mockMe(() => json({}, 500));
+    show('/marketing/email-studio');
+    expect(screen.queryByTestId('engage-page')).toBeNull();
+    expect(screen.queryByTestId('lucy-page')).toBeNull();
+    expect(await screen.findByTestId('email-studio-route')).toBeInTheDocument();
   });
 });

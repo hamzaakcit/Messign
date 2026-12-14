@@ -74,12 +74,19 @@ function Problems({ problems }: { problems: ReadinessProblem[] }): JSX.Element |
 const newKey = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '');
 
 /** Template, segment, a check of who would receive it, then send. Nothing is sent until the admin confirms. */
-export function NewCampaignPanel({ onSent }: { onSent: (id: string) => void }): JSX.Element {
+export function NewCampaignPanel({
+  onSent,
+  initialTemplateId = '',
+}: {
+  onSent: (id: string) => void;
+  /** Prefill from Email Studio → publish-template deep link. */
+  initialTemplateId?: string;
+}): JSX.Element {
   const qc = useQueryClient();
   const templates = useQuery({ queryKey: ['engage', 'templates'], queryFn: listTemplates });
   const segments = useQuery({ queryKey: ['engage', 'segments'], queryFn: listSegments });
   const [name, setName] = useState('');
-  const [templateId, setTemplateId] = useState('');
+  const [templateId, setTemplateId] = useState(initialTemplateId);
   const [segmentId, setSegmentId] = useState('');
   const [holdout, setHoldout] = useState('0');
   const [confirmed, setConfirmed] = useState(false);

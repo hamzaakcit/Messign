@@ -9,7 +9,13 @@ import { useAuthStore } from '@/stores/authStore';
 import { ViewportWrapper } from '@/pages/marketing/components/bento/ViewportWrapper';
 import { ContentTenantSwitch } from '@/pages/marketing/components/ContentTenantSwitch';
 import { useContentTenant } from '@/pages/marketing/lib/contentTenant';
-import { OFFER_FILTERS, parseOfferFilter, shopOfferRows, type ShopOfferRow } from '@/pages/marketing/lib/shopOffers';
+import {
+  OFFER_FILTERS,
+  parseOfferFilter,
+  shopOfferRows,
+  studioEmailRows,
+  type ShopOfferRow,
+} from '@/pages/marketing/lib/shopOffers';
 import { usedCampaigns } from '@/pages/marketing/lib/offerCampaign';
 import { cn } from '@/lib/utils';
 import { useMarketingContext } from './MarketingContext';
@@ -82,6 +88,7 @@ export function LucyMarketingPage(): JSX.Element {
   }, [location.state, location.pathname, location.search, navigate]);
 
   const rows = shopOfferRows(items, setup);
+  const emailDrafts = studioEmailRows(items);
   const filter = parseOfferFilter(searchParams.get('status'));
   const campaigns = usedCampaigns(rows.map((row) => row.offer));
   const campaignParam = searchParams.get('campaign') ?? '';
@@ -189,7 +196,7 @@ export function LucyMarketingPage(): JSX.Element {
                   </button>
                 </div>
               ) : null}
-              {!loading && !loadError && rows.length === 0 ? (
+              {!loading && !loadError && rows.length === 0 && emailDrafts.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-[#e7e0d6] bg-white p-5">
                   <p className="text-sm text-[#78716c]">No offers for {setup.brandName}.</p>
                 </div>
@@ -233,10 +240,34 @@ export function LucyMarketingPage(): JSX.Element {
               <ul className="mt-4 space-y-4">
                 {visibleRows.map((row) => (
                   <li key={row.offer.id}>
-                    <OfferLine row={row} onOpen={() => ctx.openDetail({ type: 'content', id: row.offer.id })} />
+                    <OfferLine
+                      row={row}
+                      onOpen={() => ctx.openDetail({ type: 'content', id: row.offer.id })}
+                      onOpenEmail={
+                        row.emailChild
+                          ? () => ctx.openDetail({ type: 'content', id: row.emailChild!.id })
+                          : undefined
+                      }
+                    />
                   </li>
                 ))}
               </ul>
+              {emailDrafts.length > 0 ? (
+                <div className="mt-8" data-testid="lucy-studio-emails">
+                  <h2 className="text-sm font-medium text-[#1c1917]">Emails</h2>
+                  <p className="mt-1 text-xs text-[#78716c]">Saved Email Studio drafts stay here.</p>
+                  <ul className="mt-3 space-y-4">
+                    {emailDrafts.map((email) => (
+                      <li key={email.id}>
+                        <EmailCard
+                          email={email}
+                          onOpen={() => ctx.openDetail({ type: 'content', id: email.id })}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div data-theme="light" className="mx-auto w-full max-w-5xl rounded-2xl border border-[#e7e0d6] bg-white p-4 text-app-text">
@@ -254,22 +285,79 @@ export function LucyMarketingPage(): JSX.Element {
   );
 }
 
-function OfferLine({ row, onOpen }: { row: ShopOfferRow; onOpen: () => void }): JSX.Element {
+function OfferLine({
+  row,
+  onOpen,
+  onOpenEmail,
+}: {
+  row: ShopOfferRow;
+  onOpen: () => void;
+  onOpenEmail?: () => void;
+}): JSX.Element {
   const still = row.child?.image_url || row.offer.image_url;
+  const emailHtml = row.emailChild?.body_html?.trim() ?? '';
+  const emailPending = Boolean(row.emailChild) && !emailHtml;
   return (
-    <button type="button" onClick={onOpen} className="w-full overflow-hidden rounded-2xl border border-[#e7e0d6] bg-white text-left">
-      {still ? (
-        <img src={still} alt="" className="h-64 w-full object-cover" />
+    <div className="overflow-hidden rounded-2xl border border-[#e7e0d6] bg-white">
+      <button type="button" onClick={onOpen} className="w-full text-left">
+        {still ? (
+          <img src={still} alt="" className="h-64 w-full object-cover" />
+        ) : emailHtml ? (
+          <span className="block h-64 overflow-hidden bg-white" aria-hidden>
+            <iframe title="" sandbox="" srcDoc={emailHtml} className="pointer-events-none h-[520px] w-full origin-top scale-[0.5]" tabIndex={-1} />
+          </span>
+        ) : (
+          <span className="flex h-64 items-center justify-center bg-[#f4efe8] text-sm text-[#78716c]">
+            {emailPending ? 'Email designing…' : 'No still yet'}
+          </span>
+        )}
+        <span className="flex items-baseline justify-between gap-3 px-4 py-3">
+          <span className="min-w-0">
+            <span className="block truncate text-base">{row.product}</span>
+            {row.price ? <span className="block text-sm text-[#78716c]">{row.price}</span> : null}
+            {row.campaignName ? <span className="block text-xs text-[#78716c]">{row.campaignName}</span> : null}
+          </span>
+          <span className="text-xs text-[#78716c]">{row.step}</span>
+        </span>
+      </button>
+      {row.emailChild && still ? (
+        <button
+          type="button"
+          onClick={onOpenEmail}
+          className="flex w-full items-center justify-between gap-3 border-t border-[#e7e0d6] px-4 py-2.5 text-left hover:bg-[#faf8f5]"
+          data-testid="offer-email-chip"
+        >
+          <span className="min-w-0 truncate text-xs text-[#44403c]">
+            {emailHtml ? (row.emailChild.title || 'Email ready') : 'Email designing…'}
+          </span>
+          <span className="shrink-0 text-[10px] uppercase tracking-wide text-[#78716c]">Open email</span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function EmailCard({ email, onOpen }: { email: ContentItem; onOpen: () => void }): JSX.Element {
+  const html = email.body_html?.trim() ?? '';
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="w-full overflow-hidden rounded-2xl border border-[#e7e0d6] bg-white text-left"
+      data-testid="lucy-email-card"
+    >
+      {html ? (
+        <span className="block h-64 overflow-hidden bg-white" aria-hidden>
+          <iframe title="" sandbox="" srcDoc={html} className="pointer-events-none h-[520px] w-full origin-top scale-[0.5]" tabIndex={-1} />
+        </span>
       ) : (
-        <span className="flex h-64 items-center justify-center bg-[#f4efe8] text-sm text-[#78716c]">No still yet</span>
+        <span className="flex h-40 items-center justify-center bg-[#f4efe8] text-sm text-[#78716c]">
+          Designing in Email Studio…
+        </span>
       )}
       <span className="flex items-baseline justify-between gap-3 px-4 py-3">
-        <span className="min-w-0">
-          <span className="block truncate text-base">{row.product}</span>
-          {row.price ? <span className="block text-sm text-[#78716c]">{row.price}</span> : null}
-          {row.campaignName ? <span className="block text-xs text-[#78716c]">{row.campaignName}</span> : null}
-        </span>
-        <span className="text-xs text-[#78716c]">{row.step}</span>
+        <span className="min-w-0 truncate text-base">{email.title || 'Email'}</span>
+        <span className="text-xs text-[#78716c]">{html ? 'Ready' : 'Writing'}</span>
       </span>
     </button>
   );

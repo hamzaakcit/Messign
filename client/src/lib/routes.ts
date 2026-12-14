@@ -56,6 +56,8 @@ export const ROUTES = {
   MARKETING_AUTOMATION: '/marketing/automation',
   MARKETING_DASHBOARD: '/marketing/dashboard',
   MARKETING_BUILDER: '/marketing/builder',
+  /** Zero-touch AI Email Studio (React Email pipeline). Unlayer remains on Builder. */
+  MARKETING_EMAIL_STUDIO: '/marketing/email-studio',
   /** Shop settings: content setup and brand profiles (UX-05). */
   MARKETING_SHOP: '/marketing/shop',
 

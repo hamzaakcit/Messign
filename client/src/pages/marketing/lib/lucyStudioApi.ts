@@ -44,8 +44,9 @@ export const lucyStudioApi = {
     }, userId);
   },
   draft(userId: string, input: { shop: ContentTenantKey; requestId: string; brief: LucyStudioBrief }) {
+    // Email drafts may need a generation + repair pass through the creative model.
     return marketingRequest<LucyStudioDraft>('/lucy-studio/draft', {
       method: 'POST', body: JSON.stringify(input),
-    }, userId, 120_000);
+    }, userId, 180_000);
   },
 };

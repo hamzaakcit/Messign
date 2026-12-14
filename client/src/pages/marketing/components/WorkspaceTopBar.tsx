@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, LayoutGrid, Mail, Plus, Store } from 'lucide-react';
+import { CalendarDays, LayoutGrid, Mail, Plus, Sparkles, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
 
@@ -18,6 +18,7 @@ const TABS: TabDef[] = [
   { id: 'offers', label: 'Offers', icon: LayoutGrid, path: ROUTES.MARKETING },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays, path: ROUTES.MARKETING_CALENDAR },
   { id: 'builder', label: 'Builder', icon: Mail, path: ROUTES.MARKETING_BUILDER },
+  { id: 'email-studio', label: 'AI Email Studio', icon: Sparkles, path: ROUTES.MARKETING_EMAIL_STUDIO },
   { id: 'shop', label: 'Shop settings', icon: Store, path: ROUTES.MARKETING_SHOP },
 ];
 

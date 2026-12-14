@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Loader2, Send, Sparkles } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ReelVideoPanel } from '@/engage/ReelVideoPanel';
 import { InstagramPublish } from '@/engage/InstagramPublish';
 import { reelCost, reelHasAudio, reelPrice, reelVideoApi, type ReelJob, type ReelOptions, type ReelProfile } from '@/engage/reelVideoApi';
@@ -49,6 +49,7 @@ export function LucyStudioPage(): JSX.Element {
 
 function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; channelHint?: LucyChannel }): JSX.Element {
   const id = useId();
+  const navigate = useNavigate();
   const { openDetail, closeDetail, bumpContentDetail, invalidateWorkspace } = useMarketingContext();
   const { setup } = useContentTenant();
   const userId = useAuthStore((state) => state.user?.authUserId ?? state.user?.id ?? '');
@@ -235,6 +236,20 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
 
   function openDraft() {
     if (!draft) return;
+    const design = draft.draft.body_design;
+    const projectId =
+      design
+      && typeof design === 'object'
+      && design.generatorSource === 'ai-email-studio'
+      && typeof design.ai_email_project_id === 'string'
+        ? design.ai_email_project_id
+        : null;
+    if (draft.draft.channel === 'email' && projectId) {
+      navigate(
+        `${ROUTES.MARKETING_EMAIL_STUDIO}?projectId=${encodeURIComponent(projectId)}&contentId=${encodeURIComponent(draft.draft.id)}&returnTo=lucy`,
+      );
+      return;
+    }
     openDetail({ type: 'content', id: draft.draft.id });
   }
 
@@ -249,9 +264,13 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
       ? 'This workspace has no video account yet. Ask Messign to connect its own Fal key. You can still save the cover and storyboard.'
       : 'Video generation is unavailable for this workspace. You can still save the cover and storyboard.';
   const previewCaption = draft && (parseReelPackage(draft.draft.body ?? '')?.caption ?? draft.draft.body);
-  const emailDesign = draft?.draft.body_design?.va2_manifest;
-  const preheader = emailDesign && typeof emailDesign === 'object' && 'preheader' in emailDesign && typeof emailDesign.preheader === 'string'
-    ? emailDesign.preheader : '';
+  const emailStudioProjectId =
+    draft?.draft.body_design
+    && typeof draft.draft.body_design === 'object'
+    && draft.draft.body_design.generatorSource === 'ai-email-studio'
+    && typeof draft.draft.body_design.ai_email_project_id === 'string'
+      ? draft.draft.body_design.ai_email_project_id
+      : null;
   return (
     <ViewportWrapper className="lucy-studio-surface min-h-0 flex-1">
       <div className="lucy-studio" data-theme="light">
@@ -374,7 +393,6 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
                   <p className="lucy-studio__format"><Check size={14} aria-hidden="true" /> Saved as draft</p>
                   {wantsVideo ? <ReelSteps cover={Boolean(imageUrl)} video={videoJob?.status === 'ready'} /> : null}
                   <h3>{draft.draft.title}</h3>
-                  {preheader ? <p className="lucy-studio__caption">{preheader}</p> : null}
                   {wantsVideo && imageUrl ? (
                     <ReelVideoPanel
                       key={draft.draft.id}
@@ -394,7 +412,13 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
                     <img className="lucy-studio__image" src={imageUrl} alt="Generated Instagram creative" />
                   ) : null}
                   {draft.draft.channel === 'email'
-                    ? <p className="lucy-studio__muted">Open the draft to preview and edit the email design.</p>
+                    ? (
+                      <p className="lucy-studio__muted">
+                        {emailStudioProjectId
+                          ? 'Open Email Studio to watch the design generate and edit the compiled HTML. Unlayer is not used.'
+                          : 'Open the draft to preview and edit the email design.'}
+                      </p>
+                    )
                     : previewCaption ? <p className="lucy-studio__caption">{previewCaption}</p> : null}
                   {!wantsVideo && draft.draft.channel === 'instagram' && imageUrl && setup.publishAllowed ? (
                     <InstagramPublish
