@@ -1,5 +1,5 @@
 import { useEditor, type Node } from '@craftjs/core';
-import { ChevronDown, ChevronRight, ChevronUp, Pencil, RotateCcw, Square } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, GripVertical, Pencil, RotateCcw, Square } from 'lucide-react';
 import { useState } from 'react';
 import { ICONS } from './ComponentLibraryPanel';
 import { LIBRARY_ITEMS } from './componentLibrary';
@@ -12,10 +12,20 @@ import { moveSibling, siblingReorderBounds } from './layerReorder';
  * doc §4: expand/collapse, per-type icons, sibling reordering, bidirectional selection sync, custom
  * layer renaming, multi-step display). Deliberately still never a second source of truth — every label,
  * icon and nesting level comes straight off `query.node(id).get()`, the same Craft.js state the canvas
- * itself renders from. Full native drag-and-drop (pointer drag with insertion indicators, auto-scroll,
- * cross-container moves by dragging) is 8D.4C's job; the Up/Down controls here cover same-parent
- * reordering now via the identical underlying `actions.move` call a drag would make, gated by the same
- * 8D.4A `rules`.
+ * itself renders from. The Up/Down controls (8D.4B) cover same-parent reordering via the identical
+ * underlying `actions.move` call a drag would make, gated by the same 8D.4A `rules`.
+ *
+ * 8D.4C wires each row into Craft's own drag/drop connectors, reusing exactly the primitive every canvas
+ * component already uses (`craftComponents.tsx`'s `connectRef(connect, drag)`) rather than a second drag
+ * system: `connectors.connect(row, id)` (from `useEditor`, not `useNode` — a row isn't that node's own
+ * rendered component, so the id must be passed explicitly) makes the row a valid native drop target, the
+ * same call that already makes every canvas node one; `connectors.drag(handle, id)` is scoped to a small
+ * grip handle, not the whole row, so dragging a row never fights the rename `<input>`'s own native text-
+ * selection drag or an ordinary click-to-select. Craft's own `rules.canDrag` already gates whether `drag`
+ * does anything at all (it silently no-ops for a node the 8D.4A rules mark undraggable) — nothing new to
+ * enforce here. Insertion-indicator rendering and the move itself are Craft's existing engine behavior,
+ * already active for canvas-internal drags via the same connectors; this file's new part is making the
+ * Layers tree a second place those connectors are attached, not a second place that logic is written.
  */
 
 const MAX_LAYER_NAME_LENGTH = 80;
@@ -65,7 +75,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
   // (`actions.move`, which changes `data.nodes`/`data.parent`), or a props edit made elsewhere (e.g. the
   // Properties panel) that feeds `labelFor`'s auto name. `selected`/`hovered` are still read separately
   // since those live on `state.events`, not on the node itself.
-  const { query, actions, node, selected, hovered } = useEditor((state) => ({
+  const { query, actions, connectors, node, selected, hovered } = useEditor((state) => ({
     selected: state.events.selected,
     hovered: state.events.hovered,
     node: state.nodes[id] as Node | undefined,
@@ -105,9 +115,17 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
     actions.setCustom(id, (custom) => { delete custom.msName; });
   }
 
+  // `connect` registers this row's own DOM as the node's drop-target reference, exactly as every canvas
+  // component's root ref already does (`craftComponents.tsx`'s `connectRef`) — same primitive, a second
+  // place it's attached. `drag` is scoped to the small grip handle below, not this whole row, so it never
+  // competes with the rename `<input>`'s native text-selection drag or a plain click-to-select.
+  const connectRow = (el: HTMLDivElement | null): void => { if (el) connectors.connect(el, id); };
+  const connectHandle = (el: HTMLDivElement | null): void => { if (el) connectors.drag(el, id); };
+
   return (
     <div>
       <div
+        ref={connectRow}
         role="treeitem"
         aria-selected={isSelected}
         tabIndex={editing ? -1 : 0}
@@ -156,6 +174,16 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
         )}
         {!editing && !isRoot && (
           <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
+            <div
+              ref={connectHandle}
+              role="img"
+              aria-label="Drag to reorder"
+              title="Drag to reorder"
+              data-testid={`layer-drag-handle-${id}`}
+              className="cursor-grab rounded p-0.5 hover:bg-app-muted/10 active:cursor-grabbing"
+            >
+              <GripVertical className="h-3 w-3" />
+            </div>
             {hasCustomName && (
               <button type="button" onClick={resetToAutomatic} aria-label="Reset to automatic name" title="Reset to automatic name" className="rounded p-0.5 hover:bg-app-muted/10">
                 <RotateCcw className="h-3 w-3" />

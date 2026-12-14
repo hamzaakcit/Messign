@@ -433,7 +433,11 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDi
   // real viewport.
   return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
-      <Editor resolver={CRAFT_RESOLVER}>
+      {/* Phase 8D.4C: styled to the app's own tokens (`primary-600`/`danger` in tailwind.config.js) — Craft.js
+          renders this insertion-indicator overlay itself during a native drag (`RenderIndicator`, wired to
+          every component via the `connect`/`drag` connectors already in `craftComponents.tsx`); its own
+          default is an unbranded red/green, not new rendering we have to build. */}
+      <Editor resolver={CRAFT_RESOLVER} indicator={{ success: '#2563eb', error: '#ef4444', thickness: 2 }}>
         <EditorInner
           key={`${campaignId}:${remountNonce}`}
           installation={installation}

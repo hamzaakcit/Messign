@@ -171,3 +171,62 @@ test.describe('pop-up editor: Layers panel rename and reordering (Phase 8D.4B)',
     await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
   });
 });
+
+test.describe('pop-up editor: native pointer drag-and-drop (Phase 8D.4C)', () => {
+  // `locator.dragTo()` drives Playwright's own mouse-input simulation, which genuinely triggers the
+  // browser's native HTML5 drag-and-drop session for a `draggable="true"` element — unlike a plain
+  // synthetic mousedown/mousemove/mouseup sequence, which this phase's manual browser-pane verification
+  // confirmed does *not* start a native drag. This is the one tool in this test file that can actually
+  // prove Craft.js's own `connect`/`drag` wiring — already present on every canvas component, and now
+  // also on every Layers-panel row's grip handle — really moves a node when dragged, not just that the
+  // underlying `actions.move` call works when invoked directly (already covered above and in the real-
+  // Craft.js-engine RTL suite).
+  test('dragging a canvas node onto another canvas node reorders them in the live tree', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Canvas Drag ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('library-item-button').click();
+    const canvasHeading = page.locator('[data-testid="editor-canvas"] h1, [data-testid="editor-canvas"] h2, [data-testid="editor-canvas"] h3');
+    const canvasButton = page.locator('[data-testid="editor-canvas"] button', { hasText: 'Button' });
+    await expect(canvasHeading).toBeVisible();
+    await expect(canvasButton).toBeVisible();
+
+    // The button was inserted second (so it is below the heading); dragging it onto the heading's own top
+    // edge asks Craft's own indicator logic to place it *before* the heading — an actual swap, not a no-op.
+    await canvasButton.dragTo(canvasHeading, { targetPosition: { x: 4, y: 2 } });
+
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows.nth(1)).toContainText('Button');
+    await expect(rows.nth(2)).toContainText('Heading');
+  });
+
+  test('dragging a Layers-panel row by its grip handle reorders the live tree', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Layers Drag ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('library-item-button').click();
+    await page.getByTestId('tab-layers').click();
+
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    const headingRow = rows.nth(1);
+    const buttonRow = rows.nth(2);
+    await expect(headingRow).toContainText('Heading');
+    await expect(buttonRow).toContainText('Button');
+
+    // The grip handle is only in-flow once the row is hovered (CSS `group-hover`) — true in a real browser,
+    // unlike the RTL/jsdom suite where visibility isn't enforced; a real pointer hover is required first,
+    // exactly as a user would have to find it.
+    await buttonRow.hover();
+    const handle = buttonRow.locator('[data-testid^="layer-drag-handle-"]');
+    await expect(handle).toBeVisible();
+    await handle.dragTo(headingRow, { targetPosition: { x: 8, y: 2 } });
+
+    await expect(rows.nth(1)).toContainText('Button');
+    await expect(rows.nth(2)).toContainText('Heading');
+  });
+});

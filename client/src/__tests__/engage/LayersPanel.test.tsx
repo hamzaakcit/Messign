@@ -145,12 +145,27 @@ describe('LayersPanel (Phase 8D.4B)', () => {
     expect(query.node('ROOT').get().data.nodes).toEqual(['b', 'a', 'c']);
   });
 
-  it('renders no rename or reorder controls on the root row', async () => {
+  it('renders no rename, reorder or drag-handle controls on the root row', async () => {
     const doc: PopupDesignDocument = { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } };
     await mountPanel(doc);
     const rootRow = screen.getByTestId('layer-ROOT');
     expect(within(rootRow).queryByLabelText('Rename layer')).toBeNull();
     expect(within(rootRow).queryByLabelText('Move up')).toBeNull();
     expect(within(rootRow).queryByLabelText('Move down')).toBeNull();
+    expect(within(rootRow).queryByTestId('layer-drag-handle-ROOT')).toBeNull();
+  });
+
+  it('wires a non-root row into Craft\'s own drag connector (Phase 8D.4C): the grip handle is a real native drag source', async () => {
+    const doc: PopupDesignDocument = {
+      schemaVersion: 'popup-v1',
+      root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 } }] },
+    };
+    await mountPanel(doc);
+    // `connectors.drag(el, id)` sets the native `draggable` attribute directly on the element it's given —
+    // confirming this is set is confirming the handle is really connected to Craft's engine, not just styled
+    // to look like one. Craft.js gates this on `rules.canDrag` itself (it no-ops otherwise), so a handle
+    // that ends up draggable here is also proof 8D.4A's `canDragUnlessRoot` rule was consulted and passed.
+    const handle = screen.getByTestId('layer-drag-handle-h1');
+    expect(handle).toHaveAttribute('draggable', 'true');
   });
 });

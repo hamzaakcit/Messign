@@ -31,10 +31,31 @@ import type { PopupFormat } from '../websiteApi';
 export type EditorViewport = 'desktop' | 'tablet' | 'mobile';
 export const VIEWPORT_WIDTH: Record<EditorViewport, number> = { desktop: 1100, tablet: 768, mobile: 375 };
 
+/** Phase 8D.4C: auto-scroll this scroll container — never the window — while a native Craft.js drag's
+ * pointer nears an edge. `dragover` fires repeatedly for the whole duration of a drag (unlike `dragenter`),
+ * so nudging `scrollTop`/`scrollLeft` here on every event is enough; this reads the event passively and
+ * never calls `preventDefault`, so it can't interfere with Craft's own drop-target/indicator resolution,
+ * which runs in its own `dragover` listeners on the connected node elements further down this same tree. */
+const AUTO_SCROLL_EDGE_PX = 48;
+const AUTO_SCROLL_STEP_PX = 16;
+
+function autoScrollOnDragOver(e: React.DragEvent<HTMLDivElement>): void {
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  if (e.clientY - rect.top < AUTO_SCROLL_EDGE_PX) el.scrollTop -= AUTO_SCROLL_STEP_PX;
+  else if (rect.bottom - e.clientY < AUTO_SCROLL_EDGE_PX) el.scrollTop += AUTO_SCROLL_STEP_PX;
+  if (e.clientX - rect.left < AUTO_SCROLL_EDGE_PX) el.scrollLeft -= AUTO_SCROLL_STEP_PX;
+  else if (rect.right - e.clientX < AUTO_SCROLL_EDGE_PX) el.scrollLeft += AUTO_SCROLL_STEP_PX;
+}
+
 export function FormatCanvas({ format, viewport, children }: { format: PopupFormat; viewport: EditorViewport; children: ReactNode }): JSX.Element {
   const width = VIEWPORT_WIDTH[viewport];
   return (
-    <div data-testid="format-canvas" className="flex h-full items-start overflow-auto bg-[repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6_10px,#e5e7eb_10px,#e5e7eb_20px)] p-8">
+    <div
+      data-testid="format-canvas"
+      onDragOver={autoScrollOnDragOver}
+      className="flex h-full items-start overflow-auto bg-[repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6_10px,#e5e7eb_10px,#e5e7eb_20px)] p-8"
+    >
       <div
         data-testid="simulated-page"
         data-viewport={viewport}

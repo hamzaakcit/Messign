@@ -212,6 +212,22 @@ describe('structural rules enforced by the real Craft.js engine (Phase 8D.4A)', 
     const { actions } = await mountEditor(popupDocumentToCraftNodes(doc));
     expect(() => act(() => { actions.move('extra', 'c7', 0); })).toThrow();
   });
+
+  it('rejects moving a container into its own descendant (Phase 8D.4C §5: confirming Craft.js\'s own built-in cycle protection, not a cycle-detector of our own)', async () => {
+    const doc: PopupDesignDocument = {
+      schemaVersion: 'popup-v1',
+      root: {
+        id: 'root', type: 'container', props: {},
+        children: [{ id: 'outer', type: 'container', props: {}, children: [{ id: 'inner', type: 'container', props: {} }] }],
+      },
+    };
+    const { actions, query } = await mountEditor(popupDocumentToCraftNodes(doc));
+    expect(() => act(() => { actions.move('outer', 'inner', 0); })).toThrow();
+    // Nothing moved: `outer` is still at the root, `inner` still its descendant, not the other way round.
+    // Craft's own internal root node id is always 'ROOT', never the schema's own 'root' (a past bug here).
+    expect(query.node('ROOT').descendants()).toContain('outer');
+    expect(query.node('outer').descendants()).toContain('inner');
+  });
 });
 
 describe('click-to-insert honors the same rules as drag (Phase 8D.4A, closing a pre-existing gap)', () => {
