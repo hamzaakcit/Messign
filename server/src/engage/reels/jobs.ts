@@ -133,6 +133,27 @@ export async function listReelVideos(org: string, contentId: string, platformKey
   }
 }
 
+/** Browse stored MP4s across drafts without checking or submitting any Fal job. */
+export async function listSavedReels(org: string, before?: string) {
+  const pageSize = 24;
+  return withEngageTenant(org, async (client) => {
+    const { rows } = await client.query<Job & { cover_url: string | null }>(`
+      SELECT j.*, COALESCE(c.image_url, c.reference_image_url) AS cover_url
+      FROM engage.reel_video_jobs j
+      JOIN public.marketing_content c ON c.id = j.content_id AND c.organization_id = j.organization_id
+      WHERE j.organization_id = $1 AND j.status = 'ready'
+        AND c.channel = 'instagram' AND c.tags ? 'ig_format:reel'
+        AND ($2::uuid IS NULL OR (j.created_at, j.id) < (
+          SELECT created_at, id FROM engage.reel_video_jobs WHERE organization_id = $1 AND id = $2
+        ))
+      ORDER BY j.created_at DESC, j.id DESC LIMIT $3`, [org, before ?? null, pageSize + 1]);
+    const items = rows.slice(0, pageSize).map((job) => ({
+      ...publicJob(job), contentId: job.content_id, coverUrl: job.cover_url,
+    }));
+    return { items, nextCursor: rows.length > pageSize ? items.at(-1)!.id : null };
+  });
+}
+
 export async function startReelVideo(org: string, userId: string, contentId: string, body: Record<string, unknown> | undefined, platformKey?: string) {
   const input = reelInput(body);
   const reserved = await withEngageTenant(org, async client => {

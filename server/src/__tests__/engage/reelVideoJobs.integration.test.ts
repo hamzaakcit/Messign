@@ -78,9 +78,17 @@ describe.skipIf(!adminUrl)('Reel video generation with tenant storage and mocked
     await f.admin.query('UPDATE engage.reel_video_jobs SET check_after = now() WHERE id = $1', [first.id]);
     // Reopening Lucy lists jobs and persists the Fal MP4 without a separate refresh click.
     expect((await api.listReelVideos(orgA, draft)).jobs[0]).toMatchObject({ id: first.id, status: 'ready' });
+    response.mockClear();
+    expect((await api.listSavedReels(orgA)).items).toEqual([
+      expect.objectContaining({ id: first.id, contentId: draft, status: 'ready' }),
+    ]);
+    expect(await api.listSavedReels(orgB)).toEqual({ items: [], nextCursor: null });
+    expect(await api.listSavedReels(orgA, first.id)).toEqual({ items: [], nextCursor: null });
+    expect(response).not.toHaveBeenCalled();
     expect((await api.accessReelVideo(orgA, draft, first.id)).previewUrl).toContain(`${orgA}/${first.id}.mp4?token=fixture`);
     await expect(api.accessReelVideo(orgB, draft, first.id)).rejects.toMatchObject({ status: 404 });
     await f.admin.query('DELETE FROM public.marketing_content WHERE id = $1', [draft]);
+    expect(await api.listSavedReels(orgA)).toEqual({ items: [], nextCursor: null });
     await expect(api.startReelVideo(orgA, owner, another, { ...input, requestKey: randomUUID() })).rejects.toThrow('monthly video budget');
     expect(submitted).toBe(1);
     await f.admin.query('DELETE FROM public.marketing_content WHERE id = $1', [another]);
