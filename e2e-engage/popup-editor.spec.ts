@@ -230,3 +230,80 @@ test.describe('pop-up editor: native pointer drag-and-drop (Phase 8D.4C)', () =>
     await expect(rows.nth(2)).toContainText('Heading');
   });
 });
+
+test.describe('pop-up editor: duplicate + delete, including keyboard shortcuts (Phase 8D.4D)', () => {
+  test('Cmd/Ctrl+D duplicates the selected component and Delete removes it from the live tree', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Dup Delete ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('library-item-button').click();
+    await page.getByTestId('tab-layers').click();
+
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    const headingRow = rows.nth(1);
+    await expect(headingRow).toContainText('Heading');
+
+    // Select the heading (a plain row click, same as any other selection), then duplicate it with the
+    // platform's own modifier — macOS runners send Meta, everything else Control; Playwright's modifier
+    // keys stay held across `press`'s own key sequence, so "Meta+d" dispatches a single keydown with
+    // metaKey set, matching what `PopupEditorShell.tsx`'s `onKeyDown` checks (`e.metaKey || e.ctrlKey`).
+    await headingRow.click();
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${modifier}+d`);
+    await expect(rows).toHaveCount(4); // root + heading + its clone + button
+    await expect(rows.nth(1)).toContainText('Heading');
+    await expect(rows.nth(2)).toContainText('Heading');
+    await expect(rows.nth(3)).toContainText('Button');
+
+    // The clone is selected (duplicateNode's own documented behavior) — deleting it with the Delete key
+    // removes exactly that row, leaving the original heading and the button in place.
+    await page.keyboard.press('Delete');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText('Heading');
+    await expect(rows.nth(2)).toContainText('Button');
+
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+  });
+
+  test('Delete/Backspace while renaming edits the text field instead of deleting the node', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Dup Delete Guard ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('tab-layers').click();
+
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    const headingRow = rows.nth(1);
+    await headingRow.hover();
+    await headingRow.locator('[data-testid^="layer-label-"]').dblclick();
+    const renameInput = page.getByTestId('layers-panel').locator('input[data-testid^="layer-rename-input-"]');
+    await expect(renameInput).toBeVisible();
+    await renameInput.fill('Hero');
+    // Backspace inside the rename input must edit the text, not fall through to `deleteNode` — the one
+    // correctness-critical detail the architecture doc calls out for these shortcuts.
+    await renameInput.press('Backspace');
+    await expect(renameInput).toHaveValue('Her');
+    await renameInput.press('Escape');
+    await expect(rows).toHaveCount(2); // root + heading — nothing was deleted
+  });
+
+  test('duplicating a component via the Properties panel button inserts a sibling clone', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Dup Properties ${suffix}`);
+
+    await heading(page).click();
+    const propertiesPanel = page.getByTestId('properties-panel');
+    await expect(propertiesPanel).toBeVisible();
+    await propertiesPanel.getByLabel('Duplicate component').click();
+
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows).toHaveCount(3); // root + original heading + clone
+    await expect(rows.nth(1)).toContainText('Heading');
+    await expect(rows.nth(2)).toContainText('Heading');
+  });
+});

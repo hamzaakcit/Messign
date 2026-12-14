@@ -1,11 +1,12 @@
 import { useEditor, type Node } from '@craftjs/core';
-import { ChevronDown, ChevronRight, ChevronUp, GripVertical, Pencil, RotateCcw, Square } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Copy, GripVertical, Pencil, RotateCcw, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ICONS } from './ComponentLibraryPanel';
 import { LIBRARY_ITEMS } from './componentLibrary';
 import { DISPLAY_NAMES } from './craftSchema';
 import { autoLayerName } from './layerNaming';
 import { moveSibling, siblingReorderBounds } from './layerReorder';
+import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
 
 /**
  * Layers tab (Phase 8D.2 §2/§8, extended by 8D.4B's "advanced layer management" per the architecture
@@ -26,6 +27,11 @@ import { moveSibling, siblingReorderBounds } from './layerReorder';
  * enforce here. Insertion-indicator rendering and the move itself are Craft's existing engine behavior,
  * already active for canvas-internal drags via the same connectors; this file's new part is making the
  * Layers tree a second place those connectors are attached, not a second place that logic is written.
+ *
+ * 8D.4D adds Duplicate and Delete to the same hover-revealed control group, both going through
+ * `structuralActions.ts` so this file, `PropertiesPanel.tsx` and the Cmd/Ctrl+D/Delete keyboard shortcuts
+ * (`PopupEditorShell.tsx`) all land on the same clone/delete + selection-after-the-fact behavior rather
+ * than three independently-drifting implementations.
  */
 
 const MAX_LAYER_NAME_LENGTH = 80;
@@ -95,6 +101,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
   const Icon = ICONS[ICON_KEY_BY_TYPE[schemaType]] ?? Square;
   const hasCustomName = Boolean(customNameOf(node));
   const { canMoveUp, canMoveDown } = siblingReorderBounds(node, query.node);
+  const canDuplicate = !isRoot && canDuplicateNode(query.node, id);
 
   function startEditing(): void {
     setDraft(customNameOf(currentNode) ?? '');
@@ -217,6 +224,25 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronDown className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              disabled={!canDuplicate}
+              onClick={(e) => { e.stopPropagation(); duplicateNode(actions, query, id); }}
+              aria-label="Duplicate layer"
+              title="Duplicate"
+              className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+            >
+              <Copy className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); deleteNode(actions, query, id); }}
+              aria-label="Delete layer"
+              title="Delete"
+              className="rounded p-0.5 hover:bg-danger/10 hover:text-danger"
+            >
+              <Trash2 className="h-3 w-3" />
             </button>
           </span>
         )}

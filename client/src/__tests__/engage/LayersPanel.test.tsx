@@ -168,4 +168,39 @@ describe('LayersPanel (Phase 8D.4B)', () => {
     const handle = screen.getByTestId('layer-drag-handle-h1');
     expect(handle).toHaveAttribute('draggable', 'true');
   });
+
+  it('duplicates a layer via its row button, inserting the clone as the next sibling (Phase 8D.4D)', async () => {
+    const doc: PopupDesignDocument = {
+      schemaVersion: 'popup-v1',
+      root: {
+        id: 'root', type: 'container', props: {},
+        children: [
+          { id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 } },
+          { id: 'b1', type: 'button', props: { label: 'Go' } },
+        ],
+      },
+    };
+    const { query } = await mountPanel(doc);
+    await act(async () => { fireEvent.click(within(screen.getByTestId('layer-h1')).getByLabelText('Duplicate layer')); });
+    const order = query.node('ROOT').get().data.nodes;
+    expect(order).toHaveLength(3);
+    expect(order[0]).toBe('h1');
+    expect(order[2]).toBe('b1');
+    const cloneId = order[1];
+    expect((query.node(cloneId).get().data.custom as { msType?: string }).msType).toBe('heading');
+  });
+
+  it('deletes a layer via its row button, including its own children', async () => {
+    const doc: PopupDesignDocument = {
+      schemaVersion: 'popup-v1',
+      root: {
+        id: 'root', type: 'container', props: {},
+        children: [{ id: 'wrapper', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 } }] }],
+      },
+    };
+    const { query } = await mountPanel(doc);
+    await act(async () => { fireEvent.click(within(screen.getByTestId('layer-wrapper')).getByLabelText('Delete layer')); });
+    expect(query.node('ROOT').get().data.nodes).toEqual([]);
+    expect(query.getNodes().h1).toBeUndefined();
+  });
 });

@@ -1,4 +1,5 @@
 import { useEditor } from '@craftjs/core';
+import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
 import {
   ColorPropertyField, DateTimePropertyField, MultilinePropertyField, NumberPropertyField, PropertyGroup,
@@ -6,6 +7,7 @@ import {
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
 import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
+import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
 
 /**
  * Right sidebar (Phase 8D.3B/C/F). A registry-driven property editor for the component types
@@ -16,6 +18,10 @@ import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type P
  * — which `craftSchema.ts` already round-trips unchanged into the canonical `PopupDesignDocument` on save
  * (no new persistence code needed here). A reset deletes the key rather than writing the default back in,
  * matching the "absent means default" convention the schema and the children-omission fix already use.
+ *
+ * Phase 8D.4D: the header also carries Duplicate/Delete for the selected component (root excluded — it's
+ * neither duplicable nor deletable), via the same `structuralActions.ts` helpers `LayersPanel.tsx` and the
+ * Cmd/Ctrl+D/Delete keyboard shortcuts use, so all three triggers share one behavior.
  */
 
 function readProp(props: Record<string, unknown>, field: PropertyFieldDef): unknown {
@@ -152,7 +158,7 @@ function RegistryFields({
 }
 
 export function PropertiesPanel(): JSX.Element {
-  const { selected, actions } = useEditor((state) => {
+  const { selected, actions, query } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
     if (!id || !state.nodes[id]) return { selected: null };
     const node = state.nodes[id];
@@ -179,12 +185,39 @@ export function PropertiesPanel(): JSX.Element {
   const meta = LIBRARY_ITEMS.find((i) => i.type === selected.type);
   const hasRegistryEntry = selected.type in PROPERTY_REGISTRY;
   const setProp = (cb: (p: Record<string, unknown>) => void): void => actions.setProp(selected.id, cb);
+  const isRoot = selected.id === 'ROOT';
+  const canDuplicate = !isRoot && canDuplicateNode(query.node, selected.id);
 
   return (
     <div data-testid="properties-panel" className="space-y-3 p-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-app-muted">Component</p>
-        <p className="text-sm font-medium text-app-text" data-testid="properties-name">{selected.displayName}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-app-muted">Component</p>
+          <p className="text-sm font-medium text-app-text" data-testid="properties-name">{selected.displayName}</p>
+        </div>
+        {!isRoot && (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              disabled={!canDuplicate}
+              onClick={() => duplicateNode(actions, query, selected.id)}
+              aria-label="Duplicate component"
+              title="Duplicate"
+              className="rounded p-1 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteNode(actions, query, selected.id)}
+              aria-label="Delete component"
+              title="Delete"
+              className="rounded p-1 hover:bg-danger/10 hover:text-danger"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-app-muted">Type</p>

@@ -13,6 +13,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
 import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
+import { deleteNode, duplicateNode } from './structuralActions';
 
 /**
  * The three-panel editor shell (Phase 8D.2). Everything that needs Craft.js's `query`/`actions` lives
@@ -200,9 +201,38 @@ function EditorInner({
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
   onDirtyChange?: (dirty: boolean) => void; onReload: (fresh: PopupCampaign) => void;
 }): JSX.Element {
-  const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
+  const { query, actions, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [confirmExit, setConfirmExit] = useState(false);
+
+  // Phase 8D.4D keyboard shortcuts (architecture doc §8): Cmd/Ctrl+D duplicates the selected component,
+  // Delete/Backspace deletes it — both dispatching to the exact same `structuralActions.ts` calls the
+  // Properties/Layers panel buttons use, never a second code path per input modality. Scoped to "no text
+  // input has focus" (checked via `document.activeElement`), the one correctness-critical detail the
+  // architecture doc calls out: without it, this would fight a text field's own native Backspace/Delete,
+  // or the Layers panel's rename `<input>`, or any property field's own text/number inputs.
+  useEffect(() => {
+    function isTextInputFocused(): boolean {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement).isContentEditable;
+    }
+    function onKeyDown(e: KeyboardEvent): void {
+      if (isTextInputFocused()) return;
+      const selectedId = query.getEvent('selected').first() as string | undefined;
+      if (!selectedId) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        duplicateNode(actions, query, selectedId);
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        deleteNode(actions, query, selectedId);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [query, actions]);
 
   const { targetContainerId } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
