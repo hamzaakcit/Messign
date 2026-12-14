@@ -7,8 +7,16 @@ import { ZodError } from 'zod';
 import { requireEngageUser } from '../middleware/auth.js';
 import { errorFields, logError } from '../log.js';
 import { AiEmailRepository } from './aiEmailRepository.js';
-import { exportGenerationForCampaign } from './bridges/campaign-export.bridge.js';
+import {
+  exportGenerationForCampaign,
+  publishStudioEmailAsTemplate,
+} from './bridges/campaign-export.bridge.js';
 import { enqueueEmailStudioJob } from './queue/emailStudioQueue.js';
+import {
+  TemplateConflictError,
+  TemplateInputError,
+  TemplateNotFoundError,
+} from '../templates/templates.js';
 import '../types.js';
 
 const IN_FLIGHT = new Set(['queued', 'generating']);
@@ -46,6 +54,11 @@ const ReviseProjectSchema = z.object({
 
 const ExportToCampaignSchema = z.object({
   versionNumber: z.number().int().positive().optional(),
+});
+
+const PublishTemplateSchema = z.object({
+  versionNumber: z.number().int().positive().optional(),
+  templateId: z.string().uuid().optional(),
 });
 
 const ProjectIdSchema = z.string().uuid();
@@ -233,6 +246,55 @@ emailStudioRouter.post('/projects/:projectId/export-to-campaign', requireEngageU
     fail(res, err);
   }
 });
+
+/**
+ * Creates (or versions) an Engage email template from the compiled Studio HTML so
+ * the operator can send it through the live campaign / send-gate path.
+ */
+emailStudioRouter.post('/projects/:projectId/publish-template', requireEngageUser, async (req, res) => {
+  try {
+    const projectId = ProjectIdSchema.parse(req.params.projectId);
+    const body = PublishTemplateSchema.parse(req.body ?? {});
+    const result = await publishStudioEmailAsTemplate({
+      organizationId: req.engageUser!.organizationId,
+      userId: req.engageUser!.userId,
+      projectId,
+      versionNumber: body.versionNumber,
+      templateId: body.templateId,
+    });
+    res.status(result.created ? 201 : 200).json({
+      templateId: result.template.id,
+      templateKey: result.template.key,
+      templateName: result.template.name,
+      version: result.version.version,
+      created: result.created,
+      marketingContentId: result.marketingContentId,
+      subjectLine: result.export.subjectLine,
+      preheaderText: result.export.preheaderText,
+      htmlBody: result.export.htmlBody,
+      plainTextBody: result.export.plainTextBody,
+      generatorSource: result.export.generatorSource,
+      qaStatus: result.export.qaStatus,
+      projectId: result.export.projectId,
+      versionNumber: result.export.versionNumber,
+    });
+  } catch (err) {
+    if (err instanceof Error && /No generated email versions|does not contain compiled/i.test(err.message)) {
+      res.status(404).json({ error: err.message });
+      return;
+    }
+    if (err instanceof TemplateInputError || err instanceof TemplateNotFoundError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    if (err instanceof TemplateConflictError) {
+      res.status(409).json({ error: err.message });
+      return;
+    }
+    fail(res, err);
+  }
+});
+
 
 function emitQueued(organizationId: string, projectId: string): void {
   void import('./queue/emailStudioRealtime.js')

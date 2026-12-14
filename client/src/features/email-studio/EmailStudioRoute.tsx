@@ -7,10 +7,10 @@ import { connectSocket, getSocket } from '@/lib/socket';
 import { useAuthStore } from '@/stores/authStore';
 import { marketingAPI } from '@/lib/marketingApi';
 import { EmailStudioPage } from './EmailStudioPage';
-import { stashEmailStudioExport } from './exportHandoff';
 import { fetchAPI } from '@/lib/apiCore';
 import {
   useEmailStudioProjectDetail,
+  usePublishStudioTemplateMutation,
   type CampaignExportResponse,
 } from './hooks/useEmailStudioApi';
 import { useEmailStudioStore } from './stores/useEmailStudioStore';
@@ -52,6 +52,7 @@ export function EmailStudioRoute(): JSX.Element {
   const { data: projectDetail } = useEmailStudioProjectDetail(
     useEmailStudioStore((s) => s.activeProjectId),
   );
+  const publishMutation = usePublishStudioTemplateMutation();
 
   const persistToContent = async (payload: CampaignExportResponse): Promise<void> => {
     if (!contentId || !userId) return;
@@ -108,13 +109,6 @@ export function EmailStudioRoute(): JSX.Element {
       if (contentId && userId) {
         try {
           await persistToContent(payload);
-          toast.success('Compiled HTML saved to the Lucy email draft.');
-          navigate(
-            returnTo === 'lucy'
-              ? `${ROUTES.MARKETING}?contentId=${encodeURIComponent(contentId)}`
-              : ROUTES.MARKETING,
-          );
-          return;
         } catch (err) {
           toast.error(err instanceof Error ? err.message : 'Could not save HTML to the draft.');
           return;
@@ -140,13 +134,18 @@ export function EmailStudioRoute(): JSX.Element {
         }
       }
 
-      stashEmailStudioExport(payload.htmlBody, payload.subjectLine, {
-        preheaderText: payload.preheaderText,
-        plainTextBody: payload.plainTextBody,
-        qaStatus: payload.qaStatus,
-      });
-      toast.success('Campaign-ready HTML exported. Opening the template editor…');
-      navigate(`${ROUTES.MARKETING}?engageTab=templates&engagePanel=template-new`);
+      try {
+        const published = await publishMutation.mutateAsync({
+          projectId: payload.projectId,
+          versionNumber: payload.versionNumber,
+        });
+        toast.success('Engage template ready — pick a segment to send.');
+        navigate(
+          `${ROUTES.MARKETING}?engageTab=campaigns&engagePanel=campaign-new&templateId=${encodeURIComponent(published.templateId)}`,
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not publish Engage template.');
+      }
     })();
   };
 
@@ -173,7 +172,11 @@ export function EmailStudioRoute(): JSX.Element {
         <EmailStudioPage
           socket={socket}
           onExportHtmlToCampaign={handleExportToCampaign}
-          exportLabel={contentId ? 'Save to email draft' : campaignId ? 'Apply to campaign' : 'Use in Campaign'}
+          exportLabel={
+            campaignId ? 'Apply to campaign'
+              : contentId ? 'Save & prepare to send'
+                : 'Prepare to send'
+          }
         />
       </div>
     </div>

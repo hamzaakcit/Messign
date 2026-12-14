@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-06 · Engage · Email Studio persist + send
+
+- **Done:** Worker syncs compiled HTML into `marketing_content` (Lucy drafts no longer vanish after generation). Lucy home keeps email children beside Instagram and shows an Emails strip for Studio drafts. Simpler revise chips (TR/EN) on Studio + content panel. `POST …/publish-template` creates/versions an Engage template and deep-links the campaign wizard (send gate / SES path).
+- **Checks:** focused client + engage unit tests green; client/server `tsc` clean.
+- **Next:** dogfood prepare-to-send on a live tenant with SEND_MODE on; optional Lucy list live-refresh on socket `completed`.
+
 ## 2026-12-05 · Engage · AI Email Studio (Phases 1–4 + E2E)
 
 - **Implemented:** zero-touch React Email pipeline (Creative Director → Copywriter + Visual Director → Code

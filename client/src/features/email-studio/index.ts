@@ -13,10 +13,12 @@ export {
   useGenerateEmailMutation,
   useReviseEmailMutation,
   useExportToCampaignMutation,
+  usePublishStudioTemplateMutation,
   useEmailStudioSocketSync,
   type EmailStudioProject,
   type EmailGenerationVersion,
   type CampaignExportResponse,
+  type PublishStudioTemplateResponse,
 } from './hooks/useEmailStudioApi';
 
 export { EmailLiveCanvas } from './components/EmailLiveCanvas';

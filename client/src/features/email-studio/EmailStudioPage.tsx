@@ -349,43 +349,75 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
         {/* Sandboxed Live Preview / Art Direction / TSX / HTML Canvas */}
         <EmailLiveCanvas generation={activeGeneration} />
 
-        {/* Bottom Surgical AI Revision Command Bar */}
+        {/* Simple AI revision bar */}
         {activeGeneration && (
-          <form
-            onSubmit={handleSurgicalRevise}
-            className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-          >
-            {/* Optional Section Target Selector */}
-            <select
-              value={selectedSectionId || ''}
-              onChange={(e) => setSelectedSectionId(e.target.value || null)}
-              className="rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-xs text-zinc-300 focus:outline-none focus:border-amber-500/60"
-            >
-              <option value="">Target: Entire Email</option>
-              {activeGeneration.creative_brief?.sections?.map((sec) => (
-                <option key={sec.sectionId} value={sec.sectionId}>
-                  Section: {sec.sectionId} ({sec.layoutType})
-                </option>
+          <div className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {(language === 'tr'
+                ? [
+                  { label: 'Başlığı güçlendir', prompt: 'Konu satırını ve hero başlığını daha net ve çekici yap, geri kalanı koru.' },
+                  { label: 'Daha sade yap', prompt: 'Metni kısalt, daha sade ve okunabilir hale getir, düzeni bozma.' },
+                  { label: 'CTA büyüt', prompt: 'Ana CTA düğmesini daha belirgin ve büyük yap, metni net tut.' },
+                  { label: 'Daha sıcak ton', prompt: 'Tonu daha sıcak ve samimi yap, abartılı satış dilinden kaçın.' },
+                ]
+                : [
+                  { label: 'Stronger headline', prompt: 'Strengthen the subject line and hero headline; keep the rest intact.' },
+                  { label: 'Make it simpler', prompt: 'Shorten the copy and make it clearer without changing the layout.' },
+                  { label: 'Bigger CTA', prompt: 'Make the primary CTA button larger and more obvious; keep wording clear.' },
+                  { label: 'Warmer tone', prompt: 'Warm the tone; avoid hard-sell language while keeping the offer clear.' },
+                ]
+              ).map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  disabled={pipelineStatus.isRunning}
+                  onClick={() => setRevisionInput(chip.prompt)}
+                  className="rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] text-zinc-300 hover:border-amber-500/50 hover:text-amber-200 disabled:opacity-40"
+                >
+                  {chip.label}
+                </button>
               ))}
-            </select>
-
-            <input
-              type="text"
-              value={revisionInput}
-              onChange={(e) => setRevisionInput(e.target.value)}
-              placeholder='Surgical AI edit: e.g., "Make the hero stiletto photo darker with dramatic spotlighting and change the CTA button to brushed gold"'
-              className="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
-            />
-
-            <button
-              type="submit"
-              disabled={!revisionInput.trim() || pipelineStatus.isRunning}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-100 hover:bg-white disabled:opacity-40 text-zinc-950 text-xs font-semibold transition"
+            </div>
+            <form
+              onSubmit={handleSurgicalRevise}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
-              <Send className="w-3.5 h-3.5" />
-              Apply AI Edit
-            </button>
-          </form>
+              <select
+                value={selectedSectionId || ''}
+                onChange={(e) => setSelectedSectionId(e.target.value || null)}
+                className="rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-xs text-zinc-300 focus:outline-none focus:border-amber-500/60"
+                aria-label={language === 'tr' ? 'Hedef bölüm' : 'Target section'}
+              >
+                <option value="">{language === 'tr' ? 'Tüm e-posta' : 'Entire email'}</option>
+                {activeGeneration.creative_brief?.sections?.map((sec) => (
+                  <option key={sec.sectionId} value={sec.sectionId}>
+                    {sec.layoutType}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                value={revisionInput}
+                onChange={(e) => setRevisionInput(e.target.value)}
+                placeholder={
+                  language === 'tr'
+                    ? 'Ne değişsin? Örn. butonu kırmızı yap'
+                    : 'What should change? e.g. make the button red'
+                }
+                className="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
+              />
+
+              <button
+                type="submit"
+                disabled={revisionInput.trim().length < 12 || pipelineStatus.isRunning}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-100 hover:bg-white disabled:opacity-40 text-zinc-950 text-xs font-semibold transition"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {language === 'tr' ? 'Uygula' : 'Apply'}
+              </button>
+            </form>
+          </div>
         )}
       </main>
     </div>

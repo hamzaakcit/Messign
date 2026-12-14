@@ -5,3 +5,8 @@ export {
   exportGenerationForCampaign,
   type CampaignReadyEmailPayload,
 } from '../export-for-campaign.js';
+
+export {
+  publishStudioEmailAsTemplate,
+  type PublishStudioTemplateResult,
+} from './publish-template.bridge.js';

@@ -39,7 +39,7 @@ export type Panel =
   | { kind: 'journey-new' }
   | { kind: 'journey-version'; id: string; from: number }
   | { kind: 'campaign'; id: string }
-  | { kind: 'campaign-new' }
+  | { kind: 'campaign-new'; templateId?: string }
   | { kind: 'segment'; id: string }
   | { kind: 'segment-new' }
   | { kind: 'template'; id: string }
@@ -145,6 +145,7 @@ export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorksp
     if (deepLinkConsumed.current || !isAdmin) return;
     const engageTab = searchParams.get('engageTab');
     const engagePanel = searchParams.get('engagePanel');
+    const templateId = searchParams.get('templateId') ?? undefined;
     if (engageTab === 'templates' && engagePanel === 'template-new') {
       deepLinkConsumed.current = true;
       setTab('templates');
@@ -153,6 +154,20 @@ export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorksp
         const next = new URLSearchParams(prev);
         next.delete('engageTab');
         next.delete('engagePanel');
+        next.delete('templateId');
+        return next;
+      }, { replace: true });
+      return;
+    }
+    if (engageTab === 'campaigns' && engagePanel === 'campaign-new') {
+      deepLinkConsumed.current = true;
+      setTab('campaigns');
+      setPanel({ kind: 'campaign-new', ...(templateId ? { templateId } : {}) });
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('engageTab');
+        next.delete('engagePanel');
+        next.delete('templateId');
         return next;
       }, { replace: true });
     }
@@ -267,7 +282,12 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       case 'journey-new': return <JourneyEditPanel onSaved={(id) => { void refreshAll(); show('journeys', { kind: 'journey', id }); }} />;
       case 'journey-version': return <JourneyEditPanel journeyId={p.id} from={p.from} onSaved={(id) => { void refreshAll(); show('journeys', { kind: 'journey', id }); }} />;
       case 'campaign': return <CampaignPanel id={p.id} isAdmin={workspace.isAdmin} />;
-      case 'campaign-new': return <NewCampaignPanel onSent={(id) => { void refreshAll(); show('campaigns', { kind: 'campaign', id }); }} />;
+      case 'campaign-new': return (
+        <NewCampaignPanel
+          initialTemplateId={p.templateId}
+          onSent={(id) => { void refreshAll(); show('campaigns', { kind: 'campaign', id }); }}
+        />
+      );
       case 'segment': return <SegmentPanel id={p.id} />;
       case 'segment-new': return <NewSegmentPanel onSaved={(id) => { void refreshAll(); show('segments', { kind: 'segment', id }); }} />;
       case 'template': return <TemplatePanel id={p.id} />;
