@@ -1,34 +1,174 @@
-# Triggers production hosting after merge to `main`.
-# - Vercel: set GitHub secret VERCEL_DEPLOY_HOOK (Deploy Hook URL from Vercel project → Settings → Git → Deploy Hooks).
-# - Railway: prefer connecting the repo in Railway (auto-deploy on push). Optional: RAILWAY_DEPLOY_HOOK if you use a webhook instead.
+# Controlled production release. Replaces the old "deploy on every push to main" trigger
+# (docs/runbooks/release-and-rollback.md and docs/runbooks/production-release-cutover.md explain why).
+#
+# This workflow deploys ONLY when someone manually runs it (Actions -> Deploy production -> Run
+# workflow) and types the exact commit SHA to release plus the literal confirmation phrase. It then
+# verifies, on its own, that the SHA it was told to deploy is the SHA it actually checked out, and
+# that commit's own CI run (ci.yml) succeeded, before it ever calls a hosting provider. It does not
+# trust the branch it happens to be dispatched against — only the SHA input.
+#
+# Setup still needed on GitHub/Vercel/Railway before this fully replaces the old automatic trigger —
+# see docs/runbooks/production-release-cutover.md. Until that external cutover is done, Railway's or
+# Vercel's own native auto-deploy-on-push may still fire independently of this workflow; this file
+# alone cannot prevent that.
 name: Deploy production
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Full commit SHA on main to release (not a branch name, not 'HEAD')"
+        required: true
+      confirm:
+        description: "Type DEPLOY PRODUCTION to confirm"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  statuses: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
-  trigger-hosting:
+  verify-and-deploy:
+    name: Verify release and deploy
     runs-on: ubuntu-latest
+    environment: production
     steps:
+      - name: Require the exact confirmation phrase
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "DEPLOY PRODUCTION" ]; then
+            echo "::error::Confirmation phrase did not match. Nothing was deployed." >&2
+            exit 1
+          fi
+
+      - name: Require a full 40-character commit SHA, not a ref name
+        run: |
+          sha="${{ github.event.inputs.commit_sha }}"
+          if ! echo "$sha" | grep -qE '^[0-9a-f]{40}$'; then
+            echo "::error::commit_sha must be the full 40-character SHA (git rev-parse <ref>), not a branch or short SHA. Got: $sha" >&2
+            exit 1
+          fi
+
+      - name: Checkout the exact requested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.commit_sha }}
+          fetch-depth: 1
+
+      - name: Confirm the checkout landed on the requested commit
+        run: |
+          actual="$(git rev-parse HEAD)"
+          requested="${{ github.event.inputs.commit_sha }}"
+          if [ "$actual" != "$requested" ]; then
+            echo "::error::Checked out $actual but $requested was requested. Refusing to deploy." >&2
+            exit 1
+          fi
+          echo "Confirmed: checked out exactly $actual"
+
+      - name: Require that commit's own CI run to have succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.inputs.commit_sha }}
+        run: |
+          set -e
+          echo "Checking required status checks for $SHA ..."
+          # ci.yml's three jobs (Type-check & test, Security checks, Production build) post commit
+          # statuses/check-runs under these names. CodeQL and the marketing smoke test are informational
+          # and not required here (CodeQL has no production-breaking failure mode; marketing smoke
+          # covers unrelated UI and already has to pass to merge the PR in the first place).
+          required="Type-check & test
+          Security checks
+          Production build"
+          runs_json="$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs" --paginate)"
+          missing=0
+          while IFS= read -r name; do
+            [ -z "$name" ] && continue
+            check_status="$(echo "$runs_json" | jq -r --arg n "$name" '[.check_runs[] | select(.name==$n)] | sort_by(.started_at) | last | "\(.status)/\(.conclusion)"')"
+            echo "  $name -> $check_status"
+            if [ "$check_status" != "completed/success" ]; then
+              echo "::error::Required check '$name' has not completed successfully for $SHA (got: $check_status)." >&2
+              missing=1
+            fi
+          done <<< "$required"
+          if [ "$missing" != "0" ]; then
+            echo "::error::One or more required checks have not succeeded for this exact commit. Refusing to deploy." >&2
+            exit 1
+          fi
+          echo "All required checks succeeded for $SHA."
+
+      - name: Build the release manifest
+        id: manifest
+        env:
+          SHA: ${{ github.event.inputs.commit_sha }}
+        run: |
+          mkdir -p release-manifests
+          out="release-manifests/${SHA}.json"
+          migrations_json="$(ls server/src/migrations | grep -E '^[0-9]+_.*\.sql$' | sort | jq -R -s -c 'split("\n") | map(select(length > 0))')"
+          runtime_file="$(ls client/public/sdk/v1/messign.*.js 2>/dev/null | head -1 | xargs -r basename)"
+          loader_hash="$(sha256sum client/public/sdk/v1/loader.js 2>/dev/null | cut -d' ' -f1)"
+          cat > "$out" <<EOF
+          {
+            "releaseCommit": "${SHA}",
+            "triggeredBy": "${{ github.actor }}",
+            "triggeredAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "workflowRunId": "${{ github.run_id }}",
+            "migrationsOnDisk": ${migrations_json},
+            "sdkRuntimeFile": "${runtime_file:-null}",
+            "sdkLoaderSha256": "${loader_hash:-null}"
+          }
+          EOF
+          cat "$out"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest-${{ github.event.inputs.commit_sha }}
+          path: ${{ steps.manifest.outputs.path }}
+          retention-days: 365
+
+      - name: Write job summary
+        env:
+          SHA: ${{ github.event.inputs.commit_sha }}
+        run: |
+          {
+            echo "## Production release — $SHA"
+            echo ""
+            echo "Triggered by **${{ github.actor }}**. Required checks (Type-check & test, Security"
+            echo "checks, Production build) confirmed green for this exact commit before deploying."
+            echo ""
+            echo "Migration files present on disk at this commit:"
+            echo ""
+            ls server/src/migrations | grep -E '^[0-9]+_.*\.sql$' | sort | sed 's/^/- /'
+            echo ""
+            echo "This does **not** apply migrations. Confirm the production database is already at"
+            echo "the migration level this release expects — see"
+            echo "docs/runbooks/release-and-rollback.md — before relying on this release working."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Trigger Vercel (frontend)
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          SHA: ${{ github.event.inputs.commit_sha }}
         run: |
           if [ -z "$HOOK" ]; then
             echo "::notice::VERCEL_DEPLOY_HOOK is not set — skipping Vercel trigger. Add the secret in repo Settings → Secrets and variables → Actions."
             exit 0
           fi
           curl -fsS -X POST "$HOOK"
-          echo "Vercel deploy hook invoked."
+          echo "Vercel deploy hook invoked for $SHA."
 
       - name: Trigger Railway (optional webhook)
         env:
           HOOK: ${{ secrets.RAILWAY_DEPLOY_HOOK }}
+          SHA: ${{ github.event.inputs.commit_sha }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "::notice::RAILWAY_DEPLOY_HOOK is not set — skipping. If the API deploys via Railway’s GitHub integration, no webhook is needed."
+            echo "::notice::RAILWAY_DEPLOY_HOOK is not set — skipping. If the API deploys via Railway’s GitHub integration, that integration must be pointed at this exact SHA separately — see docs/runbooks/production-release-cutover.md."
             exit 0
           fi
           curl -fsS -X POST "$HOOK"
-          echo "Railway deploy hook invoked."
+          echo "Railway deploy hook invoked for $SHA."
