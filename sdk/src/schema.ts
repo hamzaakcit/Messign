@@ -251,3 +251,37 @@ export function parsePushStatusBody(value: unknown): PushStatusBody | null {
   if (typeof body.eligible !== 'boolean' || typeof body.subscribed !== 'boolean') return null;
   return { eligible: body.eligible, subscribed: body.subscribed };
 }
+
+/**
+ * `GET /popup-campaigns` response (Phase 8C). Shallow only — this checks the wire envelope, not whether
+ * `designDocument` is a safe component tree; that's `popupSchema.ts`'s job, called separately so a
+ * malformed document in one campaign never discards the whole response.
+ */
+export interface PopupCampaignWire {
+  campaignId: string;
+  versionId: string;
+  format: string;
+  trigger: { type: string } | null;
+  designDocument: unknown;
+}
+export interface PopupCampaignsBody {
+  campaigns: PopupCampaignWire[];
+}
+
+export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (!Array.isArray(body.campaigns) || body.campaigns.length > 50) return null;
+  const campaigns: PopupCampaignWire[] = [];
+  for (const item of body.campaigns) {
+    if (!item || typeof item !== 'object') return null;
+    const c = item as Record<string, unknown>;
+    if (typeof c.campaignId !== 'string' || typeof c.versionId !== 'string' || typeof c.format !== 'string') return null;
+    let trigger: { type: string } | null = null;
+    if (c.trigger && typeof c.trigger === 'object' && typeof (c.trigger as Record<string, unknown>).type === 'string') {
+      trigger = { type: (c.trigger as Record<string, unknown>).type as string };
+    }
+    campaigns.push({ campaignId: c.campaignId, versionId: c.versionId, format: c.format, trigger, designDocument: c.designDocument });
+  }
+  return { campaigns };
+}

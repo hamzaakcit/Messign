@@ -5,7 +5,6 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { execFileSync } from 'child_process';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -15,7 +14,6 @@ import { BASELINE, baselineTables, listMigrationFiles, runMigrations, sha256File
 
 const adminUrl = process.env.ENGAGE_TEST_ADMIN_URL;
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
-const REPO_ROOT = join(MIGRATIONS, '..', '..', '..');
 
 /** Structure of the production schema on 2026-11-08 (public schema, excluding schema_migrations). */
 export const LIVE_FINGERPRINT = {
@@ -256,41 +254,40 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
   // 141-154 on disk — 154's content is read, never written, from the feature branch's git history, and
   // only ever placed in an ephemeral temp directory outside the repository.
   describe('migration 154/155 ordering', () => {
-    const FEATURE_BRANCH = 'feat/engage-website-popups-8a';
     const M154 = '154_engage_website_popup_campaigns.sql';
     const M155 = '155_schema_migrations_checksum.sql';
-    // Resolved synchronously, at describe-body evaluation time (not in beforeAll): skipIf below reads it
-    // at test-collection time, before any lifecycle hook would have run.
-    let real154Sql: string | null = null;
-    try {
-      real154Sql = execFileSync('git', ['show', `${FEATURE_BRANCH}:server/src/migrations/${M154}`], { cwd: REPO_ROOT, encoding: 'utf-8' });
-    } catch {
-      real154Sql = null; // branch not available in this checkout (e.g. a shallow CI clone) — the test that needs it skips
-    }
+    // Phase 8D.2 integration (see docs/roadmap/phase8-popups-plan.md): real 154 was merged from
+    // feat/engage-website-popups-8a onto this safety branch, exactly the scenario several cases below used
+    // to simulate with a synthetic stand-in and `git show` against the (then unmerged) feature branch. It now
+    // lives in this checkout's own migrations directory like any other file, with the exact checksum recorded
+    // in docs/runbooks/incident-2026-12-02-migration-checksums.md for the copy already applied to the incident
+    // database — see "real migration 154 is integrated" below, which replaced the old pre-merge dry run.
+    const REAL_154_CHECKSUM = 'ccd8601c7c6cc93a5824107d0b73cb075293f7ef70c0ba8c38043d0a9154e195';
 
-    /** A structurally 154-like stand-in: additive only, same shape of statement as the real migration,
-     * available even where the feature branch is not (so the ordering mechanics are always covered, not
-     * only best-effort when git has the real content). */
+    /** A structurally 154-like stand-in: additive only, same shape of statement as the real migration. Still
+     * used by the cases below that are about the runner's ordering/checksum *mechanics* in the abstract
+     * (applying out of numeric order, NULL-checksum backfill), independent of 154's own real content. */
     const SYNTHETIC_154 = 'CREATE TABLE IF NOT EXISTS engage.website_popup_campaigns_test_stub (id uuid PRIMARY KEY);';
 
     function allRealFiles(): string[] {
-      return listMigrationFiles(MIGRATIONS); // never includes real 154 — it is not on this branch
+      return listMigrationFiles(MIGRATIONS); // now includes real 154 — it is merged onto this branch
     }
     function numberOf(filename: string): number {
       return Number(filename.slice(0, filename.indexOf('_')));
     }
-    /** Copies this branch's real migration files numbered <= maxNumber into a fresh temp dir, then adds
-     * any extra {filename: sql} content (e.g. a 154 stand-in) on top. */
-    function buildDir(maxNumber: number, extra: Record<string, string> = {}): string {
+    /** Copies this branch's real migration files numbered <= maxNumber into a fresh temp dir (skipping any
+     * in `exclude`, to simulate a file not existing yet), then adds any extra {filename: sql} content (e.g.
+     * a 154 stand-in) on top. */
+    function buildDir(maxNumber: number, extra: Record<string, string> = {}, exclude: ReadonlySet<string> = new Set()): string {
       const dir = mkdtempSync(join(tmpdir(), 'mig-order-'));
       for (const f of allRealFiles()) {
-        if (numberOf(f) <= maxNumber) cpSync(join(MIGRATIONS, f), join(dir, f));
+        if (numberOf(f) <= maxNumber && !exclude.has(f)) cpSync(join(MIGRATIONS, f), join(dir, f));
       }
       for (const [filename, sql] of Object.entries(extra)) writeFileSync(join(dir, filename), sql);
       return dir;
     }
 
-    it('clean local database: the full current migration set (without 154, which is not on this branch) applies cleanly', async () => {
+    it('clean local database: the full current migration set (154 included, now merged) applies cleanly', async () => {
       const db = await newDb();
       // Unbounded (every real file, not capped at 155): this branch was cut when 155 was the newest
       // migration, but main has since gained more (156, 157, ...) via unrelated, already-merged PRs, and
@@ -319,14 +316,20 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       } finally { rmSync(dirTo140, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
     }, 60_000);
 
-    it('a database already through migration 153 applies only 155 next (no real 154 exists on this branch to apply)', async () => {
+    it('a database already through migration 153 applies real 154 then 155 next, in that order', async () => {
       const db = await newDb();
       const dirTo153 = buildDir(153);
       const dirFull = buildDir(155);
       try {
         await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
         const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
-        expect(second.applied).toEqual([M155]);
+        expect(second.applied).toEqual([M154, M155]);
+        // 154 applies in the same run as 155, which is the migration that adds the checksum column —
+        // the column does not exist yet at the moment 154 itself runs, so (like the "incident shape" case
+        // above) it is recorded with a NULL checksum here, not the incident value. That value is verified
+        // directly against the file on disk by "real migration 154 is integrated" below instead.
+        const row = (await q<{ checksum: string | null }>(db, 'SELECT checksum FROM public.schema_migrations WHERE filename = $1', [M154]))[0];
+        expect(row?.checksum).toBeNull();
       } finally { rmSync(dirTo153, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
     }, 60_000);
 
@@ -348,7 +351,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
 
     it('migration 155 applied before 154 becomes available: 154 arriving later still applies correctly, out of numeric order in wall-clock terms', async () => {
       const db = await newDb();
-      const dirWithout154 = buildDir(155); // this branch today: ...153, 155 — no 154
+      const dirWithout154 = buildDir(155, {}, new Set([M154])); // simulates 153, 155 — no 154 yet
       const dirWith154 = buildDir(155, { [M154]: SYNTHETIC_154 }); // "the feature branch merges in" later
       try {
         const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirWithout154, ...quiet });
@@ -394,17 +397,23 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       } finally { rmSync(dirFull, { recursive: true, force: true }); }
     }, 60_000);
 
-    it.skipIf(!real154Sql)('future integration dry run: merging the real feat/engage-website-popups-8a migration 154 onto this safety branch applies cleanly', async () => {
+    it('real migration 154 is integrated: present on disk with the exact incident checksum, applies cleanly between 153 and 155', async () => {
+      // Replaces the old pre-merge "future integration dry run" (which used to `git show` the file off the
+      // then-unmerged feat/engage-website-popups-8a branch): that merge is now done (Phase 8D.2), so this
+      // asserts the real, permanent post-merge state instead of simulating it.
+      const diskSql = readFileSync(join(MIGRATIONS, M154), 'utf-8');
+      expect(sha256File(diskSql)).toBe(REAL_154_CHECKSUM);
+
       const db = await newDb();
-      const dirSafetyOnly = buildDir(155); // this branch today
-      const dirMerged = buildDir(155, { [M154]: real154Sql! }); // simulated post-merge filesystem
+      const dirTo153 = buildDir(153);
+      const dirFull = buildDir(155);
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirSafetyOnly, ...quiet });
-        const merged = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirMerged, ...quiet });
-        expect(merged.applied).toEqual([M154]);
+        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
+        const merged = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        expect(merged.applied).toEqual([M154, M155]);
         const engageTables = (await q<{ tablename: string }>(db, `SELECT tablename FROM pg_tables WHERE schemaname = 'engage'`)).map((r) => r.tablename);
         expect(engageTables).toContain('website_popup_campaigns');
-      } finally { rmSync(dirSafetyOnly, { recursive: true, force: true }); rmSync(dirMerged, { recursive: true, force: true }); }
+      } finally { rmSync(dirTo153, { recursive: true, force: true }); rmSync(dirFull, { recursive: true, force: true }); }
     }, 60_000);
   });
 });

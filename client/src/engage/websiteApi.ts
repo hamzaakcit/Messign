@@ -1,4 +1,5 @@
 import { fetchAPI } from '@/lib/apiCore';
+import type { PopupDesignDocument } from '../../../sdk/src/popupSchema';
 
 /** Tenant-admin website visitors. Mirrors the admin routes on /engage/website. */
 
@@ -352,6 +353,84 @@ export async function sendTestPushNotification(installationId: string, input: Se
   return fetchAPI<TestSendResult>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-test-send`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pop-up campaigns (Phase 8B lifecycle API, 8D editor)
+// ---------------------------------------------------------------------------------------------------------------
+
+export type PopupCampaignStatus = 'draft' | 'scheduled' | 'active' | 'paused' | 'archived';
+export type PopupFormat =
+  | 'centered_modal' | 'slide_in' | 'floating_notification' | 'top_announcement_bar' | 'bottom_announcement_bar'
+  | 'fullscreen_overlay' | 'embedded_form' | 'floating_button' | 'multi_step';
+
+export interface PopupVersion {
+  id: string;
+  version: number;
+  format: PopupFormat;
+  designDocument: PopupDesignDocument;
+  createdVia: 'manual' | 'ai_draft';
+  createdAt: string;
+  publishedAt: string | null;
+  isDraft: boolean;
+  isCurrent: boolean;
+}
+export interface PopupCampaign {
+  id: string;
+  name: string;
+  status: PopupCampaignStatus;
+  audienceRule: AudienceRule;
+  trigger: { type: string };
+  frequencyCaps: Record<string, unknown>;
+  scheduledAt: string | null;
+  endsAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  draft: PopupVersion;
+  current: PopupVersion | null;
+}
+export interface CreatePopupCampaignInput {
+  name: string;
+  format: PopupFormat;
+  designDocument?: PopupDesignDocument;
+}
+
+export async function listPopupCampaigns(installationId: string): Promise<PopupCampaign[]> {
+  const body = await fetchAPI<{ campaigns: PopupCampaign[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns`);
+  return body.campaigns;
+}
+export async function getPopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}`);
+}
+export async function createPopupCampaign(installationId: string, input: CreatePopupCampaignInput): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+export async function listPopupCampaignVersions(installationId: string, campaignId: string): Promise<PopupVersion[]> {
+  const body = await fetchAPI<{ versions: PopupVersion[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/versions`);
+  return body.versions;
+}
+/** Autosave/explicit-save both call this — it only ever touches the campaign's one open draft (ADR-027);
+ * the published, live version never changes until an explicit `publishPopupDraft` call. */
+export async function savePopupDraft(installationId: string, campaignId: string, input: { format?: PopupFormat; designDocument?: PopupDesignDocument }): Promise<PopupVersion> {
+  return fetchAPI<PopupVersion>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/draft`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+export async function publishPopupDraft(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/publish`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+export async function archivePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/archive`, {
+    method: 'POST',
+    body: JSON.stringify({}),
   });
 }
 

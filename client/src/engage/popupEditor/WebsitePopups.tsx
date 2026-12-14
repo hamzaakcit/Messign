@@ -1,0 +1,198 @@
+import { lazy, Suspense, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import {
+  createPopupCampaign, getPopupCampaign, listPopupCampaigns,
+  type PopupCampaign, type PopupFormat, type WebsiteInstallation,
+} from '../websiteApi';
+import { Button, Empty, ErrorLine, Field, Select, formatTime, inputClass } from '../ui';
+import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
+
+/**
+ * Website pop-up campaign management (Phase 8D.2) — the entry point into the visual editor, following the
+ * exact list-then-detail pattern `WebsitePush.tsx` already established for this section. The editor itself
+ * takes over the full screen (a "design studio," not a form embedded in the regular tabbed page) while this
+ * component still owns the campaign list and routing context underneath it.
+ *
+ * `PopupEditorShell` is lazy — it, and everything it alone pulls in (Craft.js and the rest of
+ * popupEditor/*), would otherwise sit in the app's main eager bundle for every visitor, not just the ones
+ * who open a pop-up campaign. Measured impact of making it static instead: +103 kB raw / +30 kB gzip on
+ * the main chunk (client build, this phase's work vs. origin/main, 2026-12-05).
+ */
+const PopupEditorShell = lazy(() => import('./PopupEditorShell').then((m) => ({ default: m.PopupEditorShell })));
+
+const FORMAT_OPTIONS: Array<{ value: PopupFormat; label: string }> = (Object.keys(CAMPAIGN_FORMAT_LABELS) as PopupFormat[])
+  .map((value) => ({ value, label: CAMPAIGN_FORMAT_LABELS[value] }));
+
+const STATUS_LABEL: Record<PopupCampaign['status'], string> = {
+  draft: 'Draft', scheduled: 'Scheduled', active: 'Active', paused: 'Paused', archived: 'Archived',
+};
+const STATUS_STYLE: Record<PopupCampaign['status'], string> = {
+  draft: 'bg-app-muted/15 text-app-muted',
+  scheduled: 'bg-blue-500/15 text-blue-700',
+  active: 'bg-emerald-500/15 text-emerald-700',
+  paused: 'bg-amber-500/15 text-amber-700',
+  archived: 'bg-app-muted/15 text-app-muted line-through',
+};
+
+function statusOf(error: unknown): number | undefined {
+  return (error as { status?: number } | null)?.status;
+}
+
+function StatusChip({ status }: { status: PopupCampaign['status'] }): JSX.Element {
+  return <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_LABEL[status]}</span>;
+}
+
+function NewCampaignForm({ installation, onCreated, onCancel }: {
+  installation: WebsiteInstallation; onCreated: (campaign: PopupCampaign) => void; onCancel: () => void;
+}): JSX.Element {
+  const [name, setName] = useState('');
+  const [format, setFormat] = useState<PopupFormat>('centered_modal');
+  const create = useMutation({
+    mutationFn: () => createPopupCampaign(installation.id, { name: name.trim(), format }),
+    onSuccess: onCreated,
+  });
+  return (
+    <div className="space-y-3 rounded-lg border border-app-border bg-app-card p-4" data-testid="popup-new-form">
+      <Field label="Campaign name">
+        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="First-purchase discount" data-testid="popup-new-name" />
+      </Field>
+      <Field label="Format">
+        <Select value={format} onChange={setFormat} ariaLabel="Campaign format" testId="popup-new-format" options={FORMAT_OPTIONS} />
+      </Field>
+      <ErrorLine error={create.error} />
+      <div className="flex gap-2">
+        <Button kind="primary" onClick={() => create.mutate()} disabled={!name.trim() || create.isPending} testId="popup-new-create">
+          {create.isPending ? 'Creating…' : 'Create and design'}
+        </Button>
+        <Button onClick={onCancel} disabled={create.isPending}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
+function CampaignRow({ campaign, onOpen }: { campaign: PopupCampaign; onOpen: () => void }): JSX.Element {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
+      data-testid={`popup-row-${campaign.id}`}
+      className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-app-border bg-app-card p-3 hover:bg-app-muted/5 focus:outline-none focus:ring-2 focus:ring-primary-500"
+    >
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium text-app-text">{campaign.name}</p>
+        <p className="text-xs text-app-muted">{CAMPAIGN_FORMAT_LABELS[campaign.draft.format]} · Created {formatTime(campaign.createdAt)}</p>
+      </div>
+      <StatusChip status={campaign.status} />
+    </div>
+  );
+}
+
+function EditorLoadError({ error, onBack }: { error: unknown; onBack: () => void }): JSX.Element {
+  if (statusOf(error) === 403) {
+    return (
+      <div className="p-6">
+        <p role="alert" className="text-sm text-app-muted">Only a tenant admin can edit pop-up campaigns.</p>
+        <Button onClick={onBack} testId="popup-editor-back">Back to campaigns</Button>
+      </div>
+    );
+  }
+  if (statusOf(error) === 404) {
+    return (
+      <div className="p-6 space-y-2">
+        <p role="alert" className="text-sm text-app-muted">This campaign was not found. It may have been archived from another session.</p>
+        <Button onClick={onBack} testId="popup-editor-back">Back to campaigns</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 p-6">
+      <ErrorLine error={error} />
+      <Button onClick={onBack} testId="popup-editor-back">Back to campaigns</Button>
+    </div>
+  );
+}
+
+export function WebsitePopups({ installation }: { installation: WebsiteInstallation }): JSX.Element {
+  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const listKey = ['engage', 'website', 'popup-campaigns', installation.id];
+
+  const list = useQuery({ queryKey: listKey, queryFn: () => listPopupCampaigns(installation.id) });
+  const editing = useQuery({
+    queryKey: [...listKey, editingId],
+    queryFn: () => getPopupCampaign(installation.id, editingId!),
+    enabled: editingId !== null,
+  });
+
+  function afterCreate(campaign: PopupCampaign): void {
+    setCreating(false);
+    void qc.invalidateQueries({ queryKey: listKey });
+    setEditingId(campaign.id);
+  }
+  function exitEditor(): void {
+    setEditingId(null);
+    void qc.invalidateQueries({ queryKey: listKey });
+  }
+  function afterSave(updated: PopupCampaign): void {
+    qc.setQueryData([...listKey, editingId], updated);
+  }
+
+  if (editingId) {
+    if (editing.isPending) {
+      return <div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>;
+    }
+    if (editing.isError || !editing.data) {
+      return <EditorLoadError error={editing.error ?? new Error('Not found')} onBack={() => setEditingId(null)} />;
+    }
+    return (
+      <Suspense fallback={<div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>}>
+        <PopupEditorShell installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave} />
+      </Suspense>
+    );
+  }
+
+  if (statusOf(list.error) === 403) {
+    return <p role="alert" data-testid="popups-unauthorized" className="text-sm text-app-muted">Only a tenant admin can manage pop-up campaigns.</p>;
+  }
+
+  return (
+    <div className="space-y-4" data-testid="website-popups">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-app-muted">Visual on-site pop-up campaigns for this installation's visitors.</p>
+        {!creating && (
+          <Button kind="primary" onClick={() => setCreating(true)} testId="popup-new">
+            <span className="flex items-center gap-1.5"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> New campaign</span>
+          </Button>
+        )}
+      </div>
+
+      {creating && <NewCampaignForm installation={installation} onCreated={afterCreate} onCancel={() => setCreating(false)} />}
+
+      {list.isPending && (
+        <div className="space-y-2" aria-busy="true" aria-label="Loading campaigns" data-testid="popups-loading">
+          {Array.from({ length: 3 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-app-muted/15" />)}
+        </div>
+      )}
+      {list.isError && statusOf(list.error) !== 403 && (
+        <div className="space-y-2">
+          <ErrorLine error={list.error} />
+          <Button onClick={() => void list.refetch()} testId="popups-retry">Try again</Button>
+        </div>
+      )}
+      {!list.isPending && !list.isError && list.data!.length === 0 && !creating && (
+        <Empty>No pop-up campaigns yet. Create one to design your first on-site campaign.</Empty>
+      )}
+      {!list.isPending && !list.isError && list.data!.length > 0 && (
+        <div className="space-y-2">
+          {list.data!.map((campaign) => (
+            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => setEditingId(campaign.id)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

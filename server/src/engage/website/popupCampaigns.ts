@@ -1,0 +1,404 @@
+import type { PoolClient } from 'pg';
+import { withEngageTenant } from '../db.js';
+import { logInfo } from '../log.js';
+import { WebsiteError } from './errors.js';
+import { loadInstallationOrigin } from './pushCampaigns.js';
+import { parseAudienceRule, type AudienceRule } from './pushAudience.js';
+import {
+  POPUP_FORMATS, emptyPopupDesignDocument, validatePopupDesign,
+  type PopupDesignDocument, type PopupFormat,
+} from './popupSchema.js';
+
+/**
+ * Website pop-up campaign lifecycle (Phase 8B, phase8-popups-plan.md §3.5). Deliberately not the push
+ * campaign model (pushCampaigns.ts): a pop-up has no per-recipient send ledger — it is rendered by the SDK
+ * on request (8C), so "the campaign" is just a config row plus a versioned design document, not a queue of
+ * individual sends. `status` (the admin-controlled serving dial: draft/scheduled/active/paused/archived) is
+ * independent from version publishing (the content dial): a campaign can be `active` while a new draft is
+ * being edited underneath it, and the live content only changes on an explicit publish. This is what makes
+ * "editing an active campaign does not silently change the version currently displayed" true.
+ *
+ * The audience rule reuses pushAudience.ts's `AudienceRule` DSL unchanged, per the 8A decision to extend
+ * that engine rather than build a second one.
+ *
+ * Trigger and frequency-cap config are validated here as plain, honest, currently-inert shapes: 8F (trigger
+ * engine) and 8G (frequency-cap enforcement) read these same columns and extend the allowed trigger types —
+ * nothing here is a stand-in for building those engines early.
+ */
+
+const NAME_MAX = 200;
+const MAX_FREQUENCY_CAP = 1000;
+const MAX_COOLDOWN_MINUTES = 365 * 24 * 60;
+
+/** The only trigger types with real meaning before 8F builds the trigger engine: `page_load` (eligible as
+ * soon as the SDK checks) and `manual` (only ever shown via an explicit SDK call). 8F adds the rest
+ * (scroll_depth, exit_intent, time_on_page, …) as new allowed `type` values — additive, no migration,
+ * since `trigger` is already a validated jsonb column. */
+export const POPUP_TRIGGER_TYPES = ['page_load', 'manual'] as const;
+export type PopupTriggerType = (typeof POPUP_TRIGGER_TYPES)[number];
+export interface PopupTrigger { type: PopupTriggerType }
+
+export interface PopupFrequencyCaps {
+  maxImpressionsPerSession?: number;
+  maxImpressionsPerDay?: number;
+  maxImpressionsPerVisitor?: number;
+  cooldownMinutes?: number;
+  suppressAfterConversion?: boolean;
+  suppressAfterDismiss?: boolean;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+function isCapNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_FREQUENCY_CAP;
+}
+
+export function parsePopupTrigger(value: unknown): PopupTrigger {
+  if (value === undefined || value === null) return { type: 'page_load' };
+  if (!isPlainObject(value) || Object.keys(value).length !== 1) throw new WebsiteError(400, 'Invalid trigger', 'invalid');
+  const type = value.type;
+  if (typeof type !== 'string' || !(POPUP_TRIGGER_TYPES as readonly string[]).includes(type)) {
+    throw new WebsiteError(400, `trigger.type must be one of ${POPUP_TRIGGER_TYPES.join(', ')} (more are added in Phase 8F)`, 'invalid');
+  }
+  return { type: type as PopupTriggerType };
+}
+
+export function parsePopupFrequencyCaps(value: unknown): PopupFrequencyCaps {
+  if (value === undefined || value === null) return {};
+  if (!isPlainObject(value)) throw new WebsiteError(400, 'Invalid frequencyCaps', 'invalid');
+  const out: PopupFrequencyCaps = {};
+  const allowed = new Set(['maxImpressionsPerSession', 'maxImpressionsPerDay', 'maxImpressionsPerVisitor', 'cooldownMinutes', 'suppressAfterConversion', 'suppressAfterDismiss']);
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) throw new WebsiteError(400, `Unknown frequencyCaps field "${key}"`, 'invalid');
+  }
+  for (const key of ['maxImpressionsPerSession', 'maxImpressionsPerDay', 'maxImpressionsPerVisitor'] as const) {
+    if (value[key] !== undefined) {
+      if (!isCapNumber(value[key])) throw new WebsiteError(400, `Invalid frequencyCaps.${key}`, 'invalid');
+      out[key] = value[key] as number;
+    }
+  }
+  if (value.cooldownMinutes !== undefined) {
+    if (typeof value.cooldownMinutes !== 'number' || !Number.isInteger(value.cooldownMinutes) || value.cooldownMinutes < 0 || value.cooldownMinutes > MAX_COOLDOWN_MINUTES) {
+      throw new WebsiteError(400, 'Invalid frequencyCaps.cooldownMinutes', 'invalid');
+    }
+    out.cooldownMinutes = value.cooldownMinutes;
+  }
+  for (const key of ['suppressAfterConversion', 'suppressAfterDismiss'] as const) {
+    if (value[key] !== undefined) {
+      if (typeof value[key] !== 'boolean') throw new WebsiteError(400, `Invalid frequencyCaps.${key}`, 'invalid');
+      out[key] = value[key] as boolean;
+    }
+  }
+  return out;
+}
+
+function isNonEmptyString(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.trim().length >= 1 && value.length <= max;
+}
+function validateFormat(value: unknown): PopupFormat {
+  if (typeof value !== 'string' || !(POPUP_FORMATS as readonly string[]).includes(value)) {
+    throw new WebsiteError(400, `format must be one of ${POPUP_FORMATS.join(', ')}`, 'invalid');
+  }
+  return value as PopupFormat;
+}
+function validateDesignDocument(value: unknown): PopupDesignDocument {
+  if (value === undefined || value === null) return emptyPopupDesignDocument();
+  const result = validatePopupDesign(value);
+  if (!result.ok) throw new WebsiteError(400, `Invalid designDocument: ${result.errors[0]?.message ?? 'invalid shape'}`, 'invalid_design');
+  return result.document;
+}
+
+export interface CreatePopupCampaignInput {
+  name: unknown;
+  format: unknown;
+  audienceRule?: unknown;
+  trigger?: unknown;
+  frequencyCaps?: unknown;
+  designDocument?: unknown;
+}
+export interface SaveDraftInput { format?: unknown; designDocument?: unknown }
+
+export interface PopupVersionView {
+  id: string; version: number; format: PopupFormat; designDocument: PopupDesignDocument;
+  createdVia: 'manual' | 'ai_draft'; createdAt: string; publishedAt: string | null; isDraft: boolean; isCurrent: boolean;
+}
+export interface PopupCampaignView {
+  id: string; name: string; status: string; audienceRule: AudienceRule; trigger: PopupTrigger; frequencyCaps: PopupFrequencyCaps;
+  scheduledAt: string | null; endsAt: string | null; createdAt: string; updatedAt: string;
+  draft: PopupVersionView; current: PopupVersionView | null;
+}
+
+export async function createPopupCampaign(
+  orgId: string, installationId: string, raw: CreatePopupCampaignInput,
+): Promise<PopupCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    await loadInstallationOrigin(c, orgId, installationId);
+    if (!isNonEmptyString(raw.name, NAME_MAX)) throw new WebsiteError(400, 'Invalid name', 'invalid');
+    const format = validateFormat(raw.format);
+    const audienceRule = raw.audienceRule === undefined ? { all: true as const } : parseAudienceRule(raw.audienceRule);
+    if (!audienceRule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
+    const trigger = parsePopupTrigger(raw.trigger);
+    const frequencyCaps = parsePopupFrequencyCaps(raw.frequencyCaps);
+    const designDocument = validateDesignDocument(raw.designDocument);
+
+    const inserted = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name, audience_rule, trigger, frequency_caps)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb) RETURNING id`,
+      [orgId, installationId, raw.name.trim(), JSON.stringify(audienceRule), JSON.stringify(trigger), JSON.stringify(frequencyCaps)],
+    );
+    const campaignId = inserted.rows[0]!.id;
+    await c.query(
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, version, format, design_document)
+       VALUES ($1, $2, 1, $3, $4::jsonb)`,
+      [orgId, campaignId, format, JSON.stringify(designDocument)],
+    );
+    logInfo('website popup campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created' });
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+export async function listPopupCampaigns(orgId: string, installationId: string): Promise<PopupCampaignView[]> {
+  return withEngageTenant(orgId, async (c) => {
+    const ids = await c.query<{ id: string }>(
+      `SELECT id FROM engage.website_popup_campaigns WHERE organization_id = $1 AND installation_id = $2 ORDER BY created_at DESC`,
+      [orgId, installationId],
+    );
+    const views: PopupCampaignView[] = [];
+    for (const row of ids.rows) views.push(await loadCampaignView(c, orgId, row.id));
+    return views;
+  });
+}
+
+export async function getPopupCampaign(orgId: string, installationId: string, campaignId: string): Promise<PopupCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+export async function listPopupCampaignVersions(orgId: string, installationId: string, campaignId: string): Promise<PopupVersionView[]> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    const rows = await c.query<VersionRow>(
+      `SELECT id, version, format, design_document, created_via, created_at, published_at, superseded_at
+         FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 ORDER BY version DESC`,
+      [orgId, campaignId],
+    );
+    return rows.rows.map(toVersionView);
+  });
+}
+
+/** Autosave: updates the campaign's one open draft in place. Refused once that draft has already been
+ * published out from under the caller (the trigger in migration 154 would refuse the UPDATE anyway; this
+ * check exists to give a clear 409 instead of a raw constraint error). */
+export async function savePopupDraft(
+  orgId: string, installationId: string, campaignId: string, raw: SaveDraftInput,
+): Promise<PopupVersionView> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    const draft = await loadDraftRow(c, orgId, campaignId);
+    const format = raw.format === undefined ? draft.format : validateFormat(raw.format);
+    const designDocument = raw.designDocument === undefined ? (draft.design_document as PopupDesignDocument) : validateDesignDocument(raw.designDocument);
+    const updated = await c.query<VersionRow>(
+      `UPDATE engage.website_popup_campaign_versions SET format = $1, design_document = $2::jsonb
+        WHERE organization_id = $3 AND id = $4 AND published_at IS NULL
+        RETURNING id, version, format, design_document, created_via, created_at, published_at, superseded_at`,
+      [format, JSON.stringify(designDocument), orgId, draft.id],
+    );
+    if (!updated.rows[0]) throw new WebsiteError(409, 'The draft has already been published; reload to get the new draft', 'draft_already_published');
+    return toVersionView(updated.rows[0]);
+  });
+}
+
+/**
+ * Publishes the open draft (it becomes the immutable current version), supersedes whichever version was
+ * current before it, and opens a fresh draft cloned from what was just published — so there is always
+ * exactly one open draft, and continuing to edit after publishing can never touch what is now live.
+ */
+export async function publishPopupDraft(orgId: string, installationId: string, campaignId: string, publishedBy: string | null): Promise<PopupCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    const draft = await loadDraftRow(c, orgId, campaignId);
+    const result = validatePopupDesign(draft.design_document);
+    if (!result.ok) throw new WebsiteError(409, 'The current draft fails validation and cannot be published', 'invalid_design');
+
+    await c.query(
+      `UPDATE engage.website_popup_campaign_versions SET superseded_at = now()
+        WHERE organization_id = $1 AND campaign_id = $2 AND published_at IS NOT NULL AND superseded_at IS NULL`,
+      [orgId, campaignId],
+    );
+    const published = await c.query(
+      `UPDATE engage.website_popup_campaign_versions SET published_at = now(), published_by = $1
+        WHERE organization_id = $2 AND id = $3 AND published_at IS NULL RETURNING version`,
+      [publishedBy, orgId, draft.id],
+    );
+    if (!published.rows[0]) throw new WebsiteError(409, 'The draft has already been published', 'draft_already_published');
+
+    await c.query(
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, version, format, design_document, created_via)
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'manual')`,
+      [orgId, campaignId, (published.rows[0] as { version: number }).version + 1, draft.format, JSON.stringify(draft.design_document)],
+    );
+    logInfo('website popup campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'published', version: (published.rows[0] as { version: number }).version });
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+/** Copies an old, published version's content into the current open draft. Does not publish it — rollback
+ * is reviewed and published explicitly like any other edit, the same "no silent go-live" rule AI drafts
+ * follow. History is never rewritten: the old version row this reads is untouched. */
+export async function rollbackPopupDraftTo(orgId: string, installationId: string, campaignId: string, version: number): Promise<PopupVersionView> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    const target = await c.query<{ format: PopupFormat; design_document: PopupDesignDocument }>(
+      `SELECT format, design_document FROM engage.website_popup_campaign_versions
+        WHERE organization_id = $1 AND campaign_id = $2 AND version = $3 AND published_at IS NOT NULL`,
+      [orgId, campaignId, version],
+    );
+    if (!target.rows[0]) throw new WebsiteError(404, 'Published version not found', 'not_found');
+    return savePopupDraft(orgId, installationId, campaignId, { format: target.rows[0].format, designDocument: target.rows[0].design_document });
+  });
+}
+
+async function requireCurrentVersion(c: PoolClient, orgId: string, campaignId: string): Promise<void> {
+  const current = await c.query(
+    `SELECT 1 FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 AND published_at IS NOT NULL AND superseded_at IS NULL`,
+    [orgId, campaignId],
+  );
+  if ((current.rowCount ?? 0) === 0) throw new WebsiteError(409, 'Publish a version before scheduling or activating this campaign', 'no_published_version');
+}
+
+/** Valid transitions (one-way out of `archived`, enforced in the database too — migration 154):
+ *   draft -> scheduled | active            (needs a published version)
+ *   scheduled -> active | paused | draft   (unschedule)
+ *   active -> paused
+ *   paused -> active | scheduled
+ *   draft | scheduled | active | paused -> archived
+ */
+const TRANSITIONS: Record<string, string[]> = {
+  draft: ['scheduled', 'active', 'archived'],
+  scheduled: ['active', 'paused', 'draft', 'archived'],
+  active: ['paused', 'archived'],
+  paused: ['active', 'scheduled', 'archived'],
+  archived: [],
+};
+
+async function transition(
+  orgId: string, installationId: string, campaignId: string, to: string, extra: { scheduledAt?: Date | null; endsAt?: Date | null } = {},
+): Promise<PopupCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    const row = await c.query<{ status: string }>(
+      `SELECT status FROM engage.website_popup_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`,
+      [orgId, installationId, campaignId],
+    );
+    if (!row.rows[0]) throw new WebsiteError(404, 'Campaign not found', 'not_found');
+    const from = row.rows[0].status;
+    if (!TRANSITIONS[from]?.includes(to)) throw new WebsiteError(409, `Cannot move from ${from} to ${to}`, 'invalid_transition');
+    if (to === 'scheduled' || to === 'active') await requireCurrentVersion(c, orgId, campaignId);
+
+    const scheduledAt = extra.scheduledAt !== undefined ? extra.scheduledAt : to === 'active' ? null : undefined;
+    const endsAt = extra.endsAt;
+    const sets = ['status = $1', 'updated_at = now()'];
+    const params: unknown[] = [to];
+    if (scheduledAt !== undefined) { params.push(scheduledAt ? scheduledAt.toISOString() : null); sets.push(`scheduled_at = $${params.length}`); }
+    if (endsAt !== undefined) { params.push(endsAt ? endsAt.toISOString() : null); sets.push(`ends_at = $${params.length}`); }
+    const orgParam = params.push(orgId);
+    const installParam = params.push(installationId);
+    const campaignParam = params.push(campaignId);
+    await c.query(
+      `UPDATE engage.website_popup_campaigns SET ${sets.join(', ')}
+        WHERE organization_id = $${orgParam} AND installation_id = $${installParam} AND id = $${campaignParam}`,
+      params,
+    );
+    logInfo('website popup campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: `${from}->${to}` });
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+export async function schedulePopupCampaign(orgId: string, installationId: string, campaignId: string, scheduledAt: Date, endsAt: Date | null): Promise<PopupCampaignView> {
+  if (!Number.isFinite(scheduledAt.getTime())) throw new WebsiteError(400, 'Invalid scheduledAt', 'invalid');
+  if (endsAt && endsAt.getTime() <= scheduledAt.getTime()) throw new WebsiteError(400, 'endsAt must be after scheduledAt', 'invalid');
+  return transition(orgId, installationId, campaignId, 'scheduled', { scheduledAt, endsAt });
+}
+export async function activatePopupCampaign(orgId: string, installationId: string, campaignId: string): Promise<PopupCampaignView> {
+  return transition(orgId, installationId, campaignId, 'active');
+}
+export async function pausePopupCampaign(orgId: string, installationId: string, campaignId: string): Promise<PopupCampaignView> {
+  return transition(orgId, installationId, campaignId, 'paused');
+}
+export async function unschedulePopupCampaign(orgId: string, installationId: string, campaignId: string): Promise<PopupCampaignView> {
+  return transition(orgId, installationId, campaignId, 'draft', { scheduledAt: null, endsAt: null });
+}
+export async function archivePopupCampaign(orgId: string, installationId: string, campaignId: string): Promise<PopupCampaignView> {
+  return transition(orgId, installationId, campaignId, 'archived');
+}
+
+async function assertOwned(c: PoolClient, orgId: string, installationId: string, campaignId: string): Promise<void> {
+  const owned = await c.query(`SELECT 1 FROM engage.website_popup_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+  if ((owned.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Campaign not found', 'not_found');
+}
+
+interface VersionRow {
+  id: string; version: number; format: PopupFormat; design_document: PopupDesignDocument;
+  created_via: 'manual' | 'ai_draft'; created_at: Date; published_at: Date | null; superseded_at: Date | null;
+}
+function toVersionView(row: VersionRow): PopupVersionView {
+  return {
+    id: row.id, version: row.version, format: row.format, designDocument: row.design_document, createdVia: row.created_via,
+    createdAt: row.created_at.toISOString(), publishedAt: row.published_at ? row.published_at.toISOString() : null,
+    isDraft: row.published_at === null, isCurrent: row.published_at !== null && row.superseded_at === null,
+  };
+}
+
+async function loadDraftRow(c: PoolClient, orgId: string, campaignId: string): Promise<VersionRow> {
+  const row = await c.query<VersionRow>(
+    `SELECT id, version, format, design_document, created_via, created_at, published_at, superseded_at
+       FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 AND published_at IS NULL`,
+    [orgId, campaignId],
+  );
+  if (!row.rows[0]) throw new WebsiteError(409, 'No open draft for this campaign', 'no_draft');
+  return row.rows[0];
+}
+
+async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string): Promise<PopupCampaignView> {
+  const row = await c.query<{
+    id: string; name: string; status: string; audience_rule: AudienceRule; trigger: PopupTrigger; frequency_caps: PopupFrequencyCaps;
+    scheduled_at: Date | null; ends_at: Date | null; created_at: Date; updated_at: Date;
+  }>(
+    `SELECT id, name, status, audience_rule, trigger, frequency_caps, scheduled_at, ends_at, created_at, updated_at
+       FROM engage.website_popup_campaigns WHERE organization_id = $1 AND id = $2`,
+    [orgId, campaignId],
+  );
+  const campaign = row.rows[0];
+  if (!campaign) throw new WebsiteError(404, 'Campaign not found', 'not_found');
+
+  const versions = await c.query<VersionRow>(
+    `SELECT id, version, format, design_document, created_via, created_at, published_at, superseded_at
+       FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 AND (published_at IS NULL OR superseded_at IS NULL)`,
+    [orgId, campaignId],
+  );
+  const draftRow = versions.rows.find((v) => v.published_at === null);
+  const currentRow = versions.rows.find((v) => v.published_at !== null && v.superseded_at === null);
+  if (!draftRow) throw new Error(`invariant violated: campaign ${campaignId} has no open draft`);
+
+  return {
+    id: campaign.id, name: campaign.name, status: campaign.status, audienceRule: campaign.audience_rule,
+    trigger: campaign.trigger, frequencyCaps: campaign.frequency_caps,
+    scheduledAt: campaign.scheduled_at ? campaign.scheduled_at.toISOString() : null,
+    endsAt: campaign.ends_at ? campaign.ends_at.toISOString() : null,
+    createdAt: campaign.created_at.toISOString(), updatedAt: campaign.updated_at.toISOString(),
+    draft: toVersionView(draftRow), current: currentRow ? toVersionView(currentRow) : null,
+  };
+}
+
+/** Exported for the future SDK eligibility query (8C): a campaign is actually eligible to render right now
+ * precisely when it's `active`, or `scheduled` and inside its window — computed, never a separately stored
+ * flag, so there is nothing to keep in sync with `status`/`scheduled_at`/`ends_at`. */
+export function isPopupCampaignEffectivelyActive(campaign: Pick<PopupCampaignView, 'status' | 'scheduledAt' | 'endsAt'>, now: Date): boolean {
+  if (campaign.status === 'active') return true;
+  if (campaign.status !== 'scheduled') return false;
+  const startsOk = !campaign.scheduledAt || new Date(campaign.scheduledAt).getTime() <= now.getTime();
+  const endsOk = !campaign.endsAt || new Date(campaign.endsAt).getTime() > now.getTime();
+  return startsOk && endsOk;
+}

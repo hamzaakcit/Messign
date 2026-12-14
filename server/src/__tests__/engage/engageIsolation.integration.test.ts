@@ -304,6 +304,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       const { handleWebsiteEvents } = await import('../../engage/website/events.js');
       const { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
       const { handlePushClick } = await import('../../engage/website/pushClick.js');
+      const { handleFetchPopupCampaigns } = await import('../../engage/website/popupPublic.js');
       for (const r of found) {
         const ok = guards.includes(r.first as never)
           || (r.first === requireWebhookAccount && r.path === '(nested)/:accountId')
@@ -319,7 +320,10 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           || (r.first === handlePushStatus && r.path === '(nested)/push/status')
           // The click endpoint (Phase 7.1) authenticates with the HMAC token in its body, not a site key or a
           // session — the service worker that calls it has neither (pushClickToken.ts).
-          || (r.first === handlePushClick && r.path === '(nested)/push/click');
+          || (r.first === handlePushClick && r.path === '(nested)/push/click')
+          // Pop-up campaign eligibility (Phase 8C) authenticates with the site key + registered origin,
+          // the same way push/config does.
+          || (r.first === handleFetchPopupCampaigns && r.path === '(nested)/popup-campaigns');
         expect(ok, `${r.path} must start with an auth middleware`).toBe(true);
       }
       expect(found.filter((r) => r.first === requireWebhookAccount)).toHaveLength(2); // POST (signed delivery) and GET (handshake)

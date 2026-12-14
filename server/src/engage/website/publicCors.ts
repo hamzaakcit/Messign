@@ -14,6 +14,9 @@ export const WEBSITE_PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscrib
 export const WEBSITE_PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 export const WEBSITE_PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
 export const WEBSITE_PUSH_CLICK_PATH = '/api/engage/website/v1/push/click';
+export const WEBSITE_POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
+export const WEBSITE_POPUP_IMPRESSIONS_PATH = '/api/engage/website/v1/popup-impressions';
+export const WEBSITE_POPUP_INTERACTIONS_PATH = '/api/engage/website/v1/popup-interactions';
 
 export function isWebsiteResolvePath(url: string | undefined): boolean {
   return websitePath(url) === WEBSITE_RESOLVE_PATH;
@@ -27,7 +30,8 @@ export function isWebsitePublicPath(url: string | undefined): boolean {
     || path === WEBSITE_EVENTS_PATH
     || path === WEBSITE_PUSH_CONFIG_PATH || path === WEBSITE_PUSH_SUBSCRIBE_PATH
     || path === WEBSITE_PUSH_UNSUBSCRIBE_PATH || path === WEBSITE_PUSH_STATUS_PATH
-    || path === WEBSITE_PUSH_CLICK_PATH;
+    || path === WEBSITE_PUSH_CLICK_PATH
+    || path === WEBSITE_POPUP_CAMPAIGNS_PATH || path === WEBSITE_POPUP_IMPRESSIONS_PATH || path === WEBSITE_POPUP_INTERACTIONS_PATH;
 }
 
 export function isWebsiteEventsPath(url: string | undefined): boolean {
@@ -102,7 +106,7 @@ export async function handleWebsitePreflight(req: Request, res: Response): Promi
     }
     setWebsiteCors(res, origin);
     const path = websitePath(req.originalUrl ?? req.url);
-    const isGet = path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_PUSH_CONFIG_PATH;
+    const isGet = path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_PUSH_CONFIG_PATH || path === WEBSITE_POPUP_CAMPAIGNS_PATH;
     res.setHeader('Access-Control-Allow-Methods', isGet ? 'GET' : 'POST');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Site-Key');
     res.setHeader('Access-Control-Max-Age', '600');

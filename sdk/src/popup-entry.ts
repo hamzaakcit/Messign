@@ -1,0 +1,16 @@
+import { initPopups, refreshPopups } from './popup.js';
+
+/**
+ * Lazy-loaded chunk entry point (Phase 8C bundle-size measurement: the popup renderer added ~15.7KB raw
+ * / ~4.5KB gzip to the main runtime when it was bundled in directly — see the completion report — so it
+ * ships as a second file, fetched only once a page actually calls `Messign('popups')`. A tenant who never
+ * uses pop-ups downloads none of this. `runtime.ts` injects this file's `<script>` tag itself (mirroring
+ * `loader.js`'s own technique for the main runtime) and calls back into it through this one global.
+ */
+declare global {
+  interface Window {
+    __messignPopupsV1?: { init: typeof initPopups; refresh: typeof refreshPopups };
+  }
+}
+
+window.__messignPopupsV1 = { init: initPopups, refresh: refreshPopups };
