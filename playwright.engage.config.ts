@@ -50,6 +50,7 @@ export default defineConfig({
         PORT: '3201',
         NODE_ENV: 'development',
         PRODUCT_SURFACE: 'engage',
+        ENGAGE_WEBSITE_ENVIRONMENT: 'production',
         DATABASE_URL: adminUrl,
         DATABASE_PUBLIC_URL: '',
         PGBOUNCER_URL: '',

@@ -115,7 +115,9 @@ function EditorLoadError({ error, onBack }: { error: unknown; onBack: () => void
   );
 }
 
-export function WebsitePopups({ installation }: { installation: WebsiteInstallation }): JSX.Element {
+export function WebsitePopups({ installation, onDirtyChange }: {
+  installation: WebsiteInstallation; onDirtyChange?: (dirty: boolean) => void;
+}): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const qc = useQueryClient();
@@ -150,7 +152,10 @@ export function WebsitePopups({ installation }: { installation: WebsiteInstallat
     }
     return (
       <Suspense fallback={<div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>}>
-        <PopupEditorShell installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave} />
+        <PopupEditorShell
+          installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave}
+          onDirtyChange={onDirtyChange}
+        />
       </Suspense>
     );
   }

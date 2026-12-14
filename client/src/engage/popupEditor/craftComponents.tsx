@@ -16,30 +16,51 @@ function connectRef<T extends HTMLElement>(connect: (el: T) => T, drag: (el: T) 
   return (el: T | null) => { if (el) connect(drag(el)); };
 }
 
-const Heading: UserComponent<{ text?: string; level?: number }> = ({ text = 'Heading', level = 2 }) => {
+/** The same align/color/background/borderRadius/padding map `popupRender.ts`'s `applyBaseStyle` applies in
+ * production — kept here as an approximation for canvas feedback (spec §15), never as a second rendering
+ * engine: pixel-accurate parity against the real renderer is 8D.7's job, not this file's. */
+function baseStyle(props: { align?: unknown; color?: unknown; background?: unknown; borderRadius?: unknown; padding?: unknown }): React.CSSProperties {
+  const style: React.CSSProperties = {};
+  if (typeof props.align === 'string' && ['left', 'center', 'right'].includes(props.align)) style.textAlign = props.align as 'left' | 'center' | 'right';
+  if (typeof props.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(props.color)) style.color = props.color;
+  if (typeof props.background === 'string' && /^#[0-9a-fA-F]{6}$/.test(props.background)) style.backgroundColor = props.background;
+  if (typeof props.borderRadius === 'number') style.borderRadius = `${Math.max(0, Math.min(64, props.borderRadius))}px`;
+  if (typeof props.padding === 'number') style.padding = `${Math.max(0, Math.min(200, props.padding))}px`;
+  return style;
+}
+
+const Heading: UserComponent<{ text?: string; level?: number; align?: string; color?: string }> = (props) => {
+  const { text = 'Heading', level = 2 } = props;
   const { connectors: { connect, drag } } = useNode();
   const Tag = (`h${Math.min(6, Math.max(1, level))}` as unknown) as 'h1';
-  return <Tag ref={connectRef(connect, drag)}>{text}</Tag>;
+  return <Tag ref={connectRef(connect, drag)} style={baseStyle(props)}>{text}</Tag>;
 };
 Heading.craft = { displayName: 'Heading', props: { text: 'Heading', level: 2 } };
 
-const Text: UserComponent<{ text?: string }> = ({ text = 'Text' }) => {
+const Text: UserComponent<{ text?: string; align?: string; color?: string }> = (props) => {
+  const { text = 'Text' } = props;
   const { connectors: { connect, drag } } = useNode();
-  return <p ref={connectRef(connect, drag)}>{text}</p>;
+  return <p ref={connectRef(connect, drag)} style={baseStyle(props)}>{text}</p>;
 };
 Text.craft = { displayName: 'Text', props: { text: 'Text' } };
 
-const ImageComponent: UserComponent<{ src?: string; alt?: string }> = ({ src, alt = '' }) => {
+const ImageComponent: UserComponent<{ src?: string; alt?: string; objectFit?: string }> = ({ src, alt = '', objectFit }) => {
   const { connectors: { connect, drag } } = useNode();
+  const fit = objectFit === 'cover' || objectFit === 'contain' ? objectFit : undefined;
   return src
-    ? <img ref={connectRef(connect, drag)} src={src} alt={alt} style={{ maxWidth: '100%' }} />
+    ? <img ref={connectRef(connect, drag)} src={src} alt={alt} style={{ maxWidth: '100%', objectFit: fit }} />
     : <div ref={connectRef(connect, drag)} style={{ padding: 24, textAlign: 'center', border: '1px dashed #ccc', color: '#888' }}>Image</div>;
 };
 ImageComponent.craft = { displayName: 'Image', props: { alt: '' } };
 
-const ButtonComponent: UserComponent<{ label?: string; action?: unknown }> = ({ label = 'Button' }) => {
+const BUTTON_STYLE: Record<string, React.CSSProperties> = {
+  primary: { background: '#111', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px' },
+  secondary: { background: '#fff', color: '#111', border: '1px solid #111', borderRadius: 8, padding: '10px 18px' },
+  link: { background: 'transparent', color: '#111', border: 'none', padding: '10px 0', textDecoration: 'underline' },
+};
+const ButtonComponent: UserComponent<{ label?: string; action?: unknown; style?: string }> = ({ label = 'Button', style }) => {
   const { connectors: { connect, drag } } = useNode();
-  return <button type="button" ref={connectRef(connect, drag)}>{label}</button>;
+  return <button type="button" ref={connectRef(connect, drag)} style={BUTTON_STYLE[style ?? 'primary'] ?? BUTTON_STYLE.primary}>{label}</button>;
 };
 ButtonComponent.craft = { displayName: 'Button', props: { label: 'Button', action: { type: 'close' } } };
 
@@ -97,11 +118,12 @@ const ConsentCheckbox: UserComponent<{ label?: string; category?: string }> = ({
 };
 ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'website_marketing', label: 'I agree to receive marketing messages' } };
 
-const Container: UserComponent<{ children?: React.ReactNode }> = ({ children }) => {
+const Container: UserComponent<{ children?: React.ReactNode; background?: string; borderRadius?: number; padding?: number }> = (props) => {
+  const { children } = props;
   const { connectors: { connect, drag } } = useNode();
   const empty = React.Children.count(children) === 0;
   return (
-    <div ref={connectRef(connect, drag)} style={{ minHeight: 24 }}>
+    <div ref={connectRef(connect, drag)} style={{ minHeight: 24, ...baseStyle(props) }}>
       {empty
         ? <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13, border: '1px dashed #ddd', borderRadius: 6 }}>Drag or click a component to add it here</div>
         : children}
