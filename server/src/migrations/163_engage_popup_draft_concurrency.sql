@@ -9,6 +9,14 @@
 -- session's own local scratch database ever applied the original 161-numbered file, so this is a rename,
 -- not an edit of an already-applied migration.
 --
+-- Renumbered again, 162 to 163, after PR #156 was synced onto the corrected PR #149 branch: a separate,
+-- unmerged branch (fix/website-consent-state-concurrency, PR #158) independently added its own
+-- `162_engage_website_consent_ordering_fix.sql`. Per the resolution recorded in the integration report, the
+-- consent fix keeps 162 (privacy-sensitive, opened first) and this migration moved to 163. As with the first
+-- rename, this file had only ever run against this session's own disposable local scratch databases under
+-- its 162 name — never a shared or production database — so renumbering it again is a rename, not an edit of
+-- an already-applied migration.
+--
 -- Originally this used `updated_at` itself as the concurrency token. A `timestamptz` is not a safe revision
 -- identifier: two distinct successful UPDATEs issued close enough together (or any two whose statement
 -- clocks round to the same point once truncated to millisecond resolution, since `now()` in a transaction is
