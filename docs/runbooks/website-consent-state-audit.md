@@ -75,6 +75,45 @@ summarize it as "N visitors were affected" without also saying which
 direction each mismatch pointed, since a stale `granted` row is a very
 different risk from a stale `withdrawn` row.
 
+## What this script cannot detect
+
+It only compares a `website_consent_state` row against its own latest event — it cannot notice an
+event that has *no* state row at all. In practice this gap is not reachable: `apply_website_consent()`
+is an `AFTER INSERT` trigger on `website_consent_events` running in the same transaction as the event
+insert, and it upserts the state row unconditionally, so an event can only ever commit together with
+its state row (same transaction) or not at all (the whole insert rolls back). Recorded here so a future
+reader does not mistake the absence of a check for the absence of a guarantee.
+
+## Historical-incident assessment (operational, not a fix)
+
+The realistic shape of the pre-162 bug: under concurrent submissions for the *same* installation, the
+old trigger picked the cache's "latest" row by `(recorded_at, event_seq)` — a wall-clock timestamp tied
+to a monotonic identity column. Two writes close enough in time can commit with `recorded_at` values
+that do not strictly increase even though the submissions were genuinely ordered by the time each one
+was received (the application's own installation-row lock, `docs/architecture/decisions/ADR-031-website-consent-ordering-invariant.md`,
+serializes writes but does not control the database clock those writes are timestamped with). Migration
+162 removes `recorded_at` from the comparison entirely, so this cannot recur going forward.
+
+The concrete risk if it already happened: a visitor who withdrew consent after previously granting it
+could have the cache keep showing `granted` while the ledger correctly recorded `withdrawn` — i.e. a
+withdrawal silently not taking effect for anything that reads `website_consent_state` (not the ledger).
+The opposite direction (a stale `withdrawn` hiding a real `granted`) is also possible in principle but
+has no compliance consequence by itself, since it only makes the system more restrictive than it should
+be.
+
+Whether this has actually affected any real decision: per this project's own operating notes, the
+engage product has no live tenants yet (development stage only) — so there is currently no production
+consent data for the bug to have touched. This is carried over from prior session context, not something
+re-verified against a live database in this session (production access is explicitly out of scope for a
+coding agent). Once real tenants exist, running this script against that database — with the user's own
+separate, explicit authorization, never on a coding agent's own judgment — is how to find out whether any
+of their historical decisions were ever affected before relying on this assessment again.
+
+If a mismatch is ever found on a database that has real tenant data, treat it as the compliance question
+it is, not just a data-integrity one: a stale `granted` is a GDPR/KVKK-relevant failure to honor a
+withdrawal, and reporting it should say which direction each mismatch points for exactly that reason
+(see "If it finds something," above).
+
 ## Expected result on a database that already has the fix
 
 A database whose `apply_website_consent()` trigger reflects migration 162 can
