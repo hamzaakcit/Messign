@@ -149,6 +149,9 @@ export function LucyMarketingPage(): JSX.Element {
           >
             More
           </button>
+          <button type="button" className="mb-1 text-sm" onClick={() => navigate(ROUTES.MARKETING_REELS)}>
+            Saved Reels
+          </button>
           <button
             type="button"
             className="ml-auto min-h-10 rounded-xl bg-[#573868] px-4 text-sm font-medium text-white hover:bg-[#69487b]"

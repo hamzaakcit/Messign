@@ -12,6 +12,34 @@ test.use({ timezoneId: 'Europe/Istanbul' });
 
 test.beforeEach(async ({ page }) => { await signIn(page); });
 
+test('saved Reel library opens an earlier MP4 without starting a render', async ({ page }) => {
+  await installApi(page);
+  const calls: string[] = [];
+  await page.route('**/api/engage/reel-videos/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    calls.push(`${request.method()} ${url.pathname}`);
+    if (url.pathname.endsWith('/library')) {
+      return route.fulfill({ json: { items: [{ id: 'older-video', contentId: 'older-draft',
+        profile: 'fast', seconds: 6, costCents: 60, status: 'ready', errorCode: null,
+        createdAt: '2026-12-01T09:00:00Z', coverUrl: null }], nextCursor: null } });
+    }
+    if (url.pathname.endsWith('/older-draft/older-video/access')) {
+      return route.fulfill({ json: { previewUrl: '/saved-reel.mp4', downloadUrl: '/saved-reel.mp4?download=1' } });
+    }
+    return route.fulfill({ status: 400 });
+  });
+  await page.route('**/saved-reel.mp4', route => route.fulfill({ body: '', headers: { 'Content-Type': 'video/mp4' } }));
+  await page.goto('/marketing/offer/new');
+  await page.getByRole('link', { name: 'Saved Reels' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved Reels' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open video' }).click();
+  await expect(page.getByLabel('Saved Reel preview')).toHaveAttribute('src', '/saved-reel.mp4');
+  expect(calls).toContain('GET /api/engage/reel-videos/older-draft/older-video/access');
+  expect(calls.every((call) => call.startsWith('GET '))).toBe(true);
+});
+
 /** The Dora offer card in the page (the sidebar has a Dora button too). */
 const dora = (page: Page) => page.locator('#main-content').getByRole('button', { name: /^Dora/ });
 

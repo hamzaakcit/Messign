@@ -1,16 +1,12 @@
 import { Router, type Request, type Response } from 'express';
 import { logError } from '../log.js';
 import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
-import { accessReelVideo, getReelOptions, listReelVideos, platformReelKey, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
+import { accessReelVideo, getReelOptions, listReelVideos, listSavedReels, platformReelKey, refreshReelVideo, setReelSettings, startReelVideo } from './jobs.js';
 import { ReelError, uuid } from './profiles.js';
 
 export const reelVideoRouter = Router();
 reelVideoRouter.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  if (process.env.ENGAGE_REELS_ENABLED !== 'true') {
-    res.status(404).json({ error: 'Reel video generation is unavailable.' });
-    return;
-  }
   next();
 });
 
@@ -32,6 +28,26 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
     }
   };
 }
+
+reelVideoRouter.get('/library', requireEngageUser, handle(async (req, res) => {
+  const { before } = req.query;
+  if (before !== undefined && (typeof before !== 'string' || !uuid.test(before))) {
+    throw new ReelError(400, 'Invalid Reel library cursor.');
+  }
+  res.json(await listSavedReels(req.engageUser!.organizationId, before));
+}));
+
+reelVideoRouter.get('/:contentId/:jobId/access', requireEngageUser, handle(async (req, res) => {
+  res.json(await accessReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!));
+}));
+
+reelVideoRouter.use((_req, res, next) => {
+  if (process.env.ENGAGE_REELS_ENABLED !== 'true') {
+    res.status(404).json({ error: 'Reel video generation is unavailable.' });
+    return;
+  }
+  next();
+});
 
 reelVideoRouter.put('/settings', requireEngageUser, requireEngageAdmin, handle(async (req, res) => {
   await setReelSettings(req.engageUser!.organizationId, req.body);
@@ -58,8 +74,4 @@ reelVideoRouter.post('/:contentId', requireEngageUser, requireEngageAdmin, handl
 reelVideoRouter.post('/:contentId/:jobId/refresh', requireEngageUser, handle(async (req, res) => {
   const job = await refreshReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!, platformReelKey(req.engageUser!.orgSlug));
   res.json({ job });
-}));
-
-reelVideoRouter.get('/:contentId/:jobId/access', requireEngageUser, handle(async (req, res) => {
-  res.json(await accessReelVideo(req.engageUser!.organizationId, req.params.contentId!, req.params.jobId!));
 }));
