@@ -143,6 +143,40 @@ describe('PopupNode <-> Craft.js adapter', () => {
   });
 });
 
+describe('custom layer name (Phase 8D.4A): round-trips through custom.msName, never through props', () => {
+  it('preserves a custom name on a leaf and on a container through the round trip', () => {
+    const d = doc({
+      id: 'root', type: 'container', props: {}, name: 'My popup',
+      children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 }, name: 'Hero headline' }],
+    });
+    const out = roundTrip(d);
+    expect(out).toEqual(d);
+    assertBothValidatorsAccept(out);
+  });
+
+  it('treats an absent name the same before and after the round trip (no name key appears from nowhere)', () => {
+    const d = doc({ id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'text', props: { text: 'x' } }] });
+    const out = roundTrip(d);
+    expect(out).toEqual(d);
+    expect(out.root.children?.[0]).not.toHaveProperty('name');
+  });
+
+  it('stores the name in custom.msName, never in props (so it can never leak into a component\'s render props)', () => {
+    const d = doc({ id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 }, name: 'Hero headline' }] });
+    const craft = popupDocumentToCraftNodes(d);
+    expect(craft.h1!.custom.msName).toBe('Hero headline');
+    expect(craft.h1!.props).not.toHaveProperty('name');
+  });
+
+  it('lets a rename round-trip independent of the node\'s own schema id (renaming never touches structural references)', () => {
+    const before = doc({ id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 }, name: 'Old name' }] });
+    const craft = popupDocumentToCraftNodes(before);
+    craft.h1!.custom.msName = 'New name';
+    const after = craftNodesToPopupDocument(craft);
+    expect(after.root.children?.[0]).toMatchObject({ id: 'h1', name: 'New name' });
+  });
+});
+
 describe('schema parity: the SDK parser and the server zod schema agree', () => {
   const valid = doc({ id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 } }] });
   const invalidCases: Array<[string, unknown]> = [

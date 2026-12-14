@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyPopupDesignDocument, validatePopupDesign, type PopupNode } from '../../engage/website/popupSchema.js';
+import { emptyPopupDesignDocument, stripEditorOnlyFields, validatePopupDesign, type PopupNode } from '../../engage/website/popupSchema.js';
 
 /** Pure unit coverage for the Phase 8B component schema — no database needed. The integration test
  * (engageWebsitePopupCampaigns.integration.test.ts) covers what happens once a document is accepted. */
@@ -147,5 +147,52 @@ describe('popup design schema', () => {
   it('rejects a responsive override carrying an unknown field', () => {
     const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'hi', level: 2 }, responsive: { mobile: { html: '<b>x</b>' } } } as unknown as PopupNode]);
     expect(validatePopupDesign(doc).ok).toBe(false);
+  });
+});
+
+describe('custom layer name (Phase 8D.4A)', () => {
+  it('accepts a bounded custom name on both a container and a leaf type', () => {
+    const doc = withRoot([
+      { id: 'h1', type: 'heading', props: { text: 'Sale', level: 1 }, name: 'Hero headline' },
+      {
+        id: 'f1', type: 'form', props: { submitAction: { type: 'submit_form' } }, name: 'Lead capture form',
+        children: [{ id: 'e1', type: 'email_field', props: { name: 'email', label: 'Email' }, name: 'Email input' }],
+      },
+    ]);
+    expect(validatePopupDesign(doc).ok).toBe(true);
+  });
+
+  it('accepts a document with no name fields at all (backward compatible, no migration)', () => {
+    const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 } }]);
+    expect(validatePopupDesign(doc).ok).toBe(true);
+  });
+
+  it('rejects a name longer than 80 characters', () => {
+    const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 }, name: 'x'.repeat(81) }]);
+    expect(validatePopupDesign(doc).ok).toBe(false);
+  });
+
+  it('rejects a name that is not a plain string (never markup, never an object)', () => {
+    const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 }, name: { html: '<b>x</b>' } as unknown as string }]);
+    expect(validatePopupDesign(doc).ok).toBe(false);
+  });
+
+  it('stripEditorOnlyFields removes `name` from a node and every descendant, changing nothing else', () => {
+    const node: PopupNode = {
+      id: 'root', type: 'container', props: {}, name: 'My popup',
+      children: [{ id: 'h1', type: 'heading', props: { text: 'Hi', level: 1 }, name: 'Headline' }],
+    };
+    const stripped = stripEditorOnlyFields(node);
+    expect(stripped).not.toHaveProperty('name');
+    expect(stripped.children?.[0]).not.toHaveProperty('name');
+    expect(stripped.children?.[0]?.props).toEqual({ text: 'Hi', level: 1 });
+    // Stripping must not mutate the input — the caller (publishPopupDraft) still needs the original,
+    // unstripped document for the cloned draft row.
+    expect(node).toHaveProperty('name', 'My popup');
+  });
+
+  it('stripEditorOnlyFields is a no-op (content-wise) on a document that never had a name', () => {
+    const node = emptyPopupDesignDocument().root;
+    expect(stripEditorOnlyFields(node)).toEqual(node);
   });
 });

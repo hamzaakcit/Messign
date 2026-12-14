@@ -55,6 +55,21 @@ const styleOverrides = z.object({
  * escape hatch, so a "responsive" block can never carry something the base schema wouldn't otherwise allow. */
 const responsive = z.object({ tablet: styleOverrides.optional(), mobile: styleOverrides.optional() }).strict().optional();
 
+/**
+ * Editor-only custom layer name (Phase 8D.4A). Every node type gets this field so a marketer can rename
+ * any layer in the editor's Layers panel (8D.4B) — never a separate layer document or a second component-
+ * identity system (per the ADR-029/8D.3A property-registry precedent: one schema, extended, not a parallel
+ * one). Rendered as plain text only, never markup, and bounded the same way every other free-text field in
+ * this schema is (`safeText`). It carries no structural meaning: renaming a node never changes its `id`,
+ * its position, or how `nodeProblems`/the renderer treat it — dropping the key entirely is always a no-op,
+ * which is what keeps every document saved before this field existed valid with no migration.
+ *
+ * Stripped before a document is published (see `stripEditorOnlyFields`, called from `publishPopupDraft`):
+ * the public SDK/renderer has no use for an editor-only label, so the default is to not carry it into what
+ * a visitor's browser ever receives, rather than find an affirmative reason to keep it there.
+ */
+const editorName = safeText(80).optional();
+
 const buttonAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('open_url'), url: safeUrl, newTab: z.boolean().optional() }).strict(),
   z.object({ type: z.literal('close') }).strict(),
@@ -94,34 +109,36 @@ export interface PopupNode {
   props: Record<string, unknown>;
   responsive?: { tablet?: Record<string, unknown>; mobile?: Record<string, unknown> };
   children?: PopupNode[];
+  /** Editor-only custom layer name (Phase 8D.4A) — see `editorName`'s own comment above. */
+  name?: string;
 }
 
 /** Leaf types carry no children; container/columns/form do. Every branch is `.strict()`, so an unknown prop
  * (an `html` field slipped onto an otherwise-valid node, say) fails validation rather than being ignored. */
 const popupNode: z.ZodType<PopupNode> = z.lazy(() => z.discriminatedUnion('type', [
-  z.object({ id: nodeId, type: z.literal('heading'), props: headingProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('text'), props: textProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('image'), props: imageProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('button'), props: buttonProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('input_field'), props: fieldProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('email_field'), props: fieldProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('phone_field'), props: fieldProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('checkbox'), props: fieldProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('divider'), props: dividerProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('spacer'), props: spacerProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('countdown'), props: countdownProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('coupon_code'), props: couponProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('close_button'), props: closeButtonProps, responsive }).strict(),
-  z.object({ id: nodeId, type: z.literal('consent_checkbox'), props: consentCheckboxProps, responsive }).strict(),
+  z.object({ id: nodeId, type: z.literal('heading'), props: headingProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('text'), props: textProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('image'), props: imageProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('button'), props: buttonProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('input_field'), props: fieldProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('email_field'), props: fieldProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('phone_field'), props: fieldProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('checkbox'), props: fieldProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('divider'), props: dividerProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('spacer'), props: spacerProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('countdown'), props: countdownProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('coupon_code'), props: couponProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('close_button'), props: closeButtonProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('consent_checkbox'), props: consentCheckboxProps, responsive, name: editorName }).strict(),
   // `children` is optional here (an absent key means "none"), matching this file's own `PopupNode` type
   // above and the editor's adapter (`craftSchema.ts`), which never serializes an empty container's
   // children as `[]` — only ever omits the key. A required array here would reject every saved campaign
   // whose root (or any other container) currently has no components in it, which is the state every new
   // campaign starts in.
-  z.object({ id: nodeId, type: z.literal('container'), props: containerProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
-  z.object({ id: nodeId, type: z.literal('columns'), props: columnsProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
-  z.object({ id: nodeId, type: z.literal('form'), props: formProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
-  z.object({ id: nodeId, type: z.literal('step'), props: stepProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional() }).strict(),
+  z.object({ id: nodeId, type: z.literal('container'), props: containerProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional(), name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('columns'), props: columnsProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional(), name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('form'), props: formProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional(), name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('step'), props: stepProps, responsive, children: z.array(popupNode).max(MAX_CHILDREN).optional(), name: editorName }).strict(),
 ]));
 
 export const popupDesignDocumentSchema = z.object({
@@ -166,4 +183,21 @@ export function validatePopupDesign(input: unknown): PopupDesignResult {
   nodeProblems(parsed.data.root, 'root', 1, { n: 0 }, errors);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, document: parsed.data };
+}
+
+/**
+ * Recursively drops the editor-only `name` field (Phase 8D.4A) from a document before it is ever written
+ * to a *published* version row — called from `publishPopupDraft`, never from `savePopupDraft`, so the open
+ * draft a marketer is still editing always keeps whatever custom layer names they set. This is the one
+ * place that decision is enforced; `popupPublic.ts`'s public fetch handler also runs a document through
+ * this function before sending it to a visitor's browser, as a second, defense-in-depth layer in case a
+ * published row ever ends up carrying the field some other way (a restored backup, a future code path).
+ * Always returns a new tree — never mutates `node` — the same immutability convention every other
+ * transform in this module (zod's own parse output) already follows.
+ */
+export function stripEditorOnlyFields(node: PopupNode): PopupNode {
+  const { name: _name, children, ...rest } = node;
+  const stripped: PopupNode = { ...rest } as PopupNode;
+  if (children) stripped.children = children.map(stripEditorOnlyFields);
+  return stripped;
 }
