@@ -91,18 +91,6 @@
       "reviewBy": "2027-01-04"
     },
     {
-      "id": "GHSA-4r6h-8v6p-xvw6",
-      "package": "xlsx",
-      "reason": "No upstream fix published by SheetJS for this package manager distribution channel as of the WP-31 audit (2026-12-05). Investigated under WP-31 point 4: reachability, blast radius and ExcelJS-migration feasibility assessed separately; do not remove spreadsheet functionality.",
-      "reviewBy": "2026-12-19"
-    },
-    {
-      "id": "GHSA-5pgg-2g8v-p4x9",
-      "package": "xlsx",
-      "reason": "No upstream fix published by SheetJS for this package manager distribution channel as of the WP-31 audit (2026-12-05). Investigated under WP-31 point 4: reachability, blast radius and ExcelJS-migration feasibility assessed separately; do not remove spreadsheet functionality.",
-      "reviewBy": "2026-12-19"
-    },
-    {
       "id": "GHSA-mrhx-c7xc-m3w5",
       "package": "zod",
       "reason": "Direct dependency (npm flags isDirect: true) used by 18 of the app's own files, not merely transitive via Puppeteer's chromium-bidi. Requires a full Zod v3->v4 migration (breaking per npm's own classification, and genuinely breaking in practice: error-customization and string-format APIs changed). Scoped as its own dedicated work package under WP-31 point 3 (2026-12-05); see docs/quality/wp-31-dependency-remediation.md.",

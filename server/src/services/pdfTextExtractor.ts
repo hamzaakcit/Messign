@@ -56,15 +56,110 @@ async function extractDocx(filePath: string): Promise<string> {
   return result.value?.trim() ?? '';
 }
 
-async function extractXlsx(filePath: string): Promise<string> {
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.readFile(filePath);
-  let text = '';
-  for (const sheetName of workbook.SheetNames) {
-    const sheet = workbook.Sheets[sheetName];
-    const csv = XLSX.utils.sheet_to_csv(sheet);
-    if (csv.trim()) text += `Sheet: ${sheetName}\n${csv.trim()}\n\n`;
+const XLSX_MAX_WORKSHEETS = 50;
+const XLSX_MAX_ROWS_PER_SHEET = 20_000;
+const XLSX_MAX_CELLS_TOTAL = 200_000;
+const XLSX_TIME_BUDGET_MS = 10_000;
+const XLSX_PARSE_TIMEOUT_MS = 15_000;
+
+function csvEscape(value: string): string {
+  if (/[",\r\n]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
   }
+  return value;
+}
+
+function formatXlsxDate(date: Date): string {
+  const iso = date.toISOString();
+  const isMidnightUtc = iso.endsWith('T00:00:00.000Z');
+  return isMidnightUtc ? iso.slice(0, 10) : iso;
+}
+
+// Reads the cached value only; never evaluates a formula or follows a
+// reference, so a crafted workbook can't trigger formula execution or
+// external-reference lookups during extraction.
+function xlsxCellText(cell: import('exceljs').Cell, ValueType: typeof import('exceljs').ValueType): string {
+  if (cell.isMerged && cell.master !== cell) return '';
+
+  switch (cell.type) {
+    case ValueType.Null:
+      return '';
+    case ValueType.Date:
+      return cell.value instanceof Date ? formatXlsxDate(cell.value) : String(cell.value ?? '');
+    case ValueType.Error: {
+      const value = cell.value as { error?: string } | null;
+      return value?.error ? String(value.error) : '';
+    }
+    case ValueType.Formula: {
+      const result = cell.result;
+      if (result == null) return '';
+      if (result instanceof Date) return formatXlsxDate(result);
+      if (typeof result === 'object' && 'error' in result) return String((result as { error: string }).error);
+      return String(result);
+    }
+    default:
+      return cell.text ?? '';
+  }
+}
+
+async function extractXlsx(filePath: string): Promise<string> {
+  const mod = await import('exceljs');
+  const ExcelJS = (mod as unknown as { default?: typeof mod }).default ?? mod;
+
+  const workbook = new ExcelJS.Workbook();
+  await Promise.race([
+    workbook.xlsx.readFile(filePath),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('xlsx parse timed out')), XLSX_PARSE_TIMEOUT_MS),
+    ),
+  ]);
+
+  const startedAt = Date.now();
+  let cellsProcessed = 0;
+  let truncated: string | null = null;
+  let text = '';
+
+  const sheets = workbook.worksheets.slice(0, XLSX_MAX_WORKSHEETS);
+  if (workbook.worksheets.length > XLSX_MAX_WORKSHEETS) {
+    truncated = 'worksheet limit reached';
+  }
+
+  outer: for (const sheet of sheets) {
+    if (Date.now() - startedAt > XLSX_TIME_BUDGET_MS) {
+      truncated = 'time budget exceeded';
+      break;
+    }
+
+    const lines: string[] = [];
+    const rowCount = Math.min(sheet.rowCount, XLSX_MAX_ROWS_PER_SHEET);
+    if (sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET) truncated = 'row limit reached';
+
+    for (let rowNumber = 1; rowNumber <= rowCount; rowNumber++) {
+      if (rowNumber % 500 === 0 && Date.now() - startedAt > XLSX_TIME_BUDGET_MS) {
+        truncated = 'time budget exceeded';
+        break outer;
+      }
+
+      const row = sheet.getRow(rowNumber);
+      const fields: string[] = [];
+      for (let col = 1; col <= sheet.columnCount; col++) {
+        if (cellsProcessed >= XLSX_MAX_CELLS_TOTAL) {
+          truncated = 'cell limit reached';
+          break outer;
+        }
+        cellsProcessed++;
+        fields.push(csvEscape(xlsxCellText(row.getCell(col), ExcelJS.ValueType)));
+      }
+      const line = fields.join(',');
+      if (line.replace(/,/g, '').trim()) lines.push(line);
+    }
+
+    const csv = lines.join('\n').trim();
+    if (csv) text += `Sheet: ${sheet.name}\n${csv}\n\n`;
+  }
+
+  if (truncated) text += `[extraction truncated: ${truncated}]\n`;
+
   return text.trim();
 }
 
