@@ -36,6 +36,36 @@ describe('renderButton style variants', () => {
   });
 });
 
+describe('form submitAction (migration 162 companion: previously ignored by the renderer)', () => {
+  it('dispatches onAction with the form node\'s submitAction on submit, and never performs a real HTTP submission', () => {
+    const calls: Array<{ action: Record<string, unknown>; node: PopupNode }> = [];
+    const formNode = node({ type: 'form', props: { submitAction: { type: 'open_url', url: 'https://example.com' } } });
+    const formCtx: RenderContext = { onAction: (action, n) => calls.push({ action, node: n }) };
+    const el = renderNode(formNode, formCtx) as HTMLFormElement;
+    const event = new Event('submit', { cancelable: true, bubbles: true });
+    el.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true); // this.preventDefault() is unconditional, regardless of submitAction
+    expect(calls).toEqual([{ action: { type: 'open_url', url: 'https://example.com' }, node: formNode }]);
+  });
+  it('still does nothing for submit_form itself - no lead-capture backend exists yet (Phase 8H)', () => {
+    const calls: unknown[] = [];
+    const formNode = node({ type: 'form', props: { submitAction: { type: 'submit_form' } } });
+    const formCtx: RenderContext = { onAction: (action, n) => calls.push({ action, n }) };
+    const el = renderNode(formNode, formCtx) as HTMLFormElement;
+    el.dispatchEvent(new Event('submit', { cancelable: true }));
+    // onAction is still called (the caller decides what submit_form does; popupPlacement.ts's handler
+    // leaves it a deliberate no-op) - what must never happen is the renderer itself inventing a result.
+    expect(calls).toEqual([{ action: { type: 'submit_form' }, n: formNode }]);
+  });
+  it('does not call onAction, and does not throw, when submitAction is missing or malformed', () => {
+    const calls: unknown[] = [];
+    const formCtx: RenderContext = { onAction: () => calls.push(1) };
+    const el = renderNode(node({ type: 'form', props: {} }), formCtx) as HTMLFormElement;
+    expect(() => el.dispatchEvent(new Event('submit', { cancelable: true }))).not.toThrow();
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('applyBaseStyle (shared align/color/background/borderRadius/padding)', () => {
   it('applies a valid alignment, hex color and background to any node type', () => {
     const el = renderNode(node({ type: 'heading', props: { text: 'Hi', align: 'center', color: '#ff0000', background: '#00ff00' } }), ctx);

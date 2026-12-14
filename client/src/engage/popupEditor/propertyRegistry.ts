@@ -167,7 +167,13 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
   ],
   form: [
     { key: 'submitAction', label: 'On submit', group: 'content', optional: false, control: { kind: 'action' }, default: { type: 'submit_form' } },
-    { key: 'successMessage', label: 'Success message', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 300 } },
+    // successMessage is left out of the inspector on purpose: it is only ever meaningful after a real
+    // form submission, and the lead-capture backend that would make submit_form actually submit
+    // anything is Phase 8H, not yet built. sdk/src/popupPlacement.ts's onAction handler leaves
+    // submit_form as a deliberate no-op until then. The schema field itself is unchanged (formProps in
+    // server/src/engage/website/popupSchema.ts) and a document saved before this change that already has
+    // a successMessage value keeps it untouched - this only removes the (currently non-functional) editor
+    // control for it. Re-add once a submission actually exists to be successful.
   ],
   step: [
     { key: 'title', label: 'Step title', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },

@@ -213,7 +213,13 @@ function renderConsentCheckbox(node: PopupNode): HTMLElement {
 function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
   const tag = node.type === 'form' ? 'form' : 'div';
   const el = document.createElement(tag);
-  if (tag === 'form') (el as HTMLFormElement).addEventListener('submit', (e) => e.preventDefault());
+  if (tag === 'form') {
+    (el as HTMLFormElement).addEventListener('submit', (e) => {
+      e.preventDefault(); // never a real HTTP submission - the caller decides what submitAction does
+      const action = node.props.submitAction;
+      if (action && typeof action === 'object' && !Array.isArray(action)) ctx.onAction(action as Record<string, unknown>, node);
+    });
+  }
   if (node.type === 'columns') {
     const count = num(node.props.count, 2);
     el.style.display = 'grid';
