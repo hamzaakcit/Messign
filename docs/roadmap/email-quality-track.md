@@ -8,16 +8,13 @@
 
 An e-commerce shop owner who is not a designer creates an offer at the shop counter. The email Messign builds for it should look like a senior email designer made it. It should match the shop's brand, use the shop's own product photos, give every image the right size, crop and quality for its place, and render correctly in Gmail, Outlook and Apple Mail.
 
-**This is not a new studio.** It is a bounded quality sub-track of the marketing counter (`marketing-counter-120-day.md`). Keep Unlayer as the editor and HTML exporter. Do not build an editor. Do not add a wizard: the offer sheet already is one.
+**Editor (updated 2026-12-06).** New Lucy emails use **AI Email Studio** (`server/src/engage/email-studio`, React Email HTML). Unlayer remains only for legacy saved `body_design.rows` designs. Quality work targets Studio HTML renders, not Unlayer JSON.
 
 ## 2. GROUND TRUTH (verified in code, do not re-ask)
 
-**Pipeline today.** The server strategist (`server/src/modules/marketing/prompts/marketingContentStrategistPrompt.ts`, **1,537 lines**, `creative` model) writes a VA2 DesignManifest. The client then runs these steps:
-- `manifestParser` → `validateManifest`
-- `resolve-email-images` (`server/src/services/marketing/emailImageResolvePipeline.ts`)
-- `mergeBrandIntoTheme`
-- `blockBuilders/registry.ts`
-- Unlayer JSON → `enforceAccessibility` + UTM
+**Pipeline today (Lucy email).** Lucy brief → `AiEmailRepository.createProject` + BullMQ Email Studio job → Creative Director → Copywriter ∥ Visual Director → Code Architect (React Email) → QA Critic → compiled HTML on `/marketing/email-studio`.
+
+**Legacy VA2 / Unlayer path (frozen for new Lucy emails):** strategist DesignManifest → `manifestParser` → image resolve → `blockBuilders` → Unlayer JSON. Do not extend this path.
 
 The vocabulary is small:
 - 12 section types.

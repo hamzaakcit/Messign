@@ -1,0 +1,35 @@
+---
+description: Bespoke digital agency standards for React Email components, typography, layout geometry, and email client rendering
+globs: server/src/engage/email-studio/agents/**/*,server/src/engage/email-studio/compiler/**/*
+alwaysApply: false
+---
+
+# Bespoke Agency-Grade Email Design & React Email Standards
+
+Every generated email must look like a custom-crafted digital flagship piece designed by a human senior art director—NEVER like a generic drag-and-drop template.
+
+1. **Component Primitives:**
+   - Exclusively use `@react-email/components` (`Html`, `Head`, `Body`, `Container`, `Section`, `Row`, `Column`, `Text`, `Button`, `Img`, `Hr`, `Preview`, `Font`).
+   - Outer viewport background (`<Body>`) and inner safe canvas (`<Container style={{ maxWidth: '600px', margin: '0 auto' }}>`) must be clearly separated.
+
+2. **Forbidden CSS & HTML (Email Client Breakers):**
+   - Strictly FORBIDDEN: `display: flex`, `display: grid`, `position: absolute`, `position: relative`, `float`, `box-shadow`, `backdrop-filter`, `<svg>`, `<video>`, or `<form>`.
+   - All multi-column layouts (2-column product showcases, asymmetric 40/60 editorial splits, footer grids) MUST use `<Row>` and `<Column>` table geometry with explicit percentage widths and cell padding.
+   - Never rely on CSS gradients without a solid fallback `backgroundColor`.
+
+3. **Bespoke Visual Hierarchy & Signature Design Moves:**
+   - **Generous Whitespace (8pt Grid):** Vertical section spacing MUST be `36px` to `56px`. Inner container padding MUST be `28px` to `44px`. Cramped layouts are unacceptable.
+   - **Editorial Typography Scale:**
+     - Eyebrow / Kicker tags: `11px`, `uppercase`, `letterSpacing: '0.16em'`, `fontWeight: 600`.
+     - Hero Headline (H1): `34px` to `44px`, `lineHeight: '1.12'`, `letterSpacing: '-0.025em'`.
+     - Section Subheadings (H2): `22px` to `26px`, `lineHeight: '1.25'`, `letterSpacing: '-0.015em'`.
+     - Body Copy: `15px` to `16px`, `lineHeight: '1.65'`.
+   - **Signature Structural Details:**
+     - Combine full-bleed hero imagery with overlapping/offset editorial framing via clean table borders (`1px solid`), hairline dividers (`<Hr />`), monogram/badge pills (`borderRadius: '999px'`), pull-quotes with thick left accent borders (`3px solid`), and structured product specification/benefit matrices.
+   - **Tactile CTA Buttons:**
+     - Primary CTAs must have generous padding (`padding: '16px 34px'`), deliberate border-radius (`2px` for luxury/editorial, `8px` for modern SaaS, `999px` for lifestyle), high contrast (`>= 4.5:1` WCAG AA), and explicit `letterSpacing`.
+
+4. **Dark Mode & Rendering Resilience:**
+   - Inject `<meta name="color-scheme" content="light dark" />` and `<meta name="supported-color-schemes" content="light dark" />` inside `<Head>`.
+   - Include a `<style>` block with `@media (prefers-color-scheme: dark)` classes (`.dark-bg`, `.dark-surface`, `.dark-text`, `.dark-muted`, `.dark-border`) so dark-mode email clients never invert colors destructively.
+   - Compiled HTML payload MUST remain strictly under **102 KB** (Gmail clipping threshold).

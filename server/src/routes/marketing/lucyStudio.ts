@@ -18,6 +18,28 @@ function reportError(res: Response, error: unknown) {
     res.status(error.status).json({ error: error.message });
     return;
   }
+
+  const detail = error instanceof Error ? error.message : '';
+  // Surface Email Studio / engage cutover failures instead of a generic 502.
+  if (/ENGAGE_DATABASE_URL/i.test(detail)) {
+    res.status(502).json({
+      error: 'Email Studio needs a local ENGAGE_DATABASE_URL (loopback). Remote engage credentials are blocked in this process.',
+    });
+    return;
+  }
+  if (/ai_email_projects|ai_email_generations|relation .* does not exist/i.test(detail)) {
+    res.status(502).json({
+      error: 'Email Studio tables are missing. Apply migration 161 on this database via the release path, then try again.',
+    });
+    return;
+  }
+  if (/ECONNREFUSED|Redis|ENOENT.*redis/i.test(detail)) {
+    res.status(502).json({
+      error: 'Email Studio could not reach Redis. Start Redis locally, then try again.',
+    });
+    return;
+  }
+
   console.error(
     '[lucy-studio] request failed',
     error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',

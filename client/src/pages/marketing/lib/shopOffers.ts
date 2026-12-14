@@ -10,8 +10,10 @@ export type OfferStage = 'progress' | 'review' | 'approved' | 'scheduled' | 'liv
 
 export interface ShopOfferRow {
   offer: ContentItem;
-  /** The Instagram post, or the email when the offer has no post (cart). */
+  /** The Instagram post when present (primary still for the card). */
   child: ContentItem | null;
+  /** The email child when present (Studio or Unlayer) — kept even if Instagram exists. */
+  emailChild: ContentItem | null;
   product: string;
   price: string;
   /** The campaign this offer is named under, when it has one. */
@@ -64,46 +66,76 @@ export function offerMatchesShop(brief: string | null | undefined, setup: Tenant
 }
 
 /**
- * Where the offer sits, read from its post (the offer row itself stays a draft). Before review: a child with
- * neither text nor still is Writing, a caption without a still is Picture, both is Ready for review.
+ * Where the offer sits, read from its post or email (the offer row itself stays a draft).
+ * Status channels prefer Instagram when both exist; email with compiled HTML counts as picture-ready.
  */
-export function offerStep(offer: ContentItem, child: ContentItem | null): Pick<ShopOfferRow, 'step' | 'stage'> {
-  const status = (child?.status || offer.status || '').toLowerCase();
+export function offerStep(
+  offer: ContentItem,
+  child: ContentItem | null,
+  emailChild: ContentItem | null = null,
+): Pick<ShopOfferRow, 'step' | 'stage'> {
+  const statusSource = child ?? emailChild ?? offer;
+  const status = (statusSource.status || offer.status || '').toLowerCase();
   if (status === 'in_review') return { step: 'In review', stage: 'review' };
   if (status === 'approved' || status === 'ready') return { step: 'Approved', stage: 'approved' };
   if (status === 'scheduled') return { step: 'Scheduled', stage: 'scheduled' };
   if (status === 'published') return { step: 'Live', stage: 'live' };
-  const isEmail = (child?.channel ?? '').toLowerCase() === 'email';
-  const hasBody = Boolean(child?.body?.trim());
-  const hasImage = isEmail || Boolean(child?.image_url?.trim() || offer.image_url?.trim());
+
+  const emailReady = Boolean(emailChild?.body_html?.trim());
+  const isEmailOnly = !child && Boolean(emailChild);
+  const hasBody = Boolean(child?.body?.trim() || emailChild?.body?.trim() || emailReady);
+  const hasImage = Boolean(child?.image_url?.trim() || offer.image_url?.trim()) || emailReady || isEmailOnly;
   if (hasBody && hasImage) return { step: 'Ready for review', stage: 'progress' };
   if (hasBody) return { step: 'Picture', stage: 'progress' };
-  if (child) return { step: 'Writing', stage: 'progress' };
+  if (child || emailChild) return { step: 'Writing', stage: 'progress' };
   return { step: 'Draft', stage: 'progress' };
 }
 
 /**
- * Offers for this shop, newest first, with the Instagram child when the list has one.
+ * Offers for this shop, newest first, with Instagram + email children when present.
  */
 export function shopOfferRows(items: readonly ContentItem[], setup: TenantContentSetup): ShopOfferRow[] {
   const offers = items.filter((item) => (item.content_type ?? '') === 'offer' && offerMatchesShop(item.user_brief, setup));
   return offers
     .map((offer) => {
       const children = items.filter((item) => item.parent_content_id === offer.id);
-      const child =
-        children.find((item) => (item.channel ?? '').toLowerCase() === 'instagram') ??
-        children.find((item) => (item.channel ?? '').toLowerCase() === 'email') ??
-        null;
+      const igChild = children.find((item) => (item.channel ?? '').toLowerCase() === 'instagram') ?? null;
+      const emailChild = children.find((item) => (item.channel ?? '').toLowerCase() === 'email') ?? null;
+      const child = igChild ?? emailChild;
       const sheet = readStudioSheet(offer.user_brief);
       return {
         offer,
         child,
+        emailChild,
         product: sheet.product || offer.title,
         price: sheet.price,
         campaignId: offer.campaign_id ?? null,
         campaignName: offer.campaign_name ?? null,
-        ...offerStep(offer, child),
+        ...offerStep(offer, igChild, emailChild),
       };
     })
     .sort((a, b) => (b.offer.created_at || '').localeCompare(a.offer.created_at || ''));
+}
+
+/**
+ * Standalone Studio / email drafts that are not under an offer (or orphaned), newest first.
+ * Used so compiled emails stay visible on the Lucy home counter.
+ */
+export function studioEmailRows(items: readonly ContentItem[]): ContentItem[] {
+  const offerIds = new Set(
+    items.filter((item) => (item.content_type ?? '') === 'offer').map((item) => item.id),
+  );
+  return items
+    .filter((item) => {
+      if ((item.channel ?? '').toLowerCase() !== 'email') return false;
+      const design = item.body_design;
+      const isStudio = Boolean(
+        design && typeof design === 'object' && design.generatorSource === 'ai-email-studio',
+      );
+      if (!isStudio && !item.body_html?.trim()) return false;
+      const parent = item.parent_content_id;
+      if (!parent) return true;
+      return !offerIds.has(parent);
+    })
+    .sort((a, b) => (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || ''));
 }

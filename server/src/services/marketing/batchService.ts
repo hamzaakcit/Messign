@@ -459,7 +459,7 @@ export function buildCallLLM(tenantId: string): LLMCallFunction {
       tier,
       systemPrompt: params.systemPrompt,
       userMessage: params.userMessage,
-      maxTokens: params.maxTokens ?? 1000,
+      maxTokens: params.maxTokens ?? (params.model === 'creative' ? 6000 : 2000),
       tenantId,
     });
     return result.content;

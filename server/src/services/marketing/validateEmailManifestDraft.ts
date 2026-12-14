@@ -7,6 +7,7 @@ const sectionSchema = z.object({
 });
 
 const manifestSchema = z.object({
+  version: z.string().min(1).optional(),
   theme: z.string().min(1),
   subject: z.string().min(1),
   preheader: z.string(),
@@ -26,6 +27,54 @@ export function looksLikeVa2EmailManifest(draft: string): boolean {
   const t = draft.trim();
   if (!t.includes('sections') || !t.includes('subject')) return false;
   return /\{[\s\S]*"sections"[\s\S]*\}/.test(t) || /```(?:json)?/i.test(t);
+}
+
+/**
+ * Soft-repairs common LLM drift so Lucy / Strategist drafts still assemble.
+ * - Defaults missing `version` to `"2.0"`
+ * - Defaults missing `preheader` / blank theme
+ * - Coerces string `order` values to numbers
+ * - Ensures each section has an object `content`
+ */
+export function normalizeVa2EmailManifest(raw: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...raw };
+
+  if (typeof next.version !== 'string' || !next.version.trim()) {
+    next.version = '2.0';
+  }
+  if (typeof next.theme !== 'string' || !next.theme.trim()) {
+    next.theme = 'minimal';
+  }
+  if (typeof next.preheader !== 'string') {
+    next.preheader = '';
+  }
+  if (typeof next.subject === 'string') {
+    next.subject = next.subject.trim();
+  }
+
+  if (Array.isArray(next.sections)) {
+    next.sections = next.sections.map((section, index) => {
+      if (!section || typeof section !== 'object' || Array.isArray(section)) {
+        return { type: 'text_block', order: index + 1, content: {} };
+      }
+      const row = { ...(section as Record<string, unknown>) };
+      if (typeof row.type !== 'string' || !row.type.trim()) {
+        row.type = 'text_block';
+      }
+      if (typeof row.order === 'string' && row.order.trim() !== '' && Number.isFinite(Number(row.order))) {
+        row.order = Number(row.order);
+      }
+      if (typeof row.order !== 'number' || !Number.isFinite(row.order)) {
+        row.order = index + 1;
+      }
+      if (!row.content || typeof row.content !== 'object' || Array.isArray(row.content)) {
+        row.content = {};
+      }
+      return row;
+    });
+  }
+
+  return next;
 }
 
 function tryParseJsonObject(text: string): unknown {
@@ -50,10 +99,20 @@ function tryParseJsonObject(text: string): unknown {
   const braceStart = text.indexOf('{');
   const braceEnd = text.lastIndexOf('}');
   if (braceStart !== -1 && braceEnd > braceStart) {
+    const slice = text.slice(braceStart, braceEnd + 1);
     try {
-      return JSON.parse(text.slice(braceStart, braceEnd + 1));
+      return JSON.parse(slice);
     } catch {
-      return null;
+      // Trailing commas / truncated tails are common when maxTokens clips the model.
+      const repaired = slice
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/[\u2018\u2019]/g, "'");
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        return null;
+      }
     }
   }
   return null;
@@ -69,7 +128,8 @@ export function parseAndValidateEmailManifestDraft(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, errors: ['Could not parse a JSON object from the draft'] };
   }
-  const parsed = manifestSchema.safeParse(raw);
+  const normalized = normalizeVa2EmailManifest(raw as Record<string, unknown>);
+  const parsed = manifestSchema.safeParse(normalized);
   if (!parsed.success) {
     return {
       ok: false,
@@ -77,9 +137,9 @@ export function parseAndValidateEmailManifestDraft(
     };
   }
   // Quick copy quality scan — non-blocking, logging only
-  logCopyQualityIssues(raw as Record<string, unknown>);
+  logCopyQualityIssues(normalized);
 
-  return { ok: true, manifest: raw as Record<string, unknown> };
+  return { ok: true, manifest: normalized };
 }
 
 /**

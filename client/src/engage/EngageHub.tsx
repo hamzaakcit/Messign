@@ -11,8 +11,8 @@ import {
 /**
  * The engage page for tenants (`/marketing` on the engage surface): the Lucy layout with the engage sections as tabs
  * and the CMO column with the same "Go to" tiles and quick actions. Records and editors open in panels over the page.
- * Lucy's chat is not shown here: the AI assistant is frozen for tenants (ADR-009). Where the Company-OS Lucy page
- * exists (the `all` surface) the same parts are part of that page instead (ADR-016).
+ * Tenant admins get the Engage message studio as a section. On the shared surface, the same Engage sections appear
+ * on the Lucy page (ADR-016).
  */
 
 /** Lucy's bento grid (same as the Lucy page): main column 3/5, CMO column 2/5 on large screens. */
