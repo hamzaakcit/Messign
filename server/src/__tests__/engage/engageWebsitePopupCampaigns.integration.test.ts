@@ -96,7 +96,7 @@ describe.skipIf(!adminUrl)('website popup campaigns (real Postgres, HTTP)', () =
     expect((versions.json.versions as unknown[]).length).toBe(1);
   });
 
-  // Checkpoint 8D.3G concurrency contract (migration 162): `revision` is the token, a plain integer the
+  // Checkpoint 8D.3G concurrency contract (migration 163): `revision` is the token, a plain integer the
   // lifecycle trigger increments by exactly 1 per accepted UPDATE — chosen over `updated_at` because two
   // distinct successful saves can legitimately share a millisecond-truncated timestamp but can never share a
   // revision. `updated_at` is still returned on every version view, for display/audit only.
@@ -212,7 +212,7 @@ describe.skipIf(!adminUrl)('website popup campaigns (real Postgres, HTTP)', () =
     // staleRevision/staleDraftId belonged to version 1 (now published); the open draft is version 2, a
     // freshly cloned row with a different id that also starts back at revision 1. Checking `revision` alone
     // would be a trap here — the new row's current revision (1) could coincidentally equal the stale token
-    // (also 1), wrongly matching; pairing it with the row's own id (migration 162) is exactly what rules
+    // (also 1), wrongly matching; pairing it with the row's own id (migration 163) is exactly what rules
     // that out: staleDraftId can never equal the new row's id, so the save is refused regardless.
     const afterPublish = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/draft`, {
       token: t.admin, method: 'PUT', body: { designDocument: heading('Too late'), expectedRevision: staleRevision, expectedDraftId: staleDraftId },

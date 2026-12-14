@@ -368,7 +368,7 @@ export type PopupFormat =
 export interface PopupVersion {
   id: string;
   version: number;
-  /** Optimistic-concurrency token (migration 162) — a plain counter the server increments by 1 on every
+  /** Optimistic-concurrency token (migration 163) — a plain counter the server increments by 1 on every
    * accepted save, never a timestamp. Pass the value last read back as `expectedRevision` on the next save. */
   revision: number;
   format: PopupFormat;
@@ -420,7 +420,7 @@ export async function listPopupCampaignVersions(installationId: string, campaign
 }
 /** Autosave/explicit-save both call this — it only ever touches the campaign's one open draft (ADR-027);
  * the published, live version never changes until an explicit `publishPopupDraft` call. `expectedRevision`
- * is the optimistic-concurrency token (migration 162): pass the draft's own `revision` as last read, and
+ * is the optimistic-concurrency token (migration 163): pass the draft's own `revision` as last read, and
  * the server refuses (409 `draft_conflict`) rather than overwrites if someone else has saved since. A
  * timestamp is deliberately not used here — two distinct accepted saves could share one. `expectedDraftId`
  * must be passed together with it — the draft's own `id` as last read — since `revision` resets to 1 on

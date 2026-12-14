@@ -109,7 +109,7 @@ function validateDesignDocument(value: unknown): PopupDesignDocument {
   return result.document;
 }
 /** Optimistic-concurrency token for `savePopupDraft` (checkpoint 8D.3G): the draft row's own `revision`
- * counter (migration 162), not `updated_at` — a timestamp is not a safe revision identifier (two distinct
+ * counter (migration 163), not `updated_at` — a timestamp is not a safe revision identifier (two distinct
  * accepted UPDATEs can legitimately share one once truncated to millisecond resolution), while `revision`
  * is a plain integer the lifecycle trigger increments by exactly 1 per accepted UPDATE, so it can never
  * collide between two different successful saves. Omitted means "save unconditionally" (every caller that
@@ -222,7 +222,7 @@ export async function listPopupCampaignVersions(orgId: string, installationId: s
  * published out from under the caller (the trigger in migration 154 would refuse the UPDATE anyway; this
  * check exists to give a clear 409 instead of a raw constraint error).
  *
- * `expectedRevision` + `expectedDraftId` (migration 162, checkpoint 8D.3G): optional optimistic-concurrency
+ * `expectedRevision` + `expectedDraftId` (migration 163, checkpoint 8D.3G): optional optimistic-concurrency
  * token — the draft row's own `revision` counter, paired with the id of the row it was read from (see
  * `validateExpectedDraftId` for why both are required together). Two tabs (or two people) autosaving the
  * same draft used to be unconditional last-write-wins — the second save silently erased the first's edits

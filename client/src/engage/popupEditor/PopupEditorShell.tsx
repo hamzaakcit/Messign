@@ -285,7 +285,7 @@ function EditorInner({
   // surfaced as an error, since from the user's point of view nothing went wrong (the newer save won).
   const saveSeqRef = useRef(0);
 
-  // The concurrency token's *own* latest-known value (migration 162: revision + draftId together — revision
+  // The concurrency token's *own* latest-known value (migration 163: revision + draftId together — revision
   // alone is not unique across a publish rotation, since a new draft row also restarts at 1). This is
   // deliberately a ref separate from `campaign` / `baselineRef`: `campaign` (and the `pinnedCampaign` it
   // comes from, in the parent) is pinned for a different reason entirely — it is Craft.js's *initial* mount
