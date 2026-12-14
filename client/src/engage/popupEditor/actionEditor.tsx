@@ -60,6 +60,12 @@ export function ActionPropertyField({
           />
         </>
       )}
+      {action.type === 'submit_form' && (
+        <p className="text-xs text-app-muted" data-testid={testId ? `${testId}-submit-form-notice` : undefined}>
+          Not yet functional: nothing happens when a visitor clicks this. Lead data is not collected or sent
+          anywhere. Kept selectable so existing drafts configured this way still show their real setting.
+        </p>
+      )}
     </div>
   );
 }
