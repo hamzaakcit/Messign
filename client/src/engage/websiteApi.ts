@@ -447,6 +447,27 @@ export async function archivePopupCampaign(installationId: string, campaignId: s
   });
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Pop-up templates (Phase 8E) — not installation-scoped: a fixed library of starting points, same design
+// document shape a hand-built campaign's draft has.
+// ---------------------------------------------------------------------------------------------------------------
+
+export type PopupTemplateCategory = 'acquisition' | 'conversion' | 'engagement' | 'retention';
+
+export interface PopupTemplate {
+  id: string;
+  category: PopupTemplateCategory;
+  name: string;
+  description: string;
+  format: PopupFormat;
+  document: PopupDesignDocument;
+}
+
+export async function listPopupTemplates(): Promise<PopupTemplate[]> {
+  const body = await fetchAPI<{ templates: PopupTemplate[] }>('/engage/website/popup-templates');
+  return body.templates;
+}
+
 /** Revoke one visitor. A repeated call reports the original actor and time. */
 export async function revokeWebsiteVisitor(id: string): Promise<VisitorRevokeResult> {
   const body = await fetchAPI<VisitorRevokeResult>(`/engage/website/visitors/${encodeURIComponent(id)}/revoke`, {

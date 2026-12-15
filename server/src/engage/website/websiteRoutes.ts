@@ -25,6 +25,7 @@ import {
   schedulePopupCampaign, unschedulePopupCampaign, type CreatePopupCampaignInput, type SaveDraftInput,
 } from './popupCampaigns.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
+import { listPopupTemplates } from './popupTemplates.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
 import { checkVerification, issueChallenge, listChecks } from './verification.js';
@@ -297,6 +298,13 @@ websiteAdminRouter.post('/installations/:id/push-test-send', requireEngageUser, 
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await sendTestPushNotification(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as SendTestPushInput));
+  });
+});
+
+websiteAdminRouter.get('/popup-templates', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ templates: listPopupTemplates() });
   });
 });
 
