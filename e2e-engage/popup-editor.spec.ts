@@ -520,3 +520,45 @@ test.describe('pop-up editor: persistence integration with structural edits (Pha
     await pageB.close();
   });
 });
+
+/**
+ * Phase 8D.4G: visual polish, interaction feedback, and an accessibility pass across every control surface
+ * 8D.4A-F introduced (Layers tree, drag handles, keyboard shortcuts) — not new editing behavior, so this
+ * is one targeted regression test for the one correctness-checkable piece of that pass: the Layers tree's
+ * `aria-expanded` now correctly reflects each row's actual expand state, which a real browser's
+ * accessibility tree (not just a visual screenshot) is the only way to verify. The focus-ring styling
+ * added to every new hover-revealed/toolbar control in this same pass was verified by hand in the browser
+ * pane against this exact build (manually tabbing through the Layers panel, Properties panel and toolbar,
+ * confirming each control's focus ring renders) — a CSS-only `className` change with no behavior for a
+ * Playwright assertion to exercise differently than the existing interaction tests already do.
+ */
+test.describe('pop-up editor: Layers tree accessibility (Phase 8D.4G)', () => {
+  test("aria-expanded reflects each row's real expand state and is absent on leaf rows", async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `A11y Expanded ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    const rootRow = rows.nth(0);
+    const headingRow = rows.nth(1);
+
+    // The root container now has a child (the heading), so it's an expandable row — expanded by default.
+    await expect(rootRow).toHaveAttribute('aria-expanded', 'true');
+    // A leaf row (no children) carries no aria-expanded at all, per the WAI-ARIA tree pattern — not
+    // "false", which would wrongly claim it's a collapsed parent.
+    await expect(headingRow).not.toHaveAttribute('aria-expanded');
+    await expect(headingRow).toBeVisible();
+
+    // Collapsing the root hides its child row and flips the attribute to "false".
+    await rootRow.getByLabel('Collapse').click();
+    await expect(rootRow).toHaveAttribute('aria-expanded', 'false');
+    await expect(headingRow).toBeHidden();
+
+    // Expanding it again restores both.
+    await rootRow.getByLabel('Expand').click();
+    await expect(rootRow).toHaveAttribute('aria-expanded', 'true');
+    await expect(headingRow).toBeVisible();
+  });
+});

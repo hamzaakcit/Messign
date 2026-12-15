@@ -135,19 +135,20 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
         ref={connectRow}
         role="treeitem"
         aria-selected={isSelected}
+        aria-expanded={childIds.length > 0 ? expanded : undefined}
         tabIndex={editing ? -1 : 0}
         data-testid={`layer-${id}`}
         onClick={() => { if (!editing) actions.selectNode(id); }}
         onKeyDown={(e) => { if (!editing && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); actions.selectNode(id); } }}
         style={{ paddingLeft: depth * 16 }}
-        className={`group flex items-center gap-1 rounded px-1.5 py-1 text-sm ${editing ? '' : 'cursor-pointer'} ${isSelected ? 'bg-primary-500/15 text-app-text' : isHovered ? 'bg-app-muted/10 text-app-text' : 'text-app-muted hover:bg-app-muted/5'}`}
+        className={`group flex items-center gap-1 rounded px-1.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${editing ? '' : 'cursor-pointer'} ${isSelected ? 'bg-primary-500/15 text-app-text' : isHovered ? 'bg-app-muted/10 text-app-text' : 'text-app-muted hover:bg-app-muted/5'}`}
       >
         {childIds.length > 0 ? (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
             aria-label={expanded ? 'Collapse' : 'Expand'}
-            className="shrink-0"
+            className="shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-500"
           >
             <ChevronRight className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} />
           </button>
@@ -192,7 +193,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               <GripVertical className="h-3 w-3" />
             </div>
             {hasCustomName && (
-              <button type="button" onClick={resetToAutomatic} aria-label="Reset to automatic name" title="Reset to automatic name" className="rounded p-0.5 hover:bg-app-muted/10">
+              <button type="button" onClick={resetToAutomatic} aria-label="Reset to automatic name" title="Reset to automatic name" className="rounded p-0.5 hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500">
                 <RotateCcw className="h-3 w-3" />
               </button>
             )}
@@ -201,7 +202,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               onClick={(e) => { e.stopPropagation(); startEditing(); }}
               aria-label="Rename layer"
               title="Rename"
-              className="rounded p-0.5 hover:bg-app-muted/10"
+              className="rounded p-0.5 hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
               <Pencil className="h-3 w-3" />
             </button>
@@ -211,7 +212,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               onClick={(e) => { e.stopPropagation(); moveSibling(id, -1, query, actions); }}
               aria-label="Move up"
               title="Move up"
-              className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+              className="rounded p-0.5 hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronUp className="h-3 w-3" />
             </button>
@@ -221,7 +222,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               onClick={(e) => { e.stopPropagation(); moveSibling(id, 1, query, actions); }}
               aria-label="Move down"
               title="Move down"
-              className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+              className="rounded p-0.5 hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronDown className="h-3 w-3" />
             </button>
@@ -231,7 +232,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               onClick={(e) => { e.stopPropagation(); duplicateNode(actions, query, id); }}
               aria-label="Duplicate layer"
               title="Duplicate"
-              className="rounded p-0.5 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+              className="rounded p-0.5 hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-30"
             >
               <Copy className="h-3 w-3" />
             </button>
@@ -240,7 +241,7 @@ function LayerRow({ id, depth }: { id: string; depth: number }): JSX.Element | n
               onClick={(e) => { e.stopPropagation(); deleteNode(actions, query, id); }}
               aria-label="Delete layer"
               title="Delete"
-              className="rounded p-0.5 hover:bg-danger/10 hover:text-danger"
+              className="rounded p-0.5 hover:bg-danger/10 hover:text-danger focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
               <Trash2 className="h-3 w-3" />
             </button>

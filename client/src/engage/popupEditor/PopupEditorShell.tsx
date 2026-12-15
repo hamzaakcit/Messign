@@ -79,7 +79,7 @@ function EditorToolbar({
           onClick={onUndo}
           title="Undo (Cmd/Ctrl+Z)"
           data-testid="toolbar-undo"
-          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40"
+          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-40"
         >
           <Undo2 className="h-4 w-4" />
         </button>
@@ -89,7 +89,7 @@ function EditorToolbar({
           onClick={onRedo}
           title="Redo (Shift+Cmd/Ctrl+Z)"
           data-testid="toolbar-redo"
-          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40"
+          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-40"
         >
           <Redo2 className="h-4 w-4" />
         </button>

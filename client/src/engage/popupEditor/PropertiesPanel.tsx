@@ -241,7 +241,7 @@ export function PropertiesPanel(): JSX.Element {
               onClick={() => duplicateNode(actions, query, selected.id)}
               aria-label="Duplicate component"
               title="Duplicate"
-              className="rounded p-1 hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-30"
+              className="rounded p-1 hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-30"
             >
               <Copy className="h-3.5 w-3.5" />
             </button>
@@ -250,7 +250,7 @@ export function PropertiesPanel(): JSX.Element {
               onClick={() => deleteNode(actions, query, selected.id)}
               aria-label="Delete component"
               title="Delete"
-              className="rounded p-1 hover:bg-danger/10 hover:text-danger"
+              className="rounded p-1 hover:bg-danger/10 hover:text-danger focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
