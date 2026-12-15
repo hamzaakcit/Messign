@@ -131,3 +131,10 @@ itself will not deploy anything, because nothing auto-deploys any more.
 - CodeQL and the marketing Playwright smoke test are still informational-only on this path; they must
   still pass to *merge* a PR (via `ci.yml` / branch protection, unchanged), but `deploy.yml` itself only
   re-checks the three jobs named in its "Require that commit's own CI run to have succeeded" step.
+- Rollback is still the procedure in `docs/runbooks/release-and-rollback.md` ("Rollback" section) —
+  Railway dashboard → redeploy the last good deployment; Vercel dashboard → promote the last good one to
+  production. Nothing here replaces that. One practical improvement this change does give you: each
+  release's `release-manifest-<sha>-post-deploy` artifact records the exact Vercel deployment URL that
+  shipped, so instead of guessing which dashboard entry was "the last good one," you can look it up —
+  `vercel rollback <that URL> --token=$VERCEL_TOKEN` or the dashboard's **Promote to Production** both
+  work against it directly.
