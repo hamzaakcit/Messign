@@ -395,3 +395,128 @@ test.describe('pop-up editor: undo/redo (Phase 8D.4E)', () => {
     await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
   });
 });
+
+/**
+ * Phase 8D.4F (architecture doc §2): the three state systems — local undo history, the acknowledged
+ * server draft revision (`ackRef`), and the live Craft tree the dirty-check diffs against — are
+ * independent clocks that 8D.4A-E's structural actions (move/delete/duplicate) and 8D.4E's undo/redo
+ * must not entangle. These are regression tests for that independence, not new persistence code: no
+ * save/dirty/conflict logic changes in this checkpoint, only coverage proving move/delete/duplicate/undo
+ * don't disturb it.
+ */
+test.describe('pop-up editor: persistence integration with structural edits (Phase 8D.4F)', () => {
+  test('undoing a structural edit back to the exact saved baseline clears the dirty flag again', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Persist Dirty ${suffix}`);
+
+    // Establish a saved baseline: one heading, saved.
+    await heading(page).click();
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    // Duplicate it — the live tree now differs from the saved baseline, so it's dirty again.
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows).toHaveCount(2); // root + heading
+    await rows.nth(1).click();
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${modifier}+d`);
+    await expect(rows).toHaveCount(3); // root + heading + clone
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+
+    // Undo the duplicate — the live tree is byte-for-byte the saved baseline again, so the dirty-check
+    // (a structural diff against that baseline, not a "has anything ever changed" flag) must clear.
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('save-status')).toHaveCount(0); // neither "Unsaved changes" nor "Saved" — idle, clean
+
+    // Redo brings the clone — and the dirty state — back.
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await expect(rows).toHaveCount(3);
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('save-status')).toHaveCount(0);
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+  });
+
+  test("a successful save does not clear Craft's history stack — undo still reaches back past the save point", async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Persist History ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows).toHaveCount(2); // root + heading
+
+    // Save right after the edit — a save is not a history checkpoint; per the architecture doc's named
+    // risk (§2), nothing in `onSuccess` may clear or rewrite the undo stack just because a save "feels
+    // like" a natural place to reset it.
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+    await expect(page.getByTestId('toolbar-undo')).toBeEnabled();
+
+    // Undo still reaches back through the saved edit to the pre-save, empty tree.
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rows).toHaveCount(1); // root only — the save did not anchor a new "can't undo past here" floor
+    await expect(page.getByTestId('toolbar-undo')).toBeDisabled();
+    await expect(page.getByTestId('toolbar-redo')).toBeEnabled();
+
+    // The tree is now dirty relative to what was saved (it no longer matches the saved baseline).
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+
+    // Saving this new (empty) state succeeds on its own merits — the earlier save's ackRef correctly
+    // still describes a revision this session itself produced, so this is not a conflict.
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+  });
+
+  test('a delete-then-undo no-op before saving does not weaken genuine two-session conflict detection', async ({ page, context }) => {
+    await signIn(page);
+    await openPopupList(page);
+    const name = `Persist Conflict ${suffix}`;
+    await createCampaign(page, name);
+
+    await heading(page).click();
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    const pageB = await context.newPage();
+    await signIn(pageB);
+    await openPopupList(pageB);
+    await openCampaignByName(pageB, name);
+
+    // Session A: a structural edit (delete) immediately undone — net result is the same document it
+    // started with, exercised specifically to prove the undo path doesn't reset or bypass `ackRef`
+    // (e.g. by re-reading a stale revision, or skipping the expected-revision check entirely).
+    await page.getByTestId('tab-layers').click();
+    const rowsA = page.getByTestId('layers-panel').getByRole('treeitem');
+    await rowsA.nth(1).click();
+    await page.keyboard.press('Delete');
+    await expect(rowsA).toHaveCount(1);
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rowsA).toHaveCount(2);
+
+    // Session B saves first — genuinely advances the draft's revision past what A is still holding.
+    await heading(pageB).click();
+    await pageB.getByTestId('toolbar-save').click();
+    await expect(pageB.getByTestId('save-status')).toHaveText('Saved');
+
+    // Session A's save is still a real conflict — the delete-then-undo round trip left `ackRef` exactly
+    // as it was (A never saved in between), so this must be reported, not silently resolved or skipped.
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('popup-conflict-banner')).toBeVisible();
+    await expect(page.getByTestId('save-status')).toHaveText('Save conflict');
+
+    await page.getByTestId('popup-conflict-reload').click();
+    await page.getByTestId('popup-conflict-reload-confirm').click();
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+    await pageB.close();
+  });
+});
