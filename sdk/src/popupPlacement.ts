@@ -1,4 +1,4 @@
-import { cleanupRenderedTree, renderNode, type RenderContext } from './popupRender.js';
+import { cleanupRenderedTree, collectResponsiveCss, renderNode, type RenderContext } from './popupRender.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -118,7 +118,10 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   host.setAttribute('data-messign-popup', campaign.campaignId);
   const shadow = typeof host.attachShadow === 'function' ? host.attachShadow({ mode: 'open' }) : null;
   const style = document.createElement('style');
-  style.textContent = CSS;
+  // The whole document's responsive-override CSS is computed once here, not per render: advanceStep
+  // below only swaps the mounted step's body, never touches this <style> tag, so rules for steps not yet
+  // visible must already be in place (Phase 8D.5B, popupRender.ts's collectResponsiveCss).
+  style.textContent = CSS + collectResponsiveCss(campaign.designDocument.root);
   const root = shadow ?? (host as unknown as ShadowRoot);
   if (shadow) shadow.append(style);
   else host.append(style);
