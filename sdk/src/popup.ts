@@ -1,5 +1,6 @@
 import { mountCampaign, type CampaignFormat, type CampaignInstance } from './popupPlacement.js';
 import { parsePopupDesignDocument } from './popupSchema.js';
+import { AUTO_TRIGGER_TYPES, createTriggerWatcher, NEVER_AUTO_TRIGGER_TYPES, type TriggerHost } from './popupTriggers.js';
 
 /**
  * Campaign fetch + mount orchestration (Phase 8C). This is the only module that talks to the network or
@@ -17,7 +18,7 @@ export interface EligibleCampaignWire {
   campaignId: string;
   versionId: string;
   format: string;
-  trigger: { type: string } | null;
+  trigger: { type: string; [key: string]: unknown } | null;
   designDocument: unknown;
 }
 export type FetchCampaignsOutcome =
@@ -25,7 +26,7 @@ export type FetchCampaignsOutcome =
   | { kind: 'unavailable' }
   | { kind: 'network' };
 
-export interface PopupHost {
+export interface PopupHost extends TriggerHost {
   fetchCampaigns(): Promise<FetchCampaignsOutcome>;
   reportEvent(name: string, category: 'analytics', properties: Record<string, unknown>): void;
   debug(message: string, fields?: Record<string, string | number | null>): void;
@@ -35,13 +36,12 @@ const KNOWN_FORMATS = new Set<CampaignFormat>([
   'centered_modal', 'slide_in', 'floating_notification', 'top_announcement_bar', 'bottom_announcement_bar',
   'fullscreen_overlay', 'embedded_form', 'floating_button', 'multi_step',
 ]);
-// Only what Phase 8B actually gives a trigger column meaning for — 8F adds the rest (exit_intent,
-// scroll_depth, time_on_page, …) as new values this same check accepts without a code change here beyond
-// widening this set, since the server already validates the full allowed list.
-const AUTO_TRIGGER_TYPES = new Set(['page_load']);
 
 let started = false;
 const mounted = new Map<string, CampaignInstance>();
+/** Trigger watchers currently waiting to fire, keyed by campaignId, so a repeat `refresh()` (debounced
+ * SPA route-change re-check) does not register a second listener/timer for the same pending campaign. */
+const pending = new Map<string, () => void>();
 
 export async function initPopups(host: PopupHost): Promise<void> {
   if (started) {
@@ -66,9 +66,22 @@ async function refresh(host: PopupHost): Promise<void> {
     host.debug('popups fetch failed', { result: outcome.kind });
     return;
   }
+
+  // A campaign that was pending (waiting on its trigger) but is no longer in this fetch's eligible list
+  // (paused, archived, or its schedule window closed) must stop waiting — otherwise a stale timer/listener
+  // could still mount it later, after the server would no longer serve it.
+  const stillEligible = new Set(outcome.campaigns.map((c) => c.campaignId));
+  for (const [campaignId, cancel] of pending) {
+    if (!stillEligible.has(campaignId)) {
+      cancel();
+      pending.delete(campaignId);
+    }
+  }
+
   for (const wire of outcome.campaigns) {
-    if (mounted.has(wire.campaignId)) continue;
-    if (!wire.trigger || !AUTO_TRIGGER_TYPES.has(wire.trigger.type)) continue;
+    if (mounted.has(wire.campaignId) || pending.has(wire.campaignId)) continue;
+    const triggerType = wire.trigger?.type;
+    if (!triggerType || NEVER_AUTO_TRIGGER_TYPES.has(triggerType)) continue;
     if (!KNOWN_FORMATS.has(wire.format as CampaignFormat)) {
       host.debug('popups unknown format', { campaignId: wire.campaignId, format: wire.format });
       continue;
@@ -78,24 +91,43 @@ async function refresh(host: PopupHost): Promise<void> {
       host.debug('popups invalid document', { campaignId: wire.campaignId });
       continue;
     }
-    const attribution = { campaignId: wire.campaignId, versionId: wire.versionId };
-    const instance = mountCampaign(
-      { campaignId: wire.campaignId, versionId: wire.versionId, format: wire.format as CampaignFormat, designDocument: doc },
-      {
-        onImpression: () => host.reportEvent('popup_impression', 'analytics', { ...attribution, format: wire.format }),
-        onOpen: () => host.reportEvent('popup_open', 'analytics', attribution),
-        onDismiss: () => {
-          mounted.delete(wire.campaignId);
-          host.reportEvent('popup_dismiss', 'analytics', attribution);
+
+    const mount = (): void => {
+      const attribution = { campaignId: wire.campaignId, versionId: wire.versionId };
+      const instance = mountCampaign(
+        { campaignId: wire.campaignId, versionId: wire.versionId, format: wire.format as CampaignFormat, designDocument: doc },
+        {
+          onImpression: () => host.reportEvent('popup_impression', 'analytics', { ...attribution, format: wire.format }),
+          onOpen: () => host.reportEvent('popup_open', 'analytics', attribution),
+          onDismiss: () => {
+            mounted.delete(wire.campaignId);
+            host.reportEvent('popup_dismiss', 'analytics', attribution);
+          },
+          onAction: (action) => {
+            const type = typeof action.type === 'string' ? action.type : 'unknown';
+            const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
+            host.reportEvent(name, 'analytics', { ...attribution, action: type });
+          },
         },
-        onAction: (action) => {
-          const type = typeof action.type === 'string' ? action.type : 'unknown';
-          const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
-          host.reportEvent(name, 'analytics', { ...attribution, action: type });
-        },
-      },
-    );
-    mounted.set(wire.campaignId, instance);
+      );
+      mounted.set(wire.campaignId, instance);
+    };
+
+    if (AUTO_TRIGGER_TYPES.has(triggerType)) {
+      mount();
+      continue;
+    }
+
+    const watcher = createTriggerWatcher(wire.trigger!, host);
+    if (!watcher) {
+      host.debug('popups invalid trigger', { campaignId: wire.campaignId, type: triggerType });
+      continue;
+    }
+    const cancel = watcher.start(() => {
+      pending.delete(wire.campaignId);
+      mount();
+    });
+    pending.set(wire.campaignId, cancel);
   }
 }
 
@@ -103,4 +135,6 @@ async function refresh(host: PopupHost): Promise<void> {
 export function resetPopupsForTests(): void {
   started = false;
   mounted.clear();
+  for (const cancel of pending.values()) cancel();
+  pending.clear();
 }

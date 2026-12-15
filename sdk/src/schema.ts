@@ -261,7 +261,7 @@ export interface PopupCampaignWire {
   campaignId: string;
   versionId: string;
   format: string;
-  trigger: { type: string } | null;
+  trigger: { type: string; [key: string]: unknown } | null;
   designDocument: unknown;
 }
 export interface PopupCampaignsBody {
@@ -277,9 +277,13 @@ export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | nu
     if (!item || typeof item !== 'object') return null;
     const c = item as Record<string, unknown>;
     if (typeof c.campaignId !== 'string' || typeof c.versionId !== 'string' || typeof c.format !== 'string') return null;
-    let trigger: { type: string } | null = null;
+    // Kept whole, not narrowed to `{ type }`: Phase 8F's trigger types each carry their own extra params
+    // (afterSeconds, percent, pattern, eventName, ...) that popupTriggers.ts needs on the client to decide
+    // when to fire. Still shallow-validated only — createTriggerWatcher treats an unrecognized shape as a
+    // no-op trigger, so a malformed trigger here never crashes the page.
+    let trigger: { type: string; [key: string]: unknown } | null = null;
     if (c.trigger && typeof c.trigger === 'object' && typeof (c.trigger as Record<string, unknown>).type === 'string') {
-      trigger = { type: (c.trigger as Record<string, unknown>).type as string };
+      trigger = { ...(c.trigger as Record<string, unknown>) } as { type: string; [key: string]: unknown };
     }
     campaigns.push({ campaignId: c.campaignId, versionId: c.versionId, format: c.format, trigger, designDocument: c.designDocument });
   }

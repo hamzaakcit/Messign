@@ -30,13 +30,53 @@ const NAME_MAX = 200;
 const MAX_FREQUENCY_CAP = 1000;
 const MAX_COOLDOWN_MINUTES = 365 * 24 * 60;
 
-/** The only trigger types with real meaning before 8F builds the trigger engine: `page_load` (eligible as
- * soon as the SDK checks) and `manual` (only ever shown via an explicit SDK call). 8F adds the rest
- * (scroll_depth, exit_intent, time_on_page, …) as new allowed `type` values — additive, no migration,
- * since `trigger` is already a validated jsonb column. */
-export const POPUP_TRIGGER_TYPES = ['page_load', 'manual'] as const;
+/**
+ * Phase 8F trigger engine's allowed `type` values — additive, no migration, since `trigger` is already a
+ * validated jsonb column. `page_load` and `manual` predate 8F (8B); the rest fall into two groups the
+ * phase-8-popups-plan.md trigger-engine design split out:
+ *  - Genuinely client-side timing/behavior triggers the SDK evaluates in the browser: `delay`,
+ *    `scroll_percentage`, `exit_intent`, `page_count`, `specific_url`, `custom_event`, `inactivity`,
+ *    `cart_abandonment`.
+ *  - `returning_visitor` is evaluated client-side too (via the visitor-token presence the SDK already
+ *    tracks), not folded into the server-side `AudienceRule` engine, because the eligibility fetch
+ *    (`popupPublic.ts`) does not currently accept a visitor token at all — see 8G.
+ *  - `product_viewed`, `cart_add`, `checkout_started` are deliberately NOT new SDK auto-instrumentation —
+ *    they are sugar over the exact same "listen for a named `Messign('track', ...)` event" mechanism as
+ *    `custom_event`, just with the event name fixed to the trigger's own name. A tenant's site must still
+ *    call `Messign('track', 'cart_add', ...)` (or the matching name) itself; nothing here invents an event
+ *    the SDK can collect on its own.
+ */
+export const POPUP_TRIGGER_TYPES = [
+  'page_load', 'manual',
+  'delay', 'scroll_percentage', 'exit_intent', 'page_count', 'returning_visitor', 'specific_url', 'custom_event',
+  'inactivity', 'product_viewed', 'cart_add', 'checkout_started', 'cart_abandonment',
+] as const;
 export type PopupTriggerType = (typeof POPUP_TRIGGER_TYPES)[number];
-export interface PopupTrigger { type: PopupTriggerType }
+
+/** Event names fixed by the trigger type itself, for the three "sugar over custom_event" types — the SDK
+ * trigger evaluator (sdk/src/popupTriggers.ts) uses this same mapping so there is exactly one place that
+ * decides what each of these trigger types actually listens for. */
+export const FIXED_TRIGGER_EVENT_NAMES: Partial<Record<PopupTriggerType, string>> = {
+  product_viewed: 'product_viewed',
+  cart_add: 'cart_add',
+  checkout_started: 'checkout_started',
+};
+
+export type PopupTrigger =
+  | { type: 'page_load' }
+  | { type: 'manual' }
+  | { type: 'delay'; afterSeconds: number }
+  | { type: 'scroll_percentage'; percent: number }
+  | { type: 'exit_intent' }
+  | { type: 'page_count'; minPages: number }
+  | { type: 'returning_visitor' }
+  | { type: 'specific_url'; pattern: string }
+  | { type: 'custom_event'; eventName: string }
+  | { type: 'inactivity'; afterSeconds: number }
+  | { type: 'product_viewed' }
+  | { type: 'cart_add' }
+  | { type: 'checkout_started' }
+  | { type: 'cart_abandonment'; inactivityMinutes: number };
 
 export interface PopupFrequencyCaps {
   maxImpressionsPerSession?: number;
@@ -54,14 +94,79 @@ function isCapNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_FREQUENCY_CAP;
 }
 
+const MAX_DELAY_SECONDS = 600;
+const MAX_INACTIVITY_SECONDS = 3600;
+const MAX_CART_ABANDONMENT_MINUTES = 180;
+const MAX_PAGE_COUNT = 100;
+const EVENT_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/;
+
+function isCapInt(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
 export function parsePopupTrigger(value: unknown): PopupTrigger {
   if (value === undefined || value === null) return { type: 'page_load' };
-  if (!isPlainObject(value) || Object.keys(value).length !== 1) throw new WebsiteError(400, 'Invalid trigger', 'invalid');
+  if (!isPlainObject(value)) throw new WebsiteError(400, 'Invalid trigger', 'invalid');
   const type = value.type;
   if (typeof type !== 'string' || !(POPUP_TRIGGER_TYPES as readonly string[]).includes(type)) {
-    throw new WebsiteError(400, `trigger.type must be one of ${POPUP_TRIGGER_TYPES.join(', ')} (more are added in Phase 8F)`, 'invalid');
+    throw new WebsiteError(400, `trigger.type must be one of ${POPUP_TRIGGER_TYPES.join(', ')}`, 'invalid');
   }
-  return { type: type as PopupTriggerType };
+  const extra = new Set(Object.keys(value));
+  extra.delete('type');
+
+  function takeInt(key: string, min: number, max: number): number {
+    if (!extra.has(key)) throw new WebsiteError(400, `trigger.${key} is required for type "${type}"`, 'invalid');
+    extra.delete(key);
+    const v = (value as Record<string, unknown>)[key];
+    if (!isCapInt(v, min, max)) throw new WebsiteError(400, `Invalid trigger.${key}`, 'invalid');
+    return v;
+  }
+  function takeEventName(key: string): string {
+    if (!extra.has(key)) throw new WebsiteError(400, `trigger.${key} is required for type "${type}"`, 'invalid');
+    extra.delete(key);
+    const v = (value as Record<string, unknown>)[key];
+    if (typeof v !== 'string' || !EVENT_NAME_RE.test(v)) throw new WebsiteError(400, `Invalid trigger.${key}`, 'invalid');
+    return v;
+  }
+  function takeUrlPattern(key: string): string {
+    if (!extra.has(key)) throw new WebsiteError(400, `trigger.${key} is required for type "${type}"`, 'invalid');
+    extra.delete(key);
+    const v = (value as Record<string, unknown>)[key];
+    if (!isNonEmptyString(v, 2048)) throw new WebsiteError(400, `Invalid trigger.${key}`, 'invalid');
+    return v;
+  }
+
+  const t = type as PopupTriggerType;
+  let trigger: PopupTrigger;
+  switch (t) {
+    case 'page_load': case 'manual': case 'exit_intent': case 'returning_visitor':
+    case 'product_viewed': case 'cart_add': case 'checkout_started':
+      trigger = { type: t };
+      break;
+    case 'delay':
+      trigger = { type: t, afterSeconds: takeInt('afterSeconds', 1, MAX_DELAY_SECONDS) };
+      break;
+    case 'inactivity':
+      trigger = { type: t, afterSeconds: takeInt('afterSeconds', 5, MAX_INACTIVITY_SECONDS) };
+      break;
+    case 'scroll_percentage':
+      trigger = { type: t, percent: takeInt('percent', 1, 100) };
+      break;
+    case 'page_count':
+      trigger = { type: t, minPages: takeInt('minPages', 2, MAX_PAGE_COUNT) };
+      break;
+    case 'specific_url':
+      trigger = { type: t, pattern: takeUrlPattern('pattern') };
+      break;
+    case 'custom_event':
+      trigger = { type: t, eventName: takeEventName('eventName') };
+      break;
+    case 'cart_abandonment':
+      trigger = { type: t, inactivityMinutes: takeInt('inactivityMinutes', 1, MAX_CART_ABANDONMENT_MINUTES) };
+      break;
+  }
+  if (extra.size > 0) throw new WebsiteError(400, `trigger.type "${type}" does not accept: ${[...extra].join(', ')}`, 'invalid');
+  return trigger;
 }
 
 export function parsePopupFrequencyCaps(value: unknown): PopupFrequencyCaps {

@@ -284,4 +284,28 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     await until(() => shadowOf(popupHost(page))!.textContent?.includes('Back') ?? false, 'advanced to step 2');
     await until(() => page.calls.some((c) => pathOf(c) === EVENTS && JSON.stringify(bodyOf(c)).includes('popup_step')), 'step transition reported');
   });
+
+  it('a delay trigger does not mount immediately, but does once its wait elapses (Phase 8F)', async () => {
+    const page = open(baseHandler([campaignWire({ trigger: { type: 'delay', afterSeconds: 1 } })]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
+    expect(popupHost(page)).toBeNull();
+    await until(() => popupHost(page) !== null, 'mounted once the delay elapsed');
+  });
+
+  it('a custom_event trigger mounts only after the matching Messign("track", ...) call (Phase 8F)', async () => {
+    const page = open(baseHandler([campaignWire({ trigger: { type: 'custom_event', eventName: 'wishlist_add' } })]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(popupHost(page)).toBeNull();
+    messign(page.window)('track', { name: 'wishlist_add' });
+    await until(() => popupHost(page) !== null, 'mounted after the named track event fired');
+  });
 });

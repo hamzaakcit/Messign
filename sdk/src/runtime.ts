@@ -100,6 +100,7 @@ interface Host {
   location?: { origin?: string; href?: string };
   document?: { referrer?: string; title?: string; visibilityState?: string; addEventListener?: (type: string, listener: () => void) => void };
   localStorage?: Storage;
+  sessionStorage?: Storage;
   fetch?: typeof fetch;
 }
 
@@ -420,6 +421,99 @@ function store(): Storage | null {
   } catch {
     return null;
   }
+}
+
+/** sessionStorage-backed, not localStorage: Phase 8F trigger state (`page_count`, "has this named event
+ * fired yet") is deliberately per-browser-session, not persisted across visits like the visitor token is. */
+function sessionStore(): Storage | null {
+  try {
+    const storage = (globalThis as Host).sessionStorage;
+    if (!storage) return null;
+    const probe = 'msdk:v1:probe';
+    storage.setItem(probe, '1');
+    storage.removeItem(probe);
+    return storage;
+  } catch {
+    return null;
+  }
+}
+
+function popupPageCountKey(siteKey: string): string {
+  return `msdk:v1:popup:pagecount:${siteKey}`;
+}
+
+/** Bumped once per `Messign('page', ...)` call — the same call sites that already auto-fire `page_view` —
+ * so `page_count` trigger reads a real "pages visited this session" count without any new instrumentation. */
+function bumpPopupPageCount(siteKey: string): void {
+  const storage = sessionStore();
+  if (!storage) return;
+  try {
+    const current = Number(storage.getItem(popupPageCountKey(siteKey)) ?? '0');
+    storage.setItem(popupPageCountKey(siteKey), String((Number.isFinite(current) ? current : 0) + 1));
+  } catch {
+    /* best effort only — page_count simply reads as 1 (its floor) if this failed */
+  }
+}
+
+function readPopupPageCount(siteKey: string): number {
+  const storage = sessionStore();
+  if (!storage) return 1;
+  try {
+    const current = Number(storage.getItem(popupPageCountKey(siteKey)) ?? '0');
+    return Number.isFinite(current) && current > 0 ? current : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function popupEventSeenKey(siteKey: string, name: string): string {
+  return `msdk:v1:popup:evt:${siteKey}:${name}`;
+}
+
+/** Marks a named `Messign('track', name, ...)` event as having fired this session — read back by
+ * `cart_abandonment`'s `cart_add`/`checkout_started` check, which must survive a full navigation from the
+ * product page to checkout (an in-memory flag in the popup chunk alone would not). */
+function markPopupEventSeen(siteKey: string, name: string): void {
+  const storage = sessionStore();
+  if (!storage) return;
+  try {
+    storage.setItem(popupEventSeenKey(siteKey, name), '1');
+  } catch {
+    /* best effort only */
+  }
+}
+
+function wasPopupEventSeen(siteKey: string, name: string): boolean {
+  const storage = sessionStore();
+  if (!storage) return false;
+  try {
+    return storage.getItem(popupEventSeenKey(siteKey, name)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Phase 8F trigger engine's hook into the generic track pipeline: `custom_event` and its fixed-name
+ * sugar (`product_viewed`/`cart_add`/`checkout_started`) need to know the moment a matching
+ * `Messign('track', name, ...)` call happens, for as long as the popup chunk's watcher is listening —
+ * this is a plain per-event-name pub/sub, notified from `onTrack` below, never a new network call. */
+const trackEventSubscribers = new Map<string, Set<() => void>>();
+function subscribeTrackEvent(name: string, cb: () => void): () => void {
+  let subs = trackEventSubscribers.get(name);
+  if (!subs) {
+    subs = new Set();
+    trackEventSubscribers.set(name, subs);
+  }
+  subs.add(cb);
+  return () => {
+    subs!.delete(cb);
+    if (subs!.size === 0) trackEventSubscribers.delete(name);
+  };
+}
+function notifyTrackEventSubscribers(name: string): void {
+  const subs = trackEventSubscribers.get(name);
+  if (!subs) return;
+  for (const cb of [...subs]) cb();
 }
 
 function readCache(origin: string, prefix: string): ReturnType<typeof parseCacheEntry> {
@@ -1061,11 +1155,22 @@ function ensurePopupChunk(onReady: () => void): void {
 }
 const pendingPopupChunkCallbacks: Array<() => void> = [];
 
+function visitorTokenPresentNow(): boolean {
+  const origin = pageOrigin();
+  if (!origin || !activePrefix) return false;
+  return currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, activePrefix)) !== '';
+}
+
 function buildPopupHost(siteKey: string): PopupHost {
   return {
     fetchCampaigns: () => fetchPopupCampaigns(siteKey),
     reportEvent: (name, category, properties) => { void enqueueEvent(name, category, properties); },
     debug,
+    onTrackEvent: subscribeTrackEvent,
+    pageCount: () => readPopupPageCount(siteKey),
+    visitorTokenPresent: visitorTokenPresentNow,
+    currentUrl: () => pageUrl() ?? '',
+    wasEventSeen: (name) => wasPopupEventSeen(siteKey, name),
   };
 }
 
@@ -1542,6 +1647,8 @@ function onTrack(payload: unknown): void {
     return;
   }
   void enqueueEvent(command.name, command.category, command.properties);
+  markPopupEventSeen(activeSiteKey, command.name);
+  notifyTrackEventSubscribers(command.name);
 }
 
 function onPage(payload: unknown): void {
@@ -1561,6 +1668,7 @@ function onPage(payload: unknown): void {
     ...extra,
   };
   void enqueueEvent('page_view', null, properties);
+  if (activeSiteKey) bumpPopupPageCount(activeSiteKey);
   maybeRefreshPopups();
 }
 
