@@ -3,14 +3,15 @@ import { Editor, Frame, useEditor, type SerializedNodes, type EditorStore } from
 import { CRAFT_RESOLVER } from '../../engage/popupEditor/craftComponents.js';
 import { popupDocumentToCraftNodes } from '../../engage/popupEditor/craftSchema.js';
 import { StepStrip } from '../../engage/popupEditor/StepStrip.js';
+import { StepIsolationProvider } from '../../engage/popupEditor/stepIsolation.js';
 import { LayersPanel } from '../../engage/popupEditor/LayersPanel.js';
 import type { PopupDesignDocument, PopupNode } from '../../../../sdk/src/popupSchema.js';
 
 /**
- * Phase 8D.5D: the step strip's "Add step" (always at campaign root, never wherever is selected),
- * duplicate-aware reorder, and delete — all reusing structuralActions.ts/layerReorder.ts unchanged, per
- * the architecture doc's acceptance criteria. The real Craft.js harness pattern follows
- * propertiesPanelRegistry.test.tsx/popupEditorHistory.test.tsx.
+ * Phase 8D.5D/8D.5E: the step strip's "Add step" (always at campaign root, never wherever is selected),
+ * duplicate-aware reorder, delete, and canvas isolation (one step's subtree shown at a time) — all reusing
+ * structuralActions.ts/layerReorder.ts unchanged, per the architecture doc's acceptance criteria. The real
+ * Craft.js harness pattern follows propertiesPanelRegistry.test.tsx/popupEditorHistory.test.tsx.
  */
 
 interface Harness { query: ReturnType<typeof useEditor>['query']; actions: ReturnType<typeof useEditor>['actions']; store: EditorStore }
@@ -27,9 +28,11 @@ async function mount(root: PopupNode, format: 'multi_step' | 'centered_modal' = 
   let ready: Harness | undefined;
   render(
     <Editor resolver={CRAFT_RESOLVER}>
-      <Frame data={nodes} />
-      <StepStrip format={format} />
-      {withLayers && <LayersPanel />}
+      <StepIsolationProvider>
+        <Frame data={nodes} />
+        <StepStrip format={format} />
+        {withLayers && <LayersPanel />}
+      </StepIsolationProvider>
       <Capture onReady={(h) => { ready = h; }} />
     </Editor>,
   );
@@ -122,5 +125,57 @@ describe('StepStrip (8D.5D)', () => {
     fireEvent.blur(input);
     await waitFor(() => expect(within(screen.getByTestId('step-strip-tab-s1')).getByText('Step 1 — Welcome')).toBeInTheDocument());
     expect(screen.getByTestId('layer-label-s1')).toHaveTextContent('Step 1 — Welcome');
+  });
+});
+
+describe('StepStrip canvas isolation (8D.5E)', () => {
+  it('defaults the canvas to the first step, hiding the others, before any tab is clicked', async () => {
+    await mount(stepRoot([
+      { id: 's1', type: 'step', props: { title: 'Step' } },
+      { id: 's2', type: 'step', props: { title: 'Step' } },
+    ]));
+    await waitFor(() => expect(screen.getByTestId('step-body-s1')).toHaveAttribute('data-isolated', 'false'));
+    expect(screen.getByTestId('step-body-s2')).toHaveAttribute('data-isolated', 'true');
+  });
+
+  it('clicking a tab switches which step the canvas shows, and highlights that tab', async () => {
+    await mount(stepRoot([
+      { id: 's1', type: 'step', props: { title: 'Step' } },
+      { id: 's2', type: 'step', props: { title: 'Step' } },
+    ]));
+    await waitFor(() => expect(screen.getByTestId('step-body-s1')).toHaveAttribute('data-isolated', 'false'));
+    fireEvent.click(within(screen.getByTestId('step-strip-tab-s2')).getByText('Step 2'));
+    await waitFor(() => expect(screen.getByTestId('step-body-s2')).toHaveAttribute('data-isolated', 'false'));
+    expect(screen.getByTestId('step-body-s1')).toHaveAttribute('data-isolated', 'true');
+    expect(screen.getByTestId('step-strip-tab-s2')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('step-strip-tab-s1')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('switching the active step is pure view state: no history entry, no document change', async () => {
+    const { query } = await mount(stepRoot([
+      { id: 's1', type: 'step', props: { title: 'Step' } },
+      { id: 's2', type: 'step', props: { title: 'Step' } },
+    ]));
+    await waitFor(() => expect(screen.getByTestId('step-body-s1')).toHaveAttribute('data-isolated', 'false'));
+    const before = JSON.stringify(query.getSerializedNodes());
+    expect(query.history.canUndo()).toBe(false);
+    fireEvent.click(within(screen.getByTestId('step-strip-tab-s2')).getByText('Step 2'));
+    await waitFor(() => expect(screen.getByTestId('step-body-s2')).toHaveAttribute('data-isolated', 'false'));
+    expect(query.history.canUndo()).toBe(false);
+    expect(JSON.stringify(query.getSerializedNodes())).toBe(before);
+  });
+
+  it('does not affect the Layers panel: both steps still show as rows regardless of which is isolated', async () => {
+    await mount(stepRoot([
+      { id: 's1', type: 'step', props: { title: 'Step' } },
+      { id: 's2', type: 'step', props: { title: 'Step' } },
+    ]), 'multi_step', true);
+    await waitFor(() => expect(screen.getByTestId('step-body-s1')).toHaveAttribute('data-isolated', 'false'));
+    expect(screen.getByTestId('layer-label-s1')).toBeInTheDocument();
+    expect(screen.getByTestId('layer-label-s2')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('step-strip-tab-s2')).getByText('Step 2'));
+    await waitFor(() => expect(screen.getByTestId('step-body-s2')).toHaveAttribute('data-isolated', 'false'));
+    expect(screen.getByTestId('layer-label-s1')).toBeInTheDocument();
+    expect(screen.getByTestId('layer-label-s2')).toBeInTheDocument();
   });
 });

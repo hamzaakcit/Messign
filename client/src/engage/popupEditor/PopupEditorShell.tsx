@@ -12,6 +12,7 @@ import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
 import { StepStrip } from './StepStrip';
+import { StepIsolationProvider } from './stepIsolation';
 import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 import { useEditorKeyboardShortcuts } from './editorKeyboardShortcuts';
@@ -407,18 +408,20 @@ function EditorInner({
       )}
       {saveState === 'conflict' && <ConflictBanner onReload={reloadLatestDraft} />}
       {save.isError && saveState !== 'conflict' && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
-      <StepStrip format={campaign.draft.format} />
-      <div className="flex min-h-0 flex-1">
-        <LeftSidebar targetContainerId={targetContainerId} />
-        <div className="min-w-0 flex-1" data-testid="editor-canvas">
-          <FormatCanvas format={campaign.draft.format} viewport={viewport}>
-            <Frame data={popupDocumentToCraftNodes(campaign.draft.designDocument)} />
-          </FormatCanvas>
+      <StepIsolationProvider>
+        <StepStrip format={campaign.draft.format} />
+        <div className="flex min-h-0 flex-1">
+          <LeftSidebar targetContainerId={targetContainerId} />
+          <div className="min-w-0 flex-1" data-testid="editor-canvas">
+            <FormatCanvas format={campaign.draft.format} viewport={viewport}>
+              <Frame data={popupDocumentToCraftNodes(campaign.draft.designDocument)} />
+            </FormatCanvas>
+          </div>
+          <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
+            <PropertiesPanel />
+          </div>
         </div>
-        <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
-          <PropertiesPanel />
-        </div>
-      </div>
+      </StepIsolationProvider>
     </div>
   );
 }

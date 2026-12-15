@@ -2,6 +2,7 @@ import React from 'react';
 import { useNode, type UserComponent } from '@craftjs/core';
 import { UNKNOWN_RESOLVED_NAME } from './craftSchema.js';
 import { rulesForComponentType } from './structuralRules.js';
+import { useStepIsolation } from './stepIsolation.js';
 
 /**
  * Craft.js "user components" (Phase 8D.1) — the editor-only, React-based drag/drop/selection adapter
@@ -146,8 +147,24 @@ const FormComponent: UserComponent<{ children?: React.ReactNode; submitAction?: 
 FormComponent.craft = { displayName: 'Form', isCanvas: true, props: { submitAction: { type: 'submit_form' } }, rules: rulesForComponentType() };
 
 const Step: UserComponent<{ title?: string; children?: React.ReactNode }> = ({ title = 'Step', children }) => {
-  const { connectors: { connect, drag } } = useNode();
-  return <div ref={connectRef(connect, drag)} style={{ minHeight: 24 }}><strong>{title}</strong>{children}</div>;
+  const { id, connectors: { connect, drag } } = useNode();
+  const { activeStepId } = useStepIsolation();
+  // `activeStepId === null` means no isolation is in effect (every non-multi_step surface, or a
+  // multi_step campaign before StepStrip has picked a default) - every step then renders normally. Once
+  // isolation is active, a step that isn't the active one stays mounted and Craft-connected (so selection,
+  // drag/drop and the Layers panel keep tracking it exactly as before) but visually hidden - the editor-side
+  // analogue of `popupPlacement.ts`'s `renderStepBody()` showing one step's markup at a time in production.
+  const isolated = activeStepId !== null && activeStepId !== id;
+  return (
+    <div
+      ref={connectRef(connect, drag)}
+      data-testid={`step-body-${id}`}
+      data-isolated={isolated}
+      style={{ minHeight: 24, ...(isolated ? { display: 'none' } : {}) }}
+    >
+      <strong>{title}</strong>{children}
+    </div>
+  );
 };
 Step.craft = { displayName: 'Step', isCanvas: true, props: { title: 'Step' }, rules: rulesForComponentType() };
 
