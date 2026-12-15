@@ -39,6 +39,31 @@ the `VERCEL_DEPLOY_HOOK` secret, called explicitly by `deploy.yml`. If Vercel's 
 **Git**), that needs disconnecting the same way, for the same reason as Step 1. If it was never connected
 (only the deploy hook is used), skip this step — nothing to change.
 
+## Known gap, not fixed by this workflow: the deploy hook itself does not carry a commit SHA
+
+`deploy.yml`'s own SHA verification (checkout at the input SHA, confirm `HEAD` matches it, re-check that
+exact SHA's CI results) only governs what GitHub Actions *checks* — it has no effect on what Vercel or
+Railway actually build. A Deploy Hook URL (Vercel's and, if used, Railway's) takes no commit parameter;
+a bare `POST` to it is documented, for both platforms, to trigger a build of the **latest commit on the
+branch the hook is configured for** at the moment the hook fires — not the commit this workflow verified.
+In the normal case these are the same commit, because nothing should be pushed to `main` between the PR
+merging and the operator running this workflow. But the mechanism does not *enforce* that: if a commit
+lands on `main` after the one that was approved and verified, and before the hook fires, Vercel/Railway
+will silently deploy that newer, unverified commit instead of the approved one. This workflow's own
+`release-manifests/<sha>.json` artifact records which SHA was *approved*; it does not and cannot record
+which SHA was actually *built*, since neither platform's generic hook reports that back.
+
+Operational mitigation (no code change, applies today): run this workflow immediately once `main` is at
+the approved commit, and avoid merging anything else to `main` in between approval and dispatch. Treat
+any push to `main` between those two moments as cause to re-verify before relying on the deploy.
+
+Closing this gap for real — making the hosting platform build the exact SHA, not just "whatever is on
+the branch right now" — needs a different deploy mechanism entirely (e.g. Vercel's API/CLI deploy with an
+explicit git commit reference, or Railway's API deploying a specific service build from a named commit,
+each requiring its own authentication setup and probably its own failure-mode design). That is new
+implementation work with real operational consequences of its own, not a small fix to this file, so it is
+flagged here rather than attempted as part of this change.
+
 ## Step 3 — add the `production` GitHub Environment with required reviewers
 
 1. GitHub repo → **Settings** → **Environments** → **New environment** → name it exactly `production`
