@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useEditor } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
@@ -22,6 +23,21 @@ import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions
  * Phase 8D.4D: the header also carries Duplicate/Delete for the selected component (root excluded — it's
  * neither duplicable nor deletable), via the same `structuralActions.ts` helpers `LayersPanel.tsx` and the
  * Cmd/Ctrl+D/Delete keyboard shortcuts use, so all three triggers share one behavior.
+ *
+ * Phase 8D.4E: the color field is this registry's one continuous control, so its `onCommit` goes through
+ * `setPropThrottled` (`actions.history.throttle(300)`) instead of the plain `setProp` every other field
+ * uses — grouping a drag through the browser's native color picker into one undo step, per the
+ * architecture doc §7.
+ *
+ * `setPropThrottled` only hands Craft's own `history.throttle(300)` the *continuation* of a drag already
+ * in progress on this exact node+key — not the drag's first tick. Craft's `throttleAdd` merges onto
+ * whatever history entry is currently on top purely by elapsed time, with no idea which action produced
+ * it; calling `history.throttle(300).setProp(...)` for a color drag's first tick right after an unrelated
+ * action (inserting the node, selecting it) would merge the color change into THAT action's own entry if
+ * the two landed within 300ms of each other — one undo would then wrongly revert both as a single step.
+ * The first tick of every drag goes through the plain, un-throttled `setProp` instead, which always opens
+ * its own fresh entry; only a second tick on the very same field within 300ms of the first is allowed to
+ * merge, matching the architecture doc's "one undo reverses one adjustment" intent exactly.
  */
 
 function readProp(props: Record<string, unknown>, field: PropertyFieldDef): unknown {
@@ -29,9 +45,10 @@ function readProp(props: Record<string, unknown>, field: PropertyFieldDef): unkn
 }
 
 function GenericField({
-  field, props, setProp, testIdBase,
+  field, props, setProp, setPropThrottled, testIdBase,
 }: {
-  field: PropertyFieldDef; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void; testIdBase: string;
+  field: PropertyFieldDef; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
+  setPropThrottled: (key: string, value: unknown) => void; testIdBase: string;
 }): JSX.Element {
   const value = readProp(props, field);
   // A required field (`optional: false`) is always present (every node is created with it already set —
@@ -94,10 +111,15 @@ function GenericField({
         </div>
       );
     case 'color':
+      // Phase 8D.4E (architecture doc §7): the one continuous control in today's registry — a native
+      // `<input type="color">` fires onChange on every tick while the browser's own picker is dragged, so
+      // committing straight through `setProp` would turn one color pick into dozens of undo steps.
+      // `actions.history.throttle(300)` groups everything within a 300ms window into one history entry —
+      // Craft's own primitive for exactly this, not a debounce built here.
       return (
         <ColorPropertyField
           label={field.label} value={value as string | undefined}
-          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+          onCommit={(v) => setPropThrottled(field.key, v)} onReset={onReset} testId={testId}
         />
       );
     case 'url':
@@ -127,9 +149,10 @@ function GenericField({
 }
 
 function RegistryFields({
-  type, props, setProp,
+  type, props, setProp, setPropThrottled,
 }: {
   type: string; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
+  setPropThrottled: (key: string, value: unknown) => void;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
   if (fields.length === 0) {
@@ -148,7 +171,10 @@ function RegistryFields({
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
             {groupFields.map((field) => (
-              <GenericField key={field.key} field={field} props={props} setProp={setProp} testIdBase={`prop-${type}`} />
+              <GenericField
+                key={field.key} field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
+                testIdBase={`prop-${type}`}
+              />
             ))}
           </PropertyGroup>
         );
@@ -158,6 +184,7 @@ function RegistryFields({
 }
 
 export function PropertiesPanel(): JSX.Element {
+  const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
   const { selected, actions, query } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
     if (!id || !state.nodes[id]) return { selected: null };
@@ -185,6 +212,17 @@ export function PropertiesPanel(): JSX.Element {
   const meta = LIBRARY_ITEMS.find((i) => i.type === selected.type);
   const hasRegistryEntry = selected.type in PROPERTY_REGISTRY;
   const setProp = (cb: (p: Record<string, unknown>) => void): void => actions.setProp(selected.id, cb);
+  const setPropThrottled = (key: string, value: unknown): void => {
+    const now = Date.now();
+    const last = lastThrottleCommitRef.current;
+    const continuingSameDrag = last !== null && last.nodeId === selected.id && last.key === key && now - last.timestamp < 300;
+    if (continuingSameDrag) {
+      actions.history.throttle(300).setProp(selected.id, (p) => { p[key] = value; });
+    } else {
+      actions.setProp(selected.id, (p) => { p[key] = value; });
+    }
+    lastThrottleCommitRef.current = { nodeId: selected.id, key, timestamp: now };
+  };
   const isRoot = selected.id === 'ROOT';
   const canDuplicate = !isRoot && canDuplicateNode(query.node, selected.id);
 
@@ -231,7 +269,7 @@ export function PropertiesPanel(): JSX.Element {
       )}
 
       {hasRegistryEntry ? (
-        <RegistryFields type={selected.type} props={selected.props} setProp={setProp} />
+        <RegistryFields type={selected.type} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled} />
       ) : (
         <>
           <div>

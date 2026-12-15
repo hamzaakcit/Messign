@@ -39,6 +39,23 @@ async function createCampaign(page: Page, name: string): Promise<void> {
 }
 
 /** Opens a campaign already visible in the list — used by a second tab, which has no local creation state to reuse. */
+// Playwright's own `locator.fill()` on `<input type="color">` sets `element.value = value` directly
+// (see playwright-core's injected fill(): the `kInputTypesToSetValue` path for color/date/time/range/etc.
+// does a plain assignment, not the native-prototype-setter trick it needs for a React-controlled input).
+// React patches the instance's `value` setter to track "last known value"; a plain assignment runs that
+// same patched setter, so React sees no change and never fires the synthetic `input`/`change` handlers —
+// the native color picker's own browser-level drag, which this simulates, does not go through `.value =`
+// at all, so it is unaffected. Bypassing the instance setter via the real prototype's one, as a genuine
+// user-driven value change would, is required for the commit to actually reach Craft's `onCommit`.
+async function setColorInputValue(page: Page, testId: string, value: string): Promise<void> {
+  await page.getByTestId(testId).evaluate((el, v) => {
+    const input = el as HTMLInputElement;
+    const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
+    nativeSetter.call(input, v);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
 async function openCampaignByName(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: new RegExp(name) }).click();
   await expect(page.getByTestId('editor-toolbar')).toBeVisible();
@@ -305,5 +322,76 @@ test.describe('pop-up editor: duplicate + delete, including keyboard shortcuts (
     await expect(rows).toHaveCount(3); // root + original heading + clone
     await expect(rows.nth(1)).toContainText('Heading');
     await expect(rows.nth(2)).toContainText('Heading');
+  });
+});
+
+test.describe('pop-up editor: undo/redo (Phase 8D.4E)', () => {
+  test('the toolbar buttons and the Cmd/Ctrl+Z / Shift+Cmd/Ctrl+Z shortcuts both drive the same Craft.js history', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Undo Redo ${suffix}`);
+
+    const undoButton = page.getByTestId('toolbar-undo');
+    const redoButton = page.getByTestId('toolbar-redo');
+    await expect(undoButton).toBeDisabled();
+    await expect(redoButton).toBeDisabled();
+
+    await heading(page).click();
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows).toHaveCount(2); // root + heading
+    await expect(undoButton).toBeEnabled();
+    await expect(redoButton).toBeDisabled();
+
+    // The toolbar button itself.
+    await undoButton.click();
+    await expect(rows).toHaveCount(1); // root only
+    await expect(undoButton).toBeDisabled();
+    await expect(redoButton).toBeEnabled();
+
+    // The keyboard shortcut for the same action — same platform-modifier handling as 8D.4D's Cmd/Ctrl+D.
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await expect(rows).toHaveCount(2);
+    await expect(redoButton).toBeDisabled();
+
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rows).toHaveCount(1);
+    await expect(undoButton).toBeDisabled();
+
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+  });
+
+  test('a duplicate undoes in a single Undo, and a dragged color-field change collapses into one undo step', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Undo Grouping ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    const headingRow = rows.nth(1);
+    await headingRow.click();
+
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${modifier}+d`);
+    await expect(rows).toHaveCount(3); // root + original + clone
+
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rows).toHaveCount(2); // one undo, not two — selecting the clone added no history entry
+
+    // Continuous-control grouping: two rapid color-input changes (standing in for the native color picker's
+    // own repeated change events during one drag) must collapse into one undo step via history.throttle(300).
+    await headingRow.click();
+    const colorInput = page.getByTestId('prop-heading-color');
+    await setColorInputValue(page, 'prop-heading-color', '#ff0000');
+    await setColorInputValue(page, 'prop-heading-color', '#00ff00');
+    await expect(page.getByTestId('toolbar-undo')).toBeEnabled();
+
+    await page.keyboard.press(`${modifier}+z`);
+    // Back to the pre-color state in one undo — not stuck at the first tick's color.
+    await expect(colorInput).toHaveValue('#000000'); // ColorPropertyField's own fallback for "no value set"
+
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
   });
 });

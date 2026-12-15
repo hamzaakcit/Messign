@@ -13,7 +13,8 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
 import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
-import { deleteNode, duplicateNode } from './structuralActions';
+import { useEditorKeyboardShortcuts } from './editorKeyboardShortcuts';
+import { capHistoryEntries } from './editorHistory';
 
 /**
  * The three-panel editor shell (Phase 8D.2). Everything that needs Craft.js's `query`/`actions` lives
@@ -33,10 +34,11 @@ function errorCode(err: unknown): string | undefined {
 }
 
 function EditorToolbar({
-  installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
+  installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty, canUndo, canRedo, onUndo, onRedo,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; saveState: SaveState; onSave: () => void; onExit: () => void; dirty: boolean;
+  canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
 }): JSX.Element {
   const format = campaign.draft.format;
   return (
@@ -71,10 +73,24 @@ function EditorToolbar({
       </div>
 
       <div className="flex items-center gap-2">
-        <button type="button" disabled title="Undo (coming soon)" data-testid="toolbar-undo" className="rounded-md border border-app-border p-1.5 text-app-muted opacity-40">
+        <button
+          type="button"
+          disabled={!canUndo}
+          onClick={onUndo}
+          title="Undo (Cmd/Ctrl+Z)"
+          data-testid="toolbar-undo"
+          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40"
+        >
           <Undo2 className="h-4 w-4" />
         </button>
-        <button type="button" disabled title="Redo (coming soon)" data-testid="toolbar-redo" className="rounded-md border border-app-border p-1.5 text-app-muted opacity-40">
+        <button
+          type="button"
+          disabled={!canRedo}
+          onClick={onRedo}
+          title="Redo (Shift+Cmd/Ctrl+Z)"
+          data-testid="toolbar-redo"
+          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40"
+        >
           <Redo2 className="h-4 w-4" />
         </button>
         <button type="button" disabled title="Preview (coming soon)" data-testid="toolbar-preview" className="flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-muted opacity-40">
@@ -201,38 +217,28 @@ function EditorInner({
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
   onDirtyChange?: (dirty: boolean) => void; onReload: (fresh: PopupCampaign) => void;
 }): JSX.Element {
-  const { query, actions, nodes } = useEditor((state) => ({ nodes: state.nodes }));
+  const { query, actions, store, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [confirmExit, setConfirmExit] = useState(false);
 
-  // Phase 8D.4D keyboard shortcuts (architecture doc §8): Cmd/Ctrl+D duplicates the selected component,
-  // Delete/Backspace deletes it — both dispatching to the exact same `structuralActions.ts` calls the
-  // Properties/Layers panel buttons use, never a second code path per input modality. Scoped to "no text
-  // input has focus" (checked via `document.activeElement`), the one correctness-critical detail the
-  // architecture doc calls out: without it, this would fight a text field's own native Backspace/Delete,
-  // or the Layers panel's rename `<input>`, or any property field's own text/number inputs.
+  // Phase 8D.4D/E: Cmd/Ctrl+D, Delete/Backspace, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z / Ctrl+Y — see
+  // editorKeyboardShortcuts.ts for the full rationale (all four dispatch to the same actions.* calls a
+  // pointer interaction would use).
+  useEditorKeyboardShortcuts(query, actions);
+
+  // Phase 8D.4E (architecture doc §7): Craft.js's own `history.undo`/`redo` is the one history engine —
+  // this effect only keeps its in-memory timeline bounded. Reacting to `nodes` (not a dedicated history
+  // counter) is deliberate: it's the same "did the live tree actually change" signal the dirty-check effect
+  // below already relies on, and every history-producing action changes `state.nodes` by definition — a
+  // selection-only change (history-exempt in Craft itself, confirmed via its own `ignoreHistoryForActions`)
+  // never retriggers this either.
   useEffect(() => {
-    function isTextInputFocused(): boolean {
-      const el = document.activeElement;
-      if (!el) return false;
-      const tag = el.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement).isContentEditable;
-    }
-    function onKeyDown(e: KeyboardEvent): void {
-      if (isTextInputFocused()) return;
-      const selectedId = query.getEvent('selected').first() as string | undefined;
-      if (!selectedId) return;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        duplicateNode(actions, query, selectedId);
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        e.preventDefault();
-        deleteNode(actions, query, selectedId);
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [query, actions]);
+    capHistoryEntries(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes]);
+
+  const canUndo = query.history.canUndo();
+  const canRedo = query.history.canRedo();
 
   const { targetContainerId } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
@@ -383,6 +389,7 @@ function EditorInner({
       <EditorToolbar
         installation={installation} campaign={campaign} viewport={viewport} onViewport={onViewport}
         saveState={saveState} dirty={dirty} onSave={() => save.mutate()} onExit={requestExit}
+        canUndo={canUndo} canRedo={canRedo} onUndo={() => actions.history.undo()} onRedo={() => actions.history.redo()}
       />
       {confirmExit && (
         <div
