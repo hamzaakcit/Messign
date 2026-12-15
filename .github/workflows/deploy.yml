@@ -7,6 +7,16 @@
 # that commit's own CI run (ci.yml) succeeded, before it ever calls a hosting provider. It does not
 # trust the branch it happens to be dispatched against — only the SHA input.
 #
+# Deploying itself is exact-commit, not a webhook: earlier this called a bare Vercel/Railway "deploy
+# hook" URL, which takes no commit parameter and just redeploys whatever is HEAD of the hook's
+# configured branch at the moment it fires — not necessarily the SHA verified above. That path is
+# removed. Vercel is deployed by running `vercel build` + `vercel deploy --prebuilt` directly against
+# this already-checked-out, already-verified working tree (no separate commit lookup on Vercel's
+# side); Railway is deployed via `railway up`, which uploads the current directory as-is, for the same
+# reason. See docs/architecture/decisions/ for the ADR and docs/runbooks/production-release-cutover.md
+# for the external setup (new secrets, and for Railway, a possible service-source change) this needs
+# before it works end to end.
+#
 # Setup still needed on GitHub/Vercel/Railway before this fully replaces the old automatic trigger —
 # see docs/runbooks/production-release-cutover.md. Until that external cutover is done, Railway's or
 # Vercel's own native auto-deploy-on-push may still fire independently of this workflow; this file
@@ -149,26 +159,95 @@ jobs:
             echo "docs/runbooks/release-and-rollback.md — before relying on this release working."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Trigger Vercel (frontend)
-        env:
-          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
-          SHA: ${{ github.event.inputs.commit_sha }}
-        run: |
-          if [ -z "$HOOK" ]; then
-            echo "::notice::VERCEL_DEPLOY_HOOK is not set — skipping Vercel trigger. Add the secret in repo Settings → Secrets and variables → Actions."
-            exit 0
-          fi
-          curl -fsS -X POST "$HOOK"
-          echo "Vercel deploy hook invoked for $SHA."
+      - name: Set up Node for deploy CLIs
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
-      - name: Trigger Railway (optional webhook)
+      # Exact-commit deploy, not a webhook. A bare POST to a Vercel/Railway "deploy hook" takes no
+      # commit parameter — both platforms build whatever is HEAD of the branch the hook is configured
+      # for at the moment it fires, which is NOT necessarily the SHA this job just verified (see
+      # docs/runbooks/production-release-cutover.md, "Known gap..." — now closed this way instead).
+      # The fix is to never let Vercel/Railway decide which commit to use at all: build (Vercel) or
+      # upload (Railway) directly from *this* already-checked-out, already-verified working tree. The
+      # guarantee comes from the checkout step above landing on exactly $SHA, not from anything Vercel
+      # or Railway report back — `vercel build` and `railway up` both operate on the local filesystem,
+      # with no git-ref lookup of their own.
+      - name: Deploy to Vercel — build and ship this exact checkout (frontend)
+        id: vercel
         env:
-          HOOK: ${{ secrets.RAILWAY_DEPLOY_HOOK }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           SHA: ${{ github.event.inputs.commit_sha }}
         run: |
-          if [ -z "$HOOK" ]; then
-            echo "::notice::RAILWAY_DEPLOY_HOOK is not set — skipping. If the API deploys via Railway’s GitHub integration, that integration must be pointed at this exact SHA separately — see docs/runbooks/production-release-cutover.md."
-            exit 0
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID are not all set. The old VERCEL_DEPLOY_HOOK webhook has been removed — it could not guarantee it deployed this exact commit. Configure these three secrets (repo Settings → Secrets and variables → Actions; see docs/runbooks/production-release-cutover.md, 'Vercel: exact-commit deploy') before running this workflow against production. Refusing to fall back to an unpinned deploy." >&2
+            exit 1
           fi
-          curl -fsS -X POST "$HOOK"
-          echo "Railway deploy hook invoked for $SHA."
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN" --scope "$VERCEL_ORG_ID"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          url="$(npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Built from the checkout of $SHA (no separate commit lookup) and shipped the prebuilt output to $url."
+          echo "::notice::Vercel deployment: $url (commit $SHA)"
+
+      - name: Deploy to Railway — upload this exact checkout (API)
+        id: railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+          SHA: ${{ github.event.inputs.commit_sha }}
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ] || [ -z "$RAILWAY_SERVICE_ID" ]; then
+            echo "::error::RAILWAY_TOKEN / RAILWAY_SERVICE_ID are not set. The old RAILWAY_DEPLOY_HOOK webhook has been removed for the same reason as Vercel's. Configure these secrets — see docs/runbooks/production-release-cutover.md, 'Railway: exact-commit deploy' — before running this workflow against production. Refusing to fall back to an unpinned deploy." >&2
+            exit 1
+          fi
+          npm install -g @railway/cli
+          # `railway up` compresses and uploads the CURRENT DIRECTORY as the build source — not a
+          # lookup of the connected GitHub branch's HEAD. Since this directory is the checkout pinned
+          # to $SHA above, this uploads exactly that commit's code, regardless of what main's tip is.
+          # UNCONFIRMED (Railway's docs don't say): whether this works unmodified against a service
+          # whose source is currently set to "GitHub Repo" in the Railway dashboard, or whether the
+          # service's source must first be changed to accept CLI-triggered deploys — an external
+          # platform change this workflow cannot make. Verify this empirically on a non-production
+          # service before relying on it; see the runbook.
+          railway up --service "$RAILWAY_SERVICE_ID" --ci || {
+            echo "::error::'railway up' failed. If this is because the service source is still 'GitHub Repo', see docs/runbooks/production-release-cutover.md — the source type likely needs changing first (operator action, not something this workflow can do)." >&2
+            exit 1
+          }
+          echo "Uploaded the checkout of $SHA to Railway service $RAILWAY_SERVICE_ID via 'railway up'."
+          echo "::notice::Railway deploy requested for commit $SHA on service $RAILWAY_SERVICE_ID. Railway's API does not confirm which commit SHA a deployment used (unconfirmed by their docs) — cross-check in the Railway dashboard that the new deployment is healthy and was triggered by this run."
+
+      # Separate from "Build the release manifest" above on purpose (Track 13's own distinction):
+      # that step records what was *approved*, before anything was deployed. This one records what
+      # actually happened, and can only be known once the deploy steps above have run.
+      - name: Record post-deploy evidence in the release manifest
+        env:
+          SHA: ${{ github.event.inputs.commit_sha }}
+          VERCEL_URL: ${{ steps.vercel.outputs.url }}
+          RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+        run: |
+          out="release-manifests/${SHA}.json"
+          tmp="$(mktemp)"
+          jq \
+            --arg vercelUrl "${VERCEL_URL:-}" \
+            --arg railwayService "${RAILWAY_SERVICE_ID:-}" \
+            --arg deployedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '. + {
+              postDeploy: {
+                vercelDeploymentUrl: ($vercelUrl | select(length > 0)) // null,
+                railwayServiceId: ($railwayService | select(length > 0)) // null,
+                railwayCommitVerifiable: false,
+                deployedAt: $deployedAt
+              }
+            }' "$out" > "$tmp"
+          mv "$tmp" "$out"
+          cat "$out"
+
+      - name: Re-upload release manifest with post-deploy evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest-${{ github.event.inputs.commit_sha }}-post-deploy
+          path: release-manifests/${{ github.event.inputs.commit_sha }}.json
+          retention-days: 365
