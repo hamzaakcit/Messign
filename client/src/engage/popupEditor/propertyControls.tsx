@@ -171,16 +171,32 @@ export function SegmentedPropertyField<T extends string>({
   );
 }
 
+/** `onReset` is optional and additive (Phase 8D.5C needed it for the responsive-override "hidden"
+ * toggle, which must be resettable to "no override" rather than stuck at true/false) — every existing
+ * caller that omits it keeps rendering exactly as before. */
 export function TogglePropertyField({
-  label, value, onCommit, testId,
+  label, value, onCommit, onReset, testId,
 }: {
-  label: string; value: boolean; onCommit: (v: boolean) => void; testId?: string;
+  label: string; value: boolean; onCommit: (v: boolean) => void; onReset?: () => void; testId?: string;
 }): JSX.Element {
   return (
-    <label className="flex items-center justify-between text-xs font-medium text-app-text">
-      {label}
-      <input type="checkbox" checked={value} onChange={(e) => onCommit(e.target.checked)} data-testid={testId} className="h-4 w-4" />
-    </label>
+    <div className="flex items-center justify-between text-xs font-medium text-app-text">
+      <label className="flex flex-1 items-center justify-between gap-2">
+        {label}
+        <input type="checkbox" checked={value} onChange={(e) => onCommit(e.target.checked)} data-testid={testId} className="h-4 w-4" />
+      </label>
+      {onReset && (
+        <button
+          type="button"
+          onClick={onReset}
+          title="Reset to default"
+          aria-label={`Reset ${label} to default`}
+          className="ml-2 text-app-muted hover:text-app-text"
+        >
+          <RotateCcw className="h-3 w-3" />
+        </button>
+      )}
+    </div>
   );
 }
 

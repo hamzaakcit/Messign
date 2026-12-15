@@ -1,14 +1,17 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
 import {
   ColorPropertyField, DateTimePropertyField, MultilinePropertyField, NumberPropertyField, PropertyGroup,
-  SegmentedPropertyField, SelectPropertyField, TextPropertyField,
+  SegmentedPropertyField, SelectPropertyField, TextPropertyField, TogglePropertyField,
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
 import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
 import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
+import {
+  isFieldOverriddenAt, resolveResponsiveProps, type Breakpoint, type ResponsiveOverrides, type StyleOverrides,
+} from './responsiveOverrides';
 
 /**
  * Right sidebar (Phase 8D.3B/C/F). A registry-driven property editor for the component types
@@ -183,6 +186,129 @@ function RegistryFields({
   );
 }
 
+const ALIGN_OPTIONS = [
+  { value: 'left' as const, label: 'Left' },
+  { value: 'center' as const, label: 'Center' },
+  { value: 'right' as const, label: 'Right' },
+];
+
+/**
+ * Responsive-override inspector (Phase 8D.5C, architecture doc §3.4/§3.5). The breakpoint selector
+ * (`useState` below) is deliberately pure component-local view state — it is never written to
+ * `selected.props`, so switching it never calls `actions.setProp` and therefore never dirties the
+ * document (`documentEquality.ts`'s structural diff) or opens a Craft history entry; only an actual field
+ * edit does either of those.
+ *
+ * Each field's displayed value is the *resolved* (cascaded) value from `resolveResponsiveProps` — what
+ * will actually render at this breakpoint, inherited or not — so the control is never empty just because
+ * nothing was overridden here. `isFieldOverriddenAt` answers the separate question of whether *this*
+ * breakpoint, specifically, set the field (not an ancestor breakpoint), which is what decides whether the
+ * reset button appears: resetting removes only this breakpoint's own override, never a wider one it was
+ * inheriting from.
+ */
+function ResponsiveSection({
+  baseProps, responsive, setProp,
+}: {
+  baseProps: Record<string, unknown>; responsive: ResponsiveOverrides | undefined;
+  setProp: (cb: (p: Record<string, unknown>) => void) => void;
+}): JSX.Element {
+  const [breakpoint, setBreakpoint] = useState<Breakpoint>('desktop');
+
+  function setOverride(field: keyof StyleOverrides, value: StyleOverrides[keyof StyleOverrides]): void {
+    if (breakpoint === 'desktop') return; // nothing to write; desktop is edited via the fields above
+    setProp((p) => {
+      const current = (p.responsive as ResponsiveOverrides | undefined) ?? {};
+      const atBreakpoint = { ...(current[breakpoint] ?? {}), [field]: value };
+      p.responsive = { ...current, [breakpoint]: atBreakpoint };
+    });
+  }
+  function resetOverride(field: keyof StyleOverrides): void {
+    if (breakpoint === 'desktop') return;
+    setProp((p) => {
+      const current = (p.responsive as ResponsiveOverrides | undefined) ?? {};
+      const atBreakpoint = { ...(current[breakpoint] ?? {}) };
+      delete atBreakpoint[field];
+      const next = { ...current };
+      if (Object.keys(atBreakpoint).length > 0) next[breakpoint] = atBreakpoint;
+      else delete next[breakpoint];
+      if (Object.keys(next).length > 0) p.responsive = next;
+      else delete p.responsive;
+    });
+  }
+
+  const resolved = resolveResponsiveProps(baseProps, responsive, breakpoint);
+
+  return (
+    <PropertyGroup title="Responsive">
+      <div role="group" aria-label="Breakpoint" className="flex overflow-hidden rounded-md border border-app-border" data-testid="responsive-breakpoint">
+        {(['desktop', 'tablet', 'mobile'] as const).map((bp) => (
+          <button
+            key={bp}
+            type="button"
+            aria-pressed={breakpoint === bp}
+            onClick={() => setBreakpoint(bp)}
+            data-testid={`responsive-breakpoint-${bp}`}
+            className={`flex-1 px-2 py-1 text-xs capitalize ${breakpoint === bp ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
+          >
+            {bp}
+          </button>
+        ))}
+      </div>
+      {breakpoint === 'desktop' ? (
+        <p className="text-[11px] text-app-muted">Desktop is the base design — edit it with the fields above. Switch to Tablet or Mobile to override it for smaller screens.</p>
+      ) : (
+        <div className="space-y-2" data-testid={`responsive-overrides-${breakpoint}`}>
+          <p className="text-[11px] text-app-muted">
+            Overrides here apply at {breakpoint} and narrower, unless a narrower breakpoint sets its own. Unset fields inherit from {breakpoint === 'mobile' ? 'Tablet, or Desktop if Tablet has no override' : 'Desktop'}.
+          </p>
+          <TogglePropertyField
+            label="Hide at this breakpoint"
+            value={resolved.hidden ?? false}
+            onCommit={(v) => setOverride('hidden', v)}
+            onReset={isFieldOverriddenAt(responsive, breakpoint, 'hidden') ? () => resetOverride('hidden') : undefined}
+            testId={`responsive-${breakpoint}-hidden`}
+          />
+          <SegmentedPropertyField
+            label="Alignment"
+            value={resolved.align ?? 'left'}
+            options={ALIGN_OPTIONS}
+            onCommit={(v) => setOverride('align', v)}
+            onReset={isFieldOverriddenAt(responsive, breakpoint, 'align') ? () => resetOverride('align') : undefined}
+            testId={`responsive-${breakpoint}-align`}
+          />
+          <NumberPropertyField
+            label="Font size (px)"
+            value={resolved.fontSize ?? 16}
+            min={8}
+            max={96}
+            onCommit={(v) => setOverride('fontSize', v)}
+            onReset={isFieldOverriddenAt(responsive, breakpoint, 'fontSize') ? () => resetOverride('fontSize') : undefined}
+            testId={`responsive-${breakpoint}-fontSize`}
+          />
+          <NumberPropertyField
+            label="Padding (px)"
+            value={resolved.padding ?? 0}
+            min={0}
+            max={200}
+            onCommit={(v) => setOverride('padding', v)}
+            onReset={isFieldOverriddenAt(responsive, breakpoint, 'padding') ? () => resetOverride('padding') : undefined}
+            testId={`responsive-${breakpoint}-padding`}
+          />
+          <NumberPropertyField
+            label="Width (%)"
+            value={resolved.widthPercent ?? 100}
+            min={1}
+            max={100}
+            onCommit={(v) => setOverride('widthPercent', v)}
+            onReset={isFieldOverriddenAt(responsive, breakpoint, 'widthPercent') ? () => resetOverride('widthPercent') : undefined}
+            testId={`responsive-${breakpoint}-widthPercent`}
+          />
+        </div>
+      )}
+    </PropertyGroup>
+  );
+}
+
 export function PropertiesPanel(): JSX.Element {
   const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
   const { selected, actions, query } = useEditor((state) => {
@@ -278,6 +404,14 @@ export function PropertiesPanel(): JSX.Element {
           </div>
           <p className="pt-2 text-xs text-app-muted">Full editing controls for this component arrive in a later update.</p>
         </>
+      )}
+
+      {!isRoot && (
+        <ResponsiveSection
+          baseProps={selected.props}
+          responsive={selected.props.responsive as ResponsiveOverrides | undefined}
+          setProp={setProp}
+        />
       )}
     </div>
   );
