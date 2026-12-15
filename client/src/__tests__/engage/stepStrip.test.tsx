@@ -165,6 +165,23 @@ describe('StepStrip canvas isolation (8D.5E)', () => {
     expect(JSON.stringify(query.getSerializedNodes())).toBe(before);
   });
 
+  it('adding steps one at a time from an empty document keeps isolation on the most recently added step', async () => {
+    const { query } = await mount(stepRoot([]));
+    await waitFor(() => expect(screen.getByTestId('step-strip')).toBeInTheDocument());
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId('step-strip-add'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1));
+    const step1Id = query.node('ROOT').get().data.nodes[0]!;
+    await waitFor(() => expect(screen.getByTestId(`step-body-${step1Id}`)).toHaveAttribute('data-isolated', 'false'));
+
+    fireEvent.click(screen.getByTestId('step-strip-add'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(2));
+    const step2Id = query.node('ROOT').get().data.nodes.find((id) => id !== step1Id)!;
+    await waitFor(() => expect(screen.getByTestId(`step-body-${step2Id}`)).toHaveAttribute('data-isolated', 'false'));
+    expect(screen.getByTestId(`step-body-${step1Id}`)).toHaveAttribute('data-isolated', 'true');
+  });
+
   it('does not affect the Layers panel: both steps still show as rows regardless of which is isolated', async () => {
     await mount(stepRoot([
       { id: 's1', type: 'step', props: { title: 'Step' } },

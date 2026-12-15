@@ -31,9 +31,10 @@ async function openPopupList(page: Page): Promise<void> {
   await expect(page.getByTestId('website-popups')).toBeVisible();
 }
 
-async function createCampaign(page: Page, name: string): Promise<void> {
+async function createCampaign(page: Page, name: string, format?: string): Promise<void> {
   await page.getByTestId('popup-new').click();
   await page.getByTestId('popup-new-name').fill(name);
+  if (format) await page.getByTestId('popup-new-format').selectOption(format);
   await page.getByTestId('popup-new-create').click();
   await expect(page.getByTestId('editor-toolbar')).toBeVisible();
 }
@@ -560,5 +561,63 @@ test.describe('pop-up editor: Layers tree accessibility (Phase 8D.4G)', () => {
     await rootRow.getByLabel('Expand').click();
     await expect(rootRow).toHaveAttribute('aria-expanded', 'true');
     await expect(headingRow).toBeVisible();
+  });
+});
+
+test.describe('pop-up editor: step authoring and canvas isolation round-trip through save (Phase 8D.5D/8D.5E)', () => {
+  test('adding, isolating, duplicating and deleting steps persists correctly across a fresh page load', async ({ page, context }) => {
+    await signIn(page);
+    await openPopupList(page);
+    const name = `Multi Step ${suffix}`;
+    await createCampaign(page, name, 'multi_step');
+
+    const strip = page.getByTestId('step-strip');
+    await expect(strip).toBeVisible();
+    const tabs = strip.getByRole('tab');
+    await expect(tabs).toHaveCount(0); // a brand-new campaign's document has no steps yet (emptyPopupDesignDocument)
+
+    // "Add step" always lands at the campaign root (8D.5D's own acceptance criterion) and auto-activates
+    // the new step for the canvas (8D.5E) — put a heading on it while it's the only, active step.
+    await strip.getByTestId('step-strip-add').click();
+    await expect(tabs).toHaveCount(1);
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+    await heading(page).click();
+
+    // Add a second step — it becomes the new active one, and must start empty: isolation genuinely swaps
+    // canvas content per step, it is never an additive overlay of every step at once.
+    await strip.getByTestId('step-strip-add').click();
+    await expect(tabs).toHaveCount(2);
+    // The heading node is still in the DOM (isolation hides via display:none, not removal) — assert
+    // hidden, not absent, since toHaveCount(0) would count hidden matches too and pass for the wrong reason.
+    await expect(page.getByTestId('editor-canvas').getByText('Heading')).toBeHidden();
+    await strip.getByRole('button', { name: 'Step 1', exact: true }).click();
+    await expect(page.getByTestId('editor-canvas').getByText('Heading')).toBeVisible();
+
+    // The heading landed inside step 1 specifically, not loose at the campaign root.
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows).toHaveCount(4); // root + step 1 + step 2 (empty) + heading
+
+    // Duplicate step 1 (now 3 steps: step 1, its clone, step 2 — duplicateNode inserts right after the
+    // original) and delete step 2, which is now at position 3 and still the empty one — both steps left
+    // afterward carry the heading. Reuses 8D.4's own structuralActions.ts/layerReorder.ts unchanged.
+    await strip.getByLabel('Duplicate Step 1').click();
+    await expect(tabs).toHaveCount(3);
+    await strip.getByLabel('Delete Step 3').click();
+    await expect(tabs).toHaveCount(2);
+
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    // A second, freshly signed-in page — a real reload from the server, not this session's live Craft
+    // tree — shows exactly what was saved.
+    const pageB = await context.newPage();
+    await signIn(pageB);
+    await openPopupList(pageB);
+    await openCampaignByName(pageB, name);
+    await expect(pageB.getByTestId('step-strip').getByRole('tab')).toHaveCount(2);
+    // Both saved steps carry the heading, but only the default-active (first) one is visible at once.
+    await expect(pageB.getByTestId('editor-canvas').getByText('Heading')).toHaveCount(2);
+    await expect(pageB.getByTestId('editor-canvas').getByText('Heading').first()).toBeVisible();
   });
 });

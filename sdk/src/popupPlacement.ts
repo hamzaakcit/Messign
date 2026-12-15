@@ -184,6 +184,12 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
     old?.replaceWith(body);
+    // 8D.5F: the "Step N of M" indicator is only ever created once, in the `multi_step` branch below, as a
+    // static text node - without this it silently kept showing "Step 1 of M" for the rest of the visit no
+    // matter how far the visitor actually navigated, a real pre-existing defect this checkpoint's own
+    // boundary-clamp regression test surfaced (not assumed, caught by the test actually asserting on it).
+    const nav = panelEl.querySelector('.ms-step-nav');
+    if (nav) nav.textContent = `Step ${stepIndex + 1} of ${steps.length}`;
   }
 
   function buildPanel(extraClass: string, roleDialog: boolean): HTMLElement {
