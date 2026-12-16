@@ -621,3 +621,97 @@ test.describe('pop-up editor: step authoring and canvas isolation round-trip thr
     await expect(pageB.getByTestId('editor-canvas').getByText('Heading').first()).toBeVisible();
   });
 });
+
+test.describe('pop-up editor: history and dirty-check integration for responsive overrides (Phase 8D.5G)', () => {
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+  test('switching breakpoints repeatedly never dirties the document or touches history', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Responsive History Viewport ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    // Switching breakpoints back and forth, with no edits at any of them, must never dirty the doc — the
+    // breakpoint selector is pure, component-local view state, never written into the document (§3.5).
+    for (const bp of ['tablet', 'mobile', 'desktop', 'tablet', 'desktop'] as const) {
+      await page.getByTestId(`responsive-breakpoint-${bp}`).click();
+    }
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    // One undo reaches straight back through every one of those switches to the pre-insert, empty tree —
+    // proving none of them added a history entry of its own (no actions.setProp call happens on a mere
+    // viewport switch, so Craft's history has nothing to record).
+    await page.getByTestId('tab-layers').click();
+    const rows = page.getByTestId('layers-panel').getByRole('treeitem');
+    await expect(rows).toHaveCount(2); // root + heading
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(rows).toHaveCount(1); // root only
+  });
+
+  test('setting a responsive override undoes/redoes correctly, independent of base props', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Responsive History Override Undo ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    await page.getByTestId('responsive-breakpoint-tablet').click();
+    const fontSize = page.getByTestId('responsive-tablet-fontSize');
+    await expect(fontSize).toHaveValue('16'); // inherited default — no override yet
+
+    await fontSize.fill('30');
+    await fontSize.blur();
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+    await expect(fontSize).toHaveValue('30');
+
+    // Undo reverts exactly the override — same `actions.setProp` mechanism and history grouping as a base
+    // prop edit (8D.4E) — so the live tree is byte-for-byte the saved baseline again and the dirty flag
+    // clears, the same "structural diff against the baseline, not a has-anything-ever-changed flag" check
+    // 8D.4F proved for structural edits.
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(page.getByTestId('save-status')).toHaveCount(0);
+    await expect(fontSize).toHaveValue('16');
+
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+    await expect(fontSize).toHaveValue('30');
+  });
+
+  test('a successful save of a responsive-override edit does not clear history — undo still reaches back past the save point', async ({ page }) => {
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Responsive History Override Save ${suffix}`);
+
+    await heading(page).click();
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+    await page.getByTestId('responsive-breakpoint-tablet').click();
+    const fontSize = page.getByTestId('responsive-tablet-fontSize');
+    await fontSize.fill('30');
+    await fontSize.blur();
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+
+    // Save right after the override edit — per 8D.4F's own named risk (§2), a save is not a history
+    // checkpoint, so nothing may clear or rewrite the undo stack just because a save "feels like" a
+    // natural place to reset it.
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+    await expect(page.getByTestId('toolbar-undo')).toBeEnabled();
+
+    await page.keyboard.press(`${modifier}+z`);
+    await expect(fontSize).toHaveValue('16'); // undo reaches back through the saved override edit
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
+
+    // Saving this reverted state succeeds on its own merits — the earlier save's ackRef correctly still
+    // describes a revision this session itself produced, so this is not a conflict.
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+    await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
+  });
+});
