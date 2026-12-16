@@ -20,16 +20,51 @@ export interface EligibleCampaignWire {
   format: string;
   trigger: { type: string; [key: string]: unknown } | null;
   designDocument: unknown;
+  frequencyCaps: Record<string, unknown>;
+  priority: number;
 }
 export type FetchCampaignsOutcome =
   | { kind: 'ok'; campaigns: EligibleCampaignWire[] }
   | { kind: 'unavailable' }
   | { kind: 'network' };
 
+/** Phase 8G client-side frequency state for one campaign, read fresh on every eligibility check — the
+ * counterpart to `PopupFrequencyCaps` (server/src/engage/website/popupCampaigns.ts): the server has no
+ * per-recipient send ledger for pop-ups (the same pull-model decision migration 154 already made for the
+ * rest of this feature), so this state lives entirely in the browser (`runtime.ts`'s storage helpers). */
+export interface PopupFrequencyState {
+  sessionImpressions: number;
+  dayImpressions: number;
+  totalImpressions: number;
+  /** Epoch ms of the most recent impression, or null if this campaign has never been shown here. */
+  lastShownAt: number | null;
+  /** Set once and permanent (until storage is cleared) by `suppressAfterDismiss`/`suppressAfterConversion`. */
+  suppressed: boolean;
+}
+
 export interface PopupHost extends TriggerHost {
   fetchCampaigns(): Promise<FetchCampaignsOutcome>;
   reportEvent(name: string, category: 'analytics', properties: Record<string, unknown>): void;
   debug(message: string, fields?: Record<string, string | number | null>): void;
+  getFrequencyState(campaignId: string): PopupFrequencyState;
+  recordImpression(campaignId: string): void;
+  recordSuppression(campaignId: string): void;
+}
+
+/** True when `state` still satisfies every cap `caps` configures. An unconfigured cap (key absent, or not
+ * a number/boolean of the right shape) never excludes — only a cap the admin actually set can suppress a
+ * campaign. Pure and host-free so it is unit-testable without mounting anything. */
+export function isWithinFrequencyCaps(caps: Record<string, unknown>, state: PopupFrequencyState): boolean {
+  if (state.suppressed) return false;
+  const maxSession = caps.maxImpressionsPerSession;
+  if (typeof maxSession === 'number' && state.sessionImpressions >= maxSession) return false;
+  const maxDay = caps.maxImpressionsPerDay;
+  if (typeof maxDay === 'number' && state.dayImpressions >= maxDay) return false;
+  const maxVisitor = caps.maxImpressionsPerVisitor;
+  if (typeof maxVisitor === 'number' && state.totalImpressions >= maxVisitor) return false;
+  const cooldownMinutes = caps.cooldownMinutes;
+  if (typeof cooldownMinutes === 'number' && state.lastShownAt !== null && Date.now() - state.lastShownAt < cooldownMinutes * 60_000) return false;
+  return true;
 }
 
 const KNOWN_FORMATS = new Set<CampaignFormat>([
@@ -80,6 +115,7 @@ async function refresh(host: PopupHost): Promise<void> {
 
   for (const wire of outcome.campaigns) {
     if (mounted.has(wire.campaignId) || pending.has(wire.campaignId)) continue;
+    if (!isWithinFrequencyCaps(wire.frequencyCaps, host.getFrequencyState(wire.campaignId))) continue;
     const triggerType = wire.trigger?.type;
     if (!triggerType || NEVER_AUTO_TRIGGER_TYPES.has(triggerType)) continue;
     if (!KNOWN_FORMATS.has(wire.format as CampaignFormat)) {
@@ -92,19 +128,35 @@ async function refresh(host: PopupHost): Promise<void> {
       continue;
     }
 
+    // Phase 8G arbitration: never show a second campaign over one already on the page. Priority ordering
+    // (highest first, enforced server-side in popupPublic.ts) means that among several campaigns whose
+    // triggers fire at once, the first one reached here — and so the first to mount — is the
+    // highest-priority one; a lower-priority campaign whose trigger fires later while one is still showing
+    // is simply skipped, not queued to appear once the first is dismissed.
+    const suppressAfterDismiss = wire.frequencyCaps.suppressAfterDismiss === true;
+    const suppressAfterConversion = wire.frequencyCaps.suppressAfterConversion === true;
     const mount = (): void => {
+      if (mounted.size > 0) {
+        host.debug('popups arbitration skipped a lower-priority campaign', { campaignId: wire.campaignId });
+        return;
+      }
       const attribution = { campaignId: wire.campaignId, versionId: wire.versionId };
       const instance = mountCampaign(
         { campaignId: wire.campaignId, versionId: wire.versionId, format: wire.format as CampaignFormat, designDocument: doc },
         {
-          onImpression: () => host.reportEvent('popup_impression', 'analytics', { ...attribution, format: wire.format }),
+          onImpression: () => {
+            host.recordImpression(wire.campaignId);
+            host.reportEvent('popup_impression', 'analytics', { ...attribution, format: wire.format });
+          },
           onOpen: () => host.reportEvent('popup_open', 'analytics', attribution),
           onDismiss: () => {
             mounted.delete(wire.campaignId);
+            if (suppressAfterDismiss) host.recordSuppression(wire.campaignId);
             host.reportEvent('popup_dismiss', 'analytics', attribution);
           },
           onAction: (action) => {
             const type = typeof action.type === 'string' ? action.type : 'unknown';
+            if (type === 'submit_form' && suppressAfterConversion) host.recordSuppression(wire.campaignId);
             const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
             host.reportEvent(name, 'analytics', { ...attribution, action: type });
           },

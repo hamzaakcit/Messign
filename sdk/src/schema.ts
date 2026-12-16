@@ -263,6 +263,16 @@ export interface PopupCampaignWire {
   format: string;
   trigger: { type: string; [key: string]: unknown } | null;
   designDocument: unknown;
+  /** Phase 8G. Kept whole (not narrowed to any particular known key) for the same reason `trigger` is:
+   * `popup.ts`'s frequency-cap enforcement reads whichever of `maxImpressionsPerSession`,
+   * `maxImpressionsPerDay`, `maxImpressionsPerVisitor`, `cooldownMinutes`, `suppressAfterConversion` and
+   * `suppressAfterDismiss` the admin configured, and an unrecognized key is simply never read — never a
+   * reason to drop the rest of the object, the exact bug this file already shipped once for `trigger`. */
+  frequencyCaps: Record<string, unknown>;
+  /** Phase 8G arbitration. Rows already arrive highest-priority-first from the server; kept here too so
+   * the client-side arbitration logic (mount only the first campaign it is actually able to mount) never
+   * has to assume the array stays in that order through any later client-side filtering or re-sorting. */
+  priority: number;
 }
 export interface PopupCampaignsBody {
   campaigns: PopupCampaignWire[];
@@ -285,7 +295,14 @@ export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | nu
     if (c.trigger && typeof c.trigger === 'object' && typeof (c.trigger as Record<string, unknown>).type === 'string') {
       trigger = { ...(c.trigger as Record<string, unknown>) } as { type: string; [key: string]: unknown };
     }
-    campaigns.push({ campaignId: c.campaignId, versionId: c.versionId, format: c.format, trigger, designDocument: c.designDocument });
+    const frequencyCaps = c.frequencyCaps && typeof c.frequencyCaps === 'object' && !Array.isArray(c.frequencyCaps)
+      ? { ...(c.frequencyCaps as Record<string, unknown>) }
+      : {};
+    const priority = typeof c.priority === 'number' && Number.isFinite(c.priority) ? c.priority : 0;
+    campaigns.push({
+      campaignId: c.campaignId, versionId: c.versionId, format: c.format, trigger, designDocument: c.designDocument,
+      frequencyCaps, priority,
+    });
   }
   return { campaigns };
 }

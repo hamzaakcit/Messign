@@ -29,6 +29,19 @@ import {
 const NAME_MAX = 200;
 const MAX_FREQUENCY_CAP = 1000;
 const MAX_COOLDOWN_MINUTES = 365 * 24 * 60;
+const MAX_PRIORITY = 1000;
+
+/** Phase 8G arbitration: when several campaigns are eligible on the same page at once, only the
+ * highest-priority one is allowed to actually mount (enforced client-side, sdk/src/popup.ts) — this is
+ * the admin-settable tiebreaker. Default 0 means "no particular priority", matching migration 164's
+ * column default, so a campaign created before 8G behaves exactly as it did before arbitration existed. */
+export function parsePopupPriority(value: unknown): number {
+  if (value === undefined || value === null) return 0;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_PRIORITY) {
+    throw new WebsiteError(400, 'Invalid priority', 'invalid');
+  }
+  return value;
+}
 
 /**
  * Phase 8F trigger engine's allowed `type` values — additive, no migration, since `trigger` is already a
@@ -249,9 +262,11 @@ export interface CreatePopupCampaignInput {
   audienceRule?: unknown;
   trigger?: unknown;
   frequencyCaps?: unknown;
+  priority?: unknown;
   designDocument?: unknown;
 }
 export interface SaveDraftInput { format?: unknown; designDocument?: unknown; expectedRevision?: unknown; expectedDraftId?: unknown }
+export interface UpdatePopupSettingsInput { audienceRule?: unknown; trigger?: unknown; frequencyCaps?: unknown; priority?: unknown }
 
 export interface PopupVersionView {
   id: string; version: number; revision: number; format: PopupFormat; designDocument: PopupDesignDocument;
@@ -259,6 +274,7 @@ export interface PopupVersionView {
 }
 export interface PopupCampaignView {
   id: string; name: string; status: string; audienceRule: AudienceRule; trigger: PopupTrigger; frequencyCaps: PopupFrequencyCaps;
+  priority: number;
   scheduledAt: string | null; endsAt: string | null; createdAt: string; updatedAt: string;
   draft: PopupVersionView; current: PopupVersionView | null;
 }
@@ -274,12 +290,13 @@ export async function createPopupCampaign(
     if (!audienceRule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
     const trigger = parsePopupTrigger(raw.trigger);
     const frequencyCaps = parsePopupFrequencyCaps(raw.frequencyCaps);
+    const priority = parsePopupPriority(raw.priority);
     const designDocument = validateDesignDocument(raw.designDocument);
 
     const inserted = await c.query<{ id: string }>(
-      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name, audience_rule, trigger, frequency_caps)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb) RETURNING id`,
-      [orgId, installationId, raw.name.trim(), JSON.stringify(audienceRule), JSON.stringify(trigger), JSON.stringify(frequencyCaps)],
+      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name, audience_rule, trigger, frequency_caps, priority)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7) RETURNING id`,
+      [orgId, installationId, raw.name.trim(), JSON.stringify(audienceRule), JSON.stringify(trigger), JSON.stringify(frequencyCaps), priority],
     );
     const campaignId = inserted.rows[0]!.id;
     await c.query(
@@ -495,6 +512,42 @@ export async function archivePopupCampaign(orgId: string, installationId: string
   return transition(orgId, installationId, campaignId, 'archived');
 }
 
+/** Updates audience/trigger/frequency/priority settings on an existing campaign, independent of its
+ * content draft — a campaign created from a Phase 8E template starts with `{all:true}`/`page_load`/no
+ * caps/priority 0 and an admin targets or arbitrates it afterward without touching the design document
+ * at all. Any field omitted is left unchanged (unlike createPopupCampaign, where omitting means "default"
+ * — these already have real values to preserve). Status is untouched; use the transition functions. */
+export async function updatePopupCampaignSettings(
+  orgId: string, installationId: string, campaignId: string, raw: UpdatePopupSettingsInput,
+): Promise<PopupCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    const sets: string[] = [];
+    const params: unknown[] = [orgId, campaignId];
+    const add = (column: string, value: unknown, cast: string): void => {
+      params.push(value);
+      sets.push(`${column} = $${params.length}${cast}`);
+    };
+    if (raw.audienceRule !== undefined) {
+      const audienceRule = parseAudienceRule(raw.audienceRule);
+      if (!audienceRule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
+      add('audience_rule', JSON.stringify(audienceRule), '::jsonb');
+    }
+    if (raw.trigger !== undefined) add('trigger', JSON.stringify(parsePopupTrigger(raw.trigger)), '::jsonb');
+    if (raw.frequencyCaps !== undefined) add('frequency_caps', JSON.stringify(parsePopupFrequencyCaps(raw.frequencyCaps)), '::jsonb');
+    if (raw.priority !== undefined) add('priority', parsePopupPriority(raw.priority), '');
+    if (sets.length === 0) return loadCampaignView(c, orgId, campaignId);
+
+    await c.query(
+      `UPDATE engage.website_popup_campaigns SET ${sets.join(', ')}, updated_at = now()
+         WHERE organization_id = $1 AND id = $2`,
+      params,
+    );
+    logInfo('website popup campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'settings_updated' });
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
 async function assertOwned(c: PoolClient, orgId: string, installationId: string, campaignId: string): Promise<void> {
   const owned = await c.query(`SELECT 1 FROM engage.website_popup_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
   if ((owned.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Campaign not found', 'not_found');
@@ -525,9 +578,9 @@ async function loadDraftRow(c: PoolClient, orgId: string, campaignId: string): P
 async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string): Promise<PopupCampaignView> {
   const row = await c.query<{
     id: string; name: string; status: string; audience_rule: AudienceRule; trigger: PopupTrigger; frequency_caps: PopupFrequencyCaps;
-    scheduled_at: Date | null; ends_at: Date | null; created_at: Date; updated_at: Date;
+    priority: number; scheduled_at: Date | null; ends_at: Date | null; created_at: Date; updated_at: Date;
   }>(
-    `SELECT id, name, status, audience_rule, trigger, frequency_caps, scheduled_at, ends_at, created_at, updated_at
+    `SELECT id, name, status, audience_rule, trigger, frequency_caps, priority, scheduled_at, ends_at, created_at, updated_at
        FROM engage.website_popup_campaigns WHERE organization_id = $1 AND id = $2`,
     [orgId, campaignId],
   );
@@ -545,7 +598,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
 
   return {
     id: campaign.id, name: campaign.name, status: campaign.status, audienceRule: campaign.audience_rule,
-    trigger: campaign.trigger, frequencyCaps: campaign.frequency_caps,
+    trigger: campaign.trigger, frequencyCaps: campaign.frequency_caps, priority: campaign.priority,
     scheduledAt: campaign.scheduled_at ? campaign.scheduled_at.toISOString() : null,
     endsAt: campaign.ends_at ? campaign.ends_at.toISOString() : null,
     createdAt: campaign.created_at.toISOString(), updatedAt: campaign.updated_at.toISOString(),

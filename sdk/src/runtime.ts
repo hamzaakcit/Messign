@@ -47,7 +47,7 @@ import {
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
-import type { FetchCampaignsOutcome, PopupHost } from './popup.js';
+import type { FetchCampaignsOutcome, PopupFrequencyState, PopupHost } from './popup.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
@@ -491,6 +491,93 @@ function wasPopupEventSeen(siteKey: string, name: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Phase 8G frequency-cap/suppression state. localStorage-backed (not sessionStorage) because
+ * `maxImpressionsPerDay`/`maxImpressionsPerVisitor`/`cooldownMinutes`/suppression all need to survive past
+ * one browser session — only the per-session count (below) is intentionally session-scoped. */
+function popupFrequencyKey(siteKey: string, campaignId: string): string {
+  return `msdk:v1:popup:freq:${siteKey}:${campaignId}`;
+}
+function popupFrequencySessionKey(siteKey: string, campaignId: string): string {
+  return `msdk:v1:popup:freqsession:${siteKey}:${campaignId}`;
+}
+
+interface PopupFrequencyRecord { day: string; dayCount: number; totalCount: number; lastShownAt: number | null; suppressed: boolean }
+
+function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readFrequencyRecord(siteKey: string, campaignId: string): PopupFrequencyRecord {
+  const today = todayKey();
+  const empty: PopupFrequencyRecord = { day: today, dayCount: 0, totalCount: 0, lastShownAt: null, suppressed: false };
+  const storage = store();
+  if (!storage) return empty;
+  try {
+    const raw = storage.getItem(popupFrequencyKey(siteKey, campaignId));
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<PopupFrequencyRecord>;
+    // A stored day-count from a previous calendar day resets to 0 — the whole point of "per day" — while
+    // the lifetime total and suppression flag never reset on their own.
+    const dayCount = parsed.day === today && typeof parsed.dayCount === 'number' ? parsed.dayCount : 0;
+    const totalCount = typeof parsed.totalCount === 'number' ? parsed.totalCount : 0;
+    const lastShownAt = typeof parsed.lastShownAt === 'number' ? parsed.lastShownAt : null;
+    return { day: today, dayCount, totalCount, lastShownAt, suppressed: parsed.suppressed === true };
+  } catch {
+    return empty;
+  }
+}
+
+function writeFrequencyRecord(siteKey: string, campaignId: string, record: PopupFrequencyRecord): void {
+  const storage = store();
+  if (!storage) return;
+  try {
+    storage.setItem(popupFrequencyKey(siteKey, campaignId), JSON.stringify(record));
+  } catch {
+    /* best effort only */
+  }
+}
+
+function readPopupFrequencyState(siteKey: string, campaignId: string): PopupFrequencyState {
+  const record = readFrequencyRecord(siteKey, campaignId);
+  let sessionImpressions = 0;
+  const session = sessionStore();
+  if (session) {
+    try {
+      const raw = Number(session.getItem(popupFrequencySessionKey(siteKey, campaignId)) ?? '0');
+      sessionImpressions = Number.isFinite(raw) && raw > 0 ? raw : 0;
+    } catch {
+      /* leave at 0 */
+    }
+  }
+  return {
+    sessionImpressions, dayImpressions: record.dayCount, totalImpressions: record.totalCount,
+    lastShownAt: record.lastShownAt, suppressed: record.suppressed,
+  };
+}
+
+/** Called from `popup.ts`'s `onImpression` — the moment a campaign actually becomes visible, not when
+ * `mount()` merely starts the attempt (arbitration can still turn that into a no-op). */
+function recordPopupImpression(siteKey: string, campaignId: string): void {
+  const record = readFrequencyRecord(siteKey, campaignId);
+  writeFrequencyRecord(siteKey, campaignId, {
+    ...record, dayCount: record.dayCount + 1, totalCount: record.totalCount + 1, lastShownAt: Date.now(),
+  });
+  const session = sessionStore();
+  if (!session) return;
+  try {
+    const key = popupFrequencySessionKey(siteKey, campaignId);
+    const current = Number(session.getItem(key) ?? '0');
+    session.setItem(key, String((Number.isFinite(current) ? current : 0) + 1));
+  } catch {
+    /* best effort only */
+  }
+}
+
+/** Permanent (until storage is cleared) — `suppressAfterDismiss`/`suppressAfterConversion` in `popup.ts`. */
+function recordPopupSuppression(siteKey: string, campaignId: string): void {
+  writeFrequencyRecord(siteKey, campaignId, { ...readFrequencyRecord(siteKey, campaignId), suppressed: true });
 }
 
 /** Phase 8F trigger engine's hook into the generic track pipeline: `custom_event` and its fixed-name
@@ -1156,9 +1243,7 @@ function ensurePopupChunk(onReady: () => void): void {
 const pendingPopupChunkCallbacks: Array<() => void> = [];
 
 function visitorTokenPresentNow(): boolean {
-  const origin = pageOrigin();
-  if (!origin || !activePrefix) return false;
-  return currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, activePrefix)) !== '';
+  return currentVisitorTokenNow() !== '';
 }
 
 function buildPopupHost(siteKey: string): PopupHost {
@@ -1171,7 +1256,18 @@ function buildPopupHost(siteKey: string): PopupHost {
     visitorTokenPresent: visitorTokenPresentNow,
     currentUrl: () => pageUrl() ?? '',
     wasEventSeen: (name) => wasPopupEventSeen(siteKey, name),
+    getFrequencyState: (campaignId) => readPopupFrequencyState(siteKey, campaignId),
+    recordImpression: (campaignId) => recordPopupImpression(siteKey, campaignId),
+    recordSuppression: (campaignId) => recordPopupSuppression(siteKey, campaignId),
   };
+}
+
+/** The visitor token read fresh at call time (not cached) — `visitorTokenPresentNow` below is this minus
+ * the value, kept for the places that only need to know whether one exists. */
+function currentVisitorTokenNow(): string {
+  const origin = pageOrigin();
+  if (!origin || !activePrefix) return '';
+  return currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, activePrefix));
 }
 
 async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutcome> {
@@ -1180,7 +1276,18 @@ async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutco
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}`, {
+    // Context the server needs for Phase 8G audience targeting (current_page/referrer/device rules, and
+    // returning_visitors/viewed_page/did_not_perform_event checks against a real visitor) — never sent for
+    // anything beyond matching audience rules server-side; popupPublic.ts never echoes audience_rule back.
+    const params: string[] = [];
+    const currentUrl = pageUrl();
+    if (currentUrl) params.push(`url=${encodeURIComponent(currentUrl)}`);
+    const referrer = pageReferrer();
+    if (referrer) params.push(`referrer=${encodeURIComponent(referrer)}`);
+    const visitorToken = currentVisitorTokenNow();
+    if (visitorToken) params.push(`visitorToken=${encodeURIComponent(visitorToken)}`);
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
+    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}${query}`, {
       method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
     });
     if (response.status !== 200) {

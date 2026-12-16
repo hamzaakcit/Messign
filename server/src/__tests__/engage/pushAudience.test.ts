@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { compileAudienceRule, parseAudienceRule } from '../../engage/website/pushAudience.js';
+import {
+  classifyDevice, compileAudienceRule, evaluateAudienceRuleForRequest, parseAudienceRule,
+  type PopupAudienceContext,
+} from '../../engage/website/pushAudience.js';
 
 describe('parseAudienceRule', () => {
   it('accepts every documented rule shape', () => {
@@ -41,6 +44,113 @@ describe('parseAudienceRule', () => {
 
     const wide = { or: Array.from({ length: 60 }, () => ({ all: true })) };
     expect(parseAudienceRule(wide)).toBeNull();
+  });
+
+  it('accepts the pop-up-only context leaves (current_page, referrer, device) by default', () => {
+    expect(parseAudienceRule({ current_page: { pattern: '/checkout*' } })).toEqual({ current_page: { pattern: '/checkout*' } });
+    expect(parseAudienceRule({ referrer: { pattern: '*google.com*' } })).toEqual({ referrer: { pattern: '*google.com*' } });
+    expect(parseAudienceRule({ device: { type: 'mobile' } })).toEqual({ device: { type: 'mobile' } });
+    expect(parseAudienceRule({ device: { type: 'smart_fridge' } })).toBeNull();
+  });
+
+  it('rejects the context leaves when allowContextLeaves is false (push sends)', () => {
+    expect(parseAudienceRule({ current_page: { pattern: '/checkout*' } }, 0, { count: 0 }, false)).toBeNull();
+    expect(parseAudienceRule({ referrer: { pattern: '*google.com*' } }, 0, { count: 0 }, false)).toBeNull();
+    expect(parseAudienceRule({ device: { type: 'mobile' } }, 0, { count: 0 }, false)).toBeNull();
+    // still accepts everything else
+    expect(parseAudienceRule({ all: true }, 0, { count: 0 }, false)).toEqual({ all: true });
+  });
+
+  it('propagates allowContextLeaves into and/or children', () => {
+    expect(parseAudienceRule({ and: [{ all: true }, { device: { type: 'mobile' } }] }, 0, { count: 0 }, false)).toBeNull();
+  });
+});
+
+describe('classifyDevice', () => {
+  it('classifies desktop, mobile and tablet user agents', () => {
+    expect(classifyDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36')).toBe('desktop');
+    expect(classifyDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15')).toBe('mobile');
+    expect(classifyDevice('Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Mobile')).toBe('mobile');
+    expect(classifyDevice('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15')).toBe('tablet');
+    expect(classifyDevice(null)).toBe('desktop');
+    expect(classifyDevice(undefined)).toBe('desktop');
+  });
+});
+
+describe('evaluateAudienceRuleForRequest', () => {
+  function ctx(overrides: Partial<PopupAudienceContext> = {}): PopupAudienceContext {
+    return {
+      currentUrl: 'https://shop.example.com/products/widget',
+      referrer: 'https://www.google.com/search',
+      device: 'desktop',
+      visitor: null,
+      checkHistory: async () => false,
+      ...overrides,
+    };
+  }
+
+  it('all always matches', async () => {
+    expect(await evaluateAudienceRuleForRequest({ all: true }, ctx())).toBe(true);
+  });
+
+  it('new_visitors matches an anonymous (no-token) request, and a visitor newer than sinceDays', async () => {
+    expect(await evaluateAudienceRuleForRequest({ new_visitors: { sinceDays: 7 } }, ctx({ visitor: null }))).toBe(true);
+    expect(await evaluateAudienceRuleForRequest({ new_visitors: { sinceDays: 7 } }, ctx({ visitor: { createdAt: new Date() } }))).toBe(true);
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    expect(await evaluateAudienceRuleForRequest({ new_visitors: { sinceDays: 7 } }, ctx({ visitor: { createdAt: old } }))).toBe(false);
+  });
+
+  it('returning_visitors fails closed for an anonymous request, matches a visitor older than a day', async () => {
+    expect(await evaluateAudienceRuleForRequest({ returning_visitors: true }, ctx({ visitor: null }))).toBe(false);
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    expect(await evaluateAudienceRuleForRequest({ returning_visitors: true }, ctx({ visitor: { createdAt: old } }))).toBe(true);
+    const fresh = new Date();
+    expect(await evaluateAudienceRuleForRequest({ returning_visitors: true }, ctx({ visitor: { createdAt: fresh } }))).toBe(false);
+  });
+
+  it('performed_event / viewed_page fail closed with no visitor, otherwise defer to checkHistory', async () => {
+    expect(await evaluateAudienceRuleForRequest({ performed_event: { name: 'add_to_cart', withinDays: 7 } }, ctx({ visitor: null }))).toBe(false);
+    const checkHistory = vi.fn().mockResolvedValue(true);
+    const result = await evaluateAudienceRuleForRequest(
+      { performed_event: { name: 'add_to_cart', withinDays: 7 } },
+      ctx({ visitor: { createdAt: new Date() }, checkHistory }),
+    );
+    expect(result).toBe(true);
+    expect(checkHistory).toHaveBeenCalledWith({ performed_event: { name: 'add_to_cart', withinDays: 7 } });
+  });
+
+  it('did_not_perform_event is vacuously true for an anonymous request, negates checkHistory otherwise', async () => {
+    expect(await evaluateAudienceRuleForRequest({ did_not_perform_event: { name: 'purchase', withinDays: 7 } }, ctx({ visitor: null }))).toBe(true);
+    const checkHistory = vi.fn().mockResolvedValue(true);
+    const result = await evaluateAudienceRuleForRequest(
+      { did_not_perform_event: { name: 'purchase', withinDays: 7 } },
+      ctx({ visitor: { createdAt: new Date() }, checkHistory }),
+    );
+    expect(result).toBe(false);
+  });
+
+  it('current_page matches a glob against the reported URL, fails closed with none reported', async () => {
+    expect(await evaluateAudienceRuleForRequest({ current_page: { pattern: '*/products/*' } }, ctx())).toBe(true);
+    expect(await evaluateAudienceRuleForRequest({ current_page: { pattern: '*/checkout*' } }, ctx())).toBe(false);
+    expect(await evaluateAudienceRuleForRequest({ current_page: { pattern: '*' } }, ctx({ currentUrl: null }))).toBe(false);
+  });
+
+  it('referrer matches a glob against the reported referrer, fails closed with none reported', async () => {
+    expect(await evaluateAudienceRuleForRequest({ referrer: { pattern: '*google.com*' } }, ctx())).toBe(true);
+    expect(await evaluateAudienceRuleForRequest({ referrer: { pattern: '*facebook.com*' } }, ctx())).toBe(false);
+    expect(await evaluateAudienceRuleForRequest({ referrer: { pattern: '*' } }, ctx({ referrer: null }))).toBe(false);
+  });
+
+  it('device matches the classified device exactly', async () => {
+    expect(await evaluateAudienceRuleForRequest({ device: { type: 'desktop' } }, ctx({ device: 'desktop' }))).toBe(true);
+    expect(await evaluateAudienceRuleForRequest({ device: { type: 'mobile' } }, ctx({ device: 'desktop' }))).toBe(false);
+  });
+
+  it('and/or compose context and identity leaves together, short-circuiting', async () => {
+    const checkHistory = vi.fn().mockResolvedValue(true);
+    const rule = { and: [{ device: { type: 'desktop' as const } }, { performed_event: { name: 'add_to_cart', withinDays: 7 } }] };
+    expect(await evaluateAudienceRuleForRequest(rule, ctx({ visitor: { createdAt: new Date() }, checkHistory }))).toBe(true);
+    expect(await evaluateAudienceRuleForRequest(rule, ctx({ device: 'mobile', visitor: { createdAt: new Date() }, checkHistory }))).toBe(false);
   });
 });
 

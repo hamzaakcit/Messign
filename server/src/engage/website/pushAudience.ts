@@ -11,6 +11,8 @@ const EVENT_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const MAX_PATTERN_LEN = 200;
 const MAX_RULE_NODES = 50;
 const MAX_RULE_DEPTH = 6;
+export const DEVICE_TYPES = ['desktop', 'mobile', 'tablet'] as const;
+export type DeviceType = (typeof DEVICE_TYPES)[number];
 
 export type AudienceRule =
   | { all: true }
@@ -19,6 +21,13 @@ export type AudienceRule =
   | { viewed_page: { pattern: string; withinDays: number } }
   | { performed_event: { name: string; withinDays: number } }
   | { did_not_perform_event: { name: string; withinDays: number } }
+  // Context-only leaves (Phase 8G): evaluated against the request that is asking "is this visitor
+  // eligible right now" (the page currently loading a pop-up), never compiled to SQL against a resolved
+  // visitor row, because a push send has no "current page" at send time. compileAudienceRule rejects
+  // these; only evaluateAudienceRuleForRequest (popupPublic.ts) resolves them.
+  | { current_page: { pattern: string } }
+  | { referrer: { pattern: string } }
+  | { device: { type: DeviceType } }
   | { and: AudienceRule[] }
   | { or: AudienceRule[] };
 
@@ -30,8 +39,16 @@ function isWithinDays(value: unknown): value is number {
 }
 
 /** Rejects anything not shaped exactly like one of the rule variants — no unknown keys, no silent coercion,
- * a depth/node-count cap so one admin's rule can never make the compiled statement unreasonably large. */
-export function parseAudienceRule(value: unknown, depth = 0, nodes = { count: 0 }): AudienceRule | null {
+ * a depth/node-count cap so one admin's rule can never make the compiled statement unreasonably large.
+ * `allowContextLeaves` (default true, for pop-up audiences) gates `current_page`/`referrer`/`device` —
+ * pushCampaigns.ts passes `false`, since a push send has no "current page" at send time and silently
+ * matching everyone (or no one) on a leaf it can't evaluate would be worse than rejecting it outright. */
+export function parseAudienceRule(
+  value: unknown,
+  depth = 0,
+  nodes = { count: 0 },
+  allowContextLeaves = true,
+): AudienceRule | null {
   nodes.count += 1;
   if (depth > MAX_RULE_DEPTH || nodes.count > MAX_RULE_NODES) return null;
   if (!isPlainObject(value)) return null;
@@ -60,12 +77,26 @@ export function parseAudienceRule(value: unknown, depth = 0, nodes = { count: 0 
     if (!isWithinDays(v.withinDays)) return null;
     return { viewed_page: { pattern: v.pattern, withinDays: v.withinDays } };
   }
+  if (key === 'current_page' || key === 'referrer') {
+    if (!allowContextLeaves) return null;
+    const v = value[key];
+    if (!isPlainObject(v) || Object.keys(v).length !== 1) return null;
+    if (typeof v.pattern !== 'string' || v.pattern.length < 1 || v.pattern.length > MAX_PATTERN_LEN) return null;
+    return { [key]: { pattern: v.pattern } } as AudienceRule;
+  }
+  if (key === 'device') {
+    if (!allowContextLeaves) return null;
+    const v = value.device;
+    if (!isPlainObject(v) || Object.keys(v).length !== 1) return null;
+    if (typeof v.type !== 'string' || !(DEVICE_TYPES as readonly string[]).includes(v.type)) return null;
+    return { device: { type: v.type as DeviceType } };
+  }
   if (key === 'and' || key === 'or') {
     const list = value[key];
     if (!Array.isArray(list) || list.length < 1 || list.length > 10) return null;
     const children: AudienceRule[] = [];
     for (const item of list) {
-      const parsed = parseAudienceRule(item, depth + 1, nodes);
+      const parsed = parseAudienceRule(item, depth + 1, nodes, allowContextLeaves);
       if (!parsed) return null;
       children.push(parsed);
     }
@@ -74,9 +105,87 @@ export function parseAudienceRule(value: unknown, depth = 0, nodes = { count: 0 
   return null;
 }
 
+/** `*` becomes a wildcard matching any run of characters, everything else literal — the browser-side
+ * equivalent of `globToLike` below, compiled to a `RegExp` instead of a SQL LIKE pattern since this runs
+ * against request context (current URL / referrer) in plain JS, never in a WHERE clause. */
+function globToRegExp(pattern: string): RegExp {
+  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, (ch) => (ch === '*' ? '.*' : `\\${ch}`));
+  return new RegExp(`^${escaped}$`);
+}
+
+export interface PopupAudienceContext {
+  /** The page the fetch came from, as the client reports it — may be absent (older SDK, or blocked). */
+  currentUrl: string | null;
+  referrer: string | null;
+  device: DeviceType;
+  /** The resolved visitor row for this request's visitor token, or null for an anonymous/unrecognized one. */
+  visitor: { createdAt: Date } | null;
+  /** Resolves a historical-event leaf (`viewed_page` / `performed_event` / `did_not_perform_event`) for
+   * the current visitor. Not called at all for a context-only leaf or when there is no visitor to check
+   * history for (anonymous requests take the fail-closed/fail-open defaults documented on each branch
+   * below, since there is no identity to query `engage.website_events` by). */
+  checkHistory: (rule: { viewed_page: { pattern: string; withinDays: number } } | { performed_event: { name: string; withinDays: number } }) => Promise<boolean>;
+}
+
+/**
+ * Evaluates an `AudienceRule` for one in-flight `GET /popup-campaigns` request — the popup-serving
+ * counterpart to `compileAudienceRule` (which only push sends use). Async because the historical-event
+ * leaves need a database round trip; everything else resolves synchronously from `ctx`.
+ */
+export async function evaluateAudienceRuleForRequest(rule: AudienceRule, ctx: PopupAudienceContext): Promise<boolean> {
+  if ('all' in rule) return true;
+  if ('and' in rule) {
+    for (const child of rule.and) if (!(await evaluateAudienceRuleForRequest(child, ctx))) return false;
+    return true;
+  }
+  if ('or' in rule) {
+    for (const child of rule.or) if (await evaluateAudienceRuleForRequest(child, ctx)) return true;
+    return false;
+  }
+  if ('new_visitors' in rule) {
+    // No visitor resolved at all reads as "new" — an anonymous, never-before-identified visitor is the
+    // least surprising interpretation of "new" when there is no identity to measure an age from.
+    if (!ctx.visitor) return true;
+    const sinceMs = rule.new_visitors.sinceDays * 24 * 60 * 60 * 1000;
+    return ctx.visitor.createdAt.getTime() >= Date.now() - sinceMs;
+  }
+  if ('returning_visitors' in rule) {
+    if (!ctx.visitor) return false;
+    return ctx.visitor.createdAt.getTime() < Date.now() - 24 * 60 * 60 * 1000;
+  }
+  if ('viewed_page' in rule || 'performed_event' in rule) {
+    // Can't prove history happened without an identity to check it against — fails closed.
+    if (!ctx.visitor) return false;
+    return ctx.checkHistory(rule);
+  }
+  if ('did_not_perform_event' in rule) {
+    if (!ctx.visitor) return true; // nothing to have performed it
+    return !(await ctx.checkHistory({ performed_event: rule.did_not_perform_event }));
+  }
+  if ('current_page' in rule) {
+    if (!ctx.currentUrl) return false;
+    return globToRegExp(rule.current_page.pattern).test(ctx.currentUrl);
+  }
+  if ('referrer' in rule) {
+    if (!ctx.referrer) return false;
+    return globToRegExp(rule.referrer.pattern).test(ctx.referrer);
+  }
+  return ctx.device === rule.device.type;
+}
+
+/** Device-type classification from a User-Agent string — the same three buckets `device` rules target.
+ * Deliberately coarse (tablet/mobile/desktop only, no browser/OS detection): enough to target "mobile
+ * visitors" without maintaining a UA-parsing library for a single three-way split. */
+export function classifyDevice(userAgent: string | null | undefined): DeviceType {
+  const ua = userAgent ?? '';
+  if (/iPad|Android(?!.*Mobile)|Tablet/i.test(ua)) return 'tablet';
+  if (/Mobi|iPhone|Android/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+
 /** `*` becomes a LIKE wildcard; every other LIKE-special character in the admin's own pattern is escaped
  * first, so only the `*` they typed can ever behave as a wildcard. */
-function globToLike(pattern: string): string {
+export function globToLike(pattern: string): string {
   const escaped = pattern.replace(/[\\%_]/g, (ch) => `\\${ch}`);
   return escaped.replace(/\*/g, '%');
 }
@@ -116,10 +225,17 @@ export function compileAudienceRule(root: AudienceRule, firstParam: number): Com
       return `EXISTS (SELECT 1 FROM engage.website_events e WHERE e.installation_id = v.installation_id AND e.visitor_id = v.id
                  AND e.name = ${name}::text AND e.occurred_at >= ${since})`;
     }
-    const name = bind(rule.did_not_perform_event.name);
-    const since = sinceDaysExpr(rule.did_not_perform_event.withinDays);
-    return `NOT EXISTS (SELECT 1 FROM engage.website_events e WHERE e.installation_id = v.installation_id AND e.visitor_id = v.id
-               AND e.name = ${name}::text AND e.occurred_at >= ${since})`;
+    if ('did_not_perform_event' in rule) {
+      const name = bind(rule.did_not_perform_event.name);
+      const since = sinceDaysExpr(rule.did_not_perform_event.withinDays);
+      return `NOT EXISTS (SELECT 1 FROM engage.website_events e WHERE e.installation_id = v.installation_id AND e.visitor_id = v.id
+                 AND e.name = ${name}::text AND e.occurred_at >= ${since})`;
+    }
+    // current_page / referrer / device: a push send has no "current page" at send time, so these can
+    // never mean anything as a SQL predicate against a resolved visitor row. parseAudienceRule already
+    // refuses to parse them with allowContextLeaves=false (pushCampaigns.ts's call), so reaching here
+    // would mean that guard was bypassed - fail loudly rather than silently matching every recipient.
+    throw new Error(`audience rule leaf "${Object.keys(rule)[0]}" has no SQL compilation (pop-up-only context leaf)`);
   };
 
   return { where: walk(root), params };

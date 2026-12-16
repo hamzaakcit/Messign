@@ -22,7 +22,8 @@ import { listTestSendCandidates, sendTestPushNotification, type SendTestPushInpu
 import {
   activatePopupCampaign, archivePopupCampaign, createPopupCampaign, getPopupCampaign, listPopupCampaignVersions,
   listPopupCampaigns, pausePopupCampaign, publishPopupDraft, rollbackPopupDraftTo, savePopupDraft,
-  schedulePopupCampaign, unschedulePopupCampaign, type CreatePopupCampaignInput, type SaveDraftInput,
+  schedulePopupCampaign, unschedulePopupCampaign, updatePopupCampaignSettings, type CreatePopupCampaignInput,
+  type SaveDraftInput, type UpdatePopupSettingsInput,
 } from './popupCampaigns.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { listPopupTemplates } from './popupTemplates.js';
@@ -347,6 +348,17 @@ websiteAdminRouter.put('/installations/:id/popup-campaigns/:campaignId/draft', r
     const draft = await savePopupDraft(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, (req.body ?? {}) as SaveDraftInput);
     res.setHeader('Cache-Control', 'no-store');
     res.json(draft);
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/popup-campaigns/:campaignId/settings', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const campaign = await updatePopupCampaignSettings(
+      req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, (req.body ?? {}) as UpdatePopupSettingsInput,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(campaign);
   });
 });
 

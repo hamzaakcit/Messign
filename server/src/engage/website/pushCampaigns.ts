@@ -143,7 +143,10 @@ function validateInput(raw: CreatePushCampaignInput, installationOrigin: string)
   }
 
   const actions = validateActions(raw.actions);
-  const audienceRule = raw.audienceRule === undefined ? { all: true as const } : parseAudienceRule(raw.audienceRule);
+  // allowContextLeaves=false: a push send has no "current page" at the moment it goes out, so
+  // current_page/referrer/device (pop-up-only context leaves) are rejected at parse time, not silently
+  // accepted and then unevaluable.
+  const audienceRule = raw.audienceRule === undefined ? { all: true as const } : parseAudienceRule(raw.audienceRule, 0, { count: 0 }, false);
   if (!audienceRule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
 
   let scheduledAt = new Date();

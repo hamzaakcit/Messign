@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { WebsiteError } from '../../engage/website/errors.js';
 import {
-  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupTrigger, validateExpectedDraftId, validateExpectedRevision,
+  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupPriority, parsePopupTrigger, validateExpectedDraftId,
+  validateExpectedRevision,
 } from '../../engage/website/popupCampaigns.js';
 
 /** Pure unit coverage for the campaign-level (not design-document) validators and the SDK eligibility
@@ -82,6 +83,24 @@ describe('parsePopupFrequencyCaps', () => {
   });
   it('rejects a boolean field given as a string', () => {
     expect(() => parsePopupFrequencyCaps({ suppressAfterDismiss: 'true' })).toThrow(WebsiteError);
+  });
+});
+
+describe('parsePopupPriority', () => {
+  it('defaults to 0 when omitted', () => {
+    expect(parsePopupPriority(undefined)).toBe(0);
+    expect(parsePopupPriority(null)).toBe(0);
+  });
+  it('accepts an in-range integer', () => {
+    expect(parsePopupPriority(0)).toBe(0);
+    expect(parsePopupPriority(500)).toBe(500);
+    expect(parsePopupPriority(1000)).toBe(1000);
+  });
+  it('rejects a non-integer, out-of-range, or non-number value', () => {
+    expect(() => parsePopupPriority(1.5)).toThrow(WebsiteError);
+    expect(() => parsePopupPriority(-1)).toThrow(WebsiteError);
+    expect(() => parsePopupPriority(1001)).toThrow(WebsiteError);
+    expect(() => parsePopupPriority('5')).toThrow(WebsiteError);
   });
 });
 

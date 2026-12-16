@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
@@ -6,22 +7,35 @@ import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
 import { allowPopupFetchInstall, allowPopupFetchIp, clientIp, noteKeyFailure } from './limits.js';
+import type { PopupFrequencyCaps } from './popupCampaigns.js';
+import {
+  classifyDevice, evaluateAudienceRuleForRequest, globToLike, type AudienceRule, type DeviceType, type PopupAudienceContext,
+} from './pushAudience.js';
 import { setWebsiteCors } from './publicCors.js';
+import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
 
 /**
- * GET /api/engage/website/v1/popup-campaigns (Phase 8C). The only new public endpoint this subphase
- * adds — impressions, clicks, dismissals, opens and step transitions all reuse the existing generic
- * events pipeline from the SDK side (`popup.ts`'s `reportEvent` → `enqueueEvent` → POST /events), per
- * "do not introduce a parallel analytics system without architectural justification." There is nothing
- * else for the server to do for interactions that `events.ts` doesn't already do.
+ * GET /api/engage/website/v1/popup-campaigns (Phase 8C, extended in Phase 8G). Interactions (impressions,
+ * clicks, dismissals, opens, step transitions) all reuse the existing generic events pipeline from the SDK
+ * side (`popup.ts`'s `reportEvent` → `enqueueEvent` → POST /events), per "do not introduce a parallel
+ * analytics system without architectural justification." There is nothing else for the server to do for
+ * interactions that `events.ts` doesn't already do.
  *
- * Deliberately excludes `audience_rule` from the response — it is never served to a page (requirement
- * §6's "avoid leaking sensitive targeting... information"), and is not evaluated here either: 8C ships
- * before the trigger/audience engines (8F/8G), so eligibility is schedule-and-status only, mirroring
- * `isPopupCampaignEffectivelyActive` in popupCampaigns.ts exactly. `Cache-Control: no-store` (same as
- * every other public website endpoint) is what keeps a paused/archived/superseded campaign from staying
+ * Phase 8G wires the audience engine in: the caller may report its current page, referrer and an optional
+ * visitor token as query parameters (the same client-supplied-context pattern `events.ts` already uses for
+ * `visitorToken` in its POST body), and only campaigns whose `audience_rule` evaluates to true for that
+ * context are returned. `audience_rule` itself is still never served to the page (requirement §6's "avoid
+ * leaking sensitive targeting... information") — only the pass/fail result is. `frequencyCaps` and
+ * `priority` ARE served: frequency-cap and arbitration enforcement is deliberately client-side (the SDK
+ * has no per-recipient send ledger to enforce them against here, the same pull-model decision already made
+ * for the rest of this feature — see migration 154's comment), so the SDK needs these values to enforce
+ * them itself. Rows come back ordered highest-priority-first so the SDK's arbitration logic (mount only the
+ * top eligible campaign) needs no further sort. `Cache-Control: no-store` (same as every other public
+ * website endpoint) is what keeps a paused/archived/superseded/now-ineligible campaign from staying
  * reachable through a stale response — there is no separate caching layer to go stale in the first place.
  */
+
+const MAX_CONTEXT_STRING_LEN = 2000;
 
 interface Reply { status: number; body: Record<string, unknown> }
 function codeReply(status: number, error: string, code: string): Reply {
@@ -50,18 +64,90 @@ async function installationGate(site: ResolvedSite): Promise<Reply | null> {
   return null;
 }
 
+/** Trims and bounds a client-supplied context string (current URL / referrer). Anything else, including
+ * `undefined`/non-string query values, degrades to "unknown" (`null`) rather than failing the request —
+ * the same posture `events.ts` takes toward a missing/invalid `visitorToken`. */
+function sanitizeContextString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_CONTEXT_STRING_LEN) return null;
+  return trimmed;
+}
+
+/**
+ * The read-only counterpart to `events.ts`'s private `resolveVisitorId` — same lookup and constant-time
+ * hash check, but also returns `created_at` (needed by `new_visitors`/`returning_visitors` audience rules)
+ * and is never destructive: unlike `visitors.ts`'s `validateVisitor`, it takes no `FOR UPDATE` lock and
+ * never touches `recovery_ciphertext`, which matters here because this runs on every pop-up fetch, a much
+ * higher-frequency read path than visitor recovery.
+ */
+async function resolvePopupVisitor(c: PoolClient, site: ResolvedSite, visitorToken: string): Promise<{ id: string; createdAt: Date } | null> {
+  const hash = sha256Hex(visitorToken);
+  const r = await c.query<{ id: string; visitor_hash: string; created_at: Date }>(
+    `SELECT id, visitor_hash, created_at FROM engage.website_visitors
+      WHERE organization_id = $1 AND installation_id = $2 AND visitor_hash = $3
+        AND revoked_at IS NULL AND storage_withdrawn_at IS NULL AND expires_at > now()`,
+    [site.organizationId, site.installationId, hash],
+  );
+  const row = r.rows[0];
+  if (!row || !hashEquals(row.visitor_hash, visitorToken)) return null;
+  return { id: row.id, createdAt: row.created_at };
+}
+
+/** The `checkHistory` callback `evaluateAudienceRuleForRequest` calls for a `viewed_page`/`performed_event`
+ * leaf once a visitor is resolved — a direct, single-leaf equivalent of `compileAudienceRule`'s correlated
+ * EXISTS subqueries in pushAudience.ts, against the one already-resolved visitor row instead of a join. */
+async function checkPopupEventHistory(
+  c: PoolClient, site: ResolvedSite, visitorId: string,
+  rule: { viewed_page: { pattern: string; withinDays: number } } | { performed_event: { name: string; withinDays: number } },
+): Promise<boolean> {
+  if ('viewed_page' in rule) {
+    const like = globToLike(rule.viewed_page.pattern);
+    const r = await c.query(
+      `SELECT 1 FROM engage.website_events
+        WHERE organization_id = $1 AND installation_id = $2 AND visitor_id = $3 AND name = 'page_view'
+          AND (properties ->> 'url') LIKE $4 ESCAPE '\\' AND occurred_at >= now() - ($5::text || ' days')::interval
+        LIMIT 1`,
+      [site.organizationId, site.installationId, visitorId, like, rule.viewed_page.withinDays],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+  const r = await c.query(
+    `SELECT 1 FROM engage.website_events
+      WHERE organization_id = $1 AND installation_id = $2 AND visitor_id = $3 AND name = $4::text
+        AND occurred_at >= now() - ($5::text || ' days')::interval
+      LIMIT 1`,
+    [site.organizationId, site.installationId, visitorId, rule.performed_event.name, rule.performed_event.withinDays],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
 interface EligibleRow {
   campaign_id: string;
   version_id: string;
   format: string;
   design_document: unknown;
   trigger: { type: string } | null;
+  audience_rule: AudienceRule;
+  frequency_caps: PopupFrequencyCaps;
+  priority: number;
 }
 
-async function loadEligibleCampaigns(site: ResolvedSite): Promise<EligibleRow[]> {
+interface RequestContext {
+  currentUrl: string | null;
+  referrer: string | null;
+  device: DeviceType;
+  visitorToken: string | null;
+}
+
+/** Loads the schedule-and-status-eligible campaigns, resolves the visitor (if any), then filters to those
+ * whose `audience_rule` also evaluates to true for this request — ordered highest-priority-first so the
+ * SDK's arbitration logic can simply take the first one it is able to mount. */
+async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<EligibleRow[]> {
   return withEngageTenant(site.organizationId, async (c) => {
+    const visitor = ctx.visitorToken ? await resolvePopupVisitor(c, site, ctx.visitorToken) : null;
     const r = await c.query<EligibleRow>(
-      `SELECT c.id AS campaign_id, v.id AS version_id, v.format, v.design_document, c.trigger
+      `SELECT c.id AS campaign_id, v.id AS version_id, v.format, v.design_document, c.trigger, c.audience_rule, c.frequency_caps, c.priority
          FROM engage.website_popup_campaigns c
          JOIN engage.website_popup_campaign_versions v
            ON v.organization_id = c.organization_id AND v.campaign_id = c.id
@@ -71,11 +157,26 @@ async function loadEligibleCampaigns(site: ResolvedSite): Promise<EligibleRow[]>
             c.status = 'active'
             OR (c.status = 'scheduled' AND c.scheduled_at <= now() AND (c.ends_at IS NULL OR c.ends_at > now()))
           )
-        ORDER BY c.created_at ASC
+        ORDER BY c.priority DESC, c.created_at ASC
         LIMIT 50`,
       [site.organizationId, site.installationId],
     );
-    return r.rows;
+
+    const checkHistory: PopupAudienceContext['checkHistory'] = async (rule) => {
+      if (!visitor) return false; // evaluateAudienceRuleForRequest never calls this without a resolved visitor
+      return checkPopupEventHistory(c, site, visitor.id, rule);
+    };
+    const audienceCtx: PopupAudienceContext = {
+      currentUrl: ctx.currentUrl, referrer: ctx.referrer, device: ctx.device,
+      visitor: visitor ? { createdAt: visitor.createdAt } : null,
+      checkHistory,
+    };
+
+    const eligible: EligibleRow[] = [];
+    for (const row of r.rows) {
+      if (await evaluateAudienceRuleForRequest(row.audience_rule, audienceCtx)) eligible.push(row);
+    }
+    return eligible;
   });
 }
 
@@ -93,13 +194,23 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
     if (gate) return void send(res, gate);
     if (!allowPopupFetchInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
-    const rows = await loadEligibleCampaigns(site);
+    const rawVisitorToken = typeof req.query.visitorToken === 'string' ? req.query.visitorToken : undefined;
+    const ctx: RequestContext = {
+      currentUrl: sanitizeContextString(req.query.url),
+      referrer: sanitizeContextString(req.query.referrer),
+      device: classifyDevice(req.header('user-agent')),
+      visitorToken: rawVisitorToken && looksLikeVisitorToken(rawVisitorToken) ? rawVisitorToken : null,
+    };
+
+    const rows = await loadEligibleCampaigns(site, ctx);
     const campaigns = rows.map((row) => ({
       campaignId: row.campaign_id,
       versionId: row.version_id,
       format: row.format,
       trigger: row.trigger,
       designDocument: row.design_document,
+      frequencyCaps: row.frequency_caps,
+      priority: row.priority,
     }));
     send(res, { status: 200, body: { campaigns } });
   } catch (err) {

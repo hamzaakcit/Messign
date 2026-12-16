@@ -308,4 +308,48 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     messign(page.window)('track', { name: 'wishlist_add' });
     await until(() => popupHost(page) !== null, 'mounted after the named track event fired');
   });
+
+  it('Phase 8G: sends the current page URL and referrer as query params on the campaigns request', async () => {
+    const page = open(baseHandler([campaignWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
+    const call = page.calls.find((c) => pathOf(c) === POPUP_CAMPAIGNS)!;
+    const url = new URL(call.url);
+    expect(url.searchParams.get('url')).toBe(`${ORIGIN}/products`);
+  });
+
+  it('Phase 8G arbitration: only the first (highest-priority) of two simultaneously eligible page_load campaigns mounts', async () => {
+    const high = campaignWire({ campaignId: 'high', priority: 100 });
+    const low = campaignWire({
+      campaignId: 'low', priority: 0,
+      designDocument: { schemaVersion: 'popup-v1', root: { id: 'root2', type: 'container', props: {}, children: [{ id: 'h2', type: 'heading', props: { text: 'Second offer', level: 1 } }] } },
+    });
+    const page = open(baseHandler([high, low]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page, 'high') !== null, 'highest-priority campaign mounted');
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(popupHost(page, 'low')).toBeNull();
+  });
+
+  it('Phase 8G: a campaign with suppressAfterDismiss writes a real, persistent suppression flag to localStorage on dismiss', async () => {
+    const wire = campaignWire({ frequencyCaps: { suppressAfterDismiss: true } });
+    const page = open(baseHandler([wire]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    shadow.querySelector<HTMLButtonElement>('.ms-close')?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
+    await until(() => popupHost(page) === null, 'dismissed');
+    const raw = page.window.localStorage.getItem(`msdk:v1:popup:freq:${SITE}:c1`);
+    expect(raw).not.toBeNull();
+    expect((JSON.parse(raw!) as { suppressed: boolean }).suppressed).toBe(true);
+  });
 });

@@ -4,10 +4,12 @@
  * and that the response never carries `audienceRule` or any other admin-only field.
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@127.0.0.1:5432/engage_scratch npx vitest run src/__tests__/engage/engageWebsitePopupPublic.integration.test.ts
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
+import { generateVisitorToken, sha256Hex } from '../../engage/website/tokens.js';
 
 describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgres, HTTP)', () => {
   let f: TenancyFixture;
@@ -38,8 +40,45 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
     return { origin, id, siteKey: String(key.json.siteKey) };
   }
 
-  async function fetchCampaigns(inst: Inst, siteKey = inst.siteKey, origin = inst.origin) {
-    const r = await fetch(`${app.baseUrl}/website/v1/popup-campaigns`, { headers: { origin, 'x-site-key': siteKey } });
+  /** Inserts a visitor row directly (no issuance flag needed here — this exercises the read path,
+   * `popupPublic.ts`'s `resolvePopupVisitor`/`checkPopupEventHistory`, not issuance itself) and returns
+   * the plaintext token the request must present. */
+  async function insertVisitor(t: Tn, inst: Inst, createdAt: Date): Promise<string> {
+    const { plaintext, prefix, hash } = generateVisitorToken();
+    const expiresAt = new Date(createdAt.getTime() + 30 * 86_400_000);
+    await f.admin.query(
+      `INSERT INTO engage.website_visitors
+         (id, organization_id, installation_id, token_prefix, visitor_hash, environment, created_at, expires_at, creation_id)
+       VALUES ($1, $2, $3, $4, $5, 'production', $6, $7, $8)`,
+      [randomUUID(), t.org, inst.id, prefix, hash, createdAt, expiresAt, randomUUID()],
+    );
+    return plaintext;
+  }
+
+  async function insertEvent(t: Tn, inst: Inst, visitorId: string, name: string, properties: Record<string, unknown>, occurredAt: Date): Promise<void> {
+    await f.admin.query(
+      `INSERT INTO engage.website_events (organization_id, installation_id, visitor_id, client_consent_id, client_event_id, name, category, policy_version, properties, occurred_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'analytics', 1, $7::jsonb, $8)`,
+      [t.org, inst.id, visitorId, randomUUID(), randomUUID(), name, JSON.stringify(properties), occurredAt],
+    );
+  }
+
+  async function visitorId(t: Tn, visitorToken: string): Promise<string> {
+    const r = await f.admin.query<{ id: string }>(
+      `SELECT id FROM engage.website_visitors WHERE organization_id = $1 AND visitor_hash = $2`,
+      [t.org, sha256Hex(visitorToken)],
+    );
+    return r.rows[0]!.id;
+  }
+
+  async function fetchCampaigns(
+    inst: Inst, siteKey = inst.siteKey, origin = inst.origin,
+    opts: { query?: Record<string, string>; userAgent?: string } = {},
+  ) {
+    const qs = opts.query ? `?${new URLSearchParams(opts.query).toString()}` : '';
+    const headers: Record<string, string> = { origin, 'x-site-key': siteKey };
+    if (opts.userAgent) headers['user-agent'] = opts.userAgent;
+    const r = await fetch(`${app.baseUrl}/website/v1/popup-campaigns${qs}`, { headers });
     const text = await r.text();
     let json: Record<string, unknown> = {};
     try { json = text ? JSON.parse(text) as Record<string, unknown> : {}; } catch { /* not JSON */ }
@@ -105,9 +144,140 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
     expect(c.campaignId).toBe(campaignId);
     expect(c.format).toBe('centered_modal');
     expect(c.trigger).toEqual({ type: 'page_load' });
+    expect(c.frequencyCaps).toEqual({});
+    expect(c.priority).toBe(0);
     const doc = c.designDocument as { root: { children: Array<{ props: { text: string } }> } };
     expect(doc.root.children[0]!.props.text).toBe('eligible');
     expect(JSON.stringify(r.json)).not.toMatch(/audienceRule|audience_rule/);
+  });
+
+  it('serves a campaign\'s configured frequencyCaps and priority for client-side enforcement', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, {
+      frequencyCaps: { maxImpressionsPerSession: 1, cooldownMinutes: 30 }, priority: 750,
+    });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+
+    const r = await fetchCampaigns(inst);
+    const campaigns = r.json.campaigns as Array<Record<string, unknown>>;
+    expect(campaigns[0]!.frequencyCaps).toEqual({ maxImpressionsPerSession: 1, cooldownMinutes: 30 });
+    expect(campaigns[0]!.priority).toBe(750);
+  });
+
+  it('orders eligible campaigns highest-priority first (Phase 8G arbitration)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const low = await createAndPublish(t, inst, { name: 'Low', priority: 10 });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${low}/activate`, { token: t.admin, body: {} });
+    const high = await createAndPublish(t, inst, { name: 'High', priority: 900 });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${high}/activate`, { token: t.admin, body: {} });
+
+    const r = await fetchCampaigns(inst);
+    const ids = (r.json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId);
+    expect(ids).toEqual([high, low]);
+  });
+
+  it('excludes a campaign whose current_page audience rule does not match the reported url', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { audienceRule: { current_page: { pattern: '*/checkout*' } } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+
+    const miss = await fetchCampaigns(inst, inst.siteKey, inst.origin, { query: { url: 'https://shop.example.com/home' } });
+    expect(miss.json.campaigns).toEqual([]);
+
+    const hit = await fetchCampaigns(inst, inst.siteKey, inst.origin, { query: { url: 'https://shop.example.com/checkout/step1' } });
+    expect((hit.json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId)).toEqual([campaignId]);
+  });
+
+  it('excludes a campaign whose current_page audience rule has no url to match at all', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { audienceRule: { current_page: { pattern: '*/checkout*' } } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+
+    const r = await fetchCampaigns(inst);
+    expect(r.json.campaigns).toEqual([]);
+  });
+
+  it('matches a campaign\'s device audience rule against the User-Agent header', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { audienceRule: { device: { type: 'mobile' } } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+
+    const desktop = await fetchCampaigns(inst, inst.siteKey, inst.origin, {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+    });
+    expect(desktop.json.campaigns).toEqual([]);
+
+    const mobile = await fetchCampaigns(inst, inst.siteKey, inst.origin, {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+    });
+    expect((mobile.json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId)).toEqual([campaignId]);
+  });
+
+  it('excludes a campaign whose returning_visitors rule needs a visitor the request never supplied', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { audienceRule: { returning_visitors: true } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+
+    const r = await fetchCampaigns(inst);
+    expect(r.json.campaigns).toEqual([]);
+  });
+
+  it('resolves a visitor token and matches returning_visitors/new_visitors by its real created_at', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const oldToken = await insertVisitor(t, inst, new Date(Date.now() - 10 * 86_400_000));
+    const freshToken = await insertVisitor(t, inst, new Date());
+
+    const returning = await createAndPublish(t, inst, { name: 'Returning', audienceRule: { returning_visitors: true } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${returning}/activate`, { token: t.admin, body: {} });
+
+    const withOld = await fetchCampaigns(inst, inst.siteKey, inst.origin, { query: { visitorToken: oldToken } });
+    expect((withOld.json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId)).toEqual([returning]);
+
+    const withFresh = await fetchCampaigns(inst, inst.siteKey, inst.origin, { query: { visitorToken: freshToken } });
+    expect(withFresh.json.campaigns).toEqual([]);
+  });
+
+  it('resolves a visitor\'s real event history for viewed_page and performed_event rules', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const visitorToken = await insertVisitor(t, inst, new Date(Date.now() - 2 * 86_400_000));
+    const vId = await visitorId(t, visitorToken);
+    await insertEvent(t, inst, vId, 'page_view', { url: 'https://shop.example.com/products/widget' }, new Date());
+    await insertEvent(t, inst, vId, 'cart_add', {}, new Date());
+
+    const viewedMatch = await createAndPublish(t, inst, {
+      name: 'ViewedProducts', audienceRule: { viewed_page: { pattern: '*/products/*', withinDays: 7 } },
+    });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${viewedMatch}/activate`, { token: t.admin, body: {} });
+    const viewedMiss = await createAndPublish(t, inst, {
+      name: 'ViewedCheckout', audienceRule: { viewed_page: { pattern: '*/checkout*', withinDays: 7 } },
+    });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${viewedMiss}/activate`, { token: t.admin, body: {} });
+    const didNotCart = await createAndPublish(t, inst, {
+      name: 'DidNotCart', audienceRule: { did_not_perform_event: { name: 'cart_add', withinDays: 7 } },
+    });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${didNotCart}/activate`, { token: t.admin, body: {} });
+
+    const r = await fetchCampaigns(inst, inst.siteKey, inst.origin, { query: { visitorToken } });
+    const ids = (r.json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId);
+    expect(ids).toEqual([viewedMatch]);
+  });
+
+  it('includes a campaign whose new_visitors rule is satisfied by an anonymous (no-visitor-token) request', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { audienceRule: { new_visitors: { sinceDays: 30 } } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+
+    const r = await fetchCampaigns(inst);
+    expect((r.json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId)).toEqual([campaignId]);
   });
 
   it('excludes a paused campaign and an archived campaign', async () => {
