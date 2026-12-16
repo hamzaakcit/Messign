@@ -248,7 +248,7 @@ function ResponsiveSection({
             aria-pressed={breakpoint === bp}
             onClick={() => setBreakpoint(bp)}
             data-testid={`responsive-breakpoint-${bp}`}
-            className={`flex-1 px-2 py-1 text-xs capitalize ${breakpoint === bp ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
+            className={`flex-1 px-2 py-1 text-xs capitalize focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${breakpoint === bp ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
           >
             {bp}
           </button>

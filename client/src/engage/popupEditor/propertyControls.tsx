@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { inputClass, selectClass } from '../ui';
 
+// 8D.4G convention (see LayersPanel.tsx's own buttons) — every clickable control in this module gets a
+// visible focus ring, audited and applied here for the responsive-override reset/segmented controls (8D.5H).
+const FOCUS_RING = 'focus:outline-none focus:ring-2 focus:ring-primary-500';
+// Same, but for a button sitting inside an `overflow-hidden` row (e.g. a segmented control's shared
+// border) — an outer ring would be clipped at the row's own edge, so it's drawn inset instead.
+const FOCUS_RING_INSET = 'focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset';
+
 /**
  * Shared property-editing controls (Phase 8D.3B). Every control here follows the same two rules the
  * architecture audit (phase-8d3a-architecture-audit.md §3) set out:
@@ -26,7 +33,7 @@ function FieldShell({ label, onReset, children }: { label: string; onReset?: () 
             onClick={onReset}
             title="Reset to default"
             aria-label={`Reset ${label} to default`}
-            className="text-app-muted hover:text-app-text"
+            className={`rounded text-app-muted hover:text-app-text ${FOCUS_RING}`}
           >
             <RotateCcw className="h-3 w-3" />
           </button>
@@ -161,7 +168,7 @@ export function SegmentedPropertyField<T extends string>({
             aria-pressed={value === o.value}
             onClick={() => onCommit(o.value)}
             data-testid={testId ? `${testId}-${o.value}` : undefined}
-            className={`flex-1 px-2 py-1 text-xs ${value === o.value ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
+            className={`flex-1 px-2 py-1 text-xs ${FOCUS_RING_INSET} ${value === o.value ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
           >
             {o.label}
           </button>
@@ -191,7 +198,7 @@ export function TogglePropertyField({
           onClick={onReset}
           title="Reset to default"
           aria-label={`Reset ${label} to default`}
-          className="ml-2 text-app-muted hover:text-app-text"
+          className={`ml-2 rounded text-app-muted hover:text-app-text ${FOCUS_RING}`}
         >
           <RotateCcw className="h-3 w-3" />
         </button>
