@@ -10,8 +10,28 @@ import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, 
 
 export interface RenderContext {
   /** Called for a button/close-button/form click, never for navigation itself — the caller decides what
-   * `open_url`, `close`, `next_step`, `previous_step` and `submit_form` actually do. */
-  onAction: (action: Record<string, unknown>, node: PopupNode) => void;
+   * `open_url`, `close`, `next_step`, `previous_step` and `submit_form` actually do. `fields` is only ever
+   * populated for a `submit_form` action (Phase 8H) — the submitted form's own field/checkbox values,
+   * collected from the real DOM at the moment of submit, keyed exactly as `popupSchema.ts`'s `name`/
+   * `consent_<category>` convention already names each rendered `<input>`. */
+  onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => void;
+}
+
+/** Reads every named `<input>` under a submitted form's root element — the one DOM-level source of truth
+ * for what the visitor actually typed/checked, never the design document (which only says what fields
+ * exist, not what was filled in). A checkbox contributes its checked state; anything else contributes its
+ * trimmed string value, and only when non-empty, since an untouched optional field is "not answered", not
+ * an empty string the server would otherwise have to tell apart from a real blank submission. */
+function collectFormFields(formEl: HTMLElement): Record<string, string | boolean> {
+  const values: Record<string, string | boolean> = {};
+  for (const input of Array.from(formEl.querySelectorAll<HTMLInputElement>('input[name]'))) {
+    const name = input.name;
+    if (!name) continue;
+    if (input.type === 'checkbox') { values[name] = input.checked; continue; }
+    const value = input.value.trim();
+    if (value.length > 0) values[name] = value;
+  }
+  return values;
 }
 
 function str(value: unknown, fallback = ''): string {
@@ -217,7 +237,10 @@ function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
     (el as HTMLFormElement).addEventListener('submit', (e) => {
       e.preventDefault(); // never a real HTTP submission - the caller decides what submitAction does
       const action = node.props.submitAction;
-      if (action && typeof action === 'object' && !Array.isArray(action)) ctx.onAction(action as Record<string, unknown>, node);
+      if (action && typeof action === 'object' && !Array.isArray(action)) {
+        const fields = (action as Record<string, unknown>).type === 'submit_form' ? collectFormFields(el) : undefined;
+        ctx.onAction(action as Record<string, unknown>, node, fields);
+      }
     });
   }
   if (node.type === 'columns') {

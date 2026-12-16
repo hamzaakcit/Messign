@@ -13,7 +13,8 @@ import { handleWebsiteEvents } from './events.js';
 import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
 import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
 import { handlePushClick } from './pushClick.js';
-import { handleFetchPopupCampaigns } from './popupPublic.js';
+import { handleFetchPopupCampaigns, handleSubmitPopupLead } from './popupPublic.js';
+import { listPopupLeads } from './popupLeads.js';
 import {
   cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type CreatePushCampaignInput,
@@ -78,6 +79,7 @@ websitePublicRouter.post('/push/unsubscribe', handlePushUnsubscribe);
 websitePublicRouter.post('/push/status', handlePushStatus);
 websitePublicRouter.post('/push/click', handlePushClick);
 websitePublicRouter.get('/popup-campaigns', handleFetchPopupCampaigns);
+websitePublicRouter.post('/popup-campaigns/:campaignId/leads', handleSubmitPopupLead);
 
 export const websiteAdminRouter = Router();
 
@@ -339,6 +341,14 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/versions'
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json({ versions: await listPopupCampaignVersions(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!) });
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/leads', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ leads: await listPopupLeads(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!) });
   });
 });
 

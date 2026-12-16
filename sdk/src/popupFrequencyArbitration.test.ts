@@ -36,6 +36,7 @@ interface TestHost extends PopupHost {
   events: Array<{ name: string; properties: Record<string, unknown> }>;
   suppressions: string[];
   impressions: string[];
+  submittedLeads: Array<{ campaignId: string; versionId: string; fields: Record<string, string | boolean> }>;
   setState: (campaignId: string, state: PopupFrequencyState) => void;
 }
 
@@ -43,10 +44,11 @@ function fakeHost(campaigns: EligibleCampaignWire[]): TestHost {
   const events: TestHost['events'] = [];
   const suppressions: string[] = [];
   const impressions: string[] = [];
+  const submittedLeads: TestHost['submittedLeads'] = [];
   const states = new Map<string, PopupFrequencyState>();
   const outcome: FetchCampaignsOutcome = { kind: 'ok', campaigns };
   return {
-    events, suppressions, impressions,
+    events, suppressions, impressions, submittedLeads,
     fetchCampaigns: async () => outcome,
     reportEvent: (name, _category, properties) => { events.push({ name, properties }); },
     debug: () => {},
@@ -58,6 +60,7 @@ function fakeHost(campaigns: EligibleCampaignWire[]): TestHost {
     getFrequencyState: (campaignId) => states.get(campaignId) ?? freqState(),
     recordImpression: (campaignId) => { impressions.push(campaignId); },
     recordSuppression: (campaignId) => { suppressions.push(campaignId); },
+    submitLead: (campaignId, versionId, fields) => { submittedLeads.push({ campaignId, versionId, fields }); },
     setState: (campaignId, state) => { states.set(campaignId, state); },
   };
 }
@@ -168,7 +171,8 @@ describe('initPopups suppression on dismiss/conversion', () => {
     await initPopups(host);
     mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     expect(host.suppressions).toEqual(['c1']);
-    // submit_form is a no-op dispatch (popupPlacement.ts) — the campaign stays mounted, only the flag is set.
+    // Dispatching submit_form on a plain button (not a form) never dismisses on its own — the campaign
+    // stays mounted, popupPlacement.ts only sets the flag (and Phase 8H still attempts a lead submission).
     expect(mountedShadowRoot('c1')).not.toBeNull();
   });
 
@@ -177,5 +181,39 @@ describe('initPopups suppression on dismiss/conversion', () => {
     await initPopups(host);
     mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     expect(host.suppressions).toEqual([]);
+  });
+});
+
+describe('Phase 8H: initPopups submits a real lead on submit_form', () => {
+  it('calls host.submitLead with the campaign/version id and the fields collected from the real form', async () => {
+    const design = {
+      schemaVersion: POPUP_SCHEMA_VERSION,
+      root: {
+        id: 'root', type: 'container', props: {},
+        children: [{ id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' } }, children: [
+          { id: 'f1', type: 'email_field', props: { name: 'email' }, children: [] },
+        ] }],
+      },
+    };
+    const host = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(host);
+    const root = mountedShadowRoot('c1')!;
+    (root.querySelector('input[name="email"]') as HTMLInputElement).value = 'shopper@example.com';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v1', fields: { email: 'shopper@example.com' } }]);
+  });
+
+  it('still calls host.submitLead (with an empty fields object) for a submit_form action with no form fields', async () => {
+    const host = fakeHost([campaign({ designDocument: designWithButtonAction({ type: 'submit_form' }) })]);
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v1', fields: {} }]);
+  });
+
+  it('never calls host.submitLead for a non-submit_form action', async () => {
+    const host = fakeHost([campaign({ designDocument: designWithButtonAction({ type: 'close' }) })]);
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(host.submittedLeads).toEqual([]);
   });
 });

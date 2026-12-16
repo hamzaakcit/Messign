@@ -49,6 +49,10 @@ export interface PopupHost extends TriggerHost {
   getFrequencyState(campaignId: string): PopupFrequencyState;
   recordImpression(campaignId: string): void;
   recordSuppression(campaignId: string): void;
+  /** Phase 8H: submits a real lead to the server. Fire-and-forget from this module's point of view — the
+   * visitor already sees their own successMessage optimistically (popupPlacement.ts), so a slow or failed
+   * network call here must never reopen/block the UI; `runtime.ts` owns all of that failure handling. */
+  submitLead(campaignId: string, versionId: string, fields: Record<string, string | boolean>): void;
 }
 
 /** True when `state` still satisfies every cap `caps` configures. An unconfigured cap (key absent, or not
@@ -154,9 +158,12 @@ async function refresh(host: PopupHost): Promise<void> {
             if (suppressAfterDismiss) host.recordSuppression(wire.campaignId);
             host.reportEvent('popup_dismiss', 'analytics', attribution);
           },
-          onAction: (action) => {
+          onAction: (action, _node, fields) => {
             const type = typeof action.type === 'string' ? action.type : 'unknown';
-            if (type === 'submit_form' && suppressAfterConversion) host.recordSuppression(wire.campaignId);
+            if (type === 'submit_form') {
+              if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
+              host.submitLead(wire.campaignId, wire.versionId, fields ?? {});
+            }
             const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
             host.reportEvent(name, 'analytics', { ...attribution, action: type });
           },

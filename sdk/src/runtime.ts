@@ -79,6 +79,7 @@ const PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
 const PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 const PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
 const POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
+const popupLeadsPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/leads`;
 /** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
  * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
 const PUSH_SW_PATH = '/messign-push-sw.js';
@@ -1259,7 +1260,41 @@ function buildPopupHost(siteKey: string): PopupHost {
     getFrequencyState: (campaignId) => readPopupFrequencyState(siteKey, campaignId),
     recordImpression: (campaignId) => recordPopupImpression(siteKey, campaignId),
     recordSuppression: (campaignId) => recordPopupSuppression(siteKey, campaignId),
+    submitLead: (campaignId, versionId, fields) => { void submitPopupLead(siteKey, campaignId, versionId, fields); },
   };
+}
+
+/**
+ * Phase 8H: the one real network effect a pop-up form submission has. Best-effort and silent on failure —
+ * the visitor's own feedback (`successMessage`) already rendered optimistically in popupPlacement.ts, so
+ * there is nothing left in the UI to roll back or retry visibly; `debug()` is the only trace a dropped
+ * submission leaves. Without a resolved visitor token there is nothing to submit at all (the server
+ * requires one, same as every other per-visitor write this runtime makes).
+ */
+async function submitPopupLead(siteKey: string, campaignId: string, versionId: string, fields: Record<string, string | boolean>): Promise<void> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return;
+  const visitorToken = currentVisitorTokenNow();
+  if (!visitorToken) { debug('popup lead skipped: no visitor'); return; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${popupLeadsPath(campaignId)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify({ visitorToken, versionId, fields }),
+      signal: controller.signal,
+    });
+    release(response);
+    if (response.status !== 200) debug('popup lead rejected', { campaignId, status: response.status });
+  } catch (err) {
+    debug('popup lead failed', { campaignId, result: isAbort(err) ? 'timeout' : 'network' });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The visitor token read fresh at call time (not cached) — `visitorTokenPresentNow` below is this minus

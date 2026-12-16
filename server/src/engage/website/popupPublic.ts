@@ -6,12 +6,14 @@ import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
-import { allowPopupFetchInstall, allowPopupFetchIp, clientIp, noteKeyFailure } from './limits.js';
+import { allowPopupFetchInstall, allowPopupFetchIp, allowPopupLeadInstall, allowPopupLeadIp, clientIp, noteKeyFailure } from './limits.js';
 import type { PopupFrequencyCaps } from './popupCampaigns.js';
+import { leadSpecFor, loadLiveCampaignVersion, recordPopupLead, validateLeadFields } from './popupLeads.js';
 import {
   classifyDevice, evaluateAudienceRuleForRequest, globToLike, type AudienceRule, type DeviceType, type PopupAudienceContext,
 } from './pushAudience.js';
 import { setWebsiteCors } from './publicCors.js';
+import { WebsiteError } from './errors.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
 
 /**
@@ -36,6 +38,7 @@ import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
  */
 
 const MAX_CONTEXT_STRING_LEN = 2000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Reply { status: number; body: Record<string, unknown> }
 function codeReply(status: number, error: string, code: string): Reply {
@@ -215,6 +218,58 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
     send(res, { status: 200, body: { campaigns } });
   } catch (err) {
     logInfo('website popup campaigns fetch', { result: 'error' });
+    if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
+  }
+}
+
+/**
+ * POST /api/engage/website/v1/popup-campaigns/:campaignId/leads (Phase 8H). A real form submission:
+ * server-side validated against the exact field/consent-checkbox nodes the campaign's currently
+ * published version actually shows (popupLeads.ts's `leadSpecFor`/`validateLeadFields`), never a raw
+ * passthrough of the request body. A visitor token is required (not merely accepted, as the fetch
+ * endpoint above does) — a lead with no visitor context cannot be deduplicated or rate-limited per
+ * visitor, and the SDK always resolves one before mounting anything. Idempotent: a retried submission
+ * from the same visitor for the same campaign resolves to the lead already recorded rather than erroring
+ * or duplicating (recordPopupLead's own unique-index dedup).
+ */
+export async function handleSubmitPopupLead(req: Request, res: Response): Promise<void> {
+  try {
+    const campaignId = req.params.campaignId ?? '';
+    if (!UUID_RE.test(campaignId)) return void send(res, codeReply(400, 'Invalid campaign', 'invalid'));
+
+    const ip = clientIp(req);
+    if (!allowPopupLeadIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
+    if (!site) {
+      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
+    }
+    setWebsiteCors(res, site.origin);
+    const gate = await installationGate(site);
+    if (gate) return void send(res, gate);
+    if (!allowPopupLeadInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+
+    const body = (req.body ?? {}) as { visitorToken?: unknown; fields?: unknown };
+    const rawVisitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
+    if (!looksLikeVisitorToken(rawVisitorToken)) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
+    const visitor = await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken));
+    if (!visitor) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
+
+    const rawFields = body.fields;
+    if (typeof rawFields !== 'object' || rawFields === null || Array.isArray(rawFields)) {
+      return void send(res, codeReply(400, 'fields must be an object', 'invalid'));
+    }
+
+    const live = await loadLiveCampaignVersion(site.organizationId, site.installationId, campaignId);
+    if (!live) return void send(res, codeReply(404, 'This campaign is not currently live', 'not_live'));
+
+    const spec = leadSpecFor(live.document);
+    const validated = validateLeadFields(spec, rawFields as Record<string, unknown>);
+    const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, visitor.id, validated);
+    send(res, { status: 200, body: { leadId: result.leadId, created: result.created } });
+  } catch (err) {
+    if (err instanceof WebsiteError) return void send(res, codeReply(err.status, err.message, err.code));
+    logInfo('website popup lead submit', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
   }
 }

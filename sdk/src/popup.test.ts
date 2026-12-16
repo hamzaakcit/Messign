@@ -16,10 +16,13 @@ const SECRET = `Qz7_${'1'.repeat(28)}`;
 const SITE = `msk_abcdefgh_${SECRET}`;
 const ORIGIN = 'https://shop.example.com';
 const CONSENT_KEY = `msdk:v1:consent:${encodeURIComponent(ORIGIN)}:msk_abcdefgh`;
+const VISITOR_KEY = `msdk:v1:visitor:${encodeURIComponent(ORIGIN)}:msk_abcdefgh`;
+const VISITOR_TOKEN = `mvi_${'a'.repeat(43)}`;
 const RESOLVE = '/api/engage/website/v1/resolve';
 const POLICY = '/api/engage/website/v1/consent/policy';
 const EVENTS = '/api/engage/website/v1/events';
 const POPUP_CAMPAIGNS = '/api/engage/website/v1/popup-campaigns';
+const popupLeadsPath = (campaignId: string): string => `/api/engage/website/v1/popup-campaigns/${campaignId}/leads`;
 const CLIENT = '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f';
 
 const NONE = { installationId: '11111111-1111-4111-8111-111111111111', environment: 'production', mode: 'test', audience: 'none' };
@@ -162,6 +165,7 @@ function baseHandler(campaigns: unknown[]) {
     if (pathOf(call) === POLICY) return json(200, policyBody());
     if (pathOf(call) === POPUP_CAMPAIGNS) return json(200, { campaigns });
     if (pathOf(call) === EVENTS) return json(200, { accepted: campaigns.map(() => true) });
+    if (pathOf(call).endsWith('/leads')) return json(200, { leadId: '22222222-2222-4222-8222-222222222222', created: true });
     throw new Error(`unexpected ${call.url}`);
   };
 }
@@ -351,5 +355,62 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     const raw = page.window.localStorage.getItem(`msdk:v1:popup:freq:${SITE}:c1`);
     expect(raw).not.toBeNull();
     expect((JSON.parse(raw!) as { suppressed: boolean }).suppressed).toBe(true);
+  });
+
+  it('Phase 8H: submitting a real form posts the visitor token and filled-in fields to the leads endpoint, and shows the successMessage', async () => {
+    const withForm = campaignWire({
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [{
+            id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Thanks for signing up!' },
+            children: [{ id: 'f1', type: 'email_field', props: { name: 'email', label: 'Email' } }],
+          }],
+        },
+      },
+    });
+    const page = open(baseHandler([withForm]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VISITOR_KEY, JSON.stringify({ v: 1, state: 'stored', creationId: CLIENT, visitorToken: VISITOR_TOKEN, expiresAt: '2099-01-01T00:00:00.000Z' }));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    const input = shadow.querySelector<HTMLInputElement>('input[name="email"]')!;
+    input.value = 'shopper@example.com';
+    shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
+    // The successMessage swap is optimistic (synchronous, popupPlacement.ts) — no network wait needed for it.
+    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks for signing up!');
+    await until(() => page.calls.some((c) => pathOf(c) === popupLeadsPath('c1')), 'lead submitted');
+    const call = page.calls.find((c) => pathOf(c) === popupLeadsPath('c1'))!;
+    const body = bodyOf(call);
+    expect(body.fields).toEqual({ email: 'shopper@example.com' });
+    expect(body.versionId).toBe('v1');
+    expect(body.visitorToken).toBe(VISITOR_TOKEN);
+  });
+
+  it('Phase 8H: does not post to the leads endpoint when there is no resolved visitor token', async () => {
+    const withForm = campaignWire({
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [{ id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' } }, children: [] }],
+        },
+      },
+    });
+    const page = open(baseHandler([withForm]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    // No VISITOR_KEY seeded, and NONE's audience: 'none' means /resolve never issues one either.
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(page.calls.some((c) => pathOf(c) === popupLeadsPath('c1'))).toBe(false);
   });
 });
