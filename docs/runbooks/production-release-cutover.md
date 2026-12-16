@@ -115,8 +115,12 @@ itself will not deploy anything, because nothing auto-deploys any more.
 5. Run it. If a required reviewer was configured in Step 3, the run pauses for approval before the job
    actually starts — approve it there.
 6. Watch the run: it will refuse (with a clear error, not a silent skip) if the confirmation phrase is
-   wrong, if `commit_sha` isn't a full SHA, if that commit's own CI run did not succeed, or if the five
-   deploy secrets from Step 4 aren't all present — it does not fall back to anything else in that case.
+   wrong, if `commit_sha` isn't a full SHA, if that commit's own CI run did not succeed, if the five
+   deploy secrets from Step 4 aren't all present, or — new — if this commit's code includes a migration
+   that production hasn't applied yet. That last check asks the currently-live `/api/health` what it
+   has applied and compares it against `server/src/migrations/` at this commit; if your release depends
+   on a new migration, run `npm run db:migrate:production` for it first, then re-run this workflow. It
+   does not fall back to anything else in any of these cases.
 7. Download the `release-manifest-<sha>` artifact (pre-deploy: approved SHA, migration files on disk,
    SDK runtime file) and the `release-manifest-<sha>-post-deploy` artifact (the same file with the
    Vercel deployment URL and Railway service id appended) if you want a full record of what shipped.

@@ -78,3 +78,10 @@ If the new secrets (`VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID`, `RAILWAY
   property this ADR depends on (checkout pins the SHA; build/deploy steps never re-derive "the current
   commit" from a branch). It does not call GitHub Actions, Vercel, or Railway, and is not a substitute
   for an actual end-to-end run once secrets are configured.
+- A related, separate gap this ADR originally left to "operator judgment" — deploying code against a
+  database that hasn't had its migrations applied yet — now has an enforceable check of its own: the
+  "Verify production has the migrations this release expects" step compares this commit's
+  `server/src/migrations/` against what the live `/api/health` reports as applied, and refuses to
+  deploy if the release is ahead of the database. This is a one-time release-time CI check, not a
+  server-startup gate; it catches "forgot to migrate first," not every possible schema-compatibility
+  issue a migration could introduce.

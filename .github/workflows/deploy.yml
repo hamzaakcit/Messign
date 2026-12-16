@@ -159,6 +159,42 @@ jobs:
             echo "docs/runbooks/release-and-rollback.md — before relying on this release working."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Minimum-safe migration-readiness check, not a startup gate: this is a one-time CI check at
+      # release time, not code running inside the server on every boot. It asks the CURRENTLY LIVE
+      # production server (via its own existing /api/health, which already reports the latest applied
+      # migration filename — see server/src/index.ts's latestAppliedMigration()) what the database
+      # already has, and refuses to deploy this commit's code if this commit's own migrations/
+      # directory contains a migration numbered higher than what production has applied. Migrations
+      # are still never run by this workflow (see docs/runbooks/release-and-rollback.md) — this only
+      # catches the case where someone triggers a code release before running
+      # `npm run db:migrate:production` for a migration that code depends on.
+      - name: Verify production has the migrations this release expects
+        env:
+          BASE_URL: ${{ vars.PRODUCTION_API_URL || 'https://server-production-7283.up.railway.app' }}
+        run: |
+          set -e
+          echo "Checking applied migrations on $BASE_URL ..."
+          health_json="$(curl -fsS --max-time 20 "$BASE_URL/api/health")" || {
+            echo "::error::Could not reach $BASE_URL/api/health to check its applied migrations. Refusing to deploy without knowing the production schema state — if production is genuinely unreachable for an unrelated reason, resolve that first rather than bypassing this check." >&2
+            exit 1
+          }
+          applied_latest="$(echo "$health_json" | jq -r '.schemaMigrations.latest // empty')"
+          applied_number="$(echo "$applied_latest" | grep -oE '^[0-9]+' || echo 0)"
+          [ -z "$applied_number" ] && applied_number=0
+
+          disk_latest="$(ls server/src/migrations | grep -E '^[0-9]+_.*\.sql$' | sort | tail -1)"
+          disk_number="$(echo "$disk_latest" | grep -oE '^[0-9]+' || echo 0)"
+          [ -z "$disk_number" ] && disk_number=0
+
+          echo "Production has applied through: ${applied_latest:-<none>} (#$applied_number)"
+          echo "This release's code expects through: ${disk_latest:-<none>} (#$disk_number)"
+
+          if [ "$disk_number" -gt "$applied_number" ]; then
+            echo "::error::This release's code includes migration '$disk_latest', but production has only applied up through '${applied_latest:-<none>}'. Run 'npm run db:migrate:production' for the missing migration(s) first, then re-run this workflow. Refusing to deploy code against a schema it doesn't match." >&2
+            exit 1
+          fi
+          echo "Production's applied schema covers this release's migrations. Proceeding."
+
       - name: Set up Node for deploy CLIs
         uses: actions/setup-node@v4
         with:
