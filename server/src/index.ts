@@ -304,6 +304,24 @@ await initializeModules(app);
 
 const engageMounted = mountsEngage() ? await mountEngage(app) : false;
 
+// Read-only: reports what schema_migrations says is applied, for an operator or the post-deploy
+// smoke check to cross-reference against a release manifest's migrationsOnDisk list. It is purely
+// informational — it never affects the health status code or startup behavior, and it runs no DDL
+// and applies nothing. A query failure (e.g. the table does not exist yet on a brand-new database)
+// is reported as `null`, not as an error, since that alone should never flip /api/health to unready.
+async function latestAppliedMigration(): Promise<{ latest: string | null; count: number } | null> {
+  try {
+    const { pool } = await import('./db/index.js');
+    const r = await pool.query<{ filename: string }>(
+      'SELECT filename FROM public.schema_migrations ORDER BY filename DESC LIMIT 1',
+    );
+    const countR = await pool.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM public.schema_migrations');
+    return { latest: r.rows[0]?.filename ?? null, count: Number(countR.rows[0]?.count ?? 0) };
+  } catch {
+    return null;
+  }
+}
+
 app.get('/api/health', async (_req, res) => {
   if (healthCache && Date.now() < healthCache.expiresAt) {
     res.status(healthCache.status).json(healthCache.json);
@@ -314,7 +332,8 @@ app.get('/api/health', async (_req, res) => {
   try { const { redisConnection } = await import('./queue/connection.js'); await redisConnection.ping(); checks.redis = 'ok'; } catch { checks.redis = 'error'; }
   const coreOk = checks.database === 'ok' && checks.redis === 'ok';
   const statusCode = coreOk ? 200 : 503;
-  const json = { status: coreOk ? 'ready' : 'not_ready', checks, timestamp: new Date().toISOString() };
+  const schemaMigrations = await latestAppliedMigration();
+  const json = { status: coreOk ? 'ready' : 'not_ready', checks, schemaMigrations, timestamp: new Date().toISOString() };
   healthCache = { json, status: statusCode, expiresAt: Date.now() + HEALTH_CACHE_MS };
   res.status(statusCode).json(json);
 });
