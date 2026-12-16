@@ -6,6 +6,7 @@ import {
 import { parsePopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
 import type { PopupDesignDocument, PopupNode } from '../../../../sdk/src/popupSchema.js';
 import { validatePopupDesign } from '../../../../server/src/engage/website/popupSchema.js';
+import { LIBRARY_ITEMS } from '../../engage/popupEditor/componentLibrary.js';
 
 /**
  * Phase 8D.1: the bidirectional adapter is deterministic and lossless for every PopupNode type the
@@ -193,5 +194,28 @@ describe('schema parity: the SDK parser and the server zod schema agree', () => 
   it.each(invalidCases)('both reject: %s', (_label, bad) => {
     expect(parsePopupDesignDocument(bad)).toBeNull();
     expect(validatePopupDesign(bad).ok).toBe(false);
+  });
+});
+
+/**
+ * 8D.6C regression: clicking a leaf type's toolbox entry (`ComponentLibraryPanel`'s `insertComponent`,
+ * `componentLibrary.ts`'s own `LIBRARY_ITEMS[].defaultProps`) must produce a node the server's own schema
+ * already accepts, with no edit required first — real-browser verification of the asset picker caught
+ * exactly this failing for `image` (`defaultProps: { alt: '' }` had no `src` key at all, and the server's
+ * `imageProps` requires one; `insertComponent` then produced a document autosave immediately rejected,
+ * every ~2s, until the user picked an asset). Fixed by giving `image` an explicit `src: ''` default (both
+ * here and in `craftComponents.tsx`'s `ImageComponent.craft.props`, Craft.js's own mount-time default path)
+ * and widening `popupSchema.ts`'s `imageSrc` to accept `''` as "no image chosen yet" — `popupRender.ts`'s
+ * `renderImage` already treats an empty/unsafe src as "no `src` attribute", so this was never unsafe to
+ * save, only needlessly rejected. This test is the general case: every leaf type's own defaults, alone,
+ * must stay schema-valid, so no other entry regresses the same way unnoticed.
+ */
+describe('component library defaults (Phase 8D.2 + 8D.6C): every leaf type\'s own defaultProps, alone, satisfies the server schema', () => {
+  const leaves = LIBRARY_ITEMS.filter((item) => !item.isCanvas);
+
+  it.each(leaves.map((item) => [item.type, item] as const))('%s: defaultProps alone is a schema-valid node', (_type, item) => {
+    const d = doc({ id: 'root', type: 'container', props: {}, children: [{ id: 'n1', type: item.type, props: item.defaultProps }] });
+    const result = validatePopupDesign(d);
+    expect(result.ok, !result.ok ? JSON.stringify(result.errors) : undefined).toBe(true);
   });
 });

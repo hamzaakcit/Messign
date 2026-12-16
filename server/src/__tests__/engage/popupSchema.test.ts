@@ -85,6 +85,16 @@ describe('popup design schema', () => {
     expect(validatePopupDesign(doc).ok).toBe(true);
   });
 
+  it('accepts an empty image src (the editor\'s own fresh-Image-block default, before the asset picker commits one — 8D.6C)', () => {
+    const doc = withRoot([{ id: 'i1', type: 'image', props: { src: '', alt: '' } }]);
+    expect(validatePopupDesign(doc).ok).toBe(true);
+  });
+
+  it('rejects an image node with no src key at all (the key must still be present, just not necessarily non-empty)', () => {
+    const doc = withRoot([{ id: 'i1', type: 'image', props: { alt: '' } } as unknown as PopupNode]);
+    expect(validatePopupDesign(doc).ok).toBe(false);
+  });
+
   it('rejects when the root is not a container', () => {
     const result = validatePopupDesign({ schemaVersion: 'popup-v1', root: { id: 'root', type: 'text', props: { text: 'hi' } } });
     expect(result.ok).toBe(false);

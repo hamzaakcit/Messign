@@ -53,7 +53,7 @@ const ImageComponent: UserComponent<{ src?: string; alt?: string; objectFit?: st
     ? <img ref={connectRef(connect, drag)} src={src} alt={alt} style={{ maxWidth: '100%', objectFit: fit }} />
     : <div ref={connectRef(connect, drag)} style={{ padding: 24, textAlign: 'center', border: '1px dashed #ccc', color: '#888' }}>Image</div>;
 };
-ImageComponent.craft = { displayName: 'Image', props: { alt: '' }, rules: rulesForComponentType() };
+ImageComponent.craft = { displayName: 'Image', props: { src: '', alt: '' }, rules: rulesForComponentType() };
 
 const BUTTON_STYLE: Record<string, React.CSSProperties> = {
   primary: { background: '#111', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px' },

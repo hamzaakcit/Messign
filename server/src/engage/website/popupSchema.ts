@@ -41,8 +41,11 @@ function isSafeHttpUrl(value: string): boolean {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
 }
 const safeUrl = z.string().max(2000).refine(isSafeHttpUrl, 'must be an http(s) URL');
-/** Images may be a site-relative asset path (no scheme to check) or an http(s) URL — never a data:/javascript: URL. */
-const imageSrc = z.string().max(2000).refine((v) => v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
+/** Images may be a site-relative asset path (no scheme to check) or an http(s) URL — never a data:/javascript: URL.
+ * Empty is also allowed: the editor's own Image block default has no image chosen yet (a freshly-inserted block,
+ * before the asset picker commits one), and the renderer (sdk/popupRender.ts's `renderImage`) already treats that
+ * the same as any other unsafe value — no `src` attribute set — so there is nothing unsafe about saving it. */
+const imageSrc = z.string().max(2000).refine((v) => v === '' || v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
 
 const styleOverrides = z.object({
   hidden: z.boolean().optional(),
