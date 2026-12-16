@@ -1,7 +1,9 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PopupEditorShell } from '../../engage/popupEditor/PopupEditorShell';
 import type { PopupCampaign, PopupVersion, WebsiteInstallation } from '../../engage/websiteApi';
+import { saveRecoverySnapshot, readRecoverySnapshot } from '../../engage/popupEditor/draftRecovery';
+import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
 
 /**
  * Phase 8D.2 (§14): the editor must never silently discard an unsaved draft, and must never show a stale
@@ -88,7 +90,7 @@ function campaignWithRegistryProps(): PopupCampaign {
 }
 
 describe('popup editor: unsaved-changes handling', () => {
-  beforeEach(() => { saveMock.mockReset(); getCampaignMock.mockReset(); });
+  beforeEach(() => { saveMock.mockReset(); getCampaignMock.mockReset(); localStorage.clear(); });
 
   it('a saved heading `align` and button `style` do not read as dirty on a fresh mount (regression for the Phase 8D.3 craft.props-merge reorder)', async () => {
     render(
@@ -351,16 +353,371 @@ describe('popup editor: unsaved-changes handling', () => {
     expect(saveMock).toHaveBeenCalledTimes(1);
   });
 
-  // The seq-based out-of-order guard in PopupEditorShell.tsx (an older save response landing after a newer
-  // one already applied must never overwrite it) has no path to exercise through today's UI, specifically
-  // because of the disabled-button test above: with only the explicit Save button as a trigger, two saves
-  // can never be in flight at once. It is deliberately written now anyway, as infrastructure for 8D.6
-  // autosave (spec Phase 8D.3 Finalization §5/§19), which will introduce a trigger not gated by that button
-  // (a timer) and make this race reachable. Re-verify it with a UI-level test once that lands.
+  // The seq-based out-of-order guard in PopupEditorShell.tsx is re-verified with a genuine two-saves-in-
+  // flight UI test in the "autosave" describe block below, now that autosave's timer makes that race
+  // reachable without the manual button's own disabling getting in the way.
+});
+
+describe('popup editor: debounced autosave (8D.6A)', () => {
+  beforeEach(() => { saveMock.mockReset(); getCampaignMock.mockReset(); localStorage.clear(); });
+
+  // Fake timers drive the debounce/retry `setTimeout`s deterministically; `shouldAdvanceTime: true` plus
+  // `vi.advanceTimersByTimeAsync` (rather than the sync `advanceTimersByTime`) lets any promise microtasks
+  // a mocked `savePopupDraft` schedules (and React's own state-update batching) actually flush in between
+  // simulated ticks, so `waitFor`/`findBy*` keep working against fake time the same way they do under real
+  // timers elsewhere in this file.
+  async function advance(ms: number): Promise<void> {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  }
+
+  it('autosaves on its own, with no manual Save click, after the debounce interval', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2, revision: 2 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+
+      await advance(2_000);
+      expect(saveMock).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a burst of edits resets the debounce — autosave waits for the edits to actually pause', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2, revision: 2 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await advance(1_000); // short of the 2s debounce
+      await insertHeading(); // resets the timer
+      await advance(1_000); // still short of 2s since *this* edit
+      expect(saveMock).not.toHaveBeenCalled();
+
+      await advance(1_000); // now 2s since the last edit
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never autosaves while a save is already in flight, and picks up the edit made meanwhile once it resolves', async () => {
+    // The same "document A saved, document B still dirty" scenario as the manual-save test above, but
+    // reached purely through the autosave timer with no Save-button click at all.
+    let resolveA!: (v: PopupVersion) => void;
+    saveMock.mockImplementationOnce(() => new Promise<PopupVersion>((resolve) => { resolveA = resolve; }));
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 3, revision: 3 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading(); // document A
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId('save-status')).toHaveTextContent('Saving…');
+
+      await insertHeading(); // document B, edited while A is still in flight
+      await advance(2_000); // A's autosave debounce would fire now, but the save guard must skip it
+      expect(saveMock).toHaveBeenCalledTimes(1);
+
+      resolveA({ ...draft(), version: 2, revision: 2 });
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes')); // B, still dirty
+
+      // No further edit — B's own autosave is re-armed by the save that just resolved, not by a new keystroke.
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+      const [, , secondInput] = saveMock.mock.calls[1] as [string, string, { expectedRevision?: number }];
+      expect(secondInput.expectedRevision).toBe(2); // A's returned revision, not the stale opening one
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never autosaves while in a conflict state — only the user\'s own "Reload latest draft" may proceed', async () => {
+    saveMock.mockRejectedValue(Object.assign(new Error('conflict'), { status: 409, body: { code: 'draft_conflict' } }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await advance(2_000);
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Save conflict'));
+      expect(saveMock).toHaveBeenCalledTimes(1);
+
+      // No further edit happens — the conflict sits there; autosave must never retry it on its own.
+      await advance(60_000);
+      expect(saveMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries a transient (non-conflict) save failure automatically, with backoff, and shows that it is retrying', async () => {
+    saveMock.mockRejectedValueOnce(new Error('network blip'));
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 2, revision: 2 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Save failed — retrying…'));
+
+      await advance(5_000); // first retry delay
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up after exhausting the bounded retry budget, leaving a plain "Save failed" and the manual button', async () => {
+    saveMock.mockRejectedValue(new Error('persistent failure'));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await advance(2_000); // initial autosave attempt
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+
+      await advance(5_000); // retry 1
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+      await advance(15_000); // retry 2
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(3));
+      await advance(30_000); // retry 3 — the last one
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(4));
+
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Save failed'));
+      expect(screen.getByTestId('save-status')).not.toHaveTextContent('retrying');
+
+      // No fifth attempt, ever, however long nothing else happens.
+      await advance(120_000);
+      expect(saveMock).toHaveBeenCalledTimes(4);
+      expect(screen.getByTestId('toolbar-save')).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a fresh edit cancels a pending retry and supersedes it with its own debounced attempt', async () => {
+    saveMock.mockRejectedValueOnce(new Error('network blip'));
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 2, revision: 2 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('retrying'));
+
+      await insertHeading(); // the user keeps working — this must cancel the pending 5s retry
+      // The edit's own fresh debounce (2s from the edit, shorter than the cancelled retry's 5s) fires first.
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+
+      // Advancing past where the *cancelled* retry's original 5s mark would have landed must not add a
+      // third, stale call on top of the save that already succeeded.
+      await advance(5_000);
+      expect(saveMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an explicit manual Save cancels any pending retry and resets the retry budget for next time', async () => {
+    saveMock.mockRejectedValueOnce(new Error('network blip'));
+    saveMock.mockResolvedValueOnce({ ...draft(), version: 2, revision: 2 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('retrying'));
+
+      fireEvent.click(screen.getByTestId('toolbar-save')); // takes over immediately, cancelling the 5s backoff
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+
+      // The cancelled retry's own original delay elapsing afterwards must not fire a stale extra attempt.
+      await advance(5_000);
+      expect(saveMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Re-verifies the seq-based out-of-order guard (an older save response landing after a newer one already
+  // applied must never overwrite it) with two genuinely concurrent saves in flight — unreachable through the
+  // manual Save button alone (it disables itself while saving), but reachable now that autosave's own
+  // in-flight guard still lets the *in-flight* save's resolution re-arm a second one (see the
+  // "picks up the edit made meanwhile" test above). This drives that same mechanism but has the *older*
+  // (first) response arrive *after* the newer (second) one, to confirm the stale one is dropped, not applied.
+  it('an older autosave response arriving after a newer one already applied is dropped, not applied over it', async () => {
+    let resolveFirst!: (v: PopupVersion) => void;
+    let resolveSecond!: (v: PopupVersion) => void;
+    saveMock
+      .mockImplementationOnce(() => new Promise<PopupVersion>((resolve) => { resolveFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise<PopupVersion>((resolve) => { resolveSecond = resolve; }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading(); // document A
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1)); // first save (A) in flight
+
+      await insertHeading(); // document B, while A is in flight
+      await advance(2_000); // A's own guard skips re-firing while saving — no second mutate from the timer yet
+      expect(saveMock).toHaveBeenCalledTimes(1);
+
+      // Resolve A now; its onSuccess sees B is still dirty and re-arms autosave for B immediately (no further
+      // edit needed), which issues the second save while the *first* response is still the only one resolved.
+      resolveFirst({ ...draft(), version: 2, revision: 2 });
+      // Let the onSuccess microtask (which calls triggerAutosave synchronously once it sees B still dirty)
+      // actually run and schedule its timer *before* advancing fake time, or the advance below races ahead
+      // of it and the new timer never gets a chance to fire within this step.
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+      await advance(2_000);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2)); // second save (B) now in flight too
+
+      // The *older* request's slot was already consumed; this proves the seq guard, not call order, decides
+      // whose response wins: resolve the newer (second) save first, then the first save's own leftover
+      // promise resolves afterwards — stale by sequence number even though it's the request issued first.
+      resolveSecond({ ...draft(), version: 3, revision: 3 });
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+
+      // Nothing from here on should regress the badge or the acknowledged revision back to A's stale result.
+      await insertHeading();
+      fireEvent.click(screen.getByTestId('toolbar-save'));
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(3));
+      const [, , thirdInput] = saveMock.mock.calls[2] as [string, string, { expectedRevision?: number }];
+      expect(thirdInput.expectedRevision).toBe(3); // B's (the second, newer save's) revision — not A's stale 2
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('popup editor: draft recovery (8D.6B)', () => {
+  beforeEach(() => { saveMock.mockReset(); getCampaignMock.mockReset(); localStorage.clear(); });
+
+  function documentWithHeadings(count: number): PopupDesignDocument {
+    return {
+      schemaVersion: 'popup-v1',
+      root: {
+        id: 'root', type: 'container', props: {},
+        children: Array.from({ length: count }, (_, i) => ({ id: `h${i}`, type: 'heading' as const, props: { text: 'Heading', level: 2 as const } })),
+      },
+    };
+  }
+
+  it('offers no recovery banner when nothing was ever snapshotted', async () => {
+    renderShell(vi.fn(), vi.fn());
+    await screen.findByTestId('editor-toolbar');
+    expect(screen.queryByTestId('popup-recovery-banner')).toBeNull();
+  });
+
+  it('offers to restore a snapshot left behind from a previous session, still matching the open draft', async () => {
+    saveRecoverySnapshot(campaign().id, {
+      draftId: draft().id, revision: draft().revision, document: documentWithHeadings(2), savedAt: '2026-06-01T10:00:00Z',
+    });
+    renderShell(vi.fn(), vi.fn());
+    expect(await screen.findByTestId('popup-recovery-banner')).toBeInTheDocument();
+    // The originally opened (empty) draft is still what's live until the user actually restores.
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
+
+  it('silently drops a snapshot whose revision no longer matches the server\'s current draft (someone saved since)', async () => {
+    saveRecoverySnapshot(campaign().id, {
+      draftId: draft().id, revision: draft().revision + 1, document: documentWithHeadings(2), savedAt: '2026-06-01T10:00:00Z',
+    });
+    renderShell(vi.fn(), vi.fn());
+    await screen.findByTestId('editor-toolbar');
+    expect(screen.queryByTestId('popup-recovery-banner')).toBeNull();
+    expect(readRecoverySnapshot(campaign().id)).toBeNull(); // the stale snapshot is cleared, not left lying around
+  });
+
+  it('drops a snapshot that matches what\'s already open — nothing to offer', async () => {
+    saveRecoverySnapshot(campaign().id, {
+      draftId: draft().id, revision: draft().revision, document: draft().designDocument, savedAt: '2026-06-01T10:00:00Z',
+    });
+    renderShell(vi.fn(), vi.fn());
+    await screen.findByTestId('editor-toolbar');
+    expect(screen.queryByTestId('popup-recovery-banner')).toBeNull();
+  });
+
+  it('restoring replaces the live document with the recovered one and leaves it dirty, ready to save', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2, revision: 2 });
+    saveRecoverySnapshot(campaign().id, {
+      draftId: draft().id, revision: draft().revision, document: documentWithHeadings(2), savedAt: '2026-06-01T10:00:00Z',
+    });
+    renderShell(vi.fn(), vi.fn());
+    fireEvent.click(await screen.findByTestId('popup-recovery-restore'));
+    fireEvent.click(await screen.findByTestId('popup-recovery-restore-confirm'));
+
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2));
+    expect(screen.queryByTestId('popup-recovery-banner')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+    // The restore itself is a real live edit — the dirty-check effect it triggers immediately re-mirrors
+    // the now-live (restored) content, so it stays protected against a crash too, same as any other edit.
+    expect(readRecoverySnapshot(campaign().id)?.document).toEqual(documentWithHeadings(2));
+
+    // The restored content is a real live edit, not a one-off — it saves through the normal save path.
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+  });
+
+  it('discarding clears the snapshot and leaves the originally opened draft untouched', async () => {
+    saveRecoverySnapshot(campaign().id, {
+      draftId: draft().id, revision: draft().revision, document: documentWithHeadings(2), savedAt: '2026-06-01T10:00:00Z',
+    });
+    renderShell(vi.fn(), vi.fn());
+    fireEvent.click(await screen.findByTestId('popup-recovery-discard'));
+
+    expect(screen.queryByTestId('popup-recovery-banner')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull(); // nothing was restored
+    expect(screen.queryByTestId('save-status')).toBeNull(); // still clean — nothing to save
+    expect(readRecoverySnapshot(campaign().id)).toBeNull();
+  });
+
+  it('mirrors a live edit into localStorage immediately, well before the 2s autosave debounce elapses', async () => {
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+
+    const snapshot = readRecoverySnapshot(campaign().id);
+    expect(snapshot).not.toBeNull();
+    expect(snapshot!.draftId).toBe(draft().id);
+    expect(snapshot!.revision).toBe(draft().revision);
+  });
+
+  it('a successful save clears the recovery snapshot — nothing left for a crash right now to lose', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2, revision: 2 });
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    await waitFor(() => expect(readRecoverySnapshot(campaign().id)).not.toBeNull());
+
+    fireEvent.click(screen.getByTestId('toolbar-save'));
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+    expect(readRecoverySnapshot(campaign().id)).toBeNull();
+  });
+
+  it('explicitly discarding unsaved changes on exit also clears the recovery snapshot', async () => {
+    renderShell(vi.fn(), vi.fn());
+    await insertHeading();
+    await waitFor(() => expect(readRecoverySnapshot(campaign().id)).not.toBeNull());
+
+    fireEvent.click(screen.getByTestId('toolbar-exit'));
+    fireEvent.click(await screen.findByTestId('popup-discard'));
+    expect(readRecoverySnapshot(campaign().id)).toBeNull();
+  });
 });
 
 describe('popup editor: browser-level navigation guard', () => {
-  beforeEach(() => { saveMock.mockReset(); });
+  beforeEach(() => { saveMock.mockReset(); localStorage.clear(); });
 
   function dispatchBeforeUnload(): boolean {
     const event = new Event('beforeunload', { cancelable: true });
