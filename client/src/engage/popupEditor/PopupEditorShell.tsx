@@ -593,7 +593,7 @@ function EditorInner({
             </FormatCanvas>
           </div>
           <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
-            <PropertiesPanel />
+            <PropertiesPanel installationId={installation.id} />
           </div>
         </div>
       </StepIsolationProvider>

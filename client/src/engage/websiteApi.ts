@@ -447,6 +447,29 @@ export async function archivePopupCampaign(installationId: string, campaignId: s
   });
 }
 
+/** Phase 8D.6C: images reusable across a popup/campaign's Image component, scoped to one installation
+ * (not one campaign — the whole point is reuse across campaigns). `uploadWebsiteAsset` sends a `FormData`
+ * body; `fetchAPI` (apiCore.ts) already skips setting `Content-Type` for one, so the browser supplies its
+ * own multipart boundary. */
+export interface WebsiteAsset {
+  url: string;
+  name: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+export async function listWebsiteAssets(installationId: string): Promise<WebsiteAsset[]> {
+  const body = await fetchAPI<{ assets: WebsiteAsset[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/assets`);
+  return body.assets;
+}
+export async function uploadWebsiteAsset(installationId: string, file: File): Promise<WebsiteAsset> {
+  const form = new FormData();
+  form.append('file', file);
+  return fetchAPI<WebsiteAsset>(`/engage/website/installations/${encodeURIComponent(installationId)}/assets`, {
+    method: 'POST',
+    body: form,
+  });
+}
+
 /** Revoke one visitor. A repeated call reports the original actor and time. */
 export async function revokeWebsiteVisitor(id: string): Promise<VisitorRevokeResult> {
   const body = await fetchAPI<VisitorRevokeResult>(`/engage/website/visitors/${encodeURIComponent(id)}/revoke`, {

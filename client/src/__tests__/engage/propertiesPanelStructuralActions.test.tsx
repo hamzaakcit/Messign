@@ -32,7 +32,7 @@ function mountSelected(root: PopupNode, selectId: string) {
   const result = render(
     <Editor resolver={CRAFT_RESOLVER}>
       <Frame data={nodes} />
-      <PropertiesPanel />
+      <PropertiesPanel installationId="11111111-1111-1111-1111-111111111111" />
       <SelectOnMount id={selectId} />
       <Capture onReady={(q) => { query = q; }} />
     </Editor>,

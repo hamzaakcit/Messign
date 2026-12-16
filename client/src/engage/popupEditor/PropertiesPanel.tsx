@@ -3,8 +3,8 @@ import { useEditor } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
 import {
-  ColorPropertyField, DateTimePropertyField, MultilinePropertyField, NumberPropertyField, PropertyGroup,
-  SegmentedPropertyField, SelectPropertyField, TextPropertyField, TogglePropertyField,
+  ColorPropertyField, DateTimePropertyField, ImagePropertyField, MultilinePropertyField, NumberPropertyField,
+  PropertyGroup, SegmentedPropertyField, SelectPropertyField, TextPropertyField, TogglePropertyField,
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
 import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
@@ -48,10 +48,10 @@ function readProp(props: Record<string, unknown>, field: PropertyFieldDef): unkn
 }
 
 function GenericField({
-  field, props, setProp, setPropThrottled, testIdBase,
+  field, props, setProp, setPropThrottled, testIdBase, installationId,
 }: {
   field: PropertyFieldDef; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
-  setPropThrottled: (key: string, value: unknown) => void; testIdBase: string;
+  setPropThrottled: (key: string, value: unknown) => void; testIdBase: string; installationId: string;
 }): JSX.Element {
   const value = readProp(props, field);
   // A required field (`optional: false`) is always present (every node is created with it already set —
@@ -132,6 +132,13 @@ function GenericField({
           onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
         />
       );
+    case 'image':
+      return (
+        <ImagePropertyField
+          label={field.label} value={String(value ?? '')} installationId={installationId}
+          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+        />
+      );
     case 'datetime':
       return (
         <DateTimePropertyField
@@ -152,10 +159,10 @@ function GenericField({
 }
 
 function RegistryFields({
-  type, props, setProp, setPropThrottled,
+  type, props, setProp, setPropThrottled, installationId,
 }: {
   type: string; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
-  setPropThrottled: (key: string, value: unknown) => void;
+  setPropThrottled: (key: string, value: unknown) => void; installationId: string;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
   if (fields.length === 0) {
@@ -176,7 +183,7 @@ function RegistryFields({
             {groupFields.map((field) => (
               <GenericField
                 key={field.key} field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
-                testIdBase={`prop-${type}`}
+                testIdBase={`prop-${type}`} installationId={installationId}
               />
             ))}
           </PropertyGroup>
@@ -309,7 +316,7 @@ function ResponsiveSection({
   );
 }
 
-export function PropertiesPanel(): JSX.Element {
+export function PropertiesPanel({ installationId }: { installationId: string }): JSX.Element {
   const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
   const { selected, actions, query } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
@@ -395,7 +402,10 @@ export function PropertiesPanel(): JSX.Element {
       )}
 
       {hasRegistryEntry ? (
-        <RegistryFields type={selected.type} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled} />
+        <RegistryFields
+          type={selected.type} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
+          installationId={installationId}
+        />
       ) : (
         <>
           <div>

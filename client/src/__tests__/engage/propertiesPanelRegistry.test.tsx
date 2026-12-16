@@ -5,6 +5,13 @@ import { CRAFT_RESOLVER } from '../../engage/popupEditor/craftComponents.js';
 import { popupDocumentToCraftNodes } from '../../engage/popupEditor/craftSchema.js';
 import { PropertiesPanel } from '../../engage/popupEditor/PropertiesPanel.js';
 import type { PopupDesignDocument, PopupNode } from '../../../../sdk/src/popupSchema.js';
+import type { WebsiteAsset } from '../../engage/websiteApi.js';
+
+// Phase 8D.6C: the image type's `src` field now renders `ImagePropertyField` (a picker backed by
+// websiteApi.ts), not a plain URL text field — mocked here so this file stays a pure Craft.js-engine test
+// with no real network/installation dependency, matching every other type's coverage in this file.
+const { listWebsiteAssets, uploadWebsiteAsset } = vi.hoisted(() => ({ listWebsiteAssets: vi.fn(), uploadWebsiteAsset: vi.fn() }));
+vi.mock('../../engage/websiteApi.js', () => ({ listWebsiteAssets, uploadWebsiteAsset }));
 
 /**
  * Phase 8D.3F: real-Craft.js-engine coverage for the property registry's remaining 12 component types
@@ -25,7 +32,7 @@ function mountSelected(root: PopupNode, selectId: string) {
   return render(
     <Editor resolver={CRAFT_RESOLVER}>
       <Frame data={nodes} />
-      <PropertiesPanel />
+      <PropertiesPanel installationId="11111111-1111-1111-1111-111111111111" />
       <SelectOnMount id={selectId} />
     </Editor>,
   );
@@ -109,5 +116,19 @@ describe('PropertiesPanel: remaining component inspectors (8D.3F)', () => {
     mountSelected({ id: 'root', type: 'container', props: {}, children: [{ id: 'cl1', type: 'close_button', props: {} }] }, 'cl1');
     await waitFor(() => expect(screen.getByTestId('prop-close_button-ariaLabel')).toBeInTheDocument());
     expect(screen.queryByLabelText('Reset Accessible label to default')).toBeNull(); // absent, nothing to reset yet
+  });
+
+  it('image: src renders the asset-picker control, scoped to this editor\'s own installation, and choosing an asset commits via setProp (8D.6C)', async () => {
+    const asset: WebsiteAsset = { url: 'https://cdn.example.com/picked.png', name: 'picked.png', sizeBytes: 1, createdAt: '2026-01-01T00:00:00.000Z' };
+    listWebsiteAssets.mockResolvedValue([asset]);
+    mountSelected({ id: 'root', type: 'container', props: {}, children: [{ id: 'img1', type: 'image', props: { src: '' } }] }, 'img1');
+    await waitFor(() => expect(screen.getByTestId('prop-image-src')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('prop-image-src'));
+    await waitFor(() => expect(listWebsiteAssets).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111'));
+    await waitFor(() => expect(screen.getByTestId('prop-image-src-asset-picked.png')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('prop-image-src-asset-picked.png'));
+    await waitFor(() => expect(screen.getByText('https://cdn.example.com/picked.png')).toBeInTheDocument());
   });
 });

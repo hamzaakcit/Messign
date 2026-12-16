@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Image as ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
 import { inputClass, selectClass } from '../ui';
+import { listWebsiteAssets, uploadWebsiteAsset, type WebsiteAsset } from '../websiteApi';
 
 // 8D.4G convention (see LayersPanel.tsx's own buttons) — every clickable control in this module gets a
 // visible focus ring, audited and applied here for the responsive-override reset/segmented controls (8D.5H).
@@ -299,6 +300,133 @@ export function DateTimePropertyField({
         onBlur={commit}
         className={inputClass}
       />
+    </FieldShell>
+  );
+}
+
+/**
+ * Phase 8D.6C: a compact picker for the Image component's `src` — upload a new image, or reuse one
+ * already uploaded to this installation, writing the resulting storage URL straight into the same `src`
+ * field the plain URL field used before. No document-schema change: `popupSchema.ts`'s `imageSrc`
+ * validator already accepts any safe http(s) URL, this one included. Assets are fetched lazily, only once
+ * the picker is actually opened, and kept for the life of this field instance — the gallery is a
+ * reuse-across-campaigns convenience, not a cache that needs to stay in sync with the server in real time.
+ */
+export function ImagePropertyField({
+  label, value, installationId, onCommit, onReset, testId,
+}: {
+  label: string; value: string; installationId: string; onCommit: (v: string) => void; onReset?: () => void; testId?: string;
+}): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [assets, setAssets] = useState<WebsiteAsset[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  useEffect(() => setPreviewFailed(false), [value]);
+
+  function openPicker(): void {
+    setOpen(true);
+    setError(null);
+    if (assets !== null || loading) return;
+    setLoading(true);
+    listWebsiteAssets(installationId)
+      .then(setAssets)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load images.'))
+      .finally(() => setLoading(false));
+  }
+
+  function choose(url: string): void {
+    onCommit(url);
+    setOpen(false);
+  }
+
+  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // lets the same file be re-selected later (e.g. after a failed upload)
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const asset = await uploadWebsiteAsset(installationId, file);
+      setAssets((prev) => [asset, ...(prev ?? [])]);
+      choose(asset.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <FieldShell label={label} onReset={onReset}>
+      <div className="space-y-2">
+        <button
+          type="button"
+          data-testid={testId}
+          onClick={() => (open ? setOpen(false) : openPicker())}
+          className={`flex w-full items-center gap-2 rounded-md border border-app-border p-1.5 text-left ${FOCUS_RING}`}
+        >
+          {value && !previewFailed ? (
+            <img src={value} alt="" onError={() => setPreviewFailed(true)} className="h-8 w-8 shrink-0 rounded object-cover" />
+          ) : (
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-app-muted/10 text-app-muted">
+              <ImageIcon className="h-4 w-4" />
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-xs text-app-text">{value || 'No image selected'}</span>
+        </button>
+
+        {open && (
+          <div className="space-y-2 rounded-md border border-app-border p-2" data-testid={testId ? `${testId}-picker` : undefined}>
+            <label
+              className={`flex items-center justify-center gap-1.5 rounded-md border border-dashed border-app-border py-2 text-xs text-app-muted hover:text-app-text ${uploading ? 'pointer-events-none opacity-60' : 'cursor-pointer'}`}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {uploading ? 'Uploading…' : 'Upload image'}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                disabled={uploading}
+                onChange={(e) => { void handleUpload(e); }}
+                data-testid={testId ? `${testId}-upload` : undefined}
+              />
+            </label>
+
+            {error && <p className="text-[11px] text-red-600" role="alert">{error}</p>}
+
+            {loading && <p className="text-[11px] text-app-muted">Loading images…</p>}
+            {!loading && assets && assets.length > 0 && (
+              <div className="grid grid-cols-4 gap-1.5" data-testid={testId ? `${testId}-gallery` : undefined}>
+                {assets.map((asset) => (
+                  <button
+                    key={asset.url}
+                    type="button"
+                    onClick={() => choose(asset.url)}
+                    title={asset.name}
+                    data-testid={testId ? `${testId}-asset-${asset.name}` : undefined}
+                    className={`aspect-square overflow-hidden rounded ${FOCUS_RING} ${asset.url === value ? 'ring-2 ring-primary-500' : ''}`}
+                  >
+                    <img src={asset.url} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+            {!loading && assets && assets.length === 0 && (
+              <p className="text-[11px] text-app-muted">No images uploaded yet for this installation.</p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className={`flex w-full items-center justify-center gap-1 rounded-md py-1 text-[11px] text-app-muted hover:text-app-text ${FOCUS_RING}`}
+            >
+              <X className="h-3 w-3" /> Close
+            </button>
+          </div>
+        )}
+      </div>
     </FieldShell>
   );
 }
