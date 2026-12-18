@@ -144,19 +144,28 @@ async function matchOrCreateProfile(c: PoolClient, orgId: string, email: string 
 export interface LiveCampaignVersion { versionId: string; document: PopupDesignDocument }
 
 /**
- * Loads the currently published version of one specific campaign, but only if the campaign is still
- * actually live (same status/window condition `popupPublic.ts`'s `loadEligibleCampaigns` uses) — a
- * paused, archived, draft, or not-yet/no-longer-scheduled campaign has no live version here, by design,
- * so a leftover client-side form from a page the visitor still has open cannot capture a lead once the
- * admin has taken the campaign off the air.
+ * Loads one specific published version, identified by `versionId` (the one the SDK was actually showing
+ * the visitor when they submitted — Phase 8J, a campaign can have several concurrently-live variants, so
+ * "the" live version no longer identifies a single row), but only if the campaign is still actually live
+ * overall (same status/window condition `popupPublic.ts`'s `loadEligibleCampaigns` uses) and `versionId`
+ * really is the current (non-superseded) published version of one of that campaign's variants — a paused,
+ * archived, draft, or not-yet/no-longer-scheduled campaign has no live version here, by design, so a
+ * leftover client-side form from a page the visitor still has open cannot capture a lead once the admin
+ * has taken the campaign off the air. Deliberately NOT filtered to `variant.status = 'running'`: a visitor
+ * who already had the form open when an admin paused that exact variant mid-session should still be able
+ * to submit it, same as pausing a whole campaign never invalidates a draft already open in an editor tab.
  */
-export async function loadLiveCampaignVersion(orgId: string, installationId: string, campaignId: string): Promise<LiveCampaignVersion | null> {
+export async function loadLiveCampaignVersion(
+  orgId: string, installationId: string, campaignId: string, versionId: string,
+): Promise<LiveCampaignVersion | null> {
   return withEngageTenant(orgId, async (c) => {
     const r = await c.query<{ version_id: string; design_document: unknown }>(
       `SELECT v.id AS version_id, v.design_document
          FROM engage.website_popup_campaigns c
+         JOIN engage.website_popup_campaign_variants variant
+           ON variant.organization_id = c.organization_id AND variant.campaign_id = c.id
          JOIN engage.website_popup_campaign_versions v
-           ON v.organization_id = c.organization_id AND v.campaign_id = c.id
+           ON v.organization_id = c.organization_id AND v.variant_id = variant.id AND v.id = $4
           AND v.published_at IS NOT NULL AND v.superseded_at IS NULL
         WHERE c.organization_id = $1 AND c.installation_id = $2 AND c.id = $3
           AND (
@@ -164,7 +173,7 @@ export async function loadLiveCampaignVersion(orgId: string, installationId: str
             OR (c.status = 'scheduled' AND c.scheduled_at <= now() AND (c.ends_at IS NULL OR c.ends_at > now()))
           )
         LIMIT 1`,
-      [orgId, installationId, campaignId],
+      [orgId, installationId, campaignId, versionId],
     );
     const row = r.rows[0];
     if (!row) return null;

@@ -26,22 +26,27 @@ function signingKey(masterKey: Buffer): Buffer {
   return createHash('sha256').update(Buffer.concat([masterKey, Buffer.from('engage:popup-preview-token:v1')])).digest();
 }
 
-function signaturePart(campaignId: string, organizationId: string, installationId: string, expiresAtMs: number, keyId: string, masterKey: Buffer): string {
-  return createHmac('sha256', signingKey(masterKey)).update(`${campaignId}.${organizationId}.${installationId}.${expiresAtMs}.${keyId}`).digest('base64url');
+function signaturePart(
+  campaignId: string, organizationId: string, installationId: string, variantId: string, expiresAtMs: number, keyId: string, masterKey: Buffer,
+): string {
+  return createHmac('sha256', signingKey(masterKey)).update(`${campaignId}.${organizationId}.${installationId}.${variantId}.${expiresAtMs}.${keyId}`).digest('base64url');
 }
 
-/** Issued once per "Preview on site" click; never stored. `now` is injectable for tests only. */
+/** Issued once per "Preview on site" click; never stored. `now` is injectable for tests only. `variantId`
+ * (Phase 8J) scopes the preview to one specific variant's draft — the admin previewing campaign content
+ * wants to see the exact variant they're editing, not whichever one a weighted visitor assignment would
+ * land on. */
 export function issuePreviewToken(
-  campaignId: string, organizationId: string, installationId: string, now: () => number = Date.now, keyring: Keyring = loadKeyring(),
+  campaignId: string, organizationId: string, installationId: string, variantId: string, now: () => number = Date.now, keyring: Keyring = loadKeyring(),
 ): string {
   const keyId = keyring.currentId;
   const masterKey = keyring.keys.get(keyId)!;
   const expiresAtMs = now() + PREVIEW_TOKEN_TTL_MS;
-  const sig = signaturePart(campaignId, organizationId, installationId, expiresAtMs, keyId, masterKey);
-  return `${campaignId}.${organizationId}.${installationId}.${expiresAtMs}.${keyId}.${sig}`;
+  const sig = signaturePart(campaignId, organizationId, installationId, variantId, expiresAtMs, keyId, masterKey);
+  return `${campaignId}.${organizationId}.${installationId}.${variantId}.${expiresAtMs}.${keyId}.${sig}`;
 }
 
-export interface PreviewTokenClaims { campaignId: string; organizationId: string; installationId: string }
+export interface PreviewTokenClaims { campaignId: string; organizationId: string; installationId: string; variantId: string }
 
 /**
  * Verifies shape, signature and expiry only — it does not look up the campaign row. The caller still has
@@ -51,16 +56,16 @@ export interface PreviewTokenClaims { campaignId: string; organizationId: string
 export function verifyPreviewToken(token: unknown, keyring: Keyring = loadKeyring(), now: () => number = Date.now): PreviewTokenClaims | null {
   if (typeof token !== 'string' || token.length < 1 || token.length > MAX_TOKEN_LEN) return null;
   const parts = token.split('.');
-  if (parts.length !== 6) return null;
-  const [campaignId, organizationId, installationId, expiresAtRaw, keyId, sig] = parts as [string, string, string, string, string, string];
-  if (!UUID_RE.test(campaignId) || !UUID_RE.test(organizationId) || !UUID_RE.test(installationId)) return null;
+  if (parts.length !== 7) return null;
+  const [campaignId, organizationId, installationId, variantId, expiresAtRaw, keyId, sig] = parts as [string, string, string, string, string, string, string];
+  if (!UUID_RE.test(campaignId) || !UUID_RE.test(organizationId) || !UUID_RE.test(installationId) || !UUID_RE.test(variantId)) return null;
   if (!/^[0-9]{1,20}$/.test(expiresAtRaw) || !KEY_ID_RE.test(keyId) || !SIG_RE.test(sig)) return null;
   const expiresAtMs = Number(expiresAtRaw);
   if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now()) return null;
   const masterKey = keyring.keys.get(keyId);
   if (!masterKey) return null;
-  const expected = Buffer.from(signaturePart(campaignId, organizationId, installationId, expiresAtMs, keyId, masterKey));
+  const expected = Buffer.from(signaturePart(campaignId, organizationId, installationId, variantId, expiresAtMs, keyId, masterKey));
   const got = Buffer.from(sig);
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
-  return { campaignId, organizationId, installationId };
+  return { campaignId, organizationId, installationId, variantId };
 }

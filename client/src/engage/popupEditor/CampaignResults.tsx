@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  activatePopupCampaign, archivePopupCampaign, createPopupPreviewLink, getPopupCampaignStats, listPopupLeads,
-  pausePopupCampaign, publishPopupDraft, schedulePopupCampaign, unschedulePopupCampaign,
-  type PopupCampaign, type WebsiteInstallation,
+  activatePopupCampaign, archivePopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaignStats, listPopupLeads,
+  pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant, schedulePopupCampaign, selectPopupVariantWinner,
+  unschedulePopupCampaign, updatePopupVariant,
+  type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
 
@@ -180,8 +181,164 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
   );
 }
 
-export function CampaignResults({ installation, campaign, onClose }: {
-  installation: WebsiteInstallation; campaign: PopupCampaign; onClose: () => void;
+const VARIANT_STATUS_LABEL: Record<PopupVariant['status'], string> = { running: 'Running', paused: 'Paused', completed: 'Completed' };
+const VARIANT_STATUS_STYLE: Record<PopupVariant['status'], string> = {
+  running: 'bg-emerald-500/15 text-emerald-700',
+  paused: 'bg-amber-500/15 text-amber-700',
+  completed: 'bg-app-muted/15 text-app-muted',
+};
+
+/** One row of the A/B experiment (Phase 8J): this variant's own design-edit entry point, traffic-weight
+ * editor, pause/resume, "declare winner", and its own slice of the campaign's stats, if any have come in
+ * yet (a brand-new variant has none). */
+function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; variant: PopupVariant; stats: PopupVariantStats | undefined;
+  onEditDesign: () => void;
+}): JSX.Element {
+  const qc = useQueryClient();
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['engage', 'website', 'popup-campaigns', installation.id] });
+  const [weight, setWeight] = useState(String(variant.trafficWeight));
+  const [confirmingWinner, setConfirmingWinner] = useState(false);
+
+  const saveWeight = useMutation({
+    mutationFn: () => updatePopupVariant(installation.id, campaign.id, variant.id, { trafficWeight: Number(weight) }),
+    onSuccess: invalidate,
+  });
+  const pause = useMutation({ mutationFn: () => pausePopupVariant(installation.id, campaign.id, variant.id), onSuccess: invalidate });
+  const resume = useMutation({ mutationFn: () => resumePopupVariant(installation.id, campaign.id, variant.id), onSuccess: invalidate });
+  const publish = useMutation({ mutationFn: () => publishPopupDraft(installation.id, campaign.id, variant.id), onSuccess: invalidate });
+  const selectWinner = useMutation({
+    mutationFn: () => selectPopupVariantWinner(installation.id, campaign.id, variant.id),
+    onSuccess: async () => { setConfirmingWinner(false); await invalidate(); },
+  });
+
+  const weightChanged = weight !== String(variant.trafficWeight);
+  const hasUnpublishedEdits = variant.current === null || variant.draft.id !== variant.current.id;
+
+  return (
+    <div className="space-y-2 rounded-md border border-app-border p-3" data-testid={`popup-variant-${variant.id}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium text-app-text">{variant.name}</p>
+          <span className={`rounded px-2 py-0.5 text-xs font-medium ${VARIANT_STATUS_STYLE[variant.status]}`}>{VARIANT_STATUS_LABEL[variant.status]}</span>
+          {variant.isWinner && <span className="rounded bg-primary-500/15 px-2 py-0.5 text-xs font-medium text-primary-600">Winner</span>}
+        </div>
+        <Button onClick={onEditDesign} testId={`popup-variant-edit-${variant.id}`}>Edit design</Button>
+      </div>
+
+      {stats && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid={`popup-variant-stats-${variant.id}`}>
+          <StatTile label="Impressions" value={stats.impressions.toLocaleString()} />
+          <StatTile label="Clicks" value={stats.clicks.toLocaleString()} />
+          <StatTile label="Leads" value={stats.leads.toLocaleString()} />
+          <StatTile label="Conversion rate" value={`${(stats.conversionRate * 100).toFixed(1)}%`} />
+        </div>
+      )}
+
+      <ErrorLine error={saveWeight.error ?? pause.error ?? resume.error ?? publish.error ?? selectWinner.error} />
+
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Traffic weight" hint="Relative share among running variants">
+          <input
+            type="number" min={0} step={1} value={weight} onChange={(e) => setWeight(e.target.value)}
+            className={`${inputClass} w-24`} data-testid={`popup-variant-weight-${variant.id}`}
+          />
+        </Field>
+        <Button onClick={() => saveWeight.mutate()} disabled={!weightChanged || saveWeight.isPending} testId={`popup-variant-weight-save-${variant.id}`}>
+          {saveWeight.isPending ? 'Saving…' : 'Save weight'}
+        </Button>
+        {hasUnpublishedEdits && (
+          <Button onClick={() => publish.mutate()} disabled={publish.isPending} testId={`popup-variant-publish-${variant.id}`}>
+            {publish.isPending ? 'Publishing…' : 'Publish latest edits'}
+          </Button>
+        )}
+        {variant.status === 'running' && !variant.isWinner && (
+          <Button onClick={() => pause.mutate()} disabled={pause.isPending} testId={`popup-variant-pause-${variant.id}`}>
+            {pause.isPending ? 'Pausing…' : 'Pause'}
+          </Button>
+        )}
+        {variant.status === 'paused' && (
+          <Button onClick={() => resume.mutate()} disabled={resume.isPending} testId={`popup-variant-resume-${variant.id}`}>
+            {resume.isPending ? 'Resuming…' : 'Resume'}
+          </Button>
+        )}
+        {!variant.isWinner && variant.status !== 'completed' && campaign.variants.length > 1 && !confirmingWinner && (
+          <Button kind="primary" onClick={() => setConfirmingWinner(true)} testId={`popup-variant-select-winner-open-${variant.id}`}>
+            Declare winner
+          </Button>
+        )}
+      </div>
+
+      {confirmingWinner && (
+        <div role="group" aria-labelledby={`winner-title-${variant.id}`} className="space-y-2 rounded-md border border-primary-500/40 bg-primary-500/5 p-3">
+          <p id={`winner-title-${variant.id}`} className="text-sm font-medium text-app-text">Make "{variant.name}" the sole winner?</p>
+          <p className="text-sm text-app-text">It will receive all traffic going forward; every other variant stops serving (its own stats stay on record).</p>
+          <div className="flex flex-wrap gap-2">
+            <Button kind="primary" onClick={() => selectWinner.mutate()} disabled={selectWinner.isPending} testId={`popup-variant-select-winner-confirm-${variant.id}`}>
+              {selectWinner.isPending ? 'Confirming…' : 'Yes, declare winner'}
+            </Button>
+            <Button onClick={() => setConfirmingWinner(false)} disabled={selectWinner.isPending}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddVariantForm({ installation, campaign, onDone }: { installation: WebsiteInstallation; campaign: PopupCampaign; onDone: () => void }): JSX.Element {
+  const [name, setName] = useState('');
+  const qc = useQueryClient();
+  const create = useMutation({
+    mutationFn: () => createPopupVariant(installation.id, campaign.id, { name: name.trim() }),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['engage', 'website', 'popup-campaigns', installation.id] }); onDone(); },
+  });
+  return (
+    <div className="space-y-2 rounded-md border border-app-border p-3" data-testid="popup-variant-new-form">
+      <Field label="Variant name">
+        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="Challenger" data-testid="popup-variant-new-name" />
+      </Field>
+      <ErrorLine error={create.error} />
+      <div className="flex gap-2">
+        <Button kind="primary" onClick={() => create.mutate()} disabled={!name.trim() || create.isPending} testId="popup-variant-new-create">
+          {create.isPending ? 'Creating…' : 'Create variant'}
+        </Button>
+        <Button onClick={onDone} disabled={create.isPending}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Phase 8J — the A/B experiment's arms: one row per variant (design, traffic weight, status, its own
+ * stats slice), plus a way to add a new one. Always rendered, even for a single-variant (Control-only)
+ * campaign, so "add a variant" is always one click away. */
+function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; variantStats: PopupVariantStats[] | undefined;
+  onEditVariant: (variantId?: string) => void;
+}): JSX.Element {
+  const [adding, setAdding] = useState(false);
+  const sorted = [...campaign.variants].sort((a, b) => a.position - b.position);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-app-muted">A/B test variants</p>
+        {!adding && <Button onClick={() => setAdding(true)} testId="popup-variant-new-open">Add variant</Button>}
+      </div>
+      {adding && <AddVariantForm installation={installation} campaign={campaign} onDone={() => setAdding(false)} />}
+      <div className="space-y-2">
+        {sorted.map((variant) => (
+          <VariantRow
+            key={variant.id} installation={installation} campaign={campaign} variant={variant}
+            stats={variantStats?.find((v) => v.variantId === variant.id)}
+            onEditDesign={() => onEditVariant(variant.position === 0 ? undefined : variant.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function CampaignResults({ installation, campaign, onClose, onEditVariant }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; onClose: () => void; onEditVariant: (variantId?: string) => void;
 }): JSX.Element {
   const stats = useQuery({
     queryKey: ['engage', 'website', 'popup-campaigns', installation.id, campaign.id, 'stats'],
@@ -211,6 +368,8 @@ export function CampaignResults({ installation, campaign, onClose }: {
           <StatTile label="Conversion rate" value={`${(stats.data.conversionRate * 100).toFixed(1)}%`} />
         </div>
       )}
+
+      <VariantsPanel installation={installation} campaign={campaign} variantStats={stats.data?.variants} onEditVariant={onEditVariant} />
 
       <div>
         <p className="mb-2 text-xs font-medium text-app-muted">Captured leads</p>

@@ -147,23 +147,31 @@ function shadowOf(el: Element | null): ShadowRoot | null {
   return (el as unknown as { shadowRoot?: ShadowRoot } | null)?.shadowRoot ?? null;
 }
 
+/** Builds a single-variant eligible campaign in the Phase 8J wire shape. `versionId`/`format`/
+ * `designDocument`/`variantId`/`trafficWeight` shape that one variant (as every existing call site here
+ * expects); pass `variants` directly to test a real multi-variant A/B experiment. */
 function campaignWire(overrides: Partial<Record<string, unknown>> = {}) {
+  const { versionId, format, designDocument, variantId, trafficWeight, variants, ...rest } = overrides;
   return {
     campaignId: 'c1',
-    versionId: 'v1',
-    format: 'centered_modal',
     trigger: { type: 'page_load' },
-    designDocument: {
-      schemaVersion: 'popup-v1',
-      root: {
-        id: 'root', type: 'container', props: {},
-        children: [
-          { id: 'h1', type: 'heading', props: { text: 'Get 15% off', level: 1 } },
-          { id: 'close1', type: 'close_button', props: {} },
-        ],
+    variants: variants ?? [{
+      variantId: variantId ?? 'var1',
+      trafficWeight: trafficWeight ?? 100,
+      versionId: versionId ?? 'v1',
+      format: format ?? 'centered_modal',
+      designDocument: designDocument ?? {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [
+            { id: 'h1', type: 'heading', props: { text: 'Get 15% off', level: 1 } },
+            { id: 'close1', type: 'close_button', props: {} },
+          ],
+        },
       },
-    },
-    ...overrides,
+    }],
+    ...rest,
   };
 }
 
@@ -423,6 +431,73 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
   });
 });
 
+describe('Phase 8J: A/B testing variant assignment (real built runtime + popup chunk, JSDOM)', () => {
+  const VARIANT_KEY = `msdk:v1:popup:variant:${SITE}:c1`;
+  function twoVariantWire() {
+    return campaignWire({
+      variants: [
+        {
+          variantId: 'control', trafficWeight: 50, versionId: 'v-control', format: 'centered_modal',
+          designDocument: {
+            schemaVersion: 'popup-v1',
+            root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Control offer', level: 1 } }] },
+          },
+        },
+        {
+          variantId: 'challenger', trafficWeight: 50, versionId: 'v-challenger', format: 'centered_modal',
+          designDocument: {
+            schemaVersion: 'popup-v1',
+            root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Challenger offer', level: 1 } }] },
+          },
+        },
+      ],
+    });
+  }
+
+  it('honors a pre-existing stored fraction: a low fraction mounts the control variant, with attribution on its own ids', async () => {
+    const page = open(baseHandler([twoVariantWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VARIANT_KEY, '0');
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    expect(shadowOf(popupHost(page))?.textContent).toContain('Control offer');
+    await until(() => page.calls.some((c) => pathOf(c) === EVENTS && JSON.stringify(bodyOf(c)).includes('popup_impression')), 'impression reported');
+    const eventsCall = page.calls.find((c) => pathOf(c) === EVENTS && JSON.stringify(bodyOf(c)).includes('popup_impression'))!;
+    const sent = JSON.stringify(bodyOf(eventsCall));
+    expect(sent).toContain('v-control');
+    expect(sent).toContain('"control"');
+    // The stored fraction is never overwritten once read — the same visitor must keep the same bucket.
+    expect(page.window.localStorage.getItem(VARIANT_KEY)).toBe('0');
+  });
+
+  it('honors a pre-existing stored fraction landing in the second bucket: mounts the challenger variant', async () => {
+    const page = open(baseHandler([twoVariantWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VARIANT_KEY, '0.9');
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    expect(shadowOf(popupHost(page))?.textContent).toContain('Challenger offer');
+  });
+
+  it('generates and persists a fresh fraction in [0, 1) when none is stored yet, for a new visitor', async () => {
+    const page = open(baseHandler([twoVariantWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    expect(page.window.localStorage.getItem(VARIANT_KEY)).toBeNull();
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const stored = Number(page.window.localStorage.getItem(VARIANT_KEY));
+    expect(Number.isFinite(stored)).toBe(true);
+    expect(stored).toBeGreaterThanOrEqual(0);
+    expect(stored).toBeLessThan(1);
+  });
+});
+
 // §12 of the MVP journey: admin "Preview on site". A token's real signature is verified server-side only
 // (popupPreviewToken.ts); here the mock server accepts whatever shape-valid token the client sends, since
 // this suite is testing the SDK's own behavior around the preview, not the token scheme itself.
@@ -435,8 +510,11 @@ function previewUrl(campaignId = PREVIEW_CAMPAIGN, token = PREVIEW_TOKEN): strin
 
 describe('website pop-up preview-on-site (real built runtime + popup chunk, JSDOM)', () => {
   it('mounts the draft from the URL preview params with no eligibility fetch and no analytics/lead traffic, even on submit', async () => {
-    const withForm = campaignWire({
-      campaignId: PREVIEW_CAMPAIGN, versionId: 'draft-v7',
+    // The preview wire shape (`PopupPreviewWire`, schema.ts) is unchanged by Phase 8J's variants[] rework
+    // of the eligibility list: a preview is always one specific variant's one specific draft, so it stays
+    // flat (campaignId/versionId/format/designDocument), never wrapped in a `variants` array.
+    const withForm = {
+      campaignId: PREVIEW_CAMPAIGN, versionId: 'draft-v7', format: 'centered_modal',
       designDocument: {
         schemaVersion: 'popup-v1',
         root: {
@@ -447,7 +525,7 @@ describe('website pop-up preview-on-site (real built runtime + popup chunk, JSDO
           }],
         },
       },
-    });
+    };
     // autoInit (data-site-key) means `init` itself still runs its own /resolve the same as any real page
     // load — the preview path is additional to that, not a replacement for the rest of boot.
     const page = open((call) => {

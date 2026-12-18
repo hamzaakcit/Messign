@@ -596,6 +596,37 @@ function recordPopupSuppression(siteKey: string, campaignId: string): void {
   writeFrequencyRecord(siteKey, campaignId, { ...readFrequencyRecord(siteKey, campaignId), suppressed: true });
 }
 
+/** Phase 8J A/B testing: this visitor's stable `[0, 1)` bucket fraction per `(siteKey, campaignId)`,
+ * generated once on first eligibility check and reused forever (localStorage, mirroring the frequency-cap
+ * state above) so `pickVariant` (popup.ts) always lands the same visitor in the same variant, across
+ * reloads and the debounced SPA-navigation `refresh()`. Never re-rolled once stored, even if the stored
+ * value looks stale — a visitor's bucket must not change mid-experiment. */
+function popupVariantAssignmentKey(siteKey: string, campaignId: string): string {
+  return `msdk:v1:popup:variant:${siteKey}:${campaignId}`;
+}
+
+function readPopupVariantAssignment(siteKey: string, campaignId: string): number {
+  const storage = store();
+  const key = popupVariantAssignmentKey(siteKey, campaignId);
+  if (storage) {
+    try {
+      const raw = Number(storage.getItem(key));
+      if (Number.isFinite(raw) && raw >= 0 && raw < 1) return raw;
+    } catch {
+      /* fall through to a fresh fraction, best effort only */
+    }
+  }
+  const fraction = Math.random();
+  if (storage) {
+    try {
+      storage.setItem(key, String(fraction));
+    } catch {
+      /* A blocked/full store just means this fraction won't persist past this page view. */
+    }
+  }
+  return fraction;
+}
+
 /** Phase 8F trigger engine's hook into the generic track pipeline: `custom_event` and its fixed-name
  * sugar (`product_viewed`/`cart_add`/`checkout_started`) need to know the moment a matching
  * `Messign('track', name, ...)` call happens, for as long as the popup chunk's watcher is listening —
@@ -1316,6 +1347,7 @@ function buildPopupHost(siteKey: string): PopupHost {
     getFrequencyState: (campaignId) => readPopupFrequencyState(siteKey, campaignId),
     recordImpression: (campaignId) => recordPopupImpression(siteKey, campaignId),
     recordSuppression: (campaignId) => recordPopupSuppression(siteKey, campaignId),
+    getVariantAssignment: (campaignId) => readPopupVariantAssignment(siteKey, campaignId),
     submitLead: (campaignId, versionId, fields) => { void submitPopupLead(siteKey, campaignId, versionId, fields); },
   };
 }

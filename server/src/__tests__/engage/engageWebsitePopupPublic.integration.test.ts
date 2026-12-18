@@ -142,11 +142,14 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
     expect(campaigns).toHaveLength(1);
     const c = campaigns[0]!;
     expect(c.campaignId).toBe(campaignId);
-    expect(c.format).toBe('centered_modal');
     expect(c.trigger).toEqual({ type: 'page_load' });
     expect(c.frequencyCaps).toEqual({});
     expect(c.priority).toBe(0);
-    const doc = c.designDocument as { root: { children: Array<{ props: { text: string } }> } };
+    const variants = c.variants as Array<Record<string, unknown>>;
+    expect(variants).toHaveLength(1);
+    expect(variants[0]!.format).toBe('centered_modal');
+    expect(variants[0]!.trafficWeight).toBe(100);
+    const doc = variants[0]!.designDocument as { root: { children: Array<{ props: { text: string } }> } };
     expect(doc.root.children[0]!.props.text).toBe('eligible');
     expect(JSON.stringify(r.json)).not.toMatch(/audienceRule|audience_rule/);
   });

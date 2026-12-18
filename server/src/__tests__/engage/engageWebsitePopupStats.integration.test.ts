@@ -50,19 +50,31 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     return campaignId;
   }
 
-  async function insertEvent(t: Tn, inst: Inst, name: string, campaignId: string): Promise<void> {
+  async function insertEvent(t: Tn, inst: Inst, name: string, campaignId: string, variantId?: string): Promise<void> {
     await f.admin.query(
       `INSERT INTO engage.website_events (organization_id, installation_id, client_consent_id, client_event_id, name, category, policy_version, properties, occurred_at)
        VALUES ($1, $2, $3, $4, $5, 'analytics', 1, $6::jsonb, now())`,
-      [t.org, inst.id, randomUUID(), `seed-${randomUUID()}`, name, JSON.stringify({ campaignId })],
+      [t.org, inst.id, randomUUID(), `seed-${randomUUID()}`, name, JSON.stringify(variantId ? { campaignId, variantId } : { campaignId })],
     );
   }
 
-  async function seedLead(t: Tn, inst: Inst, campaignId: string): Promise<void> {
-    const version = await f.admin.query<{ id: string }>(
-      `SELECT id FROM engage.website_popup_campaign_versions WHERE organization_id = $1 AND campaign_id = $2 AND published_at IS NOT NULL`,
+  /** The id of a campaign's (single, Control-variant) own variant row. */
+  async function primaryVariantId(t: Tn, campaignId: string): Promise<string> {
+    const r = await f.admin.query<{ id: string }>(
+      `SELECT id FROM engage.website_popup_campaign_variants WHERE organization_id = $1 AND campaign_id = $2 ORDER BY position ASC LIMIT 1`,
       [t.org, campaignId],
     );
+    return r.rows[0]!.id;
+  }
+
+  async function seedLead(t: Tn, inst: Inst, campaignId: string, versionId?: string): Promise<void> {
+    const resolvedVersionId = versionId ?? (await f.admin.query<{ id: string }>(
+      `SELECT v.id FROM engage.website_popup_campaign_versions v
+         JOIN engage.website_popup_campaign_variants variants ON variants.organization_id = v.organization_id AND variants.id = v.variant_id
+        WHERE v.organization_id = $1 AND v.campaign_id = $2 AND v.published_at IS NOT NULL
+        ORDER BY variants.position ASC LIMIT 1`,
+      [t.org, campaignId],
+    )).rows[0]!.id;
     const visitor = await f.admin.query<{ id: string }>(
       `INSERT INTO engage.website_visitors (id, organization_id, installation_id, token_prefix, visitor_hash, environment, expires_at, creation_id)
        VALUES (gen_random_uuid(), $1, $2, 'mvi_seedtok1', $3, 'production', now() + interval '180 days', gen_random_uuid()) RETURNING id`,
@@ -74,8 +86,29 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     await f.admin.query(
       `INSERT INTO engage.website_popup_leads (organization_id, installation_id, campaign_id, version_id, visitor_id, profile_id)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [t.org, inst.id, campaignId, version.rows[0]!.id, visitor.rows[0]!.id, profile.rows[0]!.id],
+      [t.org, inst.id, campaignId, resolvedVersionId, visitor.rows[0]!.id, profile.rows[0]!.id],
     );
+  }
+
+  /** Creates a second variant of `campaignId`, drafts and publishes it, and returns its ids. */
+  async function createChallengerVariant(t: Tn, inst: Inst, campaignId: string): Promise<{ variantId: string; versionId: string }> {
+    const created = await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/variants`, {
+      token: t.admin, body: { name: 'Challenger' },
+    });
+    expect(created.status).toBe(201);
+    const createdVariants = created.json.variants as Array<{ id: string; name: string }>;
+    const variantId = createdVariants.find((v) => v.name === 'Challenger')!.id;
+    const draftRes = await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/draft`, {
+      token: t.admin, method: 'PUT', body: { designDocument: heading('challenger'), variantId },
+    });
+    if (draftRes.status !== 200) throw new Error(`draft save failed: ${draftRes.status} ${JSON.stringify(draftRes.json)}`);
+    const published = await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/publish`, {
+      token: t.admin, body: { variantId },
+    });
+    if (published.status !== 200) throw new Error(`publish failed: ${published.status} ${JSON.stringify(published.json)}`);
+    const variants = published.json.variants as Array<{ id: string; current: { id: string } | null }>;
+    const versionId = variants.find((v) => v.id === variantId)!.current!.id;
+    return { variantId, versionId };
   }
 
   async function getStats(t: Tn, inst: Inst, campaignId: string): Promise<{ status: number; json: Record<string, unknown> }> {
@@ -93,26 +126,44 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     await f?.teardown();
   });
 
-  it('returns all zeros for a brand-new campaign with no events or leads', async () => {
+  it('returns all zeros for a brand-new campaign with no events or leads, with a zeroed Control variant', async () => {
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createCampaign(t, inst);
+    const control = await primaryVariantId(t, campaignId);
     const r = await getStats(t, inst, campaignId);
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ campaignId, impressions: 0, clicks: 0, leads: 0, conversionRate: 0 });
+    expect(r.json).toEqual({
+      campaignId, impressions: 0, clicks: 0, leads: 0, conversionRate: 0,
+      variants: [{ variantId: control, name: 'Control', impressions: 0, clicks: 0, leads: 0, conversionRate: 0 }],
+    });
   });
 
   it('counts impressions and clicks from the events pipeline and leads from the leads table, and derives conversionRate', async () => {
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createCampaign(t, inst);
-    for (let i = 0; i < 10; i += 1) await insertEvent(t, inst, 'popup_impression', campaignId);
-    for (let i = 0; i < 2; i += 1) await insertEvent(t, inst, 'popup_click', campaignId);
+    const control = await primaryVariantId(t, campaignId);
+    for (let i = 0; i < 10; i += 1) await insertEvent(t, inst, 'popup_impression', campaignId, control);
+    for (let i = 0; i < 2; i += 1) await insertEvent(t, inst, 'popup_click', campaignId, control);
     await seedLead(t, inst, campaignId);
 
     const r = await getStats(t, inst, campaignId);
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ campaignId, impressions: 10, clicks: 2, leads: 1, conversionRate: 0.1 });
+    expect(r.json).toEqual({
+      campaignId, impressions: 10, clicks: 2, leads: 1, conversionRate: 0.1,
+      variants: [{ variantId: control, name: 'Control', impressions: 10, clicks: 2, leads: 1, conversionRate: 0.1 }],
+    });
+  });
+
+  it('folds an event with no variantId (pre-Phase-8J history) into the campaign\'s own Control variant', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createCampaign(t, inst);
+    const control = await primaryVariantId(t, campaignId);
+    await insertEvent(t, inst, 'popup_impression', campaignId); // no variantId at all
+    const r = await getStats(t, inst, campaignId);
+    expect(r.json).toMatchObject({ impressions: 1, variants: [{ variantId: control, impressions: 1 }] });
   });
 
   it('never mixes a different campaign\'s events or leads into this one\'s stats, even in the same installation', async () => {
@@ -120,15 +171,50 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     const inst = await install(t);
     const campaignA = await createCampaign(t, inst);
     const campaignB = await createCampaign(t, inst);
-    await insertEvent(t, inst, 'popup_impression', campaignA);
-    await insertEvent(t, inst, 'popup_impression', campaignB);
-    await insertEvent(t, inst, 'popup_impression', campaignB);
+    const controlA = await primaryVariantId(t, campaignA);
+    const controlB = await primaryVariantId(t, campaignB);
+    await insertEvent(t, inst, 'popup_impression', campaignA, controlA);
+    await insertEvent(t, inst, 'popup_impression', campaignB, controlB);
+    await insertEvent(t, inst, 'popup_impression', campaignB, controlB);
     await seedLead(t, inst, campaignB);
 
     const statsA = await getStats(t, inst, campaignA);
-    expect(statsA.json).toEqual({ campaignId: campaignA, impressions: 1, clicks: 0, leads: 0, conversionRate: 0 });
+    expect(statsA.json).toEqual({
+      campaignId: campaignA, impressions: 1, clicks: 0, leads: 0, conversionRate: 0,
+      variants: [{ variantId: controlA, name: 'Control', impressions: 1, clicks: 0, leads: 0, conversionRate: 0 }],
+    });
     const statsB = await getStats(t, inst, campaignB);
-    expect(statsB.json).toEqual({ campaignId: campaignB, impressions: 2, clicks: 0, leads: 1, conversionRate: 0.5 });
+    expect(statsB.json).toEqual({
+      campaignId: campaignB, impressions: 2, clicks: 0, leads: 1, conversionRate: 0.5,
+      variants: [{ variantId: controlB, name: 'Control', impressions: 2, clicks: 0, leads: 1, conversionRate: 0.5 }],
+    });
+  });
+
+  it('breaks impressions, clicks, leads and conversionRate down per variant of a real A/B experiment', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createCampaign(t, inst);
+    const control = await primaryVariantId(t, campaignId);
+    const challenger = await createChallengerVariant(t, inst, campaignId);
+
+    for (let i = 0; i < 4; i += 1) await insertEvent(t, inst, 'popup_impression', campaignId, control);
+    await insertEvent(t, inst, 'popup_click', campaignId, control);
+    await seedLead(t, inst, campaignId); // attaches to the Control version by default
+
+    for (let i = 0; i < 6; i += 1) await insertEvent(t, inst, 'popup_impression', campaignId, challenger.variantId);
+    for (let i = 0; i < 3; i += 1) await insertEvent(t, inst, 'popup_click', campaignId, challenger.variantId);
+    await seedLead(t, inst, campaignId, challenger.versionId);
+    await seedLead(t, inst, campaignId, challenger.versionId);
+
+    const r = await getStats(t, inst, campaignId);
+    expect(r.status).toBe(200);
+    expect(r.json).toEqual({
+      campaignId, impressions: 10, clicks: 4, leads: 3, conversionRate: 0.3,
+      variants: [
+        { variantId: control, name: 'Control', impressions: 4, clicks: 1, leads: 1, conversionRate: 0.25 },
+        { variantId: challenger.variantId, name: 'Challenger', impressions: 6, clicks: 3, leads: 2, conversionRate: 2 / 6 },
+      ],
+    });
   });
 
   it('isolates stats per tenant: tenant B sees zeros for a campaign id that only exists for tenant A', async () => {
@@ -142,6 +228,6 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
 
     const statsFromB = await getStats(b, instB, campaignA);
     expect(statsFromB.status).toBe(200);
-    expect(statsFromB.json).toEqual({ campaignId: campaignA, impressions: 0, clicks: 0, leads: 0, conversionRate: 0 });
+    expect(statsFromB.json).toEqual({ campaignId: campaignA, impressions: 0, clicks: 0, leads: 0, conversionRate: 0, variants: [] });
   });
 });

@@ -182,7 +182,7 @@ describe.skipIf(!adminUrl)('website pop-up preview on site (real Postgres, HTTP)
     const inst = await install(t);
     const campaignId = await createCampaign(t, inst);
     const keyring = loadKeyring();
-    const expired = issuePreviewToken(campaignId, t.org, inst.id, () => Date.now() - 20 * 60_000, keyring);
+    const expired = issuePreviewToken(campaignId, t.org, inst.id, '00000000-0000-4000-8000-000000000000', () => Date.now() - 20 * 60_000, keyring);
     const r = await fetchPreview(inst, campaignId, expired);
     expect(r.status).toBe(401);
   });

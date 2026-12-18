@@ -30,12 +30,18 @@ const installation: WebsiteInstallation = {
   id: SHOP, label: 'Shop', origin: 'https://shop.example', environment: 'production', status: 'active', verificationStatus: 'verified',
 };
 
+const CONTROL_VARIANT = 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
 function campaignWith(fields: Partial<PopupCampaign>): PopupCampaign {
+  const draft = { id: 'v1', version: 1, revision: 1, format: 'centered_modal' as const, designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual' as const, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false };
   return {
     id: CAMPAIGN, name: 'Welcome offer', status: 'active', audienceRule: { all: true }, trigger: { type: 'page_load' }, frequencyCaps: {},
     scheduledAt: null, endsAt: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
-    draft: { id: 'v1', version: 1, revision: 1, format: 'centered_modal', designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false },
+    draft,
     current: null,
+    variants: [
+      { id: CONTROL_VARIANT, name: 'Control', trafficWeight: 100, status: 'running', isWinner: false, position: 0, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', draft, current: null },
+    ],
     ...fields,
   } as unknown as PopupCampaign;
 }
@@ -44,12 +50,13 @@ const campaign = campaignWith({});
 function render_(c: PopupCampaign = campaign) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onClose = vi.fn();
+  const onEditVariant = vi.fn();
   const { unmount } = render(
     <QueryClientProvider client={client}>
-      <CampaignResults installation={installation} campaign={c} onClose={onClose} />
+      <CampaignResults installation={installation} campaign={c} onClose={onClose} onEditVariant={onEditVariant} />
     </QueryClientProvider>,
   );
-  return { onClose, unmount };
+  return { onClose, onEditVariant, unmount };
 }
 
 const statsAndLeadsOk = (url: string, method: string) => {
@@ -232,5 +239,116 @@ describe('CampaignResults', () => {
     render_(campaignWith({ status: 'archived' }));
     expect(await screen.findByText('This campaign is archived.')).toBeInTheDocument();
     expect(screen.queryByTestId('popup-preview-on-site')).toBeNull();
+  });
+
+  // Phase 8J — A/B testing variants panel: always shown (even for a single-variant campaign), lets the
+  // marketer add a challenger, edit each variant's own design, adjust its relative traffic weight,
+  // pause/resume it, and declare a winner, each against its own dedicated endpoint.
+  describe('Phase 8J: A/B test variants panel', () => {
+    it('shows the Control variant and clicking "Edit design" opens it with no variantId (the primary one)', async () => {
+      mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+      const { onEditVariant } = render_();
+      expect(await screen.findByText('Control')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(`popup-variant-edit-${CONTROL_VARIANT}`));
+      expect(onEditVariant).toHaveBeenCalledWith(undefined);
+    });
+
+    it('a second variant opens with its own id, and shows its own stats slice', async () => {
+      const challenger = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+      mockApi((url, method) => {
+        if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
+          return json({
+            campaignId: CAMPAIGN, impressions: 10, clicks: 4, leads: 3, conversionRate: 0.3,
+            variants: [
+              { variantId: CONTROL_VARIANT, name: 'Control', impressions: 4, clicks: 1, leads: 1, conversionRate: 0.25 },
+              { variantId: challenger, name: 'Challenger', impressions: 6, clicks: 3, leads: 2, conversionRate: 2 / 6 },
+            ],
+          });
+        }
+        if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
+        return json({}, 404);
+      });
+      const draft = { id: 'v2', version: 1, revision: 1, format: 'centered_modal' as const, designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual' as const, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false };
+      const { onEditVariant } = render_(campaignWith({
+        variants: [
+          ...campaign.variants,
+          { id: challenger, name: 'Challenger', trafficWeight: 50, status: 'running', isWinner: false, position: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', draft, current: null },
+        ],
+      } as Partial<PopupCampaign>));
+      const challengerStats = await screen.findByTestId(`popup-variant-stats-${challenger}`);
+      expect(challengerStats.textContent).toContain('6');
+      fireEvent.click(screen.getByTestId(`popup-variant-edit-${challenger}`));
+      expect(onEditVariant).toHaveBeenCalledWith(challenger);
+    });
+
+    it('changing the traffic weight enables "Save weight", which calls the variant update endpoint', async () => {
+      mockApi((url, method) => statsAndLeadsOk(url, method)
+        ?? (method === 'PUT' && url.endsWith(`/variants/${CONTROL_VARIANT}`) ? json({}) : undefined)
+        ?? json({}, 404));
+      render_();
+      const input = await screen.findByTestId(`popup-variant-weight-${CONTROL_VARIANT}`);
+      expect(screen.getByTestId(`popup-variant-weight-save-${CONTROL_VARIANT}`)).toBeDisabled();
+      fireEvent.change(input, { target: { value: '70' } });
+      expect(screen.getByTestId(`popup-variant-weight-save-${CONTROL_VARIANT}`)).not.toBeDisabled();
+      fireEvent.click(screen.getByTestId(`popup-variant-weight-save-${CONTROL_VARIANT}`));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith(`/variants/${CONTROL_VARIANT}`))).toBe(true));
+      const call = calls.find((c) => c.method === 'PUT' && c.url.endsWith(`/variants/${CONTROL_VARIANT}`))!;
+      expect(JSON.parse(call.body)).toEqual({ trafficWeight: 70 });
+    });
+
+    it('"Add variant" creates a new variant via the variants endpoint', async () => {
+      mockApi((url, method) => statsAndLeadsOk(url, method)
+        ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/variants`) ? json({}) : undefined)
+        ?? json({}, 404));
+      render_();
+      fireEvent.click(await screen.findByTestId('popup-variant-new-open'));
+      fireEvent.change(screen.getByTestId('popup-variant-new-name'), { target: { value: 'Challenger' } });
+      fireEvent.click(screen.getByTestId('popup-variant-new-create'));
+      await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith(`/popup-campaigns/${CAMPAIGN}/variants`))).toBe(true));
+      const call = calls.find((c) => c.method === 'POST' && c.url.endsWith(`/popup-campaigns/${CAMPAIGN}/variants`))!;
+      expect(JSON.parse(call.body)).toEqual({ name: 'Challenger' });
+    });
+
+    it('a running, non-winning variant with more than one variant in the campaign can be paused and offers "Declare winner"', async () => {
+      const challenger = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+      mockApi((url, method) => statsAndLeadsOk(url, method)
+        ?? (method === 'POST' && url.endsWith(`/variants/${challenger}/pause`) ? json({}) : undefined)
+        ?? json({}, 404));
+      const draft = { id: 'v2', version: 1, revision: 1, format: 'centered_modal' as const, designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual' as const, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false };
+      render_(campaignWith({
+        variants: [
+          ...campaign.variants,
+          { id: challenger, name: 'Challenger', trafficWeight: 50, status: 'running', isWinner: false, position: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', draft, current: null },
+        ],
+      } as Partial<PopupCampaign>));
+      expect(await screen.findByTestId(`popup-variant-select-winner-open-${challenger}`)).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(`popup-variant-pause-${challenger}`));
+      await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith(`/variants/${challenger}/pause`))).toBe(true));
+    });
+
+    it('declaring a winner asks for confirmation before calling the select-winner endpoint', async () => {
+      const challenger = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+      mockApi((url, method) => statsAndLeadsOk(url, method)
+        ?? (method === 'POST' && url.endsWith(`/variants/${challenger}/select-winner`) ? json({}) : undefined)
+        ?? json({}, 404));
+      const draft = { id: 'v2', version: 1, revision: 1, format: 'centered_modal' as const, designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual' as const, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false };
+      render_(campaignWith({
+        variants: [
+          ...campaign.variants,
+          { id: challenger, name: 'Challenger', trafficWeight: 50, status: 'running', isWinner: false, position: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', draft, current: null },
+        ],
+      } as Partial<PopupCampaign>));
+      fireEvent.click(await screen.findByTestId(`popup-variant-select-winner-open-${challenger}`));
+      expect(calls.some((c) => c.url.endsWith('/select-winner'))).toBe(false);
+      fireEvent.click(screen.getByTestId(`popup-variant-select-winner-confirm-${challenger}`));
+      await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith(`/variants/${challenger}/select-winner`))).toBe(true));
+    });
+
+    it('a single-variant campaign never offers "Declare winner" on its own Control', async () => {
+      mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+      render_();
+      await screen.findByText('Control');
+      expect(screen.queryByTestId(`popup-variant-select-winner-open-${CONTROL_VARIANT}`)).toBeNull();
+    });
   });
 });

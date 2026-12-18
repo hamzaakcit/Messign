@@ -81,7 +81,8 @@ describe('consent command', () => {
 });
 
 describe('popup campaigns wire schema', () => {
-  const base = { campaignId: 'c1', versionId: 'v1', format: 'centered_modal', designDocument: {} };
+  const variant = { variantId: 'var1', trafficWeight: 100, versionId: 'v1', format: 'centered_modal', designDocument: {} };
+  const base = { campaignId: 'c1', variants: [variant] };
 
   it('keeps a trigger\'s extra params whole, not narrowed to { type } (regression for the Phase 8F bug)', () => {
     const parsed = parsePopupCampaignsBody({ campaigns: [{ ...base, trigger: { type: 'delay', afterSeconds: 5 } }] });
@@ -109,5 +110,29 @@ describe('popup campaigns wire schema', () => {
     const parsed = parsePopupCampaignsBody({ campaigns: [{ ...base, trigger: null, frequencyCaps: 'nope', priority: 'nope' }] });
     expect(parsed?.campaigns[0]?.frequencyCaps).toEqual({});
     expect(parsed?.campaigns[0]?.priority).toBe(0);
+  });
+
+  it('parses every variant of a multi-variant A/B experiment, each with its own weight/version/format/document', () => {
+    const second = { variantId: 'var2', trafficWeight: 50, versionId: 'v2', format: 'slide_in', designDocument: { a: 1 } };
+    const parsed = parsePopupCampaignsBody({ campaigns: [{ ...base, trigger: null, variants: [variant, second] }] });
+    expect(parsed?.campaigns[0]?.variants).toEqual([variant, second]);
+  });
+
+  it('rejects a campaign with no variants at all', () => {
+    expect(parsePopupCampaignsBody({ campaigns: [{ campaignId: 'c1', trigger: null, variants: [] }] })).toBeNull();
+  });
+
+  it('rejects a campaign whose variants array is missing', () => {
+    expect(parsePopupCampaignsBody({ campaigns: [{ campaignId: 'c1', trigger: null }] })).toBeNull();
+  });
+
+  it('rejects the whole body when one variant is malformed (missing versionId)', () => {
+    const broken = { variantId: 'var1', trafficWeight: 100, format: 'centered_modal', designDocument: {} };
+    expect(parsePopupCampaignsBody({ campaigns: [{ campaignId: 'c1', trigger: null, variants: [broken] }] })).toBeNull();
+  });
+
+  it('rejects a variant with a non-numeric or negative trafficWeight', () => {
+    expect(parsePopupCampaignsBody({ campaigns: [{ ...base, trigger: null, variants: [{ ...variant, trafficWeight: 'lots' }] }] })).toBeNull();
+    expect(parsePopupCampaignsBody({ campaigns: [{ ...base, trigger: null, variants: [{ ...variant, trafficWeight: -1 }] }] })).toBeNull();
   });
 });

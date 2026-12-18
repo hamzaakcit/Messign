@@ -11,7 +11,7 @@ import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
-import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
+import { getPopupCampaign, savePopupDraft, type PopupCampaign, type PopupVersion, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 
 /**
@@ -23,6 +23,10 @@ import { Button, ErrorLine } from '../ui';
  * state Craft.js owns is the source of truth in memory. A background refetch of `campaign` (react-query)
  * must never silently reset what the marketer is mid-edit on — only opening a *different* campaign
  * (a new id) remounts `<Frame>` with fresh initial data.
+ *
+ * Phase 8J: an optional `variantId` opens the editor on one variant's own draft/current chain instead of
+ * the campaign's primary ("Control") one — every save/reload below is scoped to that one variant, and
+ * `onSaved` patches only that variant's `draft` in the campaign it hands back, never the primary one's.
  */
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
@@ -31,20 +35,28 @@ function errorCode(err: unknown): string | undefined {
   return (err as { body?: { code?: string } } | null)?.body?.code;
 }
 
+/** The draft being edited: the named variant's own, or the campaign's primary one when none is given. */
+function draftOf(campaign: PopupCampaign, variantId?: string): PopupVersion {
+  if (!variantId) return campaign.draft;
+  return campaign.variants.find((v) => v.id === variantId)?.draft ?? campaign.draft;
+}
+
 function EditorToolbar({
-  installation, campaign, viewport, onViewport, saveState, onSave, onExit, dirty,
+  installation, campaign, draft, variantName, viewport, onViewport, saveState, onSave, onExit, dirty,
 }: {
-  installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
+  installation: WebsiteInstallation; campaign: PopupCampaign; draft: PopupVersion; variantName: string | null; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; saveState: SaveState; onSave: () => void; onExit: () => void; dirty: boolean;
 }): JSX.Element {
-  const format = campaign.draft.format;
+  const format = draft.format;
   return (
     <div className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-app-border bg-app-card px-4" data-testid="editor-toolbar">
       <div className="flex min-w-0 items-center gap-3">
         <span className="text-sm font-semibold text-primary-500">Messign</span>
         <span className="h-5 w-px bg-app-border" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-app-text" data-testid="toolbar-campaign-name">{campaign.name}</p>
+          <p className="truncate text-sm font-medium text-app-text" data-testid="toolbar-campaign-name">
+            {campaign.name}{variantName ? <span className="font-normal text-app-muted"> · {variantName}</span> : null}
+          </p>
           <p className="text-xs text-app-muted">{installation.label ?? installation.origin} · {CAMPAIGN_FORMAT_LABELS[format]}</p>
         </div>
         <SaveStatusBadge state={saveState} dirty={dirty} />
@@ -194,12 +206,14 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
 }
 
 function EditorInner({
-  installation, campaign, viewport, onViewport, onExit, onSaved, onDirtyChange, onReload,
+  installation, campaign, variantId, viewport, onViewport, onExit, onSaved, onDirtyChange, onReload,
 }: {
-  installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
+  installation: WebsiteInstallation; campaign: PopupCampaign; variantId?: string; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; onExit: () => void; onSaved: (c: PopupCampaign) => void;
   onDirtyChange?: (dirty: boolean) => void; onReload: (fresh: PopupCampaign) => void;
 }): JSX.Element {
+  const draft = draftOf(campaign, variantId);
+  const variantName = variantId ? campaign.variants.find((v) => v.id === variantId)?.name ?? null : null;
   const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [confirmExit, setConfirmExit] = useState(false);
@@ -238,9 +252,9 @@ function EditorInner({
   // a document the server already accepted exactly as it was ("do not rewrite published campaign documents",
   // spec Section 4). Passing the document's own version through explicitly makes that the opened document's
   // actual version always wins, never the constant.
-  const schemaVersion = campaign.draft.designDocument.schemaVersion;
+  const schemaVersion = draft.designDocument.schemaVersion;
   const baselineRef = useRef<PopupDesignDocument>(
-    craftNodesToPopupDocument(popupDocumentToCraftNodes(campaign.draft.designDocument), schemaVersion),
+    craftNodesToPopupDocument(popupDocumentToCraftNodes(draft.designDocument), schemaVersion),
   );
   const [dirty, setDirty] = useState(false);
 
@@ -293,14 +307,14 @@ function EditorInner({
   // *current* acknowledged token, not the one from whenever this editor session happened to open. Seeded
   // once from the opened draft, then advanced only by this editor's own successful saves (never by a
   // background refetch of `campaign`, and never by guessing — only the server's own response is trusted).
-  const ackRef = useRef<{ revision: number; draftId: string }>({ revision: campaign.draft.revision, draftId: campaign.draft.id });
+  const ackRef = useRef<{ revision: number; draftId: string }>({ revision: draft.revision, draftId: draft.id });
 
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
       const document = craftNodesToPopupDocument(nodes, schemaVersion);
       const version = await savePopupDraft(installation.id, campaign.id, {
-        designDocument: document, expectedRevision: ackRef.current.revision, expectedDraftId: ackRef.current.draftId,
+        designDocument: document, expectedRevision: ackRef.current.revision, expectedDraftId: ackRef.current.draftId, variantId,
       });
       return { version, document };
     },
@@ -323,7 +337,11 @@ function EditorInner({
       const stillDirty = stableStringify(current) !== stableStringify(document);
       setDirty(stillDirty);
       setSaveState(stillDirty ? 'idle' : 'saved');
-      onSaved({ ...campaign, draft: version });
+      onSaved(
+        variantId
+          ? { ...campaign, variants: campaign.variants.map((v) => (v.id === variantId ? { ...v, draft: version } : v)) }
+          : { ...campaign, draft: version },
+      );
     },
     // `draft_conflict` means the UPDATE was refused, not applied — the live edits are intact and still
     // dirty, but retrying blindly would just re-send the same stale token and conflict again, so this is
@@ -351,7 +369,7 @@ function EditorInner({
   return (
     <div className="flex h-full flex-col">
       <EditorToolbar
-        installation={installation} campaign={campaign} viewport={viewport} onViewport={onViewport}
+        installation={installation} campaign={campaign} draft={draft} variantName={variantName} viewport={viewport} onViewport={onViewport}
         saveState={saveState} dirty={dirty} onSave={() => save.mutate()} onExit={requestExit}
       />
       {confirmExit && (
@@ -372,8 +390,8 @@ function EditorInner({
       <div className="flex min-h-0 flex-1">
         <LeftSidebar targetContainerId={targetContainerId} />
         <div className="min-w-0 flex-1" data-testid="editor-canvas">
-          <FormatCanvas format={campaign.draft.format} viewport={viewport}>
-            <Frame data={popupDocumentToCraftNodes(campaign.draft.designDocument)} />
+          <FormatCanvas format={draft.format} viewport={viewport}>
+            <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
           </FormatCanvas>
         </div>
         <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
@@ -384,8 +402,8 @@ function EditorInner({
   );
 }
 
-export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDirtyChange }: {
-  installation: WebsiteInstallation; campaign: PopupCampaign; onExit: () => void; onSaved: (c: PopupCampaign) => void;
+export function PopupEditorShell({ installation, campaign, variantId, onExit, onSaved, onDirtyChange }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; variantId?: string; onExit: () => void; onSaved: (c: PopupCampaign) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }): JSX.Element {
   const [viewport, setViewport] = useState<EditorViewport>('desktop');
@@ -435,9 +453,10 @@ export function PopupEditorShell({ installation, campaign, onExit, onSaved, onDi
     <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
       <Editor resolver={CRAFT_RESOLVER}>
         <EditorInner
-          key={`${campaignId}:${remountNonce}`}
+          key={`${campaignId}:${variantId ?? 'primary'}:${remountNonce}`}
           installation={installation}
           campaign={pinnedCampaign}
+          variantId={variantId}
           viewport={viewport}
           onViewport={setViewport}
           onExit={onExit}

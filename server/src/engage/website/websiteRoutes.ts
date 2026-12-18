@@ -22,10 +22,11 @@ import {
 } from './pushCampaigns.js';
 import { listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
-  activatePopupCampaign, archivePopupCampaign, createPopupCampaign, createPopupPreviewLink, getPopupCampaign,
-  listPopupCampaignVersions, listPopupCampaigns, pausePopupCampaign, publishPopupDraft, rollbackPopupDraftTo,
-  savePopupDraft, schedulePopupCampaign, unschedulePopupCampaign, updatePopupCampaignSettings,
-  type CreatePopupCampaignInput, type SaveDraftInput, type UpdatePopupSettingsInput,
+  activatePopupCampaign, archivePopupCampaign, createPopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaign,
+  listPopupCampaignVersions, listPopupCampaigns, pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant,
+  rollbackPopupDraftTo, savePopupDraft, schedulePopupCampaign, selectPopupVariantWinner, unschedulePopupCampaign,
+  updatePopupCampaignSettings, updatePopupVariant,
+  type CreatePopupCampaignInput, type CreatePopupVariantInput, type SaveDraftInput, type UpdatePopupSettingsInput, type UpdatePopupVariantInput,
 } from './popupCampaigns.js';
 import { allowPopupPreviewLinkInstall } from './limits.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
@@ -61,8 +62,19 @@ const modeBody = z.object({ mode: z.enum(['test', 'live']) }).strict();
 const checkBody = z.object({ method: z.enum(['dns', 'file']) }).strict();
 const enrollBody = z.object({ label: z.string().optional() }).strict();
 
-const rollbackBody = z.object({ version: z.number().int().min(1).max(100000) }).strict();
+const rollbackBody = z.object({ version: z.number().int().min(1).max(100000), variantId: z.string().optional() }).strict();
 const scheduleBody = z.object({ scheduledAt: z.string().datetime(), endsAt: z.string().datetime().optional() }).strict();
+const createVariantBody = z.object({ name: z.unknown() }).strict();
+const updateVariantBody = z.object({ name: z.unknown().optional(), trafficWeight: z.unknown().optional() }).strict();
+
+/** Phase 8J: an optional `variantId` a caller may pass to scope a version-editing call to one variant
+ * instead of the campaign's primary one — read from the query string on GET, the body otherwise. Invalid
+ * shape is a 400 here; whether it actually belongs to the campaign is `resolveVariantId`'s job. */
+function optionalVariantId(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'string' || !UUID_RE.test(raw)) throw new WebsiteError(400, 'Invalid variantId', 'invalid');
+  return raw;
+}
 
 const consentDraftBody = z.object({
   policyText: z.string().max(20_000),
@@ -342,8 +354,9 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId', require
 websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/versions', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const variantId = optionalVariantId(req.query.variantId);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ versions: await listPopupCampaignVersions(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!) });
+    res.json({ versions: await listPopupCampaignVersions(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, variantId) });
   });
 });
 
@@ -366,7 +379,10 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/stats', r
 websiteAdminRouter.put('/installations/:id/popup-campaigns/:campaignId/draft', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
-    const draft = await savePopupDraft(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, (req.body ?? {}) as SaveDraftInput);
+    const { variantId: rawVariantId, ...rest } = (req.body ?? {}) as SaveDraftInput & { variantId?: unknown };
+    const draft = await savePopupDraft(
+      req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, rest as SaveDraftInput, optionalVariantId(rawVariantId),
+    );
     res.setHeader('Cache-Control', 'no-store');
     res.json(draft);
   });
@@ -386,8 +402,9 @@ websiteAdminRouter.put('/installations/:id/popup-campaigns/:campaignId/settings'
 websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/publish', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const variantId = optionalVariantId((req.body as { variantId?: unknown } | undefined)?.variantId);
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await publishPopupDraft(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, req.engageUser!.userId));
+    res.json(await publishPopupDraft(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, req.engageUser!.userId, variantId));
   });
 });
 
@@ -396,7 +413,9 @@ websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/rollback
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     const body = rollbackBody.safeParse(req.body ?? {});
     if (!body.success) throw new WebsiteError(400, 'Invalid request', 'invalid');
-    const draft = await rollbackPopupDraftTo(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, body.data.version);
+    const draft = await rollbackPopupDraftTo(
+      req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, body.data.version, optionalVariantId(body.data.variantId),
+    );
     res.setHeader('Cache-Control', 'no-store');
     res.json(draft);
   });
@@ -452,8 +471,65 @@ websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/preview-
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     if (!allowPopupPreviewLinkInstall(req.params.id!)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
+    const variantId = optionalVariantId((req.body as { variantId?: unknown } | undefined)?.variantId);
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await createPopupPreviewLink(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+    res.json(await createPopupPreviewLink(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, variantId));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/variants', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const body = createVariantBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const campaign = await createPopupVariant(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, body.data as CreatePopupVariantInput);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(campaign);
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/popup-campaigns/:campaignId/variants/:variantId', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '') || !UUID_RE.test(req.params.variantId ?? '')) {
+      throw new WebsiteError(400, 'Invalid request', 'invalid');
+    }
+    const body = updateVariantBody.safeParse(req.body ?? {});
+    if (!body.success) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const campaign = await updatePopupVariant(
+      req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, req.params.variantId!, body.data as UpdatePopupVariantInput,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(campaign);
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/variants/:variantId/pause', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '') || !UUID_RE.test(req.params.variantId ?? '')) {
+      throw new WebsiteError(400, 'Invalid request', 'invalid');
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await pausePopupVariant(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, req.params.variantId!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/variants/:variantId/resume', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '') || !UUID_RE.test(req.params.variantId ?? '')) {
+      throw new WebsiteError(400, 'Invalid request', 'invalid');
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await resumePopupVariant(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, req.params.variantId!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/variants/:variantId/select-winner', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '') || !UUID_RE.test(req.params.variantId ?? '')) {
+      throw new WebsiteError(400, 'Invalid request', 'invalid');
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await selectPopupVariantWinner(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, req.params.variantId!));
   });
 });
 

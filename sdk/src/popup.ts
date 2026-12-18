@@ -15,19 +15,46 @@ import type { PopupPreviewWire } from './schema.js';
  * batching, retry and server-side dedup/validation every other tracked event already goes through.
  */
 
-export interface EligibleCampaignWire {
-  campaignId: string;
+export interface EligibleVariantWire {
+  variantId: string;
+  trafficWeight: number;
   versionId: string;
   format: string;
-  trigger: { type: string; [key: string]: unknown } | null;
   designDocument: unknown;
+}
+export interface EligibleCampaignWire {
+  campaignId: string;
+  trigger: { type: string; [key: string]: unknown } | null;
   frequencyCaps: Record<string, unknown>;
   priority: number;
+  /** Phase 8J A/B testing: always at least one element (see schema.ts's `PopupCampaignWire`). */
+  variants: EligibleVariantWire[];
 }
 export type FetchCampaignsOutcome =
   | { kind: 'ok'; campaigns: EligibleCampaignWire[] }
   | { kind: 'unavailable' }
   | { kind: 'network' };
+
+/**
+ * Phase 8J: picks the variant a visitor sees, given their own stable, persisted `fraction` in `[0, 1)`
+ * (`runtime.ts`'s `getVariantAssignment` — generated once per `(siteKey, campaignId)` and reused forever,
+ * so the same visitor always lands in the same bucket across reloads). Weights are RELATIVE among exactly
+ * the variants present here (the server already dropped anything not `running`/published — see
+ * migration 166's comment on `traffic_weight`), never assumed to sum to 100: this normalizes by their own
+ * sum. A non-positive total (every weight 0, which the admin UI should prevent but this must not crash on)
+ * falls back to the first variant. Pure and host-free so it is unit-testable without mounting anything.
+ */
+export function pickVariant<T extends { trafficWeight: number }>(variants: T[], fraction: number): T {
+  const total = variants.reduce((sum, v) => sum + Math.max(0, v.trafficWeight), 0);
+  if (total <= 0) return variants[0]!;
+  const target = Math.min(Math.max(fraction, 0), 1) * total;
+  let cumulative = 0;
+  for (const v of variants) {
+    cumulative += Math.max(0, v.trafficWeight);
+    if (target < cumulative) return v;
+  }
+  return variants[variants.length - 1]!;
+}
 
 /** Phase 8G client-side frequency state for one campaign, read fresh on every eligibility check — the
  * counterpart to `PopupFrequencyCaps` (server/src/engage/website/popupCampaigns.ts): the server has no
@@ -50,6 +77,10 @@ export interface PopupHost extends TriggerHost {
   getFrequencyState(campaignId: string): PopupFrequencyState;
   recordImpression(campaignId: string): void;
   recordSuppression(campaignId: string): void;
+  /** Phase 8J: this visitor's stable, persisted `[0, 1)` fraction for this campaign's A/B experiment —
+   * generated once (`runtime.ts`) and reused on every later fetch so the same visitor always lands in the
+   * same variant bucket, including across page reloads and the debounced SPA-navigation `refresh()`. */
+  getVariantAssignment(campaignId: string): number;
   /** Phase 8H: submits a real lead to the server. Fire-and-forget from this module's point of view — the
    * visitor already sees their own successMessage optimistically (popupPlacement.ts), so a slow or failed
    * network call here must never reopen/block the UI; `runtime.ts` owns all of that failure handling. */
@@ -123,11 +154,16 @@ async function refresh(host: PopupHost): Promise<void> {
     if (!isWithinFrequencyCaps(wire.frequencyCaps, host.getFrequencyState(wire.campaignId))) continue;
     const triggerType = wire.trigger?.type;
     if (!triggerType || NEVER_AUTO_TRIGGER_TYPES.has(triggerType)) continue;
-    if (!KNOWN_FORMATS.has(wire.format as CampaignFormat)) {
-      host.debug('popups unknown format', { campaignId: wire.campaignId, format: wire.format });
+
+    // Phase 8J: which variant this visitor sees is decided once per eligibility pass, from their own
+    // stable per-campaign fraction — never re-rolled, so a `refresh()` mid-visit (SPA navigation) can only
+    // ever confirm the same bucket, not flip the visitor into a different one.
+    const variant = pickVariant(wire.variants, host.getVariantAssignment(wire.campaignId));
+    if (!KNOWN_FORMATS.has(variant.format as CampaignFormat)) {
+      host.debug('popups unknown format', { campaignId: wire.campaignId, format: variant.format });
       continue;
     }
-    const doc = parsePopupDesignDocument(wire.designDocument);
+    const doc = parsePopupDesignDocument(variant.designDocument);
     if (!doc) {
       host.debug('popups invalid document', { campaignId: wire.campaignId });
       continue;
@@ -145,13 +181,13 @@ async function refresh(host: PopupHost): Promise<void> {
         host.debug('popups arbitration skipped a lower-priority campaign', { campaignId: wire.campaignId });
         return;
       }
-      const attribution = { campaignId: wire.campaignId, versionId: wire.versionId };
+      const attribution = { campaignId: wire.campaignId, versionId: variant.versionId, variantId: variant.variantId };
       const instance = mountCampaign(
-        { campaignId: wire.campaignId, versionId: wire.versionId, format: wire.format as CampaignFormat, designDocument: doc },
+        { campaignId: wire.campaignId, versionId: variant.versionId, format: variant.format as CampaignFormat, designDocument: doc },
         {
           onImpression: () => {
             host.recordImpression(wire.campaignId);
-            host.reportEvent('popup_impression', 'analytics', { ...attribution, format: wire.format });
+            host.reportEvent('popup_impression', 'analytics', { ...attribution, format: variant.format });
           },
           onOpen: () => host.reportEvent('popup_open', 'analytics', attribution),
           onDismiss: () => {
@@ -163,7 +199,7 @@ async function refresh(host: PopupHost): Promise<void> {
             const type = typeof action.type === 'string' ? action.type : 'unknown';
             if (type === 'submit_form') {
               if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
-              host.submitLead(wire.campaignId, wire.versionId, fields ?? {});
+              host.submitLead(wire.campaignId, variant.versionId, fields ?? {});
             }
             const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
             host.reportEvent(name, 'analytics', { ...attribution, action: type });

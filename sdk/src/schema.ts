@@ -253,16 +253,25 @@ export function parsePushStatusBody(value: unknown): PushStatusBody | null {
 }
 
 /**
- * `GET /popup-campaigns` response (Phase 8C). Shallow only — this checks the wire envelope, not whether
- * `designDocument` is a safe component tree; that's `popupSchema.ts`'s job, called separately so a
- * malformed document in one campaign never discards the whole response.
+ * `GET /popup-campaigns` response (Phase 8C, extended Phase 8J for A/B testing). Shallow only — this
+ * checks the wire envelope, not whether `designDocument` is a safe component tree; that's
+ * `popupSchema.ts`'s job, called separately so a malformed document in one variant never discards the
+ * whole response.
  */
-export interface PopupCampaignWire {
-  campaignId: string;
+export interface PopupVariantWire {
+  variantId: string;
+  /** A RELATIVE share among this campaign's variants in this response (see migration 166's comment on the
+   * server): `pickVariant` normalizes by the sum of all variants present here, never assumes they sum to
+   * 100. The server only ever sends `running` variants with an actual current published version, so every
+   * variant in this array is always eligible to be picked. */
+  trafficWeight: number;
   versionId: string;
   format: string;
-  trigger: { type: string; [key: string]: unknown } | null;
   designDocument: unknown;
+}
+export interface PopupCampaignWire {
+  campaignId: string;
+  trigger: { type: string; [key: string]: unknown } | null;
   /** Phase 8G. Kept whole (not narrowed to any particular known key) for the same reason `trigger` is:
    * `popup.ts`'s frequency-cap enforcement reads whichever of `maxImpressionsPerSession`,
    * `maxImpressionsPerDay`, `maxImpressionsPerVisitor`, `cooldownMinutes`, `suppressAfterConversion` and
@@ -273,9 +282,22 @@ export interface PopupCampaignWire {
    * the client-side arbitration logic (mount only the first campaign it is actually able to mount) never
    * has to assume the array stays in that order through any later client-side filtering or re-sorting. */
   priority: number;
+  /** Phase 8J: one or more concurrently-live variants of this campaign's A/B experiment. Always at least
+   * one element — a campaign with no eligible variant simply isn't in this array at all (the server's own
+   * `loadEligibleCampaigns` drops it). Which variant a given visitor sees is a client-side decision, made
+   * by `pickVariant` from this array, never by the server. */
+  variants: PopupVariantWire[];
 }
 export interface PopupCampaignsBody {
   campaigns: PopupCampaignWire[];
+}
+
+function parsePopupVariantWire(item: unknown): PopupVariantWire | null {
+  if (!item || typeof item !== 'object') return null;
+  const v = item as Record<string, unknown>;
+  if (typeof v.variantId !== 'string' || typeof v.versionId !== 'string' || typeof v.format !== 'string') return null;
+  if (typeof v.trafficWeight !== 'number' || !Number.isFinite(v.trafficWeight) || v.trafficWeight < 0) return null;
+  return { variantId: v.variantId, trafficWeight: v.trafficWeight, versionId: v.versionId, format: v.format, designDocument: v.designDocument };
 }
 
 export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | null {
@@ -286,7 +308,14 @@ export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | nu
   for (const item of body.campaigns) {
     if (!item || typeof item !== 'object') return null;
     const c = item as Record<string, unknown>;
-    if (typeof c.campaignId !== 'string' || typeof c.versionId !== 'string' || typeof c.format !== 'string') return null;
+    if (typeof c.campaignId !== 'string') return null;
+    if (!Array.isArray(c.variants) || c.variants.length === 0 || c.variants.length > 20) return null;
+    const variants: PopupVariantWire[] = [];
+    for (const rawVariant of c.variants) {
+      const variant = parsePopupVariantWire(rawVariant);
+      if (!variant) return null;
+      variants.push(variant);
+    }
     // Kept whole, not narrowed to `{ type }`: Phase 8F's trigger types each carry their own extra params
     // (afterSeconds, percent, pattern, eventName, ...) that popupTriggers.ts needs on the client to decide
     // when to fire. Still shallow-validated only — createTriggerWatcher treats an unrecognized shape as a
@@ -299,10 +328,7 @@ export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | nu
       ? { ...(c.frequencyCaps as Record<string, unknown>) }
       : {};
     const priority = typeof c.priority === 'number' && Number.isFinite(c.priority) ? c.priority : 0;
-    campaigns.push({
-      campaignId: c.campaignId, versionId: c.versionId, format: c.format, trigger, designDocument: c.designDocument,
-      frequencyCaps, priority,
-    });
+    campaigns.push({ campaignId: c.campaignId, trigger, frequencyCaps, priority, variants });
   }
   return { campaigns };
 }

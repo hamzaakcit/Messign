@@ -84,6 +84,14 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     return campaignId;
   }
 
+  /** The id of the campaign's (single, Control-variant) current published version — what the SDK would
+   * have received from the eligibility fetch and echoes back on a real lead submission. */
+  async function currentVersionId(t: Tn, inst: Inst, campaignId: string): Promise<string> {
+    const r = await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}`, { token: t.admin, method: 'GET' });
+    expect(r.status).toBe(200);
+    return (r.json.current as { id: string }).id;
+  }
+
   async function submitLead(
     inst: Inst, campaignId: string, body: Record<string, unknown>, opts: { siteKey?: string; origin?: string } = {},
   ): Promise<{ status: number; json: Record<string, unknown> }> {
@@ -122,9 +130,10 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
     const visitorToken = await insertVisitor(t, inst);
+    const versionId = await currentVersionId(t, inst, campaignId);
 
     const r = await submitLead(inst, campaignId, {
-      visitorToken, fields: { email: 'shopper@example.com', first_name: 'Ada', consent_website_marketing: true },
+      visitorToken, versionId, fields: { email: 'shopper@example.com', first_name: 'Ada', consent_website_marketing: true },
     });
     expect(r.status).toBe(200);
     expect(r.json.created).toBe(true);
@@ -146,10 +155,11 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
     const visitorToken = await insertVisitor(t, inst);
+    const versionId = await currentVersionId(t, inst, campaignId);
 
-    const first = await submitLead(inst, campaignId, { visitorToken, fields: { email: 'shopper@example.com' } });
+    const first = await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: 'shopper@example.com' } });
     expect(first.json.created).toBe(true);
-    const second = await submitLead(inst, campaignId, { visitorToken, fields: { email: 'shopper@example.com' } });
+    const second = await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: 'shopper@example.com' } });
     expect(second.status).toBe(200);
     expect(second.json.created).toBe(false);
     expect(second.json.leadId).toBe(first.json.leadId);
@@ -162,10 +172,11 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const versionId = await currentVersionId(t, inst, campaignId);
 
     // First lead creates the profile.
     const visitorA = await insertVisitor(t, inst);
-    const leadA = await submitLead(inst, campaignId, { visitorToken: visitorA, fields: { email: 'repeat@example.com', first_name: 'Ada' } });
+    const leadA = await submitLead(inst, campaignId, { visitorToken: visitorA, versionId, fields: { email: 'repeat@example.com', first_name: 'Ada' } });
     expect(leadA.json.created).toBe(true);
     const leadsAfterFirst = await listLeads(t, inst, campaignId);
     const profileId = leadsAfterFirst[0]!.profileId as string;
@@ -176,7 +187,7 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     // A second visitor submits the same email - must attach to the SAME profile, not create a new one,
     // and must not touch (or wipe) the attribute the real source of truth just set.
     const visitorB = await insertVisitor(t, inst);
-    const leadB = await submitLead(inst, campaignId, { visitorToken: visitorB, fields: { email: 'Repeat@Example.com', first_name: 'Bea' } });
+    const leadB = await submitLead(inst, campaignId, { visitorToken: visitorB, versionId, fields: { email: 'Repeat@Example.com', first_name: 'Bea' } });
     expect(leadB.json.created).toBe(true);
     const leads = await listLeads(t, inst, campaignId);
     expect(leads).toHaveLength(2);
@@ -193,7 +204,8 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
     const visitorToken = await insertVisitor(t, inst);
-    const r = await submitLead(inst, campaignId, { visitorToken, fields: { email: 'a@example.com', not_a_field: 'x' } });
+    const versionId = await currentVersionId(t, inst, campaignId);
+    const r = await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: 'a@example.com', not_a_field: 'x' } });
     expect(r.status).toBe(400);
     expect(r.json.code).toBe('invalid');
   });
@@ -203,7 +215,8 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
     const visitorToken = await insertVisitor(t, inst);
-    const r = await submitLead(inst, campaignId, { visitorToken, fields: {} });
+    const versionId = await currentVersionId(t, inst, campaignId);
+    const r = await submitLead(inst, campaignId, { visitorToken, versionId, fields: {} });
     expect(r.status).toBe(400);
     expect(r.json.code).toBe('invalid');
   });
@@ -212,9 +225,20 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
-    const r = await submitLead(inst, campaignId, { fields: { email: 'a@example.com' } });
+    const versionId = await currentVersionId(t, inst, campaignId);
+    const r = await submitLead(inst, campaignId, { versionId, fields: { email: 'a@example.com' } });
     expect(r.status).toBe(400);
     expect(r.json.code).toBe('visitor_required');
+  });
+
+  it('rejects a submission with no versionId at all', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const visitorToken = await insertVisitor(t, inst);
+    const r = await submitLead(inst, campaignId, { visitorToken, fields: { email: 'a@example.com' } });
+    expect(r.status).toBe(400);
+    expect(r.json.code).toBe('invalid');
   });
 
   it('rejects a submission for a campaign that is still a draft', async () => {
@@ -223,7 +247,7 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const created = await app.http(`/website/installations/${inst.id}/popup-campaigns`, { token: t.admin, body: { name: 'Draft', format: 'centered_modal' } });
     const campaignId = created.json.id as string;
     const visitorToken = await insertVisitor(t, inst);
-    const r = await submitLead(inst, campaignId, { visitorToken, fields: {} });
+    const r = await submitLead(inst, campaignId, { visitorToken, versionId: randomUUID(), fields: {} });
     expect(r.status).toBe(404);
     expect(r.json.code).toBe('not_live');
   });
@@ -232,9 +256,10 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const versionId = await currentVersionId(t, inst, campaignId);
     await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/pause`, { token: t.admin, body: {} });
     const visitorToken = await insertVisitor(t, inst);
-    const r = await submitLead(inst, campaignId, { visitorToken, fields: { email: 'a@example.com' } });
+    const r = await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: 'a@example.com' } });
     expect(r.status).toBe(404);
     expect(r.json.code).toBe('not_live');
   });
@@ -244,7 +269,8 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
     const visitorToken = await insertVisitor(t, inst);
-    const r = await submitLead(inst, campaignId, { visitorToken, fields: { email: 'a@example.com', consent_website_marketing: true } });
+    const versionId = await currentVersionId(t, inst, campaignId);
+    const r = await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: 'a@example.com', consent_website_marketing: true } });
     expect(r.status).toBe(200);
     const consents = await f.admin.query(`SELECT 1 FROM engage.consents WHERE organization_id = $1`, [t.org]);
     expect(consents.rowCount).toBe(0);
@@ -256,8 +282,9 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const instA = await install(a);
     const instB = await install(b);
     const campaignA = await createPublishActivate(a, instA, leadFormWithEmailAndConsent());
+    const versionIdA = await currentVersionId(a, instA, campaignA);
     const visitorA = await insertVisitor(a, instA);
-    await submitLead(instA, campaignA, { visitorToken: visitorA, fields: { email: 'a@example.com' } });
+    await submitLead(instA, campaignA, { visitorToken: visitorA, versionId: versionIdA, fields: { email: 'a@example.com' } });
 
     const campaignB = await createPublishActivate(b, instB, leadFormWithEmailAndConsent());
     expect(await listLeads(b, instB, campaignB)).toEqual([]);
@@ -269,10 +296,11 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const versionId = await currentVersionId(t, inst, campaignId);
     const results: number[] = [];
     for (let i = 0; i < 4; i += 1) {
       const visitorToken = await insertVisitor(t, inst);
-      results.push((await submitLead(inst, campaignId, { visitorToken, fields: { email: `shopper${i}@example.com` } })).status);
+      results.push((await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: `shopper${i}@example.com` } })).status);
     }
     expect(results.filter((s) => s === 200).length).toBe(2);
     expect(results.filter((s) => s === 429).length).toBe(2);

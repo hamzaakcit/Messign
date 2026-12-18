@@ -128,6 +128,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
   const [creating, setCreating] = useState(false);
   const [browsingTemplates, setBrowsingTemplates] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingVariantId, setEditingVariantId] = useState<string | undefined>(undefined);
   const [resultsId, setResultsId] = useState<string | null>(null);
   const qc = useQueryClient();
   const listKey = ['engage', 'website', 'popup-campaigns', installation.id];
@@ -147,6 +148,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
   }
   function exitEditor(): void {
     setEditingId(null);
+    setEditingVariantId(undefined);
     void qc.invalidateQueries({ queryKey: listKey });
   }
   function afterSave(updated: PopupCampaign): void {
@@ -163,7 +165,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
     return (
       <Suspense fallback={<div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>}>
         <PopupEditorShell
-          installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave}
+          installation={installation} campaign={editing.data} variantId={editingVariantId} onExit={exitEditor} onSaved={afterSave}
           onDirtyChange={onDirtyChange}
         />
       </Suspense>
@@ -192,7 +194,12 @@ export function WebsitePopups({ installation, onDirtyChange }: {
       {browsingTemplates && <TemplateGallery installation={installation} onCreated={afterCreate} onCancel={() => setBrowsingTemplates(false)} />}
       {resultsId && list.data && (() => {
         const campaign = list.data!.find((c) => c.id === resultsId);
-        return campaign ? <CampaignResults installation={installation} campaign={campaign} onClose={() => setResultsId(null)} /> : null;
+        return campaign ? (
+          <CampaignResults
+            installation={installation} campaign={campaign} onClose={() => setResultsId(null)}
+            onEditVariant={(variantId) => { setResultsId(null); setEditingVariantId(variantId); setEditingId(campaign.id); }}
+          />
+        ) : null;
       })()}
 
       {list.isPending && (

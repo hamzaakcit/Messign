@@ -24,11 +24,23 @@ function designWithButtonAction(action: Record<string, unknown>): unknown {
   return { schemaVersion: POPUP_SCHEMA_VERSION, root: { id: 'root', type: 'container', props: {}, children: [button] } };
 }
 
-function campaign(overrides: Partial<EligibleCampaignWire> = {}): EligibleCampaignWire {
+type CampaignOverrides = Partial<Omit<EligibleCampaignWire, 'variants'>> & { versionId?: string; format?: string; designDocument?: unknown };
+
+/** Builds a single-variant campaign by default — most of these tests care about frequency caps and
+ * arbitration, not the A/B-testing variant array itself (see `popupVariant.test.ts` for that). Passing
+ * `versionId`/`format`/`designDocument` directly (as every existing call site here does) shapes that one
+ * variant; pass `variants` to test more than one. */
+function campaign(overrides: CampaignOverrides & { variants?: EligibleCampaignWire['variants'] } = {}): EligibleCampaignWire {
+  const { versionId, format, designDocument, variants, ...campaignOverrides } = overrides;
   return {
-    campaignId: 'c1', versionId: 'v1', format: 'centered_modal',
-    trigger: { type: 'page_load' }, designDocument: designWithButtonAction({ type: 'close' }), frequencyCaps: {}, priority: 0,
-    ...overrides,
+    campaignId: 'c1',
+    trigger: { type: 'page_load' }, frequencyCaps: {}, priority: 0,
+    variants: variants ?? [{
+      variantId: 'var1', trafficWeight: 100,
+      versionId: versionId ?? 'v1', format: format ?? 'centered_modal',
+      designDocument: designDocument ?? designWithButtonAction({ type: 'close' }),
+    }],
+    ...campaignOverrides,
   };
 }
 
@@ -60,6 +72,7 @@ function fakeHost(campaigns: EligibleCampaignWire[]): TestHost {
     getFrequencyState: (campaignId) => states.get(campaignId) ?? freqState(),
     recordImpression: (campaignId) => { impressions.push(campaignId); },
     recordSuppression: (campaignId) => { suppressions.push(campaignId); },
+    getVariantAssignment: () => 0,
     submitLead: (campaignId, versionId, fields) => { submittedLeads.push({ campaignId, versionId, fields }); },
     setState: (campaignId, state) => { states.set(campaignId, state); },
   };
@@ -181,6 +194,47 @@ describe('initPopups suppression on dismiss/conversion', () => {
     await initPopups(host);
     mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     expect(host.suppressions).toEqual([]);
+  });
+});
+
+describe('Phase 8J: initPopups picks a variant per this visitor\'s stable assignment fraction', () => {
+  function twoVariants(): EligibleCampaignWire['variants'] {
+    return [
+      { variantId: 'control', trafficWeight: 50, versionId: 'v-control', format: 'centered_modal', designDocument: designWithButtonAction({ type: 'close' }) },
+      { variantId: 'challenger', trafficWeight: 50, versionId: 'v-challenger', format: 'slide_in', designDocument: designWithButtonAction({ type: 'close' }) },
+    ];
+  }
+
+  it('mounts the control variant\'s own format/version for a fraction landing in its bucket', async () => {
+    const host = fakeHost([campaign({ variants: twoVariants() })]);
+    host.getVariantAssignment = () => 0.1;
+    await initPopups(host);
+    expect(host.submittedLeads).toEqual([]); // sanity: nothing submitted yet, just checking it mounted
+    const root = mountedShadowRoot('c1');
+    expect(root).not.toBeNull();
+  });
+
+  it('attributes the impression/dismiss events and the submitted lead to the picked variant\'s own ids', async () => {
+    const host = fakeHost([campaign({
+      variants: [
+        { variantId: 'control', trafficWeight: 0, versionId: 'v-control', format: 'centered_modal', designDocument: designWithButtonAction({ type: 'submit_form' }) },
+        { variantId: 'challenger', trafficWeight: 100, versionId: 'v-challenger', format: 'centered_modal', designDocument: designWithButtonAction({ type: 'submit_form' }) },
+      ],
+    })]);
+    host.getVariantAssignment = () => 0.5; // control has 0 weight, so any fraction lands on challenger
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v-challenger', fields: {} }]);
+    const impression = host.events.find((e) => e.name === 'popup_impression');
+    expect(impression?.properties).toMatchObject({ campaignId: 'c1', versionId: 'v-challenger', variantId: 'challenger' });
+  });
+
+  it('calls getVariantAssignment with the campaignId, never the variantId', async () => {
+    const seen: string[] = [];
+    const host = fakeHost([campaign({ variants: twoVariants() })]);
+    host.getVariantAssignment = (campaignId) => { seen.push(campaignId); return 0; };
+    await initPopups(host);
+    expect(seen).toEqual(['c1']);
   });
 });
 

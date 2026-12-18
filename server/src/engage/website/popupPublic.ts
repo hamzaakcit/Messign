@@ -129,15 +129,20 @@ async function checkPopupEventHistory(
   return (r.rowCount ?? 0) > 0;
 }
 
-interface EligibleRow {
-  campaign_id: string;
-  version_id: string;
+interface EligibleVariant {
+  variantId: string;
+  trafficWeight: number;
+  versionId: string;
   format: string;
-  design_document: unknown;
+  designDocument: unknown;
+}
+interface EligibleCampaign {
+  campaignId: string;
   trigger: { type: string } | null;
-  audience_rule: AudienceRule;
-  frequency_caps: PopupFrequencyCaps;
+  audienceRule: AudienceRule;
+  frequencyCaps: PopupFrequencyCaps;
   priority: number;
+  variants: EligibleVariant[];
 }
 
 interface RequestContext {
@@ -147,27 +152,54 @@ interface RequestContext {
   visitorToken: string | null;
 }
 
-/** Loads the schedule-and-status-eligible campaigns, resolves the visitor (if any), then filters to those
- * whose `audience_rule` also evaluates to true for this request — ordered highest-priority-first so the
- * SDK's arbitration logic can simply take the first one it is able to mount. */
-async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<EligibleRow[]> {
+/** Loads the schedule-and-status-eligible campaigns, each with its currently `running` variants that have
+ * an actual current published version (Phase 8J — a `running` variant with no published version yet, e.g.
+ * mid-edit right after `createPopupVariant`, is defensively excluded rather than served with nothing to
+ * render), then resolves the visitor (if any) and filters to campaigns whose `audience_rule` also evaluates
+ * to true for this request — ordered highest-priority-first so the SDK's arbitration logic can simply take
+ * the first one it is able to mount. Which variant within a campaign a given visitor sees is a client-side
+ * decision (the SDK's `pickVariant`, from this same `variants` array) — the server's job here is only to
+ * say which variants are currently in play and in what relative proportion. */
+async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<EligibleCampaign[]> {
   return withEngageTenant(site.organizationId, async (c) => {
     const visitor = ctx.visitorToken ? await resolvePopupVisitor(c, site, ctx.visitorToken) : null;
-    const r = await c.query<EligibleRow>(
-      `SELECT c.id AS campaign_id, v.id AS version_id, v.format, v.design_document, c.trigger, c.audience_rule, c.frequency_caps, c.priority
+    const r = await c.query<{
+      campaign_id: string; trigger: { type: string } | null; audience_rule: AudienceRule; frequency_caps: PopupFrequencyCaps; priority: number;
+      variant_id: string; traffic_weight: number; version_id: string; format: string; design_document: unknown;
+    }>(
+      `SELECT c.id AS campaign_id, c.trigger, c.audience_rule, c.frequency_caps, c.priority,
+              variant.id AS variant_id, variant.traffic_weight, v.id AS version_id, v.format, v.design_document
          FROM engage.website_popup_campaigns c
+         JOIN engage.website_popup_campaign_variants variant
+           ON variant.organization_id = c.organization_id AND variant.campaign_id = c.id AND variant.status = 'running'
          JOIN engage.website_popup_campaign_versions v
-           ON v.organization_id = c.organization_id AND v.campaign_id = c.id
+           ON v.organization_id = c.organization_id AND v.variant_id = variant.id
           AND v.published_at IS NOT NULL AND v.superseded_at IS NULL
         WHERE c.organization_id = $1 AND c.installation_id = $2
           AND (
             c.status = 'active'
             OR (c.status = 'scheduled' AND c.scheduled_at <= now() AND (c.ends_at IS NULL OR c.ends_at > now()))
           )
-        ORDER BY c.priority DESC, c.created_at ASC
-        LIMIT 50`,
+        ORDER BY c.priority DESC, c.created_at ASC, variant.position ASC
+        LIMIT 200`,
       [site.organizationId, site.installationId],
     );
+
+    const byCampaign = new Map<string, EligibleCampaign>();
+    for (const row of r.rows) {
+      let campaign = byCampaign.get(row.campaign_id);
+      if (!campaign) {
+        campaign = {
+          campaignId: row.campaign_id, trigger: row.trigger, audienceRule: row.audience_rule,
+          frequencyCaps: row.frequency_caps, priority: row.priority, variants: [],
+        };
+        byCampaign.set(row.campaign_id, campaign);
+      }
+      campaign.variants.push({
+        variantId: row.variant_id, trafficWeight: row.traffic_weight, versionId: row.version_id,
+        format: row.format, designDocument: row.design_document,
+      });
+    }
 
     const checkHistory: PopupAudienceContext['checkHistory'] = async (rule) => {
       if (!visitor) return false; // evaluateAudienceRuleForRequest never calls this without a resolved visitor
@@ -179,9 +211,10 @@ async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): P
       checkHistory,
     };
 
-    const eligible: EligibleRow[] = [];
-    for (const row of r.rows) {
-      if (await evaluateAudienceRuleForRequest(row.audience_rule, audienceCtx)) eligible.push(row);
+    const eligible: EligibleCampaign[] = [];
+    for (const campaign of byCampaign.values()) {
+      if (campaign.variants.length === 0) continue;
+      if (await evaluateAudienceRuleForRequest(campaign.audienceRule, audienceCtx)) eligible.push(campaign);
     }
     return eligible;
   });
@@ -211,13 +244,13 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
 
     const rows = await loadEligibleCampaigns(site, ctx);
     const campaigns = rows.map((row) => ({
-      campaignId: row.campaign_id,
-      versionId: row.version_id,
-      format: row.format,
+      campaignId: row.campaignId,
       trigger: row.trigger,
-      designDocument: row.design_document,
-      frequencyCaps: row.frequency_caps,
+      frequencyCaps: row.frequencyCaps,
       priority: row.priority,
+      variants: row.variants.map((v) => ({
+        variantId: v.variantId, trafficWeight: v.trafficWeight, versionId: v.versionId, format: v.format, designDocument: v.designDocument,
+      })),
     }));
     send(res, { status: 200, body: { campaigns } });
   } catch (err) {
@@ -226,20 +259,26 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
   }
 }
 
-/** Loads one campaign's current open draft, regardless of status/schedule — the preview path's whole
- * point is to bypass that filtering, unlike `loadEligibleCampaigns` above. Scoped to installation as well
- * as organization, same as every other public query here, even though the token itself already carries
- * both: belt and suspenders costs nothing on a query that already has the org/installation in its WHERE. */
-async function loadPreviewDraft(site: ResolvedSite, campaignId: string): Promise<{ version_id: string; format: string; design_document: unknown } | null> {
+/** Loads one specific variant's current open draft, regardless of status/schedule — the preview path's
+ * whole point is to bypass that filtering, unlike `loadEligibleCampaigns` above. Scoped to installation as
+ * well as organization, same as every other public query here, even though the token itself already
+ * carries both: belt and suspenders costs nothing on a query that already has the org/installation in its
+ * WHERE. Scoped to `variantId` too (Phase 8J) — a campaign can now have several concurrently open drafts,
+ * one per variant, so campaignId alone no longer identifies a single row. */
+async function loadPreviewDraft(
+  site: ResolvedSite, campaignId: string, variantId: string,
+): Promise<{ version_id: string; format: string; design_document: unknown } | null> {
   return withEngageTenant(site.organizationId, async (c) => {
     const r = await c.query<{ version_id: string; format: string; design_document: unknown }>(
       `SELECT v.id AS version_id, v.format, v.design_document
          FROM engage.website_popup_campaigns c
+         JOIN engage.website_popup_campaign_variants variant
+           ON variant.organization_id = c.organization_id AND variant.campaign_id = c.id AND variant.id = $4
          JOIN engage.website_popup_campaign_versions v
-           ON v.organization_id = c.organization_id AND v.campaign_id = c.id AND v.published_at IS NULL
+           ON v.organization_id = c.organization_id AND v.variant_id = variant.id AND v.published_at IS NULL
         WHERE c.organization_id = $1 AND c.installation_id = $2 AND c.id = $3
         LIMIT 1`,
-      [site.organizationId, site.installationId, campaignId],
+      [site.organizationId, site.installationId, campaignId, variantId],
     );
     return r.rows[0] ?? null;
   });
@@ -276,7 +315,7 @@ export async function handleFetchPopupPreview(req: Request, res: Response): Prom
       return void send(res, codeReply(401, 'Invalid or expired preview token', 'invalid_token'));
     }
 
-    const row = await loadPreviewDraft(site, campaignId);
+    const row = await loadPreviewDraft(site, campaignId, claims.variantId);
     if (!row) return void send(res, codeReply(404, 'Campaign not found', 'not_found'));
     send(res, { status: 200, body: { campaignId, versionId: row.version_id, format: row.format, designDocument: row.design_document } });
   } catch (err) {
@@ -312,18 +351,22 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     if (gate) return void send(res, gate);
     if (!allowPopupLeadInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
-    const body = (req.body ?? {}) as { visitorToken?: unknown; fields?: unknown };
+    const body = (req.body ?? {}) as { visitorToken?: unknown; versionId?: unknown; fields?: unknown };
     const rawVisitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
     if (!looksLikeVisitorToken(rawVisitorToken)) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
     const visitor = await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken));
     if (!visitor) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
+
+    if (typeof body.versionId !== 'string' || !UUID_RE.test(body.versionId)) {
+      return void send(res, codeReply(400, 'A versionId is required', 'invalid'));
+    }
 
     const rawFields = body.fields;
     if (typeof rawFields !== 'object' || rawFields === null || Array.isArray(rawFields)) {
       return void send(res, codeReply(400, 'fields must be an object', 'invalid'));
     }
 
-    const live = await loadLiveCampaignVersion(site.organizationId, site.installationId, campaignId);
+    const live = await loadLiveCampaignVersion(site.organizationId, site.installationId, campaignId, body.versionId);
     if (!live) return void send(res, codeReply(404, 'This campaign is not currently live', 'not_live'));
 
     const spec = leadSpecFor(live.document);
