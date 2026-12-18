@@ -101,7 +101,7 @@ function CategorySection({ category, items, query: q, onInsert }: {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-app-muted"
+        className="flex w-full items-center justify-between rounded px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-app-muted focus:outline-none focus:ring-2 focus:ring-primary-500"
       >
         {category}
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />

@@ -45,6 +45,10 @@ function errorCode(err: unknown): string | undefined {
 // debounces, which only coalesce local state updates), while still saving promptly enough that a crash
 // loses at most a couple of seconds of work, not a whole editing session.
 const AUTOSAVE_DEBOUNCE_MS = 2_000;
+// Phase 8D.8: same convention propertyControls.tsx already established and 8D.5H already audited for the
+// Properties panel — applied here so every interactive toolbar control, not just undo/redo, shows a visible
+// focus ring for keyboard navigation.
+const FOCUS_RING = 'focus:outline-none focus:ring-2 focus:ring-primary-500';
 // A transient failure (anything but `draft_conflict`, which always needs the user's own "Reload latest
 // draft" action — see ConflictBanner) retries automatically with this bounded backoff, then gives up rather
 // than retrying forever: an outage that outlasts ~50s is more likely a real, persistent problem the user
@@ -83,7 +87,7 @@ function EditorToolbar({
               onClick={() => onViewport(v)}
               data-testid={`viewport-${v}`}
               title={`${v[0]!.toUpperCase()}${v.slice(1)} preview`}
-              className={`rounded px-2 py-1 ${viewport === v ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
+              className={`rounded px-2 py-1 ${FOCUS_RING} ${viewport === v ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
             >
               <Icon className="h-4 w-4" />
             </button>
@@ -98,7 +102,7 @@ function EditorToolbar({
           onClick={onUndo}
           title="Undo (Cmd/Ctrl+Z)"
           data-testid="toolbar-undo"
-          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-40"
+          className={`rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40 ${FOCUS_RING}`}
         >
           <Undo2 className="h-4 w-4" />
         </button>
@@ -108,7 +112,7 @@ function EditorToolbar({
           onClick={onRedo}
           title="Redo (Shift+Cmd/Ctrl+Z)"
           data-testid="toolbar-redo"
-          className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-40"
+          className={`rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40 ${FOCUS_RING}`}
         >
           <Redo2 className="h-4 w-4" />
         </button>
@@ -117,7 +121,7 @@ function EditorToolbar({
           onClick={onPreview}
           title="Preview"
           data-testid="toolbar-preview"
-          className="flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-text hover:bg-app-muted/10"
+          className={`flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-text hover:bg-app-muted/10 ${FOCUS_RING}`}
         >
           <Eye className="h-4 w-4" /> Preview
         </button>
@@ -126,11 +130,11 @@ function EditorToolbar({
           onClick={onSave}
           disabled={saveState === 'saving'}
           data-testid="toolbar-save"
-          className="flex items-center gap-1.5 rounded-md bg-primary-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60"
+          className={`flex items-center gap-1.5 rounded-md bg-primary-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60 ${FOCUS_RING}`}
         >
           <Save className="h-4 w-4" /> {saveState === 'saving' ? 'Saving…' : 'Save draft'}
         </button>
-        <button type="button" onClick={onExit} data-testid="toolbar-exit" className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10" aria-label="Exit editor">
+        <button type="button" onClick={onExit} data-testid="toolbar-exit" className={`rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 ${FOCUS_RING}`} aria-label="Exit editor">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -257,14 +261,14 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
         <button
           type="button" role="tab" aria-selected={tab === 'components'} onClick={() => setTab('components')}
           data-testid="tab-components"
-          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm ${tab === 'components' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
+          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${tab === 'components' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
         >
           <LayoutGrid className="h-3.5 w-3.5" /> Components
         </button>
         <button
           type="button" role="tab" aria-selected={tab === 'layers'} onClick={() => setTab('layers')}
           data-testid="tab-layers"
-          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm ${tab === 'layers' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
+          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${tab === 'layers' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
         >
           <LayersIcon className="h-3.5 w-3.5" /> Layers
         </button>
