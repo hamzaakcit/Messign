@@ -96,6 +96,18 @@ describe('collectResponsiveCss (Phase 8D.5B: production rendering of responsive 
     const css = collectResponsiveCss(node({ id: 'heading-abc123', type: 'heading', props: {}, responsive: { mobile: { hidden: true } } }));
     expect(css).toContain('#ms-n-heading-abc123');
   });
+  it('8D.7: un-hides at mobile with an explicit hidden:false, overriding a wider hidden:true (same source-order win as any other field)', () => {
+    const css = collectResponsiveCss(node({ type: 'text', props: {}, responsive: { tablet: { hidden: true }, mobile: { hidden: false } } }));
+    const tabletIdx = css.indexOf('@media (max-width: 768px)');
+    const mobileIdx = css.indexOf('@media (max-width: 480px)');
+    expect(css).toContain('display: none !important;'); // tablet's hide, still present (matches 480-768px alone)
+    expect(css).toContain('display: block !important;'); // mobile's explicit un-hide, wins at <480px by source order
+    expect(mobileIdx).toBeGreaterThan(tabletIdx);
+  });
+  it('8D.7: un-hiding a columns container restores display:grid, not plain block, so its layout survives', () => {
+    const css = collectResponsiveCss(node({ type: 'columns', props: { count: 2 }, responsive: { tablet: { hidden: true }, mobile: { hidden: false } } }));
+    expect(css).toContain('display: grid !important;');
+  });
   it('wraps tablet overrides in a tablet-width media query, mobile overrides in a narrower one, tablet first', () => {
     const css = collectResponsiveCss(node({ type: 'text', props: {}, responsive: { tablet: { align: 'center' }, mobile: { align: 'left' } } }));
     const tabletIdx = css.indexOf('@media (max-width: 768px)');

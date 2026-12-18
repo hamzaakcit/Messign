@@ -34,6 +34,33 @@ export interface CampaignInstance {
   dismiss: () => void;
 }
 
+/**
+ * Phase 8D.7 (editor preview), both optional and both defaulted to preserve every existing caller
+ * (the real site runtime, every test) byte-for-byte:
+ * - `targetDocument`: where the campaign actually mounts. Defaults to the ambient global `document` (the
+ *   real site). The editor's preview passes an `<iframe>`'s own `contentDocument` instead, so the SAME
+ *   `@media (max-width: …)` responsive-override CSS (`collectResponsiveCss`, popupRender.ts) evaluates
+ *   against that iframe's own width — a real, independent CSS viewport — rather than the admin's actual
+ *   browser window. Nodes created via the ambient `document.createElement` inside `renderNode` and its
+ *   helpers are unaffected: a node is auto-adopted into whichever document it ends up appended to (the
+ *   DOM spec's own insertion algorithm does this), so only the few places *this* file itself touches
+ *   `document` — the final host append, and the focus-trap's `keydown` listener, which must bind to
+ *   whichever document actually receives the keystrokes — need to know the target explicitly.
+ * - `previewMode`: suppresses the one real external side effect `mountCampaign` can trigger on its own
+ *   initiative regardless of what the caller's `events.onAction` does — `open_url`'s real
+ *   `window.location.assign`/`window.open`, which would otherwise navigate the admin's own tab away from
+ *   the editor or spawn a real external tab. `events.onAction` itself still fires exactly as before (the
+ *   preview surfaces "would open <url>" from there), only the navigation itself is skipped. `submit_form`
+ *   needs no equivalent flag: it is already a true no-op here with no network call of its own (the real
+ *   lead-capture submission, Phase 8H, lives in the caller-supplied `events.onAction`'s own implementation
+ *   on the production site's bootstrap, not inside this function — the editor preview supplies its own
+ *   `events.onAction`, never that production one, so it is unreachable from preview by construction).
+ */
+export interface MountOptions {
+  targetDocument?: Document;
+  previewMode?: boolean;
+}
+
 const MODAL_FORMATS = new Set<CampaignFormat>(['centered_modal', 'fullscreen_overlay', 'multi_step']);
 const Z = 2147482000;
 
@@ -79,6 +106,11 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
  * the panel, Escape dismisses, the triggering element regains focus on close — the exact contract
  * banner.ts's PreferencesPanel already established for this codebase. */
 function trapFocus(panel: HTMLElement, onEscape: () => void): (event: KeyboardEvent) => void {
+  // `panel.ownerDocument`, not the ambient `document`: when this runs inside the 8D.7 editor preview's
+  // iframe, the ambient `document` is the admin's own top-level page, not the one actually receiving
+  // focus/keystrokes — reading activeElement from the wrong document would always see it as outside
+  // `panel`, breaking the Tab-cycle below every time. `panel` itself always belongs to the right one.
+  const ownerDoc = panel.ownerDocument;
   return (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -90,31 +122,32 @@ function trapFocus(panel: HTMLElement, onEscape: () => void): (event: KeyboardEv
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
-    const activeInside = panel.contains(document.activeElement);
+    const activeInside = panel.contains(ownerDoc.activeElement);
     if (!activeInside) {
       event.preventDefault();
       first.focus();
       return;
     }
-    if (!event.shiftKey && document.activeElement === last) {
+    if (!event.shiftKey && ownerDoc.activeElement === last) {
       event.preventDefault();
       first.focus();
-    } else if (event.shiftKey && document.activeElement === first) {
+    } else if (event.shiftKey && ownerDoc.activeElement === first) {
       event.preventDefault();
       last.focus();
     }
   };
 }
 
-function embeddedAnchor(campaignId: string): Element | null {
-  return document.querySelector(`[data-messign-popup-embed="${cssEscape(campaignId)}"]`);
+function embeddedAnchor(targetDoc: Document, campaignId: string): Element | null {
+  return targetDoc.querySelector(`[data-messign-popup-embed="${cssEscape(campaignId)}"]`);
 }
 function cssEscape(value: string): string {
   return value.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
-export function mountCampaign(campaign: MountableCampaign, events: PlacementEvents): CampaignInstance {
-  const host = document.createElement('div');
+export function mountCampaign(campaign: MountableCampaign, events: PlacementEvents, options: MountOptions = {}): CampaignInstance {
+  const targetDoc = options.targetDocument ?? document;
+  const host = targetDoc.createElement('div');
   host.setAttribute('data-messign-popup', campaign.campaignId);
   const shadow = typeof host.attachShadow === 'function' ? host.attachShadow({ mode: 'open' }) : null;
   const style = document.createElement('style');
@@ -134,7 +167,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   const dismiss = (): void => {
     if (destroyed) return;
     destroyed = true;
-    if (keyHandler) document.removeEventListener('keydown', keyHandler, true);
+    if (keyHandler) targetDoc.removeEventListener('keydown', keyHandler, true);
     cleanupRenderedTree(root);
     host.remove();
     if (lastFocus instanceof HTMLElement) lastFocus.focus();
@@ -147,7 +180,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       const type = action.type;
       if (type === 'close') dismiss();
       else if (type === 'next_step' || type === 'previous_step') advanceStep(type === 'next_step' ? 1 : -1);
-      else if (type === 'open_url' && typeof action.url === 'string') {
+      else if (type === 'open_url' && typeof action.url === 'string' && !options.previewMode) {
         try {
           const url = new URL(action.url);
           if (url.protocol === 'http:' || url.protocol === 'https:') {
@@ -249,7 +282,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       root.append(panelEl);
       break;
     case 'embedded_form': {
-      const anchor = embeddedAnchor(campaign.campaignId);
+      const anchor = embeddedAnchor(targetDoc, campaign.campaignId);
       panelEl = buildPanel('ms-embedded', false);
       if (anchor) { anchor.append(host); embedded = true; }
       else root.append(panelEl); // documented fallback: no matching slot on this page (8E picks placement)
@@ -264,12 +297,12 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       let expanded: HTMLElement | null = null;
       fab.addEventListener('click', () => {
         if (expanded) { expanded.remove(); expanded = null; return; }
-        lastFocus = document.activeElement;
+        lastFocus = targetDoc.activeElement;
         expanded = buildPanel('ms-anchored ms-slide-in', true);
         root.append(expanded);
         panelEl = expanded;
         keyHandler = trapFocus(expanded, dismiss);
-        document.addEventListener('keydown', keyHandler, true);
+        targetDoc.addEventListener('keydown', keyHandler, true);
         focusableIn(expanded)[0]?.focus();
         events.onOpen();
       });
@@ -281,12 +314,12 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       root.append(panelEl);
   }
 
-  if (!embedded) (document.body ?? document.documentElement).append(host);
+  if (!embedded) (targetDoc.body ?? targetDoc.documentElement).append(host);
 
   if (MODAL_FORMATS.has(campaign.format) && panelEl) {
-    lastFocus = document.activeElement;
+    lastFocus = targetDoc.activeElement;
     keyHandler = trapFocus(panelEl, dismiss);
-    document.addEventListener('keydown', keyHandler, true);
+    targetDoc.addEventListener('keydown', keyHandler, true);
     panelEl.focus();
   }
   // Floating button starts collapsed: no impression until it's actually opened by the visitor.

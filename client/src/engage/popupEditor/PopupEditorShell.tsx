@@ -13,6 +13,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
 import { StepStrip } from './StepStrip';
 import { StepIsolationProvider } from './stepIsolation';
+import { PopupPreview } from './PopupPreview';
 import { getPopupCampaign, savePopupDraft, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 import { useEditorKeyboardShortcuts } from './editorKeyboardShortcuts';
@@ -52,11 +53,11 @@ const AUTOSAVE_DEBOUNCE_MS = 2_000;
 const AUTOSAVE_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
 
 function EditorToolbar({
-  installation, campaign, viewport, onViewport, saveState, retrying, onSave, onExit, dirty, canUndo, canRedo, onUndo, onRedo,
+  installation, campaign, viewport, onViewport, saveState, retrying, onSave, onExit, dirty, canUndo, canRedo, onUndo, onRedo, onPreview,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; saveState: SaveState; retrying: boolean; onSave: () => void; onExit: () => void; dirty: boolean;
-  canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
+  canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; onPreview: () => void;
 }): JSX.Element {
   const format = campaign.draft.format;
   return (
@@ -111,7 +112,13 @@ function EditorToolbar({
         >
           <Redo2 className="h-4 w-4" />
         </button>
-        <button type="button" disabled title="Preview (coming soon)" data-testid="toolbar-preview" className="flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-muted opacity-40">
+        <button
+          type="button"
+          onClick={onPreview}
+          title="Preview"
+          data-testid="toolbar-preview"
+          className="flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-text hover:bg-app-muted/10"
+        >
           <Eye className="h-4 w-4" /> Preview
         </button>
         <button
@@ -560,13 +567,29 @@ function EditorInner({
     setRecovery(null);
   }
 
+  // Phase 8D.7: a snapshot of the live document, taken the moment Preview is clicked — not re-read on
+  // every render — so the preview never remounts (and never loses whatever step/scroll position the
+  // marketer navigated to inside it) just because they keep editing in the canvas behind it. Closing and
+  // reopening Preview always takes a fresh snapshot, so it's never more than one click stale.
+  const [previewDocument, setPreviewDocument] = useState<PopupDesignDocument | null>(null);
+
   return (
     <div className="flex h-full flex-col">
       <EditorToolbar
         installation={installation} campaign={campaign} viewport={viewport} onViewport={onViewport}
         saveState={saveState} retrying={retrying} dirty={dirty} onSave={() => { clearRetry(); save.mutate(); }} onExit={requestExit}
         canUndo={canUndo} canRedo={canRedo} onUndo={() => actions.history.undo()} onRedo={() => actions.history.redo()}
+        onPreview={() => setPreviewDocument(craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion))}
       />
+      {previewDocument && (
+        <PopupPreview
+          format={campaign.draft.format}
+          designDocument={previewDocument}
+          viewport={viewport}
+          onViewportChange={onViewport}
+          onClose={() => setPreviewDocument(null)}
+        />
+      )}
       {confirmExit && (
         <div
           role="group" aria-labelledby="popup-discard-title" data-testid="popup-discard-guard"

@@ -256,23 +256,36 @@ export function buildRootElement(doc: PopupDesignDocument, ctx: RenderContext): 
  * sets `align`/`padding` as plain inline styles for every node, and an inline style otherwise beats any
  * stylesheet rule regardless of specificity.
  *
- * `hidden` is a one-way switch in this checkpoint: setting it `true` at a breakpoint hides the node at
- * that breakpoint and narrower (nothing narrower can un-hide it). Explicitly setting `hidden: false` at a
- * narrower breakpoint to reveal something a wider breakpoint hid is not supported yet — there is no safe
- * universal "undo" CSS value that wouldn't also fight a node type's own inline styling (e.g. `columns`'
- * inline `display: grid`). Flagged here rather than silently mishandled; revisit only if a real campaign
- * needs that specific combination.
+ * `hidden` (Phase 8D.7 revisit): explicitly setting `hidden: false` at a narrower breakpoint un-hides a
+ * node a wider breakpoint hid (the Properties panel's "Hide at this breakpoint" toggle has always written
+ * a real `false` when turned off, not cleared the key — `PropertiesPanel.tsx`'s `setOverride` — so a
+ * marketer could already author this; only the renderer failed to honor it). This was judged a real gap,
+ * not an edge case: "show this only on mobile" (hide at tablet-and-wider, reveal at mobile) is an ordinary
+ * mobile-first pattern for a majority-mobile storefront, not a rare combination. The restore value can't
+ * be a generic CSS "undo" keyword like `revert`, because `revert` would also roll back `columns`' own
+ * deliberate inline `display: grid` (an inline style is author-origin too, so `revert` skips past it to
+ * the user-agent default) — the fix is `DEFAULT_DISPLAY_BY_TYPE` below, correct for the one node type that
+ * sets its own inline `display` and safe (plain `block`) for every other node type, none of which do.
  */
 const TABLET_MAX_WIDTH_PX = 768;
 const MOBILE_MAX_WIDTH_PX = 480;
+
+/** What a node's `display` resolves to with no hide override at all — only `columns` sets its own inline
+ * `display` (`renderContainer` above); everything else is a block-level element in this renderer's own
+ * CSS (`popupPlacement.ts`'s stylesheet sets no conflicting `display`), so `block` is the correct, safe
+ * default to restore to for every other current and future node type. */
+function defaultDisplayFor(nodeType: string): string {
+  return nodeType === 'columns' ? 'grid' : 'block';
+}
 
 function cssIdSelector(nodeId: string): string {
   return `#ms-n-${nodeId.replace(/[^a-zA-Z0-9-]/g, '')}`;
 }
 
-function overrideDeclarations(overrides: Record<string, unknown>): string {
+function overrideDeclarations(overrides: Record<string, unknown>, nodeType: string): string {
   const decls: string[] = [];
   if (overrides.hidden === true) decls.push('display: none !important;');
+  else if (overrides.hidden === false) decls.push(`display: ${defaultDisplayFor(nodeType)} !important;`);
   if (overrides.align === 'left' || overrides.align === 'center' || overrides.align === 'right') {
     decls.push(`text-align: ${overrides.align} !important;`);
   }
@@ -294,11 +307,11 @@ function responsiveCssForNode(node: PopupNode): string {
   const selector = cssIdSelector(node.id);
   let css = '';
   if (responsive.tablet && typeof responsive.tablet === 'object') {
-    const decls = overrideDeclarations(responsive.tablet);
+    const decls = overrideDeclarations(responsive.tablet, node.type);
     if (decls) css += `@media (max-width: ${TABLET_MAX_WIDTH_PX}px) { ${selector} { ${decls} } }\n`;
   }
   if (responsive.mobile && typeof responsive.mobile === 'object') {
-    const decls = overrideDeclarations(responsive.mobile);
+    const decls = overrideDeclarations(responsive.mobile, node.type);
     if (decls) css += `@media (max-width: ${MOBILE_MAX_WIDTH_PX}px) { ${selector} { ${decls} } }\n`;
   }
   return css;
