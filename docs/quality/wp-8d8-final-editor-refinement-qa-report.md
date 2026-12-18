@@ -64,17 +64,17 @@ determine the actual integration surface, rather than guessing:
   Not done in this session: Phase 8H isn't merged into this branch yet, and adding it now risked duplicating
   or conflicting with whatever the sibling session does on its own side; flagging it here for whichever
   session does the merge.
-- **The preview's `submit_form` isolation needs re-checking once 8H merges.** Already flagged directly to
-  that session (`local_2bc1e2f4-b164-4891-b903-31ae89362deb`, message queued) during this phase: 8D.7's QA
-  report concluded no `previewMode` guard was needed for `submit_form` because it was a true no-op in
-  `popupPlacement.ts` at the time ("submit_form intentionally does nothing yet — the lead-capture backend is
-  Phase 8H" — this session's own comment, now stale). Phase 8H's hand-off note describes `submit_form` now
-  collecting real DOM field values and posting them inside the SDK itself. If that `fetch` lives inside
-  `popupPlacement.ts`/`popupRender.ts` rather than being left entirely to the caller's `onAction`, the editor's
-  Preview feature will submit real leads to the production endpoint the moment it merges, unless a
-  `!options.previewMode` guard (mirroring the existing one on `open_url`) is added there too. Asked the
-  sibling session to confirm which is the case rather than guessing at its implementation; not yet answered as
-  of this report.
+- **The preview's `submit_form` isolation — checked and confirmed safe, no guard needed.** Flagged directly
+  to the Campaign Intelligence session (`local_2bc1e2f4-b164-4891-b903-31ae89362deb`) during this phase, since
+  8D.7's QA report concluded no `previewMode` guard was needed for `submit_form` only because it was a true
+  no-op in `popupPlacement.ts` at the time. That session confirmed by reading its own code: the real network
+  call (`host.submitLead(...)`) lives entirely in `popup.ts`'s own `mount()` — the production onAction
+  callback it builds for the real-visitor path. `popupPlacement.ts`'s internal `submit_form` handling (and
+  `popupRender.ts`) only shows the optimistic `successMessage` locally and forwards the action to whichever
+  `onAction` the *caller* passed in — there is no network call in the shared mount code to guard. Confirmed
+  this holds for `PopupPreview.tsx`'s own `onAction` (`client/src/engage/popupEditor/PopupPreview.tsx:74-79`):
+  its `submit_form` branch only calls `notify(...)`, never anything resembling `submitLead`. No code change
+  needed on either side.
 - **No admin UI to browse captured leads exists yet** — Phase 8H's own hand-off note already records this as
   a deliberate scope exclusion on that session's side, not something the editor needs to provide. Noted here
   only for completeness, not as an editor follow-up.
@@ -106,9 +106,11 @@ cover identically. Per the parent session's own explicit guidance, this was not 
 
 - No literal, mouse-driven, live-browser pass of the integrated flow — see above; the jsdom integrated test is
   the verification evidence for this requirement, consistent with 8D.7's own framing.
-- `successMessage`'s editor control and the `submit_form` preview-isolation question are left for whichever
-  session handles the 8H merge (see "What Phase 8H integration will actually require" above) — intentionally
-  not implemented speculatively against code not yet present on this branch.
+- `successMessage`'s editor control is left for whichever session handles the 8H merge (see "What Phase 8H
+  integration will actually require" above) — intentionally not implemented speculatively against code not
+  yet present on this branch. The `submit_form` preview-isolation question raised in that same section was
+  checked and resolved during this phase (see above): no guard is needed, confirmed by both sessions reading
+  the actual code.
 - This phase did not re-verify 8D.1–8D.7 beyond what the full regression suite already re-confirms
   incidentally — those phases' own QA reports stand on their own.
 
