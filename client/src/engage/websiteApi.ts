@@ -470,6 +470,15 @@ export async function pausePopupCampaign(installationId: string, campaignId: str
     body: JSON.stringify({}),
   });
 }
+/** "Preview on site" (pre-publish test/preview): a signed, short-lived link to the installation's own real
+ * origin that shows this campaign's current draft exactly as the SDK renders it, bypassing publish status,
+ * schedule, trigger and audience. */
+export async function createPopupPreviewLink(installationId: string, campaignId: string): Promise<{ url: string; expiresInSeconds: number }> {
+  return fetchAPI<{ url: string; expiresInSeconds: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/preview-link`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pop-up results (Phase 8I) — basic campaign analytics + captured leads. Lifetime totals, not a time series;

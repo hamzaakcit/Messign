@@ -4,6 +4,7 @@ import { logInfo } from '../log.js';
 import { WebsiteError } from './errors.js';
 import { loadInstallationOrigin } from './pushCampaigns.js';
 import { parseAudienceRule, type AudienceRule } from './pushAudience.js';
+import { issuePreviewToken, PREVIEW_TOKEN_TTL_MS } from './popupPreviewToken.js';
 import {
   POPUP_FORMATS, emptyPopupDesignDocument, validatePopupDesign,
   type PopupDesignDocument, type PopupFormat,
@@ -604,6 +605,26 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     createdAt: campaign.created_at.toISOString(), updatedAt: campaign.updated_at.toISOString(),
     draft: toVersionView(draftRow), current: currentRow ? toVersionView(currentRow) : null,
   };
+}
+
+/**
+ * §12 of the MVP journey: "preview on site" — a signed, short-lived link to the installation's own real
+ * origin that shows this campaign's current draft exactly as the SDK renders it, bypassing publish status,
+ * schedule, trigger and audience entirely (an admin asking to preview a specific draft wants to see it now,
+ * not wait on any of that). Requires an open draft to exist (always true in steady state per this module's
+ * own invariant, but checked anyway — the same defensive shape `publishPopupDraft` already uses).
+ */
+export async function createPopupPreviewLink(orgId: string, installationId: string, campaignId: string): Promise<{ url: string; expiresInSeconds: number }> {
+  return withEngageTenant(orgId, async (c) => {
+    await assertOwned(c, orgId, installationId, campaignId);
+    await loadDraftRow(c, orgId, campaignId);
+    const origin = await loadInstallationOrigin(c, orgId, installationId);
+    const token = issuePreviewToken(campaignId, orgId, installationId);
+    const url = new URL(origin);
+    url.searchParams.set('messign_popup_preview', campaignId);
+    url.searchParams.set('messign_popup_preview_token', token);
+    return { url: url.toString(), expiresInSeconds: PREVIEW_TOKEN_TTL_MS / 1000 };
+  });
 }
 
 /** Exported for the future SDK eligibility query (8C): a campaign is actually eligible to render right now

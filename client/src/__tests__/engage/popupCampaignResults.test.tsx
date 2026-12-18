@@ -44,12 +44,12 @@ const campaign = campaignWith({});
 function render_(c: PopupCampaign = campaign) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onClose = vi.fn();
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={client}>
       <CampaignResults installation={installation} campaign={c} onClose={onClose} />
     </QueryClientProvider>,
   );
-  return { onClose };
+  return { onClose, unmount };
 }
 
 const statsAndLeadsOk = (url: string, method: string) => {
@@ -200,5 +200,37 @@ describe('CampaignResults', () => {
     render_(campaignWith({ status: 'archived' }));
     expect(await screen.findByText('This campaign is archived.')).toBeInTheDocument();
     expect(screen.queryByTestId('popup-archive-open')).toBeNull();
+  });
+
+  // Phase 8-journey-§12: pre-publish test/preview. A new tab is opened synchronously on click (so the
+  // browser's popup blocker sees a direct user gesture), then pointed at the minted link once the mutation
+  // resolves — mocked here with a plain object standing in for the opened window.
+  it('"Preview on site" opens a new tab and points it at the minted preview link', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/preview-link`) ? json({ url: 'https://shop.example/?messign_popup_preview=x&messign_popup_preview_token=y', expiresInSeconds: 900 }) : undefined)
+      ?? json({}, 404));
+    const openedTabs: Array<{ location: { href: string }; close: () => void }> = [];
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {
+      const tab = { location: { href: '' }, close: vi.fn() };
+      openedTabs.push(tab);
+      return tab as unknown as Window;
+    });
+    render_(campaignWith({ status: 'draft' }));
+    fireEvent.click(await screen.findByTestId('popup-preview-on-site'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/preview-link'))).toBe(true));
+    await waitFor(() => expect(openedTabs[0]?.location.href).toBe('https://shop.example/?messign_popup_preview=x&messign_popup_preview_token=y'));
+    openSpy.mockRestore();
+  });
+
+  it('"Preview on site" is offered for every non-archived status, and not for an archived campaign', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    for (const status of ['draft', 'scheduled', 'active', 'paused'] as const) {
+      const { unmount } = render_(campaignWith({ status, scheduledAt: status === 'scheduled' ? '2026-12-25T10:00:00.000Z' : null }));
+      expect(await screen.findByTestId('popup-preview-on-site')).toBeInTheDocument();
+      unmount();
+    }
+    render_(campaignWith({ status: 'archived' }));
+    expect(await screen.findByText('This campaign is archived.')).toBeInTheDocument();
+    expect(screen.queryByTestId('popup-preview-on-site')).toBeNull();
   });
 });

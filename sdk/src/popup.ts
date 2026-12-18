@@ -1,6 +1,7 @@
 import { mountCampaign, type CampaignFormat, type CampaignInstance } from './popupPlacement.js';
 import { parsePopupDesignDocument } from './popupSchema.js';
 import { AUTO_TRIGGER_TYPES, createTriggerWatcher, NEVER_AUTO_TRIGGER_TYPES, type TriggerHost } from './popupTriggers.js';
+import type { PopupPreviewWire } from './schema.js';
 
 /**
  * Campaign fetch + mount orchestration (Phase 8C). This is the only module that talks to the network or
@@ -196,4 +197,67 @@ export function resetPopupsForTests(): void {
   mounted.clear();
   for (const cancel of pending.values()) cancel();
   pending.clear();
+}
+
+export type FetchPreviewOutcome = { kind: 'ok'; campaign: PopupPreviewWire } | { kind: 'unavailable' } | { kind: 'network' };
+
+/** Preview-on-site host (§12 of the MVP journey): deliberately a different, much smaller surface than
+ * `PopupHost` — a preview is never a real visitor, so there is no frequency state, no trigger watching
+ * (triggers and arbitration are both already covered, tested, elsewhere; this path is only about render
+ * fidelity on the real page), and no write path at all. `debug` is the only thing a preview can do besides
+ * mount/unmount, mirroring pushTestSend.ts's "never writes a row, never appears in real metrics" rule. */
+export interface PreviewPopupHost {
+  fetchPreviewCampaign(campaignId: string): Promise<FetchPreviewOutcome>;
+  debug(message: string, fields?: Record<string, string | number | null>): void;
+}
+
+let previewInstance: CampaignInstance | null = null;
+
+/**
+ * Shows one draft campaign immediately, bypassing trigger/audience/frequency entirely (an admin asking to
+ * preview a specific draft wants to see it now, not wait on its trigger) — reusing the exact same
+ * `mountCampaign` renderer a real visitor gets, per "don't build a parallel renderer." Nothing here reports
+ * an event or submits a lead: `onAction`'s `submit_form` case is a no-op beyond the `debug` call, since
+ * popupPlacement.ts already renders the optimistic success message locally regardless of any network call
+ * (the same property `popup.ts`'s real submitLead path already relies on), so the admin sees the real
+ * success UX with nothing recorded. At most one preview instance exists at a time — a second call replaces
+ * the first rather than stacking two panels.
+ */
+export async function previewPopup(host: PreviewPopupHost, campaignId: string): Promise<void> {
+  const outcome = await host.fetchPreviewCampaign(campaignId);
+  if (outcome.kind !== 'ok') {
+    host.debug('preview fetch failed', { result: outcome.kind });
+    return;
+  }
+  const wire = outcome.campaign;
+  if (!KNOWN_FORMATS.has(wire.format as CampaignFormat)) {
+    host.debug('preview unknown format', { campaignId: wire.campaignId, format: wire.format });
+    return;
+  }
+  const doc = parsePopupDesignDocument(wire.designDocument);
+  if (!doc) {
+    host.debug('preview invalid document', { campaignId: wire.campaignId });
+    return;
+  }
+  previewInstance?.dismiss();
+  previewInstance = mountCampaign(
+    { campaignId: wire.campaignId, versionId: wire.versionId, format: wire.format as CampaignFormat, designDocument: doc },
+    {
+      onImpression: () => host.debug('preview impression', { campaignId: wire.campaignId }),
+      onOpen: () => host.debug('preview open', { campaignId: wire.campaignId }),
+      onDismiss: () => {
+        previewInstance = null;
+        host.debug('preview dismiss', { campaignId: wire.campaignId });
+      },
+      onAction: (action) => {
+        const type = typeof action.type === 'string' ? action.type : 'unknown';
+        host.debug('preview action', { campaignId: wire.campaignId, action: type });
+      },
+    },
+  );
+}
+
+/** Test-only, mirrors resetPopupsForTests. */
+export function resetPopupPreviewForTests(): void {
+  previewInstance = null;
 }

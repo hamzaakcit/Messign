@@ -6,9 +6,13 @@ import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
-import { allowPopupFetchInstall, allowPopupFetchIp, allowPopupLeadInstall, allowPopupLeadIp, clientIp, noteKeyFailure } from './limits.js';
+import {
+  allowPopupFetchInstall, allowPopupFetchIp, allowPopupLeadInstall, allowPopupLeadIp,
+  allowPopupPreviewFetchInstall, allowPopupPreviewFetchIp, clientIp, noteKeyFailure,
+} from './limits.js';
 import type { PopupFrequencyCaps } from './popupCampaigns.js';
 import { leadSpecFor, loadLiveCampaignVersion, recordPopupLead, validateLeadFields } from './popupLeads.js';
+import { verifyPreviewToken } from './popupPreviewToken.js';
 import {
   classifyDevice, evaluateAudienceRuleForRequest, globToLike, type AudienceRule, type DeviceType, type PopupAudienceContext,
 } from './pushAudience.js';
@@ -218,6 +222,65 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
     send(res, { status: 200, body: { campaigns } });
   } catch (err) {
     logInfo('website popup campaigns fetch', { result: 'error' });
+    if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
+  }
+}
+
+/** Loads one campaign's current open draft, regardless of status/schedule — the preview path's whole
+ * point is to bypass that filtering, unlike `loadEligibleCampaigns` above. Scoped to installation as well
+ * as organization, same as every other public query here, even though the token itself already carries
+ * both: belt and suspenders costs nothing on a query that already has the org/installation in its WHERE. */
+async function loadPreviewDraft(site: ResolvedSite, campaignId: string): Promise<{ version_id: string; format: string; design_document: unknown } | null> {
+  return withEngageTenant(site.organizationId, async (c) => {
+    const r = await c.query<{ version_id: string; format: string; design_document: unknown }>(
+      `SELECT v.id AS version_id, v.format, v.design_document
+         FROM engage.website_popup_campaigns c
+         JOIN engage.website_popup_campaign_versions v
+           ON v.organization_id = c.organization_id AND v.campaign_id = c.id AND v.published_at IS NULL
+        WHERE c.organization_id = $1 AND c.installation_id = $2 AND c.id = $3
+        LIMIT 1`,
+      [site.organizationId, site.installationId, campaignId],
+    );
+    return r.rows[0] ?? null;
+  });
+}
+
+/**
+ * GET /api/engage/website/v1/popup-campaigns/:campaignId/preview?token=... (§12 of the MVP journey, admin
+ * "preview on site"). Site-key authenticated like every other public popup endpoint, but additionally
+ * requires `token` to verify against this exact campaign/organization/installation — the SDK on the real
+ * page has no admin session, only this token, minted a moment ago by `createPopupPreviewLink`
+ * (popupCampaigns.ts) from the dashboard. Always serves the current draft, whatever `status` the campaign
+ * is in — eligibility, trigger, audience and frequency caps are all deliberately bypassed; this is a
+ * design-fidelity check, not a dry run of real serving logic (that logic already has its own tests).
+ */
+export async function handleFetchPopupPreview(req: Request, res: Response): Promise<void> {
+  try {
+    const campaignId = req.params.campaignId ?? '';
+    if (!UUID_RE.test(campaignId)) return void send(res, codeReply(400, 'Invalid campaign', 'invalid'));
+
+    const ip = clientIp(req);
+    if (!allowPopupPreviewFetchIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
+    if (!site) {
+      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
+    }
+    setWebsiteCors(res, site.origin);
+    const gate = await installationGate(site);
+    if (gate) return void send(res, gate);
+    if (!allowPopupPreviewFetchInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+
+    const claims = verifyPreviewToken(req.query.token);
+    if (!claims || claims.campaignId !== campaignId || claims.organizationId !== site.organizationId || claims.installationId !== site.installationId) {
+      return void send(res, codeReply(401, 'Invalid or expired preview token', 'invalid_token'));
+    }
+
+    const row = await loadPreviewDraft(site, campaignId);
+    if (!row) return void send(res, codeReply(404, 'Campaign not found', 'not_found'));
+    send(res, { status: 200, body: { campaignId, versionId: row.version_id, format: row.format, designDocument: row.design_document } });
+  } catch (err) {
+    logInfo('website popup preview fetch', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
   }
 }

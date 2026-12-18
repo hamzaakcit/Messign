@@ -64,12 +64,20 @@ function grantedConsentRecord(): Record<string, unknown> {
   };
 }
 
-function open(handler: (call: Call) => Response | Promise<Response>): Page {
+/**
+ * `autoInit`: mirrors the real snippet's own `<script src="loader.js" data-site-key="...">` pattern —
+ * loader.js reads that attribute and calls `Messign('init', ...)` before the runtime script is even
+ * inserted, so by the time `boot()` flushes the queue (and so by the time `maybeStartPopupPreview` runs
+ * right after it), `started`/`activeSiteKey` are already set. Every other test calls `init(page)` itself,
+ * later, by design (it wants to control exactly when `init` fires), so this stays opt-in.
+ */
+function open(handler: (call: Call) => Response | Promise<Response>, url = `${ORIGIN}/products`, autoInit = false): Page {
   const { loader, runtime, popupChunk } = built();
   const calls: Call[] = [];
-  const html = '<!DOCTYPE html><body><script>__LOADER__</script></body>'.split('__LOADER__').join(loader);
+  const tag = autoInit ? `<script data-site-key="${SITE}">__LOADER__</script>` : '<script>__LOADER__</script>';
+  const html = `<!DOCTYPE html><body>${tag}</body>`.split('__LOADER__').join(loader);
   const dom = new JSDOM(html, {
-    url: `${ORIGIN}/products`,
+    url,
     runScripts: 'dangerously',
     beforeParse(window) {
       window.setTimeout = globalThis.setTimeout.bind(globalThis);
@@ -412,5 +420,78 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
     await new Promise((resolve) => { setTimeout(resolve, 80); });
     expect(page.calls.some((c) => pathOf(c) === popupLeadsPath('c1'))).toBe(false);
+  });
+});
+
+// §12 of the MVP journey: admin "Preview on site". A token's real signature is verified server-side only
+// (popupPreviewToken.ts); here the mock server accepts whatever shape-valid token the client sends, since
+// this suite is testing the SDK's own behavior around the preview, not the token scheme itself.
+const PREVIEW_CAMPAIGN = '33333333-3333-4333-8333-333333333333';
+const PREVIEW_TOKEN = `${PREVIEW_CAMPAIGN}.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.9999999999999.k1.${'a'.repeat(32)}`;
+const previewPath = (campaignId: string): string => `/api/engage/website/v1/popup-campaigns/${campaignId}/preview`;
+function previewUrl(campaignId = PREVIEW_CAMPAIGN, token = PREVIEW_TOKEN): string {
+  return `${ORIGIN}/products?messign_popup_preview=${campaignId}&messign_popup_preview_token=${encodeURIComponent(token)}`;
+}
+
+describe('website pop-up preview-on-site (real built runtime + popup chunk, JSDOM)', () => {
+  it('mounts the draft from the URL preview params with no eligibility fetch and no analytics/lead traffic, even on submit', async () => {
+    const withForm = campaignWire({
+      campaignId: PREVIEW_CAMPAIGN, versionId: 'draft-v7',
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [{
+            id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Thanks!' },
+            children: [{ id: 'f1', type: 'email_field', props: { name: 'email', label: 'Email' } }],
+          }],
+        },
+      },
+    });
+    // autoInit (data-site-key) means `init` itself still runs its own /resolve the same as any real page
+    // load — the preview path is additional to that, not a replacement for the rest of boot.
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === previewPath(PREVIEW_CAMPAIGN)) return json(200, withForm);
+      throw new Error(`unexpected ${call.url}`);
+    }, previewUrl(), true);
+    await until(() => popupHost(page, PREVIEW_CAMPAIGN) !== null, 'preview mounted');
+    expect(page.calls.some((c) => pathOf(c) === previewPath(PREVIEW_CAMPAIGN))).toBe(true);
+    expect(new URL(page.calls.find((c) => pathOf(c) === previewPath(PREVIEW_CAMPAIGN))!.url).searchParams.get('token')).toBe(PREVIEW_TOKEN);
+    // No eligibility round trip for the draft itself: never the plain /popup-campaigns list endpoint,
+    // never /consent/policy, never /events — just init's own /resolve plus the one /preview fetch.
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE || pathOf(c) === previewPath(PREVIEW_CAMPAIGN))).toBe(true);
+
+    const shadow = shadowOf(popupHost(page, PREVIEW_CAMPAIGN))!;
+    const input = shadow.querySelector<HTMLInputElement>('input[name="email"]')!;
+    input.value = 'admin@example.com';
+    shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
+    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks!');
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    // Still only /resolve + /preview: submitting in preview never calls /leads, and no /events call was
+    // ever made for the impression or the submit action either.
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE || pathOf(c) === previewPath(PREVIEW_CAMPAIGN))).toBe(true);
+    expect(page.calls.some((c) => pathOf(c) === popupLeadsPath(PREVIEW_CAMPAIGN))).toBe(false);
+  });
+
+  it('does nothing beyond init\'s own resolve when the URL has a preview campaign id but no token', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      throw new Error(`unexpected ${call.url}`);
+    }, `${ORIGIN}/products?messign_popup_preview=${PREVIEW_CAMPAIGN}`, true);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(popupHost(page, PREVIEW_CAMPAIGN)).toBeNull();
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE)).toBe(true);
+  });
+
+  it('does nothing beyond init\'s own resolve on an ordinary page with no preview params at all', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      throw new Error(`unexpected ${call.url}`);
+    }, `${ORIGIN}/products`, true);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE)).toBe(true);
   });
 });

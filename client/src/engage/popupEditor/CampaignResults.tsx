@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  activatePopupCampaign, archivePopupCampaign, getPopupCampaignStats, listPopupLeads, pausePopupCampaign,
-  publishPopupDraft, schedulePopupCampaign, unschedulePopupCampaign,
+  activatePopupCampaign, archivePopupCampaign, createPopupPreviewLink, getPopupCampaignStats, listPopupLeads,
+  pausePopupCampaign, publishPopupDraft, schedulePopupCampaign, unschedulePopupCampaign,
   type PopupCampaign, type WebsiteInstallation,
 } from '../websiteApi';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
@@ -93,6 +93,22 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
     mutationFn: () => archivePopupCampaign(installation.id, campaign.id),
     onSuccess: async () => { setConfirmingArchive(false); await invalidate(); },
   });
+  // Opens a blank tab synchronously, in the same click handler tick, so the browser's popup blocker sees a
+  // direct user gesture rather than a tab opened after an awaited fetch resolves; the link URL is filled in
+  // once the mutation returns.
+  const preview = useMutation({
+    mutationFn: async () => {
+      const tab = window.open('', '_blank', 'noopener,noreferrer');
+      try {
+        const { url } = await createPopupPreviewLink(installation.id, campaign.id);
+        if (tab) tab.location.href = url;
+        return url;
+      } catch (err) {
+        tab?.close();
+        throw err;
+      }
+    },
+  });
 
   if (campaign.status === 'archived') {
     return <p className="text-sm text-app-muted" data-testid="popup-lifecycle">This campaign is archived.</p>;
@@ -108,8 +124,11 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
       {campaign.status === 'active' && <p className="text-sm text-app-text">Live now.</p>}
       {campaign.status === 'paused' && <p className="text-sm text-app-text">Paused.</p>}
 
-      <ErrorLine error={activateNow.error ?? pause.error ?? cancelSchedule.error} />
+      <ErrorLine error={activateNow.error ?? pause.error ?? cancelSchedule.error ?? preview.error} />
       <div className="flex flex-wrap gap-2">
+        <Button onClick={() => preview.mutate()} disabled={preview.isPending} testId="popup-preview-on-site">
+          {preview.isPending ? 'Opening…' : 'Preview on site'}
+        </Button>
         {campaign.status === 'scheduled' && (
           <>
             <Button onClick={() => activateNow.mutate()} disabled={activateNow.isPending} testId="popup-activate-now">

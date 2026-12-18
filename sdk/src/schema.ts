@@ -306,3 +306,17 @@ export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | nu
   }
   return { campaigns };
 }
+
+/**
+ * `GET /popup-campaigns/:id/preview` response (admin preview-on-site, §12 of the MVP journey). Always
+ * exactly one campaign, no `trigger`/`frequencyCaps`/`priority` — the preview path never waits on a
+ * trigger or checks caps, so the server never sends fields `previewPopup` (popup.ts) has no use for.
+ */
+export interface PopupPreviewWire { campaignId: string; versionId: string; format: string; designDocument: unknown }
+
+export function parsePopupPreviewBody(value: unknown): PopupPreviewWire | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.campaignId !== 'string' || typeof body.versionId !== 'string' || typeof body.format !== 'string') return null;
+  return { campaignId: body.campaignId, versionId: body.versionId, format: body.format, designDocument: body.designDocument };
+}

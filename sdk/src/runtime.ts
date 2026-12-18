@@ -28,6 +28,7 @@ import {
   parseConsentReceipt,
   parseEventsResult,
   parsePopupCampaignsBody,
+  parsePopupPreviewBody,
   parsePushConfigBody,
   parsePushStatusBody,
   parsePushSubscribeBody,
@@ -47,7 +48,7 @@ import {
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
-import type { FetchCampaignsOutcome, PopupFrequencyState, PopupHost } from './popup.js';
+import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
@@ -80,6 +81,19 @@ const PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 const PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
 const POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
 const popupLeadsPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/leads`;
+const popupPreviewPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/preview`;
+/** Query params an admin's "Preview on site" link carries (§12 of the MVP journey). Read once at boot,
+ * same as `pageUrl()`/`pageReferrer()` already read `location` unconditionally for the real pop-up flow —
+ * this is not the "automatic production campaign activation" requirement §7 forbids (see onPopupPreview's
+ * own comment): it can never surface a real, live campaign, only the one draft named by a token that only
+ * an authenticated admin could have minted. */
+const POPUP_PREVIEW_CAMPAIGN_PARAM = 'messign_popup_preview';
+const POPUP_PREVIEW_TOKEN_PARAM = 'messign_popup_preview_token';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Loose shape check only (6 dot-separated parts: campaignId.organizationId.installationId.expiresAt.
+ * keyId.sig) — the server is the one that actually verifies the signature and expiry; this just avoids a
+ * wasted network round trip for an obviously-garbage query string. */
+const PREVIEW_TOKEN_SHAPE_RE = /^[0-9a-f-]{36}\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[0-9]{1,20}\.[a-z0-9_-]{1,16}\.[A-Za-z0-9_-]{16,64}$/i;
 /** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
  * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
 const PUSH_SW_PATH = '/messign-push-sw.js';
@@ -138,6 +152,7 @@ function boot(): void {
     live.q = [];
     host.Messign = live;
     for (const item of queued) dispatch(argsOf(item));
+    maybeStartPopupPreview();
   } catch {
     /* The host page must not see an SDK exception. */
   }
@@ -1174,7 +1189,11 @@ function onConsentBanner(payload: unknown): void {
  * "automatic production campaign activation" requirement §7 forbids, so a page must call this on
  * purpose. `onPage` re-runs it (debounced) so an SPA route change can surface a newly-eligible campaign.
  */
-type PopupChunkGlobal = { init: (host: PopupHost) => Promise<void>; refresh: (host: PopupHost) => Promise<void> };
+type PopupChunkGlobal = {
+  init: (host: PopupHost) => Promise<void>;
+  refresh: (host: PopupHost) => Promise<void>;
+  preview: (host: PreviewPopupHost, campaignId: string) => Promise<void>;
+};
 let popupsRequested = false;
 let popupChunkState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let popupsRefreshAt = 0;
@@ -1200,6 +1219,43 @@ function maybeRefreshPopups(): void {
   popupsRefreshAt = now;
   const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
   if (chunk) void chunk.refresh(buildPopupHost(activeSiteKey));
+}
+
+/**
+ * Admin "Preview on site" (§12 of the MVP journey). Not the "automatic production campaign activation"
+ * requirement §7 forbids (onPopups' own comment above): this can never surface a real, live campaign to
+ * an ordinary visitor — only the one draft a signed, short-lived, single-campaign-scoped token names, and
+ * that token only ever exists because an authenticated admin minted it from the dashboard a moment ago.
+ * Called once, at boot, only when the page's own URL already carries both preview query params — a page
+ * with neither (every ordinary visitor, always) runs none of this.
+ */
+function onPopupPreview(campaignId: string, token: string): void {
+  if (!started || !activeSiteKey) {
+    debug('ignored popup preview');
+    return;
+  }
+  const siteKey = activeSiteKey;
+  ensurePopupChunk(() => {
+    const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
+    if (chunk) void chunk.preview(buildPreviewPopupHost(siteKey, token), campaignId);
+  });
+}
+
+/** Reads the preview query params exactly once, at boot (`boot()` calls this after flushing the site's
+ * own queued commands, so `init` — and therefore `activeSiteKey` — has already run). */
+function maybeStartPopupPreview(): void {
+  try {
+    const host = globalThis as Host;
+    const search = host.location?.href ? new URL(host.location.href).search : '';
+    if (!search) return;
+    const params = new URLSearchParams(search);
+    const campaignId = params.get(POPUP_PREVIEW_CAMPAIGN_PARAM);
+    const token = params.get(POPUP_PREVIEW_TOKEN_PARAM);
+    if (!campaignId || !token || !UUID_RE.test(campaignId) || !PREVIEW_TOKEN_SHAPE_RE.test(token)) return;
+    onPopupPreview(campaignId, token);
+  } catch {
+    /* The host page must not see an SDK exception. */
+  }
 }
 
 /** Injects the popup chunk's `<script>` tag at most once per page, resolved relative to this runtime's
@@ -1262,6 +1318,38 @@ function buildPopupHost(siteKey: string): PopupHost {
     recordSuppression: (campaignId) => recordPopupSuppression(siteKey, campaignId),
     submitLead: (campaignId, versionId, fields) => { void submitPopupLead(siteKey, campaignId, versionId, fields); },
   };
+}
+
+/** Preview-on-site host: just the one network call, plus `debug` — no storage read/write of any kind,
+ * since a preview has no frequency state, impressions or leads of its own to keep. */
+function buildPreviewPopupHost(siteKey: string, token: string): PreviewPopupHost {
+  return {
+    fetchPreviewCampaign: (campaignId) => fetchPreviewCampaign(siteKey, campaignId, token),
+    debug,
+  };
+}
+
+async function fetchPreviewCampaign(siteKey: string, campaignId: string, token: string): Promise<FetchPreviewOutcome> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { kind: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${popupPreviewPath(campaignId)}?token=${encodeURIComponent(token)}`, {
+      method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+    });
+    if (response.status !== 200) {
+      release(response);
+      return { kind: 'unavailable' };
+    }
+    const parsed = await readJson(response);
+    const campaign = parsePopupPreviewBody(parsed);
+    return campaign ? { kind: 'ok', campaign } : { kind: 'unavailable' };
+  } catch (err) {
+    return { kind: isAbort(err) ? 'unavailable' : 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
