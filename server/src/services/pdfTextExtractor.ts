@@ -1,6 +1,7 @@
 import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import { resolve, extname } from 'path';
+import { Worker } from 'worker_threads';
 
 const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
 
@@ -56,111 +57,67 @@ async function extractDocx(filePath: string): Promise<string> {
   return result.value?.trim() ?? '';
 }
 
-const XLSX_MAX_WORKSHEETS = 50;
-const XLSX_MAX_ROWS_PER_SHEET = 20_000;
-const XLSX_MAX_CELLS_TOTAL = 200_000;
-const XLSX_TIME_BUDGET_MS = 10_000;
-const XLSX_PARSE_TIMEOUT_MS = 15_000;
-
-function csvEscape(value: string): string {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
-
-function formatXlsxDate(date: Date): string {
-  const iso = date.toISOString();
-  const isMidnightUtc = iso.endsWith('T00:00:00.000Z');
-  return isMidnightUtc ? iso.slice(0, 10) : iso;
-}
-
-// Reads the cached value only; never evaluates a formula or follows a
-// reference, so a crafted workbook can't trigger formula execution or
-// external-reference lookups during extraction.
-function xlsxCellText(cell: import('exceljs').Cell, ValueType: typeof import('exceljs').ValueType): string {
-  if (cell.isMerged && cell.master !== cell) return '';
-
-  switch (cell.type) {
-    case ValueType.Null:
-      return '';
-    case ValueType.Date:
-      return cell.value instanceof Date ? formatXlsxDate(cell.value) : String(cell.value ?? '');
-    case ValueType.Error: {
-      const value = cell.value as { error?: string } | null;
-      return value?.error ? String(value.error) : '';
-    }
-    case ValueType.Formula: {
-      const result = cell.result;
-      if (result == null) return '';
-      if (result instanceof Date) return formatXlsxDate(result);
-      if (typeof result === 'object' && 'error' in result) return String((result as { error: string }).error);
-      return String(result);
-    }
-    default:
-      return cell.text ?? '';
-  }
-}
+// Defense-in-depth: independent of the callers' own multer limits, which vary
+// 10-50MB across the 4 upload routes that reach this extractor.
+const XLSX_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+// Worksheet/row/cell/time budgets are enforced inside the worker (see
+// xlsxExtractWorker.mjs) as the parse runs. This is the outer, OS-level
+// backstop: worker_threads.Worker#terminate() kills the thread outright,
+// which actually stops a parse that's stuck on a single pathological
+// operation before the worker's own cooperative budget checks ever run —
+// unlike the Promise.race this replaced, which only stopped the caller from
+// waiting while the parse itself kept consuming CPU and memory regardless.
+const XLSX_HARD_TIMEOUT_MS = 15_000;
 
 async function extractXlsx(filePath: string): Promise<string> {
-  const mod = await import('exceljs');
-  const ExcelJS = (mod as unknown as { default?: typeof mod }).default ?? mod;
-
-  const workbook = new ExcelJS.Workbook();
-  await Promise.race([
-    workbook.xlsx.readFile(filePath),
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('xlsx parse timed out')), XLSX_PARSE_TIMEOUT_MS),
-    ),
-  ]);
-
-  const startedAt = Date.now();
-  let cellsProcessed = 0;
-  let truncated: string | null = null;
-  let text = '';
-
-  const sheets = workbook.worksheets.slice(0, XLSX_MAX_WORKSHEETS);
-  if (workbook.worksheets.length > XLSX_MAX_WORKSHEETS) {
-    truncated = 'worksheet limit reached';
+  const stats = await stat(filePath);
+  if (stats.size > XLSX_MAX_FILE_SIZE_BYTES) {
+    return '[extraction skipped: file exceeds xlsx size limit]';
   }
 
-  outer: for (const sheet of sheets) {
-    if (Date.now() - startedAt > XLSX_TIME_BUDGET_MS) {
-      truncated = 'time budget exceeded';
-      break;
-    }
+  // Test-only seam: lets a test prove the hard-kill actually fires during a
+  // slow read without waiting out the real 15s timeout. Unset in prod.
+  const hardTimeoutMs = Number(process.env.XLSX_HARD_TIMEOUT_MS_TEST_OVERRIDE) || XLSX_HARD_TIMEOUT_MS;
 
-    const lines: string[] = [];
-    const rowCount = Math.min(sheet.rowCount, XLSX_MAX_ROWS_PER_SHEET);
-    if (sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET) truncated = 'row limit reached';
+  // Always .mjs, not .ts/.js: a plain JS worker entry loads identically
+  // under tsx (dev), vitest (test) and plain `node dist/...` (prod) without
+  // needing a loader or caring which of those compiled this module. The
+  // build script copies this file into dist/services/ next to the others.
+  const workerUrl = new URL('./xlsxExtractWorker.mjs', import.meta.url);
+  const worker = new Worker(workerUrl, { workerData: { filePath } });
 
-    for (let rowNumber = 1; rowNumber <= rowCount; rowNumber++) {
-      if (rowNumber % 500 === 0 && Date.now() - startedAt > XLSX_TIME_BUDGET_MS) {
-        truncated = 'time budget exceeded';
-        break outer;
+  return new Promise<string>((resolvePromise) => {
+    let settled = false;
+
+    const hardTimeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      console.error('[extract] xlsx hard timeout exceeded, terminating worker for', filePath);
+      worker.terminate().catch(() => { /* already dead */ });
+      resolvePromise('');
+    }, hardTimeoutMs);
+
+    worker.once('message', (msg: { text?: string; error?: string }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hardTimeout);
+      if (msg.error) {
+        console.error('[extract] xlsx worker reported error for', filePath, msg.error);
+        resolvePromise('');
+      } else {
+        resolvePromise(msg.text ?? '');
       }
+      worker.terminate().catch(() => { /* already exiting */ });
+    });
 
-      const row = sheet.getRow(rowNumber);
-      const fields: string[] = [];
-      for (let col = 1; col <= sheet.columnCount; col++) {
-        if (cellsProcessed >= XLSX_MAX_CELLS_TOTAL) {
-          truncated = 'cell limit reached';
-          break outer;
-        }
-        cellsProcessed++;
-        fields.push(csvEscape(xlsxCellText(row.getCell(col), ExcelJS.ValueType)));
-      }
-      const line = fields.join(',');
-      if (line.replace(/,/g, '').trim()) lines.push(line);
-    }
-
-    const csv = lines.join('\n').trim();
-    if (csv) text += `Sheet: ${sheet.name}\n${csv}\n\n`;
-  }
-
-  if (truncated) text += `[extraction truncated: ${truncated}]\n`;
-
-  return text.trim();
+    worker.once('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hardTimeout);
+      console.error('[extract] xlsx worker crashed for', filePath, err);
+      resolvePromise('');
+    });
+  });
 }
 
 function extractPlainText(buffer: Buffer): string {

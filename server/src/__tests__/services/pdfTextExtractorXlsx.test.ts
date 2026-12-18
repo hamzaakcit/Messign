@@ -152,4 +152,49 @@ describe('pdfTextExtractor xlsx (ExcelJS)', () => {
     expect(text).not.toContain('content-50');
     expect(text).toContain('[extraction truncated: worksheet limit reached]');
   });
+
+  it('actually cuts off a slow parse during the initial read, not just the post-read loop', async () => {
+    // Large enough that ExcelJS's own workbook.xlsx.readFile() — the part
+    // that happens BEFORE our row/cell budget loop even starts — takes a
+    // few hundred ms on its own. That read is a single buffer-then-parse
+    // step with no budget checks of its own; the only thing that can stop
+    // it mid-flight is the worker being killed from outside.
+    const filePath = await writeWorkbook('slow-read.xlsx', (wb) => {
+      const sheet = wb.addWorksheet('Big');
+      for (let r = 1; r <= 20000; r++) {
+        sheet.addRow(Array.from({ length: 10 }, (_, c) => `value-${r}-${c}`));
+      }
+    });
+
+    process.env.XLSX_HARD_TIMEOUT_MS_TEST_OVERRIDE = '50';
+    try {
+      const startedAt = Date.now();
+      const text = await extractTextFromFile(filePath);
+      const elapsedMs = Date.now() - startedAt;
+
+      // An uninterrupted read+extract of this file takes several hundred ms
+      // (measured well over 400ms outside the test). A real hard kill at
+      // ~50ms must return far sooner than that — bounded well under what an
+      // uninterrupted parse would take, not just "eventually".
+      expect(elapsedMs).toBeLessThan(400);
+      // Terminated before the worker could post any result back.
+      expect(text).toBe('');
+    } finally {
+      delete process.env.XLSX_HARD_TIMEOUT_MS_TEST_OVERRIDE;
+    }
+  });
+
+  it('still extracts a legitimate file correctly with the hard timeout in place', async () => {
+    const filePath = await writeWorkbook('legit.xlsx', (wb) => {
+      const sheet = wb.addWorksheet('Sheet1');
+      sheet.addRow(['Name', 'Amount']);
+      sheet.addRow(['Ada', 42]);
+    });
+
+    const text = await extractTextFromFile(filePath);
+
+    expect(text).toContain('Sheet: Sheet1');
+    expect(text).toContain('Name,Amount');
+    expect(text).toContain('Ada,42');
+  });
 });
