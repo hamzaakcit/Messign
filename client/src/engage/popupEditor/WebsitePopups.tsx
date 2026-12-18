@@ -8,6 +8,7 @@ import {
 import { Button, Empty, ErrorLine, Field, Select, formatTime, inputClass } from '../ui';
 import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
 import { TemplateGallery } from './TemplateGallery';
+import { CampaignResults } from './CampaignResults';
 
 /**
  * Website pop-up campaign management (Phase 8D.2) — the entry point into the visual editor, following the
@@ -72,7 +73,7 @@ function NewCampaignForm({ installation, onCreated, onCancel }: {
   );
 }
 
-function CampaignRow({ campaign, onOpen }: { campaign: PopupCampaign; onOpen: () => void }): JSX.Element {
+function CampaignRow({ campaign, onOpen, onResults }: { campaign: PopupCampaign; onOpen: () => void; onResults: () => void }): JSX.Element {
   return (
     <div
       role="button"
@@ -86,7 +87,12 @@ function CampaignRow({ campaign, onOpen }: { campaign: PopupCampaign; onOpen: ()
         <p className="truncate text-sm font-medium text-app-text">{campaign.name}</p>
         <p className="text-xs text-app-muted">{CAMPAIGN_FORMAT_LABELS[campaign.draft.format]} · Created {formatTime(campaign.createdAt)}</p>
       </div>
-      <StatusChip status={campaign.status} />
+      <div className="flex shrink-0 items-center gap-2">
+        <span onClick={(e) => e.stopPropagation()}>
+          <Button onClick={onResults} testId={`popup-results-open-${campaign.id}`}>Results</Button>
+        </span>
+        <StatusChip status={campaign.status} />
+      </div>
     </div>
   );
 }
@@ -122,6 +128,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
   const [creating, setCreating] = useState(false);
   const [browsingTemplates, setBrowsingTemplates] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [resultsId, setResultsId] = useState<string | null>(null);
   const qc = useQueryClient();
   const listKey = ['engage', 'website', 'popup-campaigns', installation.id];
 
@@ -183,6 +190,10 @@ export function WebsitePopups({ installation, onDirtyChange }: {
 
       {creating && <NewCampaignForm installation={installation} onCreated={afterCreate} onCancel={() => setCreating(false)} />}
       {browsingTemplates && <TemplateGallery installation={installation} onCreated={afterCreate} onCancel={() => setBrowsingTemplates(false)} />}
+      {resultsId && list.data && (() => {
+        const campaign = list.data!.find((c) => c.id === resultsId);
+        return campaign ? <CampaignResults installation={installation} campaign={campaign} onClose={() => setResultsId(null)} /> : null;
+      })()}
 
       {list.isPending && (
         <div className="space-y-2" aria-busy="true" aria-label="Loading campaigns" data-testid="popups-loading">
@@ -201,7 +212,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
       {!list.isPending && !list.isError && list.data!.length > 0 && (
         <div className="space-y-2">
           {list.data!.map((campaign) => (
-            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => setEditingId(campaign.id)} />
+            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => setEditingId(campaign.id)} onResults={() => setResultsId(campaign.id)} />
           ))}
         </div>
       )}

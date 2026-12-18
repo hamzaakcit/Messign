@@ -448,6 +448,34 @@ export async function archivePopupCampaign(installationId: string, campaignId: s
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Pop-up results (Phase 8I) — basic campaign analytics + captured leads. Lifetime totals, not a time series;
+// "basic" MVP analytics is a dashboard number, not a chart.
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface PopupCampaignStats {
+  campaignId: string;
+  impressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+export interface PopupLead {
+  id: string;
+  versionId: string;
+  profileId: string;
+  fields: Record<string, string | boolean>;
+  createdAt: string;
+}
+
+export async function getPopupCampaignStats(installationId: string, campaignId: string): Promise<PopupCampaignStats> {
+  return fetchAPI<PopupCampaignStats>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/stats`);
+}
+export async function listPopupLeads(installationId: string, campaignId: string): Promise<PopupLead[]> {
+  const body = await fetchAPI<{ leads: PopupLead[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/leads`);
+  return body.leads;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Pop-up templates (Phase 8E) — not installation-scoped: a fixed library of starting points, same design
 // document shape a hand-built campaign's draft has.
 // ---------------------------------------------------------------------------------------------------------------

@@ -15,6 +15,7 @@ import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsu
 import { handlePushClick } from './pushClick.js';
 import { handleFetchPopupCampaigns, handleSubmitPopupLead } from './popupPublic.js';
 import { listPopupLeads } from './popupLeads.js';
+import { getPopupCampaignStats } from './popupStats.js';
 import {
   cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type CreatePushCampaignInput,
@@ -349,6 +350,14 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/leads', r
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json({ leads: await listPopupLeads(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!) });
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/stats', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPopupCampaignStats(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
   });
 });
 
