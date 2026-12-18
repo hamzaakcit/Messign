@@ -8,9 +8,18 @@ import type { WebsiteInstallation, PopupCampaign } from '@/engage/websiteApi';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const original = globalThis.fetch;
+interface Call { url: string; method: string; body: string }
+let calls: Call[];
 
-function mockApi(handler: (url: string, method: string) => Response | Promise<Response>) {
-  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init?.method ?? 'GET')) as typeof fetch;
+function mockApi(handler: (url: string, method: string, body: string) => Response | Promise<Response>) {
+  calls = [];
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    const body = typeof init?.body === 'string' ? init.body : '';
+    calls.push({ url, method, body });
+    return handler(url, method, body);
+  }) as typeof fetch;
 }
 
 afterEach(() => { globalThis.fetch = original; });
@@ -20,23 +29,36 @@ const CAMPAIGN = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const installation: WebsiteInstallation = {
   id: SHOP, label: 'Shop', origin: 'https://shop.example', environment: 'production', status: 'active', verificationStatus: 'verified',
 };
-const campaign = {
-  id: CAMPAIGN, name: 'Welcome offer', status: 'active', audienceRule: { all: true }, trigger: { type: 'page_load' }, frequencyCaps: {},
-  scheduledAt: null, endsAt: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
-  draft: { id: 'v1', version: 1, revision: 1, format: 'centered_modal', designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false },
-  current: null,
-} as unknown as PopupCampaign;
 
-function render_() {
+function campaignWith(fields: Partial<PopupCampaign>): PopupCampaign {
+  return {
+    id: CAMPAIGN, name: 'Welcome offer', status: 'active', audienceRule: { all: true }, trigger: { type: 'page_load' }, frequencyCaps: {},
+    scheduledAt: null, endsAt: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+    draft: { id: 'v1', version: 1, revision: 1, format: 'centered_modal', designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {} } }, createdVia: 'manual', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', publishedAt: null, isDraft: true, isCurrent: false },
+    current: null,
+    ...fields,
+  } as unknown as PopupCampaign;
+}
+const campaign = campaignWith({});
+
+function render_(c: PopupCampaign = campaign) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <CampaignResults installation={installation} campaign={campaign} onClose={onClose} />
+      <CampaignResults installation={installation} campaign={c} onClose={onClose} />
     </QueryClientProvider>,
   );
   return { onClose };
 }
+
+const statsAndLeadsOk = (url: string, method: string) => {
+  if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
+    return json({ campaignId: CAMPAIGN, impressions: 0, clicks: 0, leads: 0, conversionRate: 0 });
+  }
+  if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
+  return undefined;
+};
 
 describe('CampaignResults', () => {
   it('shows impressions, clicks, leads and conversion rate once stats load', async () => {
@@ -94,5 +116,89 @@ describe('CampaignResults', () => {
     const { onClose } = render_();
     fireEvent.click(await screen.findByTestId('popup-results-close'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('a draft campaign can publish and go live immediately, with no start date given', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/publish`) ? json({}) : undefined)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/activate`) ? json({}) : undefined)
+      ?? json({}, 404));
+    render_(campaignWith({ status: 'draft' }));
+    fireEvent.click(await screen.findByTestId('popup-go-live-toggle'));
+    fireEvent.click(await screen.findByTestId('popup-schedule-submit'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/activate'))).toBe(true));
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/publish'))).toBe(true);
+    expect(calls.some((c) => c.url.endsWith('/schedule'))).toBe(false);
+  });
+
+  it('a draft campaign scheduled for a future date publishes then calls schedule, not activate', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/publish`) ? json({}) : undefined)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/schedule`) ? json({}) : undefined)
+      ?? json({}, 404));
+    render_(campaignWith({ status: 'draft' }));
+    fireEvent.click(await screen.findByTestId('popup-go-live-toggle'));
+    const future = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+    fireEvent.change(await screen.findByTestId('popup-schedule-starts'), { target: { value: future } });
+    fireEvent.click(screen.getByTestId('popup-schedule-submit'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/schedule'))).toBe(true));
+    expect(calls.some((c) => c.url.endsWith('/activate'))).toBe(false);
+    const scheduleCall = calls.find((c) => c.url.endsWith('/schedule'))!;
+    expect(JSON.parse(scheduleCall.body)).toEqual(expect.objectContaining({ scheduledAt: expect.any(String) }));
+  });
+
+  it('a scheduled campaign shows its start time and offers go-live-now, pause and cancel-schedule', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    render_(campaignWith({ status: 'scheduled', scheduledAt: '2026-12-25T10:00:00.000Z' }));
+    const status = await screen.findByTestId('popup-lifecycle');
+    expect(status.textContent).toContain('Scheduled to start');
+    expect(screen.getByTestId('popup-activate-now')).toBeInTheDocument();
+    expect(screen.getByTestId('popup-pause')).toBeInTheDocument();
+    expect(screen.getByTestId('popup-unschedule')).toBeInTheDocument();
+
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/unschedule`) ? json({}) : undefined)
+      ?? json({}, 404));
+    fireEvent.click(screen.getByTestId('popup-unschedule'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/unschedule'))).toBe(true));
+  });
+
+  it('an active campaign only offers pause', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/pause`) ? json({}) : undefined)
+      ?? json({}, 404));
+    render_(campaignWith({ status: 'active' }));
+    expect(await screen.findByText('Live now.')).toBeInTheDocument();
+    expect(screen.queryByTestId('popup-activate-now')).toBeNull();
+    fireEvent.click(screen.getByTestId('popup-pause'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/pause'))).toBe(true));
+  });
+
+  it('a paused campaign can resume now or reschedule', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/activate`) ? json({}) : undefined)
+      ?? json({}, 404));
+    render_(campaignWith({ status: 'paused' }));
+    expect(await screen.findByText('Paused.')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('popup-resume'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/activate'))).toBe(true));
+  });
+
+  it('archiving a campaign asks for confirmation before calling the archive endpoint', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method)
+      ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/archive`) ? json({}) : undefined)
+      ?? json({}, 404));
+    render_(campaignWith({ status: 'active' }));
+    fireEvent.click(await screen.findByTestId('popup-archive-open'));
+    expect(calls.some((c) => c.url.endsWith('/archive'))).toBe(false);
+    fireEvent.click(screen.getByTestId('popup-archive-confirm'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/archive'))).toBe(true));
+  });
+
+  it('an archived campaign offers no lifecycle actions', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    render_(campaignWith({ status: 'archived' }));
+    expect(await screen.findByText('This campaign is archived.')).toBeInTheDocument();
+    expect(screen.queryByTestId('popup-archive-open')).toBeNull();
   });
 });

@@ -1,12 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
-import { getPopupCampaignStats, listPopupLeads, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
-import { Button, Empty, ErrorLine, formatTime } from '../ui';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  activatePopupCampaign, archivePopupCampaign, getPopupCampaignStats, listPopupLeads, pausePopupCampaign,
+  publishPopupDraft, schedulePopupCampaign, unschedulePopupCampaign,
+  type PopupCampaign, type WebsiteInstallation,
+} from '../websiteApi';
+import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
 
 /**
  * Phase 8I — basic campaign results: impressions/clicks/leads/conversion-rate plus a simple list of
  * captured leads. Deliberately minimal for the MVP (a count and a list, not a full CRM view) — a
  * marketing-manager reviewing a campaign's results needs to see what it captured, not browse a leads
  * database. Lifetime totals, no date-range picker.
+ *
+ * Also folds in the campaign's publish/schedule/pause/archive lifecycle (steps the MVP journey calls
+ * "publish" and "pause/edit/replace") — there was previously no UI for any of this at all, even going
+ * live immediately; the server side (schedulePopupCampaign, the status-aware eligibility query, etc.) was
+ * already built and tested, just never wired to a client control.
  */
 
 function StatTile({ label, value }: { label: string; value: string }): JSX.Element {
@@ -23,6 +33,132 @@ function fieldSummary(fields: Record<string, string | boolean>): string {
     .filter(([key]) => !key.startsWith('consent_'))
     .map(([key, value]) => `${key}: ${typeof value === 'boolean' ? (value ? 'yes' : 'no') : value}`);
   return parts.length > 0 ? parts.join(' · ') : '(no fields collected)';
+}
+
+/** Always publishes the campaign's current draft first — there is always exactly one open draft row, so
+ * this is safe even when nothing changed since the last publish — then activates immediately or schedules,
+ * depending on whether a future start was given. Mirrors WebsitePush.tsx's own
+ * empty-datetime-local-means-now convention for `push-scheduled-at`. */
+function ScheduleForm({ installation, campaign, onDone }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; onDone: () => void;
+}): JSX.Element {
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
+  const qc = useQueryClient();
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['engage', 'website', 'popup-campaigns', installation.id] });
+  const isFuture = startsAt !== '' && new Date(startsAt).getTime() > Date.now();
+
+  const goLive = useMutation({
+    mutationFn: async () => {
+      await publishPopupDraft(installation.id, campaign.id);
+      if (isFuture) {
+        return schedulePopupCampaign(installation.id, campaign.id, {
+          scheduledAt: new Date(startsAt).toISOString(),
+          endsAt: endsAt ? new Date(endsAt).toISOString() : undefined,
+        });
+      }
+      return activatePopupCampaign(installation.id, campaign.id);
+    },
+    onSuccess: async () => { await invalidate(); onDone(); },
+  });
+
+  return (
+    <div className="space-y-2 rounded-md border border-app-border p-3" data-testid="popup-schedule-form">
+      <Field label="Starts" hint="Leave blank to go live immediately">
+        <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={inputClass} data-testid="popup-schedule-starts" />
+      </Field>
+      <Field label="Ends" hint="Optional">
+        <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={inputClass} data-testid="popup-schedule-ends" />
+      </Field>
+      <ErrorLine error={goLive.error} />
+      <div className="flex gap-2">
+        <Button kind="primary" onClick={() => goLive.mutate()} disabled={goLive.isPending} testId="popup-schedule-submit">
+          {goLive.isPending ? 'Saving…' : isFuture ? 'Schedule' : 'Go live now'}
+        </Button>
+        <Button onClick={onDone} disabled={goLive.isPending} testId="popup-schedule-cancel">Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
+function CampaignLifecycle({ installation, campaign }: { installation: WebsiteInstallation; campaign: PopupCampaign }): JSX.Element {
+  const qc = useQueryClient();
+  const [scheduling, setScheduling] = useState(false);
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['engage', 'website', 'popup-campaigns', installation.id] });
+  const activateNow = useMutation({ mutationFn: () => activatePopupCampaign(installation.id, campaign.id), onSuccess: invalidate });
+  const pause = useMutation({ mutationFn: () => pausePopupCampaign(installation.id, campaign.id), onSuccess: invalidate });
+  const cancelSchedule = useMutation({ mutationFn: () => unschedulePopupCampaign(installation.id, campaign.id), onSuccess: invalidate });
+  const archive = useMutation({
+    mutationFn: () => archivePopupCampaign(installation.id, campaign.id),
+    onSuccess: async () => { setConfirmingArchive(false); await invalidate(); },
+  });
+
+  if (campaign.status === 'archived') {
+    return <p className="text-sm text-app-muted" data-testid="popup-lifecycle">This campaign is archived.</p>;
+  }
+
+  return (
+    <div className="space-y-2" data-testid="popup-lifecycle">
+      {campaign.status === 'scheduled' && (
+        <p className="text-sm text-app-text">
+          Scheduled to start {formatTime(campaign.scheduledAt!)}{campaign.endsAt ? `, ends ${formatTime(campaign.endsAt)}` : ''}.
+        </p>
+      )}
+      {campaign.status === 'active' && <p className="text-sm text-app-text">Live now.</p>}
+      {campaign.status === 'paused' && <p className="text-sm text-app-text">Paused.</p>}
+
+      <ErrorLine error={activateNow.error ?? pause.error ?? cancelSchedule.error} />
+      <div className="flex flex-wrap gap-2">
+        {campaign.status === 'scheduled' && (
+          <>
+            <Button onClick={() => activateNow.mutate()} disabled={activateNow.isPending} testId="popup-activate-now">
+              {activateNow.isPending ? 'Starting…' : 'Go live now'}
+            </Button>
+            <Button onClick={() => pause.mutate()} disabled={pause.isPending} testId="popup-pause">{pause.isPending ? 'Pausing…' : 'Pause'}</Button>
+            <Button onClick={() => cancelSchedule.mutate()} disabled={cancelSchedule.isPending} testId="popup-unschedule">
+              {cancelSchedule.isPending ? 'Canceling…' : 'Cancel schedule'}
+            </Button>
+          </>
+        )}
+        {campaign.status === 'active' && (
+          <Button onClick={() => pause.mutate()} disabled={pause.isPending} testId="popup-pause">{pause.isPending ? 'Pausing…' : 'Pause'}</Button>
+        )}
+        {campaign.status === 'paused' && (
+          <>
+            <Button onClick={() => activateNow.mutate()} disabled={activateNow.isPending} testId="popup-resume">
+              {activateNow.isPending ? 'Resuming…' : 'Resume now'}
+            </Button>
+            <Button onClick={() => setScheduling((s) => !s)} testId="popup-reschedule-toggle">{scheduling ? 'Cancel' : 'Reschedule…'}</Button>
+          </>
+        )}
+        {campaign.status === 'draft' && (
+          <Button kind="primary" onClick={() => setScheduling((s) => !s)} testId="popup-go-live-toggle">
+            {scheduling ? 'Cancel' : 'Publish & go live…'}
+          </Button>
+        )}
+        {!confirmingArchive && (
+          <Button kind="danger" onClick={() => setConfirmingArchive(true)} testId="popup-archive-open">Archive</Button>
+        )}
+      </div>
+
+      {scheduling && <ScheduleForm installation={installation} campaign={campaign} onDone={() => setScheduling(false)} />}
+
+      {confirmingArchive && (
+        <div role="group" aria-labelledby="popup-archive-title" className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+          <p id="popup-archive-title" className="text-sm font-medium text-app-text">Archive this campaign?</p>
+          <p className="text-sm text-app-text">It will stop showing to visitors and cannot be un-archived.</p>
+          <ErrorLine error={archive.error} />
+          <div className="flex flex-wrap gap-2">
+            <Button kind="danger" onClick={() => archive.mutate()} disabled={archive.isPending} testId="popup-archive-confirm">
+              {archive.isPending ? 'Archiving…' : 'Yes, archive it'}
+            </Button>
+            <Button onClick={() => setConfirmingArchive(false)} disabled={archive.isPending}>Keep it</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function CampaignResults({ installation, campaign, onClose }: {
@@ -43,6 +179,8 @@ export function CampaignResults({ installation, campaign, onClose }: {
         <p className="text-sm font-medium text-app-text">Results — {campaign.name}</p>
         <Button onClick={onClose} testId="popup-results-close">Close</Button>
       </div>
+
+      <CampaignLifecycle installation={installation} campaign={campaign} />
 
       {stats.isPending && <div className="h-16 animate-pulse rounded-lg bg-app-muted/15" aria-busy="true" data-testid="popup-results-stats-loading" />}
       {stats.isError && <ErrorLine error={stats.error} />}

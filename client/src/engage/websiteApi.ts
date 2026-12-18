@@ -446,6 +446,30 @@ export async function archivePopupCampaign(installationId: string, campaignId: s
     body: JSON.stringify({}),
   });
 }
+export async function schedulePopupCampaign(installationId: string, campaignId: string, input: { scheduledAt: string; endsAt?: string }): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/schedule`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+export async function unschedulePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/unschedule`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+export async function activatePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/activate`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+export async function pausePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/pause`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pop-up results (Phase 8I) — basic campaign analytics + captured leads. Lifetime totals, not a time series;
