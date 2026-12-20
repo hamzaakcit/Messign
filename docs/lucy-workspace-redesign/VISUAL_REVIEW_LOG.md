@@ -306,6 +306,13 @@ Candid findings:
 - Screen reader, physical keyboard, and physical-device checks were not run. Headless Chrome is not a substitute.
 - Passing smoke tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
 
+
+## Sprint 06 Paper artifact-first mobile source candidate · 2026-12-21
+
+A review of integrated `fdc6a962` captures found that the full email begins below the 390 px first viewport, so mobile reads as a long Lucy text panel rather than an artifact desk. Desktop editing duplicates Back to Lucy. The `plain=1` capture has a diagnostic image block, which does not demonstrate a real layout without photography.
+
+The next isolated source candidate visually orders the current email before the compact Lucy panel at mobile widths and reduces the home email's image and spacing. The selected first line and button stay visible in that artifact; both proposed branches retain their exact wording and unchanged save boundaries. It removes the duplicate desktop return and the plain diagnostic block. Existing smoke passed locally, but **there are no new rendered captures**. First-viewport visibility, plain composition, zoom behavior, and visual quality must be checked in Cursor before owner review. This entry is a source change, not visual approval. Sprint 07 remains paused.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction and Paper as the visual treatment. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

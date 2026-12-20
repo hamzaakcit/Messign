@@ -2065,3 +2065,41 @@ body.dir-desk .banner {
 }
 .dir-desk .outcomes .btn { margin-top: 2px; }
 .dir-desk .lucy-compact .outcomes { margin-top: 8px; }
+
+/* Sprint 06 Paper: keep the artifact in the first mobile frame. */
+.dir-desk .desk-home .proof .mail.is-plain .mail-body {
+  padding-top: 26px;
+}
+@media (min-width: 721px) {
+  .dir-desk .desk-edit .tools .editor-actions [data-go="home"] { display: none; }
+  .dir-desk .desk-edit .tools .editor-actions { justify-content: flex-start; }
+  .dir-desk .desk-edit .tools .editor-actions .btn { flex: 0 0 auto; }
+  .dir-desk .desk-edit .tools .editor-actions [data-go="preview"] {
+    border-color: transparent;
+    background: transparent;
+    padding-left: 0;
+  }
+  .dir-desk .desk-edit .tools .editor-actions [data-go="saved"] { min-width: 150px; }
+}
+@media (max-width: 720px) {
+  .dir-desk .desk-home .workbench { order: 1; margin-top: 10px; }
+  .dir-desk .desk-home .lucy-compact { order: 2; margin-top: 12px; }
+  .dir-desk .desk-home .desk-ledger { order: 3; }
+  .dir-desk .desk-home .proof .mail {
+    border-color: #becde2;
+    box-shadow: 0 8px 22px rgba(19, 43, 85, 0.08);
+  }
+  .dir-desk .desk-home .mail-brand { padding: 6px 12px 5px; }
+  .dir-desk .desk-home .mail-hero { height: 52px; object-position: center 59%; }
+  .dir-desk .desk-home .mail-body { padding: 9px 14px 11px; }
+  .dir-desk .desk-home .mail-kicker { margin-bottom: 5px; font-size: 10px; }
+  .dir-desk .desk-home .mail h2 { margin-bottom: 6px; font-size: 19px; }
+  .dir-desk .desk-home .mail p { margin-bottom: 7px; font-size: 12px; line-height: 1.38; }
+  .dir-desk .desk-home .mail-block.is-selected { padding: 18px 7px 6px; }
+  .dir-desk .desk-home .mail-cta { padding: 7px 10px; font-size: 11px; }
+  .dir-desk .desk-home .mail-foot { display: none; }
+  .dir-desk .desk-home .proof .mail.is-plain .mail-body { padding-top: 16px; }
+}
+@media (max-width: 360px) {
+  .dir-desk .desk-home .mail-hero { height: 40px; }
+}

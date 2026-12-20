@@ -186,6 +186,14 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Integrated EN/TR captures at 1440, 390, and 320, plus photograph-hidden home, both branch outcomes, unsaved, saved, review, 200% zoom, keyboard order, and focused-field frames, are in `evidence/sprint-06/refine/captures/paper/` from source commit `36ece5ad`. Corrected study boards were rendered from the same source.
 - Final visual baseline approval remains open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+
+## Sprint 06 Paper mobile artifact refinement · source candidate
+
+- Founder authorized targeted refinement while final visual baseline remains open. In isolated `dir=desk`, mobile CSS places the current email artifact before Lucy's decision; the email preview is compact so the selected first line and button can appear in the first frame without changing either proposal. The full editor and its save/review safeguards remain unchanged.
+- Desktop editing retains one Back to Lucy action rather than duplicating it in the editor toolbar. The photograph/wordmark-hidden `plain=1` variant now omits the image region so the content reflows, instead of showing a diagnostic placeholder.
+- Updated the existing smoke assertion for a genuine image-free render. Local `node prototype-smoke.cjs` passed for A/C/desk in EN/TR. No browser render, 320/390 layout measurement, zoom, screen-reader, physical keyboard, or real-device check was possible in this environment; no visual acceptance is claimed.
+- Modified only the isolated prototype HTML/CSS, its smoke check, and Sprint 06 documentation. Production application code, public website, routes, APIs, schemas, send/publish, merge, and deploy remain unchanged. Security checks on this PR remain affected by the inherited expired `xlsx` reviews.
+
 ## Next action
 
-Submit the integrated Paper desk to the owner for final visual baseline review. Keep Sprint 07 and production implementation paused. Do not merge PR #162.
+Render this source candidate in Cursor's working browser from the new PR head. Capture EN/TR home at 1440 × 900, 390 × 844, 320 × 844, photograph/wordmark-hidden home, both proposed paths, desktop editing, and 200% zoom. Verify that the current selected content and exact proposed bouquet wording can be seen on mobile before any change, tab order follows the visual order, the plain layout contains no diagnostic image block, and no state auto-saves. If the first mobile frame is still too dense, refine before presenting an owner visual package. Sprint 07 and final visual baseline approval remain pending.

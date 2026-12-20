@@ -114,8 +114,9 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.match(collectionUsed.app.innerHTML, lang === 'en' ? /Unsaved changes/ : /Kaydedilmemiş değişiklikler/);
     const plainHome = render(base + '&state=home&plain=1');
     assert.doesNotMatch(plainHome.app.innerHTML, />MESSIGN</);
-    assert.match(plainHome.app.innerHTML, /mail-hero-plain/);
-    assert.match(plainHome.app.innerHTML, lang === 'en' ? /Hidden in this view/ : /Bu görünümde gizli/);
+    assert.match(plainHome.app.innerHTML, /mail is-plain/);
+    assert.doesNotMatch(plainHome.app.innerHTML, /mail-hero-plain|<img class="mail-hero"/);
+    assert.match(plainHome.app.innerHTML, lang === 'en' ? /winter selection through Sunday/ : /kış seçkisini pazar gününe kadar/);
   }
 
   const editing = render(base + '&state=copy&block=body&copy=tight');

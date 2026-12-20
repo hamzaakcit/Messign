@@ -309,9 +309,9 @@
         return `<div class="mail-block${on ? " is-selected" : ""}${diff ? " is-changed" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${diff ? `<span class="change-label">${label}</span>` : ""}${inner}</div>`;
       };
       const brand = plain && dir === "desk" ? "" : `<div class="mail-brand">LILYANA</div>`;
-      return `<article class="mail${weekend ? " is-weekend" : ""}">
+      return `<article class="mail${weekend ? " is-weekend" : ""}${plain && dir === "desk" ? " is-plain" : ""}">
         ${brand}
-        ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${copy.imageWell}"><span>${copy.imageWell}</span><strong>${copy.imageHidden}</strong></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
+        ${plain && dir === "desk" ? "" : mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${copy.imageWell}"><span>${copy.imageWell}</span><strong>${copy.imageHidden}</strong></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
         <div class="mail-body">
           <p class="mail-kicker${changed.includes("audience") ? " is-changed" : ""}">${changed.includes("audience") ? `<span class="change-label">${copy.audienceK}</span>` : ""}${kicker}</p>
           ${mark("headline", copy.headline, `<h2>${escapeHTML(subject)}</h2>`)}
