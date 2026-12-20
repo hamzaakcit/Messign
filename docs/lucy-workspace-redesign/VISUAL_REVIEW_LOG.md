@@ -123,6 +123,33 @@ Captures were rendered from prototype source commit `61f81ac9a4236e552e61d97f16a
 
 Inspected findings: 1440 idle right field is gone; review states the audience expansion once; 320 keyboard clips the editing label; 768 and 200% zoom need scrolling to Lucy’s Apply action. Screen reader and physical-device keyboards were not tested.
 
+## Sprint 06 Artifact Desk first-line anchor · 2026-12-20
+
+Evidence directory: [evidence/sprint-06/refine/captures/anchor/](./evidence/sprint-06/refine/captures/anchor/).
+
+Captures were rendered from prototype source commit `1449c5ab28f7f2d639442fc09e7b99559d84cd98`. `dir=a`, `dir=b`, and `dir=c` remain comparison history. Previous craft and composition captures remain in `captures/craft/` and `captures/compose/`. The candidate is still `dir=desk`. No direction is selected.
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Artifact Desk home, selected first line, review | 1440 × 900, 390 × 844, 320 × 844 | `captures/anchor/desk-*-{en,tr}-*.png` | English and Turkish. Synthetic Lilyana EM-204. |
+| 2026-12-20 | Simulated keyboard | 390 × 480, 320 × 480 | `desk-copy-*-keyboard.png` | Reduced viewport after focusing the first-line field. Not a physical keyboard. |
+| 2026-12-20 | Photograph and wordmark hidden | 1440 × 900 | `desk-plain-home-*-1440.png`, `desk-plain-review-*-1440.png` | Labeled image well; Messign wordmark omitted. |
+| 2026-12-20 | 200% zoom home | CSS viewport 720 × 450 | `desk-home-*-1440-zoom200.png` | Layout viewport of a 1440 × 900 window at 200% browser zoom. |
+| 2026-12-20 | Keyboard focus, contrast samples, reduced motion, overflow | 1440, 320 | `desk-home-en-1440-focus.png`, `measurements.json` | Headless Chrome measurements. |
+
+Inspected findings:
+- At 1440, the first line is selected in cobalt. Lucy’s panel states the mismatch, the current line, the suggested line, and Apply / Keep. The panel is sized to that decision. The previous unused interior is gone.
+- Photograph-hidden home still reads through task identity, context, the selected line, and Lucy’s decision. The Messign wordmark is omitted. The email uses a labeled image well.
+- At 390 and 320, the first viewport shows the task, a compact Lucy insight, Apply, and the start of the email, including the selected first line. The rest of the email remains in the natural scroll. A second Lucy comparison remains below the email.
+- Review leads with the audience expansion. Changed fields are marked in both versions. Approve follows the comparison. Schedule and Send stay disabled and separate.
+- At 320 in Turkish, the simulated keyboard view keeps the selected line, field label, focused input, and actions visible. Editing tools stay in the document flow. No fixed tray covers the artifact.
+- Tab order on the English 1440 home reaches navigation, Resume, context chips, Apply, Keep, and unfinished work. Focus rings are cobalt and visible.
+- Sampled text/background pairs on the home decision surface met 4.5:1. Primary cobalt buttons measured 6.57:1.
+- No horizontal overflow was measured on the captured frames.
+- Reduced-motion emulation set animation to none and transition duration to 0s.
+- 200% zoom reflows to the narrow layout. The first zoom viewport shows the compact insight and Apply; the selected first line sits below the fold.
+- Screen reader, physical-device keyboards, and participant review were not run. Headless Chrome is not a substitute for those checks.
+
 ## Later sprints
 
 Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

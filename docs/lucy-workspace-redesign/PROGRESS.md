@@ -3,7 +3,7 @@
 **Updated:** 2026-12-20
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
-**Sprint status:** ARTIFACT DESK CRAFT CANDIDATE — OWNER REVIEW PENDING
+**Sprint status:** ARTIFACT DESK FIRST-LINE CANDIDATE — OWNER REVIEW PENDING
 **Next sprint:** Sprint 07 has not started.
 
 No visual direction is selected. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
@@ -116,6 +116,16 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
 - No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+## Sprint 06 Artifact Desk first-line anchor
+
+- Branch head before this pass was verified as `5f21c77ff7f51789d1716b118f6340a80deac70c`.
+- Refined the unselected `dir=desk` candidate only. A, B, and C remain comparison history. Previous craft and composition captures remain in place.
+- Home selects the first line and places Lucy’s mismatch, current wording, suggested wording, and action in a content-sized panel. Mobile shows a compact insight in the first viewport. Review marks the changed fields. Photograph-hidden mode omits the Messign wordmark.
+- Fresh EN/TR captures from source commit `1449c5ab` are in `evidence/sprint-06/refine/captures/anchor/`, including 1440 × 900, 390 × 844, 320, selected-line editing, review, photograph-hidden views, simulated keyboard, 200% zoom, focus, and reduced motion.
+- Inspected: 320 Turkish simulated keyboard keeps the selected line, field label, focused input, and actions usable without a fixed tray. 200% zoom shows Apply in the first viewport; the selected line sits below the fold. Screen reader and physical-device keyboards were not run.
+- Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
+- No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Owner visual review of the Artifact Desk composition candidate against retained A/B/C history. Do not select a direction or start Sprint 07 until the owner decides.
+Owner visual review of the Artifact Desk first-line candidate against retained A/B/C history and the previous craft and composition captures. Do not select a direction or start Sprint 07 until the owner decides.

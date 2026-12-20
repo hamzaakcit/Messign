@@ -1,0 +1,537 @@
+{
+  "commit": "1449c5ab28f7f2d639442fc09e7b99559d84cd98",
+  "frames": [
+    {
+      "name": "desk-home-en-1440",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-en-390",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-en-320",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-en-1440",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-copy-en-390",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-en-320",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-en-390-keyboard",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 480
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-en-320-keyboard",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 480
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-review-en-1440",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-review-en-390",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-en-320",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-plain-home-en-1440",
+      "query": "dir=desk&lang=en&state=home&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-plain-review-en-1440",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-en-1440-zoom200",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 720,
+        "height": 450
+      },
+      "overflowX": false,
+      "scrollWidth": 720,
+      "clientWidth": 720
+    },
+    {
+      "name": "desk-home-tr-1440",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-tr-390",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-tr-320",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-tr-1440",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-copy-tr-390",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-tr-320",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-tr-390-keyboard",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 480
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-tr-320-keyboard",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 480
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-review-tr-1440",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-review-tr-390",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-tr-320",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-plain-home-tr-1440",
+      "query": "dir=desk&lang=tr&state=home&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-plain-review-tr-1440",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-tr-1440-zoom200",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 720,
+        "height": 450
+      },
+      "overflowX": false,
+      "scrollWidth": 720,
+      "clientWidth": 720
+    }
+  ],
+  "checks": {
+    "keyboardHomeEn1440": [
+      {
+        "tag": "BUTTON",
+        "text": "Lucy",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Customers",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Journeys",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Campaigns",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Resume draft",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Start a task",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Brand\nLilyana",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Audience\nReturning customers",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Channel\nEmail",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Permission\nDraft only",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Apply suggested line",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Keep current line",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "JN-118\nAbandoned-cart journey",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "CP-044\nWeekend campaign · Needs review",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      },
+      {
+        "tag": "BODY",
+        "text": "PROTOTYPE · Sprint 06 refinement · simulated interaction · s",
+        "outline": "none 3px rgb(27, 36, 51)",
+        "outlineOffset": "0px"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Lucy",
+        "outline": "solid 2px rgb(40, 85, 197)",
+        "outlineOffset": "2px"
+      }
+    ],
+    "keyboard320": {
+      "selectedVisible": true,
+      "labelVisible": true,
+      "fieldVisible": true,
+      "actionsVisible": true,
+      "selected": {
+        "x": 32,
+        "y": 123.796875,
+        "width": 256,
+        "height": 55,
+        "top": 123.796875,
+        "right": 288,
+        "bottom": 178.796875,
+        "left": 32
+      },
+      "label": {
+        "x": 23,
+        "y": 288.34375,
+        "width": 274,
+        "height": 15.59375,
+        "top": 288.34375,
+        "right": 297,
+        "bottom": 303.9375,
+        "left": 23
+      },
+      "field": {
+        "x": 23,
+        "y": 307.9375,
+        "width": 274,
+        "height": 58.59375,
+        "top": 307.9375,
+        "right": 297,
+        "bottom": 366.53125,
+        "left": 23
+      },
+      "actions": {
+        "x": 23,
+        "y": 376.53125,
+        "width": 274,
+        "height": 60.59375,
+        "top": 376.53125,
+        "right": 297,
+        "bottom": 437.125,
+        "left": 23
+      },
+      "vh": 480,
+      "overflowX": false
+    },
+    "contrast": [
+      {
+        "fgSel": ".lucy h2",
+        "bgSel": ".lucy",
+        "ratio": 15.59,
+        "color": "rgb(27, 36, 51)",
+        "background": "rgb(255, 255, 255)"
+      },
+      {
+        "fgSel": ".lucy-reason",
+        "bgSel": ".lucy",
+        "ratio": 12.66,
+        "color": "rgb(36, 51, 78)",
+        "background": "rgb(255, 255, 255)"
+      },
+      {
+        "fgSel": ".anchor-note",
+        "bgSel": ".lucy",
+        "ratio": 9.73,
+        "color": "rgb(23, 61, 152)",
+        "background": "rgb(255, 255, 255)"
+      },
+      {
+        "fgSel": ".current-line",
+        "bgSel": ".current-line",
+        "ratio": 14.41,
+        "color": "rgb(27, 36, 51)",
+        "background": "rgb(244, 246, 250)"
+      },
+      {
+        "fgSel": ".suggest",
+        "bgSel": ".suggest",
+        "ratio": 14.4,
+        "color": "rgb(27, 36, 51)",
+        "background": "rgb(243, 246, 252)"
+      },
+      {
+        "fgSel": ".btn.primary",
+        "bgSel": ".btn.primary",
+        "ratio": 6.57,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(40, 85, 197)"
+      },
+      {
+        "fgSel": ".sel-label",
+        "bgSel": ".sel-label",
+        "ratio": 6.57,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(40, 85, 197)"
+      },
+      {
+        "fgSel": ".mail p",
+        "bgSel": ".mail",
+        "ratio": 11.41,
+        "color": "rgb(61, 56, 50)",
+        "background": "rgb(255, 253, 248)"
+      },
+      {
+        "fgSel": ".kicker-id",
+        "bgSel": ".workspace",
+        "ratio": 7.17,
+        "color": "rgb(75, 88, 112)",
+        "background": "rgb(255, 255, 255)"
+      }
+    ],
+    "reducedMotion": {
+      "animation": "none",
+      "transition": "0s",
+      "match": true
+    },
+    "mobile320Home": {
+      "compactInFirstViewport": true,
+      "applyInFirstViewport": true,
+      "mailStartsInFirstViewport": true,
+      "overflowX": false
+    }
+  }
+}
