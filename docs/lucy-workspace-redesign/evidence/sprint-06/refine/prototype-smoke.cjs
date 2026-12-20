@@ -45,7 +45,10 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   assert.match(home.app.innerHTML, /data-go="customers"/);
   assert.match(home.app.innerHTML, /data-go="journeys"/);
   assert.match(home.app.innerHTML, /data-go="campaigns"/);
-  assert.match(home.banner.innerHTML, /PROTOT/);
+    assert.match(home.banner.innerHTML, /PROTOT/);
+    if (dir === 'desk') {
+      assert.match(home.banner.innerHTML, lang === 'en' ? /visual baseline not approved/ : /görsel temel onaylanmadı/);
+    }
   if (dir === 'c') {
     assert.match(home.app.innerHTML, /class="studio home-studio"/);
     assert.match(home.app.innerHTML, /class="mobile-state mobile-insight"/);
@@ -70,6 +73,13 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   }
 
   const editing = render(base + '&state=copy&block=body&copy=tight');
+  if (dir === 'desk') {
+    assert.match(editing.app.innerHTML, /class="lucy lucy-edit"/);
+    assert.match(editing.app.innerHTML, lang === 'en' ? /Lucy cannot know/ : /Lucy bilemez/);
+    assert.match(editing.app.innerHTML, lang === 'en' ? /suggested first line is now in this draft/ : /Önerilen ilk satır artık bu taslakta/);
+    assert.match(editing.app.innerHTML, lang === 'en' ? /first line now says/ : /İlk satır artık/);
+    assert.doesNotMatch(editing.app.innerHTML, lang === 'en' ? /The first line says “selection.”/ : /İlk satır “seçki” diyor/);
+  }
   editing.handlers.input({target: target('data-edit', {dataset: {edit:'body'}, value:'A newly edited line'})});
   assert.equal(new URLSearchParams(editing.location.search).get('line'), 'A newly edited line');
   editing.handlers.click({target: target('data-image', {'data-image':'stems'})});
@@ -114,6 +124,9 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.match(reviewer.app.innerHTML, lang === 'en' ? />Approve</ : />Onayla</);
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /disabled>Schedule</ : /disabled>Zamanla</);
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /disabled>Send</ : /disabled>Gönder</);
+    assert.match(reviewer.app.innerHTML, /class="blocked-action"/);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /Unavailable until this version is approved/ : /Bu sürüm onaylanmadan kullanılamaz/);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /Unavailable until approval, permission, consent, and the send gate/ : /Onay, izin, rıza ve gönderim kapısı olmadan kullanılamaz/);
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /Version 3 approval does not cover version 4/ : /Sürüm 3 onayı sürüm 4/);
     assert.doesNotMatch(reviewer.app.innerHTML, lang === 'en' ? /The audience change returned EM-204 to review/ : /Kitle değişikliği EM-204/);
     assert.doesNotMatch(reviewer.app.innerHTML, /v3 approved → v4 waiting for review|s3 onaylandı → s4 inceleme bekliyor/);

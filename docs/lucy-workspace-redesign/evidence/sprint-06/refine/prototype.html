@@ -6,7 +6,7 @@
   <title>Sprint 06 refinement prototype</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;650;700&family=Noto+Serif:wght@500;650&family=Noto+Serif+Display:wght@650&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;650;700&family=JetBrains+Mono:wght@500;650&family=Noto+Serif:wght@500;650&family=Noto+Serif+Display:wght@650&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="prototype.css" />
 </head>
 <body>
@@ -33,6 +33,7 @@
     const copy = {
       en: {
         banner: "PROTOTYPE · Sprint 06 refinement · simulated interaction · synthetic content · not the live product · no direction selected",
+        bannerDesk: "PROTOTYPE · Artifact Desk selected · visual baseline not approved · simulated interaction · synthetic content · not the live product",
         lucy: "Lucy", customers: "Customers", journeys: "Journeys", campaigns: "Campaigns",
         records: "Records",
         brandK: "Brand", audienceK: "Audience", channelK: "Channel", permK: "Permission",
@@ -128,10 +129,16 @@
         lucyDeskInsight: "The first line says “selection.” The button says “Shop the bouquet.” Lucy cannot see the catalog.",
         materialChange: "Material change",
         audienceFrom: "Returning customers",
-        audienceTo: "All customers"
+        audienceTo: "All customers",
+        lucyEditOther: "Lucy’s note stays with the first line. Select that line to review the suggestion.",
+        lucyApplied: "The suggested first line is now in this draft. Lucy still cannot see the catalog.",
+        lucySeenApplied: "The first line now says “bouquet.” The button on this draft says “Shop the bouquet.”",
+        scheduleBeside: "Unavailable until this version is approved.",
+        sendBeside: "Unavailable until approval, permission, consent, and the send gate."
       },
       tr: {
         banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
+        bannerDesk: "PROTOTİP · Artifact Desk seçildi · görsel temel onaylanmadı · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil",
         lucy: "Lucy", customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar",
         records: "Kayıtlar",
         brandK: "Marka", audienceK: "Kitle", channelK: "Kanal", permK: "İzin",
@@ -227,11 +234,16 @@
         lucyDeskInsight: "İlk satır “seçki” diyor. Düğme “Buketi gör” diyor. Lucy kataloğu göremez.",
         materialChange: "Önemli değişiklik",
         audienceFrom: "Geri dönen müşteriler",
-        audienceTo: "Tüm müşteriler"
+        audienceTo: "Tüm müşteriler",
+        lucyEditOther: "Lucy’nin notu ilk satıra bağlı kalır. Öneriyi görmek için o satırı seçin.",
+        lucyApplied: "Önerilen ilk satır artık bu taslakta. Lucy kataloğu hâlâ göremez.",
+        lucySeenApplied: "İlk satır artık “buket” diyor. Bu taslaktaki düğme “Buketi gör” diyor.",
+        scheduleBeside: "Bu sürüm onaylanmadan kullanılamaz.",
+        sendBeside: "Onay, izin, rıza ve gönderim kapısı olmadan kullanılamaz."
       }
     }[lang];
 
-    document.getElementById("banner").innerHTML = "<strong>" + copy.banner + "</strong>";
+    document.getElementById("banner").innerHTML = "<strong>" + (dir === "desk" ? copy.bannerDesk : copy.banner) + "</strong>";
 
     const heroSrc = {
       winter: "assets/lilyana-winter-hero.jpg",
@@ -448,19 +460,54 @@
             ${currentEmail()}
           </section>
         </div>
-        <div class="row action-row">
-          <span class="state">${copy.review}</span>
-          ${role === "reviewer" ? `<button class="btn primary" type="button" data-go="review-approved">${copy.approve}</button>
-            <button class="btn" type="button" data-go="material">${copy.decline}</button>` :
-            `<button class="btn" type="button" data-go="review" data-role="reviewer">${copy.openReviewer}</button>`}
-          <button class="btn" type="button" disabled>${copy.schedule}</button>
-          <button class="btn" type="button" disabled>${copy.send}</button>
+        <div class="review-actions">
+          <div class="review-primary">
+            <span class="state">${copy.review}</span>
+            ${role === "reviewer" ? `<button class="btn primary" type="button" data-go="review-approved">${copy.approve}</button>
+              <button class="btn" type="button" data-go="material">${copy.decline}</button>` :
+              `<button class="btn" type="button" data-go="review" data-role="reviewer">${copy.openReviewer}</button>`}
+          </div>
+          <div class="blocked-action">
+            <button class="btn" type="button" disabled>${copy.schedule}</button>
+            <p class="block-reason">${copy.scheduleBeside}</p>
+          </div>
+          <div class="blocked-action">
+            <button class="btn" type="button" disabled>${copy.send}</button>
+            <p class="block-reason">${copy.sendBeside}</p>
+          </div>
         </div>
         <p class="note">${role === "reviewer" ? copy.reviewerDecision : copy.awaitingReview}</p>
-        <p class="note">${copy.scheduleWhy}</p>
-        <p class="note">${copy.sendWhy}</p>
         <p><button class="btn" type="button" data-go="home">${copy.returnTask}</button></p>
       </section>`;
+    }
+
+    function deskEditLucy(selected) {
+      const currentBody = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
+      const applied = currentBody === copy.bodyTight;
+      if (selected !== "body") {
+        return `<aside class="lucy lucy-edit">
+          <p class="lucy-kicker">${copy.compactInsight}</p>
+          <h2>${copy.lucyDeskTitle}</h2>
+          <p class="anchor-note">${copy.lucyEditOther}</p>
+        </aside>`;
+      }
+      return `<aside class="lucy lucy-edit">
+        <p class="lucy-kicker">${copy.compactInsight}</p>
+        <h2>${copy.lucyDeskTitle}</h2>
+        <p class="anchor-note">${copy.anchoredLine}</p>
+        <p class="evidence-kicker">${copy.lucyCanSee}</p>
+        <p class="evidence-seen">${applied ? copy.lucySeenApplied : copy.lucySeen}</p>
+        <p class="evidence-kicker">${copy.lucyCannotKnow}</p>
+        <p class="evidence-limit">${copy.lucyUnknown}</p>
+        <p class="field-kicker">${copy.currentLine}</p>
+        <p class="current-line">${escapeHTML(currentBody)}</p>
+        ${applied ? `<p class="lucy-reason">${copy.lucyApplied}</p>` : `<p class="field-kicker">${copy.suggestedLine}</p>
+        <p class="suggest">${copy.lucySuggest}</p>
+        <div class="row lucy-actions">
+          <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+          <button class="btn" type="button" data-go="work">${copy.keep}</button>
+        </div>`}
+      </aside>`;
     }
 
     function workView() {
@@ -481,7 +528,7 @@
           <div class="desk-edit-head">
             <div>
               <h1>${copy.workTitle}</h1>
-              <p class="meta">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+              <p class="meta"><span class="mono">${copy.id}</span> · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
             </div>
             <button class="btn" type="button" data-go="home">${copy.back}</button>
           </div>
@@ -489,7 +536,10 @@
           ${inspectPanel()}
           <div class="desk-edit-body">
             <div class="proof" id="email-preview">${email}</div>
-            ${tools}
+            <div class="edit-side">
+              ${preview ? "" : deskEditLucy(selected)}
+              ${tools}
+            </div>
           </div>
         </div>`;
       }
@@ -722,7 +772,7 @@
         <section class="workspace">
           <div class="workspace-bar">
             <div>
-              <p class="kicker-id">${copy.id} · ${saved ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+              <p class="kicker-id"><span class="mono">${copy.id}</span> · ${saved ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
               <h1>${copy.title}</h1>
             </div>
             <div class="row">
