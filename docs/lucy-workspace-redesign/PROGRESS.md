@@ -143,6 +143,16 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Evidence and limits remain in `evidence/sprint-06/refine/captures/authorship/` and `VISUAL_REVIEW_LOG.md`. Physical-device, screen-reader, and participant checks remain open. No new tests or captures were run to record this decision.
 - Documentation decision only. No application code, schema, route, public website, tenant data, paid generation, message send, publish, merge, or deployment changed. Sprint 07 has not started and is not authorized by this direction selection.
 
+## Sprint 06 Artifact Desk selected-direction refinement
+
+- Branch head before this pass was verified as `ca3fc3af5749609c57aad118ca89efcfc28ba2ee`.
+- Refined the selected `dir=desk` direction only. A, B, and C remain comparison history. Previous craft, composition, first-line, and authorship captures remain in place.
+- The desk now uses a cooler ground, ruled index, mono record identity, and cobalt selection/focus as one system. Desktop editing keeps Lucy’s evidence with the selected line and tools. Review places Schedule and Send reasons beside the disabled controls.
+- Fresh EN/TR captures from source commit `ec4c4fe4` are in `evidence/sprint-06/refine/captures/refine/`, including desktop, mobile, photograph-hidden close-ups, selected-line editing, review, simulated keyboard, 200% zoom, and comparisons with `cc6bc041`.
+- Inspected: 320 Turkish simulated keyboard keeps the selected line, field label, focused input, and actions usable. 200% zoom shows Apply and Keep; the selected line sits below the fold. Screen reader and physical-device keyboards were not run.
+- Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
+- Artifact Desk remains the selected direction. Final visual baseline approval is still open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Refine the selected Artifact Desk direction within Sprint 06, capture fresh EN/TR desktop/mobile/edit/review evidence, and present a final visual baseline for owner approval. Keep Sprint 07 and production implementation paused.
+Owner review of the selected Artifact Desk refinement against the `cc6bc041` authorship captures. Final visual baseline approval remains open. Keep Sprint 07 and production implementation paused.

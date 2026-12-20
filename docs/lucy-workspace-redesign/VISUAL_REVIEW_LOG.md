@@ -191,6 +191,39 @@ The choice establishes the experience structure: resume a durable work item, wor
 
 Final visual baseline remains pending. The photograph-hidden screen still needs a more distinctive Messign product language; the desktop editing field has unused space; the review should place disabled Schedule/Send reasons beside their controls. Mobile simulated keyboard passed the documented 320 px capture, while physical-device, screen-reader, and participant checks remain open. The selected line at 200% zoom is reachable by scrolling and is below the first viewport. No production application change or Sprint 07 authorization follows from this decision.
 
+## Sprint 06 Artifact Desk selected-direction refinement · 2026-12-21
+
+Source commit `ec4c4fe44bf69aaaedfd82de20b5ba22201e8100`. Evidence: `evidence/sprint-06/refine/captures/refine/`. Compared with the authorship captures at `cc6bc041`.
+
+| Date | Subject | Viewport | Files | Notes |
+|---|---|---|---|---|
+| 2026-12-21 | Artifact Desk home, selected first line, review | 1440 × 900, 390 × 844, 320 × 844 | `captures/refine/desk-*-{en,tr}-*.png` | English and Turkish. Synthetic Lilyana EM-204. |
+| 2026-12-21 | Simulated keyboard | 390 × 480, 320 × 480 | `desk-copy-*-keyboard.png` | Reduced viewport after focusing the first-line field. Not a physical keyboard. |
+| 2026-12-21 | Photograph and wordmark hidden | 1440 × 900 | `desk-plain-home-*-1440.png`, `desk-plain-review-*-1440.png`, `closeups/` | Labeled image well; Messign wordmark omitted. |
+| 2026-12-21 | Comparison with `cc6bc041` | 1440, 390, 320 | `captures/refine/comparisons/` | Authorship candidate versus this selected-direction refinement. |
+| 2026-12-21 | 200% zoom, focus, contrast, reduced motion, overflow | 1440, 390, 320 | `desk-home-*-1440-zoom200.png`, `measurements.json` | Headless Chrome measurements. |
+
+Compared with `cc6bc041`:
+- The authorship home already used a paper desk and an evidence-aware Lucy note. This pass tightens the desk language: cooler ground, ruled index, mono record identity, and a cobalt bar on the selected line.
+- The authorship editing screen left Lucy off the desk and stretched an empty tools panel. This pass keeps Lucy’s evidence above the first-line tools and uses the field, actions, and block picker as one group.
+- The authorship review kept Schedule and Send reasons below the fold. This pass places those reasons beside the disabled controls. The audience expansion remains the primary decision.
+- Mobile home still shows one compact insight and the selected first line. The repeated Lucy comparison below the email stays absent.
+
+What still reads as Messign without the logo or campaign photograph: record identity, inspectable context, the selected line, Lucy’s stated evidence limits, one cobalt accent for selection and the primary action, and separate draft, review, approve, schedule, and send states. The email remains the artifact. Lilyana green stays inside the email.
+
+Inspected findings:
+- At 1440, EN and TR home keep the selected first line beside Lucy’s evidence, current line, suggested line, Apply, and Keep.
+- Desktop editing shows the selected line, Lucy’s updated evidence, the field, and the actions in the first viewport.
+- At 390 and 320, the first viewport shows the compact insight and the selected first line.
+- Review shows Schedule and Send reasons beside the disabled controls in English and Turkish.
+- At 320 in Turkish, the simulated keyboard view keeps the selected line, field label, focused input, and actions visible.
+- Sampled contrast, overflow, focus, and reduced motion were checked in headless Chrome.
+- 200% zoom shows Apply and Keep; the selected first line sits below the fold.
+- Photograph-hidden home still leaves paper below the unfinished ledger. Desktop editing still leaves paper below the composed desk.
+- Screen reader, physical-device keyboards, and participant review were not run.
+
+Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
