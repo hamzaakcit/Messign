@@ -1966,8 +1966,12 @@ body.dir-desk .banner {
   .dir-desk .desk-home .proof .mail { width: 100%; }
   .dir-desk .also.desk-ledger { padding: 0; }
   .dir-desk .desk-home .workbench { margin-top: 12px; grid-template-columns: 1fr; }
-  .dir-desk .desk-home .lucy-compact { gap: 6px; padding: 8px 10px; }
+  .dir-desk .desk-home .lucy-compact { gap: 6px; padding: 8px 10px; margin-top: 6px; }
   .dir-desk .desk-home .lucy-compact .lucy-reason { font-size: 12px; }
+  .dir-desk .desk-home .mail-hero,
+  .dir-desk .desk-home .mail-hero-plain { height: 72px; }
+  .dir-desk .desk-home h1 { font-size: 22px; }
+  .dir-desk .desk-home .workspace-bar { margin-bottom: 6px; }
   .dir-desk .desk-home .mail-hero-plain { height: 88px; padding: 12px 14px; }
   .dir-desk .desk-home .mail-hero-plain strong { font-size: 18px; }
   .dir-desk .also.desk-ledger { margin-top: 14px; }
@@ -1979,4 +1983,10 @@ body.dir-desk .banner {
   .dir-desk .desk-home h1 { font-size: 22px; }
   .dir-desk .desk-home .lucy-compact .compact-suggest { font-size: 13px; }
   .dir-desk .desk-home .mail-hero-plain { height: 42px; }
+}
+
+@media (max-width: 360px) {
+  .dir-desk .desk-home .mail-hero,
+  .dir-desk .desk-home .mail-hero-plain { height: 56px; }
+  .dir-desk .desk-home .lucy-compact .lucy-actions { gap: 6px; }
 }
