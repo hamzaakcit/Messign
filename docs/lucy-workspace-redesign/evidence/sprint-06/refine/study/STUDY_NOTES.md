@@ -31,7 +31,7 @@ These are visual treatments inside Artifact Desk. They share layout, content, an
 
 ## Capture conditions
 
-Boards were rendered with headless Chrome from the study source in this directory. Viewports: 1440 × 900 and 390 × 844. English and Turkish. Home for both treatments, including photograph-hidden and wordmark-hidden frames. Full-page home captures show unfinished work below the first desktop viewport. Editor, unsaved, saved, and review frames are included for the recommended Paper treatment. `plain=1` omits the Lilyana photograph, the Lilyana wordmark, and the Messign wordmark.
+Boards were rendered with headless Chrome from study source commit `8b324c1b275a98d19beebe3b25e3df0dd44e29c5`. Viewports: 1440 × 900 and 390 × 844. English and Turkish. Home for both treatments, including photograph-hidden and wordmark-hidden frames. Full-page home captures show unfinished work below the first desktop viewport. Editor, unsaved, saved, and review frames are included for the recommended Paper treatment. `plain=1` omits the Lilyana photograph, the Lilyana wordmark, and the Messign wordmark.
 
 Evidence: `captures/`. Comparisons: `captures/comparisons/`. Measurements: `captures/measurements.json`.
 

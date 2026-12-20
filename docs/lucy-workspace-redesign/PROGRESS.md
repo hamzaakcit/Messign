@@ -170,7 +170,7 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Stopped incremental CSS work on the interactive Artifact Desk composition. Added a static visual study in `evidence/sprint-06/refine/study/`. The interactive prototype is unchanged.
 - Both treatments keep the same task, artifact, navigation, and review states. Lucy’s uncertainty is a compact decision beside the selected content: one bouquet or the winter collection. Both possible draft previews are shown. The study makes no catalog-access claim and does not save automatically.
 - Paper uses public-site paper, Inter for the work, and serif for the task and decision. Ink uses public-site navy, Inter-only workspace type, and the email as the single light artifact.
-- Fresh EN/TR captures at 1440 and 390, including photograph-hidden and wordmark-hidden frames, are in `evidence/sprint-06/refine/study/captures/`. Editor, unsaved, saved, and review frames are included for the recommended Paper treatment.
+- Fresh EN/TR captures at 1440 and 390, including photograph-hidden and wordmark-hidden frames, are in `evidence/sprint-06/refine/study/captures/` from source commit `8b324c1b`. Editor, unsaved, saved, and review frames are included for the recommended Paper treatment.
 - Recommendation for owner review: Paper. Ink remains comparison evidence. Neither treatment is integrated. Final visual baseline approval remains open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
 ## Next action

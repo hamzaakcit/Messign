@@ -43,7 +43,7 @@ The unseen-copy blocker is fixed. The final visual bar is not met. Owner review 
 
 ## Later visual study
 
-A separate static study now sits in `study/`. It does not change `prototype.html` or `prototype.css`. Paper and Ink are typography and material treatments inside Artifact Desk. The study reframes Lucy’s uncertainty as one bouquet or the winter collection, shows both draft previews, and makes no catalog-access claim. The recommendation for owner review is Paper. That recommendation is not final approval, and neither treatment has been integrated into the interactive prototype. See `study/STUDY_NOTES.md`.
+A separate static study now sits in `study/`. It does not change `prototype.html` or `prototype.css`. Paper and Ink are typography and material treatments inside Artifact Desk. The study reframes Lucy’s uncertainty as one bouquet or the winter collection, shows both draft previews, and makes no catalog-access claim. The recommendation for owner review is Paper. That recommendation is not final approval, and neither treatment has been integrated into the interactive prototype. See `study/STUDY_NOTES.md`. Study captures were rendered from `8b324c1b`.
 
 ## Product boundary
 
