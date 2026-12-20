@@ -1840,3 +1840,143 @@ body.dir-desk .banner {
   .dir-desk .desk-home .mail p { margin-bottom: 6px; }
   .dir-desk .desk-home .context-strip .chip { padding-top: 4px; padding-bottom: 4px; min-height: 26px; }
 }
+
+/* ---------- Artifact Desk final-baseline composition ---------- */
+.dir-desk .proposal-in-editor { display: none; }
+.dir-desk h1 {
+  font: 650 34px/1.05 "Noto Serif Display", "Noto Serif", serif;
+  letter-spacing: -0.03em;
+}
+.dir-desk .lucy h2 {
+  font: 650 22px/1.18 "Noto Serif Display", "Noto Serif", serif;
+  letter-spacing: -0.02em;
+}
+.dir-desk .desk-home .workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.dir-desk .desk-home .workbench {
+  flex: none;
+  align-items: start;
+  margin-top: 18px;
+  border: 0;
+  background: transparent;
+  grid-template-columns: minmax(0, 528px) minmax(300px, 1fr);
+}
+.dir-desk .desk-home .proof-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.dir-desk .desk-home .proof {
+  padding: 4px 28px 4px 0;
+}
+.dir-desk .desk-home .mail-hero {
+  height: 196px;
+}
+.dir-desk .desk-home .proof .mail,
+.dir-desk .desk-edit .proof .mail,
+.dir-desk .desk-review .mail {
+  background: #fffdf8;
+  border: 0;
+  box-shadow:
+    0 1px 0 rgba(255, 253, 248, 0.9),
+    0 18px 40px rgba(20, 32, 51, 0.16),
+    0 2px 6px rgba(20, 32, 51, 0.08);
+}
+.dir-desk .desk-home .lucy {
+  position: relative;
+  padding: 16px 4px 12px 28px;
+  border: 0;
+}
+.dir-desk .desk-home .lucy::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--note-top, 16px);
+  width: 22px;
+  height: 2px;
+  background: #2855c5;
+}
+.dir-desk .desk-home .mail-hero-plain {
+  height: 156px;
+  justify-content: flex-end;
+  padding: 20px 24px 18px;
+  background: #efe6d8;
+  border: 0;
+}
+.dir-desk .desk-home .mail-hero-plain strong {
+  font: 650 26px/1.12 "Noto Serif Display", "Noto Serif", serif;
+}
+.dir-desk .also.desk-ledger {
+  display: block;
+  margin-top: 0;
+  padding: 0 28px 0 0;
+  border: 0;
+}
+.dir-desk .desk-ledger > span {
+  display: block;
+  margin: 0 0 10px;
+  letter-spacing: 0.12em;
+}
+.dir-desk .ledger-slips {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.dir-desk .desk-ledger button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: start;
+  min-height: 52px;
+  padding: 10px 14px 9px;
+  border: 0;
+  background: rgba(255, 253, 248, 0.72);
+  box-shadow:
+    0 10px 22px rgba(20, 32, 51, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  text-align: left;
+}
+.dir-desk .desk-ledger .ledger-state {
+  grid-column: 2;
+}
+.dir-desk .lucy-compact .compact-suggest {
+  margin: 0;
+  font: 15px/1.4 "Noto Serif", serif;
+}
+.dir-desk .lucy-compact .field-kicker { margin: 2px 0 0; }
+
+@media (max-width: 1100px) {
+  .dir-desk .desk-home .workbench { grid-template-columns: 1fr; }
+  .dir-desk .desk-home .lucy::before { display: none; }
+  .dir-desk .ledger-slips { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .dir-desk h1 { font-size: 26px; }
+  .dir-desk .proposal-in-editor {
+    display: block;
+    margin: 0 0 12px;
+    padding: 0 0 12px;
+  }
+  .dir-desk .desk-home .proof { padding: 0; }
+  .dir-desk .desk-home .proof .mail { width: 100%; }
+  .dir-desk .also.desk-ledger { padding: 0; }
+  .dir-desk .desk-home .workbench { margin-top: 12px; grid-template-columns: 1fr; }
+  .dir-desk .desk-home .lucy-compact { gap: 6px; padding: 8px 10px; }
+  .dir-desk .desk-home .lucy-compact .lucy-reason { font-size: 12px; }
+  .dir-desk .desk-home .mail-hero-plain { height: 88px; padding: 12px 14px; }
+  .dir-desk .desk-home .mail-hero-plain strong { font-size: 18px; }
+  .dir-desk .also.desk-ledger { margin-top: 14px; }
+  .dir-desk .desk-ledger button { min-height: 58px; padding: 12px; }
+  .dir-desk .lucy-compact .compact-suggest { font-size: 14px; }
+}
+
+@media (max-width: 720px) and (max-height: 520px) {
+  .dir-desk .desk-home h1 { font-size: 22px; }
+  .dir-desk .desk-home .lucy-compact .compact-suggest { font-size: 13px; }
+  .dir-desk .desk-home .mail-hero-plain { height: 42px; }
+}
