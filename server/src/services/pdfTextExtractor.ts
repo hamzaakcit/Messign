@@ -91,7 +91,7 @@ export const KNOWLEDGE_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
  * - rows per sheet: 20,000
  * - columns per sheet: 256
  * - processed cells: 500,000
- * - extracted UTF-8 output: 50 MiB
+ * - extracted UTF-8 output: 50 MiB, checked as each row is accumulated
  *
  * ExcelJS still loads the workbook after the zip budget passes. The upload
  * size limit alone does not bound decompressed memory.
@@ -298,6 +298,7 @@ async function extractXlsx(filePath: string): Promise<string> {
     }
 
     const lines: string[] = [];
+    let pendingBytes = utf8Bytes(text) + utf8Bytes(`Sheet: ${sheet.name}\n`) + utf8Bytes('\n\n');
     for (let rowNumber = 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
       const row = sheet.getRow(rowNumber);
       const cells: string[] = [];
@@ -308,7 +309,12 @@ async function extractXlsx(filePath: string): Promise<string> {
         }
         cells.push(csvEscape(cellDisplayText(row.getCell(columnNumber))));
       }
-      lines.push(cells.join(','));
+      const line = cells.join(',');
+      pendingBytes += utf8Bytes(line) + (lines.length > 0 ? 1 : 0);
+      if (pendingBytes > XLSX_MAX_OUTPUT_BYTES) {
+        throw new XlsxExtractionLimitError('output-bytes');
+      }
+      lines.push(line);
     }
 
     const csv = lines.join('\n');
