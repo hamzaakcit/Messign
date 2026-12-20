@@ -57,6 +57,14 @@ The founder selected **Artifact Desk** (`dir=desk`) as the creative and experien
 
 This is a direction selection, **not final visual baseline approval**. The selected direction needs targeted visual refinement and final owner review. Sprint 07 remains unauthorized and has not started. This decision does not approve the prototype as production UI, authorize merging PR #162, alter application code, or resolve accessibility, provider, persistence, permission, or security gates.
 
+## Sprint 06 visual treatment selection — 2026-12-21
+
+The founder selected **Paper** as the visual surface treatment within the already selected Artifact Desk direction after reviewing the Paper/Ink static study (source `8b324c1b`, evidence in `evidence/sprint-06/refine/study/captures/`). Ink remains comparison evidence. This choice does not approve the study as a final visual baseline or select final production tokens.
+
+Before Paper is integrated into the isolated interactive prototype, correct the two-option decision: a winter collection choice must resolve the bouquet-specific CTA without claiming catalog access; a one-bouquet choice may change the first line while keeping its CTA. Replace three repeated full-photo email previews with a full current artifact and compact, inspectable differences. Connect Lucy’s decision more directly to the selected line and edit the English/Turkish copy for naturalness. See [planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md](./planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md).
+
+This authorizes scoped Sprint 06 visual-study corrections and isolated prototype refinement. It does not authorize Sprint 07, production application changes, PR merge, sending, publishing, or deployment. Final visual baseline approval remains an explicit later owner gate.
+
 Sprint 00E also records a delegated commercial readiness decision: billing and complete team management are required for commercial production, and they must not delay UX research, visual design, prototyping, or internal product development. See [planning/COMMERCIAL_RELEASE_GATES.md](./planning/COMMERCIAL_RELEASE_GATES.md).
 
 ## Mandate

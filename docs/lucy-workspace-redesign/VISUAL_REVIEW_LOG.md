@@ -1,6 +1,6 @@
 # Visual review log
 
-**Status:** Sprint 06 Artifact Desk (`dir=desk`) selected by the founder on 2026-12-21 as the creative and experience direction. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
+**Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
 ## Sprint 00B
 
@@ -277,6 +277,12 @@ Inspected findings:
 
 Recommendation: Paper. Do not integrate until owner review. Sprint 07 has not started.
 
+## Sprint 06 Paper treatment selection · 2026-12-21
+
+The founder selected Paper over Ink as the surface treatment within Artifact Desk, after reviewing static study source `8b324c1b` and captured evidence at `evidence/sprint-06/refine/study/captures/`. Ink remains comparison evidence. Neither treatment was integrated by this decision.
+
+Review findings that must be resolved before final baseline: the winter collection preview leaves the bouquet-specific CTA unchanged, so its branch does not settle Lucy’s question; the current draft and two alternatives repeat the same photograph; Lucy’s decision needs clearer proximity to the selected line; Turkish question wording is awkward. Paper editor and review are static boards, so interaction, 200% zoom, screen-reader, and physical keyboard behavior remain unverified for this treatment. The selection is not final visual approval. See [planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md](./planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md).
+
 ## Later sprints
 
-Artifact Desk is selected as the direction. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
+Artifact Desk is selected as the direction and Paper as the visual treatment. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

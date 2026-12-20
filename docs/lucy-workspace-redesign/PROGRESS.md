@@ -173,6 +173,12 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Fresh EN/TR captures at 1440 and 390, including photograph-hidden and wordmark-hidden frames, are in `evidence/sprint-06/refine/study/captures/` from source commit `8b324c1b`. Editor, unsaved, saved, and review frames are included for the recommended Paper treatment.
 - Recommendation for owner review: Paper. Ink remains comparison evidence. Neither treatment is integrated. Final visual baseline approval remains open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+## Sprint 06 Paper treatment selection · 2026-12-21
+
+- Founder selected Paper as the visual surface treatment inside Artifact Desk. Ink remains comparison evidence. The choice is based on static study source `8b324c1b` and the captured Paper/Ink comparison in `evidence/sprint-06/refine/study/captures/`.
+- This is neither final visual baseline approval nor production token approval. The static study’s collection option currently keeps a bouquet-specific CTA and repeats the same photograph three times. The Turkish question also needs editorial correction. Requirements are recorded in [planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md](./planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md).
+- Documentation only in this decision pass: no new capture, browser test, application code, schema, route, public website, merge, send, publish, or deployment. Sprint 07 has not started.
+
 ## Next action
 
-Owner review of the Artifact Desk visual study in `evidence/sprint-06/refine/study/`. Do not integrate a treatment into the interactive prototype until that review. Final visual baseline approval remains open. Keep Sprint 07 and production implementation paused.
+Correct and recapture the Paper study’s two decision outcomes and compact comparison; then integrate the corrected treatment into isolated `dir=desk` while preserving draft, unsaved, saved, and review separation. Verify EN/TR desktop/mobile, 320 px, 200% zoom, keyboard and focus behavior, and submit the final visual baseline to the owner. Keep Sprint 07 and production implementation paused.

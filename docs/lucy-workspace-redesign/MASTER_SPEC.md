@@ -1,7 +1,7 @@
 # Master specification
 
 **Project:** Lucy Workspace Redesign
-**Status:** Founder-approved on 2026-12-20 as the project planning reference. Sprint 01 is accepted as a research baseline with documented evidence limitations. Sprint 02 is accepted as the product-architecture baseline for progression. Sprint 03 journey planning was used as input. Model A is the provisional information architecture for design exploration. Sprint 06 Creative Directions & Visual Prototypes selected Artifact Desk as the creative and experience direction on 2026-12-21. Final visual baseline approval remains pending; Sprint 07 has not started. This is not a final sidebar. This approval does not certify implementation readiness or resolve technical blockers. OD-020 through OD-028 are founder-approved, with OD-026 retirement-versus-gating deferred until dependency analysis.
+**Status:** Founder-approved on 2026-12-20 as the project planning reference. Sprint 01 is accepted as a research baseline with documented evidence limitations. Sprint 02 is accepted as the product-architecture baseline for progression. Sprint 03 journey planning was used as input. Model A is the provisional information architecture for design exploration. Sprint 06 Creative Directions & Visual Prototypes selected Artifact Desk as the creative and experience direction and Paper as its visual surface treatment on 2026-12-21. Final visual baseline approval remains pending; Sprint 07 has not started. This is not a final sidebar. This approval does not certify implementation readiness or resolve technical blockers. OD-020 through OD-028 are founder-approved, with OD-026 retirement-versus-gating deferred until dependency analysis.
 **Authority:** This file is the authoritative reference for later research, design, engineering, and quality sprints after owner review. It does not authorize implementation.
 **Decisions:** [OWNER_DECISIONS.md](./OWNER_DECISIONS.md)
 **Roadmap:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)
@@ -156,7 +156,7 @@ Secondary starting point: Brand Hub, Connections, Settings.
 
 ## 24. Design principles
 
-[planning/DESIGN_QUALITY_CHARTER.md](./planning/DESIGN_QUALITY_CHARTER.md). Sprint 00E did not select a color palette, typography system, or layout concept. Sprint 06 has now selected Artifact Desk (`dir=desk`) as the creative and experience direction, subject to final visual baseline approval. Do not copy marketing-site layouts into the authenticated application.
+[planning/DESIGN_QUALITY_CHARTER.md](./planning/DESIGN_QUALITY_CHARTER.md). Sprint 00E did not select a color palette, typography system, or layout concept. Sprint 06 has now selected Artifact Desk (`dir=desk`) as the creative and experience direction and Paper as its visual treatment, subject to corrections and final visual baseline approval. Do not copy marketing-site layouts into the authenticated application.
 
 ## 25. Localization requirements
 
@@ -221,7 +221,7 @@ Public website redesign. Generic Company-OS expansion. A second product identity
 | Founder vision and principles | Approved |
 | OD-020 through OD-028 | Delegated planning direction, awaiting Sprint 00F |
 | Sprint 00E commercial readiness decision | Delegated planning direction, awaiting Sprint 00F |
-| Sprint 06 visual direction | Artifact Desk selected; final visual baseline pending |
+| Sprint 06 visual direction | Artifact Desk and Paper treatment selected; final visual baseline pending |
 | Later schema decisions | Not made |
 
 ## Non-goals for the current phase

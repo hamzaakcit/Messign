@@ -1,12 +1,12 @@
 # Design system
 
 **Sprint:** 05 — Premium Design System
-**Status:** Sprint 05 foundation remains the input. Sprint 06 selected Artifact Desk (`dir=desk`) as the creative and experience direction on 2026-12-21; final visual baseline pending. Not production CSS.
+**Status:** Sprint 05 foundation remains the input. Sprint 06 selected Artifact Desk and its Paper visual treatment on 2026-12-21; final visual baseline pending. Not production CSS.
 **Binding constraint:** [planning/DESIGN_QUALITY_CHARTER.md](./planning/DESIGN_QUALITY_CHARTER.md)
 **Specimens:** [evidence/sprint-05/](./evidence/sprint-05/)
 **Owner report:** [planning/SPRINT_05_EXECUTIVE_REPORT.md](./planning/SPRINT_05_EXECUTIVE_REPORT.md)
 
-Sprint 06 produced three prototype directions for owner review: Artifact Desk, Command Floor, and Open Studio. See [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). The later refinement is in [planning/SPRINT_06_REFINEMENT_EXECUTIVE_REPORT.md](./planning/SPRINT_06_REFINEMENT_EXECUTIVE_REPORT.md). Artifact Desk was subsequently selected as the direction; final palette, type system, and sidebar remain unapproved.
+Sprint 06 produced three prototype directions for owner review: Artifact Desk, Command Floor, and Open Studio. See [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). The later refinement is in [planning/SPRINT_06_REFINEMENT_EXECUTIVE_REPORT.md](./planning/SPRINT_06_REFINEMENT_EXECUTIVE_REPORT.md). Artifact Desk was subsequently selected as the direction and Paper as its visual treatment. Exact production palette, type system, and sidebar remain unapproved.
 
 ## 1. Scope
 
@@ -115,4 +115,4 @@ Sources: [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [contrast](https://www.w3.or
 
 ## 10. What this file does not decide
 
-At Sprint 05, light versus dark, final palette, final type, icon style, sidebar form, and the Sprint 06 directions remained open. Sprint 06 later selected Artifact Desk as the direction; this specimen document does not approve final tokens, type, icons, sidebar, or a production implementation.
+At Sprint 05, light versus dark, final palette, final type, icon style, sidebar form, and the Sprint 06 directions remained open. Sprint 06 later selected Artifact Desk and Paper as the visual treatment; this specimen document does not approve final tokens, type, icons, sidebar, or a production implementation.
