@@ -50,7 +50,10 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   }
   if (dir === 'desk') {
     assert.match(home.app.innerHTML, /class="desk-home"/);
-    assert.match(home.app.innerHTML, /Artifact Desk|görsel aday/);
+    assert.match(home.app.innerHTML, /class="workspace"/);
+    assert.match(home.app.innerHTML, /class="workbench"/);
+    assert.doesNotMatch(home.app.innerHTML, /craft candidate|görsel aday|candidate-label/);
+    assert.match(home.app.innerHTML, lang === 'en' ? /Current first line/ : /Mevcut ilk satır/);
   }
 
   const editing = render(base + '&state=copy&block=body&copy=tight');
@@ -92,6 +95,8 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   if (dir === 'desk') {
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /Audience expands from returning customers to all customers/ : /Kitle, geri dönen müşterilerden tüm müşterilere genişliyor/);
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /Version 3 approval does not cover version 4/ : /Sürüm 3 onayı sürüm 4/);
+    assert.doesNotMatch(reviewer.app.innerHTML, lang === 'en' ? /The audience change returned EM-204 to review/ : /Kitle değişikliği EM-204/);
+    assert.doesNotMatch(reviewer.app.innerHTML, /v3 approved → v4 waiting for review|s3 onaylandı → s4 inceleme bekliyor/);
   }
   const current = render(base + '&state=review-approved&role=reviewer&image=stems&copy=tight');
   assert.match(current.app.innerHTML, /lilyana-weekend-hero.jpg/);

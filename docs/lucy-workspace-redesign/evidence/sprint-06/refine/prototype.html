@@ -108,12 +108,15 @@
         trailReview: "EM-204 · v3 approved → v4 waiting for review",
         trailReviewApproved: "EM-204 · v3 approved → v4 reviewed and approved → not scheduled or sent",
         executeUnavailable: "Scheduling and sending are unavailable in this prototype. Live authorization, consent, and send gates are not verified here.",
-        deskLabel: "Artifact Desk craft candidate",
         riskTitle: "Audience expands from returning customers to all customers.",
         changedFields: "Also changed: photograph, headline, first line, button, and footer.",
         priorApproval: "Version 3 approval does not cover version 4.",
         unfinishedLead: "Other unfinished work",
-        compactInsight: "Lucy"
+        compactInsight: "Lucy",
+        currentLine: "Current first line",
+        suggestedLine: "Suggested first line",
+        imageWell: "Photograph",
+        reviewSafe: "Opening this review does not approve, schedule, or send."
       },
       tr: {
         banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
@@ -192,12 +195,15 @@
         trailReview: "EM-204 · s3 onaylandı → s4 inceleme bekliyor",
         trailReviewApproved: "EM-204 · s3 onaylandı → s4 incelenip onaylandı → zamanlanmadı veya gönderilmedi",
         executeUnavailable: "Bu prototipte zamanlama ve gönderim kullanılamaz. Canlı yetki, rıza ve gönderim kapıları burada doğrulanmadı.",
-        deskLabel: "Artifact Desk görsel aday",
         riskTitle: "Kitle, geri dönen müşterilerden tüm müşterilere genişliyor.",
         changedFields: "Ayrıca değişenler: fotoğraf, başlık, ilk satır, düğme ve alt bilgi.",
         priorApproval: "Sürüm 3 onayı sürüm 4'ü kapsamaz.",
         unfinishedLead: "Diğer bitmemiş işler",
-        compactInsight: "Lucy"
+        compactInsight: "Lucy",
+        currentLine: "Mevcut ilk satır",
+        suggestedLine: "Önerilen ilk satır",
+        imageWell: "Fotoğraf",
+        reviewSafe: "Bu incelemeyi açmak onaylamaz, zamanlamaz veya göndermez."
       }
     }[lang];
 
@@ -223,8 +229,8 @@
         return `<div class="mail-block${on ? " is-selected" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${inner}</div>`;
       };
       return `<article class="mail${weekend ? " is-weekend" : ""}">
-        <div class="mail-brand">${plain ? "EMAIL ARTIFACT" : "LILYANA"}</div>
-        ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${weekend ? copy.nowSubject : copy.subject}"></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
+        <div class="mail-brand">LILYANA</div>
+        ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${copy.imageWell}"><span>${copy.imageWell}</span><strong>${copy.hero}</strong></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
         <div class="mail-body">
           <p class="mail-kicker">${kicker}</p>
           ${mark("headline", copy.headline, `<h2>${escapeHTML(subject)}</h2>`)}
@@ -385,10 +391,10 @@
     function deskReviewBlock() {
       return `<section class="desk-review">
         <p class="risk-lead">${copy.riskTitle}</p>
-        <p class="change-summary">${copy.changedFields} ${copy.priorApproval}</p>
-        ${progress()}
+        <p class="change-summary">${copy.changedFields}</p>
+        <p class="note prior-approval">${copy.priorApproval}</p>
         <p class="role-tag">${role === "reviewer" ? copy.reviewerRole : copy.authorRole}</p>
-        <p class="note">${copy.reviewLead}</p>
+        <p class="note">${copy.reviewSafe}</p>
         <div class="compare">
           <section>
             <p class="note">${copy.was}</p>
@@ -643,7 +649,6 @@
       return `<div class="shell">
         <aside class="rail">
           <p class="logo">MESSIGN</p>
-          <p class="candidate-label">${copy.deskLabel}</p>
           <button type="button" data-go="home" ${["customers", "journeys", "campaigns"].includes(state) ? "" : 'aria-current="page"'}>${copy.lucy}</button>
           <p class="group">${copy.records}</p>
           <button type="button" data-go="customers" ${state === "customers" ? 'aria-current="page"' : ""}>${copy.customers}</button>
@@ -669,36 +674,43 @@
       if (state === "material") return `<h1>${copy.materialTitle}</h1>${materialBlock()}`;
       if (state === "review-approved") return `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
       if (state === "review") return `<h1>${copy.reviewTitle}</h1>${deskReviewBlock()}`;
+      const currentBody = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
       return `<div class="desk-home">
-        <div class="head">
-          <div>
-            <p class="kicker-id">${copy.id} · ${saved ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
-            <h1>${copy.title}</h1>
+        <section class="workspace">
+          <div class="workspace-bar">
+            <div>
+              <p class="kicker-id">${copy.id} · ${saved ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+              <h1>${copy.title}</h1>
+            </div>
+            <div class="row">
+              <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+              <button class="btn" type="button" data-go="composer">${copy.start}</button>
+            </div>
           </div>
-          <div class="row">
-            <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
-            <button class="btn" type="button" data-go="composer">${copy.start}</button>
+          ${chips()}
+          ${inspectPanel()}
+          <div class="workbench">
+            <div class="proof">${mail({ image: q.get("image") || "winter" })}</div>
+            <aside class="lucy">
+              <p class="lucy-kicker">${copy.compactInsight}</p>
+              <h2>${copy.lucyTitle}</h2>
+              <p class="lucy-reason">${saved ? copy.returnSaved : copy.lucyInsight}</p>
+              ${saved ? progress() : `<p class="field-kicker">${copy.currentLine}</p>
+              <p class="current-line">${escapeHTML(currentBody)}</p>
+              <p class="field-kicker">${copy.suggestedLine}</p>
+              <p class="suggest">${copy.lucySuggest}</p>
+              <div class="row lucy-actions">
+                <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+                <button class="btn" type="button" data-go="work">${copy.keep}</button>
+              </div>`}
+            </aside>
           </div>
-        </div>
-        ${chips()}
-        ${inspectPanel()}
-        <div class="desk">
-          <div class="proof">${mail({ image: q.get("image") || "winter" })}</div>
-          <aside class="lucy">
-            <h2>${copy.lucyTitle}</h2>
-            <p>${saved ? copy.returnSaved : copy.lucyInsight}</p>
-            ${saved ? progress() : `<p class="suggest">${copy.lucySuggest}</p>
-            <div class="row lucy-actions">
-              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
-              <button class="btn" type="button" data-go="work">${copy.keep}</button>
-            </div>`}
-          </aside>
-        </div>
-        <div class="also">
-          <span>${copy.unfinishedLead}</span>
-          <button type="button" data-go="journeys"><span class="mono">${copy.journeyId}</span><span>${copy.journey}</span></button>
-          <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign} · ${copy.campaignState}</span></button>
-        </div>
+          <div class="also">
+            <span>${copy.unfinishedLead}</span>
+            <button type="button" data-go="journeys"><span class="mono">${copy.journeyId}</span><span>${copy.journey}</span></button>
+            <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign} · ${copy.campaignState}</span></button>
+          </div>
+        </section>
       </div>`;
     }
 
@@ -758,16 +770,24 @@
       const tray = document.querySelector(".desk-edit.is-editing .tools");
       if (!selected || !tray) return;
       const trayTop = tray.getBoundingClientRect().top;
+      const topSafe = 10;
+      const gap = 12;
       const rect = selected.getBoundingClientRect();
-      const gap = 10;
-      if (rect.bottom > trayTop - gap) window.scrollBy(0, rect.bottom - (trayTop - gap));
-      const after = selected.getBoundingClientRect();
-      if (after.top < 8) window.scrollBy(0, after.top - 8);
+      const available = trayTop - gap - topSafe;
+      if (rect.height <= available) {
+        if (rect.bottom > trayTop - gap) window.scrollBy(0, rect.bottom - (trayTop - gap));
+        const after = selected.getBoundingClientRect();
+        if (after.top < topSafe) window.scrollBy(0, after.top - topSafe);
+      } else if (rect.top > topSafe || rect.top < 0) {
+        window.scrollBy(0, rect.top - topSafe);
+      }
       const field = document.getElementById("active-edit");
       if (field && document.activeElement === field) {
         const fieldRect = field.getBoundingClientRect();
         const trayNow = tray.getBoundingClientRect();
-        if (fieldRect.bottom > trayNow.bottom - 8) field.scrollIntoView({ block: "nearest" });
+        if (fieldRect.top < trayNow.top + 8 || fieldRect.bottom > trayNow.bottom - 8) {
+          field.scrollIntoView({ block: "nearest" });
+        }
       }
     }
     keepSelectedVisible();
