@@ -313,6 +313,23 @@ A review of integrated `fdc6a962` captures found that the full email begins belo
 
 The next isolated source candidate visually orders the current email before the compact Lucy panel at mobile widths and reduces the home email's image and spacing. The selected first line and button stay visible in that artifact; both proposed branches retain their exact wording and unchanged save boundaries. It removes the duplicate desktop return and the plain diagnostic block. Existing smoke passed locally, but **there are no new rendered captures**. First-viewport visibility, plain composition, zoom behavior, and visual quality must be checked in Cursor before owner review. This entry is a source change, not visual approval. Sprint 07 remains paused.
 
+## Sprint 06 Paper artifact-first mobile render · 2026-12-21
+
+Headless Chrome rendered founder source `8617cef4`. Boards are in `evidence/sprint-06/refine/captures/paper-mobile/`. Earlier `captures/paper/` frames remain from `36ece5ad`.
+
+Candid findings:
+- EN/TR 390 and 320 home now place the current email in the first viewport. The selected first line, selected button, Lucy’s question, and the exact bouquet first-line wording are visible before any change.
+- Bouquet review at 390 shows the unchanged current line and “Returning customers can shop the winter bouquet through Sunday.” Collection review shows “Explore the winter collection.” and the photograph-uncertainty note. Neither review saves.
+- Using bouquet wording changes only the first line and marks the draft unsaved. Save version clears unsaved. Back to Lucy returns to the draft home.
+- `plain=1` omits the photograph, Lilyana wordmark, Messign wordmark, and diagnostic image block. The email content reflows.
+- Desktop editing shows one Back to Lucy action. Unsaved and saved states remain distinct.
+- Focusable tab order on 390 home is navigation, Resume draft, chips, decision actions, then unfinished work. The email blocks are not tab stops.
+- The first mobile frame is still packed. The prototype banner wraps, the four chips remain, the home photograph is a short crop, and Review one-bouquet change sits below the first 390 and 320 viewport. No further CSS density pass was made.
+- 200% zoom home shows the selected first line. The button sits at the bottom edge. Lucy’s question is below the first zoomed viewport. 200% zoom bouquet review shows the proposed wording and Use bouquet wording; the current email is above that viewport.
+- Sampled contrast met 4.5:1. Title 14.97:1. Decision 14.28:1. Selected first line 10.41:1. Cobalt primary 6.18:1. Outcome labels 7.88:1. No horizontal overflow was measured on the captured frames.
+- Screen reader, physical keyboard, and physical-device checks were not run. Headless Chrome is not a substitute.
+- Passing smoke tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction and Paper as the visual treatment. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

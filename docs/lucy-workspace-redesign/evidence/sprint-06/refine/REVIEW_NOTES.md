@@ -49,7 +49,7 @@ A separate static study sits in `study/`. The first Paper/Ink captures remain in
 
 The corrected Paper treatment is now in isolated `dir=desk`. One bouquet changes the first line and keeps “Shop the bouquet.” Winter collection keeps the first line and changes the button to “Explore the winter collection.” Reviewing an answer does not change the draft. Using the proposed wording leaves the draft unsaved until Save version. Keep current draft dismisses the suggestion. The desk makes no catalog-access claim.
 
-Integrated captures are in `captures/paper/` from source commit `36ece5ad`. Passing smoke tests are not visual approval. Final visual baseline approval remains open.
+Integrated captures are in `captures/paper/` from source commit `36ece5ad`. The later artifact-first mobile source `8617cef4` is rendered in `captures/paper-mobile/`. Passing smoke tests are not visual approval. Final visual baseline approval remains open.
 
 ## Product boundary
 

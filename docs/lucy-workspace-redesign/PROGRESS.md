@@ -194,6 +194,14 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Updated the existing smoke assertion for a genuine image-free render. Local `node prototype-smoke.cjs` passed for A/C/desk in EN/TR. No browser render, 320/390 layout measurement, zoom, screen-reader, physical keyboard, or real-device check was possible in this environment; no visual acceptance is claimed.
 - Modified only the isolated prototype HTML/CSS, its smoke check, and Sprint 06 documentation. Production application code, public website, routes, APIs, schemas, send/publish, merge, and deploy remain unchanged. Security checks on this PR remain affected by the inherited expired `xlsx` reviews.
 
+## Sprint 06 Paper artifact-first mobile render
+
+- Rendered founder source `8617cef4` in headless Chrome. New boards are in `evidence/sprint-06/refine/captures/paper-mobile/`. Earlier `captures/paper/` boards from `36ece5ad` remain comparison history and do not verify this source.
+- EN/TR home at 390 × 844 and 320 × 844 now shows the current email, the selected first line, the selected button, Lucy’s question, and the exact bouquet first-line wording before any change. Reviewing bouquet or collection still leaves the current draft unchanged. Using the proposed wording leaves the draft unsaved until Save version.
+- Photograph/wordmark-hidden home reflows without a diagnostic image block. Desktop editing keeps one Back to Lucy action. Focusable tab order on mobile home is Resume draft, chips, decision actions, then unfinished work. Email blocks are not tab stops.
+- The first mobile frame is still packed: the prototype banner wraps, four chips remain, the home photograph is compact, and the review buttons sit below the first 390 and 320 viewport. No further CSS density pass was made, because the selected email is now in that first frame and further shrinking would reduce readability.
+- `npm test` passed: client 157 files, server 283 passed / 1 skipped, SDK 12 files. Passing smoke and unit tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Next action
 
-Render this source candidate in Cursor's working browser from the new PR head. Capture EN/TR home at 1440 × 900, 390 × 844, 320 × 844, photograph/wordmark-hidden home, both proposed paths, desktop editing, and 200% zoom. Verify that the current selected content and exact proposed bouquet wording can be seen on mobile before any change, tab order follows the visual order, the plain layout contains no diagnostic image block, and no state auto-saves. If the first mobile frame is still too dense, refine before presenting an owner visual package. Sprint 07 and final visual baseline approval remain pending.
+Submit the `paper-mobile` captures to the owner for final visual baseline review. Keep Sprint 07 and production implementation paused. Do not merge PR #162.
