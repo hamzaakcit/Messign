@@ -106,6 +106,24 @@ Captures were rendered from prototype source commit `73ba56da4a493149230f668045e
 
 Inspected findings: selected first line stays above the craft tray at 390 and 320; 320 can still cover the email button; review leads with the audience expansion; Approve follows the comparison; Schedule and Send stay disabled. 200% zoom crops the first viewport. Screen reader and physical-device keyboards were not tested.
 
+## Sprint 06 Artifact Desk desktop composition · 2026-12-20
+
+Evidence directory: [evidence/sprint-06/refine/captures/compose/](./evidence/sprint-06/refine/captures/compose/).
+
+Captures were rendered from prototype source commit `61f81ac9a4236e552e61d97f16a83644e8e2d299`. `dir=a`, `dir=b`, and `dir=c` remain comparison history. Previous craft captures remain in `captures/craft/`. No direction is selected.
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Artifact Desk compose home, selected first line, review | 1440, 1280, 768, 390, 320 | `captures/compose/desk-*-{en,tr}-*.png` | English and Turkish. Synthetic Lilyana EM-204. |
+| 2026-12-20 | Image, headline, first line, and button selection | 390, 320 | `desk-image-*`, `desk-headline-*`, `desk-copy-*`, `desk-cta-*` | Selected block measured above the tray. |
+| 2026-12-20 | Simulated keyboard | 390, 320 | `desk-copy-*-keyboard.png` | Reduced viewport after focusing the first-line field. |
+| 2026-12-20 | Photograph-hidden home, copy, review | 1440 | `desk-plain-*-{en,tr}-1440.png` | Labeled image well; Messign chrome and Lucy decision remain. |
+| 2026-12-20 | 200% zoom home | 1440 equivalent | `desk-home-*-1440-zoom200.png` | CSS viewport 720 × 450. Reflow, no horizontal overflow. |
+| 2026-12-20 | Before/after against craft captures | 1440, 390 | `captures/compose/comparisons/` | `73ba56da` craft versus `61f81ac9` composition. |
+
+Inspected findings: 1440 idle right field is gone; review states the audience expansion once; 320 keyboard clips the editing label; 768 and 200% zoom need scrolling to Lucy’s Apply action. Screen reader and physical-device keyboards were not tested.
+
 ## Later sprints
 
 Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
+

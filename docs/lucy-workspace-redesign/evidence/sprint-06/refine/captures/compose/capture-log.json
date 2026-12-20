@@ -1,0 +1,408 @@
+{
+  "commit": "61f81ac9a4236e552e61d97f16a83644e8e2d299",
+  "capturedAt": "2026-12-20T17:47:31.447Z",
+  "frames": [
+    {
+      "name": "desk-home-en-1440.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-en-1280.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-en-768.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-en-390.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-en-320.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-image-en-390.png",
+      "selectedTop": 268,
+      "selectedBottom": 386,
+      "trayTop": 559,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": null,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-headline-en-390.png",
+      "selectedTop": 427,
+      "selectedBottom": 458,
+      "trayTop": 581,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-en-390.png",
+      "selectedTop": 460,
+      "selectedBottom": 513,
+      "trayTop": 581,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-cta-en-390.png",
+      "selectedTop": 509,
+      "selectedBottom": 540,
+      "trayTop": 581,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-en-390-keyboard.png",
+      "selectedBottom": 267,
+      "trayTop": 298,
+      "fieldTop": 423,
+      "fieldBottom": 479,
+      "labelTop": 322,
+      "selectedAboveTray": true,
+      "fieldInTray": true,
+      "labelInTray": true,
+      "keyboardClass": true,
+      "note": "simulated reduced viewport after focusing first-line field",
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-image-en-320.png",
+      "selectedTop": 283,
+      "selectedBottom": 401,
+      "trayTop": 538,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": null,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-headline-en-320.png",
+      "selectedTop": 442,
+      "selectedBottom": 471,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-en-320.png",
+      "selectedTop": 473,
+      "selectedBottom": 526,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-cta-en-320.png",
+      "selectedTop": 518,
+      "selectedBottom": 549,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-en-320-keyboard.png",
+      "selectedBottom": 232,
+      "trayTop": 260,
+      "fieldTop": 363,
+      "fieldBottom": 419,
+      "labelTop": 241,
+      "selectedAboveTray": true,
+      "fieldInTray": true,
+      "labelInTray": false,
+      "keyboardClass": true,
+      "note": "simulated reduced viewport after focusing first-line field",
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-en-1440-zoom200.png",
+      "method": "CSS viewport 720x450 at deviceScaleFactor 2, equivalent to 1440x900 at 200% browser zoom",
+      "overflowX": false,
+      "tabs": [
+        {
+          "text": "Customers",
+          "inView": true
+        },
+        {
+          "text": "Journeys",
+          "inView": true
+        },
+        {
+          "text": "Campaigns",
+          "inView": true
+        },
+        {
+          "text": "Resume draft",
+          "inView": true
+        },
+        {
+          "text": "Start a task",
+          "inView": true
+        },
+        {
+          "text": "Brand Lilyana",
+          "inView": true
+        },
+        {
+          "text": "Audience Returning customers",
+          "inView": true
+        },
+        {
+          "text": "Channel Email",
+          "inView": true
+        },
+        {
+          "text": "Permission Draft only",
+          "inView": true
+        },
+        {
+          "text": "Apply suggested line",
+          "inView": true
+        },
+        {
+          "text": "Keep current line",
+          "inView": true
+        },
+        {
+          "text": "JN-118 Abandoned-cart journey",
+          "inView": true
+        },
+        {
+          "text": "CP-044 Weekend campaign · Needs review",
+          "inView": true
+        }
+      ],
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-tr-1440.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-tr-1280.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-tr-768.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-tr-390.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-tr-320.png",
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-image-tr-390.png",
+      "selectedTop": 268,
+      "selectedBottom": 386,
+      "trayTop": 538,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": null,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-headline-tr-390.png",
+      "selectedTop": 427,
+      "selectedBottom": 458,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-tr-390.png",
+      "selectedTop": 460,
+      "selectedBottom": 513,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-cta-tr-390.png",
+      "selectedTop": 509,
+      "selectedBottom": 540,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-tr-390-keyboard.png",
+      "selectedBottom": 267,
+      "trayTop": 298,
+      "fieldTop": 423,
+      "fieldBottom": 479,
+      "labelTop": 302,
+      "selectedAboveTray": true,
+      "fieldInTray": true,
+      "labelInTray": true,
+      "keyboardClass": true,
+      "note": "simulated reduced viewport after focusing first-line field",
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-image-tr-320.png",
+      "selectedTop": 283,
+      "selectedBottom": 401,
+      "trayTop": 538,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": null,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-headline-tr-320.png",
+      "selectedTop": 442,
+      "selectedBottom": 471,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-tr-320.png",
+      "selectedTop": 492,
+      "selectedBottom": 545,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-cta-tr-320.png",
+      "selectedTop": 518,
+      "selectedBottom": 549,
+      "trayTop": 560,
+      "selectedAboveTray": true,
+      "selectedVisible": true,
+      "fieldVisible": true,
+      "overflowX": false,
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-copy-tr-320-keyboard.png",
+      "selectedBottom": 232,
+      "trayTop": 260,
+      "fieldTop": 363,
+      "fieldBottom": 419,
+      "labelTop": 241,
+      "selectedAboveTray": true,
+      "fieldInTray": true,
+      "labelInTray": false,
+      "keyboardClass": true,
+      "note": "simulated reduced viewport after focusing first-line field",
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    },
+    {
+      "name": "desk-home-tr-1440-zoom200.png",
+      "method": "CSS viewport 720x450 at deviceScaleFactor 2, equivalent to 1440x900 at 200% browser zoom",
+      "overflowX": false,
+      "tabs": [
+        {
+          "text": "Müşteriler",
+          "inView": true
+        },
+        {
+          "text": "Yolculuklar",
+          "inView": true
+        },
+        {
+          "text": "Kampanyalar",
+          "inView": true
+        },
+        {
+          "text": "Taslağa dön",
+          "inView": true
+        },
+        {
+          "text": "Görev başlat",
+          "inView": true
+        },
+        {
+          "text": "Marka Lilyana",
+          "inView": true
+        },
+        {
+          "text": "Kitle Geri dönen müşteriler",
+          "inView": true
+        },
+        {
+          "text": "Kanal E-posta",
+          "inView": true
+        },
+        {
+          "text": "İzin Yalnızca taslak",
+          "inView": true
+        },
+        {
+          "text": "Önerilen satırı uygula",
+          "inView": true
+        },
+        {
+          "text": "Mevcut satırı koru",
+          "inView": true
+        },
+        {
+          "text": "JN-118 Terk edilmiş sepet yolculuğu",
+          "inView": true
+        },
+        {
+          "text": "CP-044 Hafta sonu kampanyası · İnceleme gerekli",
+          "inView": true
+        }
+      ],
+      "sha": "61f81ac9a4236e552e61d97f16a83644e8e2d299"
+    }
+  ]
+}

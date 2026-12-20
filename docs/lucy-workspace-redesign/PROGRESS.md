@@ -106,6 +106,16 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
 - No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+## Sprint 06 Artifact Desk desktop composition
+
+- Branch head before this pass was verified as `81743ed982d3edeb901adbf98fa9f2de74647c6e`.
+- Rebuilt the `dir=desk` 1440 home as one workspace that holds the email and Lucy’s first-line decision together. A, B, and C remain comparison history. The previous craft captures remain in `evidence/sprint-06/refine/captures/craft/`.
+- Removed the in-product craft-candidate label. Review now states the audience expansion once and lists the other changed fields briefly.
+- Fresh EN/TR captures from source commit `61f81ac9` are in `evidence/sprint-06/refine/captures/compose/`, including photograph-hidden views, 390/320 block selections, simulated keyboard, 200% zoom, and before/after comparisons.
+- Inspected: selected image, headline, first line, and button stay above the tray at 390 and 320; 320 keyboard clips the editing label; 768 first viewport needs a scroll to Apply; 200% zoom reflows and remains keyboard reachable by scrolling. Physical keyboard, screen reader, and participant review were not run.
+- Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
+- No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Owner visual review of the Artifact Desk craft candidate against retained A/B/C history. Do not select a direction or start Sprint 07 until the owner decides.
+Owner visual review of the Artifact Desk composition candidate against retained A/B/C history. Do not select a direction or start Sprint 07 until the owner decides.
