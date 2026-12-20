@@ -1,5 +1,5 @@
 import { existsSync } from 'fs';
-import { readFile, stat } from 'fs/promises';
+import { readFile } from 'fs/promises';
 import { resolve, extname, sep } from 'path';
 import ssf from 'ssf';
 import type { Cell } from 'exceljs';
@@ -146,11 +146,6 @@ async function extractXlsx(filePath: string): Promise<string> {
     !resolved.startsWith(`${cwdRoot}${sep}`)
   ) {
     throw new Error('Path traversal detected');
-  }
-
-  const fileStat = await stat(resolved);
-  if (fileStat.size > KNOWLEDGE_UPLOAD_MAX_BYTES) {
-    throw new Error(`Workbook exceeds knowledge-base upload limit of ${KNOWLEDGE_UPLOAD_MAX_BYTES} bytes`);
   }
 
   const ExcelJS = (await import('exceljs')).default;
