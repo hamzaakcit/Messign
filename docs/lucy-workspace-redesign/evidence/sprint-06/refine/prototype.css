@@ -689,6 +689,22 @@ body.dir-c {
   .dir-c .talk { order: 2; }
   .dir-c .artifact { order: 1; padding: 10px; display: block; }
   .dir-c .mobile-state { display: block; margin: 0 0 8px; }
+  .dir-c .home-studio .talk > h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .dir-c .home-studio .talk > .note,
+  .dir-c .home-studio .talk > .turn:first-of-type { display: none; }
+  .dir-c .mobile-insight { margin: 10px 0 0; padding: 10px 11px; background: #fbf8f3; border-left: 3px solid #2855c5; }
+  .dir-c .mobile-insight .who { display: block; color: #173d98; }
+  .dir-c .mobile-insight p { margin: 0; font-size: 13px; line-height: 1.4; }
   .dir-c .artifact .resume-under { display: inline-flex; }
   .dir-c .talk h1 { font-size: 20px; }
   .dir-c .editor, .dir-c .compare, .dir-a .composer-desk, .dir-c .composer-desk, .cust-grid { grid-template-columns: 1fr; }

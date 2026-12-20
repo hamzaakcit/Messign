@@ -78,6 +78,7 @@ Prototype screenshots were captured and inspected. No application tests were run
 ## Sprint 06 continuity candidate — isolated review branch
 
 - Refines A and C after the owner requested further work. B remains a first-screen comparison; this is not an owner selection.
+- Removes a visibly repeated task heading and Lucy note from C's mobile lower conversation panel while keeping the compact insight beside the artifact. This layout change still needs fresh browser captures.
 - Keeps edited copy and selected image together through preview, saved version 3, return to Lucy, and review.
 - Compares approved version 3 with audience-changed version 4 under EM-204; CP-044 remains a separate unfinished campaign.
 - Shows Approve only in a simulated reviewer view. Schedule and Send remain disabled; no real authorization is implied.

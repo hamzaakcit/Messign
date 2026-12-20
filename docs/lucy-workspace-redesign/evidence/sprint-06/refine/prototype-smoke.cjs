@@ -44,6 +44,10 @@ for (const dir of ['a', 'c']) for (const lang of ['en', 'tr']) {
   assert.match(home.app.innerHTML, /data-go="journeys"/);
   assert.match(home.app.innerHTML, /data-go="campaigns"/);
   assert.match(home.banner.innerHTML, /PROTOT/);
+  if (dir === 'c') {
+    assert.match(home.app.innerHTML, /class="studio home-studio"/);
+    assert.match(home.app.innerHTML, /class="mobile-state mobile-insight"/);
+  }
 
   const editing = render(base + '&state=copy&block=body&copy=tight');
   editing.handlers.input({target: target('data-edit', {dataset: {edit:'body'}, value:'A newly edited line'})});

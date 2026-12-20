@@ -13,6 +13,7 @@
 | Author appeared able to approve | Author sees an explicit simulated reviewer switch; only reviewer perspective displays the prototype Approve action. Schedule and Send are disabled throughout. |
 | Progress described approval before it happened | Each screen has its own saved, checking, approved, material edit, review, or reapproved trail. |
 | Mobile selected-block controls were buried | A and C use a fixed, bounded edit tray with field label and primary controls near its top. |
+| C mobile repeated the task heading and Lucy note below the preview | The preview keeps a compact Lucy note; the duplicate visible heading and first turn are removed from the lower conversation panel on mobile. The heading remains available to assistive technology. |
 | Workspace identity was dominated by Lilyana green | Messign controls and navigation use restrained cobalt. Lilyana colors remain inside the fictional email artifact. |
 | Some editor controls were decorative | Keep current line enters the editor; the button block now has an editable label. |
 

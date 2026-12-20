@@ -533,7 +533,7 @@
       else if (state === "review-approved") main = `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
       else if (state === "review") main = `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
       else main = `${chips()}${inspectPanel()}
-        <div class="studio">
+        <div class="studio home-studio">
           <section class="talk">
             <h1>${copy.title}</h1>
             <p class="note"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version}</p>
@@ -561,7 +561,7 @@
             <div class="row resume-under" style="margin-top:10px">
               <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
             </div>
-            <p class="mobile-state" style="margin-top:8px">${saved ? copy.returnSaved : copy.lucyInsight}</p>
+            <div class="mobile-state mobile-insight"><span class="who">Lucy</span><p>${saved ? copy.returnSaved : copy.lucyInsight}</p></div>
           </section>
         </div>`;
       return `<header class="studio-top">
