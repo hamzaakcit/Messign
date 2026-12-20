@@ -6,7 +6,7 @@ import { canAccessDocument, requireKnowledgeRole } from '../../middleware/knowle
 import { logAudit } from '../../db/knowledgeV2Db.js';
 import { generateDocumentPDF } from '../../services/knowledgePDF.js';
 import { embedDocument } from '../../services/knowledgeEmbeddings.js';
-import { extractTextFromAttachments } from '../../services/pdfTextExtractor.js';
+import { extractTextFromAttachments, isXlsxExtractionLimitError } from '../../services/pdfTextExtractor.js';
 import { ingestDocument, batchIngest, removeDocumentFromRAG } from '../../services/rag/ingest.js';
 import { enqueueRagOutboxEvent } from '../../services/ai/sync/ragOutbox.js';
 import { setupRAGSchema } from '../../services/rag/db.js';
@@ -132,6 +132,14 @@ documentsRouter.post('/', async (req: Request, res: Response) => {
     }
     res.status(201).json(doc);
   } catch (e) {
+    if (isXlsxExtractionLimitError(e)) {
+      res.status(422).json({
+        error: 'Spreadsheet exceeds extraction limits',
+        code: e.code,
+        limit: e.limit,
+      });
+      return;
+    }
     console.error('[kh-docs] create:', e);
     res.status(500).json({ error: 'Failed to create document' });
   }
@@ -193,6 +201,14 @@ documentsRouter.put('/:id', async (req: Request, res: Response) => {
     }
     res.json(doc);
   } catch (e) {
+    if (isXlsxExtractionLimitError(e)) {
+      res.status(422).json({
+        error: 'Spreadsheet exceeds extraction limits',
+        code: e.code,
+        limit: e.limit,
+      });
+      return;
+    }
     console.error('[kh-docs] update:', e);
     res.status(500).json({ error: 'Failed to update document' });
   }

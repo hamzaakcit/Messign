@@ -19,7 +19,15 @@ declare module 'pdf-parse' {
 declare module 'adm-zip' {
   interface AdmZipEntry {
     entryName: string;
+    isDirectory: boolean;
+    header: {
+      encrypted: boolean;
+      method: number;
+      size: number;
+      compressedSize: number;
+    };
     getData(): Buffer;
+    getCompressedData(): Buffer;
   }
   export default class AdmZip {
     constructor(path?: string | Buffer);

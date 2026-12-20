@@ -1,17 +1,30 @@
 import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
-import { resolve, extname, sep } from 'path';
+import { readFile, realpath, stat } from 'fs/promises';
+import { inflateRawSync } from 'zlib';
+import path from 'path';
 import ssf from 'ssf';
 import type { Cell } from 'exceljs';
 
 const formatSpreadsheetValue = ssf.format;
 
-const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
+function uploadRoot(): string {
+  return path.resolve(process.env.UPLOAD_DIR || path.resolve(process.cwd(), 'uploads'));
+}
+
+/** Contracts and resumes write under `<cwd>/uploads` even when `UPLOAD_DIR` differs. */
+function xlsxAllowedRoots(): string[] {
+  return [...new Set([uploadRoot(), path.resolve(process.cwd(), 'uploads')])];
+}
+
+function isInsideRoot(resolvedPath: string, root: string): boolean {
+  return resolvedPath === root || resolvedPath.startsWith(`${root}${path.sep}`);
+}
 
 function resolveFilePath(uploadUrl: string): string {
   const cleaned = uploadUrl.replace(/^\/uploads\//, '');
-  const resolved = resolve(UPLOAD_BASE, cleaned);
-  if (!resolved.startsWith(UPLOAD_BASE)) {
+  const root = uploadRoot();
+  const resolved = path.resolve(root, cleaned);
+  if (!isInsideRoot(resolved, root)) {
     throw new Error('Path traversal detected');
   }
   return resolved;
@@ -23,7 +36,13 @@ const SUPPORTED_EXTENSIONS = new Set([
 ]);
 
 export function isExtractable(fileName: string): boolean {
-  return SUPPORTED_EXTENSIONS.has(extname(fileName).toLowerCase());
+  return SUPPORTED_EXTENSIONS.has(path.extname(fileName).toLowerCase());
+}
+
+/** Strip C0/C1 controls and Unicode line separators before writing a log line. */
+export function sanitizeLogText(value: unknown): string {
+  const text = value instanceof Error ? value.message : String(value ?? '');
+  return text.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, '');
 }
 
 async function extractPdf(buffer: Buffer): Promise<string> {
@@ -60,18 +79,46 @@ async function extractDocx(filePath: string): Promise<string> {
   return result.value?.trim() ?? '';
 }
 
-/** Knowledge-base multipart uploads are capped at 50 MiB. */
+/** Knowledge-base multipart uploads are capped at 50 MiB of compressed bytes. */
 export const KNOWLEDGE_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 
 /**
- * Extraction bounds for uploaded workbooks. A 50 MiB .xlsx can declare Excel's
- * full 1,048,576 × 16,384 grid from a single distant cell, so parsing is capped
- * well below that grid and at the same byte budget as the upload policy.
+ * Parsing bounds for uploaded workbooks.
+ *
+ * The 50 MiB upload cap applies to the compressed `.xlsx` only. These limits
+ * bound zip inflation and the in-memory parse that follows:
+ * - compressed file size: 50 MiB
+ * - zip entries: 512
+ * - uncompressed bytes per entry: 100 MiB
+ * - total uncompressed zip bytes: 200 MiB
+ * - rows per sheet: 20,000
+ * - columns per sheet: 256
+ * - processed cells: 500,000
+ * - extracted UTF-8 output: 50 MiB
+ *
+ * ExcelJS still loads the workbook after the zip budget passes. The upload
+ * size limit alone does not bound decompressed memory.
  */
 export const XLSX_MAX_ROWS_PER_SHEET = 20_000;
 export const XLSX_MAX_COLUMNS_PER_SHEET = 256;
 export const XLSX_MAX_CELLS = 500_000;
-export const XLSX_MAX_OUTPUT_CHARS = KNOWLEDGE_UPLOAD_MAX_BYTES;
+export const XLSX_MAX_OUTPUT_BYTES = KNOWLEDGE_UPLOAD_MAX_BYTES;
+export const XLSX_MAX_ZIP_ENTRIES = 512;
+export const XLSX_MAX_ENTRY_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
+export const XLSX_MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
+
+export class XlsxExtractionLimitError extends Error {
+  readonly code = 'XLSX_EXTRACTION_LIMIT';
+
+  constructor(readonly limit: string) {
+    super(`XLSX extraction limit exceeded: ${limit}`);
+    this.name = 'XlsxExtractionLimitError';
+  }
+}
+
+export function isXlsxExtractionLimitError(error: unknown): error is XlsxExtractionLimitError {
+  return error instanceof XlsxExtractionLimitError;
+}
 
 function csvEscape(value: string): string {
   if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
@@ -132,58 +179,145 @@ function cellDisplayText(cell: Cell): string {
   return '';
 }
 
-async function extractXlsx(filePath: string): Promise<string> {
+function utf8Bytes(value: string): number {
+  return Buffer.byteLength(value, 'utf8');
+}
+
+async function resolveSafeXlsxPath(filePath: string): Promise<string> {
   if (filePath.includes('\0')) {
     throw new Error('Invalid extract path');
   }
-  // Keep resolve + startsWith in this function so CodeQL treats the path as sanitized.
-  const resolved = resolve(filePath);
-  const cwdRoot = resolve(process.cwd());
-  if (
-    resolved !== UPLOAD_BASE &&
-    !resolved.startsWith(`${UPLOAD_BASE}${sep}`) &&
-    resolved !== cwdRoot &&
-    !resolved.startsWith(`${cwdRoot}${sep}`)
-  ) {
+
+  const resolved = path.resolve(filePath);
+  const roots = xlsxAllowedRoots();
+  if (!roots.some((root) => isInsideRoot(resolved, root))) {
     throw new Error('Path traversal detected');
   }
 
+  const realFile = await realpath(resolved);
+  for (const root of roots) {
+    let realRoot: string;
+    try {
+      realRoot = await realpath(root);
+    } catch {
+      continue;
+    }
+    if (isInsideRoot(realFile, realRoot)) {
+      return realFile;
+    }
+  }
+  throw new Error('Path traversal detected');
+}
+
+async function assertZipWithinBudget(filePath: string): Promise<void> {
+  const fileStat = await stat(filePath);
+  if (fileStat.size > KNOWLEDGE_UPLOAD_MAX_BYTES) {
+    throw new XlsxExtractionLimitError('compressed-bytes');
+  }
+
+  const AdmZip = (await import('adm-zip')).default;
+  const zip = new AdmZip(filePath);
+  const entries = zip.getEntries();
+  if (entries.length > XLSX_MAX_ZIP_ENTRIES) {
+    throw new XlsxExtractionLimitError('zip-entries');
+  }
+
+  let totalUncompressed = 0;
+  for (const entry of entries) {
+    if (entry.isDirectory) continue;
+    if (entry.header.encrypted) {
+      throw new Error('Encrypted workbook entries are not supported');
+    }
+
+    const remaining = XLSX_MAX_UNCOMPRESSED_BYTES - totalUncompressed;
+    const entryBudget = Math.min(XLSX_MAX_ENTRY_UNCOMPRESSED_BYTES, remaining);
+    if (entryBudget <= 0) {
+      throw new XlsxExtractionLimitError('uncompressed-bytes');
+    }
+
+    const method = entry.header.method;
+    const compressed = entry.getCompressedData();
+    let uncompressedLength = 0;
+    try {
+      if (method === 0) {
+        uncompressedLength = compressed.length;
+      } else if (method === 8) {
+        uncompressedLength = inflateRawSync(compressed, { maxOutputLength: entryBudget }).length;
+      } else {
+        throw new Error(`Unsupported zip compression method ${method}`);
+      }
+    } catch (error) {
+      if (error instanceof RangeError && 'code' in error && error.code === 'ERR_BUFFER_TOO_LARGE') {
+        throw new XlsxExtractionLimitError(
+          remaining < XLSX_MAX_ENTRY_UNCOMPRESSED_BYTES ? 'uncompressed-bytes' : 'entry-uncompressed-bytes',
+        );
+      }
+      throw error;
+    }
+
+    if (uncompressedLength > XLSX_MAX_ENTRY_UNCOMPRESSED_BYTES) {
+      throw new XlsxExtractionLimitError('entry-uncompressed-bytes');
+    }
+    totalUncompressed += uncompressedLength;
+    if (totalUncompressed > XLSX_MAX_UNCOMPRESSED_BYTES) {
+      throw new XlsxExtractionLimitError('uncompressed-bytes');
+    }
+  }
+}
+
+async function extractXlsx(filePath: string): Promise<string> {
+  const safePath = await resolveSafeXlsxPath(filePath);
+  await assertZipWithinBudget(safePath);
+
   const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.readFile(resolved);
+  await workbook.xlsx.readFile(safePath);
 
   let text = '';
+  let outputBytes = 0;
   let processedCells = 0;
+
+  const appendOutput = (chunk: string): void => {
+    const nextBytes = outputBytes + utf8Bytes(chunk);
+    if (nextBytes > XLSX_MAX_OUTPUT_BYTES) {
+      throw new XlsxExtractionLimitError('output-bytes');
+    }
+    text += chunk;
+    outputBytes = nextBytes;
+  };
+
   for (const sheet of workbook.worksheets) {
-    const rowLimit = Math.min(sheet.rowCount, XLSX_MAX_ROWS_PER_SHEET);
-    const columnLimit = Math.min(sheet.columnCount, XLSX_MAX_COLUMNS_PER_SHEET);
+    if (sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET || sheet.columnCount > XLSX_MAX_COLUMNS_PER_SHEET) {
+      throw new XlsxExtractionLimitError(
+        sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET ? 'rows' : 'columns',
+      );
+    }
+
     const lines: string[] = [];
-    for (let rowNumber = 1; rowNumber <= rowLimit; rowNumber += 1) {
+    for (let rowNumber = 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
       const row = sheet.getRow(rowNumber);
       const cells: string[] = [];
-      for (let columnNumber = 1; columnNumber <= columnLimit; columnNumber += 1) {
+      for (let columnNumber = 1; columnNumber <= sheet.columnCount; columnNumber += 1) {
         processedCells += 1;
         if (processedCells > XLSX_MAX_CELLS) {
-          console.warn('[extract] Workbook cell limit reached');
-          const csv = lines.join('\n');
-          if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
-          return text.trim().slice(0, XLSX_MAX_OUTPUT_CHARS);
+          throw new XlsxExtractionLimitError('cells');
         }
         cells.push(csvEscape(cellDisplayText(row.getCell(columnNumber))));
       }
       lines.push(cells.join(','));
     }
-    if (sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET || sheet.columnCount > XLSX_MAX_COLUMNS_PER_SHEET) {
-      console.warn('[extract] Workbook sheet dimensions truncated');
-    }
+
     const csv = lines.join('\n');
-    if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
-    if (text.length >= XLSX_MAX_OUTPUT_CHARS) {
-      console.warn('[extract] Workbook output limit reached');
-      return text.trim().slice(0, XLSX_MAX_OUTPUT_CHARS);
+    if (csv.trim()) {
+      appendOutput(`Sheet: ${sheet.name}\n${csv.trim()}\n\n`);
     }
   }
-  return text.trim();
+
+  const trimmed = text.trim();
+  if (utf8Bytes(trimmed) > XLSX_MAX_OUTPUT_BYTES) {
+    throw new XlsxExtractionLimitError('output-bytes');
+  }
+  return trimmed;
 }
 
 function extractPlainText(buffer: Buffer): string {
@@ -196,11 +330,11 @@ function stripHtml(html: string): string {
 
 export async function extractTextFromFile(filePath: string): Promise<string> {
   if (!existsSync(filePath)) {
-    console.warn('[extract] File not found:', filePath);
+    console.warn('[extract] File not found:', sanitizeLogText(filePath));
     return '';
   }
 
-  const ext = extname(filePath).toLowerCase();
+  const ext = path.extname(filePath).toLowerCase();
 
   try {
     switch (ext) {
@@ -219,17 +353,21 @@ export async function extractTextFromFile(filePath: string): Promise<string> {
       case '.xml': case '.log': case '.rtf':
         return extractPlainText(await readFile(filePath));
       default:
-        console.warn('[extract] Unsupported format:', ext);
+        console.warn('[extract] Unsupported format:', sanitizeLogText(ext));
         return '';
     }
   } catch (e) {
-    console.error('[extract] Failed for', filePath, e);
+    if (isXlsxExtractionLimitError(e)) {
+      console.warn('[extract] XLSX limit exceeded:', sanitizeLogText(e.limit));
+      throw e;
+    }
+    console.error('[extract] Failed for', sanitizeLogText(filePath), sanitizeLogText(e));
     return '';
   }
 }
 
 export async function extractTextFromUploadUrl(uploadUrl: string): Promise<string> {
-  const ext = extname(uploadUrl).toLowerCase();
+  const ext = path.extname(uploadUrl).toLowerCase();
   if (!SUPPORTED_EXTENSIONS.has(ext)) return '';
   const filePath = resolveFilePath(uploadUrl);
   return extractTextFromFile(filePath);
