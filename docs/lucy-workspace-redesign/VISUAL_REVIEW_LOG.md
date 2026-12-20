@@ -154,7 +154,7 @@ Inspected findings:
 
 Evidence directory: [evidence/sprint-06/refine/captures/authorship/](./evidence/sprint-06/refine/captures/authorship/).
 
-Captures were rendered from prototype source commit `0edcfd1498fed140d342ede8707ac4161bf5c1f1`. The evidence commit that records these frames is later. `dir=a`, `dir=b`, and `dir=c` remain comparison history. Previous craft, composition, and first-line captures remain in `captures/craft/`, `captures/compose/`, and `captures/anchor/`. The candidate is still `dir=desk`. No direction is selected.
+Captures were rendered from prototype source commit `0edcfd1498fed140d342ede8707ac4161bf5c1f1`. These frames are recorded in evidence commit `cc6bc0414f3d801ed36e7632e27644c2ab1465df`. `dir=a`, `dir=b`, and `dir=c` remain comparison history. Previous craft, composition, and first-line captures remain in `captures/craft/`, `captures/compose/`, and `captures/anchor/`. The candidate is still `dir=desk`. No direction is selected.
 
 | Date | Surface | Viewport | Evidence | Notes |
 |---|---|---|---|---|

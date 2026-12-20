@@ -16,7 +16,7 @@ The interaction model from the first-line candidate is kept. This pass reworks t
 
 Authorship captures were rendered with headless Chrome from prototype source commit `0edcfd1498fed140d342ede8707ac4161bf5c1f1` on `review/lucy-sprint06-continuity-20261220`. Viewports: 1440 × 900, 390 × 844, and 320 × 844. English and Turkish. Home, selected first line, and reviewer comparison. Photograph-hidden home and review at 1440, with close-ups. Full-page mobile home and review are included. Keyboard evidence is a simulated reduced viewport after focusing the first-line field, not a physical iOS or Android keyboard. 200% zoom was tested by setting the CSS viewport to 720 × 450.
 
-Evidence: `captures/authorship/`. Measurements: `captures/authorship/measurements.json`. Comparisons with the `6f90fe15` first-line captures: `captures/authorship/comparisons/`.
+Evidence commit: `cc6bc0414f3d801ed36e7632e27644c2ab1465df`. Evidence: `captures/authorship/`. Measurements: `captures/authorship/measurements.json`. Comparisons with the `6f90fe15` first-line captures: `captures/authorship/comparisons/`.
 
 ## Inspected findings
 
