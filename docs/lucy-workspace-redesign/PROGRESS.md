@@ -89,6 +89,13 @@ Prototype screenshots were captured and inspected. No application tests were run
 - No new browser capture, real-device, keyboard, screen-reader, zoom, or participant verification was performed. Visual approval remains open. No production application code, schema, route, provider, or public website changed.
 - Next action: inspect the candidate in desktop and mobile browsers, refine any visual defects, then request the founder's visual decision. Sprint 07 remains blocked.
 
+## Sprint 06 visual craft pass · brief ready
+
+- Reviewed owner-provided A/C continuity captures from `9c691e91`; recorded the version limitation and visual critique in `VISUAL_REVIEW_LOG.md`.
+- Prepared [planning/SPRINT_06_ARTIFACT_DESK_VISUAL_CRAFT_BRIEF.md](./planning/SPRINT_06_ARTIFACT_DESK_VISUAL_CRAFT_BRIEF.md) for a focused evolution of A that carries C's mobile artifact/selection strength. This is a candidate, not an owner-selected direction.
+- The last source revision remains `4e8a37a`; this documentation pass did not alter prototype source or produce new visual captures. The latest source's C duplicate and saved-state corrections remain visually unverified.
+- No production application code, schemas, routes, website, tenant data, providers, or deployment changed.
+
 ## Next action
 
-Owner visual review of the continuity candidate after fresh desktop and mobile captures. Do not start Sprint 07 until the owner selects a direction.
+Implement the visual craft pass in the isolated Cursor prototype, capture the exact resulting commit at EN/TR desktop and mobile sizes, inspect selected-block and review behavior, and submit the rendered candidate for owner review. No direction is selected; Sprint 07 remains paused.
