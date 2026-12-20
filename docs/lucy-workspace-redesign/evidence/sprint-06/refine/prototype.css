@@ -2082,9 +2082,8 @@ body.dir-desk .banner {
   .dir-desk .desk-edit .tools .editor-actions [data-go="saved"] { min-width: 150px; }
 }
 @media (max-width: 720px) {
-  .dir-desk .desk-home .workbench { order: 1; margin-top: 10px; }
-  .dir-desk .desk-home .lucy-compact { order: 2; margin-top: 12px; }
-  .dir-desk .desk-home .desk-ledger { order: 3; }
+  .dir-desk .desk-home .workbench { margin-top: 10px; }
+  .dir-desk .desk-home .lucy-compact { margin-top: 12px; }
   .dir-desk .desk-home .proof .mail {
     border-color: #becde2;
     box-shadow: 0 8px 22px rgba(19, 43, 85, 0.08);
@@ -2102,4 +2101,6 @@ body.dir-desk .banner {
 }
 @media (max-width: 360px) {
   .dir-desk .desk-home .mail-hero { height: 40px; }
+  .dir-desk .desk-home .lucy-compact { margin-top: 8px; }
+  .dir-desk .desk-home .lucy-compact .outcomes { margin-top: 6px; }
 }

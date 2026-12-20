@@ -58,6 +58,7 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.match(home.app.innerHTML, /class="workspace"/);
     assert.match(home.app.innerHTML, /class="workbench"/);
     assert.match(home.app.innerHTML, /class="lucy-compact"/);
+    assert.ok(home.app.innerHTML.indexOf('class="workbench"') < home.app.innerHTML.indexOf('class="lucy-compact"'));
     assert.match(home.app.innerHTML, /mail-block is-selected" data-block="body"/);
     assert.match(home.app.innerHTML, /mail-block is-selected" data-block="cta"/);
     assert.doesNotMatch(home.app.innerHTML, /craft candidate|görsel aday|candidate-label/);

@@ -899,15 +899,6 @@
           </div>
           ${chips()}
           ${inspectPanel()}
-          ${unresolved ? `<aside class="lucy-compact">
-            <p class="lucy-kicker">${copy.compactInsight}</p>
-            <p class="lucy-reason">${copy.deskDecision}</p>
-            <p class="evidence-limit">${copy.lucyDeskInsight}</p>
-            ${deskOutcomes()}
-            <div class="row lucy-actions">
-              <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
-            </div>
-          </aside>` : ""}
           <div class="workbench${plain ? " is-plain" : ""}">
             <div class="proof-stack">
             <div class="proof">${mail({ image: q.get("image") || "winter", selected: unresolved ? ["body", "cta"] : "", body: currentBody, cta: currentCta })}</div>
@@ -922,6 +913,15 @@
               </div>` : `<h2>${currentCta === copy.ctaCollection ? copy.collectionUnsaved : copy.bouquetUnsaved}</h2>`}
             </aside>
           </div>
+          ${unresolved ? `<aside class="lucy-compact">
+            <p class="lucy-kicker">${copy.compactInsight}</p>
+            <p class="lucy-reason">${copy.deskDecision}</p>
+            <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+            ${deskOutcomes()}
+            <div class="row lucy-actions">
+              <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
+            </div>
+          </aside>` : ""}
           <div class="also desk-ledger">
             <span>${copy.unfinishedLead}</span>
             <div class="ledger-slips">
