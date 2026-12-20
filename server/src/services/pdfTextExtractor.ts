@@ -17,24 +17,6 @@ function resolveFilePath(uploadUrl: string): string {
   return resolved;
 }
 
-function isInsideRoot(resolvedPath: string, root: string): boolean {
-  const normalizedRoot = root.endsWith(sep) ? root : `${root}${sep}`;
-  return resolvedPath === root || resolvedPath.startsWith(normalizedRoot);
-}
-
-/** Resolve an extractor path and keep filesystem access inside uploads or the process cwd. */
-function resolveExtractPath(filePath: string): string {
-  if (filePath.includes('\0')) {
-    throw new Error('Invalid extract path');
-  }
-  const resolved = resolve(filePath);
-  const allowedRoots = [UPLOAD_BASE, resolve(process.cwd())];
-  if (!allowedRoots.some((root) => isInsideRoot(resolved, root))) {
-    throw new Error('Path traversal detected');
-  }
-  return resolved;
-}
-
 const SUPPORTED_EXTENSIONS = new Set([
   '.pdf', '.pptx', '.docx', '.xlsx',
   '.txt', '.csv', '.md', '.json', '.xml', '.html', '.htm', '.log', '.rtf',
@@ -151,15 +133,29 @@ function cellDisplayText(cell: Cell): string {
 }
 
 async function extractXlsx(filePath: string): Promise<string> {
-  const safePath = resolveExtractPath(filePath);
-  const fileStat = await stat(safePath);
+  if (filePath.includes('\0')) {
+    throw new Error('Invalid extract path');
+  }
+  // Keep resolve + startsWith in this function so CodeQL treats the path as sanitized.
+  const resolved = resolve(filePath);
+  const cwdRoot = resolve(process.cwd());
+  if (
+    resolved !== UPLOAD_BASE &&
+    !resolved.startsWith(`${UPLOAD_BASE}${sep}`) &&
+    resolved !== cwdRoot &&
+    !resolved.startsWith(`${cwdRoot}${sep}`)
+  ) {
+    throw new Error('Path traversal detected');
+  }
+
+  const fileStat = await stat(resolved);
   if (fileStat.size > KNOWLEDGE_UPLOAD_MAX_BYTES) {
     throw new Error(`Workbook exceeds knowledge-base upload limit of ${KNOWLEDGE_UPLOAD_MAX_BYTES} bytes`);
   }
 
   const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.readFile(safePath);
+  await workbook.xlsx.readFile(resolved);
 
   let text = '';
   let processedCells = 0;
