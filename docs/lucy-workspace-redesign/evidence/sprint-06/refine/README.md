@@ -1,11 +1,30 @@
-# Sprint 06 visual refinement
+# Messign Engage · Sprint 06 final refinement candidate
 
-**Status:** Isolated prototypes. Synthetic content. Not the live product. No direction is selected. Sprint 07 has not started.
+This is an **isolated, synthetic design prototype**, edited from the owner's Sprint 06 refinement ZIP. It is not the authenticated product, and no direction has been selected. Sprint 07 has not started.
 
-Open `prototype.html?dir=a|b|c&state=home|composer|work|copy|image|preview|saved|customers|review&lang=en|tr`.
+Open `prototype.html` locally. Query examples:
 
-The same fictional Lilyana task is used on every first screen: winter email draft EM-204, returning customers, email, draft-only permission.
+| Purpose | Query |
+| --- | --- |
+| A first screen | `?dir=a&lang=en&state=home` |
+| C first screen | `?dir=c&lang=tr&state=home` |
+| A selected copy | `?dir=a&lang=en&state=copy&block=body&copy=tight` |
+| C image edit | `?dir=c&lang=tr&state=image&block=hero&copy=tight&image=stems` |
+| A saved combined version | `?dir=a&lang=en&state=saved&saved=1&copy=tight&image=stems` |
+| C author review | `?dir=c&lang=en&state=review&role=author&copy=tight&image=stems` |
+| C reviewer comparison | `?dir=c&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
 
-Directions A and C were developed through composer, editing, customers, and review after the first-screen comparison. Direction B remains a first-screen candidate. That working choice is not an owner selection.
+The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. All content and customer records are invented.
 
-Unavailable capabilities are listed in [../../planning/SPRINT_06_REFINEMENT_PROTOTYPE_LIMITS.md](../../planning/SPRINT_06_REFINEMENT_PROTOTYPE_LIMITS.md). They are not shown as long Later lists on the working screen.
+## Walkthrough
+
+1. On A or C home, apply Lucy's suggested line or resume the draft.
+2. Select the first-line block, edit it, select the image, and choose the bouquet detail. The URL carries both changes through preview and save in this local prototype.
+3. Save version 3. Return to Lucy and resume it; the saved copy and image remain visible.
+4. Request review. The prototype explicitly switches to a simulated reviewer perspective, which can approve version 3. Approval does not schedule or send.
+5. Change the audience. Version 4 of **the same EM-204** is compared with approved version 3. The author cannot approve it. Open the simulated reviewer perspective to approve version 4. Schedule and Send remain unavailable.
+6. Customers, Journeys, and Campaigns open directly from the navigation without a conversation. The unrelated CP-044 weekend campaign stays a separate record.
+
+`node prototype-smoke.cjs` checks source rendering and state transfer across A/C × EN/TR, including copy plus image, direct records, roles, and version comparison. It is **not** visual, accessibility, browser, tenant, provider, or production verification.
+
+The three supplied Lilyana photographs come from the owner's source ZIP. Their publication rights have not been validated here. No external action or backend request is performed. See `REVIEW_NOTES.md` for the acceptance boundary.

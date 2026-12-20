@@ -3,10 +3,10 @@
 **Updated:** 2026-12-20
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
-**Sprint status:** READY FOR OWNER VISUAL REVIEW
+**Sprint status:** VISUAL REFINEMENT CANDIDATE — OWNER REVIEW PENDING
 **Next sprint:** Sprint 07 has not started.
 
-No visual direction is selected. Model A remains provisional information architecture. Checkout remains `feat/email-studio-persist-send` @ `5b911167`.
+No visual direction is selected. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
 
 ## Completed work
 
@@ -75,6 +75,18 @@ Prototype screenshots were captured and inspected. No application tests were run
 - The owner authorized publishing the existing Cursor documentation and Sprint 06 prototype sources for review.
 - No direction is selected. Sprint 07 has not started.
 
+## Sprint 06 continuity candidate — isolated review branch
+
+- Refines A and C after the owner requested further work. B remains a first-screen comparison; this is not an owner selection.
+- Keeps edited copy and selected image together through preview, saved version 3, return to Lucy, and review.
+- Compares approved version 3 with audience-changed version 4 under EM-204; CP-044 remains a separate unfinished campaign.
+- Shows Approve only in a simulated reviewer view. Schedule and Send remain disabled; no real authorization is implied.
+- Gives each version stage a truthful progress label and moves selected-block controls into a bounded mobile tray.
+- Files: `evidence/sprint-06/refine/prototype.html`, `prototype.css`, `README.md`, `REVIEW_NOTES.md`, and `prototype-smoke.cjs`. The existing three artwork assets are unchanged.
+- Source checks: A/C × EN/TR, direct record access, copy-plus-image continuity, role separation, version comparison, HTML escaping, JavaScript syntax, CSS delimiters, and asset presence. The patch applied cleanly to the exact GitHub source blob.
+- No new browser capture, real-device, keyboard, screen-reader, zoom, or participant verification was performed. Visual approval remains open. No production application code, schema, route, provider, or public website changed.
+- Next action: inspect the candidate in desktop and mobile browsers, refine any visual defects, then request the founder's visual decision. Sprint 07 remains blocked.
+
 ## Next action
 
-Owner visual review of the refinement package. Do not start Sprint 07 until the owner selects a direction.
+Owner visual review of the continuity candidate after fresh desktop and mobile captures. Do not start Sprint 07 until the owner selects a direction.
