@@ -5,8 +5,10 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const html = fs.readFileSync(__dirname + '/prototype.html', 'utf8');
-const script = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)?.[1];
-assert.ok(script, 'inline prototype script exists');
+const scriptOpen = html.indexOf('<script>');
+const scriptClose = html.lastIndexOf('</script>');
+assert.ok(scriptOpen !== -1 && scriptClose > scriptOpen, 'inline prototype script exists');
+const script = html.slice(scriptOpen + '<script>'.length, scriptClose);
 
 function render(query) {
   const handlers = {};
