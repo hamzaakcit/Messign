@@ -23,6 +23,7 @@
     const block = ["hero", "headline", "body", "cta"].includes(q.get("block")) ? q.get("block") : "";
     const image = ["winter", "stems", "weekend"].includes(q.get("image")) ? q.get("image") : "winter";
     const copyMode = q.get("copy") || "original";
+    const answer = ["bouquet", "collection"].includes(q.get("answer")) ? q.get("answer") : "";
     const saved = q.get("saved") === "1";
     const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
     const role = q.get("role") === "reviewer" ? "reviewer" : "author";
@@ -33,7 +34,7 @@
     const copy = {
       en: {
         banner: "PROTOTYPE · Sprint 06 refinement · simulated interaction · synthetic content · not the live product · no direction selected",
-        bannerDesk: "PROTOTYPE · Artifact Desk selected · visual baseline not approved · simulated interaction · synthetic content · not the live product",
+        bannerDesk: "PROTOTYPE · Artifact Desk · Paper selected · visual baseline not approved · simulated interaction · synthetic content · not the live product",
         lucy: "Lucy", customers: "Customers", journeys: "Journeys", campaigns: "Campaigns",
         records: "Records",
         brandK: "Brand", audienceK: "Audience", channelK: "Channel", permK: "Permission",
@@ -71,6 +72,7 @@
         bodyOrig: "Returning customers can explore the winter selection through Sunday.",
         bodyTight: "Returning customers can shop the winter bouquet through Sunday.",
         ctaText: "Shop the bouquet",
+        ctaCollection: "Explore the winter collection",
         ctaWeekend: "See the bouquet",
         kicker: "Returning customers",
         mailFoot: "Lilyana · Istanbul · You are receiving this as a returning customer.",
@@ -123,25 +125,41 @@
         imageHidden: "Hidden in this view",
         footerK: "Footer",
         reviewSafe: "Opening this review does not approve, schedule, or send.",
-        lucyDeskTitle: "Selected first line",
+        lucyDeskTitle: "Selected first line and button",
         lucyCanSee: "Lucy can read",
         lucyCannotKnow: "Lucy cannot know",
-        lucySeen: "The first line says “selection.” The button on this draft says “Shop the bouquet.”",
-        lucyUnknown: "The catalog is not in this draft. Lucy cannot tell whether “selection” names more than this bouquet.",
-        lucyDeskInsight: "The first line says “selection.” The button says “Shop the bouquet.” Lucy cannot see the catalog.",
+        lucySeen: "The first line says “winter selection.” The button says “Shop the bouquet.”",
+        lucyUnknown: "This draft does not say which offer is intended.",
+        lucyDeskInsight: "The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer is intended.",
+        deskDecision: "Is this campaign for one bouquet, or for the winter collection?",
+        bouquetIf: "One bouquet",
+        collectionIf: "Winter collection",
+        lineChanges: "First line changes",
+        lineStays: "First line stays",
+        ctaStays: "Button stays",
+        ctaChanges: "Button changes",
+        photoReview: "The photograph shows one bouquet. Whether it still fits a winter collection needs review.",
+        reviewBouquet: "Review one-bouquet change",
+        reviewCollection: "Review collection change",
+        keepDraft: "Keep current draft",
+        useBouquet: "Use bouquet wording",
+        useCollection: "Use collection button",
+        proposedCta: "Proposed button",
+        bouquetUnsaved: "The first line now names the winter bouquet. The button stays “Shop the bouquet.” This change is not saved.",
+        collectionUnsaved: "The button now says “Explore the winter collection.” The first line stays. This change is not saved.",
         materialChange: "Material change",
         audienceFrom: "Returning customers",
         audienceTo: "All customers",
         lucyEditOther: "Lucy’s note stays with the first line. Select that line to review the suggestion.",
-        lucyApplied: "The suggested first line is now in this draft. Lucy still cannot see the catalog.",
+        lucyApplied: "The suggested first line is now in this draft. This change is not saved.",
         lucySeenApplied: "The first line now says “bouquet.” The button on this draft says “Shop the bouquet.”",
-        lucyUnknownApplied: "The catalog is not in this draft. Lucy cannot tell whether this bouquet is the only winter offer.",
+        lucyUnknownApplied: "This change is not saved until Save version.",
         scheduleBeside: "Unavailable until this version is approved.",
         sendBeside: "Unavailable until approval, permission, consent, and the send gate."
       },
       tr: {
         banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
-        bannerDesk: "PROTOTİP · Artifact Desk seçildi · görsel temel onaylanmadı · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil",
+        bannerDesk: "PROTOTİP · Artifact Desk · Kağıt seçildi · görsel temel onaylanmadı · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil",
         lucy: "Lucy", customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar",
         records: "Kayıtlar",
         brandK: "Marka", audienceK: "Kitle", channelK: "Kanal", permK: "İzin",
@@ -179,6 +197,7 @@
         bodyOrig: "Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
         bodyTight: "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
         ctaText: "Buketi gör",
+        ctaCollection: "Kış koleksiyonunu keşfet",
         ctaWeekend: "Buketi gör",
         kicker: "Geri dönen müşteriler",
         mailFoot: "Lilyana · İstanbul · Bu iletiyi geri dönen müşteri olarak alıyorsunuz.",
@@ -231,19 +250,35 @@
         imageHidden: "Bu görünümde gizli",
         footerK: "Alt bilgi",
         reviewSafe: "Bu incelemeyi açmak onaylamaz, zamanlamaz veya göndermez.",
-        lucyDeskTitle: "Seçili ilk satır",
+        lucyDeskTitle: "Seçili ilk satır ve düğme",
         lucyCanSee: "Lucy okuyabilir",
         lucyCannotKnow: "Lucy bilemez",
-        lucySeen: "İlk satır “seçki” diyor. Bu taslaktaki düğme “Buketi gör” diyor.",
-        lucyUnknown: "Katalog bu taslakta yok. Lucy, “seçki”nin bu buketten fazlasını adlandırıp adlandırmadığını bilemez.",
-        lucyDeskInsight: "İlk satır “seçki” diyor. Düğme “Buketi gör” diyor. Lucy kataloğu göremez.",
+        lucySeen: "İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor.",
+        lucyUnknown: "Bu taslak hangi teklifin kastedildiğini söylemiyor.",
+        lucyDeskInsight: "İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor.",
+        deskDecision: "Bu kampanya tek buket için mi, kış koleksiyonu için mi?",
+        bouquetIf: "Tek buket",
+        collectionIf: "Kış koleksiyonu",
+        lineChanges: "İlk satır değişir",
+        lineStays: "İlk satır kalır",
+        ctaStays: "Düğme kalır",
+        ctaChanges: "Düğme değişir",
+        photoReview: "Fotoğraf tek bir buket gösteriyor. Bunun kış koleksiyonuna uyup uymadığı ayrıca incelenmeli.",
+        reviewBouquet: "Tek buket değişikliğini incele",
+        reviewCollection: "Koleksiyon değişikliğini incele",
+        keepDraft: "Mevcut taslağı koru",
+        useBouquet: "Buket ifadesini kullan",
+        useCollection: "Koleksiyon düğmesini kullan",
+        proposedCta: "Önerilen düğme",
+        bouquetUnsaved: "İlk satır artık kış buketini adlandırıyor. Düğme “Buketi gör” olarak kalıyor. Bu değişiklik kaydedilmedi.",
+        collectionUnsaved: "Düğme artık “Kış koleksiyonunu keşfet” diyor. İlk satır aynı kalıyor. Bu değişiklik kaydedilmedi.",
         materialChange: "Önemli değişiklik",
         audienceFrom: "Geri dönen müşteriler",
         audienceTo: "Tüm müşteriler",
         lucyEditOther: "Lucy’nin notu ilk satıra bağlı kalır. Öneriyi görmek için o satırı seçin.",
-        lucyApplied: "Önerilen ilk satır artık bu taslakta. Lucy kataloğu hâlâ göremez.",
+        lucyApplied: "Önerilen ilk satır artık bu taslakta. Bu değişiklik kaydedilmedi.",
         lucySeenApplied: "İlk satır artık “buket” diyor. Bu taslaktaki düğme “Buketi gör” diyor.",
-        lucyUnknownApplied: "Katalog bu taslakta yok. Lucy, bu buketin tek kış teklifi olup olmadığını bilemez.",
+        lucyUnknownApplied: "Bu değişiklik, Sürümü kaydet kullanılana kadar kaydedilmez.",
         scheduleBeside: "Bu sürüm onaylanmadan kullanılamaz.",
         sendBeside: "Onay, izin, rıza ve gönderim kapısı olmadan kullanılamaz."
       }
@@ -260,6 +295,7 @@
     function mail(opts) {
       const o = opts || {};
       const selected = o.selected || "";
+      const selectedIds = Array.isArray(selected) ? selected : (selected ? [selected] : []);
       const src = heroSrc[o.image || image] || heroSrc.winter;
       const weekend = (o.image || image) === "weekend";
       const bodyText = o.body ?? q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
@@ -268,7 +304,7 @@
       const cta = o.cta ?? q.get("buttonText") ?? (weekend ? copy.ctaWeekend : copy.ctaText);
       const changed = Array.isArray(o.changed) ? o.changed : [];
       const mark = (id, label, inner) => {
-        const on = selected === id;
+        const on = selectedIds.includes(id);
         const diff = changed.includes(id);
         return `<div class="mail-block${on ? " is-selected" : ""}${diff ? " is-changed" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${diff ? `<span class="change-label">${label}</span>` : ""}${inner}</div>`;
       };
@@ -427,25 +463,39 @@
     function editorTools(selected) {
       const items = [["hero", copy.hero], ["headline", copy.headline], ["body", copy.body], ["cta", copy.cta]];
       const currentBody = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
-      const reviewingSuggestion = dir === "desk" && selected === "body" && currentBody !== copy.bodyTight;
+      const currentCta = q.get("buttonText") ?? copy.ctaText;
+      const reviewingBouquet = dir === "desk" && answer === "bouquet" && currentBody !== copy.bodyTight;
+      const reviewingCollection = dir === "desk" && answer === "collection" && currentCta !== copy.ctaCollection;
+      const reviewingSuggestion = reviewingBouquet || reviewingCollection;
       return `<div class="tools">
         <p class="active-field">${selected ? `${copy.editedField}: ${items.find(([id]) => id === selected)?.[1] || ""}` : copy.selectHint}</p>
         ${selected === "hero" ? `<div class="image-choices"><span class="note">${copy.replace}</span>
           <button type="button" data-image="winter">${copy.winterImg}</button>
           <button type="button" data-image="stems">${copy.stemsImg}</button></div>` : ""}
-        ${reviewingSuggestion ? `<div class="proposal-in-editor">
-          <p class="field-kicker">${copy.suggestedLine}</p>
+        ${reviewingBouquet ? `<div class="proposal-in-editor">
+          <p class="field-kicker">${copy.proposalLead}</p>
           <p class="suggest">${copy.lucySuggest}</p>
+          <p class="note">${copy.ctaStays}: ${copy.ctaText}</p>
           <div class="row">
-            <button class="btn" type="button" data-go="use-suggest">${copy.useSuggestion}</button>
-            <button class="btn" type="button" data-go="work">${copy.keep}</button>
+            <button class="btn primary" type="button" data-go="use-bouquet">${copy.useBouquet}</button>
+            <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
+          </div>
+        </div>` : ""}
+        ${reviewingCollection ? `<div class="proposal-in-editor">
+          <p class="field-kicker">${copy.proposedCta}</p>
+          <p class="suggest">${copy.ctaCollection}</p>
+          <p class="note">${copy.lineStays}: ${copy.bodyOrig}</p>
+          <p class="note">${copy.photoReview}</p>
+          <div class="row">
+            <button class="btn primary" type="button" data-go="use-collection">${copy.useCollection}</button>
+            <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
           </div>
         </div>` : ""}
         ${["body", "headline", "cta"].includes(selected) ? `<label class="edit-label" for="active-edit">${selected === "headline" ? copy.headline : selected === "cta" ? copy.cta : copy.body}</label>
           <textarea id="active-edit" data-edit="${selected}">${escapeHTML(selected === "headline" ? (q.get("headline") ?? copy.subject) : selected === "cta" ? (q.get("buttonText") ?? copy.ctaText) : (q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig)))}</textarea>` : ""}
         <div class="row editor-actions">
           <button class="btn" type="button" data-go="preview">${copy.preview}</button>
-          <button class="btn primary" type="button" data-go="saved">${copy.save}</button>
+          <button class="btn${dir === "desk" && reviewingSuggestion ? "" : " primary"}" type="button" data-go="saved">${copy.save}</button>
           <button class="btn" type="button" data-go="home">${copy.back}</button>
         </div>
         <div class="field-picker" aria-label="${copy.selectHint}">
@@ -497,32 +547,80 @@
       </section>`;
     }
 
+    function deskOutcomes() {
+      return `<div class="outcomes">
+        <section>
+          <p class="field-kicker">${copy.bouquetIf}</p>
+          <p><b>${copy.lineChanges}</b> ${copy.bodyTight}</p>
+          <p><b>${copy.ctaStays}</b> ${copy.ctaText}</p>
+          <button class="btn" type="button" data-go="review-bouquet">${copy.reviewBouquet}</button>
+        </section>
+        <section>
+          <p class="field-kicker">${copy.collectionIf}</p>
+          <p><b>${copy.lineStays}</b> ${copy.bodyOrig}</p>
+          <p><b>${copy.ctaChanges}</b> ${copy.ctaCollection}</p>
+          <p class="evidence-limit">${copy.photoReview}</p>
+          <button class="btn" type="button" data-go="review-collection">${copy.reviewCollection}</button>
+        </section>
+      </div>`;
+    }
+
     function deskEditLucy(selected) {
       const currentBody = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
-      const applied = currentBody === copy.bodyTight;
-      if (selected !== "body") {
+      const currentCta = q.get("buttonText") ?? copy.ctaText;
+      const bouquetApplied = currentBody === copy.bodyTight;
+      const collectionApplied = currentCta === copy.ctaCollection;
+      const reviewingBouquet = answer === "bouquet" && !bouquetApplied;
+      const reviewingCollection = answer === "collection" && !collectionApplied;
+      if (bouquetApplied && !saved) {
         return `<aside class="lucy lucy-edit">
           <p class="lucy-kicker">${copy.compactInsight}</p>
-          <h2>${copy.lucyDeskTitle}</h2>
-          <p class="anchor-note">${copy.lucyEditOther}</p>
+          <h2>${copy.bouquetUnsaved}</h2>
+        </aside>`;
+      }
+      if (collectionApplied && !saved) {
+        return `<aside class="lucy lucy-edit">
+          <p class="lucy-kicker">${copy.compactInsight}</p>
+          <h2>${copy.collectionUnsaved}</h2>
+        </aside>`;
+      }
+      if (reviewingBouquet) {
+        return `<aside class="lucy lucy-edit">
+          <p class="lucy-kicker">${copy.compactInsight}</p>
+          <h2>${copy.deskDecision}</h2>
+          <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+          <p class="field-kicker">${copy.proposalLead}</p>
+          <p class="suggest">${copy.lucySuggest}</p>
+          <p class="evidence-limit">${copy.ctaStays}: ${copy.ctaText}</p>
+          <div class="row lucy-actions">
+            <button class="btn primary" type="button" data-go="use-bouquet">${copy.useBouquet}</button>
+            <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
+          </div>
+        </aside>`;
+      }
+      if (reviewingCollection) {
+        return `<aside class="lucy lucy-edit">
+          <p class="lucy-kicker">${copy.compactInsight}</p>
+          <h2>${copy.deskDecision}</h2>
+          <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+          <p class="field-kicker">${copy.proposedCta}</p>
+          <p class="suggest">${copy.ctaCollection}</p>
+          <p class="evidence-limit">${copy.lineStays}: ${copy.bodyOrig}</p>
+          <p class="evidence-limit">${copy.photoReview}</p>
+          <div class="row lucy-actions">
+            <button class="btn primary" type="button" data-go="use-collection">${copy.useCollection}</button>
+            <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
+          </div>
         </aside>`;
       }
       return `<aside class="lucy lucy-edit">
         <p class="lucy-kicker">${copy.compactInsight}</p>
-        <h2>${copy.lucyDeskTitle}</h2>
-        <p class="anchor-note">${copy.anchoredLine}</p>
-        <p class="evidence-kicker">${copy.lucyCanSee}</p>
-        <p class="evidence-seen">${applied ? copy.lucySeenApplied : copy.lucySeen}</p>
-        <p class="evidence-kicker">${copy.lucyCannotKnow}</p>
-        <p class="evidence-limit">${applied ? copy.lucyUnknownApplied : copy.lucyUnknown}</p>
-        <p class="field-kicker">${copy.currentLine}</p>
-        <p class="current-line">${escapeHTML(currentBody)}</p>
-        ${applied ? `<p class="lucy-reason">${copy.lucyApplied}</p>` : `<p class="field-kicker">${copy.suggestedLine}</p>
-        <p class="suggest">${copy.lucySuggest}</p>
+        <h2>${copy.deskDecision}</h2>
+        <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+        ${deskOutcomes()}
         <div class="row lucy-actions">
-          <button class="btn" type="button" data-go="use-suggest">${copy.useSuggestion}</button>
-          <button class="btn" type="button" data-go="work">${copy.keep}</button>
-        </div>`}
+          <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
+        </div>
       </aside>`;
     }
 
@@ -531,7 +629,8 @@
       const img = state === "image" && image === "winter" && q.get("image") == null ? "stems" : image;
       const preview = state === "preview" || state === "saved";
       const bodyText = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
-      const email = mail({ selected: preview ? "" : selected, image: img, body: bodyText });
+      const emailSelected = preview ? "" : (dir === "desk" && (answer || selected === "body" || selected === "cta") ? ["body", "cta"] : selected);
+      const email = mail({ selected: emailSelected, image: img, body: bodyText });
       const tools = preview
         ? `<div class="tools"><p class="active-field">${state === "saved" ? copy.saved : copy.preview}</p>
             ${state === "saved" ? progress() : ""}
@@ -784,6 +883,8 @@
       if (state === "review-approved") return `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
       if (state === "review") return `<h1>${copy.reviewTitle}</h1>${deskReviewBlock()}`;
       const currentBody = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
+      const currentCta = q.get("buttonText") ?? copy.ctaText;
+      const unresolved = !saved && currentBody === copy.bodyOrig && currentCta === copy.ctaText;
       return `<div class="desk-home">
         <section class="workspace">
           <div class="workspace-bar">
@@ -798,44 +899,35 @@
           </div>
           ${chips()}
           ${inspectPanel()}
-          ${saved ? "" : `<aside class="lucy-compact">
+          ${unresolved ? `<aside class="lucy-compact">
             <p class="lucy-kicker">${copy.compactInsight}</p>
-            <p class="lucy-reason">${copy.lucyDeskInsight}</p>
-            <p class="field-kicker">${copy.proposalLead}</p>
-            <p class="suggest compact-suggest">${copy.lucySuggest}</p>
+            <p class="lucy-reason">${copy.deskDecision}</p>
+            <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+            ${deskOutcomes()}
             <div class="row lucy-actions">
-              <button class="btn" type="button" data-go="suggest">${copy.reviewSuggestion}</button>
-              <button class="btn" type="button" data-go="work">${copy.keep}</button>
+              <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
             </div>
-          </aside>`}
+          </aside>` : ""}
           <div class="workbench${plain ? " is-plain" : ""}">
             <div class="proof-stack">
-            <div class="proof">${mail({ image: q.get("image") || "winter", selected: saved ? "" : "body" })}</div>
-            <div class="also desk-ledger">
-              <span>${copy.unfinishedLead}</span>
-              <div class="ledger-slips">
-                <button type="button" data-go="journeys"><span class="mono">${copy.journeyId}</span><span>${copy.journey}</span><span class="ledger-state">${copy.draft}</span></button>
-                <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign}</span><span class="ledger-state">${copy.campaignState}</span></button>
-              </div>
-            </div>
+            <div class="proof">${mail({ image: q.get("image") || "winter", selected: unresolved ? ["body", "cta"] : "", body: currentBody, cta: currentCta })}</div>
             </div>
             <aside class="lucy">
               <p class="lucy-kicker">${copy.compactInsight}</p>
-              <h2>${copy.lucyDeskTitle}</h2>
-              <p class="anchor-note">${copy.anchoredLine}</p>
-              ${saved ? `<p class="lucy-reason">${copy.returnSaved}</p>${progress()}` : `<p class="evidence-kicker">${copy.lucyCanSee}</p>
-              <p class="evidence-seen">${copy.lucySeen}</p>
-              <p class="evidence-kicker">${copy.lucyCannotKnow}</p>
-              <p class="evidence-limit">${copy.lucyUnknown}</p>
-              <p class="field-kicker">${copy.currentLine}</p>
-              <p class="current-line">${escapeHTML(currentBody)}</p>
-              <p class="field-kicker">${copy.suggestedLine}</p>
-              <p class="suggest">${copy.lucySuggest}</p>
+              ${saved ? `<h2>${copy.lucyDeskTitle}</h2><p class="lucy-reason">${copy.returnSaved}</p>${progress()}` : unresolved ? `<h2>${copy.deskDecision}</h2>
+              <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+              ${deskOutcomes()}
               <div class="row lucy-actions">
-                <button class="btn" type="button" data-go="suggest">${copy.reviewSuggestion}</button>
-                <button class="btn" type="button" data-go="work">${copy.keep}</button>
-              </div>`}
+                <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
+              </div>` : `<h2>${currentCta === copy.ctaCollection ? copy.collectionUnsaved : copy.bouquetUnsaved}</h2>`}
             </aside>
+          </div>
+          <div class="also desk-ledger">
+            <span>${copy.unfinishedLead}</span>
+            <div class="ledger-slips">
+              <button type="button" data-go="journeys"><span class="mono">${copy.journeyId}</span><span>${copy.journey}</span><span class="ledger-state">${copy.draft}</span></button>
+              <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign}</span><span class="ledger-state">${copy.campaignState}</span></button>
+            </div>
           </div>
         </section>
       </div>`;
@@ -855,13 +947,18 @@
         if (dest === "copy") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); next.delete("line"); next.delete("saved"); }
         else if (dest === "suggest") { next.set("state", "selected"); next.set("block", "body"); next.delete("copy"); next.delete("line"); next.delete("saved"); }
         else if (dest === "use-suggest") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); next.delete("line"); next.delete("saved"); }
+        else if (dest === "review-bouquet") { next.set("state", "selected"); next.set("block", "body"); next.set("answer", "bouquet"); next.delete("copy"); next.delete("line"); next.delete("buttonText"); next.delete("saved"); }
+        else if (dest === "review-collection") { next.set("state", "selected"); next.set("block", "cta"); next.set("answer", "collection"); next.delete("copy"); next.delete("line"); next.delete("buttonText"); next.delete("saved"); }
+        else if (dest === "use-bouquet") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); next.set("answer", "bouquet"); next.delete("line"); next.delete("saved"); }
+        else if (dest === "use-collection") { next.set("state", "copy"); next.set("block", "cta"); next.set("buttonText", copy.ctaCollection); next.set("answer", "collection"); next.delete("saved"); }
         else if (dest === "saved") { next.set("state", "saved"); next.set("saved", "1"); }
         else if (dest === "preview") { next.set("state", "preview"); }
         else next.set("state", dest === "home" ? "home" : dest);
         if (go.dataset.role) next.set("role", go.dataset.role);
         if (dest === "material") next.set("role", "author");
         if (dest === "review" && state === "material") next.set("role", "author");
-        if (dest === "composer") { next.delete("saved"); next.delete("copy"); next.delete("line"); next.delete("headline"); next.delete("buttonText"); next.delete("image"); }
+        if (dest === "composer") { next.delete("saved"); next.delete("copy"); next.delete("line"); next.delete("headline"); next.delete("buttonText"); next.delete("image"); next.delete("answer"); }
+        if (dest === "work" && dir === "desk") next.delete("answer");
         location.search = next.toString();
       } else if (insp) {
         const v = insp.getAttribute("data-inspect");
@@ -938,7 +1035,7 @@
       const lucy = document.querySelector(".desk-home .workbench .lucy");
       const bench = document.querySelector(".desk-home .workbench");
       if (!line || !lucy || !bench || typeof line.getBoundingClientRect !== "function") return;
-      if (window.innerWidth <= 1100) {
+      if (window.innerWidth <= 1100 || state === "home") {
         lucy.style.paddingTop = "";
         lucy.style.removeProperty("--note-top");
         return;

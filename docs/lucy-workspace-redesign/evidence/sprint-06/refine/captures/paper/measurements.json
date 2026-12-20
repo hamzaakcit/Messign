@@ -1,0 +1,356 @@
+{
+  "measurements": [
+    {
+      "name": "desk-home-en-1440",
+      "qs": "dir=desk&lang=en&state=home",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Resume draft"
+      ]
+    },
+    {
+      "name": "desk-home-en-390",
+      "qs": "dir=desk&lang=en&state=home",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Resume draft"
+      ]
+    },
+    {
+      "name": "desk-home-en-320",
+      "qs": "dir=desk&lang=en&state=home",
+      "w": 320,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Resume draft"
+      ]
+    },
+    {
+      "name": "desk-plain-home-en-1440",
+      "qs": "dir=desk&lang=en&state=home&plain=1",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Resume draft"
+      ]
+    },
+    {
+      "name": "desk-bouquet-en-1440",
+      "qs": "dir=desk&lang=en&state=selected&block=body&answer=bouquet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Use bouquet wording"
+      ]
+    },
+    {
+      "name": "desk-collection-en-1440",
+      "qs": "dir=desk&lang=en&state=selected&block=cta&answer=collection",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Use collection button"
+      ]
+    },
+    {
+      "name": "desk-bouquet-en-390",
+      "qs": "dir=desk&lang=en&state=selected&block=body&answer=bouquet",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Use bouquet wording"
+      ]
+    },
+    {
+      "name": "desk-collection-en-390",
+      "qs": "dir=desk&lang=en&state=selected&block=cta&answer=collection",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Use collection button"
+      ]
+    },
+    {
+      "name": "desk-bouquet-unsaved-en-1440",
+      "qs": "dir=desk&lang=en&state=copy&block=body&copy=tight&answer=bouquet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Save version"
+      ]
+    },
+    {
+      "name": "desk-collection-unsaved-en-1440",
+      "qs": "dir=desk&lang=en&state=copy&block=cta&answer=collection&buttonText=Explore%20the%20winter%20collection",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Save version"
+      ]
+    },
+    {
+      "name": "desk-bouquet-saved-en-1440",
+      "qs": "dir=desk&lang=en&state=saved&saved=1&copy=tight&answer=bouquet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Request review"
+      ]
+    },
+    {
+      "name": "desk-collection-saved-en-1440",
+      "qs": "dir=desk&lang=en&state=saved&saved=1&answer=collection&buttonText=Explore%20the%20winter%20collection",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Request review"
+      ]
+    },
+    {
+      "name": "desk-review-en-1440",
+      "qs": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Approve"
+      ]
+    },
+    {
+      "name": "desk-review-en-390",
+      "qs": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Approve"
+      ]
+    },
+    {
+      "name": "desk-home-tr-1440",
+      "qs": "dir=desk&lang=tr&state=home",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Tasla\u011fa d\u00f6n"
+      ]
+    },
+    {
+      "name": "desk-home-tr-390",
+      "qs": "dir=desk&lang=tr&state=home",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Tasla\u011fa d\u00f6n"
+      ]
+    },
+    {
+      "name": "desk-home-tr-320",
+      "qs": "dir=desk&lang=tr&state=home",
+      "w": 320,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Tasla\u011fa d\u00f6n"
+      ]
+    },
+    {
+      "name": "desk-plain-home-tr-1440",
+      "qs": "dir=desk&lang=tr&state=home&plain=1",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Tasla\u011fa d\u00f6n"
+      ]
+    },
+    {
+      "name": "desk-bouquet-tr-1440",
+      "qs": "dir=desk&lang=tr&state=selected&block=body&answer=bouquet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Buket ifadesini kullan"
+      ]
+    },
+    {
+      "name": "desk-collection-tr-1440",
+      "qs": "dir=desk&lang=tr&state=selected&block=cta&answer=collection",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Koleksiyon d\u00fc\u011fmesini kullan"
+      ]
+    },
+    {
+      "name": "desk-bouquet-tr-390",
+      "qs": "dir=desk&lang=tr&state=selected&block=body&answer=bouquet",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Buket ifadesini kullan"
+      ]
+    },
+    {
+      "name": "desk-collection-tr-390",
+      "qs": "dir=desk&lang=tr&state=selected&block=cta&answer=collection",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Koleksiyon d\u00fc\u011fmesini kullan"
+      ]
+    },
+    {
+      "name": "desk-bouquet-unsaved-tr-1440",
+      "qs": "dir=desk&lang=tr&state=copy&block=body&copy=tight&answer=bouquet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "S\u00fcr\u00fcm\u00fc kaydet"
+      ]
+    },
+    {
+      "name": "desk-collection-unsaved-tr-1440",
+      "qs": "dir=desk&lang=tr&state=copy&block=cta&answer=collection&buttonText=K%C4%B1%C5%9F%20koleksiyonunu%20ke%C5%9Ffet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "S\u00fcr\u00fcm\u00fc kaydet"
+      ]
+    },
+    {
+      "name": "desk-bouquet-saved-tr-1440",
+      "qs": "dir=desk&lang=tr&state=saved&saved=1&copy=tight&answer=bouquet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "\u0130nceleme iste"
+      ]
+    },
+    {
+      "name": "desk-collection-saved-tr-1440",
+      "qs": "dir=desk&lang=tr&state=saved&saved=1&answer=collection&buttonText=K%C4%B1%C5%9F%20koleksiyonunu%20ke%C5%9Ffet",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "\u0130nceleme iste"
+      ]
+    },
+    {
+      "name": "desk-review-tr-1440",
+      "qs": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "w": 1440,
+      "h": 900,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Onayla"
+      ]
+    },
+    {
+      "name": "desk-review-tr-390",
+      "qs": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "w": 390,
+      "h": 844,
+      "overflow": false,
+      "catalog": false,
+      "primaries": [
+        "Onayla"
+      ]
+    }
+  ],
+  "keyboardOrder": [
+    "Lucy",
+    "Customers",
+    "Journeys",
+    "Campaigns",
+    "Resume draft",
+    "Start a task",
+    "Brand Lilyana",
+    "Audience Returning customers",
+    "Channel Email",
+    "Permission Draft only",
+    "Review one-bouquet change",
+    "Review collection change",
+    "Keep current draft",
+    "JN-118 Abandoned-cart journey Draft",
+    "CP-044 Weekend campaign Needs review"
+  ],
+  "focusVisible": {
+    "id": "active-edit",
+    "outline": "rgb(26, 86, 219) solid 2px",
+    "outlineOffset": "3px"
+  },
+  "contrast": [
+    {
+      "name": "h1",
+      "ratio": 14.97
+    },
+    {
+      "name": "decision",
+      "ratio": 14.28
+    },
+    {
+      "name": "label",
+      "ratio": 7.88
+    },
+    {
+      "name": "primary",
+      "ratio": 6.18
+    },
+    {
+      "name": "body",
+      "ratio": 10.41
+    }
+  ]
+}

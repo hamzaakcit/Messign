@@ -179,6 +179,13 @@ Prototype screenshots were captured and inspected. No application tests were run
 - This is neither final visual baseline approval nor production token approval. The static study’s collection option currently keeps a bouquet-specific CTA and repeats the same photograph three times. The Turkish question also needs editorial correction. Requirements are recorded in [planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md](./planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md).
 - Documentation only in this decision pass: no new capture, browser test, application code, schema, route, public website, merge, send, publish, or deployment. Sprint 07 has not started.
 
+## Sprint 06 Paper correction and integration
+
+- Corrected the Paper static study so one bouquet changes the first line and keeps “Shop the bouquet,” while the winter collection keeps the first line and changes the button to “Explore the winter collection.” The study now shows one full current email and compact field-level comparisons. Corrected boards are in `evidence/sprint-06/refine/study/captures/paper-correction/`. Earlier Paper/Ink captures remain in `study/captures/`.
+- Integrated the corrected Paper treatment and the two decision branches into isolated `dir=desk` only. Reviewing an answer does not change or save the draft. Using the proposed wording leaves the draft unsaved until Save version. Keep current draft dismisses the suggestion. No catalog-access claim remains on the desk.
+- Integrated EN/TR captures at 1440, 390, and 320, plus photograph-hidden home, both branch outcomes, unsaved, saved, review, 200% zoom, keyboard order, and focused-field frames, are in `evidence/sprint-06/refine/captures/paper/`.
+- Final visual baseline approval remains open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Correct and recapture the Paper study’s two decision outcomes and compact comparison; then integrate the corrected treatment into isolated `dir=desk` while preserving draft, unsaved, saved, and review separation. Verify EN/TR desktop/mobile, 320 px, 200% zoom, keyboard and focus behavior, and submit the final visual baseline to the owner. Keep Sprint 07 and production implementation paused.
+Submit the integrated Paper desk to the owner for final visual baseline review. Keep Sprint 07 and production implementation paused. Do not merge PR #162.

@@ -1912,8 +1912,8 @@ body.dir-desk .banner {
 }
 .dir-desk .also.desk-ledger {
   display: block;
-  margin-top: 0;
-  padding: 0 28px 0 0;
+  margin-top: 18px;
+  padding: 0;
   border: 0;
 }
 .dir-desk .desk-ledger > span {
@@ -1990,3 +1990,78 @@ body.dir-desk .banner {
   .dir-desk .desk-home .mail-hero-plain { height: 56px; }
   .dir-desk .desk-home .lucy-compact .lucy-actions { gap: 6px; }
 }
+
+/* ---------- Paper treatment integration ---------- */
+body.dir-desk {
+  background: #f3f5f8;
+  color: #101828;
+}
+.dir-desk .banner,
+body.dir-desk .banner {
+  background: #0c1733;
+  color: #e6ecf5;
+}
+.dir-desk .rail {
+  background: #e7edf5;
+  border-right: 1px solid #d5deea;
+}
+.dir-desk .logo,
+.dir-desk .rail button[aria-current="page"],
+.dir-desk .mono,
+.dir-desk .kicker-id .mono,
+.dir-desk .meta .mono {
+  color: #1a56db;
+}
+.dir-desk .rail button[aria-current="page"] { box-shadow: inset 3px 0 #1a56db; }
+.dir-desk .main { background: #f3f5f8; }
+.dir-desk .btn.primary {
+  background: #1a56db;
+  border-color: #1a56db;
+}
+.dir-desk :focus-visible { outline-color: #1a56db; }
+.dir-desk .mail-block.is-selected {
+  background: #eef3fb;
+  box-shadow: inset 3px 0 0 #1a56db;
+  padding: 20px 8px 8px;
+}
+.dir-desk .mail-block.is-selected .sel-label {
+  top: 4px;
+  left: 8px;
+}
+.dir-desk .desk-home .lucy::before { display: none; }
+.dir-desk .mail-block.is-selected .sel-label,
+.dir-desk .mail-block .sel-label {
+  background: transparent;
+  color: #1a56db;
+}
+.dir-desk .desk-home .proof .mail,
+.dir-desk .desk-edit .proof .mail,
+.dir-desk .desk-review .mail {
+  background: #fff;
+  border: 1px solid #d5deea;
+  box-shadow: none;
+}
+.dir-desk .desk-ledger button {
+  background: transparent;
+  box-shadow: none;
+  border-top: 1px solid #d5deea;
+}
+.dir-desk .outcomes {
+  display: grid;
+  gap: 0;
+  margin: 0 0 12px;
+}
+.dir-desk .outcomes section {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid #d5deea;
+}
+.dir-desk .outcomes p { margin: 0 0 6px; }
+.dir-desk .outcomes b {
+  display: block;
+  margin: 0 0 2px;
+  font: 650 12px/1.3 Inter, sans-serif;
+  color: #3d4d63;
+}
+.dir-desk .outcomes .btn { margin-top: 2px; }
+.dir-desk .lucy-compact .outcomes { margin-top: 8px; }

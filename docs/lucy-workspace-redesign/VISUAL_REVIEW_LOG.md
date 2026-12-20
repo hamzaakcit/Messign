@@ -283,6 +283,29 @@ The founder selected Paper over Ink as the surface treatment within Artifact Des
 
 Review findings that must be resolved before final baseline: the winter collection preview leaves the bouquet-specific CTA unchanged, so its branch does not settle Lucy’s question; the current draft and two alternatives repeat the same photograph; Lucy’s decision needs clearer proximity to the selected line; Turkish question wording is awkward. Paper editor and review are static boards, so interaction, 200% zoom, screen-reader, and physical keyboard behavior remain unverified for this treatment. The selection is not final visual approval. See [planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md](./planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md).
 
+## Sprint 06 Paper correction and integration · 2026-12-21
+
+The Paper study was corrected before integration. One current email remains. The one-bouquet answer changes the first line and keeps “Shop the bouquet.” The winter-collection answer keeps the first line and changes the button to “Explore the winter collection.” The collection path labels photograph uncertainty. Keep current draft dismisses the suggestion. Corrected static boards are in `evidence/sprint-06/refine/study/captures/paper-correction/`.
+
+The corrected treatment is now in isolated `dir=desk`. Integrated evidence is in `evidence/sprint-06/refine/captures/paper/`.
+
+| 2026-12-21 | Corrected Paper home, EN/TR | 1440, 390 | `study/captures/paper-correction/` | One current email. Two field-level answers. No repeated photograph. No catalog claim. |
+| 2026-12-21 | Corrected Paper branch outcomes | 1440, 390 | `study/captures/paper-correction/paper-bouquet*`, `paper-collection*` | Proposed wording is visible before the draft changes. |
+| 2026-12-21 | Integrated Paper desk home, EN/TR | 1440, 390, 320 | `captures/paper/desk-home*` | Resume draft remains the only primary home action. Both answers are inspectable. |
+| 2026-12-21 | Integrated bouquet and collection review, unsaved, saved | 1440, 390 | `captures/paper/desk-bouquet*`, `desk-collection*` | Review does not apply copy. Use leaves the draft unsaved. Save version is explicit. |
+| 2026-12-21 | Integrated review, zoom, keyboard, focus | 1440, 720 × 450 | `captures/paper/desk-review*`, `*zoom200*`, `*keyboard*`, `*focus*` | Approve remains the reviewer primary. Focus is visible. Decision actions precede unfinished work in tab order. |
+
+Candid findings:
+
+- The integrated desk is clearer than the first Paper study: one email, two different field changes, and no catalog claim.
+- English 390 and 320 home show the question and both field changes. The collection review button can sit at or below the first viewport.
+- 200% zoom shows the question and the bouquet wording. The collection answer and the current email sit below the first zoomed viewport.
+- Desktop editing still leaves paper below the composed desk.
+- Photograph-hidden Paper remains a quiet light desk.
+- Sampled contrast met 4.5:1. Title 14.97:1. Decision 14.28:1. Outcome labels 7.88:1. Cobalt primary 6.18:1.
+- Screen reader, physical keyboard, and physical-device checks were not run. Headless Chrome is not a substitute.
+- Passing smoke tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction and Paper as the visual treatment. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

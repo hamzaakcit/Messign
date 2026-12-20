@@ -43,7 +43,13 @@ The unseen-copy blocker is fixed. The final visual bar is not met. Owner review 
 
 ## Later visual study
 
-A separate static study now sits in `study/`. It does not change `prototype.html` or `prototype.css`. Paper and Ink are typography and material treatments inside Artifact Desk. The study reframes Lucy’s uncertainty as one bouquet or the winter collection, shows both draft previews, and makes no catalog-access claim. The recommendation for owner review is Paper. That recommendation is not final approval, and neither treatment has been integrated into the interactive prototype. See `study/STUDY_NOTES.md`. Study captures were rendered from `8b324c1b`.
+A separate static study sits in `study/`. The first Paper/Ink captures remain in `study/captures/`. The founder selected Paper. The corrected Paper study is in `study/captures/paper-correction/`. See `study/CORRECTION_NOTES.md`.
+
+## Paper correction and integration
+
+The corrected Paper treatment is now in isolated `dir=desk`. One bouquet changes the first line and keeps “Shop the bouquet.” Winter collection keeps the first line and changes the button to “Explore the winter collection.” Reviewing an answer does not change the draft. Using the proposed wording leaves the draft unsaved until Save version. Keep current draft dismisses the suggestion. The desk makes no catalog-access claim.
+
+Integrated captures are in `captures/paper/`. Passing smoke tests are not visual approval. Final visual baseline approval remains open.
 
 ## Product boundary
 

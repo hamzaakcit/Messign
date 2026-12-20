@@ -14,17 +14,19 @@ Open `prototype.html` locally. Query examples:
 | C author review | `?dir=c&lang=en&state=review&role=author&copy=tight&image=stems` |
 | C reviewer comparison | `?dir=c&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
 | Artifact Desk home | `?dir=desk&lang=en&state=home` |
-| Artifact Desk selected first line | `?dir=desk&lang=tr&state=copy&block=body&copy=tight` |
+| Artifact Desk, review one-bouquet change | `?dir=desk&lang=en&state=selected&block=body&answer=bouquet` |
+| Artifact Desk, review collection change | `?dir=desk&lang=en&state=selected&block=cta&answer=collection` |
+| Artifact Desk unsaved bouquet line | `?dir=desk&lang=tr&state=copy&block=body&copy=tight&answer=bouquet` |
 | Artifact Desk reviewer comparison | `?dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
 | Grammar without Lilyana imagery | `?dir=desk&lang=en&state=home&plain=1` |
-| Paper visual study home | `study/study.html?treat=paper&lang=en&state=home` |
+| Corrected Paper study home | `study/study.html?treat=paper&lang=en&state=home` |
 | Ink visual study home | `study/study.html?treat=ink&lang=en&state=home` |
 
-The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is the selected Artifact Desk direction. A, B, and C remain comparison history. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. The selected-direction refinement captures are in `captures/refine/`. The final-baseline captures are in `captures/baseline/`. The later static visual study is in `study/`. It does not change the interactive prototype. All content and customer records are invented.
+The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is the selected Artifact Desk direction with the founder-selected Paper treatment. A, B, and C remain comparison history. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. The selected-direction refinement captures are in `captures/refine/`. The final-baseline captures are in `captures/baseline/`. The first Paper/Ink study is in `study/captures/`. The corrected Paper study is in `study/captures/paper-correction/`. The integrated Paper desk captures are in `captures/paper/`. All content and customer records are invented.
 
 ## Walkthrough
 
-1. On A or C home, apply Lucy's suggested line or resume the draft. On Artifact Desk home, Resume draft is the primary action. Review suggestion opens the selected first line and the proposed sentence; using the suggestion leaves the draft unsaved until Save version.
+1. On A or C home, apply Lucy's suggested line or resume the draft. On Artifact Desk home, Resume draft is the primary action. Lucy asks whether the campaign is for one bouquet or the winter collection. Reviewing an answer shows the exact field change before it enters the draft. Using that wording leaves the draft unsaved until Save version. Keep current draft dismisses the suggestion.
 2. Select the first-line block, edit it, select the image, and choose the bouquet detail. The URL carries both changes through preview and save in this local prototype.
 3. Save version 3. Return to Lucy and resume it; the saved copy and image remain visible.
 4. Request review. The prototype explicitly switches to a simulated reviewer perspective, which can approve version 3. Approval does not schedule or send.
