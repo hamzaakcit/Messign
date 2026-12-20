@@ -115,7 +115,9 @@
         compactInsight: "Lucy",
         currentLine: "Current first line",
         suggestedLine: "Suggested first line",
+        anchoredLine: "This decision belongs to the selected first line.",
         imageWell: "Photograph",
+        footerK: "Footer",
         reviewSafe: "Opening this review does not approve, schedule, or send."
       },
       tr: {
@@ -202,7 +204,9 @@
         compactInsight: "Lucy",
         currentLine: "Mevcut ilk satır",
         suggestedLine: "Önerilen ilk satır",
+        anchoredLine: "Bu karar, seçili ilk satıra aittir.",
         imageWell: "Fotoğraf",
+        footerK: "Alt bilgi",
         reviewSafe: "Bu incelemeyi açmak onaylamaz, zamanlamaz veya göndermez."
       }
     }[lang];
@@ -224,20 +228,23 @@
       const subject = o.subject ?? q.get("headline") ?? copy.subject;
       const kicker = o.kicker || copy.kicker;
       const cta = o.cta ?? q.get("buttonText") ?? (weekend ? copy.ctaWeekend : copy.ctaText);
+      const changed = Array.isArray(o.changed) ? o.changed : [];
       const mark = (id, label, inner) => {
         const on = selected === id;
-        return `<div class="mail-block${on ? " is-selected" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${inner}</div>`;
+        const diff = changed.includes(id);
+        return `<div class="mail-block${on ? " is-selected" : ""}${diff ? " is-changed" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${diff ? `<span class="change-label">${label}</span>` : ""}${inner}</div>`;
       };
+      const brand = plain && dir === "desk" ? "" : `<div class="mail-brand">LILYANA</div>`;
       return `<article class="mail${weekend ? " is-weekend" : ""}">
-        <div class="mail-brand">LILYANA</div>
+        ${brand}
         ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${copy.imageWell}"><span>${copy.imageWell}</span><strong>${copy.hero}</strong></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
         <div class="mail-body">
-          <p class="mail-kicker">${kicker}</p>
+          <p class="mail-kicker${changed.includes("audience") ? " is-changed" : ""}">${changed.includes("audience") ? `<span class="change-label">${copy.audienceK}</span>` : ""}${kicker}</p>
           ${mark("headline", copy.headline, `<h2>${escapeHTML(subject)}</h2>`)}
           ${mark("body", copy.body, `<p>${escapeHTML(bodyText)}</p>`)}
           ${mark("cta", copy.cta, `<span class="mail-cta">${escapeHTML(cta)}</span>`)}
         </div>
-        <div class="mail-foot">${o.foot || copy.mailFoot}</div>
+        <div class="mail-foot${changed.includes("foot") ? " is-changed" : ""}">${changed.includes("foot") ? `<span class="change-label">${copy.footerK}</span>` : ""}${o.foot || copy.mailFoot}</div>
       </article>`;
     }
 
@@ -300,11 +307,23 @@
     }
 
     function approvedEmail() {
-      return mail({ image: q.get("image") || "winter", body: q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig), subject: q.get("headline") ?? copy.subject });
+      return mail({
+        image: q.get("image") || "winter",
+        body: q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig),
+        subject: q.get("headline") ?? copy.subject,
+        changed: dir === "desk" ? ["audience", "hero", "headline", "body", "cta", "foot"] : []
+      });
     }
 
     function currentEmail() {
-      return mail({ image: "weekend", subject: copy.nowSubject, body: copy.nowBody, kicker: copy.nowKicker, foot: copy.nowFoot });
+      return mail({
+        image: "weekend",
+        subject: copy.nowSubject,
+        body: copy.nowBody,
+        kicker: copy.nowKicker,
+        foot: copy.nowFoot,
+        changed: dir === "desk" ? ["audience", "hero", "headline", "body", "cta", "foot"] : []
+      });
     }
 
     function approvalBlock() {
@@ -648,7 +667,7 @@
     function homeDesk() {
       return `<div class="shell">
         <aside class="rail">
-          <p class="logo">MESSIGN</p>
+          <p class="logo">${plain ? "" : "MESSIGN"}</p>
           <button type="button" data-go="home" ${["customers", "journeys", "campaigns"].includes(state) ? "" : 'aria-current="page"'}>${copy.lucy}</button>
           <p class="group">${copy.records}</p>
           <button type="button" data-go="customers" ${state === "customers" ? 'aria-current="page"' : ""}>${copy.customers}</button>
@@ -656,7 +675,7 @@
           <button type="button" data-go="campaigns" ${state === "campaigns" ? 'aria-current="page"' : ""}>${copy.campaigns}</button>
         </aside>
         <div class="pane">
-          <div class="mobile-head"><span>MESSIGN</span><span>${copy.lucy}</span></div>
+          <div class="mobile-head"><span class="logo">${plain ? "" : "MESSIGN"}</span><span>${copy.lucy}</span></div>
           ${recordsRow()}
           <main class="main">${homeMainDesk()}</main>
         </div>
@@ -689,13 +708,19 @@
           </div>
           ${chips()}
           ${inspectPanel()}
+          ${saved ? "" : `<aside class="lucy-compact">
+            <p class="lucy-kicker">${copy.compactInsight}</p>
+            <p class="lucy-reason">${copy.lucyInsight}</p>
+            <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+          </aside>`}
           <div class="workbench">
-            <div class="proof">${mail({ image: q.get("image") || "winter" })}</div>
+            <div class="proof">${mail({ image: q.get("image") || "winter", selected: saved ? "" : "body" })}</div>
             <aside class="lucy">
               <p class="lucy-kicker">${copy.compactInsight}</p>
               <h2>${copy.lucyTitle}</h2>
               <p class="lucy-reason">${saved ? copy.returnSaved : copy.lucyInsight}</p>
-              ${saved ? progress() : `<p class="field-kicker">${copy.currentLine}</p>
+              ${saved ? progress() : `<p class="anchor-note">${copy.anchoredLine}</p>
+              <p class="field-kicker">${copy.currentLine}</p>
               <p class="current-line">${escapeHTML(currentBody)}</p>
               <p class="field-kicker">${copy.suggestedLine}</p>
               <p class="suggest">${copy.lucySuggest}</p>
@@ -767,27 +792,24 @@
     function keepSelectedVisible() {
       if (dir !== "desk" || typeof window === "undefined" || window.innerWidth > 720) return;
       const selected = document.querySelector(".mail-block.is-selected");
-      const tray = document.querySelector(".desk-edit.is-editing .tools");
-      if (!selected || !tray) return;
-      const trayTop = tray.getBoundingClientRect().top;
+      const tools = document.querySelector(".desk-edit.is-editing .tools");
+      if (!selected) return;
       const topSafe = 10;
-      const gap = 12;
       const rect = selected.getBoundingClientRect();
-      const available = trayTop - gap - topSafe;
-      if (rect.height <= available) {
-        if (rect.bottom > trayTop - gap) window.scrollBy(0, rect.bottom - (trayTop - gap));
-        const after = selected.getBoundingClientRect();
-        if (after.top < topSafe) window.scrollBy(0, after.top - topSafe);
-      } else if (rect.top > topSafe || rect.top < 0) {
-        window.scrollBy(0, rect.top - topSafe);
-      }
+      if (rect.top < topSafe) window.scrollBy(0, rect.top - topSafe);
       const field = document.getElementById("active-edit");
+      const label = document.querySelector(".desk-edit.is-editing .edit-label");
+      const actions = document.querySelector(".desk-edit.is-editing .editor-actions");
       if (field && document.activeElement === field) {
-        const fieldRect = field.getBoundingClientRect();
-        const trayNow = tray.getBoundingClientRect();
-        if (fieldRect.top < trayNow.top + 8 || fieldRect.bottom > trayNow.bottom - 8) {
-          field.scrollIntoView({ block: "nearest" });
-        }
+        const viewportBottom = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+        const needed = [selected, label, field, actions].filter(Boolean);
+        const last = needed[needed.length - 1].getBoundingClientRect();
+        if (last.bottom > viewportBottom - 8) window.scrollBy(0, last.bottom - (viewportBottom - 8));
+        const first = selected.getBoundingClientRect();
+        if (first.top < topSafe) window.scrollBy(0, first.top - topSafe);
+      } else if (tools) {
+        const toolsRect = tools.getBoundingClientRect();
+        if (toolsRect.top > window.innerHeight - 48) tools.scrollIntoView({ block: "nearest" });
       }
     }
     keepSelectedVisible();
