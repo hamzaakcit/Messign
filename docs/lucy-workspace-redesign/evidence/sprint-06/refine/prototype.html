@@ -117,8 +117,18 @@
         suggestedLine: "Suggested first line",
         anchoredLine: "This decision belongs to the selected first line.",
         imageWell: "Photograph",
+        imageHidden: "Hidden in this view",
         footerK: "Footer",
-        reviewSafe: "Opening this review does not approve, schedule, or send."
+        reviewSafe: "Opening this review does not approve, schedule, or send.",
+        lucyDeskTitle: "Selected first line",
+        lucyCanSee: "Lucy can read",
+        lucyCannotKnow: "Lucy cannot know",
+        lucySeen: "The first line says “selection.” The button on this draft says “Shop the bouquet.”",
+        lucyUnknown: "The catalog is not in this draft. Lucy cannot tell whether “selection” names more than this bouquet.",
+        lucyDeskInsight: "The first line says “selection.” The button says “Shop the bouquet.” Lucy cannot see the catalog.",
+        materialChange: "Material change",
+        audienceFrom: "Returning customers",
+        audienceTo: "All customers"
       },
       tr: {
         banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
@@ -206,8 +216,18 @@
         suggestedLine: "Önerilen ilk satır",
         anchoredLine: "Bu karar, seçili ilk satıra aittir.",
         imageWell: "Fotoğraf",
+        imageHidden: "Bu görünümde gizli",
         footerK: "Alt bilgi",
-        reviewSafe: "Bu incelemeyi açmak onaylamaz, zamanlamaz veya göndermez."
+        reviewSafe: "Bu incelemeyi açmak onaylamaz, zamanlamaz veya göndermez.",
+        lucyDeskTitle: "Seçili ilk satır",
+        lucyCanSee: "Lucy okuyabilir",
+        lucyCannotKnow: "Lucy bilemez",
+        lucySeen: "İlk satır “seçki” diyor. Bu taslaktaki düğme “Buketi gör” diyor.",
+        lucyUnknown: "Katalog bu taslakta yok. Lucy, “seçki”nin bu buketten fazlasını adlandırıp adlandırmadığını bilemez.",
+        lucyDeskInsight: "İlk satır “seçki” diyor. Düğme “Buketi gör” diyor. Lucy kataloğu göremez.",
+        materialChange: "Önemli değişiklik",
+        audienceFrom: "Geri dönen müşteriler",
+        audienceTo: "Tüm müşteriler"
       }
     }[lang];
 
@@ -237,7 +257,7 @@
       const brand = plain && dir === "desk" ? "" : `<div class="mail-brand">LILYANA</div>`;
       return `<article class="mail${weekend ? " is-weekend" : ""}">
         ${brand}
-        ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${copy.imageWell}"><span>${copy.imageWell}</span><strong>${copy.hero}</strong></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
+        ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${copy.imageWell}"><span>${copy.imageWell}</span><strong>${copy.imageHidden}</strong></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
         <div class="mail-body">
           <p class="mail-kicker${changed.includes("audience") ? " is-changed" : ""}">${changed.includes("audience") ? `<span class="change-label">${copy.audienceK}</span>` : ""}${kicker}</p>
           ${mark("headline", copy.headline, `<h2>${escapeHTML(subject)}</h2>`)}
@@ -250,7 +270,7 @@
 
     function chips(audienceLabel) {
       const aud = audienceLabel || copy.audience;
-      return `<div class="row">
+      return `<div class="row${dir === "desk" ? " context-strip" : ""}">
         <button class="chip" type="button" data-inspect="brand"><span class="k">${copy.brandK}</span> ${copy.brand}</button>
         <button class="chip" type="button" data-inspect="audience"><span class="k">${copy.audienceK}</span> ${aud}</button>
         <button class="chip" type="button" data-inspect="channel"><span class="k">${copy.channelK}</span> ${copy.channel}</button>
@@ -409,9 +429,13 @@
 
     function deskReviewBlock() {
       return `<section class="desk-review">
-        <p class="risk-lead">${copy.riskTitle}</p>
+        <div class="audience-decision">
+          <p class="decision-kicker">${copy.materialChange}</p>
+          <p class="risk-lead">${copy.riskTitle}</p>
+          <p class="audience-shift"><span>${copy.audienceFrom}</span><span aria-hidden="true">→</span><span>${copy.audienceTo}</span></p>
+          <p class="note prior-approval">${copy.priorApproval}</p>
+        </div>
         <p class="change-summary">${copy.changedFields}</p>
-        <p class="note prior-approval">${copy.priorApproval}</p>
         <p class="role-tag">${role === "reviewer" ? copy.reviewerRole : copy.authorRole}</p>
         <p class="note">${copy.reviewSafe}</p>
         <div class="compare">
@@ -710,16 +734,22 @@
           ${inspectPanel()}
           ${saved ? "" : `<aside class="lucy-compact">
             <p class="lucy-kicker">${copy.compactInsight}</p>
-            <p class="lucy-reason">${copy.lucyInsight}</p>
-            <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+            <p class="lucy-reason">${copy.lucyDeskInsight}</p>
+            <div class="row lucy-actions">
+              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+              <button class="btn" type="button" data-go="work">${copy.keep}</button>
+            </div>
           </aside>`}
           <div class="workbench">
             <div class="proof">${mail({ image: q.get("image") || "winter", selected: saved ? "" : "body" })}</div>
             <aside class="lucy">
               <p class="lucy-kicker">${copy.compactInsight}</p>
-              <h2>${copy.lucyTitle}</h2>
-              <p class="lucy-reason">${saved ? copy.returnSaved : copy.lucyInsight}</p>
-              ${saved ? progress() : `<p class="anchor-note">${copy.anchoredLine}</p>
+              <h2>${copy.lucyDeskTitle}</h2>
+              <p class="anchor-note">${copy.anchoredLine}</p>
+              ${saved ? `<p class="lucy-reason">${copy.returnSaved}</p>${progress()}` : `<p class="evidence-kicker">${copy.lucyCanSee}</p>
+              <p class="evidence-seen">${copy.lucySeen}</p>
+              <p class="evidence-kicker">${copy.lucyCannotKnow}</p>
+              <p class="evidence-limit">${copy.lucyUnknown}</p>
               <p class="field-kicker">${copy.currentLine}</p>
               <p class="current-line">${escapeHTML(currentBody)}</p>
               <p class="field-kicker">${copy.suggestedLine}</p>
@@ -730,10 +760,10 @@
               </div>`}
             </aside>
           </div>
-          <div class="also">
+          <div class="also desk-ledger">
             <span>${copy.unfinishedLead}</span>
             <button type="button" data-go="journeys"><span class="mono">${copy.journeyId}</span><span>${copy.journey}</span></button>
-            <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign} · ${copy.campaignState}</span></button>
+            <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign}</span><span class="ledger-state">${copy.campaignState}</span></button>
           </div>
         </section>
       </div>`;

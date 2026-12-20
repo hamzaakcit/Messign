@@ -59,9 +59,14 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.doesNotMatch(home.app.innerHTML, /craft candidate|görsel aday|candidate-label/);
     assert.match(home.app.innerHTML, lang === 'en' ? /Current first line/ : /Mevcut ilk satır/);
     assert.match(home.app.innerHTML, lang === 'en' ? /This decision belongs to the selected first line/ : /Bu karar, seçili ilk satıra aittir/);
+    assert.match(home.app.innerHTML, lang === 'en' ? /Lucy cannot know/ : /Lucy bilemez/);
+    assert.match(home.app.innerHTML, lang === 'en' ? /cannot see the catalog/ : /kataloğu göremez/);
+    assert.doesNotMatch(home.app.innerHTML, lang === 'en' ? /photograph shows one winter bouquet/ : /fotoğrafta ise tek bir kış buketi/);
+    assert.match(home.app.innerHTML, /class="also desk-ledger"/);
     const plainHome = render(base + '&state=home&plain=1');
     assert.doesNotMatch(plainHome.app.innerHTML, />MESSIGN</);
     assert.match(plainHome.app.innerHTML, /mail-hero-plain/);
+    assert.match(plainHome.app.innerHTML, lang === 'en' ? /Hidden in this view/ : /Bu görünümde gizli/);
   }
 
   const editing = render(base + '&state=copy&block=body&copy=tight');
@@ -102,8 +107,13 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   assert.match(reviewer.app.innerHTML, /lilyana-weekend-hero.jpg/);
   if (dir === 'desk') {
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /Audience expands from returning customers to all customers/ : /Kitle, geri dönen müşterilerden tüm müşterilere genişliyor/);
+    assert.match(reviewer.app.innerHTML, /class="audience-decision"/);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /Material change/ : /Önemli değişiklik/);
     assert.match(reviewer.app.innerHTML, /mail-block is-changed/);
     assert.match(reviewer.app.innerHTML, /mail-kicker is-changed/);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? />Approve</ : />Onayla</);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /disabled>Schedule</ : /disabled>Zamanla</);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /disabled>Send</ : /disabled>Gönder</);
     assert.match(reviewer.app.innerHTML, lang === 'en' ? /Version 3 approval does not cover version 4/ : /Sürüm 3 onayı sürüm 4/);
     assert.doesNotMatch(reviewer.app.innerHTML, lang === 'en' ? /The audience change returned EM-204 to review/ : /Kitle değişikliği EM-204/);
     assert.doesNotMatch(reviewer.app.innerHTML, /v3 approved → v4 waiting for review|s3 onaylandı → s4 inceleme bekliyor/);
