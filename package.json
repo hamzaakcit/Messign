@@ -39,6 +39,9 @@
     "server",
     "sdk"
   ],
+  "overrides": {
+    "unzipper": "0.12.5"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
     "@playwright/test": "^1.58.2",

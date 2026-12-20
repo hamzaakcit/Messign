@@ -56,14 +56,61 @@ async function extractDocx(filePath: string): Promise<string> {
   return result.value?.trim() ?? '';
 }
 
+function csvEscape(value: string): string {
+  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
+function formulaResultText(result: unknown): string {
+  if (result == null) return '';
+  if (typeof result === 'boolean') return result ? 'TRUE' : 'FALSE';
+  if (typeof result === 'number' || typeof result === 'string') return String(result);
+  if (result instanceof Date) return result.toISOString();
+  if (typeof result === 'object' && 'error' in result && typeof result.error === 'string') {
+    return result.error;
+  }
+  return '';
+}
+
+function cellDisplayText(value: unknown): string {
+  if (value == null || value === '') return '';
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (typeof value === 'number' || typeof value === 'string') return String(value);
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value !== 'object') return '';
+
+  if ('richText' in value && Array.isArray(value.richText)) {
+    return value.richText
+      .map((part) => (part && typeof part === 'object' && 'text' in part ? String(part.text ?? '') : ''))
+      .join('');
+  }
+  if ('formula' in value || 'sharedFormula' in value) {
+    return formulaResultText('result' in value ? value.result : undefined);
+  }
+  if ('text' in value && value.text != null) return String(value.text);
+  if ('error' in value && value.error != null) return String(value.error);
+  if ('result' in value) return formulaResultText(value.result);
+  return '';
+}
+
 async function extractXlsx(filePath: string): Promise<string> {
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.readFile(filePath);
+  const ExcelJS = (await import('exceljs')).default;
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+
   let text = '';
-  for (const sheetName of workbook.SheetNames) {
-    const sheet = workbook.Sheets[sheetName];
-    const csv = XLSX.utils.sheet_to_csv(sheet);
-    if (csv.trim()) text += `Sheet: ${sheetName}\n${csv.trim()}\n\n`;
+  for (const sheet of workbook.worksheets) {
+    const lines: string[] = [];
+    for (let rowNumber = 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
+      const row = sheet.getRow(rowNumber);
+      const cells: string[] = [];
+      for (let columnNumber = 1; columnNumber <= sheet.columnCount; columnNumber += 1) {
+        cells.push(csvEscape(cellDisplayText(row.getCell(columnNumber).value)));
+      }
+      lines.push(cells.join(','));
+    }
+    const csv = lines.join('\n');
+    if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
   }
   return text.trim();
 }
