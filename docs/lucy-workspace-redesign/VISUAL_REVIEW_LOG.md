@@ -224,6 +224,38 @@ Inspected findings:
 
 Final visual baseline approval remains open. Sprint 07 has not started.
 
+## Sprint 06 Artifact Desk final-baseline pass · 2026-12-21
+
+Source commit `0a9181aa86d37e5724c5d92f4cecc318635ee964`. Evidence: `evidence/sprint-06/refine/captures/baseline/`. Compared with the selected-direction refinement at `99fdd3b9`.
+
+| Date | Subject | Viewport | Files | Notes |
+|---|---|---|---|---|
+| 2026-12-21 | Artifact Desk home, selected first line, review | 1440 × 900, 390 × 844, 320 × 844 | `captures/baseline/desk-*-{en,tr}-*.png` | English and Turkish. Synthetic Lilyana EM-204. |
+| 2026-12-21 | Mobile suggestion walkthrough | 390 × 844 | `captures/baseline/walkthrough/` | Home proposed sentence, Review suggestion, used unsaved line, saved version. |
+| 2026-12-21 | Simulated keyboard | 390 × 480, 320 × 480 | `desk-copy-*-keyboard.png` | Reduced viewport after focusing the first-line field. Not a physical keyboard. |
+| 2026-12-21 | Photograph and wordmark hidden | 1440 × 900 | `desk-plain-home-*-1440.png`, `desk-plain-review-*-1440.png`, `closeups/` | Labeled image well; Messign wordmark omitted. |
+| 2026-12-21 | Comparison with `99fdd3b9` | 1440, 390, 320 | `captures/baseline/comparisons/` | Selected-direction refinement versus this final-baseline pass. |
+| 2026-12-21 | 200% zoom, focus, contrast, reduced motion, overflow | 1440, 390, 320 | `desk-home-*-1440-zoom200.png`, `measurements.json` | Headless Chrome measurements. |
+
+Compared with `99fdd3b9`:
+- The previous home offered Apply suggested line on mobile and 200% zoom without showing the proposed sentence. This pass shows the exact proposed sentence, makes Resume draft the only primary home action, and opens Review suggestion without changing the draft.
+- The previous home kept Lucy’s note at the top of the right column and left unfinished work as thin ruled rows. This pass aligns the note to the selected line, lifts the email sheet, sets the task title in serif, and places unfinished records as slips under the artifact.
+- Desktop editing still keeps Lucy above the first-line tools. Review still places Schedule and Send reasons beside the disabled controls.
+
+Inspected findings:
+- At 1440, EN and TR home show Resume draft as the only primary action, the selected first line, the aligned Lucy note, and both unfinished records.
+- Photograph-hidden home keeps the serif title, composed image well, aligned note, and unfinished slips without the photograph or wordmark.
+- At 390 and 320, the first viewport shows the proposed sentence, Review suggestion, and the selected first line.
+- The mobile walkthrough shows the proposed sentence in the editor, then the used line as an unsaved editable draft, then the saved version.
+- Review shows Schedule and Send reasons beside the disabled controls in English and Turkish.
+- At 320 in Turkish, the simulated keyboard view keeps the selected line, field label, focused input, and actions visible.
+- Sampled contrast, overflow, focus, and reduced motion were checked in headless Chrome. Title measured 13.87:1 against the desk ground. Muted kickers measured 5.78:1. Cobalt buttons measured 6.57:1.
+- 200% zoom shows the proposed sentence and Review suggestion; the selected first line sits below the fold.
+- Desktop editing still leaves paper below the composed desk.
+- Screen reader, physical-device keyboards, and participant review were not run.
+
+The unseen-copy blocker is fixed. The final visual bar is not met. Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

@@ -18,11 +18,11 @@ Open `prototype.html` locally. Query examples:
 | Artifact Desk reviewer comparison | `?dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
 | Grammar without Lilyana imagery | `?dir=desk&lang=en&state=home&plain=1` |
 
-The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is the selected Artifact Desk direction. A, B, and C remain comparison history. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. The selected-direction refinement captures are in `captures/refine/`. All content and customer records are invented.
+The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is the selected Artifact Desk direction. A, B, and C remain comparison history. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. The selected-direction refinement captures are in `captures/refine/`. The final-baseline captures are in `captures/baseline/`. All content and customer records are invented.
 
 ## Walkthrough
 
-1. On A or C home, apply Lucy's suggested line or resume the draft.
+1. On A or C home, apply Lucy's suggested line or resume the draft. On Artifact Desk home, Resume draft is the primary action. Review suggestion opens the selected first line and the proposed sentence; using the suggestion leaves the draft unsaved until Save version.
 2. Select the first-line block, edit it, select the image, and choose the bouquet detail. The URL carries both changes through preview and save in this local prototype.
 3. Save version 3. Return to Lucy and resume it; the saved copy and image remain visible.
 4. Request review. The prototype explicitly switches to a simulated reviewer perspective, which can approve version 3. Approval does not schedule or send.

@@ -1,0 +1,623 @@
+{
+  "commit": "0a9181aa86d37e5724c5d92f4cecc318635ee964",
+  "comparedWith": "99fdd3b96bec68544ee7a269766cec394336bbe8",
+  "frames": [
+    {
+      "name": "desk-home-en-1440",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-en-390",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-en-320",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-en-1440",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-copy-en-390",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-en-320",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-review-en-1440",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-review-en-390",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-en-320",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-plain-home-en-1440",
+      "query": "dir=desk&lang=en&state=home&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-plain-review-en-1440",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-en-1440-zoom200",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 720,
+        "height": 450
+      },
+      "overflowX": false,
+      "scrollWidth": 720,
+      "clientWidth": 720
+    },
+    {
+      "name": "desk-home-en-390-full",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-en-390-full",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-en-320-full",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-suggest-en-1440",
+      "query": "dir=desk&lang=en&state=selected&block=body",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-suggest-en-390",
+      "query": "dir=desk&lang=en&state=selected&block=body",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-tr-1440",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-tr-390",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-tr-320",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-tr-1440",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-copy-tr-390",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-tr-320",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-review-tr-1440",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-review-tr-390",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-tr-320",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-plain-home-tr-1440",
+      "query": "dir=desk&lang=tr&state=home&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-plain-review-tr-1440",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-tr-1440-zoom200",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 720,
+        "height": 450
+      },
+      "overflowX": false,
+      "scrollWidth": 720,
+      "clientWidth": 720
+    },
+    {
+      "name": "desk-home-tr-390-full",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-tr-390-full",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-review-tr-320-full",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-suggest-tr-1440",
+      "query": "dir=desk&lang=tr&state=selected&block=body",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-suggest-tr-390",
+      "query": "dir=desk&lang=tr&state=selected&block=body",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-copy-en-390-keyboard",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 480
+      },
+      "keyboard": [
+        {
+          "sel": ".mail-block.is-selected",
+          "visible": true,
+          "top": 124,
+          "bottom": 179
+        },
+        {
+          "sel": ".edit-label",
+          "visible": true,
+          "top": 289,
+          "bottom": 304
+        },
+        {
+          "sel": "#active-edit",
+          "visible": true,
+          "top": 308,
+          "bottom": 367
+        },
+        {
+          "sel": ".editor-actions",
+          "visible": true,
+          "top": 377,
+          "bottom": 437
+        }
+      ]
+    },
+    {
+      "name": "desk-copy-en-320-keyboard",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 480
+      },
+      "keyboard": [
+        {
+          "sel": ".mail-block.is-selected",
+          "visible": true,
+          "top": 124,
+          "bottom": 179
+        },
+        {
+          "sel": ".edit-label",
+          "visible": true,
+          "top": 289,
+          "bottom": 304
+        },
+        {
+          "sel": "#active-edit",
+          "visible": true,
+          "top": 308,
+          "bottom": 367
+        },
+        {
+          "sel": ".editor-actions",
+          "visible": true,
+          "top": 377,
+          "bottom": 437
+        }
+      ]
+    },
+    {
+      "name": "desk-copy-tr-390-keyboard",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 390,
+        "height": 480
+      },
+      "keyboard": [
+        {
+          "sel": ".mail-block.is-selected",
+          "visible": true,
+          "top": 123,
+          "bottom": 178
+        },
+        {
+          "sel": ".edit-label",
+          "visible": true,
+          "top": 288,
+          "bottom": 303
+        },
+        {
+          "sel": "#active-edit",
+          "visible": true,
+          "top": 307,
+          "bottom": 366
+        },
+        {
+          "sel": ".editor-actions",
+          "visible": true,
+          "top": 376,
+          "bottom": 437
+        }
+      ]
+    },
+    {
+      "name": "desk-copy-tr-320-keyboard",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 480
+      },
+      "keyboard": [
+        {
+          "sel": ".mail-block.is-selected",
+          "visible": true,
+          "top": 123,
+          "bottom": 178
+        },
+        {
+          "sel": ".edit-label",
+          "visible": true,
+          "top": 288,
+          "bottom": 304
+        },
+        {
+          "sel": "#active-edit",
+          "visible": true,
+          "top": 308,
+          "bottom": 366
+        },
+        {
+          "sel": ".editor-actions",
+          "visible": true,
+          "top": 376,
+          "bottom": 437
+        }
+      ]
+    },
+    {
+      "name": "walkthrough-en",
+      "proposalVisible": {
+        "visible": true,
+        "text": "Returning customers can shop the winter bouquet through Sunday.",
+        "top": 643
+      },
+      "used": {
+        "unsaved": true,
+        "line": "Returning customers can shop the winter bouquet through Sunday.",
+        "field": "Returning customers can shop the winter bouquet through Sunday."
+      }
+    },
+    {
+      "name": "walkthrough-tr",
+      "proposalVisible": {
+        "visible": true,
+        "text": "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+        "top": 628
+      },
+      "used": {
+        "unsaved": true,
+        "line": "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+        "field": "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir."
+      }
+    }
+  ],
+  "contrastNote": "Transparent backgrounds were measured against the desk ground #e7edf3, not black.",
+  "contrastSamples": [
+    {
+      "sel": "h1",
+      "color": "rgb(20, 32, 51)",
+      "background": "rgba(0, 0, 0, 0)",
+      "fg": "#142033",
+      "bg": "#e7edf3",
+      "ratio": 13.87
+    },
+    {
+      "sel": ".lucy-reason, .evidence-seen",
+      "color": "rgb(36, 51, 78)",
+      "background": "rgba(0, 0, 0, 0)",
+      "fg": "#24334e",
+      "bg": "#e7edf3",
+      "ratio": 10.74
+    },
+    {
+      "sel": ".kicker-id",
+      "color": "rgb(77, 92, 112)",
+      "background": "rgba(0, 0, 0, 0)",
+      "fg": "#4d5c70",
+      "bg": "#e7edf3",
+      "ratio": 5.78
+    },
+    {
+      "sel": ".btn.primary",
+      "color": "rgb(255, 255, 255)",
+      "background": "rgb(40, 85, 197)",
+      "fg": "#ffffff",
+      "bg": "#2855c5",
+      "ratio": 6.57
+    }
+  ],
+  "reducedMotion": {
+    "animation": "none",
+    "transition": "0s"
+  },
+  "mobileHome": {
+    "compactDisplay": "flex",
+    "proposal": {
+      "text": "Returning customers can shop the winter bouquet through Sunday.",
+      "top": 408,
+      "bottom": 451,
+      "inView": true
+    },
+    "review": {
+      "text": "Review suggestion",
+      "top": 461,
+      "bottom": 497,
+      "inView": true
+    },
+    "primary": {
+      "text": "Resume draft",
+      "top": 196,
+      "bottom": 232,
+      "inView": true
+    },
+    "selected": {
+      "top": 701,
+      "bottom": 756,
+      "inView": true
+    }
+  },
+  "zoom200": {
+    "proposal": {
+      "top": 334,
+      "bottom": 356,
+      "inView": true,
+      "text": "Returning customers can shop the winter bouquet through Sunday."
+    },
+    "review": {
+      "top": 366,
+      "bottom": 402,
+      "inView": true,
+      "text": "Review suggestion"
+    },
+    "selectedInFirstViewport": false,
+    "selectedTop": 573
+  }
+}

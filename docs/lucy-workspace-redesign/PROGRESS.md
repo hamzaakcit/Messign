@@ -1,12 +1,12 @@
 # Progress
 
-**Updated:** 2026-12-20
+**Updated:** 2026-12-21
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
-**Sprint status:** ARTIFACT DESK FIRST-LINE CANDIDATE — OWNER REVIEW PENDING
+**Sprint status:** ARTIFACT DESK SELECTED — FINAL VISUAL BASELINE OPEN
 **Next sprint:** Sprint 07 has not started.
 
-No visual direction is selected. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
+Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
 
 ## Completed work
 
@@ -153,6 +153,17 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
 - Artifact Desk remains the selected direction. Final visual baseline approval is still open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+## Sprint 06 Artifact Desk final-baseline blockers
+
+- Branch head before this pass was verified as `705f712075927502b116deedf2f6d92caf858f4b`.
+- Kept Artifact Desk selected. Resume draft is the only primary home action. Mobile and 200% zoom show the exact proposed sentence before any copy change. Review suggestion opens the selected line and proposal in the editor. Using the suggestion leaves the line editable and unsaved until Save version.
+- Rebuilt the desk home as one composition: serif task title, lifted email sheet, Lucy’s note aligned to the selected line, and unfinished records as slips under the artifact. Photograph-hidden mode still omits the photograph and Messign wordmark.
+- Desktop editing still keeps Lucy above the first-line tools. Review still places Schedule and Send reasons beside the disabled controls.
+- Fresh EN/TR captures from source commit `0a9181aa` are in `evidence/sprint-06/refine/captures/baseline/`, including desktop, 390, 320, photograph-hidden views, selected-line editing, review, simulated keyboard, 200% zoom, a mobile walkthrough of the proposed text and resulting state, and comparisons with `99fdd3b9`.
+- Inspected: 390 and 320 home show the proposed sentence and the selected first line. 200% zoom shows the proposed sentence and Review suggestion; the selected line sits below the fold. Screen reader and physical-device keyboards were not run.
+- Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
+- The unseen-copy blocker is fixed. The composition is more specific than `99fdd3b9`, but the final visual bar is not met: the photograph-hidden desk is clearer and still quiet, and desktop editing still leaves paper below the composed desk. Final visual baseline approval remains open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Owner review of the selected Artifact Desk refinement against the `cc6bc041` authorship captures. Final visual baseline approval remains open. Keep Sprint 07 and production implementation paused.
+Owner review of the Artifact Desk final-baseline pass against the `99fdd3b9` refinement captures. Final visual baseline approval remains open. Keep Sprint 07 and production implementation paused.
