@@ -1083,8 +1083,10 @@ body.dir-desk {
 
 @media (max-width: 1100px) {
   .dir-desk .workbench, .dir-desk .desk-edit-body, .dir-desk .composer-desk { grid-template-columns: 1fr; }
+  .dir-desk .workbench { flex: none; min-height: auto; }
   .dir-desk .lucy { border-left: 0; border-top: 1px solid #d5dbe8; }
   .dir-desk .desk-edit-body .proof { border-right: 0; border-bottom: 1px solid #d5dbe8; }
+  .dir-desk .also { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -1151,9 +1153,10 @@ body.dir-desk {
   .dir-desk .tools .editor-actions .btn { width: auto; flex: 1; text-align: center; }
   .dir-desk .tools .field-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding-top: 10px; border-top: 1px solid #d5dbe8; }
   .dir-desk .tools .field-picker button { min-height: 36px; padding: 4px; text-align: center; font-size: 11px; margin: 0; }
-  body.keyboard-open.dir-desk .desk-edit.is-editing .tools { max-height: min(34vh, 220px); }
+  body.keyboard-open.dir-desk .desk-edit.is-editing .tools { max-height: min(38vh, 240px); }
   body.keyboard-open.dir-desk .desk-edit.is-editing .field-picker { display: none; }
   body.keyboard-open.dir-desk .desk-edit.is-editing #active-edit { min-height: 56px; }
+  body.keyboard-open.dir-desk .desk-edit.is-editing .tools { overflow-y: auto; }
 }
 
 @media (max-width: 360px) {
