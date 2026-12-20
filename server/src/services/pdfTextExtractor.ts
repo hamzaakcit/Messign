@@ -1,6 +1,10 @@
 import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import { resolve, extname } from 'path';
+import ssf from 'ssf';
+import type { Cell } from 'exceljs';
+
+const formatSpreadsheetValue = ssf.format;
 
 const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
 
@@ -56,27 +60,62 @@ async function extractDocx(filePath: string): Promise<string> {
   return result.value?.trim() ?? '';
 }
 
+/** Knowledge-base multipart uploads are capped at 50 MiB. */
+export const KNOWLEDGE_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Extraction bounds for uploaded workbooks. A 50 MiB .xlsx can declare Excel's
+ * full 1,048,576 × 16,384 grid from a single distant cell, so parsing is capped
+ * well below that grid and at the same byte budget as the upload policy.
+ */
+export const XLSX_MAX_ROWS_PER_SHEET = 20_000;
+export const XLSX_MAX_COLUMNS_PER_SHEET = 256;
+export const XLSX_MAX_CELLS = 500_000;
+export const XLSX_MAX_OUTPUT_CHARS = KNOWLEDGE_UPLOAD_MAX_BYTES;
+
 function csvEscape(value: string): string {
   if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
   return value;
 }
 
-function formulaResultText(result: unknown): string {
+function excelSerialFromDate(date: Date): number {
+  return date.getTime() / 86_400_000 + 25569;
+}
+
+function formatNumericDisplay(value: number | Date, numFmt: string | undefined): string {
+  const serial = value instanceof Date ? excelSerialFromDate(value) : value;
+  if (!numFmt || numFmt === 'General') {
+    return value instanceof Date ? formatSpreadsheetValue(14, serial) : String(value);
+  }
+  // ExcelJS reports built-in format 14 as mm-dd-yy; sheet_to_csv rendered that id as m/d/yy.
+  const format = numFmt === 'mm-dd-yy' ? 14 : numFmt;
+  try {
+    return formatSpreadsheetValue(format, serial);
+  } catch {
+    return value instanceof Date ? formatSpreadsheetValue(14, serial) : String(value);
+  }
+}
+
+function formulaResultText(result: unknown, numFmt: string | undefined): string {
   if (result == null) return '';
   if (typeof result === 'boolean') return result ? 'TRUE' : 'FALSE';
-  if (typeof result === 'number' || typeof result === 'string') return String(result);
-  if (result instanceof Date) return result.toISOString();
+  if (typeof result === 'number') return formatNumericDisplay(result, numFmt);
+  if (typeof result === 'string') return result;
+  if (result instanceof Date) return formatNumericDisplay(result, numFmt);
   if (typeof result === 'object' && 'error' in result && typeof result.error === 'string') {
     return result.error;
   }
   return '';
 }
 
-function cellDisplayText(value: unknown): string {
+function cellDisplayText(cell: Cell): string {
+  const value = cell.value;
+  const numFmt = cell.numFmt;
   if (value == null || value === '') return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  if (typeof value === 'number' || typeof value === 'string') return String(value);
-  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'number') return formatNumericDisplay(value, numFmt);
+  if (typeof value === 'string') return value;
+  if (value instanceof Date) return formatNumericDisplay(value, numFmt);
   if (typeof value !== 'object') return '';
 
   if ('richText' in value && Array.isArray(value.richText)) {
@@ -85,32 +124,54 @@ function cellDisplayText(value: unknown): string {
       .join('');
   }
   if ('formula' in value || 'sharedFormula' in value) {
-    return formulaResultText('result' in value ? value.result : undefined);
+    return formulaResultText('result' in value ? value.result : undefined, numFmt);
   }
   if ('text' in value && value.text != null) return String(value.text);
   if ('error' in value && value.error != null) return String(value.error);
-  if ('result' in value) return formulaResultText(value.result);
+  if ('result' in value) return formulaResultText(value.result, numFmt);
   return '';
 }
 
 async function extractXlsx(filePath: string): Promise<string> {
+  const fileStat = await stat(filePath);
+  if (fileStat.size > KNOWLEDGE_UPLOAD_MAX_BYTES) {
+    throw new Error(`Workbook exceeds knowledge-base upload limit of ${KNOWLEDGE_UPLOAD_MAX_BYTES} bytes`);
+  }
+
   const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(filePath);
 
   let text = '';
+  let processedCells = 0;
   for (const sheet of workbook.worksheets) {
+    const rowLimit = Math.min(sheet.rowCount, XLSX_MAX_ROWS_PER_SHEET);
+    const columnLimit = Math.min(sheet.columnCount, XLSX_MAX_COLUMNS_PER_SHEET);
     const lines: string[] = [];
-    for (let rowNumber = 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
+    for (let rowNumber = 1; rowNumber <= rowLimit; rowNumber += 1) {
       const row = sheet.getRow(rowNumber);
       const cells: string[] = [];
-      for (let columnNumber = 1; columnNumber <= sheet.columnCount; columnNumber += 1) {
-        cells.push(csvEscape(cellDisplayText(row.getCell(columnNumber).value)));
+      for (let columnNumber = 1; columnNumber <= columnLimit; columnNumber += 1) {
+        processedCells += 1;
+        if (processedCells > XLSX_MAX_CELLS) {
+          console.warn('[extract] Workbook cell limit reached:', filePath);
+          const csv = lines.join('\n');
+          if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
+          return text.trim().slice(0, XLSX_MAX_OUTPUT_CHARS);
+        }
+        cells.push(csvEscape(cellDisplayText(row.getCell(columnNumber))));
       }
       lines.push(cells.join(','));
     }
+    if (sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET || sheet.columnCount > XLSX_MAX_COLUMNS_PER_SHEET) {
+      console.warn('[extract] Workbook sheet dimensions truncated:', sheet.name);
+    }
     const csv = lines.join('\n');
     if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
+    if (text.length >= XLSX_MAX_OUTPUT_CHARS) {
+      console.warn('[extract] Workbook output limit reached:', filePath);
+      return text.trim().slice(0, XLSX_MAX_OUTPUT_CHARS);
+    }
   }
   return text.trim();
 }
