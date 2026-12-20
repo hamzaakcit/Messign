@@ -82,6 +82,14 @@ Inspected for first-viewport artifact and action, Lucy’s specific note, campai
 
 Owner refinement handoff: `evidence/sprint-06/refine/handoff/Sprint-06-refinement-visual-review.pdf` and `evidence/sprint-06/refine/handoff/Sprint-06-refinement-original-renders.zip`. No direction is selected.
 
+## Sprint 06 continuity capture review · 2026-12-20
+
+Owner-provided ZIP: `lucy-sprint06-continuity-captures.zip` (24 PNGs). Captures were made from review commit `9c691e91`, not the later `4e8a37a` source. The ZIP is external to this repository; the source files remain available in Cursor's `/opt/cursor/artifacts/lucy-sprint06-continuity/` directory. Do not cite it as evidence of the current branch's rendered layout.
+
+Representative A/C EN/TR 1440 × 900 and 390 × 844 home, selected-block, and review frames, including full mobile review, were inspected. A communicates the returning task, Lucy advice, and direct record access more clearly. C gets the artifact into the mobile first view and keeps the selected first line above the tray. A's mobile tray obscures part of the selected line. Both workspaces remain visually dependent on the Lilyana artwork, and C's desktop has excessive empty canvas. Mobile Approve after both previews is appropriate, but the audience expansion needs to lead the review. No direction was selected.
+
+The later source changes removed C's repeated mobile title/insight and distinguished saved from unsaved changes. Those changes still need fresh capture from a new final commit. A targeted next pass is specified in [planning/SPRINT_06_ARTIFACT_DESK_VISUAL_CRAFT_BRIEF.md](./planning/SPRINT_06_ARTIFACT_DESK_VISUAL_CRAFT_BRIEF.md). Sprint 07 remains paused.
+
 ## Later sprints
 
 Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
