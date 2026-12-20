@@ -126,4 +126,3 @@ Inspected findings: 1440 idle right field is gone; review states the audience ex
 ## Later sprints
 
 Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
-
