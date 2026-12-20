@@ -193,7 +193,7 @@ Final visual baseline remains pending. The photograph-hidden screen still needs 
 
 ## Sprint 06 Artifact Desk selected-direction refinement · 2026-12-21
 
-Source commit `ec4c4fe44bf69aaaedfd82de20b5ba22201e8100`. Evidence: `evidence/sprint-06/refine/captures/refine/`. Compared with the authorship captures at `cc6bc041`.
+Source commit `ec4c4fe44bf69aaaedfd82de20b5ba22201e8100`. Evidence commit `99fdd3b96bec68544ee7a269766cec394336bbe8`. Evidence: `evidence/sprint-06/refine/captures/refine/`. Compared with the authorship captures at `cc6bc041`.
 
 | Date | Subject | Viewport | Files | Notes |
 |---|---|---|---|---|

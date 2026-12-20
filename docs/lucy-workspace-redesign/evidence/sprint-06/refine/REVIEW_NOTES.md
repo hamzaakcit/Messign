@@ -16,7 +16,7 @@ The selected Artifact Desk direction was refined as a working desk. Typography, 
 
 Refinement captures were rendered with headless Chrome from prototype source commit `ec4c4fe44bf69aaaedfd82de20b5ba22201e8100` on `review/lucy-sprint06-continuity-20261220`. Viewports: 1440 × 900, 390 × 844, and 320 × 844. English and Turkish. Home, selected first line, and reviewer comparison. Photograph-hidden home and review at 1440, with close-ups. Full-page mobile home and review are included. Keyboard evidence is a simulated reduced viewport after focusing the first-line field, not a physical iOS or Android keyboard. 200% zoom was tested by setting the CSS viewport to 720 × 450.
 
-Evidence: `captures/refine/`. Measurements: `captures/refine/measurements.json`. Comparisons with the `cc6bc041` authorship captures: `captures/refine/comparisons/`.
+Evidence commit: `99fdd3b96bec68544ee7a269766cec394336bbe8`. Evidence: `captures/refine/`. Measurements: `captures/refine/measurements.json`. Comparisons with the `cc6bc041` authorship captures: `captures/refine/comparisons/`.
 
 ## Inspected findings
 
