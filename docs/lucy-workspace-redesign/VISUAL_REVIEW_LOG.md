@@ -287,7 +287,7 @@ Review findings that must be resolved before final baseline: the winter collecti
 
 The Paper study was corrected before integration. One current email remains. The one-bouquet answer changes the first line and keeps “Shop the bouquet.” The winter-collection answer keeps the first line and changes the button to “Explore the winter collection.” The collection path labels photograph uncertainty. Keep current draft dismisses the suggestion. Corrected static boards are in `evidence/sprint-06/refine/study/captures/paper-correction/`.
 
-The corrected treatment is now in isolated `dir=desk`. Integrated evidence is in `evidence/sprint-06/refine/captures/paper/`.
+The corrected treatment is now in isolated `dir=desk`. Integrated evidence is in `evidence/sprint-06/refine/captures/paper/` from source commit `36ece5ad`.
 
 | 2026-12-21 | Corrected Paper home, EN/TR | 1440, 390 | `study/captures/paper-correction/` | One current email. Two field-level answers. No repeated photograph. No catalog claim. |
 | 2026-12-21 | Corrected Paper branch outcomes | 1440, 390 | `study/captures/paper-correction/paper-bouquet*`, `paper-collection*` | Proposed wording is visible before the draft changes. |

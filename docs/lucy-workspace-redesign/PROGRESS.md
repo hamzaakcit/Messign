@@ -183,7 +183,7 @@ Prototype screenshots were captured and inspected. No application tests were run
 
 - Corrected the Paper static study so one bouquet changes the first line and keeps “Shop the bouquet,” while the winter collection keeps the first line and changes the button to “Explore the winter collection.” The study now shows one full current email and compact field-level comparisons. Corrected boards are in `evidence/sprint-06/refine/study/captures/paper-correction/`. Earlier Paper/Ink captures remain in `study/captures/`.
 - Integrated the corrected Paper treatment and the two decision branches into isolated `dir=desk` only. Reviewing an answer does not change or save the draft. Using the proposed wording leaves the draft unsaved until Save version. Keep current draft dismisses the suggestion. No catalog-access claim remains on the desk.
-- Integrated EN/TR captures at 1440, 390, and 320, plus photograph-hidden home, both branch outcomes, unsaved, saved, review, 200% zoom, keyboard order, and focused-field frames, are in `evidence/sprint-06/refine/captures/paper/`.
+- Integrated EN/TR captures at 1440, 390, and 320, plus photograph-hidden home, both branch outcomes, unsaved, saved, review, 200% zoom, keyboard order, and focused-field frames, are in `evidence/sprint-06/refine/captures/paper/` from source commit `36ece5ad`. Corrected study boards were rendered from the same source.
 - Final visual baseline approval remains open. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
 ## Next action

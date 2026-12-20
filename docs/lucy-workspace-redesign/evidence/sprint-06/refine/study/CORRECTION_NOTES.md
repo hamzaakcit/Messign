@@ -25,7 +25,7 @@ English and Turkish use the founder’s suggested question and collection button
 
 ## Capture conditions
 
-Boards were rendered with headless Chrome from the corrected study source. Viewports: 1440 × 900 and 390 × 844. English and Turkish. Home, photograph-hidden and wordmark-hidden home, and both branch outcomes. Supporting unsaved, saved, and review frames are included for Paper. Earlier Paper/Ink captures in `captures/` are unchanged.
+Boards were rendered with headless Chrome from corrected study source commit `36ece5adabe72b63797a2168ad441bc3d3714d0e`. Viewports: 1440 × 900 and 390 × 844. English and Turkish. Home, photograph-hidden and wordmark-hidden home, and both branch outcomes. Supporting unsaved, saved, and review frames are included for Paper. Earlier Paper/Ink captures in `captures/` are unchanged.
 
 Evidence: `captures/paper-correction/`. Measurements: `captures/paper-correction/measurements.json`.
 
