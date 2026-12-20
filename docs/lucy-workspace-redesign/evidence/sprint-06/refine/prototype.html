@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprint 06 refinement prototype</title>
+  <link rel="stylesheet" href="prototype.css" />
+</head>
+<body>
+  <div class="banner" id="banner"></div>
+  <div id="app"></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const dir = ["a", "b", "c"].includes(q.get("dir")) ? q.get("dir") : "a";
+    const lang = q.get("lang") === "tr" ? "tr" : "en";
+    const state = q.get("state") || "home";
+    const inspect = q.get("inspect") || "";
+    const block = q.get("block") || "";
+    const image = q.get("image") || "winter";
+    const copyMode = q.get("copy") || "original";
+    const saved = q.get("saved") === "1";
+    document.body.className = "dir-" + dir;
+    document.documentElement.lang = lang;
+
+    const copy = {
+      en: {
+        banner: "PROTOTYPE · Sprint 06 refinement · simulated interaction · synthetic content · not the live product · no direction selected",
+        lucy: "Lucy", customers: "Customers", journeys: "Journeys", campaigns: "Campaigns",
+        records: "Records",
+        brandK: "Brand", audienceK: "Audience", channelK: "Channel", permK: "Permission",
+        brand: "Lilyana", audience: "Returning customers", audienceAll: "All customers",
+        channel: "Email", perm: "Draft only",
+        inspect: "Inspect", correct: "Correct in prototype", close: "Close",
+        inspectLead: "Simulated context. Changing this does not write to the live product.",
+        draft: "Draft", review: "Needs review", version: "Version 2",
+        title: "Winter email draft",
+        id: "EM-204",
+        resume: "Resume draft", apply: "Apply suggested line", keep: "Keep current line",
+        start: "Start a task",
+        lucyTitle: "Lucy’s note on this draft",
+        lucyInsight: "The headline is quiet enough. The first line still says “selection” and never names the winter stems in the photograph.",
+        lucyHold: "Keep this draft on returning customers. The weekend campaign is the one waiting for review.",
+        lucySuggest: "Returning customers can take the winter stems through Sunday.",
+        also: "Also unfinished",
+        journey: "Abandoned-cart journey", journeyId: "JN-118",
+        campaign: "Weekend campaign", campaignId: "CP-044",
+        campaignState: "Needs review",
+        command: "Ask Lucy about this draft",
+        composerTitle: "New email task",
+        prompt: "Write a short winter offer for returning customers.",
+        create: "Create draft",
+        workTitle: "Edit winter email",
+        selectHint: "Select a block to change copy or image.",
+        headline: "Headline", body: "First line", hero: "Image", cta: "Button",
+        preview: "Preview result", save: "Save version", back: "Back to Lucy",
+        saved: "Saved draft · version 3 · simulated",
+        replace: "Replace image",
+        winterImg: "Winter bowl", stemsImg: "Stems and tag",
+        subject: "A quiet winter offer",
+        bodyOrig: "Returning customers can use the winter selection through Sunday.",
+        bodyTight: "Returning customers can take the winter stems through Sunday.",
+        ctaText: "See the stems",
+        ctaWeekend: "See the bouquet",
+        kicker: "Returning customers",
+        mailFoot: "Lilyana · Istanbul · You are receiving this as a returning customer.",
+        customersLead: "Open a customer without starting a conversation.",
+        customerDetail: "Ayşe K. · Returning customer · Consent allowed · Last activity: email open. Opening this record does not start a send.",
+        name: "Name", consent: "Consent", last: "Last activity",
+        approved: "Allowed", blockedConsent: "Blocked",
+        openEvent: "Email open", quiet: "No recent send",
+        reviewTitle: "Weekend campaign review",
+        reviewLead: "A material audience change returned the approved campaign to review. Opening this does not approve, schedule, or send it.",
+        was: "Previously approved · version 4 · Returning customers",
+        now: "Current · version 5 · All customers",
+        wasSubject: "A quiet winter offer",
+        wasBody: "Returning customers can take the winter stems through Sunday.",
+        nowSubject: "This weekend, for everyone",
+        nowBody: "The weekend bouquet is open to every Lilyana customer through Sunday.",
+        nowKicker: "All customers",
+        nowFoot: "Lilyana · Istanbul · You are receiving this as a Lilyana customer.",
+        approve: "Approve", schedule: "Schedule", send: "Send", decline: "Decline",
+        scheduleWhy: "Schedule stays unavailable until this version is approved.",
+        sendWhy: "Send stays unavailable until approval, permission, consent, and the send gate.",
+        returnTask: "Return to unfinished task",
+        permNote: "You can draft. You cannot approve or send."
+      },
+      tr: {
+        banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
+        lucy: "Lucy", customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar",
+        records: "Kayıtlar",
+        brandK: "Marka", audienceK: "Kitle", channelK: "Kanal", permK: "İzin",
+        brand: "Lilyana", audience: "Geri dönen müşteriler", audienceAll: "Tüm müşteriler",
+        channel: "E-posta", perm: "Yalnızca taslak",
+        inspect: "İncele", correct: "Prototipte düzelt", close: "Kapat",
+        inspectLead: "Benzetilmiş bağlam. Bunu değiştirmek canlı ürüne yazmaz.",
+        draft: "Taslak", review: "İnceleme gerekli", version: "Sürüm 2",
+        title: "Kış e-posta taslağı",
+        id: "EM-204",
+        resume: "Taslağa dön", apply: "Önerilen satırı uygula", keep: "Mevcut satırı koru",
+        start: "Görev başlat",
+        lucyTitle: "Lucy’nin bu taslak notu",
+        lucyInsight: "Başlık yeterince sakin. İlk satır hâlâ “seçki” diyor ve fotoğraftaki kış saplarını adlandırmıyor.",
+        lucyHold: "Bu taslağı geri dönen müşterilerde tutun. İnceleme bekleyen iş hafta sonu kampanyası.",
+        lucySuggest: "Geri dönen müşteriler kış saplarını pazara kadar alabilir.",
+        also: "Diğer bitmemiş işler",
+        journey: "Terk edilmiş sepet yolculuğu", journeyId: "JN-118",
+        campaign: "Hafta sonu kampanyası", campaignId: "CP-044",
+        campaignState: "İnceleme gerekli",
+        command: "Bu taslak hakkında Lucy’ye sorun",
+        composerTitle: "Yeni e-posta görevi",
+        prompt: "Geri dönen müşteriler için kısa bir kış teklifi yaz.",
+        create: "Taslak oluştur",
+        workTitle: "Kış e-postasını düzenle",
+        selectHint: "Metni veya görseli değiştirmek için bir blok seçin.",
+        headline: "Başlık", body: "İlk satır", hero: "Görsel", cta: "Düğme",
+        preview: "Sonucu önizle", save: "Sürümü kaydet", back: "Lucy’ye dön",
+        saved: "Kaydedilmiş taslak · sürüm 3 · benzetilmiş",
+        replace: "Görseli değiştir",
+        winterImg: "Kış kâsesi", stemsImg: "Saplar ve etiket",
+        subject: "Sakin bir kış teklifi",
+        bodyOrig: "Geri dönen müşteriler kış seçkisini pazara kadar kullanabilir.",
+        bodyTight: "Geri dönen müşteriler kış saplarını pazara kadar alabilir.",
+        ctaText: "Sapları gör",
+        ctaWeekend: "Buketi gör",
+        kicker: "Geri dönen müşteriler",
+        mailFoot: "Lilyana · İstanbul · Bu iletiyi geri dönen müşteri olarak alıyorsunuz.",
+        customersLead: "Konuşma başlatmadan bir müşteri açın.",
+        customerDetail: "Ayşe K. · Geri dönen müşteri · İzinli · Son etkinlik: e-posta açıldı. Bu kaydı açmak gönderim başlatmaz.",
+        name: "Ad", consent: "İzin", last: "Son etkinlik",
+        approved: "İzinli", blockedConsent: "Engelli",
+        openEvent: "E-posta açıldı", quiet: "Yakın zamanda gönderim yok",
+        reviewTitle: "Hafta sonu kampanyası incelemesi",
+        reviewLead: "Kitledeki önemli değişiklik, onaylı kampanyayı yeniden incelemeye aldı. Açmak onaylamaz, zamanlamaz veya göndermez.",
+        was: "Önceden onaylı · sürüm 4 · Geri dönen müşteriler",
+        now: "Güncel · sürüm 5 · Tüm müşteriler",
+        wasSubject: "Sakin bir kış teklifi",
+        wasBody: "Geri dönen müşteriler kış saplarını pazara kadar alabilir.",
+        nowSubject: "Bu hafta sonu, herkese",
+        nowBody: "Hafta sonu buketi pazara kadar tüm Lilyana müşterilerine açık.",
+        nowKicker: "Tüm müşteriler",
+        nowFoot: "Lilyana · İstanbul · Bu iletiyi Lilyana müşterisi olarak alıyorsunuz.",
+        approve: "Onayla", schedule: "Zamanla", send: "Gönder", decline: "Reddet",
+        scheduleWhy: "Bu sürüm onaylanmadan zamanlama kapalı kalır.",
+        sendWhy: "Onay, izin, rıza ve gönderim kapısı olmadan gönderim kapalı kalır.",
+        returnTask: "Bitmemiş göreve dön",
+        permNote: "Taslak yazabilirsiniz. Onaylayamaz veya gönderemezsiniz."
+      }
+    }[lang];
+
+    document.getElementById("banner").innerHTML = "<strong>" + copy.banner + "</strong>";
+
+    const heroSrc = {
+      winter: "assets/lilyana-winter-hero.jpg",
+      stems: "assets/lilyana-stems-detail.jpg",
+      weekend: "assets/lilyana-weekend-hero.jpg"
+    };
+
+    function mail(opts) {
+      const o = opts || {};
+      const selected = o.selected || "";
+      const src = heroSrc[o.image || image] || heroSrc.winter;
+      const weekend = (o.image || image) === "weekend";
+      const bodyText = o.body || (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
+      const subject = o.subject || copy.subject;
+      const kicker = o.kicker || copy.kicker;
+      const cta = o.cta || (weekend ? copy.ctaWeekend : copy.ctaText);
+      const mark = (id, label, inner) => {
+        const on = selected === id;
+        return `<div class="mail-block${on ? " is-selected" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${inner}</div>`;
+      };
+      return `<article class="mail${weekend ? " is-weekend" : ""}">
+        <div class="mail-brand">LILYANA</div>
+        ${mark("hero", copy.hero, `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
+        <div class="mail-body">
+          <p class="mail-kicker">${kicker}</p>
+          ${mark("headline", copy.headline, `<h2>${subject}</h2>`)}
+          ${mark("body", copy.body, `<p>${bodyText}</p>`)}
+          ${mark("cta", copy.cta, `<span class="mail-cta">${cta}</span>`)}
+        </div>
+        <div class="mail-foot">${o.foot || copy.mailFoot}</div>
+      </article>`;
+    }
+
+    function chips(audienceLabel) {
+      const aud = audienceLabel || copy.audience;
+      return `<div class="row">
+        <button class="chip" type="button" data-inspect="brand"><span class="k">${copy.brandK}</span> ${copy.brand}</button>
+        <button class="chip" type="button" data-inspect="audience"><span class="k">${copy.audienceK}</span> ${aud}</button>
+        <button class="chip" type="button" data-inspect="channel"><span class="k">${copy.channelK}</span> ${copy.channel}</button>
+        <button class="chip" type="button" data-inspect="permission"><span class="k">${copy.permK}</span> ${copy.perm}</button>
+      </div>`;
+    }
+
+    function inspectPanel() {
+      if (!inspect) return "";
+      const titles = { brand: copy.brandK, audience: copy.audienceK, channel: copy.channelK, permission: copy.permK };
+      const values = { brand: copy.brand, audience: copy.audience, channel: copy.channel, permission: copy.perm };
+      return `<aside class="inspect">
+        <h2>${copy.inspect}: ${titles[inspect] || inspect}</h2>
+        <p class="note">${copy.inspectLead}</p>
+        <label>${titles[inspect] || inspect}</label>
+        <input type="text" value="${values[inspect] || ""}" />
+        <div class="row" style="margin-top:8px">
+          <button class="btn" type="button">${copy.correct}</button>
+          <button class="btn" type="button" data-inspect="">${copy.close}</button>
+        </div>
+      </aside>`;
+    }
+
+    function recordsRow() {
+      return `<div class="mobile-records">
+        <button type="button" data-go="customers">${copy.customers}</button>
+        <button type="button" data-go="journeys">${copy.journeys}</button>
+        <button type="button" data-go="campaigns">${copy.campaigns}</button>
+      </div>`;
+    }
+
+    function customers() {
+      return `<p>${copy.customersLead}</p>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn" type="button" data-go="journeys">${copy.journeys}</button>
+          <button class="btn" type="button" data-go="campaigns">${copy.campaigns}</button>
+        </div>
+        <div class="cust-grid">
+          <table>
+            <thead><tr><th>${copy.name}</th><th>${copy.consent}</th><th>${copy.last}</th></tr></thead>
+            <tbody>
+              <tr><td>Ayşe K.</td><td>${copy.approved}</td><td>${copy.openEvent}</td></tr>
+              <tr><td>Deniz M.</td><td>${copy.blockedConsent}</td><td>${copy.quiet}</td></tr>
+            </tbody>
+          </table>
+          <aside class="cust-card"><p>${copy.customerDetail}</p></aside>
+        </div>`;
+    }
+
+    function reviewBlock() {
+      return `<p>${copy.reviewLead}</p>
+        <div class="compare">
+          <section>
+            <p class="note">${copy.was}</p>
+            ${mail({ image: "winter", subject: copy.wasSubject, body: copy.wasBody, kicker: copy.kicker })}
+          </section>
+          <section>
+            <p class="note">${copy.now}</p>
+            ${mail({ image: "weekend", subject: copy.nowSubject, body: copy.nowBody, kicker: copy.nowKicker, foot: copy.nowFoot })}
+          </section>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <span class="state">${copy.review}</span>
+          <button class="btn primary" type="button">${copy.approve}</button>
+          <button class="btn" type="button">${copy.decline}</button>
+          <button class="btn" type="button" disabled>${copy.schedule}</button>
+          <button class="btn" type="button" disabled>${copy.send}</button>
+        </div>
+        <p class="note" style="margin-top:8px">${copy.scheduleWhy}</p>
+        <p class="note">${copy.sendWhy}</p>
+        <p class="note">${copy.permNote}</p>
+        <p style="margin-top:8px"><button class="btn" type="button" data-go="home">${copy.returnTask}</button></p>`;
+    }
+
+    function editorTools(selected) {
+      const items = [["hero", copy.hero], ["headline", copy.headline], ["body", copy.body], ["cta", copy.cta]];
+      return `<div class="tools">
+        <p class="note">${copy.selectHint}</p>
+        ${items.map(([id, label]) => `<button type="button" data-block="${id}" aria-pressed="${selected === id}">${label}</button>`).join("")}
+        ${selected === "hero" ? `<p class="note" style="margin-top:8px">${copy.replace}</p>
+          <button type="button" data-image="winter">${copy.winterImg}</button>
+          <button type="button" data-image="stems">${copy.stemsImg}</button>` : ""}
+        ${selected === "body" || selected === "headline" ? `<textarea>${selected === "headline" ? copy.subject : (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig)}</textarea>` : ""}
+        <div class="row" style="margin-top:10px">
+          <button class="btn" type="button" data-go="preview">${copy.preview}</button>
+          <button class="btn primary" type="button" data-go="saved">${copy.save}</button>
+          <button class="btn" type="button" data-go="home">${copy.back}</button>
+        </div>
+        ${saved || state === "saved" ? `<p class="note" style="margin-top:8px">${copy.saved}</p>` : ""}
+      </div>`;
+    }
+
+    function workView() {
+      const selected = block || (state === "selected" || state === "copy" || state === "image" ? (state === "image" ? "hero" : state === "copy" ? "body" : "headline") : (state === "work" ? "headline" : ""));
+      const img = state === "image" && image === "winter" && q.get("image") == null ? "stems" : image;
+      const preview = state === "preview" || state === "saved";
+      const bodyText = state === "copy" || copyMode === "tight" || state === "preview" || state === "saved" ? copy.bodyTight : copy.bodyOrig;
+      const email = mail({ selected: preview ? "" : selected, image: img, body: bodyText });
+      const tools = preview
+        ? `<div class="tools"><p class="note">${state === "saved" ? copy.saved : copy.preview}</p>
+            <div class="row"><button class="btn primary" type="button" data-go="saved">${copy.save}</button>
+            <button class="btn" type="button" data-go="home">${copy.back}</button></div></div>`
+        : editorTools(selected);
+      if (dir === "c") {
+        return `<div class="studio">
+          <section class="talk">
+            <h1>${copy.workTitle}</h1>
+            <p class="note">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version}</p>
+            <div class="turn"><p class="who">Lucy</p><p>${copy.lucyInsight}</p></div>
+            ${chips()}
+            ${inspectPanel()}
+            ${tools}
+          </section>
+          <section class="artifact">${email}</section>
+        </div>`;
+      }
+      return `<div class="head"><div><h1>${copy.workTitle}</h1><p class="meta">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version}</p></div>
+        <div class="row"><button class="btn" type="button" data-go="home">${copy.back}</button></div></div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="editor">
+          ${tools}
+          <div class="proof">${email}</div>
+        </div>`;
+    }
+
+    function composerView() {
+      return `<div class="head"><div><h1>${copy.composerTitle}</h1><p class="meta">${copy.permNote}</p></div></div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="composer-desk">
+          <div>
+            <textarea>${copy.prompt}</textarea>
+            <div class="row" style="margin-top:8px"><button class="btn primary" type="button" data-go="work">${copy.create}</button></div>
+          </div>
+          <div class="proof canvas artifact">${mail({ image: "winter" })}</div>
+        </div>`;
+    }
+
+    function homeA() {
+      return `<div class="shell">
+        <aside class="rail">
+          <p class="logo">MESSIGN</p>
+          <button type="button" data-go="home" aria-current="page">${copy.lucy}</button>
+          <p class="group">${copy.records}</p>
+          <button type="button" data-go="customers">${copy.customers}</button>
+          <button type="button" data-go="journeys">${copy.journeys}</button>
+          <button type="button" data-go="campaigns">${copy.campaigns}</button>
+        </aside>
+        <div class="pane">
+          <div class="mobile-head"><span>MESSIGN</span><span>${copy.lucy}</span></div>
+          ${recordsRow()}
+          <main class="main">${homeMainA()}</main>
+        </div>
+      </div>`;
+    }
+
+    function homeMainA() {
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        return `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p class="note">${copy[state]} · ${state === "journeys" ? copy.journeyId + " · " + copy.journey : copy.campaignId + " · " + copy.campaign}</p>`}`;
+      }
+      if (state === "composer") return composerView();
+      if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) return workView();
+      if (state === "review") return `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
+      return `<div class="head">
+          <div>
+            <h1>${copy.title}</h1>
+            <p class="meta"><span class="state">${copy.draft}</span> · ${copy.id} · ${copy.version}</p>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+            <button class="btn" type="button" data-go="composer">${copy.start}</button>
+          </div>
+        </div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="desk">
+          <div class="proof">${mail({ image: "winter" })}</div>
+          <aside class="lucy">
+            <h2>${copy.lucyTitle}</h2>
+            <p>${copy.lucyInsight}</p>
+            <p class="suggest">${copy.lucySuggest}</p>
+            <div class="row">
+              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+              <button class="btn" type="button">${copy.keep}</button>
+            </div>
+          </aside>
+        </div>
+        <div class="also">
+          <span>${copy.also}</span>
+          <button type="button" data-go="journeys"><img src="assets/lilyana-stems-detail.jpg" alt="" /><span>${copy.journeyId} · ${copy.journey}</span></button>
+          <button type="button" data-go="review"><img src="assets/lilyana-weekend-hero.jpg" alt="" /><span>${copy.campaignId} · ${copy.campaign} · ${copy.campaignState}</span></button>
+        </div>`;
+    }
+
+    function homeB() {
+      const nav = (id, label) => `<button type="button" data-go="${id}" ${((state === "home" && id === "home") || state === id) ? 'aria-current="page"' : ""}>${label}</button>`;
+      let main = "";
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        main = `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p>${copy[state]}</p>`}`;
+      } else if (state === "composer") main = composerView();
+      else if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) main = workView();
+      else if (state === "review") main = `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
+      else main = `<div class="stage-head">
+          <h1>${copy.title} · ${copy.id}</h1>
+          <span class="state">${copy.draft} · ${copy.version}</span>
+        </div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="stage">
+          <div class="canvas">${mail({ image: "winter" })}</div>
+          <aside class="decision">
+            <h2>${copy.lucyTitle}</h2>
+            <p>${copy.lucyInsight}</p>
+            <p class="quote">${copy.lucySuggest}</p>
+            <div class="row">
+              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+              <button class="btn" type="button" data-go="work">${copy.resume}</button>
+            </div>
+            <p class="note" style="margin-top:12px">${copy.permNote}</p>
+          </aside>
+        </div>
+        <div class="film">
+          <button type="button" data-go="journeys"><img src="assets/lilyana-stems-detail.jpg" alt="" /><span>${copy.journey}</span><span class="mono">${copy.journeyId}</span></button>
+          <button type="button" data-go="review"><img src="assets/lilyana-weekend-hero.jpg" alt="" /><span>${copy.campaign} · ${copy.campaignState}</span><span class="mono">${copy.campaignId}</span></button>
+        </div>
+        <div class="command">
+          <input type="text" value="" placeholder="${copy.command}" />
+          <button class="btn" type="button" data-go="composer">${copy.start}</button>
+        </div>`;
+      return `<header class="top">
+          <span class="logo">MESSIGN</span>
+          ${nav("home", copy.lucy)}${nav("customers", copy.customers)}${nav("journeys", copy.journeys)}${nav("campaigns", copy.campaigns)}
+        </header>
+        ${recordsRow()}
+        <main class="main">${main}</main>`;
+    }
+
+    function homeC() {
+      const nav = (id, label) => `<button type="button" data-go="${id}" ${((state === "home" && id === "home") || state === id) ? 'aria-current="page"' : ""}>${label}</button>`;
+      let main = "";
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        main = `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p>${copy[state]}</p>`}`;
+      } else if (state === "composer") main = composerView();
+      else if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) main = workView();
+      else if (state === "review") main = `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
+      else main = `${chips()}${inspectPanel()}
+        <div class="studio">
+          <section class="talk">
+            <h1>${copy.title}</h1>
+            <p class="note"><span class="state">${copy.draft}</span> · ${copy.id} · ${copy.version}</p>
+            <div class="turn"><p class="who">Lucy</p><p>${copy.lucyInsight}</p></div>
+            <div class="edit-card">
+              <p>${copy.lucySuggest}</p>
+              <div class="row">
+                <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+                <button class="btn" type="button">${copy.keep}</button>
+              </div>
+            </div>
+            <div class="turn"><p class="who">Lucy</p><p>${copy.lucyHold}</p></div>
+            <div class="composer">
+              <p class="note">${copy.also}: ${copy.journeyId} · ${copy.campaignId} · ${copy.campaignState}</p>
+              <textarea placeholder="${copy.command}"></textarea>
+              <div class="row" style="margin-top:8px">
+                <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+                <button class="btn" type="button" data-go="composer">${copy.start}</button>
+              </div>
+            </div>
+          </section>
+          <section class="artifact">
+            <p class="mobile-state"><strong>${copy.title}</strong> · ${copy.draft} · ${copy.id} · ${copy.version}</p>
+            ${mail({ image: "winter" })}
+            <div class="row resume-under" style="margin-top:10px">
+              <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+            </div>
+            <p class="mobile-state" style="margin-top:8px">${copy.lucyInsight}</p>
+          </section>
+        </div>`;
+      return `<header class="studio-top">
+          <span class="logo">Messign</span>
+          <nav>${nav("home", copy.lucy)}${nav("customers", copy.customers)}${nav("journeys", copy.journeys)}${nav("campaigns", copy.campaigns)}</nav>
+        </header>
+        ${recordsRow()}
+        <main class="main">${main}</main>`;
+    }
+
+    const app = document.getElementById("app");
+    app.innerHTML = dir === "a" ? homeA() : dir === "b" ? homeB() : homeC();
+
+    app.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-go]");
+      const insp = e.target.closest("[data-inspect]");
+      const blk = e.target.closest("[data-block]");
+      const img = e.target.closest("[data-image]");
+      const next = new URLSearchParams(location.search);
+      if (go) {
+        const dest = go.getAttribute("data-go");
+        if (dest === "copy") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); }
+        else if (dest === "saved") { next.set("state", "saved"); next.set("saved", "1"); }
+        else if (dest === "preview") { next.set("state", "preview"); }
+        else next.set("state", dest === "home" ? "home" : dest);
+        location.search = next.toString();
+      } else if (insp) {
+        const v = insp.getAttribute("data-inspect");
+        if (v) next.set("inspect", v); else next.delete("inspect");
+        location.search = next.toString();
+      } else if (blk && ["work", "selected", "copy", "image", "preview", "saved"].includes(state)) {
+        next.set("state", blk.getAttribute("data-block") === "hero" ? "image" : "selected");
+        next.set("block", blk.getAttribute("data-block"));
+        location.search = next.toString();
+      } else if (img) {
+        next.set("image", img.getAttribute("data-image"));
+        next.set("state", "image");
+        next.set("block", "hero");
+        location.search = next.toString();
+      }
+    });
+  </script>
+</body>
+</html>

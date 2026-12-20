@@ -1,0 +1,57 @@
+---
+description: Lucy Workspace Redesign boundaries, evidence rules, and owner approval gates
+globs: docs/lucy-workspace-redesign/**/*,client/src/pages/marketing/**/*,client/src/engage/**/*,client/src/features/email-studio/**/*
+alwaysApply: false
+---
+
+# Lucy Workspace Redesign
+
+This rule applies only to the Lucy Workspace Redesign. It does not change the public website project, Company-OS freeze rules, or unrelated repository standards.
+
+## Source of truth
+
+Read these before continuing redesign work:
+
+1. `docs/lucy-workspace-redesign/MASTER_SPEC.md`
+2. `docs/lucy-workspace-redesign/MASTER_ROADMAP.md`
+3. `docs/lucy-workspace-redesign/OWNER_DECISIONS.md`
+4. `docs/lucy-workspace-redesign/PROGRESS.md`
+5. Relevant sprint documentation under `docs/lucy-workspace-redesign/`
+6. Repository state, then resume from the last verified checkpoint.
+
+Approved founder decisions in `OWNER_DECISIONS.md` are target capabilities. Do not describe them as already implemented.
+
+## Sprint boundaries
+
+- Do not advance past the current sprint without explicit owner approval.
+- Do not start Sprint 00F or Sprint 01 until the owner authorizes that sprint.
+- Do not redesign or implement the new workspace unless a later approved sprint explicitly authorizes implementation.
+- Do not commit or push redesign documentation without explicit owner authorization.
+
+## Preserve existing behavior
+
+- Do not delete pages, components, routes, or integrations to simplify navigation.
+- Removing a navigation item never authorizes deleting the underlying functionality.
+- Do not change API contracts, database schemas, or production configuration unless a later approved sprint explicitly authorizes that change.
+- Do not modify the public website, its localization, or its approved design decisions.
+- Do not copy marketing-site layouts, cinematic films, or paper-plane animation into the authenticated workspace.
+
+## Safety
+
+- Preserve tenant isolation. Engage data access stays on `withEngageTenant` / `withTenantQuery`.
+- Do not expand Lucy permissions.
+- Every send stays behind the send gate. `SEND_MODE` defaults to off.
+- Do not send campaigns, publish social content, or generate paid AI content unless a later approved task explicitly requires it.
+- Do not run production migrations, provisioning scripts, or set `MESSIGN_ALLOW_PRODUCTION_CREDENTIALS=1`.
+- Never include secret values in documentation or screenshots.
+
+## Evidence
+
+- A route, button, component, or table is not proof that a feature works.
+- Mark implementation status and evidence level (E0–E4) for significant claims.
+- Separate confirmed findings, hypotheses, and recommendations.
+- If runtime or visual verification is blocked, say so. Do not fabricate screenshots.
+
+## Documentation continuity
+
+Update `docs/lucy-workspace-redesign/PROGRESS.md` at the end of each session with completed work, evidence, decisions, open issues, files modified, tests performed, remaining tasks, and the exact next action. Do not report incomplete work as completed.

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sprint 06 close-ups</title>
+  <link rel="stylesheet" href="prototype.css" />
+  <style>
+    body { margin: 0; background: #eceff3; color: #142033; font: 14px Inter, sans-serif; }
+    .banner { background: #142033; color: #f3f6fa; padding: 8px 12px; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 12px; }
+    section { padding: 12px; }
+    h2 { margin: 0 0 8px; font-size: 14px; }
+    .a { background: #f3f5f8; }
+    .b { background: #0e1624; color: #f3f6fa; }
+    .c { background: #f7f4ef; }
+  </style>
+</head>
+<body>
+  <div class="banner">PROTOTYPE close-up · review controls and status · same task · not a selected direction</div>
+  <div class="grid">
+    <section class="a dir-a">
+      <h2>A · Artifact Desk</h2>
+      <p class="state review">Ready for review</p>
+      <div class="row"><button class="btn primary" type="button">Approve</button><button class="btn" type="button">Decline</button><button class="btn" type="button" disabled>Send</button></div>
+      <p class="note">Send stays unavailable until approval, permission, consent, and the send gate.</p>
+    </section>
+    <section class="b dir-b">
+      <h2>B · Command Floor</h2>
+      <p class="state review">Ready for review</p>
+      <div class="row"><button class="btn primary" type="button">Approve</button><button class="btn" type="button">Decline</button><button class="btn" type="button" disabled>Send</button></div>
+      <p class="note">Send stays unavailable until approval, permission, consent, and the send gate.</p>
+    </section>
+    <section class="c dir-c">
+      <h2>C · Open Studio</h2>
+      <p class="state review">Ready for review</p>
+      <div class="row"><button class="btn primary" type="button">Approve</button><button class="btn" type="button">Decline</button><button class="btn" type="button" disabled>Send</button></div>
+      <p class="note">Send stays unavailable until approval, permission, consent, and the send gate.</p>
+    </section>
+  </div>
+</body>
+</html>

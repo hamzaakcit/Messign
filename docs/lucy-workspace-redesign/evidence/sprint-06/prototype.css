@@ -1,0 +1,113 @@
+/* Sprint 06 isolated prototypes. Not production CSS. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.banner { padding: 7px 14px; font: 12px/1.35 Inter, sans-serif; background: #142033; color: #f3f6fa; }
+.hide-brand .brand-name, .hide-brand .logo { display: none; }
+.email-art { border-radius: 4px; overflow: hidden; background: #fff; color: #1c1915; }
+.email-hero { height: 108px; background: #1a4fbf; color: #fff; display: flex; align-items: flex-end; justify-content: space-between; padding: 12px 14px; font: 600 13px Inter, sans-serif; position: relative; overflow: hidden; }
+.email-hero::after { content: ""; width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,0.18); position: absolute; right: 18px; top: 16px; }
+.email-art .pad { padding: 14px; }
+.email-art h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.2; }
+.email-art p { margin: 0 0 10px; color: #3a4a60; font-size: 13px; }
+.email-cta { display: inline-block; background: #142033; color: #fff; padding: 7px 10px; font-size: 12px; }
+.note { font-size: 12px; opacity: 0.85; }
+.tag { font-size: 10px; border: 1px solid currentColor; border-radius: 999px; padding: 1px 6px; opacity: 0.8; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* A — Artifact Desk */
+body.dir-a { background: #f3f5f8; color: #142033; font: 14px/1.45 Inter, sans-serif; }
+.dir-a .shell { display: grid; grid-template-columns: 210px 1fr; min-height: calc(100vh - 32px); }
+.dir-a .rail { background: #fff; border-right: 1px solid #d5dde8; padding: 16px 12px; }
+.dir-a .logo { font-weight: 700; margin: 0 8px 14px; }
+.dir-a .rail button, .dir-a .rail .dead { display: flex; width: 100%; justify-content: space-between; gap: 8px; min-height: 34px; align-items: center; border: 0; background: transparent; padding: 6px 8px; color: #142033; text-align: left; }
+.dir-a .rail button[aria-current="page"] { background: #e7eefb; color: #1a4fbf; font-weight: 650; }
+.dir-a .rail .dead { color: #5a687c; }
+.dir-a .main { padding: 18px 20px 28px; }
+.dir-a h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+.dir-a .lead { margin: 0 0 14px; color: #3a4a60; max-width: 58ch; }
+.dir-a .desk { display: grid; grid-template-columns: 1.35fr 0.75fr; gap: 14px; }
+.dir-a .panel { background: #fff; border: 1px solid #d5dde8; padding: 14px; }
+.dir-a .btn { min-height: 36px; padding: 6px 12px; border: 1px solid #d5dde8; background: #fff; color: #142033; }
+.dir-a .btn.primary { background: #1a4fbf; border-color: #1a4fbf; color: #fff; font-weight: 650; }
+.dir-a .btn:disabled { color: #3a4a60; background: #eef1f5; }
+.dir-a .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dir-a .chip { border: 1px solid #d5dde8; background: #fff; padding: 4px 8px; font-size: 12px; }
+.dir-a table { width: 100%; border-collapse: collapse; background: #fff; }
+.dir-a th, .dir-a td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #d5dde8; }
+.dir-a .review { color: #7a4b12; }
+.dir-a .draft { color: #3d4a5c; }
+.dir-a .blocked { color: #8a2b2b; }
+.dir-a textarea { width: 100%; min-height: 84px; border: 1px solid #d5dde8; padding: 10px; }
+
+/* B — Command Floor */
+body.dir-b { background: #0e1624; color: #f3f6fa; font: 13px/1.4 Inter, sans-serif; }
+.dir-b .top { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #2a3a52; background: #121c2c; flex-wrap: wrap; }
+.dir-b .logo { font-weight: 700; margin-right: 8px; }
+.dir-b .top button, .dir-b .top .dead { border: 0; background: transparent; color: #d5deea; min-height: 32px; padding: 4px 8px; }
+.dir-b .top button[aria-current="page"] { color: #8fb4ff; box-shadow: inset 0 -2px 0 #8fb4ff; }
+.dir-b .top .dead { color: #a8b6c8; }
+.dir-b .main { padding: 12px 14px 20px; }
+.dir-b h1 { margin: 0 0 8px; font-size: 18px; font-weight: 650; }
+.dir-b .command { display: flex; gap: 8px; margin-bottom: 10px; }
+.dir-b .command input { flex: 1; min-height: 38px; background: #162033; border: 1px solid #2a3a52; color: #f3f6fa; padding: 8px 10px; }
+.dir-b .btn { min-height: 34px; padding: 5px 10px; border: 1px solid #2a3a52; background: #162033; color: #f3f6fa; }
+.dir-b .btn.primary { background: #8fb4ff; border-color: #8fb4ff; color: #0e1624; font-weight: 700; }
+.dir-b .btn:disabled { color: #d5deea; background: #1b283a; }
+.dir-b table { width: 100%; border-collapse: collapse; }
+.dir-b th, .dir-b td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #2a3a52; }
+.dir-b th { color: #a8b6c8; font-weight: 600; }
+.dir-b .mono { font-family: "JetBrains Mono", monospace; font-size: 11px; color: #a8b6c8; }
+.dir-b .work, .dir-b .homegrid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 10px; }
+.dir-b .panel { background: #162033; border: 1px solid #2a3a52; padding: 10px; }
+.dir-b .chip { border: 1px solid #2a3a52; padding: 3px 7px; font-size: 12px; color: #d5deea; }
+.dir-b .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dir-b .review { color: #f0c98a; }
+.dir-b .draft { color: #d5deea; }
+.dir-b .blocked { color: #f0b4b4; }
+.dir-b .email-hero { background: #1d4e89; height: 72px; }
+.dir-b textarea { width: 100%; min-height: 72px; background: #0e1624; color: #f3f6fa; border: 1px solid #2a3a52; padding: 8px; }
+
+/* C — Open Studio */
+body.dir-c { background: #f7f4ef; color: #1c1915; font: 14px/1.45 Inter, sans-serif; }
+.dir-c .studio-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e2dbd1; background: #fffdf9; }
+.dir-c .logo { font-family: "Noto Serif", serif; font-weight: 650; }
+.dir-c .main { padding: 14px 16px 24px; }
+.dir-c h1 { margin: 0; font-family: "Noto Serif", serif; font-size: 28px; font-weight: 650; }
+.dir-c .studio { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 14px; margin-top: 12px; }
+.dir-c .thread, .dir-c .canvas { background: #fffdf9; border: 1px solid #e2dbd1; padding: 14px; min-height: 420px; }
+.dir-c .btn { min-height: 36px; padding: 6px 12px; border: 1px solid #e2dbd1; background: #fffdf9; color: #1c1915; }
+.dir-c .btn.primary { background: #0e5a45; border-color: #0e5a45; color: #fff; font-weight: 650; }
+.dir-c .btn:disabled { color: #3f3a34; background: #efeae3; }
+.dir-c .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dir-c .chip { background: #efeae3; padding: 4px 8px; font-size: 12px; }
+.dir-c .records { margin-top: 10px; }
+.dir-c table { width: 100%; border-collapse: collapse; background: #fffdf9; }
+.dir-c th, .dir-c td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e2dbd1; }
+.dir-c .review { color: #7a3e12; }
+.dir-c .draft { color: #3f3a34; }
+.dir-c .blocked { color: #8a2b2b; }
+.dir-c .email-hero { background: #0e5a45; height: 110px; font-family: "Noto Serif", serif; font-size: 16px; }
+.dir-c .email-art h3 { font-family: "Noto Serif", serif; font-size: 24px; }
+.dir-c textarea { width: 100%; min-height: 80px; border: 1px solid #e2dbd1; padding: 10px; background: #fff; }
+.dir-c .later { color: #5e584f; font-size: 12px; }
+
+.menu-btn { display: none; }
+@media (max-width: 800px) {
+  .dir-a .shell { grid-template-columns: 1fr; }
+  .dir-a .rail { display: none; }
+  .dir-a .rail.open { display: block; }
+  .dir-a .desk, .dir-b .work, .dir-b .homegrid, .dir-c .studio { grid-template-columns: 1fr; }
+  .dir-b .mono { white-space: nowrap; }
+  .dir-b table { font-size: 12px; }
+  .menu-btn { display: inline-flex; }
+  .dir-b .top .dest { display: none; }
+  .dir-b .top.open .dest { display: inline-flex; }
+  .dir-a h1, .dir-c h1 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprint 06 prototype</title>
+  <link rel="stylesheet" href="prototype.css" />
+</head>
+<body>
+  <div class="banner" id="banner"></div>
+  <div id="app"></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const dir = ["a", "b", "c"].includes(q.get("dir")) ? q.get("dir") : "a";
+    const lang = q.get("lang") === "tr" ? "tr" : "en";
+    const state = q.get("state") || "home";
+    const hideBrand = q.get("hideBrand") === "1";
+    document.body.className = "dir-" + dir + (hideBrand ? " hide-brand" : "");
+    document.documentElement.lang = lang;
+
+    const copy = {
+      en: {
+        banner: "PROTOTYPE · Sprint 06 · simulated interaction · synthetic content · not the live product · not an owner-selected direction",
+        menu: "Menu", records: "Records", lucy: "Lucy", projects: "Projects", library: "Library", engagement: "Engagement",
+        social: "Social", insights: "Insights", brandhub: "Brand Hub", connections: "Connections", settings: "Settings",
+        customers: "Customers", journeys: "Journeys", campaigns: "Campaigns",
+        proposed: "Proposed", later: "Later", current: "Current", unverified: "Unverified",
+        homeTitleA: "Winter email draft", homeLeadA: "The unfinished artifact is open. Start another task, or resume this one.",
+        homeTitleB: "Work queue", homeLeadB: "Open a record or give Lucy a command. No conversation is required for Customers.",
+        homeTitleC: "Winter email", homeLeadC: "The studio is already on the unfinished task.",
+        start: "Start a task", resume: "Resume draft", command: "Ask Lucy or open a record",
+        unfinished: "Unfinished", reviewWait: "Waiting for review",
+        task: "Winter email draft", journey: "Abandoned cart journey", campaign: "Weekend campaign",
+        composerTitle: "New email task", brand: "Brand: Lilyana", audience: "Audience: Returning customers",
+        channel: "Channel: Email", perm: "You can draft. You cannot send.", prompt: "Write a short winter offer for returning customers.",
+        create: "Create draft", send: "Send", draft: "Draft", ready: "Ready for review", approved: "Approved",
+        workTitle: "Winter email draft", lucyMsg: "I drafted a short offer for returning customers. Nothing has been sent.",
+        edit: "Edit draft", back: "Back to Lucy", saved: "Saved draft · version 2",
+        subject: "A quiet winter offer", body: "Returning customers can use the winter selection through Sunday.",
+        cta: "See the selection", hero: "Illustrative email preview",
+        customersLead: "Open a customer directly.", name: "Name", consent: "Consent", last: "Last activity",
+        openEvent: "Email open", quiet: "No recent send", blockedConsent: "Blocked",
+        reviewTitle: "Weekend campaign", reviewLead: "A material audience change returned the approved version to review. Opening this does not send it.",
+        was: "Previously approved · audience Returning customers", now: "Edited audience · All customers",
+        approve: "Approve", decline: "Decline", returnTask: "Return to unfinished task",
+        blocked: "Send stays unavailable until approval, permission, consent, and the send gate.",
+        imageLater: "Image editor · Later", videoLater: "Video editor · Later", inboxLater: "Inbox · Later", smsLater: "Live SMS · Later",
+        libraryLater: "Library · Later", brandLater: "Brand Hub · Later", projectsProposed: "Projects · Proposed"
+      },
+      tr: {
+        banner: "PROTOTİP · Sprint 06 · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · sahip tarafından seçilmiş yön değil",
+        menu: "Menü", records: "Kayıtlar", lucy: "Lucy", projects: "Projeler", library: "Kitaplık", engagement: "Etkileşim",
+        social: "Sosyal", insights: "İçgörüler", brandhub: "Marka", connections: "Bağlantılar", settings: "Ayarlar",
+        customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar",
+        proposed: "Önerilen", later: "Sonra", current: "Mevcut", unverified: "Doğrulanmadı",
+        homeTitleA: "Kış e-posta taslağı", homeLeadA: "Bitmemiş eser açık. Yeni görev başlatın veya buna dönün.",
+        homeTitleB: "İş kuyruğu", homeLeadB: "Bir kayıt açın veya Lucy’ye komut verin. Müşteriler için konuşma gerekmez.",
+        homeTitleC: "Kış e-postası", homeLeadC: "Stüdyo zaten bitmemiş görevde.",
+        start: "Görev başlat", resume: "Taslağa dön", command: "Lucy’ye sorun veya bir kayıt açın",
+        unfinished: "Bitmemiş", reviewWait: "İnceleme bekliyor",
+        task: "Kış e-posta taslağı", journey: "Terk edilmiş sepet yolculuğu", campaign: "Hafta sonu kampanyası",
+        composerTitle: "Yeni e-posta görevi", brand: "Marka: Lilyana", audience: "Kitle: Geri dönen müşteriler",
+        channel: "Kanal: E-posta", perm: "Taslak yazabilirsiniz. Gönderemezsiniz.", prompt: "Geri dönen müşteriler için kısa bir kış teklifi yaz.",
+        create: "Taslak oluştur", send: "Gönder", draft: "Taslak", ready: "İncelemeye hazır", approved: "Onaylandı",
+        workTitle: "Kış e-posta taslağı", lucyMsg: "Geri dönen müşteriler için kısa bir teklif taslağı yazdım. Hiçbir şey gönderilmedi.",
+        edit: "Taslağı düzenle", back: "Lucy’ye dön", saved: "Kaydedilmiş taslak · sürüm 2",
+        subject: "Sakin bir kış teklifi", body: "Geri dönen müşteriler kış seçkisini pazara kadar kullanabilir.",
+        cta: "Seçkiyi gör", hero: "Örnek e-posta önizlemesi",
+        customersLead: "Bir müşteriyi doğrudan açın.", name: "Ad", consent: "İzin", last: "Son etkinlik",
+        openEvent: "E-posta açıldı", quiet: "Yakın zamanda gönderim yok", blockedConsent: "Engelli",
+        reviewTitle: "Hafta sonu kampanyası", reviewLead: "Kitledeki önemli değişiklik, onaylı sürümü yeniden incelemeye aldı. Açmak göndermez.",
+        was: "Önceden onaylı · kitle Geri dönen müşteriler", now: "Düzenlenen kitle · Tüm müşteriler",
+        approve: "Onayla", decline: "Reddet", returnTask: "Bitmemiş göreve dön",
+        blocked: "Onay, izin, rıza ve gönderim kapısı olmadan gönderim kapalı kalır.",
+        imageLater: "Görsel düzenleyici · Sonra", videoLater: "Video düzenleyici · Sonra", inboxLater: "Gelen kutusu · Sonra", smsLater: "Canlı SMS · Sonra",
+        libraryLater: "Kitaplık · Sonra", brandLater: "Marka · Sonra", projectsProposed: "Projeler · Önerilen"
+      }
+    }[lang];
+
+    document.getElementById("banner").textContent = copy.banner;
+
+    function email() {
+      return `<article class="email-art"><div class="email-hero">${copy.hero}</div><div class="pad"><h3>${copy.subject}</h3><p>${copy.body}</p><span class="email-cta">${copy.cta}</span></div></article>`;
+    }
+    function chips() {
+      return `<div class="row"><span class="chip">${copy.brand}</span><span class="chip">${copy.audience}</span><span class="chip">${copy.channel}</span><span class="chip">${copy.perm}</span></div>`;
+    }
+    function customers() {
+      return `<p>${copy.customersLead}</p><div class="row" style="margin-bottom:8px"><button class="btn" data-go="journeys">${copy.journeys}</button><button class="btn" data-go="campaigns">${copy.campaigns}</button></div><table><thead><tr><th>${copy.name}</th><th>${copy.consent}</th><th>${copy.last}</th></tr></thead><tbody><tr><td>Ayşe K.</td><td>${copy.approved}</td><td>${copy.openEvent}</td></tr><tr><td>Deniz M.</td><td>${copy.blockedConsent}</td><td>${copy.quiet}</td></tr></tbody></table>`;
+    }
+    function reviewBlock() {
+      return `<p>${copy.reviewLead}</p><p class="note">${copy.was}</p><p>${copy.now}</p><div class="row"><span class="state review">${copy.ready}</span><button class="btn primary" type="button">${copy.approve}</button><button class="btn" type="button">${copy.decline}</button><button class="btn" type="button" disabled>${copy.send}</button></div><p class="note">${copy.blocked}</p><p class="note">${copy.returnTask}</p>`;
+    }
+    function laterLine() {
+      return `<p class="note">${copy.libraryLater} · ${copy.brandLater} · ${copy.imageLater} · ${copy.videoLater} · ${copy.inboxLater} · ${copy.smsLater}</p>`;
+    }
+
+    function navA(current) {
+      const item = (id, label, tag) => `<button type="button" data-go="${id}" ${current===id?'aria-current="page"':""}><span>${label}</span><span class="tag">${tag}</span></button>`;
+      const dead = (label, tag) => `<div class="dead"><span>${label}</span><span class="tag">${tag}</span></div>`;
+      return `<aside class="rail" id="rail"><p class="logo"><span class="brand-name">Messign</span></p>
+        ${item("home", copy.lucy, copy.proposed)}
+        ${dead(copy.projects, copy.proposed)}
+        ${dead(copy.library, copy.later)}
+        ${dead(copy.engagement, copy.current)}
+        ${item("customers", copy.customers, copy.current)}
+        ${item("journeys", copy.journeys, copy.current)}
+        ${item("campaigns", copy.campaigns, copy.current)}
+        ${dead(copy.social, copy.later)}
+        ${dead(copy.insights, copy.later)}
+        ${dead(copy.brandhub, copy.later)}
+        ${dead(copy.connections, copy.unverified)}
+        ${dead(copy.settings, copy.current)}
+      </aside>`;
+    }
+    function navB(current) {
+      const item = (id, label) => `<button class="dest" type="button" data-go="${id}" ${current===id?'aria-current="page"':""}>${label}</button>`;
+      return `<header class="top" id="rail"><span class="logo"><span class="brand-name">Messign</span></span>
+        <button class="menu-btn btn" type="button" id="menuBtn">${copy.menu}</button>
+        ${item("home", copy.lucy)} ${item("customers", copy.customers)}
+        ${item("journeys", copy.journeys)} ${item("campaigns", copy.campaigns)}
+        <span class="dest note">${copy.projects} · ${copy.proposed}</span>
+        <span class="dest note">${copy.library} · ${copy.later}</span>
+        <span class="dest note">${copy.brandhub} · ${copy.later}</span>
+      </header>`;
+    }
+    function navC() {
+      return `<header class="studio-top"><span class="logo"><span class="brand-name">Messign</span></span>
+        <div class="row"><button class="btn" type="button" data-go="customers">${copy.records}</button>
+        <button class="btn" type="button" data-go="home">${copy.lucy}</button></div></header>`;
+    }
+
+    function viewA() {
+      if (state === "home") return `<p class="note">${copy.proposed}</p><h1>${copy.homeTitleA}</h1><p class="lead">${copy.homeLeadA}</p>
+        <div class="row" style="margin-bottom:12px"><button class="btn primary" data-go="composer">${copy.start}</button><button class="btn" data-go="work">${copy.resume}</button></div>
+        <div class="desk"><section>${email()}<p class="note">${copy.saved}</p></section><aside class="panel"><p class="state draft">${copy.draft}</p><p>${copy.task}</p><p class="state review">${copy.ready}</p><p>${copy.campaign}</p>${laterLine()}</aside></div>`;
+      if (state === "composer") return `<h1>${copy.composerTitle}</h1>${chips()}<div class="panel" style="margin-top:12px"><textarea>${copy.prompt}</textarea><div class="row" style="margin-top:8px"><button class="btn primary">${copy.create}</button><button class="btn" disabled>${copy.send}</button></div></div>`;
+      if (state === "work") return `<h1>${copy.workTitle}</h1>${chips()}<div class="desk" style="margin-top:12px"><section>${email()}<div class="row" style="margin-top:8px"><button class="btn primary">${copy.edit}</button><span class="note">${copy.saved}</span></div></section><aside class="panel"><p>${copy.lucyMsg}</p><button class="btn" data-go="home">${copy.back}</button></aside></div>`;
+      if (state === "customers") return `<h1>${copy.customers}</h1>${customers()}`;
+      if (state === "journeys") return `<h1>${copy.journeys}</h1><p>${copy.journey}</p><p class="note">${copy.current}</p>`;
+      if (state === "campaigns") return `<h1>${copy.campaigns}</h1><p>${copy.campaign}</p><p class="note">${copy.current}</p>`;
+      return `<h1>${copy.reviewTitle}</h1><div class="panel">${reviewBlock()}${email()}</div>`;
+    }
+    function viewB() {
+      if (state === "home") return `<h1>${copy.homeTitleB}</h1><p class="note">${copy.homeLeadB}</p>
+        <div class="command"><input placeholder="${copy.command}" aria-label="${copy.command}" /><button class="btn primary" data-go="composer">${copy.start}</button></div>
+        <div class="homegrid"><table><thead><tr><th>ID</th><th>${copy.unfinished}</th><th></th></tr></thead><tbody>
+        <tr><td class="mono">EM-204</td><td>${copy.task}</td><td><span class="state draft">${copy.draft}</span> <button class="btn" data-go="work">${copy.resume}</button></td></tr>
+        <tr><td class="mono">JN-118</td><td>${copy.journey}</td><td><span class="state draft">${copy.draft}</span></td></tr>
+        <tr><td class="mono">CP-044</td><td>${copy.campaign}</td><td><span class="state review">${copy.ready}</span> <button class="btn" data-go="review">${copy.reviewWait}</button></td></tr>
+        </tbody></table><section class="panel">${email()}<p class="note">${copy.saved}</p></section></div>${laterLine()}`;
+      if (state === "composer") return `<h1>${copy.composerTitle}</h1>${chips()}<div class="panel" style="margin-top:8px"><textarea>${copy.prompt}</textarea><div class="row" style="margin-top:8px"><button class="btn primary">${copy.create}</button><button class="btn" disabled>${copy.send}</button></div></div>`;
+      if (state === "work") return `<h1>${copy.workTitle}</h1>${chips()}<div class="work" style="margin-top:8px"><section class="panel"><p class="mono">EM-204</p><p>${copy.lucyMsg}</p><button class="btn" data-go="home">${copy.back}</button></section><section>${email()}<div class="row" style="margin-top:8px"><button class="btn primary">${copy.edit}</button><span class="note">${copy.saved}</span></div></section></div>`;
+      if (state === "customers") return `<h1>${copy.customers}</h1>${customers()}`;
+      if (state === "journeys") return `<h1>${copy.journeys}</h1><p>${copy.journey}</p>`;
+      if (state === "campaigns") return `<h1>${copy.campaigns}</h1><p>${copy.campaign}</p>`;
+      return `<h1>${copy.reviewTitle}</h1><div class="work"><div class="panel">${reviewBlock()}</div><div>${email()}</div></div>`;
+    }
+    function viewC() {
+      if (state === "customers") return `<h1>${copy.customers}</h1>${customers()}<p class="later">${copy.libraryLater} · ${copy.brandLater}</p>`;
+      if (state === "journeys") return `<h1>${copy.journeys}</h1><p>${copy.journey}</p><button class="btn" data-go="customers">${copy.customers}</button>`;
+      if (state === "campaigns") return `<h1>${copy.campaigns}</h1><p>${copy.campaign}</p><button class="btn" data-go="customers">${copy.customers}</button>`;
+      if (state === "composer") return `<h1>${copy.composerTitle}</h1>${chips()}<div class="studio"><section class="thread"><textarea>${copy.prompt}</textarea><div class="row" style="margin-top:8px"><button class="btn primary">${copy.create}</button><button class="btn" disabled>${copy.send}</button></div></section><section class="canvas">${email()}</section></div>`;
+      if (state === "review") return `<h1>${copy.reviewTitle}</h1><div class="studio"><section class="thread">${reviewBlock()}</section><section class="canvas">${email()}</section></div>`;
+      const title = state === "work" ? copy.workTitle : copy.homeTitleC;
+      const lead = state === "work" ? copy.saved : copy.homeLeadC;
+      return `<div class="row"><h1>${title}</h1><span class="state draft">${copy.draft}</span></div><p class="note">${lead}</p>${chips()}
+        <div class="row" style="margin-top:8px"><button class="btn primary" data-go="composer">${copy.start}</button><button class="btn" data-go="work">${copy.resume}</button><button class="btn" data-go="review">${copy.reviewWait}</button></div>
+        <div class="studio"><section class="thread"><p>${copy.lucyMsg}</p>${state === "work" ? `<button class="btn" data-go="home">${copy.back}</button>` : ""}<p class="later">${copy.projectsProposed}</p>${laterLine()}</section><section class="canvas">${email()}<div class="row" style="margin-top:8px"><button class="btn primary">${copy.edit}</button></div></section></div>`;
+    }
+
+    const current = ["customers", "journeys", "campaigns"].includes(state) ? state : "home";
+    const chrome = dir === "a" ? `<div class="shell">${navA(current)}<main class="main"><button class="menu-btn btn" id="menuBtn" type="button">${copy.menu}</button>${viewA()}</main></div>`
+      : dir === "b" ? `${navB(current)}<main class="main">${viewB()}</main>`
+      : `${navC()}<main class="main">${viewC()}</main>`;
+    document.getElementById("app").innerHTML = chrome;
+
+    document.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => {
+      const next = new URLSearchParams(location.search);
+      next.set("state", el.getAttribute("data-go"));
+      location.search = next.toString();
+    }));
+    const menu = document.getElementById("menuBtn");
+    if (menu) menu.addEventListener("click", () => document.getElementById("rail").classList.toggle("open"));
+    if (q.get("menu") === "1" && document.getElementById("rail")) document.getElementById("rail").classList.add("open");
+  </script>
+</body>
+</html>

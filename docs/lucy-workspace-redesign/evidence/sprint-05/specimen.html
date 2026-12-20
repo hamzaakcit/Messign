@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprint 05 foundation specimen</title>
+  <link rel="stylesheet" href="specimen.css" />
+</head>
+<body>
+  <div class="banner" id="banner"></div>
+  <div class="mobile-bar">
+    <strong>Messign</strong>
+    <button class="btn" type="button" id="menuBtn">Menu</button>
+  </div>
+  <div class="shell">
+    <nav class="nav" id="nav" aria-label="Workspace"></nav>
+    <main class="main" id="main"></main>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const lang = params.get("lang") === "tr" ? "tr" : "en";
+    const state = params.get("state") || "home";
+    document.documentElement.lang = lang;
+    const t = {
+      en: {
+        banner: "PROTOTYPE · Sprint 05 Premium Design System specimen · synthetic content · not a working product · not a selected visual direction",
+        menu: "Menu",
+        primary: "Primary",
+        secondary: "Secondary",
+        current: "Current",
+        unverified: "Unverified",
+        proposed: "Proposed",
+        future: "Later",
+        lucy: "Lucy",
+        projects: "Projects",
+        library: "Library",
+        engagement: "Engagement",
+        social: "Social",
+        insights: "Insights",
+        brand: "Brand Hub",
+        connections: "Connections",
+        settings: "Settings",
+        customers: "Customers",
+        journeys: "Journeys",
+        campaigns: "Campaigns",
+        homeKicker: "Proposed Lucy Home · synthetic",
+        homeTitle: "Start or resume work",
+        homeLead: "Lucy helps create and inspect work. Customers, journeys, and campaigns stay reachable without a conversation.",
+        start: "Start a task",
+        resume: "Resume winter email",
+        unfinished: "Unfinished work",
+        waiting: "Waiting for review",
+        setup: "Setup still needed",
+        taskEmail: "Winter email draft",
+        taskJourney: "Abandoned cart journey",
+        reviewItem: "Weekend campaign draft",
+        setupItem: "Sender name is not set",
+        composerKicker: "Proposed composer · synthetic",
+        composerTitle: "New email task",
+        composerLead: "Brand, audience, channel, and permission stay visible before Lucy drafts.",
+        brandChip: "Brand: Lilyana",
+        audienceChip: "Audience: Returning customers",
+        channelChip: "Channel: Email",
+        permissionChip: "You can draft. You cannot send.",
+        prompt: "Write a short winter offer for returning customers.",
+        draftAction: "Create draft",
+        emailKicker: "Proposed conversation and artifact · synthetic",
+        emailTitle: "Winter email draft",
+        emailLead: "The artifact stays understandable if the conversation is hidden. Saving a draft is not approval.",
+        conversation: "Conversation",
+        lucyMsg: "I drafted a short offer. The audience is returning customers. I have not sent anything.",
+        artifact: "Email artifact",
+        subject: "A quiet winter offer",
+        body: "Returning customers can use the winter selection through Sunday. This preview is synthetic.",
+        edit: "Edit draft",
+        back: "Back to Lucy",
+        saveState: "Saved draft · version 2",
+        customersKicker: "Current tenant destination · synthetic rows",
+        customersTitle: "Customers",
+        customersLead: "Open a customer directly. No Lucy conversation is required.",
+        name: "Name",
+        consent: "Consent",
+        last: "Last activity",
+        openEvent: "Email open",
+        quietEvent: "No recent send",
+        reviewKicker: "Proposed review state · synthetic",
+        reviewTitle: "Weekend campaign draft",
+        reviewLead: "This item is waiting for review. Opening it does not send it.",
+        approve: "Approve",
+        decline: "Decline",
+        blockedKicker: "Permission state · synthetic",
+        blockedTitle: "Send is blocked",
+        blockedLead: "You can read this draft. Sending needs a different permission, approval, consent, and the send gate.",
+        blockedReason: "Blocked: this role can draft and cannot execute.",
+        request: "Request review",
+        send: "Send",
+        returnTask: "Return to unfinished task",
+        componentsTitle: "Component and state specimens",
+        componentsLead: "Working specimen roles for review. These colors are not an approved palette.",
+        type: "Type",
+        states: "States",
+        actions: "Actions",
+        draft: "Draft",
+        inReview: "Ready for review",
+        approved: "Approved",
+        scheduled: "Scheduled",
+        executed: "Sent",
+        failed: "Failed",
+        blocked: "Blocked"
+      },
+      tr: {
+        banner: "PROTOTİP · Sprint 05 Premium Design System örneği · sentetik içerik · çalışan ürün değil · seçilmiş görsel yön değil",
+        menu: "Menü",
+        primary: "Birincil",
+        secondary: "İkincil",
+        current: "Mevcut",
+        unverified: "Doğrulanmadı",
+        proposed: "Önerilen",
+        future: "Sonra",
+        lucy: "Lucy",
+        projects: "Projeler",
+        library: "Kitaplık",
+        engagement: "Etkileşim",
+        social: "Sosyal",
+        insights: "İçgörüler",
+        brand: "Marka",
+        connections: "Bağlantılar",
+        settings: "Ayarlar",
+        customers: "Müşteriler",
+        journeys: "Yolculuklar",
+        campaigns: "Kampanyalar",
+        homeKicker: "Önerilen Lucy Ana Sayfa · sentetik",
+        homeTitle: "İşe başla veya devam et",
+        homeLead: "Lucy işi oluşturmaya ve incelemeye yardım eder. Müşteriler, yolculuklar ve kampanyalar konuşma olmadan açılır.",
+        start: "Görev başlat",
+        resume: "Kış e-postasına dön",
+        unfinished: "Bitmemiş iş",
+        waiting: "İnceleme bekliyor",
+        setup: "Eksik kurulum",
+        taskEmail: "Kış e-posta taslağı",
+        taskJourney: "Terk edilmiş sepet yolculuğu",
+        reviewItem: "Hafta sonu kampanya taslağı",
+        setupItem: "Gönderen adı ayarlı değil",
+        composerKicker: "Önerilen oluşturucu · sentetik",
+        composerTitle: "Yeni e-posta görevi",
+        composerLead: "Lucy taslak yazmadan önce marka, kitle, kanal ve izin görünür kalır.",
+        brandChip: "Marka: Lilyana",
+        audienceChip: "Kitle: Geri dönen müşteriler",
+        channelChip: "Kanal: E-posta",
+        permissionChip: "Taslak yazabilirsiniz. Gönderemezsiniz.",
+        prompt: "Geri dönen müşteriler için kısa bir kış teklifi yaz.",
+        draftAction: "Taslak oluştur",
+        emailKicker: "Önerilen konuşma ve eser · sentetik",
+        emailTitle: "Kış e-posta taslağı",
+        emailLead: "Konuşma gizlense de eser anlaşılır kalır. Taslağı kaydetmek onay değildir.",
+        conversation: "Konuşma",
+        lucyMsg: "Kısa bir teklif taslağı yazdım. Kitle geri dönen müşteriler. Hiçbir şey göndermedim.",
+        artifact: "E-posta eseri",
+        subject: "Sakin bir kış teklifi",
+        body: "Geri dönen müşteriler kış seçkisini pazara kadar kullanabilir. Bu önizleme sentetiktir.",
+        edit: "Taslağı düzenle",
+        back: "Lucy’ye dön",
+        saveState: "Kaydedilmiş taslak · sürüm 2",
+        customersKicker: "Mevcut kiracı hedefi · sentetik satırlar",
+        customersTitle: "Müşteriler",
+        customersLead: "Bir müşteriyi doğrudan açın. Lucy konuşması gerekmez.",
+        name: "Ad",
+        consent: "İzin",
+        last: "Son etkinlik",
+        openEvent: "E-posta açıldı",
+        quietEvent: "Yakın zamanda gönderim yok",
+        reviewKicker: "Önerilen inceleme durumu · sentetik",
+        reviewTitle: "Hafta sonu kampanya taslağı",
+        reviewLead: "Bu öğe inceleme bekliyor. Açmak göndermez.",
+        approve: "Onayla",
+        decline: "Reddet",
+        blockedKicker: "İzin durumu · sentetik",
+        blockedTitle: "Gönderim engelli",
+        blockedLead: "Bu taslağı okuyabilirsiniz. Gönderim ayrı izin, onay, rıza ve gönderim kapısı ister.",
+        blockedReason: "Engelli: bu rol taslak yazabilir, çalıştıramaz.",
+        request: "İnceleme iste",
+        send: "Gönder",
+        returnTask: "Bitmemiş göreve dön",
+        componentsTitle: "Bileşen ve durum örnekleri",
+        componentsLead: "İnceleme için çalışma rolleri. Bu renkler onaylanmış palet değildir.",
+        type: "Yazı",
+        states: "Durumlar",
+        actions: "Eylemler",
+        draft: "Taslak",
+        inReview: "İncelemeye hazır",
+        approved: "Onaylandı",
+        scheduled: "Zamanlandı",
+        executed: "Gönderildi",
+        failed: "Başarısız",
+        blocked: "Engelli"
+      }
+    }[lang];
+
+    document.getElementById("banner").innerHTML = "<strong>" + t.banner + "</strong>";
+    document.getElementById("menuBtn").textContent = t.menu;
+
+    function item(label, tag, current) {
+      return '<button type="button"' + (current ? ' aria-current="page"' : "") + "><span>" + label + '</span><span class="tag ' + tag + '">' + t[tag] + "</span></button>";
+    }
+    const navCurrent = {
+      home: "lucy", composer: "lucy", email: "lucy", customers: "engagement", review: "lucy", blocked: "engagement", components: "lucy"
+    }[state];
+    document.getElementById("nav").innerHTML =
+      '<p class="brand">Messign</p><h2>' + t.primary + "</h2>" +
+      item(t.lucy, "proposed", navCurrent === "lucy") +
+      item(t.projects, "proposed", false) +
+      item(t.library, "future", false) +
+      item(t.engagement, "current", navCurrent === "engagement") +
+      item(t.customers, "current", state === "customers") +
+      item(t.journeys, "current", false) +
+      item(t.campaigns, "current", false) +
+      item(t.social, "future", false) +
+      item(t.insights, "future", false) +
+      "<h2>" + t.secondary + "</h2>" +
+      item(t.brand, "future", false) +
+      item(t.connections, "unverified", false) +
+      item(t.settings, "current", false);
+
+    const views = {
+      components: `
+        <p class="kicker">Sprint 05 · ${t.componentsTitle}</p>
+        <h1>${t.componentsTitle}</h1>
+        <p class="lead">${t.componentsLead}</p>
+        <div class="grid-3">
+          <section class="panel"><h2>${t.type}</h2><p style="font-size:22px;margin:0 0 6px">Lucy workspace</p><p style="margin:0">Body 14 / 1.45. Compact 13. Meta 12.</p><p class="note">Inter is the working specimen face. It is not a selected type direction.</p></section>
+          <section class="panel"><h2>${t.states}</h2><div class="row"><span class="state draft">${t.draft}</span><span class="state review">${t.inReview}</span><span class="state approved">${t.approved}</span><span class="state scheduled">${t.scheduled}</span><span class="state executed">${t.executed}</span><span class="state failed">${t.failed}</span><span class="state blocked">${t.blocked}</span></div></section>
+          <section class="panel"><h2>${t.actions}</h2><div class="row"><button class="btn primary" type="button">${t.start}</button><button class="btn" type="button">${t.edit}</button><button class="btn" type="button" disabled>${t.send}</button></div><p class="note">${t.blockedReason}</p></section>
+        </div>`,
+      home: `
+        <p class="kicker">${t.homeKicker}</p>
+        <h1>${t.homeTitle}</h1>
+        <p class="lead">${t.homeLead}</p>
+        <div class="row" style="margin-bottom:16px"><button class="btn primary" type="button">${t.start}</button><button class="btn" type="button">${t.resume}</button></div>
+        <div class="grid-3">
+          <section class="panel"><h2>${t.unfinished}</h2><ul class="list"><li><span>${t.taskEmail}</span><span class="state draft">${t.draft}</span></li><li><span>${t.taskJourney}</span><span class="state draft">${t.draft}</span></li></ul></section>
+          <section class="panel"><h2>${t.waiting}</h2><ul class="list"><li><span>${t.reviewItem}</span><span class="state review">${t.inReview}</span></li></ul></section>
+          <section class="panel"><h2>${t.setup}</h2><p>${t.setupItem}</p><p class="note">${t.settings} · ${t.current}</p></section>
+        </div>`,
+      composer: `
+        <p class="kicker">${t.composerKicker}</p>
+        <h1>${t.composerTitle}</h1>
+        <p class="lead">${t.composerLead}</p>
+        <div class="context"><span class="chip">${t.brandChip}</span><span class="chip">${t.audienceChip}</span><span class="chip">${t.channelChip}</span><span class="chip">${t.permissionChip}</span></div>
+        <section class="panel composer"><label for="prompt">${t.composerTitle}</label><textarea id="prompt">${t.prompt}</textarea><div class="row" style="margin-top:10px"><button class="btn primary" type="button">${t.draftAction}</button><button class="btn" type="button" disabled>${t.send}</button></div><p class="note">${t.blockedReason}</p></section>`,
+      email: `
+        <p class="kicker">${t.emailKicker}</p>
+        <h1>${t.emailTitle}</h1>
+        <p class="lead">${t.emailLead}</p>
+        <div class="context"><span class="chip">${t.brandChip}</span><span class="chip">${t.audienceChip}</span><span class="chip">${t.channelChip}</span><span class="state draft">${t.draft}</span></div>
+        <div class="grid-2">
+          <section class="panel"><h2>${t.conversation}</h2><p>${t.lucyMsg}</p><button class="btn" type="button">${t.back}</button></section>
+          <section class="artifact"><header><strong>${t.artifact}</strong><span class="note">${t.saveState}</span></header><div class="email"><h3>${t.subject}</h3><p>${t.body}</p><button class="btn primary" type="button">${t.edit}</button></div></section>
+        </div>`,
+      customers: `
+        <p class="kicker">${t.customersKicker}</p>
+        <h1>${t.customersTitle}</h1>
+        <p class="lead">${t.customersLead}</p>
+        <section class="panel"><table class="table"><thead><tr><th>${t.name}</th><th>${t.consent}</th><th>${t.last}</th></tr></thead><tbody><tr><td>Ayşe K.</td><td>${t.approved}</td><td>${t.openEvent}</td></tr><tr><td>Deniz M.</td><td>${t.blocked}</td><td>${t.quietEvent}</td></tr></tbody></table></section>
+        <p class="note" style="margin-top:12px">${t.journeys} · ${t.current} &nbsp; ${t.campaigns} · ${t.current}</p>`,
+      review: `
+        <p class="kicker">${t.reviewKicker}</p>
+        <h1>${t.reviewTitle}</h1>
+        <p class="lead">${t.reviewLead}</p>
+        <div class="context"><span class="state review">${t.inReview}</span><span class="chip">${t.audienceChip}</span><span class="chip">${t.channelChip}</span></div>
+        <section class="panel"><p>${t.body}</p><div class="row"><button class="btn primary" type="button">${t.approve}</button><button class="btn" type="button">${t.decline}</button><button class="btn" type="button" disabled>${t.send}</button></div><p class="note">${t.returnTask}</p></section>`,
+      blocked: `
+        <p class="kicker">${t.blockedKicker}</p>
+        <h1>${t.blockedTitle}</h1>
+        <p class="lead">${t.blockedLead}</p>
+        <section class="panel"><span class="state blocked">${t.blocked}</span><p>${t.blockedReason}</p><div class="row"><button class="btn" type="button">${t.request}</button><button class="btn" type="button" disabled>${t.send}</button><button class="btn" type="button">${t.returnTask}</button></div></section>`
+    };
+    document.getElementById("main").innerHTML = views[state] || views.home;
+    document.getElementById("menuBtn").addEventListener("click", function () {
+      document.getElementById("nav").classList.toggle("open");
+    });
+    if (params.get("menu") === "1") document.getElementById("nav").classList.add("open");
+  </script>
+</body>
+</html>

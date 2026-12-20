@@ -1,0 +1,87 @@
+# Visual review log
+
+**Status:** Audit evidence collected in Sprints 00B and 00B.1. Sprint 01 captured public documentation. Sprint 02 captured public Braze documentation. Logged-in competitor UI was not reviewed. Prototype reviews have not started.
+
+## Sprint 00B
+
+Evidence directory: [evidence/sprint-00b/](./evidence/sprint-00b/)
+
+Observations belong in [audit/UX_AUDIT.md](./audit/UX_AUDIT.md). This log records what was captured, at which viewport, and whether the capture is runtime evidence or a documented blocker.
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Public home, login, dashboard, Lucy hub, Lucy Studio, Email Studio, builder, calendar, shop, settings, navigation | 1440, 1280, 768, 390, 320 | `evidence/sprint-00b/*.png` | Reviewed. Engage tenant screens were not captured. See `audit/UX_AUDIT.md`. |
+
+## Sprint 00B.1
+
+Evidence directory: [evidence/sprint-00b-1/](./evidence/sprint-00b-1/). Tenant screens were captured. See [audit/TENANT_EXPERIENCE_AUDIT.md](./audit/TENANT_EXPERIENCE_AUDIT.md).
+
+## Sprint 01
+
+Evidence directory: [evidence/sprint-01/](./evidence/sprint-01/). Index: [evidence/sprint-01/README.md](./evidence/sprint-01/README.md).
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Public help: Claude artifacts, Gemini Canvas, Figma agent, Linear Inbox, Notion AI, Klaviyo flows, Customer.io statuses, Insider Journey Agent, Bird broadcasts | 1440; Klaviyo also 390 | `evidence/sprint-01/*.png` | Documentation pages, not logged-in product UI. Cookie banners left in place. |
+| 2026-12-20 | Signed-out Gemini composer | 1440 | `19-gemini-home-1440.png` | No prompt typed. Sign-in required to save activity. |
+| 2026-12-20 | Figma, Linear, Notion marketing homes | 1440 | `21`, `22`, `23` | Marketing pages only. |
+| 2026-12-20 | ChatGPT, Claude app, Canva, Adobe, Runway, OpenAI help | — | Not captured | Bot checks blocked the pages. |
+| 2026-12-20 | Braze docs | — | Not captured | Fetch 403; guessed approvals URL 404. |
+
+No Messign screen was recaptured. No visual direction was selected.
+
+## Sprint 02
+
+Evidence directory: [evidence/sprint-02/](./evidence/sprint-02/).
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Braze approvals documentation | 1440 | `braze-docs-approvals-campaigns-canvases-1440.png` | Official docs. Cookie panel visible. Dashboard not opened. |
+| 2026-12-20 | BrazeAI Operator documentation | 1440 | `braze-docs-brazeai-operator-1440.png` | Official docs. Not a live Operator session. |
+
+Architecture diagrams in the Sprint 02 documents are planning diagrams, not interface designs.
+
+## Sprint 04
+
+No new screenshots. Sprint 04 inspected navigation source and reused the 00B.1 tenant captures. No visual direction was selected.
+
+## Sprint 05
+
+Evidence directory: [evidence/sprint-05/](./evidence/sprint-05/).
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Foundation specimens: components, Lucy Home, composer, email artifact, Customers, review, blocked action | 1440, 1280, 768, 390, 320 | `evidence/sprint-05/*.png` | Labeled prototypes with synthetic content. English and Turkish. Not the live product. Not a selected visual direction. |
+
+Reviewed captures show readiness tags, direct Customers access, and blocked Send with a reason. Keyboard, screen reader, and zoom were not separately captured.
+
+## Sprint 06
+
+Evidence directory: [evidence/sprint-06/](./evidence/sprint-06/).
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Directions A, B, and C: home, composer, work, Customers, review | 1440, 1280, 768, 390, 320 | `evidence/sprint-06/*.png` | Isolated prototypes. English and Turkish. Synthetic content. Not the live product. |
+| 2026-12-20 | Side-by-side homes and review-control close-up | 1440 | `comparison-home-en.png`, `closeup-review-controls.png` | Same task. No direction selected. |
+
+Inspected for overflow, legibility, primary action, and status. Keyboard, screen reader, zoom, and reduced-motion rendering were not tested.
+
+Owner visual-review handoff: `evidence/sprint-06/handoff/Sprint-06-visual-review.pdf` and `evidence/sprint-06/handoff/Sprint-06-original-renders.zip`. The PDF places A, B, and C side by side for the same synthetic task and viewport sizes, then adds readable close-ups and a candid assessment. No direction is selected.
+
+## Sprint 06 visual refinement
+
+Evidence directory: [evidence/sprint-06/refine/](./evidence/sprint-06/refine/).
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Refined first screens A, B, and C | 1440, 390 | `evidence/sprint-06/refine/captures/*-home-*.png` | Same fictional Lilyana task. English and Turkish. |
+| 2026-12-20 | A and C composer, editing, customers, review | 1440, 390 | `evidence/sprint-06/refine/captures/{a,c}-*.png` | Simulated editing and review. |
+| 2026-12-20 | Side-by-side comparisons and mobile first-viewport review | 1440, 390 | `evidence/sprint-06/refine/handoff/comparisons/` | Readable comparison boards. |
+
+Inspected for first-viewport artifact and action, Lucy’s specific note, campaign artwork, context chips, and distinct Approve / Schedule / Send. Keyboard, screen reader, zoom, and reduced-motion rendering were not tested.
+
+Owner refinement handoff: `evidence/sprint-06/refine/handoff/Sprint-06-refinement-visual-review.pdf` and `evidence/sprint-06/refine/handoff/Sprint-06-refinement-original-renders.zip`. No direction is selected.
+
+## Later sprints
+
+Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
