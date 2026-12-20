@@ -17,10 +17,11 @@
     const dir = ["a", "b", "c", "desk"].includes(q.get("dir")) ? q.get("dir") : "a";
     const plain = q.get("plain") === "1";
     const lang = q.get("lang") === "tr" ? "tr" : "en";
-    const state = q.get("state") || "home";
-    const inspect = q.get("inspect") || "";
-    const block = q.get("block") || "";
-    const image = q.get("image") || "winter";
+    const allowedStates = ["home", "customers", "journeys", "campaigns", "composer", "work", "selected", "copy", "image", "preview", "saved", "approval", "approved", "material", "review", "review-approved"];
+    const state = allowedStates.includes(q.get("state")) ? q.get("state") : "home";
+    const inspect = ["brand", "audience", "channel", "permission"].includes(q.get("inspect")) ? q.get("inspect") : "";
+    const block = ["hero", "headline", "body", "cta"].includes(q.get("block")) ? q.get("block") : "";
+    const image = ["winter", "stems", "weekend"].includes(q.get("image")) ? q.get("image") : "winter";
     const copyMode = q.get("copy") || "original";
     const saved = q.get("saved") === "1";
     const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
@@ -249,9 +250,9 @@
       const titles = { brand: copy.brandK, audience: copy.audienceK, channel: copy.channelK, permission: copy.permK };
       const values = { brand: copy.brand, audience: copy.audience, channel: copy.channel, permission: copy.perm };
       return `<aside class="inspect">
-        <h2>${copy.inspect}: ${titles[inspect] || inspect}</h2>
+        <h2>${copy.inspect}: ${escapeHTML(titles[inspect] || "")}</h2>
         <p class="note">${copy.inspectLead}</p>
-        <label>${titles[inspect] || inspect}</label>
+        <label>${escapeHTML(titles[inspect] || "")}</label>
         <input type="text" value="${escapeHTML(values[inspect] || "")}" readonly aria-readonly="true" />
         <div class="row" style="margin-top:8px">
           <span class="note">${copy.inspectLead}</span>
