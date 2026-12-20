@@ -3,7 +3,7 @@
 **Updated:** 2026-12-20
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
-**Sprint status:** VISUAL REFINEMENT CANDIDATE — OWNER REVIEW PENDING
+**Sprint status:** ARTIFACT DESK CRAFT CANDIDATE — OWNER REVIEW PENDING
 **Next sprint:** Sprint 07 has not started.
 
 No visual direction is selected. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
@@ -96,6 +96,16 @@ Prototype screenshots were captured and inspected. No application tests were run
 - The last source revision remains `4e8a37a`; this documentation pass did not alter prototype source or produce new visual captures. The latest source's C duplicate and saved-state corrections remain visually unverified.
 - No production application code, schemas, routes, website, tenant data, providers, or deployment changed.
 
+## Sprint 06 Artifact Desk visual craft candidate
+
+- Branch head before editing was verified as `ffa973740b63428124c7d4b1197c79cf4b362102`.
+- Added isolated candidate `dir=desk`, evolved from A, carrying C's mobile artifact and selected-line visibility. A, B, and C remain comparison history. Pre-craft source is in `evidence/sprint-06/refine/history/continuity-ffa97374/`.
+- Home places Lucy's reason and suggested action beside the email. Review leads with the audience expansion from returning customers to all customers.
+- Fresh EN/TR captures from source commit `73ba56da` are in `evidence/sprint-06/refine/captures/craft/`, including 1440, 1280, 768, 390, 320, full mobile review, simulated keyboard, plain-grammar close-ups, and comparisons.
+- Inspected: selected first line visible above the tray at 390 and 320; simulated keyboard keeps the line and field visible; 320 can cover the email button; 200% zoom crops the first viewport. Physical keyboard, screen reader, and participant review were not run.
+- Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
+- No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Implement the visual craft pass in the isolated Cursor prototype, capture the exact resulting commit at EN/TR desktop and mobile sizes, inspect selected-block and review behavior, and submit the rendered candidate for owner review. No direction is selected; Sprint 07 remains paused.
+Owner visual review of the Artifact Desk craft candidate against retained A/B/C history. Do not select a direction or start Sprint 07 until the owner decides.

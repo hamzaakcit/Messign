@@ -90,6 +90,22 @@ Representative A/C EN/TR 1440 × 900 and 390 × 844 home, selected-block, and re
 
 The later source changes removed C's repeated mobile title/insight and distinguished saved from unsaved changes. Those changes still need fresh capture from a new final commit. A targeted next pass is specified in [planning/SPRINT_06_ARTIFACT_DESK_VISUAL_CRAFT_BRIEF.md](./planning/SPRINT_06_ARTIFACT_DESK_VISUAL_CRAFT_BRIEF.md). Sprint 07 remains paused.
 
+## Sprint 06 Artifact Desk visual craft · 2026-12-20
+
+Evidence directory: [evidence/sprint-06/refine/captures/craft/](./evidence/sprint-06/refine/captures/craft/).
+
+Captures were rendered from prototype source commit `73ba56da4a493149230f668045e78be67b4ecfb4`. `dir=a`, `dir=b`, and `dir=c` remain comparison history. The craft candidate is `dir=desk`. No direction is selected.
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-20 | Artifact Desk craft home, selected first line, review | 1440, 1280, 768, 390, 320 | `captures/craft/desk-*-{en,tr}-*.png` | English and Turkish. Synthetic Lilyana EM-204. |
+| 2026-12-20 | Full mobile review and simulated keyboard | 390, 320 | `desk-review-*-full.png`, `desk-copy-*-390-keyboard.png` | Keyboard view is a 390 × 480 focused-field simulation. |
+| 2026-12-20 | Grammar without Lilyana imagery | 1440 | `desk-plain-*.png`, `closeup-*.png` | Placeholder image, Messign navigation and Lucy decision remain. |
+| 2026-12-20 | Comparisons against 9c691e91 A/C captures | 1440, 390 | `captures/craft/comparisons/` | Continuity ZIP frames versus craft candidate. |
+| 2026-12-20 | Current C mobile home | 390 | `c-home-en-390-current.png`, `c-home-tr-390-current.png` | Repeated mobile title/insight is absent in these frames. |
+
+Inspected findings: selected first line stays above the craft tray at 390 and 320; 320 can still cover the email button; review leads with the audience expansion; Approve follows the comparison; Schedule and Send stay disabled. 200% zoom crops the first viewport. Screen reader and physical-device keyboards were not tested.
+
 ## Later sprints
 
 Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
