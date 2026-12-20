@@ -56,12 +56,16 @@ for (const dir of ['a', 'c']) for (const lang of ['en', 'tr']) {
   const afterImage = render(editing.location.search.slice(1));
   assert.match(afterImage.app.innerHTML, /A newly edited line/);
   assert.match(afterImage.app.innerHTML, /lilyana-stems-detail.jpg/);
+  assert.match(afterImage.app.innerHTML, lang === 'en' ? /Unsaved changes/ : /Kaydedilmemiş değişiklikler/);
   afterImage.handlers.click({target: target('data-go', {'data-go':'saved'})});
   const saved = render(afterImage.location.search.slice(1));
   assert.match(saved.app.innerHTML, /A newly edited line/);
   assert.match(saved.app.innerHTML, /lilyana-stems-detail.jpg/);
   assert.match(saved.app.innerHTML, /data-go="approval"/);
   assert.doesNotMatch(saved.app.innerHTML, /v3 saved and approved|kayıt ve onay s3/);
+  assert.doesNotMatch(saved.app.innerHTML, lang === 'en' ? /Unsaved changes/ : /Kaydedilmemiş değişiklikler/);
+  saved.handlers.click({target: target('data-block', {'data-block':'body'})});
+  assert.equal(new URLSearchParams(saved.location.search).has('saved'), false);
 
   const button = render(base + '&state=selected&block=cta');
   button.handlers.input({target: target('data-edit', {dataset: {edit:'cta'}, value:'A new button'})});

@@ -12,6 +12,7 @@
 | Review changed identity from EM-204 to CP-044 | Version 3 and version 4 now compare under EM-204. CP-044 stays an unrelated unfinished campaign link. |
 | Author appeared able to approve | Author sees an explicit simulated reviewer switch; only reviewer perspective displays the prototype Approve action. Schedule and Send are disabled throughout. |
 | Progress described approval before it happened | Each screen has its own saved, checking, approved, material edit, review, or reapproved trail. |
+| Editing a saved draft could still display its saved status | Selecting or changing a block clears the saved flag; unfinished edits are labeled separately until the next Save. |
 | Mobile selected-block controls were buried | A and C use a fixed, bounded edit tray with field label and primary controls near its top. |
 | C mobile repeated the task heading and Lucy note below the preview | The preview keeps a compact Lucy note; the duplicate visible heading and first turn are removed from the lower conversation panel on mobile. The heading remains available to assistive technology. |
 | Workspace identity was dominated by Lilyana green | Messign controls and navigation use restrained cobalt. Lilyana colors remain inside the fictional email artifact. |

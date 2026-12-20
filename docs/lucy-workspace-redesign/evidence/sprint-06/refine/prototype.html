@@ -19,6 +19,7 @@
     const image = q.get("image") || "winter";
     const copyMode = q.get("copy") || "original";
     const saved = q.get("saved") === "1";
+    const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
     const role = q.get("role") === "reviewer" ? "reviewer" : "author";
     const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
     document.body.className = "dir-" + dir;
@@ -381,7 +382,7 @@
         return `<div class="studio ${selected && !preview ? "is-editing" : ""}">
           <section class="talk">
             <h1>${copy.workTitle}</h1>
-            <p class="note">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version}</p>
+            <p class="note">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
             <div class="turn"><p class="who">Lucy</p><p>${copy.lucyInsight}</p></div>
             ${chips()}
             ${inspectPanel()}
@@ -390,7 +391,7 @@
           <section class="artifact" id="email-preview">${email}</section>
         </div>`;
       }
-      return `<div class="head"><div><h1>${copy.workTitle}</h1><p class="meta">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version}</p></div>
+      return `<div class="head"><div><h1>${copy.workTitle}</h1><p class="meta">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p></div>
         <div class="row"><button class="btn" type="button" data-go="home">${copy.back}</button></div></div>
         ${chips()}
         ${inspectPanel()}
@@ -445,7 +446,7 @@
       return `<div class="head">
           <div>
             <h1>${copy.title}</h1>
-            <p class="meta"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version}</p>
+            <p class="meta"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
           </div>
           <div class="row">
             <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
@@ -536,7 +537,7 @@
         <div class="studio home-studio">
           <section class="talk">
             <h1>${copy.title}</h1>
-            <p class="note"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version}</p>
+            <p class="note"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
             <div class="turn"><p class="who">Lucy</p><p>${saved ? copy.returnSaved : copy.lucyInsight}</p></div>
             ${saved ? progress() : `<div class="edit-card">
               <p>${copy.lucySuggest}</p>
@@ -556,7 +557,7 @@
             </div>
           </section>
           <section class="artifact">
-            <p class="mobile-state"><strong>${copy.title}</strong> · ${copy.draft} · ${copy.id} · ${saved ? copy.saved : copy.version}</p>
+            <p class="mobile-state"><strong>${copy.title}</strong> · ${copy.draft} · ${copy.id} · ${saved ? copy.saved : copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
             ${mail({ image: q.get("image") || "winter" })}
             <div class="row resume-under" style="margin-top:10px">
               <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
@@ -583,7 +584,7 @@
       const next = new URLSearchParams(location.search);
       if (go) {
         const dest = go.getAttribute("data-go");
-        if (dest === "copy") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); next.delete("line"); }
+        if (dest === "copy") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); next.delete("line"); next.delete("saved"); }
         else if (dest === "saved") { next.set("state", "saved"); next.set("saved", "1"); }
         else if (dest === "preview") { next.set("state", "preview"); }
         else next.set("state", dest === "home" ? "home" : dest);
@@ -599,11 +600,13 @@
       } else if (blk && ["work", "selected", "copy", "image", "preview", "saved"].includes(state)) {
         next.set("state", blk.getAttribute("data-block") === "hero" ? "image" : "selected");
         next.set("block", blk.getAttribute("data-block"));
+        next.delete("saved");
         location.search = next.toString();
       } else if (img) {
         next.set("image", img.getAttribute("data-image"));
         next.set("state", "image");
         next.set("block", "hero");
+        next.delete("saved");
         location.search = next.toString();
       }
     });
@@ -613,6 +616,7 @@
       const key = field.dataset.edit === "body" ? "line" : field.dataset.edit === "cta" ? "buttonText" : "headline";
       const next = new URLSearchParams(location.search);
       next.set(key, field.value);
+      next.delete("saved");
       history.replaceState(null, "", location.pathname + "?" + next.toString());
       const target = document.querySelector(`.mail-block[data-block="${field.dataset.edit}"] ${field.dataset.edit === "body" ? "p" : field.dataset.edit === "cta" ? "span.mail-cta" : "h2"}`);
       if (target) target.textContent = field.value;
