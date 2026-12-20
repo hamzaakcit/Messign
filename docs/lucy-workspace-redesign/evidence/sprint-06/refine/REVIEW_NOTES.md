@@ -41,6 +41,10 @@ Evidence: `captures/baseline/`. Measurements: `captures/baseline/measurements.js
 
 The unseen-copy blocker is fixed. The final visual bar is not met. Owner review of this pass against the `99fdd3b9` refinement captures remains required. Final visual baseline approval remains open.
 
+## Later visual study
+
+A separate static study now sits in `study/`. It does not change `prototype.html` or `prototype.css`. Paper and Ink are typography and material treatments inside Artifact Desk. The study reframes Lucy’s uncertainty as one bouquet or the winter collection, shows both draft previews, and makes no catalog-access claim. The recommendation for owner review is Paper. That recommendation is not final approval, and neither treatment has been integrated into the interactive prototype. See `study/STUDY_NOTES.md`.
+
 ## Product boundary
 
 The prototype uses query parameters as a temporary demonstration of continuity. This is not the future persistence design. `role=reviewer` is an explanatory simulated view, not authorization. Nothing here writes tenant data, approves a real record, schedules, publishes, or sends. The production guards and the Sprint 00–14 roadmap remain in force.

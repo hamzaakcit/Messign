@@ -1,0 +1,784 @@
+{
+  "shots": [
+    {
+      "name": "paper-home-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-en-1440-full",
+      "w": 1440,
+      "h": 900,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-en-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-plain-home-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-plain-home-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-tr-1440-full",
+      "w": 1440,
+      "h": 900,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-home-tr-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-plain-home-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-plain-home-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-en-1440-full",
+      "w": 1440,
+      "h": 900,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-en-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-plain-home-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-plain-home-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-tr-1440-full",
+      "w": 1440,
+      "h": 900,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-home-tr-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-plain-home-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "ink-plain-home-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-edit-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-edit-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-edit-en-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-unsaved-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-unsaved-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-unsaved-en-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-saved-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-saved-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-saved-en-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-review-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-review-en-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-review-en-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-plain-review-en-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-edit-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-edit-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-edit-tr-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-unsaved-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-unsaved-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-unsaved-tr-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-saved-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-saved-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-saved-tr-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-review-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-review-tr-390",
+      "w": 390,
+      "h": 844,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-review-tr-390-full",
+      "w": 390,
+      "h": 844,
+      "full": true,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": true,
+      "lilyanaMark": true,
+      "photo": true,
+      "primaryCount": 1
+    },
+    {
+      "name": "paper-plain-review-tr-1440",
+      "w": 1440,
+      "h": 900,
+      "full": false,
+      "overflow": false,
+      "catalog": false,
+      "wordmark": false,
+      "lilyanaMark": false,
+      "photo": false,
+      "primaryCount": 1
+    }
+  ],
+  "contrast": [
+    {
+      "treat": "paper",
+      "samples": [
+        {
+          "name": "title",
+          "ratio": 16.25,
+          "fg": [
+            16,
+            24,
+            40
+          ],
+          "background": [
+            243,
+            245,
+            248
+          ]
+        },
+        {
+          "name": "body",
+          "ratio": 7.88,
+          "fg": [
+            61,
+            77,
+            99
+          ],
+          "background": [
+            243,
+            245,
+            248
+          ]
+        },
+        {
+          "name": "label",
+          "ratio": 4.97,
+          "fg": [
+            92,
+            107,
+            128
+          ],
+          "background": [
+            243,
+            245,
+            248
+          ]
+        },
+        {
+          "name": "primary",
+          "ratio": 6.18,
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "background": [
+            26,
+            86,
+            219
+          ]
+        },
+        {
+          "name": "secondary",
+          "ratio": 17.75,
+          "fg": [
+            16,
+            24,
+            40
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ]
+        },
+        {
+          "name": "proposed",
+          "ratio": 16.25,
+          "fg": [
+            16,
+            24,
+            40
+          ],
+          "background": [
+            243,
+            245,
+            248
+          ]
+        }
+      ]
+    },
+    {
+      "treat": "ink",
+      "samples": [
+        {
+          "name": "title",
+          "ratio": 14.91,
+          "fg": [
+            230,
+            236,
+            245
+          ],
+          "background": [
+            12,
+            23,
+            51
+          ]
+        },
+        {
+          "name": "body",
+          "ratio": 11.73,
+          "fg": [
+            201,
+            211,
+            227
+          ],
+          "background": [
+            12,
+            23,
+            51
+          ]
+        },
+        {
+          "name": "label",
+          "ratio": 8.06,
+          "fg": [
+            159,
+            176,
+            204
+          ],
+          "background": [
+            12,
+            23,
+            51
+          ]
+        },
+        {
+          "name": "primary",
+          "ratio": 6.18,
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "background": [
+            26,
+            86,
+            219
+          ]
+        },
+        {
+          "name": "secondary",
+          "ratio": 13.44,
+          "fg": [
+            230,
+            236,
+            245
+          ],
+          "background": [
+            18,
+            32,
+            68
+          ]
+        },
+        {
+          "name": "proposed",
+          "ratio": 14.91,
+          "fg": [
+            230,
+            236,
+            245
+          ],
+          "background": [
+            12,
+            23,
+            51
+          ]
+        }
+      ]
+    }
+  ]
+}

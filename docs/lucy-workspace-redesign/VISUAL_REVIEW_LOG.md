@@ -256,6 +256,27 @@ Inspected findings:
 
 The unseen-copy blocker is fixed. The final visual bar is not met. Final visual baseline approval remains open. Sprint 07 has not started.
 
+## Sprint 06 Artifact Desk visual study
+
+Static boards, not a change to the interactive prototype. Artifact Desk remains selected. Final visual baseline approval remains open.
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-21 | Paper and Ink home, EN/TR | 1440, 390 | `evidence/sprint-06/refine/study/captures/` | Same task, artifact, navigation, and review states. Lucy asks whether “selection” means one bouquet or the winter collection. Both draft previews are shown. No catalog-access claim. |
+| 2026-12-21 | Paper and Ink photograph-hidden and wordmark-hidden home, EN/TR | 1440, 390 | `study/captures/*plain*` | Photograph, Lilyana wordmark, and Messign wordmark omitted. |
+| 2026-12-21 | Paper editor, unsaved, saved, and review, EN/TR | 1440, 390 | `study/captures/paper-edit*`, `paper-unsaved*`, `paper-saved*`, `paper-review*` | One primary action per state. Exact bouquet wording is visible before change. Unsaved and saved states are distinct. Back to Lucy remains available. |
+| 2026-12-21 | Paper / Ink comparisons | 1440, 390 | `study/captures/comparisons/` | Recommendation for owner review: Paper. Not integrated. Not final approval. |
+
+Inspected findings:
+- Resume draft is the only primary home action. Review bouquet wording and Keep current line stay secondary.
+- At 390, home shows the decision, the exact bouquet wording, and the selected first line.
+- Paper editor shows the proposed bouquet line before Use bouquet wording. Using that wording leaves the draft unsaved until Save version.
+- Review leads with the audience expansion. Schedule and Send stay disabled with reasons.
+- Sampled contrast met 4.5:1. No horizontal overflow was measured. Screen reader, physical keyboard, and 200% zoom were not run on these static boards.
+- On the 1440 photo home, unfinished work sits below the first viewport. The winter photograph still repeats across the current draft and both previews.
+
+Recommendation: Paper. Do not integrate until owner review. Sprint 07 has not started.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

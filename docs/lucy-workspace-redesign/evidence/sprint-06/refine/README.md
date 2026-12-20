@@ -17,8 +17,10 @@ Open `prototype.html` locally. Query examples:
 | Artifact Desk selected first line | `?dir=desk&lang=tr&state=copy&block=body&copy=tight` |
 | Artifact Desk reviewer comparison | `?dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
 | Grammar without Lilyana imagery | `?dir=desk&lang=en&state=home&plain=1` |
+| Paper visual study home | `study/study.html?treat=paper&lang=en&state=home` |
+| Ink visual study home | `study/study.html?treat=ink&lang=en&state=home` |
 
-The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is the selected Artifact Desk direction. A, B, and C remain comparison history. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. The selected-direction refinement captures are in `captures/refine/`. The final-baseline captures are in `captures/baseline/`. All content and customer records are invented.
+The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is the selected Artifact Desk direction. A, B, and C remain comparison history. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. The selected-direction refinement captures are in `captures/refine/`. The final-baseline captures are in `captures/baseline/`. The later static visual study is in `study/`. It does not change the interactive prototype. All content and customer records are invented.
 
 ## Walkthrough
 
