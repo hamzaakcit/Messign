@@ -79,6 +79,7 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.match(editing.app.innerHTML, lang === 'en' ? /suggested first line is now in this draft/ : /Önerilen ilk satır artık bu taslakta/);
     assert.match(editing.app.innerHTML, lang === 'en' ? /first line now says/ : /İlk satır artık/);
     assert.doesNotMatch(editing.app.innerHTML, lang === 'en' ? /The first line says “selection.”/ : /İlk satır “seçki” diyor/);
+    assert.match(editing.app.innerHTML, lang === 'en' ? /whether this bouquet is the only winter offer/ : /bu buketin tek kış teklifi/);
   }
   editing.handlers.input({target: target('data-edit', {dataset: {edit:'body'}, value:'A newly edited line'})});
   assert.equal(new URLSearchParams(editing.location.search).get('line'), 'A newly edited line');

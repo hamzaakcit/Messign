@@ -133,6 +133,7 @@
         lucyEditOther: "Lucy’s note stays with the first line. Select that line to review the suggestion.",
         lucyApplied: "The suggested first line is now in this draft. Lucy still cannot see the catalog.",
         lucySeenApplied: "The first line now says “bouquet.” The button on this draft says “Shop the bouquet.”",
+        lucyUnknownApplied: "The catalog is not in this draft. Lucy cannot tell whether this bouquet is the only winter offer.",
         scheduleBeside: "Unavailable until this version is approved.",
         sendBeside: "Unavailable until approval, permission, consent, and the send gate."
       },
@@ -238,6 +239,7 @@
         lucyEditOther: "Lucy’nin notu ilk satıra bağlı kalır. Öneriyi görmek için o satırı seçin.",
         lucyApplied: "Önerilen ilk satır artık bu taslakta. Lucy kataloğu hâlâ göremez.",
         lucySeenApplied: "İlk satır artık “buket” diyor. Bu taslaktaki düğme “Buketi gör” diyor.",
+        lucyUnknownApplied: "Katalog bu taslakta yok. Lucy, bu buketin tek kış teklifi olup olmadığını bilemez.",
         scheduleBeside: "Bu sürüm onaylanmadan kullanılamaz.",
         sendBeside: "Onay, izin, rıza ve gönderim kapısı olmadan kullanılamaz."
       }
@@ -498,7 +500,7 @@
         <p class="evidence-kicker">${copy.lucyCanSee}</p>
         <p class="evidence-seen">${applied ? copy.lucySeenApplied : copy.lucySeen}</p>
         <p class="evidence-kicker">${copy.lucyCannotKnow}</p>
-        <p class="evidence-limit">${copy.lucyUnknown}</p>
+        <p class="evidence-limit">${applied ? copy.lucyUnknownApplied : copy.lucyUnknown}</p>
         <p class="field-kicker">${copy.currentLine}</p>
         <p class="current-line">${escapeHTML(currentBody)}</p>
         ${applied ? `<p class="lucy-reason">${copy.lucyApplied}</p>` : `<p class="field-kicker">${copy.suggestedLine}</p>
