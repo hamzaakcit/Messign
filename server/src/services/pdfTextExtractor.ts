@@ -1,6 +1,6 @@
 import { existsSync } from 'fs';
 import { readFile, stat } from 'fs/promises';
-import { resolve, extname } from 'path';
+import { resolve, extname, sep } from 'path';
 import ssf from 'ssf';
 import type { Cell } from 'exceljs';
 
@@ -12,6 +12,24 @@ function resolveFilePath(uploadUrl: string): string {
   const cleaned = uploadUrl.replace(/^\/uploads\//, '');
   const resolved = resolve(UPLOAD_BASE, cleaned);
   if (!resolved.startsWith(UPLOAD_BASE)) {
+    throw new Error('Path traversal detected');
+  }
+  return resolved;
+}
+
+function isInsideRoot(resolvedPath: string, root: string): boolean {
+  const normalizedRoot = root.endsWith(sep) ? root : `${root}${sep}`;
+  return resolvedPath === root || resolvedPath.startsWith(normalizedRoot);
+}
+
+/** Resolve an extractor path and keep filesystem access inside uploads or the process cwd. */
+function resolveExtractPath(filePath: string): string {
+  if (filePath.includes('\0')) {
+    throw new Error('Invalid extract path');
+  }
+  const resolved = resolve(filePath);
+  const allowedRoots = [UPLOAD_BASE, resolve(process.cwd())];
+  if (!allowedRoots.some((root) => isInsideRoot(resolved, root))) {
     throw new Error('Path traversal detected');
   }
   return resolved;
@@ -133,14 +151,15 @@ function cellDisplayText(cell: Cell): string {
 }
 
 async function extractXlsx(filePath: string): Promise<string> {
-  const fileStat = await stat(filePath);
+  const safePath = resolveExtractPath(filePath);
+  const fileStat = await stat(safePath);
   if (fileStat.size > KNOWLEDGE_UPLOAD_MAX_BYTES) {
     throw new Error(`Workbook exceeds knowledge-base upload limit of ${KNOWLEDGE_UPLOAD_MAX_BYTES} bytes`);
   }
 
   const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.readFile(filePath);
+  await workbook.xlsx.readFile(safePath);
 
   let text = '';
   let processedCells = 0;
@@ -154,7 +173,7 @@ async function extractXlsx(filePath: string): Promise<string> {
       for (let columnNumber = 1; columnNumber <= columnLimit; columnNumber += 1) {
         processedCells += 1;
         if (processedCells > XLSX_MAX_CELLS) {
-          console.warn('[extract] Workbook cell limit reached:', filePath);
+          console.warn('[extract] Workbook cell limit reached');
           const csv = lines.join('\n');
           if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
           return text.trim().slice(0, XLSX_MAX_OUTPUT_CHARS);
@@ -164,12 +183,12 @@ async function extractXlsx(filePath: string): Promise<string> {
       lines.push(cells.join(','));
     }
     if (sheet.rowCount > XLSX_MAX_ROWS_PER_SHEET || sheet.columnCount > XLSX_MAX_COLUMNS_PER_SHEET) {
-      console.warn('[extract] Workbook sheet dimensions truncated:', sheet.name);
+      console.warn('[extract] Workbook sheet dimensions truncated');
     }
     const csv = lines.join('\n');
     if (csv.trim()) text += `Sheet: ${sheet.name}\n${csv.trim()}\n\n`;
     if (text.length >= XLSX_MAX_OUTPUT_CHARS) {
-      console.warn('[extract] Workbook output limit reached:', filePath);
+      console.warn('[extract] Workbook output limit reached');
       return text.trim().slice(0, XLSX_MAX_OUTPUT_CHARS);
     }
   }

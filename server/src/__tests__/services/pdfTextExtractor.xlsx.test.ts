@@ -7,7 +7,8 @@
  * old live extractor emitted the same text.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync, statSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -57,6 +58,17 @@ describe('extractTextFromFile xlsx', () => {
 
   it('returns an empty string for a malformed workbook and does not throw', async () => {
     await expect(extractTextFromFile(join(fixtures, 'malformed.xlsx'))).resolves.toBe('');
+  });
+
+  it('returns an empty string when the workbook path leaves the allowed roots', async () => {
+    const outsideDir = mkdtempSync(join(tmpdir(), 'xlsx-outside-'));
+    const outsidePath = join(outsideDir, 'multi-sheet.xlsx');
+    copyFileSync(join(fixtures, 'multi-sheet.xlsx'), outsidePath);
+    try {
+      await expect(extractTextFromFile(outsidePath)).resolves.toBe('');
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
   });
 
   it('keeps extraction bounded when a tiny workbook declares a far-away cell', async () => {
