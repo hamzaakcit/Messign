@@ -330,6 +330,27 @@ Candid findings:
 - Screen reader, physical keyboard, and physical-device checks were not run. Headless Chrome is not a substitute.
 - Passing smoke tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
 
+## Sprint 06 Paper 8617cef4 recheck · 2026-12-21
+
+A new headless Chrome render of founder source `8617cef4` is in `evidence/sprint-06/refine/captures/paper-8617-recheck/`. Earlier `captures/paper/` frames were not used as evidence for this check.
+
+Candid findings on `8617cef4`:
+- EN/TR 390 home and TR 320 home showed the selected first line, selected button, Lucy’s question, and the proposed bouquet sentence before any change.
+- EN 320 home showed the selected line, button, and question. The bouquet sentence was clipped: the box ended at 844.6 in an 844 viewport, and “bouquet through Sunday.” was not fully visible.
+- Visual order placed the email before Lucy. The home source still placed the compact Lucy panel before the email. Focusable tab order of the visible controls followed the visual sequence of those controls.
+- 200% zoom home did not show the selected button or Lucy’s question. The EN selected line was clipped at the bottom edge.
+- Bouquet and collection review left the current draft unchanged. Desktop editing kept one Back to Lucy action. `plain=1` omitted the photograph, wordmarks, and diagnostic image block.
+
+Source `64d248e0` places the email before Lucy in the home markup and tightens 320 px spacing. Recaptured boards from that source are in `evidence/sprint-06/refine/captures/paper-recheck/`.
+
+Candid findings on `64d248e0`:
+- EN/TR 390 and 320 home now show the selected first line, selected button, Lucy’s question, and the full bouquet sentence without applying a change.
+- Source order, visual order, and keyboard order agree. Email blocks remain non-tab stops. Review one-bouquet change still sits below the first 390 and 320 viewport.
+- 200% zoom home still does not show the selected button or Lucy’s question. The EN selected line remains clipped at the bottom edge.
+- The first mobile frame remains packed. Desktop editing still leaves paper below the composed desk.
+- Screen reader, physical keyboard, and physical-device checks were not run. Headless Chrome is not a substitute.
+- Passing smoke tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Later sprints
 
 Artifact Desk is selected as the direction and Paper as the visual treatment. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

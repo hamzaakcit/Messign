@@ -1,0 +1,704 @@
+{
+  "en-390": {
+    "measure": {
+      "overflowX": false,
+      "catalog": false,
+      "primaries": [
+        "Resume draft"
+      ],
+      "selected": [
+        {
+          "block": "body",
+          "top": 470.7,
+          "bottom": 534.8,
+          "fully": true,
+          "display": "block",
+          "text": "First line Returning customers can explore the winter selection through Sunday."
+        },
+        {
+          "block": "cta",
+          "top": 534.8,
+          "bottom": 583.8,
+          "fully": true,
+          "display": "block",
+          "text": "Button Shop the bouquet"
+        }
+      ],
+      "mail": {
+        "top": 327.3,
+        "bottom": 595.8,
+        "fully": true,
+        "display": "block",
+        "text": "LILYANA RETURNING CUSTOMERS A quiet winter offer First line Returning customers can explore the winter selection through Sunday. Button Shop the bouquet"
+      },
+      "lucyCompact": {
+        "top": 607.8,
+        "bottom": 1229.3,
+        "fully": false,
+        "display": "flex",
+        "text": "LUCY Is this campaign for one bouquet, or for the winter collection? The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer"
+      },
+      "lucyDesktop": {
+        "top": 0,
+        "bottom": 0,
+        "fully": false,
+        "display": "none",
+        "text": "Lucy Is this campaign for one bouquet, or for the winter collection? The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer"
+      },
+      "question": {
+        "top": 632.8,
+        "bottom": 667.6,
+        "fully": true,
+        "display": "block",
+        "text": "Is this campaign for one bouquet, or for the winter collection?"
+      },
+      "bouquet": {
+        "top": 780.5,
+        "bottom": 838.7,
+        "fully": true,
+        "display": "block",
+        "text": "First line changes Returning customers can shop the winter bouquet through Sunday."
+      },
+      "diagnostic": false,
+      "heroImg": false,
+      "wordmark": false,
+      "lilyanaBrand": true,
+      "backButtons": [],
+      "currentLine": {
+        "top": 470.7,
+        "bottom": 534.8,
+        "fully": true,
+        "display": "block",
+        "text": "First line Returning customers can explore the winter selection through Sunday."
+      },
+      "currentCta": {
+        "top": 534.8,
+        "bottom": 583.8,
+        "fully": true,
+        "display": "block",
+        "text": "Button Shop the bouquet"
+      },
+      "reviewUnchanged": true,
+      "domOrder": {
+        "workbenchBeforeCompact": false,
+        "compactBeforeWorkbench": true
+      },
+      "visualOrder": {
+        "workbenchTop": 327,
+        "compactTop": 608
+      },
+      "htmlHasPlain": false
+    },
+    "tabs": [
+      {
+        "text": "Customers",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Journeys",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Campaigns",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Resume draft",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Start a task",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Brand Lilyana",
+        "top": 245,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Audience Returning customers",
+        "top": 241,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Channel Email",
+        "top": 282,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Permission Draft only",
+        "top": 282,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Review one-bouquet change",
+        "top": 891,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Review collection change",
+        "top": 1117,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Keep current draft",
+        "top": 1185,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "JN-118 Abandoned-cart journey Draft",
+        "top": 1286,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "CP-044 Weekend campaign Needs review",
+        "top": 1361,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "PROTOTYPE · Artifact Desk · Paper selected · visual baseline",
+        "top": 0,
+        "tag": "BODY"
+      },
+      {
+        "text": "Customers",
+        "top": 105,
+        "tag": "BUTTON"
+      }
+    ]
+  },
+  "tr-390": {
+    "measure": {
+      "overflowX": false,
+      "catalog": false,
+      "primaries": [
+        "Taslağa dön"
+      ],
+      "selected": [
+        {
+          "block": "body",
+          "top": 461,
+          "bottom": 525,
+          "fully": true,
+          "display": "block",
+          "text": "İlk satır Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+        },
+        {
+          "block": "cta",
+          "top": 525,
+          "bottom": 574,
+          "fully": true,
+          "display": "block",
+          "text": "Düğme Buketi gör"
+        }
+      ],
+      "mail": {
+        "top": 317.6,
+        "bottom": 586,
+        "fully": true,
+        "display": "block",
+        "text": "LILYANA GERİ DÖNEN MÜŞTERİLER Sakin bir kış teklifi İlk satır Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir. Düğme Buketi gör"
+      },
+      "lucyCompact": {
+        "top": 598,
+        "bottom": 1202.1,
+        "fully": false,
+        "display": "flex",
+        "text": "LUCY Bu kampanya tek buket için mi, kış koleksiyonu için mi? İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor. TEK BUKET "
+      },
+      "lucyDesktop": {
+        "top": 0,
+        "bottom": 0,
+        "fully": false,
+        "display": "none",
+        "text": "Lucy Bu kampanya tek buket için mi, kış koleksiyonu için mi? İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor. Tek buket "
+      },
+      "question": {
+        "top": 623,
+        "bottom": 640.4,
+        "fully": true,
+        "display": "block",
+        "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+      },
+      "bouquet": {
+        "top": 753.3,
+        "bottom": 811.5,
+        "fully": true,
+        "display": "block",
+        "text": "İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir."
+      },
+      "diagnostic": false,
+      "heroImg": false,
+      "wordmark": false,
+      "lilyanaBrand": true,
+      "backButtons": [],
+      "currentLine": {
+        "top": 461,
+        "bottom": 525,
+        "fully": true,
+        "display": "block",
+        "text": "İlk satır Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+      },
+      "currentCta": {
+        "top": 525,
+        "bottom": 574,
+        "fully": true,
+        "display": "block",
+        "text": "Düğme Buketi gör"
+      },
+      "reviewUnchanged": true,
+      "domOrder": {
+        "workbenchBeforeCompact": false,
+        "compactBeforeWorkbench": true
+      },
+      "visualOrder": {
+        "workbenchTop": 318,
+        "compactTop": 598
+      },
+      "htmlHasPlain": false
+    },
+    "tabs": [
+      {
+        "text": "Müşteriler",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Yolculuklar",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Kampanyalar",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Taslağa dön",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Görev başlat",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Marka Lilyana",
+        "top": 241,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Kitle Geri dönen müşteriler",
+        "top": 241,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Kanal E-posta",
+        "top": 273,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "İzin Yalnızca taslak",
+        "top": 273,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Tek buket değişikliğini incele",
+        "top": 863,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Koleksiyon değişikliğini incele",
+        "top": 1090,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Mevcut taslağı koru",
+        "top": 1158,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "JN-118 Terk edilmiş sepet yolculuğu Taslak",
+        "top": 1259,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "CP-044 Hafta sonu kampanyası İnceleme gerekli",
+        "top": 1334,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "PROTOTİP · Artifact Desk · Kağıt seçildi · görsel temel onay",
+        "top": 0,
+        "tag": "BODY"
+      },
+      {
+        "text": "Müşteriler",
+        "top": 105,
+        "tag": "BUTTON"
+      }
+    ]
+  },
+  "en-320": {
+    "measure": {
+      "overflowX": false,
+      "catalog": false,
+      "primaries": [
+        "Resume draft"
+      ],
+      "selected": [
+        {
+          "block": "body",
+          "top": 456.3,
+          "bottom": 520.4,
+          "fully": true,
+          "display": "block",
+          "text": "First line Returning customers can explore the winter selection through Sunday."
+        },
+        {
+          "block": "cta",
+          "top": 520.4,
+          "bottom": 569.4,
+          "fully": true,
+          "display": "block",
+          "text": "Button Shop the bouquet"
+        }
+      ],
+      "mail": {
+        "top": 324.9,
+        "bottom": 581.4,
+        "fully": true,
+        "display": "block",
+        "text": "LILYANA RETURNING CUSTOMERS A quiet winter offer First line Returning customers can explore the winter selection through Sunday. Button Shop the bouquet"
+      },
+      "lucyCompact": {
+        "top": 593.4,
+        "bottom": 1255.4,
+        "fully": false,
+        "display": "flex",
+        "text": "LUCY Is this campaign for one bouquet, or for the winter collection? The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer"
+      },
+      "lucyDesktop": {
+        "top": 0,
+        "bottom": 0,
+        "fully": false,
+        "display": "none",
+        "text": "Lucy Is this campaign for one bouquet, or for the winter collection? The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer"
+      },
+      "question": {
+        "top": 618.4,
+        "bottom": 653.2,
+        "fully": true,
+        "display": "block",
+        "text": "Is this campaign for one bouquet, or for the winter collection?"
+      },
+      "bouquet": {
+        "top": 786.4,
+        "bottom": 844.6,
+        "fully": false,
+        "display": "block",
+        "text": "First line changes Returning customers can shop the winter bouquet through Sunday."
+      },
+      "diagnostic": false,
+      "heroImg": false,
+      "wordmark": false,
+      "lilyanaBrand": true,
+      "backButtons": [],
+      "currentLine": {
+        "top": 456.3,
+        "bottom": 520.4,
+        "fully": true,
+        "display": "block",
+        "text": "First line Returning customers can explore the winter selection through Sunday."
+      },
+      "currentCta": {
+        "top": 520.4,
+        "bottom": 569.4,
+        "fully": true,
+        "display": "block",
+        "text": "Button Shop the bouquet"
+      },
+      "reviewUnchanged": true,
+      "domOrder": {
+        "workbenchBeforeCompact": false,
+        "compactBeforeWorkbench": true
+      },
+      "visualOrder": {
+        "workbenchTop": 325,
+        "compactTop": 593
+      },
+      "htmlHasPlain": false
+    },
+    "tabs": [
+      {
+        "text": "Customers",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Journeys",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Campaigns",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Resume draft",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Start a task",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Brand Lilyana",
+        "top": 244,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Audience Returning customers",
+        "top": 241,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Channel Email",
+        "top": 280,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Permission Draft only",
+        "top": 280,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Review one-bouquet change",
+        "top": 896,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Review collection change",
+        "top": 1143,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Keep current draft",
+        "top": 1211,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "JN-118 Abandoned-cart journey Draft",
+        "top": 1312,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "CP-044 Weekend campaign Needs review",
+        "top": 1387,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "PROTOTYPE · Artifact Desk · Paper selected · visual baseline",
+        "top": 0,
+        "tag": "BODY"
+      },
+      {
+        "text": "Customers",
+        "top": 105,
+        "tag": "BUTTON"
+      }
+    ]
+  },
+  "tr-320": {
+    "measure": {
+      "overflowX": false,
+      "catalog": false,
+      "primaries": [
+        "Taslağa dön"
+      ],
+      "selected": [
+        {
+          "block": "body",
+          "top": 456.3,
+          "bottom": 520.4,
+          "fully": true,
+          "display": "block",
+          "text": "İlk satır Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+        },
+        {
+          "block": "cta",
+          "top": 520.4,
+          "bottom": 569.4,
+          "fully": true,
+          "display": "block",
+          "text": "Düğme Buketi gör"
+        }
+      ],
+      "mail": {
+        "top": 324.9,
+        "bottom": 581.4,
+        "fully": true,
+        "display": "block",
+        "text": "LILYANA GERİ DÖNEN MÜŞTERİLER Sakin bir kış teklifi İlk satır Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir. Düğme Buketi gör"
+      },
+      "lucyCompact": {
+        "top": 593.4,
+        "bottom": 1235.1,
+        "fully": false,
+        "display": "flex",
+        "text": "LUCY Bu kampanya tek buket için mi, kış koleksiyonu için mi? İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor. TEK BUKET "
+      },
+      "lucyDesktop": {
+        "top": 0,
+        "bottom": 0,
+        "fully": false,
+        "display": "none",
+        "text": "Lucy Bu kampanya tek buket için mi, kış koleksiyonu için mi? İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor. Tek buket "
+      },
+      "question": {
+        "top": 618.4,
+        "bottom": 653.2,
+        "fully": true,
+        "display": "block",
+        "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+      },
+      "bouquet": {
+        "top": 766.1,
+        "bottom": 824.3,
+        "fully": true,
+        "display": "block",
+        "text": "İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir."
+      },
+      "diagnostic": false,
+      "heroImg": false,
+      "wordmark": false,
+      "lilyanaBrand": true,
+      "backButtons": [],
+      "currentLine": {
+        "top": 456.3,
+        "bottom": 520.4,
+        "fully": true,
+        "display": "block",
+        "text": "İlk satır Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+      },
+      "currentCta": {
+        "top": 520.4,
+        "bottom": 569.4,
+        "fully": true,
+        "display": "block",
+        "text": "Düğme Buketi gör"
+      },
+      "reviewUnchanged": true,
+      "domOrder": {
+        "workbenchBeforeCompact": false,
+        "compactBeforeWorkbench": true
+      },
+      "visualOrder": {
+        "workbenchTop": 325,
+        "compactTop": 593
+      },
+      "htmlHasPlain": false
+    },
+    "tabs": [
+      {
+        "text": "Müşteriler",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Yolculuklar",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Kampanyalar",
+        "top": 105,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Taslağa dön",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Görev başlat",
+        "top": 196,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Marka Lilyana",
+        "top": 244,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Kitle Geri dönen müşteriler",
+        "top": 241,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Kanal E-posta",
+        "top": 280,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "İzin Yalnızca taslak",
+        "top": 280,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Tek buket değişikliğini incele",
+        "top": 876,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Koleksiyon değişikliğini incele",
+        "top": 1123,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "Mevcut taslağı koru",
+        "top": 1191,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "JN-118 Terk edilmiş sepet yolculuğu Taslak",
+        "top": 1292,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "CP-044 Hafta sonu kampanyası İnceleme gerekli",
+        "top": 1367,
+        "tag": "BUTTON"
+      },
+      {
+        "text": "PROTOTİP · Artifact Desk · Kağıt seçildi · görsel temel onay",
+        "top": 0,
+        "tag": "BODY"
+      },
+      {
+        "text": "Müşteriler",
+        "top": 105,
+        "tag": "BUTTON"
+      }
+    ]
+  },
+  "reviewState": {
+    "line": "First line\n\nReturning customers can explore the winter selection through Sunday.",
+    "unsaved": false
+  },
+  "afterUse": {
+    "search": "?dir=desk&lang=en&state=copy&block=body&answer=bouquet&copy=tight",
+    "line": "First line\n\nReturning customers can shop the winter bouquet through Sunday.",
+    "unsaved": true,
+    "cta": "Button\nShop the bouquet"
+  }
+}

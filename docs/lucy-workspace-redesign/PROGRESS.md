@@ -202,6 +202,15 @@ Prototype screenshots were captured and inspected. No application tests were run
 - The first mobile frame is still packed: the prototype banner wraps, four chips remain, the home photograph is compact, and the review buttons sit below the first 390 and 320 viewport. No further CSS density pass was made, because the selected email is now in that first frame and further shrinking would reduce readability.
 - `npm test` passed: client 157 files, server 283 passed / 1 skipped, SDK 12 files. Passing smoke and unit tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
 
+## Sprint 06 Paper 8617cef4 recheck and source-order fix
+
+- Took a new EN/TR render of founder source `8617cef4` into `evidence/sprint-06/refine/captures/paper-8617-recheck/`. Earlier `captures/paper/` frames from `36ece5ad` were not used as evidence for this check. The earlier `paper-mobile` boards remain the first render of that source.
+- On `8617cef4`, EN/TR 390 home and TR 320 home showed the selected first line, selected button, Lucy’s question, and the unchanged bouquet sentence. EN 320 home showed the selected line, button, and question, but the bouquet sentence box ended at 844.6 in an 844 viewport, and the last words were clipped. Mobile visual order placed the email before Lucy, while the home source still placed `lucy-compact` before the workbench. Focusable tab order of the visible controls followed the visual sequence.
+- Source `64d248e0` places the current email before Lucy in the home markup, removes the CSS `order` reversal, and tightens 320 px Lucy spacing so the bouquet sentence fits. Smoke now asserts that source order.
+- Recaptured EN/TR 1440 × 900, 390 × 844, 320 × 844, 200% zoom, photograph/wordmark-hidden home, both decision paths, and the desktop editor from `64d248e0` into `evidence/sprint-06/refine/captures/paper-recheck/`. After that source, EN/TR 390 and 320 home show the selected line, button, Lucy’s question, and the full bouquet sentence without applying a change. Source, visual, and keyboard order now agree: navigation, Resume draft, chips, email, decision actions, unfinished work.
+- Remaining defects: the first mobile frame is still packed; review buttons sit below the first 390 and 320 viewport; 200% zoom home still does not show the selected button or Lucy’s question, and the EN selected line is clipped at the bottom edge; desktop editing still leaves paper below the composed desk. Screen reader, physical keyboard, and physical-device checks were not run.
+- `node prototype-smoke.cjs` passed. `npm test` passed: client 157 files, server 283 passed / 1 skipped, SDK 12 files. Passing smoke and unit tests are not visual approval. Final visual baseline approval remains open. Sprint 07 has not started.
+
 ## Next action
 
-Submit the `paper-mobile` captures to the owner for final visual baseline review. Keep Sprint 07 and production implementation paused. Do not merge PR #162.
+Submit the `paper-recheck` captures from source `64d248e0` to the owner for final visual baseline review. Keep Sprint 07 and production implementation paused. Do not merge PR #162.
