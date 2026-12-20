@@ -1,6 +1,6 @@
 # Acceptance criteria
 
-**Status:** Sprint 00B through 00D criteria remain historical. Sprint 01 is accepted as a research baseline. Sprint 02 is accepted as the architecture baseline for progression. Sprint 06 visual refinement is ready for owner visual review. No direction is selected. Sprint 07 has not started.
+**Status:** Sprint 00B through 00D criteria remain historical. Sprint 01 is accepted as a research baseline. Sprint 02 is accepted as the architecture baseline for progression. Sprint 06 selected Artifact Desk as the direction on 2026-12-21; final visual baseline pending. Sprint 07 has not started.
 
 ## Sprint 00B
 
@@ -138,7 +138,7 @@ The package is [planning/SPRINT_05_EXECUTIVE_REPORT.md](./planning/SPRINT_05_EXE
 
 Sprint 06 is ready for owner visual review when at least three meaningfully different directions are prototyped, comparable desktop and mobile evidence is captured, and no direction is treated as selected before the owner decides.
 
-The package is [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). Sprint 07 has not started.
+The package is [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). The founder later selected Artifact Desk (`dir=desk`) as the creative and experience direction on 2026-12-21. Final visual baseline approval still requires review of the refined EN/TR desktop/mobile/edit/review states and a candid record of accessibility limits. Selection does not accept the sprint's final visual baseline or authorize Sprint 07; Sprint 07 has not started.
 
 ## Later sprints
 

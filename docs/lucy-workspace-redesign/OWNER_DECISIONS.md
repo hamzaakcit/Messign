@@ -51,6 +51,12 @@ The founder instruction begins Sprint 06 under the approved title Creative Direc
 
 The owner reviewed the first Sprint 06 visual package and asked for a refinement stage. A, B, and C first screens were redesigned. A and C were then developed through editing and review. That working choice is not a founder selection. No direction is selected. Sprint 07 has not started.
 
+## Sprint 06 direction selection — 2026-12-21
+
+The founder selected **Artifact Desk** (`dir=desk`) as the creative and experience direction after reviewing the visual-authorship candidate from source `0edcfd14` and evidence `cc6bc041`. Directions A, B, and C remain comparison history. This decision supersedes earlier current-status statements that no direction had been selected; those statements remain accurate records of their earlier review gates.
+
+This is a direction selection, **not final visual baseline approval**. The selected direction needs targeted visual refinement and final owner review. Sprint 07 remains unauthorized and has not started. This decision does not approve the prototype as production UI, authorize merging PR #162, alter application code, or resolve accessibility, provider, persistence, permission, or security gates.
+
 Sprint 00E also records a delegated commercial readiness decision: billing and complete team management are required for commercial production, and they must not delay UX research, visual design, prototyping, or internal product development. See [planning/COMMERCIAL_RELEASE_GATES.md](./planning/COMMERCIAL_RELEASE_GATES.md).
 
 ## Mandate

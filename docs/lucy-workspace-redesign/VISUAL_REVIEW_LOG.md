@@ -1,6 +1,6 @@
 # Visual review log
 
-**Status:** Audit evidence collected in Sprints 00B and 00B.1. Sprint 01 captured public documentation. Sprint 02 captured public Braze documentation. Logged-in competitor UI was not reviewed. Prototype reviews have not started.
+**Status:** Sprint 06 Artifact Desk (`dir=desk`) selected by the founder on 2026-12-21 as the creative and experience direction. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
 ## Sprint 00B
 
@@ -183,6 +183,14 @@ Inspected findings:
 - Desktop editing still leaves unused field beside and below the tools. Photograph-hidden home still has paper margin under the shorter email. On the photographed 1440 review, Schedule and Send reasons sit below the fold.
 - Screen reader, physical-device keyboards, and participant review were not run.
 
+## Sprint 06 direction selection · 2026-12-21
+
+The founder confirmed the recommendation to select Artifact Desk after review of the visual-authorship candidate. Reviewed evidence: source `0edcfd14`, captures and comparisons in `evidence/sprint-06/refine/captures/authorship/` at evidence commit `cc6bc041`. A/B/C and previous refinements remain archived as comparison history.
+
+The choice establishes the experience structure: resume a durable work item, work on a visible artifact, attach Lucy's evidence-aware suggestion to the selected content, keep direct operational records reachable, and separate draft, review, approval, scheduling, and external execution. It does not certify these capabilities as implemented.
+
+Final visual baseline remains pending. The photograph-hidden screen still needs a more distinctive Messign product language; the desktop editing field has unused space; the review should place disabled Schedule/Send reasons beside their controls. Mobile simulated keyboard passed the documented 320 px capture, while physical-device, screen-reader, and participant checks remain open. The selected line at 200% zoom is reachable by scrolling and is below the first viewport. No production application change or Sprint 07 authorization follows from this decision.
+
 ## Later sprints
 
-Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
+Artifact Desk is selected as the direction. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).

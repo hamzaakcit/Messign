@@ -136,6 +136,13 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
 - No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+## Sprint 06 direction selection · 2026-12-21
+
+- Founder selected Artifact Desk (`dir=desk`) as the creative and experience direction after review of source `0edcfd14` and evidence `cc6bc041`. A/B/C remain archived comparison history. Earlier entries recording no selection describe their historical checkpoints.
+- This is not final visual baseline approval. The selected direction needs focused refinement: distinctive product craft without Lilyana imagery or the wordmark, more deliberate desktop editing composition, and visible reasons beside blocked Schedule/Send controls.
+- Evidence and limits remain in `evidence/sprint-06/refine/captures/authorship/` and `VISUAL_REVIEW_LOG.md`. Physical-device, screen-reader, and participant checks remain open. No new tests or captures were run to record this decision.
+- Documentation decision only. No application code, schema, route, public website, tenant data, paid generation, message send, publish, merge, or deployment changed. Sprint 07 has not started and is not authorized by this direction selection.
+
 ## Next action
 
-Owner visual review of the Artifact Desk visual-authorship candidate against the `6f90fe15` first-line captures and retained A/B/C history. Do not select a direction or start Sprint 07 until the owner decides.
+Refine the selected Artifact Desk direction within Sprint 06, capture fresh EN/TR desktop/mobile/edit/review evidence, and present a final visual baseline for owner approval. Keep Sprint 07 and production implementation paused.
