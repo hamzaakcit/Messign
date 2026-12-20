@@ -18,7 +18,7 @@ Open `prototype.html` locally. Query examples:
 | Artifact Desk reviewer comparison | `?dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
 | Grammar without Lilyana imagery | `?dir=desk&lang=en&state=home&plain=1` |
 
-The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is a later Artifact Desk evolution of A; it is not a selected direction. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. All content and customer records are invented.
+The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is a later Artifact Desk evolution of A; it is not a selected direction. The pre-craft source remains available at commit `ffa97374`. The previous craft captures remain in `captures/craft/`. The rebuilt desktop composition is in `captures/compose/`. The first-line anchor captures are in `captures/anchor/`. The visual-authorship captures are in `captures/authorship/`. All content and customer records are invented.
 
 ## Walkthrough
 

@@ -126,6 +126,16 @@ Prototype screenshots were captured and inspected. No application tests were run
 - Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
 - No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
 
+## Sprint 06 Artifact Desk visual authorship
+
+- Branch head before this pass was verified as `6f90fe1535fb2ab53a0129b39eab6dd860dc68c4`.
+- Reworked the unselected `dir=desk` candidate only. A, B, and C remain comparison history. Previous craft, composition, and first-line captures remain in place.
+- Home places the email and Lucy’s evidence on one paper desk. Lucy states what she can read and what she cannot know about the catalog. Mobile home keeps one compact insight. Review leads with the audience decision and marks other fields quietly.
+- Fresh EN/TR captures from source commit `0edcfd14` are in `evidence/sprint-06/refine/captures/authorship/`, including desktop, mobile, photograph-hidden close-ups, selected-line editing, review, simulated keyboard, and comparisons with `6f90fe15`.
+- Inspected: 320 Turkish simulated keyboard keeps the selected line, field label, focused input, and actions usable. 200% zoom shows Apply and Keep; the selected line sits below the fold. Screen reader and physical-device keyboards were not run.
+- Smoke checks passed for A/C/desk × EN/TR. That is not visual approval.
+- No direction is selected. Sprint 07 has not started. No production application code, schema, route, provider, website, tenant data, send, or deployment changed.
+
 ## Next action
 
-Owner visual review of the Artifact Desk first-line candidate against retained A/B/C history and the previous craft and composition captures. Do not select a direction or start Sprint 07 until the owner decides.
+Owner visual review of the Artifact Desk visual-authorship candidate against the `6f90fe15` first-line captures and retained A/B/C history. Do not select a direction or start Sprint 07 until the owner decides.

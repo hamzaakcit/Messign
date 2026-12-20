@@ -1,0 +1,296 @@
+{
+  "commit": "0edcfd1498fed140d342ede8707ac4161bf5c1f1",
+  "frames": [
+    {
+      "name": "desk-home-en-1440",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-en-390",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-en-320",
+      "query": "dir=desk&lang=en&state=home",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-home-tr-1440",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-home-tr-390",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "name": "desk-home-tr-320",
+      "query": "dir=desk&lang=tr&state=home",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-copy-tr-320",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "size": {
+        "width": 320,
+        "height": 844
+      },
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320
+    },
+    {
+      "name": "desk-review-en-1440",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "name": "desk-plain-home-en-1440",
+      "query": "dir=desk&lang=en&state=home&plain=1",
+      "size": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    }
+  ],
+  "checks": {
+    "keyboard-en-390": {
+      "selected": {
+        "top": 120,
+        "bottom": 175,
+        "inView": true
+      },
+      "label": {
+        "top": 286,
+        "bottom": 301,
+        "inView": true
+      },
+      "field": {
+        "top": 305,
+        "bottom": 364,
+        "inView": true
+      },
+      "actions": {
+        "top": 374,
+        "bottom": 435,
+        "inView": true
+      }
+    },
+    "keyboard-en-320": {
+      "selected": {
+        "top": 121,
+        "bottom": 176,
+        "inView": true
+      },
+      "label": {
+        "top": 287,
+        "bottom": 302,
+        "inView": true
+      },
+      "field": {
+        "top": 306,
+        "bottom": 365,
+        "inView": true
+      },
+      "actions": {
+        "top": 375,
+        "bottom": 435,
+        "inView": true
+      }
+    },
+    "mobile-home-en": {
+      "compact": "flex",
+      "repeatedLucy": "none",
+      "selectedInFirstViewport": true
+    },
+    "keyboard-tr-390": {
+      "selected": {
+        "top": 120,
+        "bottom": 175,
+        "inView": true
+      },
+      "label": {
+        "top": 286,
+        "bottom": 301,
+        "inView": true
+      },
+      "field": {
+        "top": 305,
+        "bottom": 364,
+        "inView": true
+      },
+      "actions": {
+        "top": 374,
+        "bottom": 435,
+        "inView": true
+      }
+    },
+    "keyboard-tr-320": {
+      "selected": {
+        "top": 120,
+        "bottom": 175,
+        "inView": true
+      },
+      "label": {
+        "top": 286,
+        "bottom": 302,
+        "inView": true
+      },
+      "field": {
+        "top": 306,
+        "bottom": 364,
+        "inView": true
+      },
+      "actions": {
+        "top": 374,
+        "bottom": 435,
+        "inView": true
+      }
+    },
+    "mobile-home-tr": {
+      "compact": "flex",
+      "repeatedLucy": "none",
+      "selectedInFirstViewport": true
+    },
+    "focusOrder": [
+      {
+        "tag": "BUTTON",
+        "text": "Lucy",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Customers",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Journeys",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Campaigns",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Resume draft",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Start a task",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Brand Lilyana",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Audience Returning customers",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Channel Email",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Permission Draft only",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Apply suggested line",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Keep current line",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "JN-118 Abandoned-cart journey",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "CP-044 Weekend campaign Needs review",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      },
+      {
+        "tag": "BODY",
+        "text": "PROTOTYPE · Sprint 06 refinement · simulated interaction · synthetic c",
+        "outline": "none 3px rgb(20, 32, 51)"
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Lucy",
+        "outline": "solid 2px rgb(40, 85, 197)"
+      }
+    ],
+    "contrast": {
+      "titleOnPaper": 14.97,
+      "bodyOnPaper": 8.26,
+      "mutedOnPaper": 5.19,
+      "cobaltButton": 6.57
+    },
+    "reducedMotion": {
+      "animation": "none",
+      "transition": "0s"
+    }
+  }
+}

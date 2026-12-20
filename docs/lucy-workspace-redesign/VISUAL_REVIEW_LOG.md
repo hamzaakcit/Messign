@@ -150,6 +150,39 @@ Inspected findings:
 - 200% zoom reflows to the narrow layout. The first zoom viewport shows the compact insight and Apply; the selected first line sits below the fold.
 - Screen reader, physical-device keyboards, and participant review were not run. Headless Chrome is not a substitute for those checks.
 
+## Sprint 06 Artifact Desk visual authorship · 2026-12-21
+
+Evidence directory: [evidence/sprint-06/refine/captures/authorship/](./evidence/sprint-06/refine/captures/authorship/).
+
+Captures were rendered from prototype source commit `0edcfd1498fed140d342ede8707ac4161bf5c1f1`. The evidence commit that records these frames is later. `dir=a`, `dir=b`, and `dir=c` remain comparison history. Previous craft, composition, and first-line captures remain in `captures/craft/`, `captures/compose/`, and `captures/anchor/`. The candidate is still `dir=desk`. No direction is selected.
+
+| Date | Surface | Viewport | Evidence | Notes |
+|---|---|---|---|---|
+| 2026-12-21 | Artifact Desk home, selected first line, review | 1440 × 900, 390 × 844, 320 × 844 | `captures/authorship/desk-*-{en,tr}-*.png` | English and Turkish. Synthetic Lilyana EM-204. |
+| 2026-12-21 | Simulated keyboard | 390 × 480, 320 × 480 | `desk-copy-*-keyboard.png` | Reduced viewport after focusing the first-line field. Not a physical keyboard. |
+| 2026-12-21 | Photograph and wordmark hidden | 1440 × 900 | `desk-plain-home-*-1440.png`, `desk-plain-review-*-1440.png`, `closeups/` | Labeled image well; Messign wordmark omitted. |
+| 2026-12-21 | Comparison with `6f90fe15` | 1440, 390, 320 | `captures/authorship/comparisons/` | First-line anchor versus this authorship pass. |
+| 2026-12-21 | 200% zoom, focus, contrast, reduced motion, overflow | 1440, 390, 320 | `desk-home-*-1440-zoom200.png`, `measurements.json` | Headless Chrome measurements. |
+
+Compared with `6f90fe15`:
+- The earlier home still sat in a white workspace card, with the email in a pale padded well and Lucy in a separate bordered panel. Unfinished work was two attached rows. This pass puts the email and Lucy on one paper desk, with a shared rule between the selected line and the decision.
+- The earlier Lucy note said the photograph showed one bouquet, therefore the first line was wrong. The new note says what Lucy can read in the draft and what she cannot know about the catalog. Apply and Keep remain.
+- The earlier mobile home repeated a Lucy comparison below the email. That second comparison is gone. The first viewport still shows the compact insight, the actions, and the selected first line.
+- The earlier review outlined every changed field in cobalt. The audience expansion now has a distinct decision block. Other changed fields use quiet labels.
+- Photograph-hidden home no longer depends on a large empty image well. The well is a short labeled field.
+
+What still reads as Messign without the logo or campaign photograph: paper ground and ink hierarchy, one cobalt accent for selection, focus, and the primary action, Lucy attached to the selected line with stated evidence limits, inspectable brand/audience/channel/permission, and separate draft, review, approve, schedule, and send states. The email remains the artifact. Lilyana green stays inside the email.
+
+Inspected findings:
+- At 1440, EN and TR home keep the selected first line beside Lucy’s evidence, current line, suggested line, Apply, and Keep.
+- At 390 and 320, the first viewport shows the compact insight and the selected first line. Natural scroll reveals the rest of the email and the unfinished ledger.
+- Review leads with the audience expansion. Approve follows the comparison. Schedule and Send stay disabled.
+- At 320 in Turkish, the simulated keyboard view keeps the selected line, field label, focused input, and actions visible.
+- Tab order, cobalt focus rings, sampled contrast, overflow, and reduced motion were checked in headless Chrome.
+- 200% zoom shows Apply and Keep in the first viewport; the selected first line sits below the fold.
+- Desktop editing still leaves unused field beside and below the tools. Photograph-hidden home still has paper margin under the shorter email. On the photographed 1440 review, Schedule and Send reasons sit below the fold.
+- Screen reader, physical-device keyboards, and participant review were not run.
+
 ## Later sprints
 
 Owner selection is required before Sprint 07. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
