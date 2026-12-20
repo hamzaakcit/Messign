@@ -19,7 +19,7 @@ function render(query) {
     history: { replaceState: (_state, _title, url) => { location.search = url.slice(url.indexOf('?')); } },
     document: {
       body: {className: ''}, documentElement: {lang: ''},
-      getElementById: (id) => id === 'app' ? app : banner,
+      getElementById: (id) => id === 'app' ? app : id === 'active-edit' ? null : banner,
       querySelector: () => ({textContent: ''})
     }
   };
@@ -36,7 +36,7 @@ function target(kind, attributes) {
   return {closest: (selector) => selector === `[${kind}]` ? element : null};
 }
 
-for (const dir of ['a', 'c']) for (const lang of ['en', 'tr']) {
+for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   const base = `dir=${dir}&lang=${lang}`;
   const home = render(base + '&state=home');
   assert.match(home.app.innerHTML, /EM-204/);
@@ -47,6 +47,10 @@ for (const dir of ['a', 'c']) for (const lang of ['en', 'tr']) {
   if (dir === 'c') {
     assert.match(home.app.innerHTML, /class="studio home-studio"/);
     assert.match(home.app.innerHTML, /class="mobile-state mobile-insight"/);
+  }
+  if (dir === 'desk') {
+    assert.match(home.app.innerHTML, /class="desk-home"/);
+    assert.match(home.app.innerHTML, /Artifact Desk|görsel aday/);
   }
 
   const editing = render(base + '&state=copy&block=body&copy=tight');
@@ -85,6 +89,10 @@ for (const dir of ['a', 'c']) for (const lang of ['en', 'tr']) {
   assert.match(reviewer.app.innerHTML, /disabled[^>]*>/);
   assert.match(reviewer.app.innerHTML, /lilyana-stems-detail.jpg/);
   assert.match(reviewer.app.innerHTML, /lilyana-weekend-hero.jpg/);
+  if (dir === 'desk') {
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /Audience expands from returning customers to all customers/ : /Kitle, geri dönen müşterilerden tüm müşterilere genişliyor/);
+    assert.match(reviewer.app.innerHTML, lang === 'en' ? /Version 3 approval does not cover version 4/ : /Sürüm 3 onayı sürüm 4/);
+  }
   const current = render(base + '&state=review-approved&role=reviewer&image=stems&copy=tight');
   assert.match(current.app.innerHTML, /lilyana-weekend-hero.jpg/);
   assert.doesNotMatch(current.app.innerHTML, /data-go="approved"/);
@@ -97,4 +105,10 @@ assert.doesNotMatch(escaped.app.innerHTML, /<script>x<\/script>/);
 const empty = render('dir=a&lang=en&state=selected&block=body&line=');
 assert.doesNotMatch(empty.app.innerHTML, /Returning customers can explore the winter selection through Sunday/);
 
-console.log('PASS: A/C × EN/TR render, direct records, combined copy/image edit, save, role review, version 4');
+const historicalA = render('dir=a&lang=en&state=home');
+assert.match(historicalA.app.innerHTML, /class="shell"/);
+assert.doesNotMatch(historicalA.app.innerHTML, /class="desk-home"/);
+const historicalC = render('dir=c&lang=en&state=home');
+assert.match(historicalC.app.innerHTML, /class="studio home-studio"/);
+
+console.log('PASS: A/C/desk × EN/TR render, direct records, combined copy/image edit, save, role review, version 4');

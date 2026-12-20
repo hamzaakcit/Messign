@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprint 06 refinement prototype</title>
+  <link rel="stylesheet" href="prototype.css" />
+</head>
+<body>
+  <div class="banner" id="banner"></div>
+  <div id="app"></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const dir = ["a", "b", "c"].includes(q.get("dir")) ? q.get("dir") : "a";
+    const lang = q.get("lang") === "tr" ? "tr" : "en";
+    const state = q.get("state") || "home";
+    const inspect = q.get("inspect") || "";
+    const block = q.get("block") || "";
+    const image = q.get("image") || "winter";
+    const copyMode = q.get("copy") || "original";
+    const saved = q.get("saved") === "1";
+    const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
+    const role = q.get("role") === "reviewer" ? "reviewer" : "author";
+    const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+    document.body.className = "dir-" + dir;
+    document.documentElement.lang = lang;
+
+    const copy = {
+      en: {
+        banner: "PROTOTYPE · Sprint 06 refinement · simulated interaction · synthetic content · not the live product · no direction selected",
+        lucy: "Lucy", customers: "Customers", journeys: "Journeys", campaigns: "Campaigns",
+        records: "Records",
+        brandK: "Brand", audienceK: "Audience", channelK: "Channel", permK: "Permission",
+        brand: "Lilyana", audience: "Returning customers", audienceAll: "All customers",
+        channel: "Email", perm: "Draft only",
+        inspect: "Inspect", correct: "Correct in prototype", close: "Close",
+        inspectLead: "Simulated context. Changing this does not write to the live product.",
+        draft: "Draft", review: "Needs review", version: "Version 2",
+        title: "Winter email draft",
+        id: "EM-204",
+        resume: "Resume draft", apply: "Apply suggested line", keep: "Keep current line",
+        start: "Start a task",
+        lucyTitle: "Lucy’s note on this draft",
+        lucyInsight: "The headline fits the brand. The first line says “selection,” while the photograph shows one winter bouquet.",
+        lucyHold: "Keep this draft on returning customers. The weekend campaign is the one waiting for review.",
+        lucySuggest: "Returning customers can shop the winter bouquet through Sunday.",
+        also: "Also unfinished",
+        journey: "Abandoned-cart journey", journeyId: "JN-118",
+        campaign: "Weekend campaign", campaignId: "CP-044",
+        campaignState: "Needs review",
+        command: "Ask Lucy about this draft",
+        composerTitle: "New email task",
+        prompt: "Write a short winter offer for returning customers.",
+        create: "Create draft",
+        workTitle: "Edit winter email",
+        selectHint: "Select a block to change copy or image.",
+        headline: "Headline", body: "First line", hero: "Image", cta: "Button",
+        preview: "Preview result", save: "Save version", back: "Back to Lucy",
+        saved: "Saved draft · version 3 · simulated",
+        replace: "Replace image",
+        winterImg: "Winter arrangement", stemsImg: "Bouquet detail and tag",
+        subject: "A quiet winter offer",
+        bodyOrig: "Returning customers can explore the winter selection through Sunday.",
+        bodyTight: "Returning customers can shop the winter bouquet through Sunday.",
+        ctaText: "Shop the bouquet",
+        ctaWeekend: "See the bouquet",
+        kicker: "Returning customers",
+        mailFoot: "Lilyana · Istanbul · You are receiving this as a returning customer.",
+        customersLead: "Open a customer without starting a conversation.",
+        customerDetail: "Ayşe K. · Returning customer · Consent allowed · Last activity: email open. Opening this record does not start a send.",
+        name: "Name", consent: "Consent", last: "Last activity",
+        approved: "Allowed", blockedConsent: "Blocked",
+        openEvent: "Email open", quiet: "No recent send",
+        reviewTitle: "Winter email · review",
+        reviewLead: "The audience change returned EM-204 to review. Opening it does not approve, schedule, or send it.",
+        was: "Previously approved · EM-204 · version 3 · Returning customers",
+        now: "Current · EM-204 · version 4 · All customers",
+        wasSubject: "A quiet winter offer",
+        wasBody: "Returning customers can shop the winter bouquet through Sunday.",
+        nowSubject: "This weekend, for everyone",
+        nowBody: "The weekend bouquet is open to every Lilyana customer through Sunday.",
+        nowKicker: "All customers",
+        nowFoot: "Lilyana · Istanbul · You are receiving this as a Lilyana customer.",
+        approve: "Approve", schedule: "Schedule", send: "Send", decline: "Decline",
+        scheduleWhy: "Schedule stays unavailable until this version is approved.",
+        sendWhy: "Send stays unavailable until approval, permission, consent, and the send gate.",
+        returnTask: "Return to unfinished task",
+        permNote: "You can draft. You cannot approve or send.",
+        reviewerRole: "Reviewer perspective · simulated", authorRole: "Author · draft only",
+        reviewSummary: "Changed in v4: audience, photograph, headline, first line, button and footer. Prior approval applies only to v3.",
+        requestReview: "Request review", openReviewer: "Open reviewer perspective", awaitingReview: "Awaiting a reviewer. You can return to the draft; approval is unavailable for this role.",
+        approvalTitle: "Review version 3", approvalLead: "A simulated reviewer checks the saved email before any material audience edit.",
+        approvedTitle: "Version 3 approved", approvedLead: "The reviewer approved v3 in this prototype. This action did not schedule or send it.",
+        approveVersion: "Approve v3", changeAudience: "Change audience", submitVersion: "Submit v4 for review",
+        materialTitle: "Revise the approved email", materialLead: "Changing the audience creates v4. The old approval does not carry forward.",
+        editedField: "Editing", changeMade: "Unsaved changes", reviewerDecision: "Only this reviewer role can approve v4 in the prototype.",
+        revisionApproved: "Version 4 approved · simulated", previous: "Previously", current: "Current",
+        returnSaved: "The edited first line and photograph are together in saved version 3. Nothing has been sent.",
+        trailSaved: "EM-204 · v2 draft → v3 saved → waiting for review",
+        trailApproval: "EM-204 · v3 saved → reviewer checking → no external action",
+        trailApproved: "EM-204 · v3 approved → not scheduled or sent",
+        trailMaterial: "EM-204 · v3 approved → audience edit creates v4 → prior approval cleared",
+        trailReview: "EM-204 · v3 approved → v4 waiting for review",
+        trailReviewApproved: "EM-204 · v3 approved → v4 reviewed and approved → not scheduled or sent",
+        executeUnavailable: "Scheduling and sending are unavailable in this prototype. Live authorization, consent, and send gates are not verified here."
+      },
+      tr: {
+        banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
+        lucy: "Lucy", customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar",
+        records: "Kayıtlar",
+        brandK: "Marka", audienceK: "Kitle", channelK: "Kanal", permK: "İzin",
+        brand: "Lilyana", audience: "Geri dönen müşteriler", audienceAll: "Tüm müşteriler",
+        channel: "E-posta", perm: "Yalnızca taslak",
+        inspect: "İncele", correct: "Prototipte düzelt", close: "Kapat",
+        inspectLead: "Benzetilmiş bağlam. Bunu değiştirmek canlı ürüne yazmaz.",
+        draft: "Taslak", review: "İnceleme gerekli", version: "Sürüm 2",
+        title: "Kış e-posta taslağı",
+        id: "EM-204",
+        resume: "Taslağa dön", apply: "Önerilen satırı uygula", keep: "Mevcut satırı koru",
+        start: "Görev başlat",
+        lucyTitle: "Lucy’nin bu taslak notu",
+        lucyInsight: "Başlık markaya uygun. İlk satır “seçki” diyor; fotoğrafta ise tek bir kış buketi var.",
+        lucyHold: "Bu taslağı geri dönen müşterilerde tutun. İnceleme bekleyen iş hafta sonu kampanyası.",
+        lucySuggest: "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+        also: "Diğer bitmemiş işler",
+        journey: "Terk edilmiş sepet yolculuğu", journeyId: "JN-118",
+        campaign: "Hafta sonu kampanyası", campaignId: "CP-044",
+        campaignState: "İnceleme gerekli",
+        command: "Bu taslak hakkında Lucy’ye sorun",
+        composerTitle: "Yeni e-posta görevi",
+        prompt: "Geri dönen müşteriler için kısa bir kış teklifi yaz.",
+        create: "Taslak oluştur",
+        workTitle: "Kış e-postasını düzenle",
+        selectHint: "Metni veya görseli değiştirmek için bir blok seçin.",
+        headline: "Başlık", body: "İlk satır", hero: "Görsel", cta: "Düğme",
+        preview: "Sonucu önizle", save: "Sürümü kaydet", back: "Lucy’ye dön",
+        saved: "Kaydedilmiş taslak · sürüm 3 · benzetilmiş",
+        replace: "Görseli değiştir",
+        winterImg: "Kış aranjmanı", stemsImg: "Buket detayı ve etiket",
+        subject: "Sakin bir kış teklifi",
+        bodyOrig: "Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+        bodyTight: "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+        ctaText: "Buketi gör",
+        ctaWeekend: "Buketi gör",
+        kicker: "Geri dönen müşteriler",
+        mailFoot: "Lilyana · İstanbul · Bu iletiyi geri dönen müşteri olarak alıyorsunuz.",
+        customersLead: "Konuşma başlatmadan bir müşteri açın.",
+        customerDetail: "Ayşe K. · Geri dönen müşteri · İzinli · Son etkinlik: e-posta açıldı. Bu kaydı açmak gönderim başlatmaz.",
+        name: "Ad", consent: "İzin", last: "Son etkinlik",
+        approved: "İzinli", blockedConsent: "Engelli",
+        openEvent: "E-posta açıldı", quiet: "Yakın zamanda gönderim yok",
+        reviewTitle: "Kış e-postası · inceleme",
+        reviewLead: "Kitle değişikliği EM-204'ü yeniden incelemeye aldı. Açmak onaylamaz, zamanlamaz veya göndermez.",
+        was: "Önceden onaylı · EM-204 · sürüm 3 · Geri dönen müşteriler",
+        now: "Güncel · EM-204 · sürüm 4 · Tüm müşteriler",
+        wasSubject: "Sakin bir kış teklifi",
+        wasBody: "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+        nowSubject: "Bu hafta sonu, herkese",
+        nowBody: "Hafta sonu buketi pazara kadar tüm Lilyana müşterilerine açık.",
+        nowKicker: "Tüm müşteriler",
+        nowFoot: "Lilyana · İstanbul · Bu iletiyi Lilyana müşterisi olarak alıyorsunuz.",
+        approve: "Onayla", schedule: "Zamanla", send: "Gönder", decline: "Reddet",
+        scheduleWhy: "Bu sürüm onaylanmadan zamanlama kapalı kalır.",
+        sendWhy: "Onay, izin, rıza ve gönderim kapısı olmadan gönderim kapalı kalır.",
+        returnTask: "Bitmemiş göreve dön",
+        permNote: "Taslak yazabilirsiniz. Onaylayamaz veya gönderemezsiniz.",
+        reviewerRole: "İnceleyen kişi görünümü · benzetim", authorRole: "Yazar · yalnızca taslak",
+        reviewSummary: "Sürüm 4'te değişenler: kitle, fotoğraf, başlık, ilk satır, düğme ve alt bilgi. Önceki onay yalnızca sürüm 3 içindir.",
+        requestReview: "İnceleme iste", openReviewer: "İnceleyen görünümünü aç", awaitingReview: "İnceleme bekleniyor. Taslağa dönebilirsiniz; bu rol onay veremez.",
+        approvalTitle: "Sürüm 3'ü incele", approvalLead: "Benzetilmiş inceleyen kişi, önemli kitle değişikliğinden önce kayıtlı e-postayı kontrol eder.",
+        approvedTitle: "Sürüm 3 onaylandı", approvedLead: "İnceleyen kişi bu prototipte sürüm 3'ü onayladı. Bu işlem zamanlama veya gönderim yapmadı.",
+        approveVersion: "Sürüm 3'ü onayla", changeAudience: "Kitleyi değiştir", submitVersion: "Sürüm 4'ü incelemeye gönder",
+        materialTitle: "Onaylı e-postayı değiştir", materialLead: "Kitleyi değiştirmek sürüm 4'ü oluşturur. Eski onay yeni sürüme aktarılmaz.",
+        editedField: "Düzenlenen alan", changeMade: "Kaydedilmemiş değişiklikler", reviewerDecision: "Bu prototipte sürüm 4'ü yalnızca inceleyen rolü onaylayabilir.",
+        revisionApproved: "Sürüm 4 onaylandı · benzetim", previous: "Önceki", current: "Güncel",
+        returnSaved: "Düzenlenen ilk satır ve fotoğraf kayıtlı sürüm 3'te birlikte duruyor. Hiçbir şey gönderilmedi.",
+        trailSaved: "EM-204 · taslak s2 → s3 kaydedildi → inceleme bekliyor",
+        trailApproval: "EM-204 · s3 kaydedildi → inceleyen kişi kontrol ediyor → dış işlem yok",
+        trailApproved: "EM-204 · s3 onaylandı → zamanlanmadı veya gönderilmedi",
+        trailMaterial: "EM-204 · s3 onaylandı → kitle değişikliği s4 oluşturdu → önceki onay kalktı",
+        trailReview: "EM-204 · s3 onaylandı → s4 inceleme bekliyor",
+        trailReviewApproved: "EM-204 · s3 onaylandı → s4 incelenip onaylandı → zamanlanmadı veya gönderilmedi",
+        executeUnavailable: "Bu prototipte zamanlama ve gönderim kullanılamaz. Canlı yetki, rıza ve gönderim kapıları burada doğrulanmadı."
+      }
+    }[lang];
+
+    document.getElementById("banner").innerHTML = "<strong>" + copy.banner + "</strong>";
+
+    const heroSrc = {
+      winter: "assets/lilyana-winter-hero.jpg",
+      stems: "assets/lilyana-stems-detail.jpg",
+      weekend: "assets/lilyana-weekend-hero.jpg"
+    };
+
+    function mail(opts) {
+      const o = opts || {};
+      const selected = o.selected || "";
+      const src = heroSrc[o.image || image] || heroSrc.winter;
+      const weekend = (o.image || image) === "weekend";
+      const bodyText = o.body ?? q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
+      const subject = o.subject ?? q.get("headline") ?? copy.subject;
+      const kicker = o.kicker || copy.kicker;
+      const cta = o.cta ?? q.get("buttonText") ?? (weekend ? copy.ctaWeekend : copy.ctaText);
+      const mark = (id, label, inner) => {
+        const on = selected === id;
+        return `<div class="mail-block${on ? " is-selected" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${inner}</div>`;
+      };
+      return `<article class="mail${weekend ? " is-weekend" : ""}">
+        <div class="mail-brand">LILYANA</div>
+        ${mark("hero", copy.hero, `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
+        <div class="mail-body">
+          <p class="mail-kicker">${kicker}</p>
+          ${mark("headline", copy.headline, `<h2>${escapeHTML(subject)}</h2>`)}
+          ${mark("body", copy.body, `<p>${escapeHTML(bodyText)}</p>`)}
+          ${mark("cta", copy.cta, `<span class="mail-cta">${escapeHTML(cta)}</span>`)}
+        </div>
+        <div class="mail-foot">${o.foot || copy.mailFoot}</div>
+      </article>`;
+    }
+
+    function chips(audienceLabel) {
+      const aud = audienceLabel || copy.audience;
+      return `<div class="row">
+        <button class="chip" type="button" data-inspect="brand"><span class="k">${copy.brandK}</span> ${copy.brand}</button>
+        <button class="chip" type="button" data-inspect="audience"><span class="k">${copy.audienceK}</span> ${aud}</button>
+        <button class="chip" type="button" data-inspect="channel"><span class="k">${copy.channelK}</span> ${copy.channel}</button>
+        <button class="chip" type="button" data-inspect="permission"><span class="k">${copy.permK}</span> ${copy.perm}</button>
+      </div>`;
+    }
+
+    function inspectPanel() {
+      if (!inspect) return "";
+      const titles = { brand: copy.brandK, audience: copy.audienceK, channel: copy.channelK, permission: copy.permK };
+      const values = { brand: copy.brand, audience: copy.audience, channel: copy.channel, permission: copy.perm };
+      return `<aside class="inspect">
+        <h2>${copy.inspect}: ${titles[inspect] || inspect}</h2>
+        <p class="note">${copy.inspectLead}</p>
+        <label>${titles[inspect] || inspect}</label>
+        <input type="text" value="${escapeHTML(values[inspect] || "")}" readonly aria-readonly="true" />
+        <div class="row" style="margin-top:8px">
+          <span class="note">${copy.inspectLead}</span>
+          <button class="btn" type="button" data-inspect="">${copy.close}</button>
+        </div>
+      </aside>`;
+    }
+
+    function recordsRow() {
+      return `<div class="mobile-records">
+        <button type="button" data-go="customers">${copy.customers}</button>
+        <button type="button" data-go="journeys">${copy.journeys}</button>
+        <button type="button" data-go="campaigns">${copy.campaigns}</button>
+      </div>`;
+    }
+
+    function customers() {
+      return `<p>${copy.customersLead}</p>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn" type="button" data-go="journeys">${copy.journeys}</button>
+          <button class="btn" type="button" data-go="campaigns">${copy.campaigns}</button>
+        </div>
+        <div class="cust-grid">
+          <table>
+            <thead><tr><th>${copy.name}</th><th>${copy.consent}</th><th>${copy.last}</th></tr></thead>
+            <tbody>
+              <tr><td>Ayşe K.</td><td>${copy.approved}</td><td>${copy.openEvent}</td></tr>
+              <tr><td>Deniz M.</td><td>${copy.blockedConsent}</td><td>${copy.quiet}</td></tr>
+            </tbody>
+          </table>
+          <aside class="cust-card"><p>${copy.customerDetail}</p></aside>
+        </div>`;
+    }
+
+    function progress(stage = state) {
+      const trails = {saved: copy.trailSaved, approval: copy.trailApproval, approved: copy.trailApproved,
+        material: copy.trailMaterial, review: copy.trailReview, "review-approved": copy.trailReviewApproved};
+      return `<p class="progress-note">${trails[stage] || copy.trailSaved}</p>`;
+    }
+
+    function approvedEmail() {
+      return mail({ image: q.get("image") || "winter", body: q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig), subject: q.get("headline") ?? copy.subject });
+    }
+
+    function currentEmail() {
+      return mail({ image: "weekend", subject: copy.nowSubject, body: copy.nowBody, kicker: copy.nowKicker, foot: copy.nowFoot });
+    }
+
+    function approvalBlock() {
+      return `${progress()}<p class="role-tag">${role === "reviewer" ? copy.reviewerRole : copy.authorRole}</p><p>${copy.approvalLead}</p>
+        <div class="approval-artifact">${approvedEmail()}</div>
+        <div class="row action-row">${role === "reviewer" ? `<button class="btn primary" type="button" data-go="approved">${copy.approveVersion}</button>` : `<button class="btn" type="button" data-go="approval" data-role="reviewer">${copy.openReviewer}</button>`}
+          <button class="btn" type="button" data-go="saved">${copy.back}</button></div>
+        <p class="note">${copy.sendWhy}</p>`;
+    }
+
+    function approvedBlock() {
+      return `${progress()}<p class="role-tag">${copy.reviewerRole}</p><p>${copy.approvedLead}</p>
+        <div class="approval-artifact">${approvedEmail()}</div>
+        <div class="row action-row"><button class="btn primary" type="button" data-go="material">${copy.changeAudience}</button>
+          <button class="btn" type="button" disabled>${copy.schedule}</button>
+          <button class="btn" type="button" disabled>${copy.send}</button></div>
+        <p class="note">${copy.executeUnavailable}</p>`;
+    }
+
+    function materialBlock() {
+      return `${progress()}<p class="role-tag">${copy.authorRole}</p><p>${copy.materialLead}</p>
+        <p class="change-summary">${copy.reviewSummary}</p>
+        <div class="approval-artifact">${currentEmail()}</div>
+        <div class="row action-row"><button class="btn primary" type="button" data-go="review">${copy.submitVersion}</button>
+          <button class="btn" type="button" data-go="approved">${copy.previous}</button></div>`;
+    }
+
+    function reviewBlock() {
+      return `${progress()}<p class="role-tag">${role === "reviewer" ? copy.reviewerRole : copy.authorRole}</p><p>${copy.reviewLead}</p>
+        <p class="change-summary">${copy.reviewSummary}</p>
+        <div class="compare">
+          <section>
+            <p class="note">${copy.was}</p>
+            ${approvedEmail()}
+          </section>
+          <section>
+            <p class="note">${copy.now}</p>
+            ${currentEmail()}
+          </section>
+        </div>
+        <div class="row action-row">
+          <span class="state">${copy.review}</span>
+          ${role === "reviewer" ? `<button class="btn primary" type="button" data-go="review-approved">${copy.approve}</button>
+            <button class="btn" type="button" data-go="material">${copy.decline}</button>` :
+            `<button class="btn" type="button" data-go="review" data-role="reviewer">${copy.openReviewer}</button>`}
+          <button class="btn" type="button" disabled>${copy.schedule}</button>
+          <button class="btn" type="button" disabled>${copy.send}</button>
+        </div>
+        <p class="note" style="margin-top:8px">${role === "reviewer" ? copy.reviewerDecision : copy.awaitingReview}</p>
+        <p class="note">${copy.scheduleWhy}</p>
+        <p class="note">${copy.sendWhy}</p>
+        <p style="margin-top:8px"><button class="btn" type="button" data-go="home">${copy.returnTask}</button></p>`;
+    }
+
+    function approvedRevision() {
+      return `${progress()}<p class="role-tag">${copy.reviewerRole}</p><p>${copy.revisionApproved}</p>
+        <div class="approval-artifact">${currentEmail()}</div>
+        <div class="row action-row"><button class="btn" type="button" disabled>${copy.schedule}</button>
+          <button class="btn" type="button" disabled>${copy.send}</button></div>
+        <p class="note">${copy.executeUnavailable}</p>`;
+    }
+
+    function editorTools(selected) {
+      const items = [["hero", copy.hero], ["headline", copy.headline], ["body", copy.body], ["cta", copy.cta]];
+      return `<div class="tools">
+        <p class="active-field">${selected ? `${copy.editedField}: ${items.find(([id]) => id === selected)?.[1] || ""}` : copy.selectHint}</p>
+        ${selected === "hero" ? `<div class="image-choices"><span class="note">${copy.replace}</span>
+          <button type="button" data-image="winter">${copy.winterImg}</button>
+          <button type="button" data-image="stems">${copy.stemsImg}</button></div>` : ""}
+        ${["body", "headline", "cta"].includes(selected) ? `<label class="edit-label" for="active-edit">${selected === "headline" ? copy.headline : selected === "cta" ? copy.cta : copy.body}</label>
+          <textarea id="active-edit" data-edit="${selected}">${escapeHTML(selected === "headline" ? (q.get("headline") ?? copy.subject) : selected === "cta" ? (q.get("buttonText") ?? copy.ctaText) : (q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig)))}</textarea>` : ""}
+        <div class="row editor-actions">
+          <button class="btn" type="button" data-go="preview">${copy.preview}</button>
+          <button class="btn primary" type="button" data-go="saved">${copy.save}</button>
+          <button class="btn" type="button" data-go="home">${copy.back}</button>
+        </div>
+        <div class="field-picker" aria-label="${copy.selectHint}">
+          ${items.map(([id, label]) => `<button type="button" data-block="${id}" aria-pressed="${selected === id}">${label}</button>`).join("")}
+        </div>
+        ${saved || state === "saved" ? `<p class="note" style="margin-top:8px">${copy.saved}</p>` : ""}
+      </div>`;
+    }
+
+    function workView() {
+      const selected = block || (state === "selected" || state === "copy" || state === "image" ? (state === "image" ? "hero" : state === "copy" ? "body" : "headline") : "");
+      const img = state === "image" && image === "winter" && q.get("image") == null ? "stems" : image;
+      const preview = state === "preview" || state === "saved";
+      const bodyText = q.get("line") ?? (copyMode === "tight" ? copy.bodyTight : copy.bodyOrig);
+      const email = mail({ selected: preview ? "" : selected, image: img, body: bodyText });
+      const tools = preview
+        ? `<div class="tools"><p class="active-field">${state === "saved" ? copy.saved : copy.preview}</p>
+            ${state === "saved" ? progress() : ""}
+            <div class="row editor-actions">${state !== "saved" ? `<button class="btn primary" type="button" data-go="saved">${copy.save}</button>` :
+              `<button class="btn primary" type="button" data-go="approval" data-role="reviewer">${copy.requestReview}</button>`}
+            <button class="btn" type="button" data-go="home">${copy.back}</button></div></div>`
+        : editorTools(selected);
+      if (dir === "c") {
+        return `<div class="studio ${selected && !preview ? "is-editing" : ""}">
+          <section class="talk">
+            <h1>${copy.workTitle}</h1>
+            <p class="note">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+            <div class="turn"><p class="who">Lucy</p><p>${copy.lucyInsight}</p></div>
+            ${chips()}
+            ${inspectPanel()}
+            ${tools}
+          </section>
+          <section class="artifact" id="email-preview">${email}</section>
+        </div>`;
+      }
+      return `<div class="head"><div><h1>${copy.workTitle}</h1><p class="meta">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p></div>
+        <div class="row"><button class="btn" type="button" data-go="home">${copy.back}</button></div></div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="editor ${selected && !preview ? "is-editing" : ""}">
+          ${tools}
+          <div class="proof" id="email-preview">${email}</div>
+        </div>`;
+    }
+
+    function composerView() {
+      return `<div class="head"><div><h1>${copy.composerTitle}</h1><p class="meta">${copy.permNote}</p></div></div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="composer-desk">
+          <div>
+            <textarea>${copy.prompt}</textarea>
+            <div class="row" style="margin-top:8px"><button class="btn primary" type="button" data-go="work">${copy.create}</button></div>
+          </div>
+          <div class="proof canvas artifact">${mail({ image: "winter" })}</div>
+        </div>`;
+    }
+
+    function homeA() {
+      return `<div class="shell">
+        <aside class="rail">
+          <p class="logo">MESSIGN</p>
+          <button type="button" data-go="home" ${["customers", "journeys", "campaigns"].includes(state) ? "" : 'aria-current="page"'}>${copy.lucy}</button>
+          <p class="group">${copy.records}</p>
+          <button type="button" data-go="customers" ${state === "customers" ? 'aria-current="page"' : ""}>${copy.customers}</button>
+          <button type="button" data-go="journeys" ${state === "journeys" ? 'aria-current="page"' : ""}>${copy.journeys}</button>
+          <button type="button" data-go="campaigns" ${state === "campaigns" ? 'aria-current="page"' : ""}>${copy.campaigns}</button>
+        </aside>
+        <div class="pane">
+          <div class="mobile-head"><span>MESSIGN</span><span>${copy.lucy}</span></div>
+          ${recordsRow()}
+          <main class="main">${homeMainA()}</main>
+        </div>
+      </div>`;
+    }
+
+    function homeMainA() {
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        return `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p class="note">${copy[state]} · ${state === "journeys" ? copy.journeyId + " · " + copy.journey : copy.campaignId + " · " + copy.campaign}</p>`}`;
+      }
+      if (state === "composer") return composerView();
+      if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) return workView();
+      if (state === "approval") return `<h1>${copy.approvalTitle}</h1>${approvalBlock()}`;
+      if (state === "approved") return `<h1>${copy.approvedTitle}</h1>${approvedBlock()}`;
+      if (state === "material") return `<h1>${copy.materialTitle}</h1>${materialBlock()}`;
+      if (state === "review-approved") return `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
+      if (state === "review") return `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
+      return `<div class="head">
+          <div>
+            <h1>${copy.title}</h1>
+            <p class="meta"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+            <button class="btn" type="button" data-go="composer">${copy.start}</button>
+          </div>
+        </div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="desk">
+          <div class="proof">${mail({ image: q.get("image") || "winter" })}</div>
+          <aside class="lucy">
+            <h2>${copy.lucyTitle}</h2>
+            <p>${saved ? copy.returnSaved : copy.lucyInsight}</p>
+            ${saved ? progress() : `<p class="suggest">${copy.lucySuggest}</p>
+            <div class="row">
+              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+              <button class="btn" type="button" data-go="work">${copy.keep}</button>
+            </div>`}
+          </aside>
+        </div>
+        <div class="also">
+          <span>${copy.also}</span>
+          <button type="button" data-go="journeys"><img src="assets/lilyana-stems-detail.jpg" alt="" /><span>${copy.journeyId} · ${copy.journey}</span></button>
+          <button type="button" data-go="campaigns"><img src="assets/lilyana-weekend-hero.jpg" alt="" /><span>${copy.campaignId} · ${copy.campaign} · ${copy.campaignState}</span></button>
+        </div>`;
+    }
+
+    function homeB() {
+      const nav = (id, label) => `<button type="button" data-go="${id}" ${(id === "home" && !["customers", "journeys", "campaigns"].includes(state) || state === id) ? 'aria-current="page"' : ""}>${label}</button>`;
+      let main = "";
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        main = `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p>${copy[state]}</p>`}`;
+      } else if (state === "composer") main = composerView();
+      else if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) main = workView();
+      else if (state === "approval") main = `<h1>${copy.approvalTitle}</h1>${approvalBlock()}`;
+      else if (state === "approved") main = `<h1>${copy.approvedTitle}</h1>${approvedBlock()}`;
+      else if (state === "material") main = `<h1>${copy.materialTitle}</h1>${materialBlock()}`;
+      else if (state === "review-approved") main = `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
+      else if (state === "review") main = `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
+      else main = `<div class="stage-head">
+          <h1>${copy.title} · ${copy.id}</h1>
+          <span class="state">${copy.draft} · ${copy.version}</span>
+        </div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="stage">
+          <div class="canvas">${mail({ image: "winter" })}</div>
+          <aside class="decision">
+            <h2>${copy.lucyTitle}</h2>
+            <p>${copy.lucyInsight}</p>
+            <p class="quote">${copy.lucySuggest}</p>
+            <div class="row">
+              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+              <button class="btn" type="button" data-go="work">${copy.resume}</button>
+            </div>
+            <p class="note" style="margin-top:12px">${copy.permNote}</p>
+          </aside>
+        </div>
+        <div class="film">
+          <button type="button" data-go="journeys"><img src="assets/lilyana-stems-detail.jpg" alt="" /><span>${copy.journey}</span><span class="mono">${copy.journeyId}</span></button>
+          <button type="button" data-go="campaigns"><img src="assets/lilyana-weekend-hero.jpg" alt="" /><span>${copy.campaign} · ${copy.campaignState}</span><span class="mono">${copy.campaignId}</span></button>
+        </div>
+        <div class="command">
+          <input type="text" value="" placeholder="${copy.command}" />
+          <button class="btn" type="button" data-go="composer">${copy.start}</button>
+        </div>`;
+      return `<header class="top">
+          <span class="logo">MESSIGN</span>
+          ${nav("home", copy.lucy)}${nav("customers", copy.customers)}${nav("journeys", copy.journeys)}${nav("campaigns", copy.campaigns)}
+        </header>
+        ${recordsRow()}
+        <main class="main">${main}</main>`;
+    }
+
+    function homeC() {
+      const nav = (id, label) => `<button type="button" data-go="${id}" ${(id === "home" && !["customers", "journeys", "campaigns"].includes(state) || state === id) ? 'aria-current="page"' : ""}>${label}</button>`;
+      let main = "";
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        main = `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p>${copy[state]}</p>`}`;
+      } else if (state === "composer") main = composerView();
+      else if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) main = workView();
+      else if (state === "approval") main = `<h1>${copy.approvalTitle}</h1>${approvalBlock()}`;
+      else if (state === "approved") main = `<h1>${copy.approvedTitle}</h1>${approvedBlock()}`;
+      else if (state === "material") main = `<h1>${copy.materialTitle}</h1>${materialBlock()}`;
+      else if (state === "review-approved") main = `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
+      else if (state === "review") main = `<h1>${copy.reviewTitle}</h1>${reviewBlock()}`;
+      else main = `${chips()}${inspectPanel()}
+        <div class="studio home-studio">
+          <section class="talk">
+            <h1>${copy.title}</h1>
+            <p class="note"><span class="state">${copy.draft}</span> · ${copy.id} · ${saved ? copy.saved : copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+            <div class="turn"><p class="who">Lucy</p><p>${saved ? copy.returnSaved : copy.lucyInsight}</p></div>
+            ${saved ? progress() : `<div class="edit-card">
+              <p>${copy.lucySuggest}</p>
+              <div class="row">
+                <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+                <button class="btn" type="button" data-go="work">${copy.keep}</button>
+              </div>
+            </div>`}
+            <div class="turn"><p class="who">Lucy</p><p>${copy.lucyHold}</p></div>
+            <div class="composer">
+              <p class="note">${copy.also}: ${copy.journeyId} · ${copy.campaignId} · ${copy.campaignState}</p>
+              <textarea placeholder="${copy.command}"></textarea>
+              <div class="row" style="margin-top:8px">
+                <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+                <button class="btn" type="button" data-go="composer">${copy.start}</button>
+              </div>
+            </div>
+          </section>
+          <section class="artifact">
+            <p class="mobile-state"><strong>${copy.title}</strong> · ${copy.draft} · ${copy.id} · ${saved ? copy.saved : copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+            ${mail({ image: q.get("image") || "winter" })}
+            <div class="row resume-under" style="margin-top:10px">
+              <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+            </div>
+            <div class="mobile-state mobile-insight"><span class="who">Lucy</span><p>${saved ? copy.returnSaved : copy.lucyInsight}</p></div>
+          </section>
+        </div>`;
+      return `<header class="studio-top">
+          <span class="logo">Messign</span>
+          <nav>${nav("home", copy.lucy)}${nav("customers", copy.customers)}${nav("journeys", copy.journeys)}${nav("campaigns", copy.campaigns)}</nav>
+        </header>
+        ${recordsRow()}
+        <main class="main">${main}</main>`;
+    }
+
+    const app = document.getElementById("app");
+    app.innerHTML = dir === "a" ? homeA() : dir === "b" ? homeB() : homeC();
+
+    app.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-go]");
+      const insp = e.target.closest("[data-inspect]");
+      const blk = e.target.closest("[data-block]");
+      const img = e.target.closest("[data-image]");
+      const next = new URLSearchParams(location.search);
+      if (go) {
+        const dest = go.getAttribute("data-go");
+        if (dest === "copy") { next.set("state", "copy"); next.set("block", "body"); next.set("copy", "tight"); next.delete("line"); next.delete("saved"); }
+        else if (dest === "saved") { next.set("state", "saved"); next.set("saved", "1"); }
+        else if (dest === "preview") { next.set("state", "preview"); }
+        else next.set("state", dest === "home" ? "home" : dest);
+        if (go.dataset.role) next.set("role", go.dataset.role);
+        if (dest === "material") next.set("role", "author");
+        if (dest === "review" && state === "material") next.set("role", "author");
+        if (dest === "composer") { next.delete("saved"); next.delete("copy"); next.delete("line"); next.delete("headline"); next.delete("buttonText"); next.delete("image"); }
+        location.search = next.toString();
+      } else if (insp) {
+        const v = insp.getAttribute("data-inspect");
+        if (v) next.set("inspect", v); else next.delete("inspect");
+        location.search = next.toString();
+      } else if (blk && ["work", "selected", "copy", "image", "preview", "saved"].includes(state)) {
+        next.set("state", blk.getAttribute("data-block") === "hero" ? "image" : "selected");
+        next.set("block", blk.getAttribute("data-block"));
+        next.delete("saved");
+        location.search = next.toString();
+      } else if (img) {
+        next.set("image", img.getAttribute("data-image"));
+        next.set("state", "image");
+        next.set("block", "hero");
+        next.delete("saved");
+        location.search = next.toString();
+      }
+    });
+    app.addEventListener("input", (e) => {
+      const field = e.target.closest("[data-edit]");
+      if (!field) return;
+      const key = field.dataset.edit === "body" ? "line" : field.dataset.edit === "cta" ? "buttonText" : "headline";
+      const next = new URLSearchParams(location.search);
+      next.set(key, field.value);
+      next.delete("saved");
+      history.replaceState(null, "", location.pathname + "?" + next.toString());
+      const target = document.querySelector(`.mail-block[data-block="${field.dataset.edit}"] ${field.dataset.edit === "body" ? "p" : field.dataset.edit === "cta" ? "span.mail-cta" : "h2"}`);
+      if (target) target.textContent = field.value;
+    });
+  </script>
+</body>
+</html>

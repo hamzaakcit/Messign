@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sprint 06 refinement prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;650;700&family=Noto+Serif:wght@500;650&family=Noto+Serif+Display:wght@650&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="prototype.css" />
 </head>
 <body>
@@ -11,7 +14,8 @@
   <div id="app"></div>
   <script>
     const q = new URLSearchParams(location.search);
-    const dir = ["a", "b", "c"].includes(q.get("dir")) ? q.get("dir") : "a";
+    const dir = ["a", "b", "c", "desk"].includes(q.get("dir")) ? q.get("dir") : "a";
+    const plain = q.get("plain") === "1";
     const lang = q.get("lang") === "tr" ? "tr" : "en";
     const state = q.get("state") || "home";
     const inspect = q.get("inspect") || "";
@@ -22,7 +26,7 @@
     const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
     const role = q.get("role") === "reviewer" ? "reviewer" : "author";
     const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
-    document.body.className = "dir-" + dir;
+    document.body.className = "dir-" + dir + (plain ? " is-plain" : "");
     document.documentElement.lang = lang;
 
     const copy = {
@@ -102,7 +106,13 @@
         trailMaterial: "EM-204 · v3 approved → audience edit creates v4 → prior approval cleared",
         trailReview: "EM-204 · v3 approved → v4 waiting for review",
         trailReviewApproved: "EM-204 · v3 approved → v4 reviewed and approved → not scheduled or sent",
-        executeUnavailable: "Scheduling and sending are unavailable in this prototype. Live authorization, consent, and send gates are not verified here."
+        executeUnavailable: "Scheduling and sending are unavailable in this prototype. Live authorization, consent, and send gates are not verified here.",
+        deskLabel: "Artifact Desk craft candidate",
+        riskTitle: "Audience expands from returning customers to all customers.",
+        changedFields: "Also changed: photograph, headline, first line, button, and footer.",
+        priorApproval: "Version 3 approval does not cover version 4.",
+        unfinishedLead: "Other unfinished work",
+        compactInsight: "Lucy"
       },
       tr: {
         banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
@@ -180,7 +190,13 @@
         trailMaterial: "EM-204 · s3 onaylandı → kitle değişikliği s4 oluşturdu → önceki onay kalktı",
         trailReview: "EM-204 · s3 onaylandı → s4 inceleme bekliyor",
         trailReviewApproved: "EM-204 · s3 onaylandı → s4 incelenip onaylandı → zamanlanmadı veya gönderilmedi",
-        executeUnavailable: "Bu prototipte zamanlama ve gönderim kullanılamaz. Canlı yetki, rıza ve gönderim kapıları burada doğrulanmadı."
+        executeUnavailable: "Bu prototipte zamanlama ve gönderim kullanılamaz. Canlı yetki, rıza ve gönderim kapıları burada doğrulanmadı.",
+        deskLabel: "Artifact Desk görsel aday",
+        riskTitle: "Kitle, geri dönen müşterilerden tüm müşterilere genişliyor.",
+        changedFields: "Ayrıca değişenler: fotoğraf, başlık, ilk satır, düğme ve alt bilgi.",
+        priorApproval: "Sürüm 3 onayı sürüm 4'ü kapsamaz.",
+        unfinishedLead: "Diğer bitmemiş işler",
+        compactInsight: "Lucy"
       }
     }[lang];
 
@@ -206,8 +222,8 @@
         return `<div class="mail-block${on ? " is-selected" : ""}" data-block="${id}">${on ? `<span class="sel-label">${label}</span>` : ""}${inner}</div>`;
       };
       return `<article class="mail${weekend ? " is-weekend" : ""}">
-        <div class="mail-brand">LILYANA</div>
-        ${mark("hero", copy.hero, `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
+        <div class="mail-brand">${plain ? "EMAIL ARTIFACT" : "LILYANA"}</div>
+        ${mark("hero", copy.hero, plain ? `<div class="mail-hero mail-hero-plain" role="img" aria-label="${weekend ? copy.nowSubject : copy.subject}"></div>` : `<img class="mail-hero" src="${src}" alt="${weekend ? copy.nowSubject : copy.subject}" />`)}
         <div class="mail-body">
           <p class="mail-kicker">${kicker}</p>
           ${mark("headline", copy.headline, `<h2>${escapeHTML(subject)}</h2>`)}
@@ -365,6 +381,38 @@
       </div>`;
     }
 
+    function deskReviewBlock() {
+      return `<section class="desk-review">
+        <p class="risk-lead">${copy.riskTitle}</p>
+        <p class="change-summary">${copy.changedFields} ${copy.priorApproval}</p>
+        ${progress()}
+        <p class="role-tag">${role === "reviewer" ? copy.reviewerRole : copy.authorRole}</p>
+        <p class="note">${copy.reviewLead}</p>
+        <div class="compare">
+          <section>
+            <p class="note">${copy.was}</p>
+            ${approvedEmail()}
+          </section>
+          <section>
+            <p class="note">${copy.now}</p>
+            ${currentEmail()}
+          </section>
+        </div>
+        <div class="row action-row">
+          <span class="state">${copy.review}</span>
+          ${role === "reviewer" ? `<button class="btn primary" type="button" data-go="review-approved">${copy.approve}</button>
+            <button class="btn" type="button" data-go="material">${copy.decline}</button>` :
+            `<button class="btn" type="button" data-go="review" data-role="reviewer">${copy.openReviewer}</button>`}
+          <button class="btn" type="button" disabled>${copy.schedule}</button>
+          <button class="btn" type="button" disabled>${copy.send}</button>
+        </div>
+        <p class="note">${role === "reviewer" ? copy.reviewerDecision : copy.awaitingReview}</p>
+        <p class="note">${copy.scheduleWhy}</p>
+        <p class="note">${copy.sendWhy}</p>
+        <p><button class="btn" type="button" data-go="home">${copy.returnTask}</button></p>
+      </section>`;
+    }
+
     function workView() {
       const selected = block || (state === "selected" || state === "copy" || state === "image" ? (state === "image" ? "hero" : state === "copy" ? "body" : "headline") : "");
       const img = state === "image" && image === "winter" && q.get("image") == null ? "stems" : image;
@@ -378,6 +426,23 @@
               `<button class="btn primary" type="button" data-go="approval" data-role="reviewer">${copy.requestReview}</button>`}
             <button class="btn" type="button" data-go="home">${copy.back}</button></div></div>`
         : editorTools(selected);
+      if (dir === "desk") {
+        return `<div class="desk-edit ${selected && !preview ? "is-editing" : ""}">
+          <div class="desk-edit-head">
+            <div>
+              <h1>${copy.workTitle}</h1>
+              <p class="meta">${copy.id} · ${saved || state === "saved" ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+            </div>
+            <button class="btn" type="button" data-go="home">${copy.back}</button>
+          </div>
+          ${chips()}
+          ${inspectPanel()}
+          <div class="desk-edit-body">
+            <div class="proof" id="email-preview">${email}</div>
+            ${tools}
+          </div>
+        </div>`;
+      }
       if (dir === "c") {
         return `<div class="studio ${selected && !preview ? "is-editing" : ""}">
           <section class="talk">
@@ -573,8 +638,71 @@
         <main class="main">${main}</main>`;
     }
 
+    function homeDesk() {
+      return `<div class="shell">
+        <aside class="rail">
+          <p class="logo">MESSIGN</p>
+          <p class="candidate-label">${copy.deskLabel}</p>
+          <button type="button" data-go="home" ${["customers", "journeys", "campaigns"].includes(state) ? "" : 'aria-current="page"'}>${copy.lucy}</button>
+          <p class="group">${copy.records}</p>
+          <button type="button" data-go="customers" ${state === "customers" ? 'aria-current="page"' : ""}>${copy.customers}</button>
+          <button type="button" data-go="journeys" ${state === "journeys" ? 'aria-current="page"' : ""}>${copy.journeys}</button>
+          <button type="button" data-go="campaigns" ${state === "campaigns" ? 'aria-current="page"' : ""}>${copy.campaigns}</button>
+        </aside>
+        <div class="pane">
+          <div class="mobile-head"><span>MESSIGN</span><span>${copy.lucy}</span></div>
+          ${recordsRow()}
+          <main class="main">${homeMainDesk()}</main>
+        </div>
+      </div>`;
+    }
+
+    function homeMainDesk() {
+      if (state === "customers" || state === "journeys" || state === "campaigns") {
+        return `<h1>${copy[state]}</h1>${state === "customers" ? customers() : `<p class="note">${copy[state]} · ${state === "journeys" ? copy.journeyId + " · " + copy.journey : copy.campaignId + " · " + copy.campaign}</p>`}`;
+      }
+      if (state === "composer") return composerView();
+      if (["work", "selected", "copy", "image", "preview", "saved"].includes(state)) return workView();
+      if (state === "approval") return `<h1>${copy.approvalTitle}</h1>${approvalBlock()}`;
+      if (state === "approved") return `<h1>${copy.approvedTitle}</h1>${approvedBlock()}`;
+      if (state === "material") return `<h1>${copy.materialTitle}</h1>${materialBlock()}`;
+      if (state === "review-approved") return `<h1>${copy.revisionApproved}</h1>${approvedRevision()}`;
+      if (state === "review") return `<h1>${copy.reviewTitle}</h1>${deskReviewBlock()}`;
+      return `<div class="desk-home">
+        <div class="head">
+          <div>
+            <p class="kicker-id">${copy.id} · ${saved ? copy.saved : copy.draft + " · " + copy.version + (dirty ? " · " + copy.changeMade : "")}</p>
+            <h1>${copy.title}</h1>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="button" data-go="work">${copy.resume}</button>
+            <button class="btn" type="button" data-go="composer">${copy.start}</button>
+          </div>
+        </div>
+        ${chips()}
+        ${inspectPanel()}
+        <div class="desk">
+          <div class="proof">${mail({ image: q.get("image") || "winter" })}</div>
+          <aside class="lucy">
+            <h2>${copy.lucyTitle}</h2>
+            <p>${saved ? copy.returnSaved : copy.lucyInsight}</p>
+            ${saved ? progress() : `<p class="suggest">${copy.lucySuggest}</p>
+            <div class="row lucy-actions">
+              <button class="btn primary" type="button" data-go="copy">${copy.apply}</button>
+              <button class="btn" type="button" data-go="work">${copy.keep}</button>
+            </div>`}
+          </aside>
+        </div>
+        <div class="also">
+          <span>${copy.unfinishedLead}</span>
+          <button type="button" data-go="journeys"><span class="mono">${copy.journeyId}</span><span>${copy.journey}</span></button>
+          <button type="button" data-go="campaigns"><span class="mono">${copy.campaignId}</span><span>${copy.campaign} · ${copy.campaignState}</span></button>
+        </div>
+      </div>`;
+    }
+
     const app = document.getElementById("app");
-    app.innerHTML = dir === "a" ? homeA() : dir === "b" ? homeB() : homeC();
+    app.innerHTML = dir === "a" ? homeA() : dir === "b" ? homeB() : dir === "c" ? homeC() : homeDesk();
 
     app.addEventListener("click", (e) => {
       const go = e.target.closest("[data-go]");
@@ -620,7 +748,43 @@
       history.replaceState(null, "", location.pathname + "?" + next.toString());
       const target = document.querySelector(`.mail-block[data-block="${field.dataset.edit}"] ${field.dataset.edit === "body" ? "p" : field.dataset.edit === "cta" ? "span.mail-cta" : "h2"}`);
       if (target) target.textContent = field.value;
+      keepSelectedVisible();
     });
+
+    function keepSelectedVisible() {
+      if (dir !== "desk" || typeof window === "undefined" || window.innerWidth > 720) return;
+      const selected = document.querySelector(".mail-block.is-selected");
+      const tray = document.querySelector(".desk-edit.is-editing .tools");
+      if (!selected || !tray) return;
+      const trayTop = tray.getBoundingClientRect().top;
+      const rect = selected.getBoundingClientRect();
+      const gap = 10;
+      if (rect.bottom > trayTop - gap) window.scrollBy(0, rect.bottom - (trayTop - gap));
+      const after = selected.getBoundingClientRect();
+      if (after.top < 8) window.scrollBy(0, after.top - 8);
+      const field = document.getElementById("active-edit");
+      if (field && document.activeElement === field) {
+        const fieldRect = field.getBoundingClientRect();
+        const trayNow = tray.getBoundingClientRect();
+        if (fieldRect.bottom > trayNow.bottom - 8) field.scrollIntoView({ block: "nearest" });
+      }
+    }
+    keepSelectedVisible();
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", keepSelectedVisible);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", keepSelectedVisible);
+        window.visualViewport.addEventListener("scroll", keepSelectedVisible);
+      }
+    }
+    const activeEdit = document.getElementById("active-edit");
+    if (activeEdit) {
+      activeEdit.addEventListener("focus", () => {
+        document.body.classList.add("keyboard-open");
+        keepSelectedVisible();
+      });
+      activeEdit.addEventListener("blur", () => document.body.classList.remove("keyboard-open"));
+    }
   </script>
 </body>
 </html>

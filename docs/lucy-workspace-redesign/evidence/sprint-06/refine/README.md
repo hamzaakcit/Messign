@@ -13,8 +13,12 @@ Open `prototype.html` locally. Query examples:
 | A saved combined version | `?dir=a&lang=en&state=saved&saved=1&copy=tight&image=stems` |
 | C author review | `?dir=c&lang=en&state=review&role=author&copy=tight&image=stems` |
 | C reviewer comparison | `?dir=c&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
+| Artifact Desk craft home | `?dir=desk&lang=en&state=home` |
+| Artifact Desk selected first line | `?dir=desk&lang=tr&state=copy&block=body&copy=tight` |
+| Artifact Desk reviewer comparison | `?dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems` |
+| Grammar without Lilyana imagery | `?dir=desk&lang=en&state=home&plain=1` |
 
-The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. All content and customer records are invented.
+The home first screen compares A · Artifact Desk and C · Open Studio using fictional Lilyana record EM-204. B · Creative Stage remains available as a first-screen comparison, without expanded editing. `dir=desk` is a later Artifact Desk visual craft candidate evolved from A; it is not a selected direction. The pre-craft source is copied in `history/continuity-ffa97374/`. All content and customer records are invented.
 
 ## Walkthrough
 
