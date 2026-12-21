@@ -286,7 +286,9 @@
       }
     }[lang];
 
-    document.getElementById("banner").innerHTML = "<strong>" + (dir === "desk" ? copy.bannerDesk : copy.banner) + "</strong>";
+    document.getElementById("banner").innerHTML = dir === "desk"
+      ? `<strong class="banner-wide">${copy.bannerDesk}</strong><strong class="banner-mobile">${lang === "tr" ? "PROTOTİP · Sentetik · canlı değil" : "PROTOTYPE · Synthetic · not live"}</strong>`
+      : `<strong>${copy.banner}</strong>`;
 
     const heroSrc = {
       winter: "assets/lilyana-winter-hero.jpg",
@@ -1010,9 +1012,6 @@
         if (last.bottom > viewportBottom - 8) window.scrollBy(0, last.bottom - (viewportBottom - 8));
         const first = selected.getBoundingClientRect();
         if (first.top < topSafe) window.scrollBy(0, first.top - topSafe);
-      } else if (tools) {
-        const toolsRect = tools.getBoundingClientRect();
-        if (toolsRect.top > window.innerHeight - 48) tools.scrollIntoView({ block: "nearest" });
       }
     }
     keepSelectedVisible();
@@ -1020,7 +1019,6 @@
       window.addEventListener("resize", keepSelectedVisible);
       if (window.visualViewport) {
         window.visualViewport.addEventListener("resize", keepSelectedVisible);
-        window.visualViewport.addEventListener("scroll", keepSelectedVisible);
       }
     }
     const activeEdit = document.getElementById("active-edit");
