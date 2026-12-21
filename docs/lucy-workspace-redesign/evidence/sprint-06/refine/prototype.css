@@ -2106,6 +2106,10 @@ body.dir-desk .banner {
   .dir-desk .desk-home .mail-hero { height: 40px; }
   .dir-desk .desk-home .lucy-compact { margin-top: 8px; }
   .dir-desk .desk-home .lucy-compact .outcomes { margin-top: 6px; }
+  .dir-desk .desk-home .lucy-compact .outcomes section:first-child p:nth-of-type(3) b {
+    display: inline;
+    margin-right: 4px;
+  }
 }
 
 /* Keep the editorial preview integral to the working surface. */
