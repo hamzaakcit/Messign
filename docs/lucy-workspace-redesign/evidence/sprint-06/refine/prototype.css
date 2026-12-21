@@ -2314,11 +2314,10 @@ body.dir-desk.craft-folio,
     text-decoration-color: #a8b8d4;
     text-underline-offset: 4px;
   }
-  .dir-desk.craft-air .desk-home .mail-hero { height: 74px; }
+  .dir-desk.craft-air .desk-home .mail-hero { height: 68px; }
   .dir-desk.craft-air .desk-home .lucy-compact { margin-top: 18px; }
-  .dir-desk.craft-air .desk-home .lucy-compact .outcomes { margin-top: 42px; }
 }
 @media (max-width: 360px) {
-  .dir-desk.craft-air .desk-home .mail-hero { height: 60px; }
+  .dir-desk.craft-air .desk-home .mail-hero { height: 56px; }
   .dir-desk.craft-air .desk-home .lucy-compact { margin-top: 14px; }
 }
