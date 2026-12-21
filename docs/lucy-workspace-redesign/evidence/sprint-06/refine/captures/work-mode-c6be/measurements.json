@@ -1,0 +1,1103 @@
+[
+  {
+    "name": "home-en-1440",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "scrollWidth": 1440,
+    "selectedLine": {
+      "top": 516,
+      "bottom": 605,
+      "left": 227,
+      "right": 673,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 605,
+      "bottom": 664,
+      "left": 227,
+      "right": 673,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 756,
+      "bottom": 930,
+      "left": 200,
+      "right": 1416,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "home-en-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 442,
+      "bottom": 506,
+      "left": 27,
+      "right": 363,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 506,
+      "bottom": 555,
+      "left": 27,
+      "right": 363,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 604,
+      "bottom": 622,
+      "left": 24,
+      "right": 368,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 690,
+      "bottom": 853,
+      "left": 24,
+      "right": 368,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 807,
+      "bottom": 843,
+      "left": 24,
+      "right": 239,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 1033,
+      "bottom": 1069,
+      "left": 24,
+      "right": 216,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1159,
+      "bottom": 1344,
+      "left": 12,
+      "right": 378,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "home-en-320",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 320,
+    "innerHeight": 844,
+    "scrollWidth": 320,
+    "selectedLine": {
+      "top": 428,
+      "bottom": 492,
+      "left": 27,
+      "right": 293,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 492,
+      "bottom": 541,
+      "left": 27,
+      "right": 293,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 586,
+      "bottom": 621,
+      "left": 24,
+      "right": 298,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 687,
+      "bottom": 850,
+      "left": 24,
+      "right": 298,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 804,
+      "bottom": 840,
+      "left": 24,
+      "right": 235,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 1051,
+      "bottom": 1087,
+      "left": 24,
+      "right": 212,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1177,
+      "bottom": 1361,
+      "left": 12,
+      "right": 308,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "home-en-390-full",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 442,
+      "bottom": 506,
+      "left": 27,
+      "right": 363,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 506,
+      "bottom": 555,
+      "left": 27,
+      "right": 363,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 604,
+      "bottom": 622,
+      "left": 24,
+      "right": 368,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 690,
+      "bottom": 853,
+      "left": 24,
+      "right": 368,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 807,
+      "bottom": 843,
+      "left": 24,
+      "right": 239,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 1033,
+      "bottom": 1069,
+      "left": 24,
+      "right": 216,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1159,
+      "bottom": 1344,
+      "left": 12,
+      "right": 378,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "plain-en-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 363,
+      "bottom": 427,
+      "left": 27,
+      "right": 363,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 427,
+      "bottom": 476,
+      "left": 27,
+      "right": 363,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 525,
+      "bottom": 543,
+      "left": 24,
+      "right": 368,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 611,
+      "bottom": 774,
+      "left": 24,
+      "right": 368,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 728,
+      "bottom": 764,
+      "left": 24,
+      "right": 239,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 954,
+      "bottom": 990,
+      "left": 24,
+      "right": 216,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1080,
+      "bottom": 1265,
+      "left": 12,
+      "right": 378,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "bouquet-en-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 432,
+      "bottom": 509,
+      "left": 27,
+      "right": 363,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": 239,
+      "bottom": 1088,
+      "left": 12,
+      "right": 378,
+      "text": "LILYANA\n        \n        \n          Returning customers\n          A quiet winter offer\n          First lineReturning customers can explore the winter selection through Sunday.\n    "
+    },
+    "footer": null
+  },
+  {
+    "name": "collection-en-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 432,
+      "bottom": 509,
+      "left": 27,
+      "right": 363,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": 239,
+      "bottom": 1115,
+      "left": 12,
+      "right": 378,
+      "text": "LILYANA\n        \n        \n          Returning customers\n          A quiet winter offer\n          First lineReturning customers can explore the winter selection through Sunday.\n    "
+    },
+    "footer": null
+  },
+  {
+    "name": "edit-en-1440",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "scrollWidth": 1440,
+    "selectedLine": {
+      "top": 565,
+      "bottom": 654,
+      "left": 227,
+      "right": 700,
+      "text": "First lineReturning customers can shop the winter bouquet through Sunday."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": 162,
+      "bottom": 882,
+      "left": 200,
+      "right": 1416,
+      "text": "LILYANA\n        \n        \n          Returning customers\n          A quiet winter offer\n          First lineReturning customers can shop the winter bouquet through Sunday.\n         "
+    },
+    "footer": null
+  },
+  {
+    "name": "zoom-equivalent-en",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 399,
+      "bottom": 447,
+      "left": 27,
+      "right": 693,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 447,
+      "bottom": 496,
+      "left": 27,
+      "right": 693,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 545,
+      "bottom": 562,
+      "left": 24,
+      "right": 698,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 611,
+      "bottom": 753,
+      "left": 24,
+      "right": 698,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 707,
+      "bottom": 743,
+      "left": 24,
+      "right": 239,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 893,
+      "bottom": 929,
+      "left": 24,
+      "right": 216,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1019,
+      "bottom": 1203,
+      "left": 12,
+      "right": 708,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "zoom-equivalent-en-full",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 399,
+      "bottom": 447,
+      "left": 27,
+      "right": 693,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": {
+      "top": 447,
+      "bottom": 496,
+      "left": 27,
+      "right": 693,
+      "text": "ButtonShop the bouquet"
+    },
+    "question": {
+      "top": 545,
+      "bottom": 562,
+      "left": 24,
+      "right": 698,
+      "text": "Is this campaign for one bouquet, or for the winter collection?"
+    },
+    "bouquet": {
+      "top": 611,
+      "bottom": 753,
+      "left": 24,
+      "right": 698,
+      "text": "One bouquet\n          First line changes Returning customers can shop the winter bouquet through Sunday.\n          Button stays Shop the bouquet\n          Review one-bouquet change"
+    },
+    "bouquetReview": {
+      "top": 707,
+      "bottom": 743,
+      "left": 24,
+      "right": 239,
+      "text": "Review one-bouquet change"
+    },
+    "collectionReview": {
+      "top": 893,
+      "bottom": 929,
+      "left": 24,
+      "right": 216,
+      "text": "Review collection change"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1019,
+      "bottom": 1203,
+      "left": 12,
+      "right": 708,
+      "text": "Other unfinished work\n            \n              JN-118Abandoned-cart journeyDraft\n              CP-044Weekend campaignNeeds review"
+    }
+  },
+  {
+    "name": "zoom-selected-en",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 16,
+      "bottom": 73,
+      "left": 27,
+      "right": 482,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": -177,
+      "bottom": 609,
+      "left": 12,
+      "right": 708,
+      "text": "LILYANA\n        \n        \n          Returning customers\n          A quiet winter offer\n          First lineReturning customers can explore the winter selection through Sunday.\n    "
+    },
+    "footer": null
+  },
+  {
+    "name": "zoom-selected-en-full",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 16,
+      "bottom": 73,
+      "left": 27,
+      "right": 482,
+      "text": "First lineReturning customers can explore the winter selection through Sunday."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": -177,
+      "bottom": 609,
+      "left": 12,
+      "right": 708,
+      "text": "LILYANA\n        \n        \n          Returning customers\n          A quiet winter offer\n          First lineReturning customers can explore the winter selection through Sunday.\n    "
+    },
+    "footer": null
+  },
+  {
+    "name": "home-tr-1440",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "scrollWidth": 1440,
+    "selectedLine": {
+      "top": 516,
+      "bottom": 605,
+      "left": 227,
+      "right": 673,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 605,
+      "bottom": 664,
+      "left": 227,
+      "right": 673,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 756,
+      "bottom": 930,
+      "left": 200,
+      "right": 1416,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "home-tr-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 432,
+      "bottom": 497,
+      "left": 27,
+      "right": 363,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 497,
+      "bottom": 546,
+      "left": 27,
+      "right": 363,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 595,
+      "bottom": 612,
+      "left": 24,
+      "right": 368,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 681,
+      "bottom": 843,
+      "left": 24,
+      "right": 368,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 797,
+      "bottom": 833,
+      "left": 24,
+      "right": 238,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 1024,
+      "bottom": 1060,
+      "left": 24,
+      "right": 241,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1150,
+      "bottom": 1334,
+      "left": 12,
+      "right": 378,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "home-tr-320",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 320,
+    "innerHeight": 844,
+    "scrollWidth": 320,
+    "selectedLine": {
+      "top": 428,
+      "bottom": 492,
+      "left": 27,
+      "right": 293,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 492,
+      "bottom": 541,
+      "left": 27,
+      "right": 293,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 586,
+      "bottom": 621,
+      "left": 24,
+      "right": 298,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 687,
+      "bottom": 850,
+      "left": 24,
+      "right": 298,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 804,
+      "bottom": 840,
+      "left": 24,
+      "right": 234,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 1051,
+      "bottom": 1087,
+      "left": 24,
+      "right": 237,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1177,
+      "bottom": 1361,
+      "left": 12,
+      "right": 308,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "home-tr-390-full",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 432,
+      "bottom": 497,
+      "left": 27,
+      "right": 363,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 497,
+      "bottom": 546,
+      "left": 27,
+      "right": 363,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 595,
+      "bottom": 612,
+      "left": 24,
+      "right": 368,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 681,
+      "bottom": 843,
+      "left": 24,
+      "right": 368,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 797,
+      "bottom": 833,
+      "left": 24,
+      "right": 238,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 1024,
+      "bottom": 1060,
+      "left": 24,
+      "right": 241,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1150,
+      "bottom": 1334,
+      "left": 12,
+      "right": 378,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "plain-tr-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 353,
+      "bottom": 418,
+      "left": 27,
+      "right": 363,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 418,
+      "bottom": 467,
+      "left": 27,
+      "right": 363,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 516,
+      "bottom": 533,
+      "left": 24,
+      "right": 368,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 602,
+      "bottom": 764,
+      "left": 24,
+      "right": 368,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 718,
+      "bottom": 754,
+      "left": 24,
+      "right": 238,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 945,
+      "bottom": 981,
+      "left": 24,
+      "right": 241,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1071,
+      "bottom": 1255,
+      "left": 12,
+      "right": 378,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "bouquet-tr-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 432,
+      "bottom": 509,
+      "left": 27,
+      "right": 363,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": 239,
+      "bottom": 1088,
+      "left": 12,
+      "right": 378,
+      "text": "LILYANA\n        \n        \n          Geri dönen müşteriler\n          Sakin bir kış teklifi\n          İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.\n  "
+    },
+    "footer": null
+  },
+  {
+    "name": "collection-tr-390",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "selectedLine": {
+      "top": 432,
+      "bottom": 509,
+      "left": 27,
+      "right": 363,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": 239,
+      "bottom": 1115,
+      "left": 12,
+      "right": 378,
+      "text": "LILYANA\n        \n        \n          Geri dönen müşteriler\n          Sakin bir kış teklifi\n          İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.\n  "
+    },
+    "footer": null
+  },
+  {
+    "name": "edit-tr-1440",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "scrollWidth": 1440,
+    "selectedLine": {
+      "top": 565,
+      "bottom": 654,
+      "left": 227,
+      "right": 700,
+      "text": "İlk satırGeri dönen müşteriler kış buketini pazar gününe kadar satın alabilir."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": 162,
+      "bottom": 882,
+      "left": 200,
+      "right": 1416,
+      "text": "LILYANA\n        \n        \n          Geri dönen müşteriler\n          Sakin bir kış teklifi\n          İlk satırGeri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n "
+    },
+    "footer": null
+  },
+  {
+    "name": "zoom-equivalent-tr",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 399,
+      "bottom": 447,
+      "left": 27,
+      "right": 693,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 447,
+      "bottom": 496,
+      "left": 27,
+      "right": 693,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 545,
+      "bottom": 562,
+      "left": 24,
+      "right": 698,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 611,
+      "bottom": 753,
+      "left": 24,
+      "right": 698,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 707,
+      "bottom": 743,
+      "left": 24,
+      "right": 238,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 893,
+      "bottom": 929,
+      "left": 24,
+      "right": 241,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1019,
+      "bottom": 1203,
+      "left": 12,
+      "right": 708,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "zoom-equivalent-tr-full",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 399,
+      "bottom": 447,
+      "left": 27,
+      "right": 693,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": {
+      "top": 447,
+      "bottom": 496,
+      "left": 27,
+      "right": 693,
+      "text": "DüğmeBuketi gör"
+    },
+    "question": {
+      "top": 545,
+      "bottom": 562,
+      "left": 24,
+      "right": 698,
+      "text": "Bu kampanya tek buket için mi, kış koleksiyonu için mi?"
+    },
+    "bouquet": {
+      "top": 611,
+      "bottom": 753,
+      "left": 24,
+      "right": 698,
+      "text": "Tek buket\n          İlk satır değişir Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.\n          Düğme kalır Buketi gör\n          Tek buket değişikliğini incel"
+    },
+    "bouquetReview": {
+      "top": 707,
+      "bottom": 743,
+      "left": 24,
+      "right": 238,
+      "text": "Tek buket değişikliğini incele"
+    },
+    "collectionReview": {
+      "top": 893,
+      "bottom": 929,
+      "left": 24,
+      "right": 241,
+      "text": "Koleksiyon değişikliğini incele"
+    },
+    "editor": null,
+    "footer": {
+      "top": 1019,
+      "bottom": 1203,
+      "left": 12,
+      "right": 708,
+      "text": "Diğer bitmemiş işler\n            \n              JN-118Terk edilmiş sepet yolculuğuTaslak\n              CP-044Hafta sonu kampanyasıİnceleme gerekli"
+    }
+  },
+  {
+    "name": "zoom-selected-tr",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 16,
+      "bottom": 73,
+      "left": 27,
+      "right": 465,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": -177,
+      "bottom": 609,
+      "left": 12,
+      "right": 708,
+      "text": "LILYANA\n        \n        \n          Geri dönen müşteriler\n          Sakin bir kış teklifi\n          İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.\n  "
+    },
+    "footer": null
+  },
+  {
+    "name": "zoom-selected-tr-full",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "innerWidth": 720,
+    "innerHeight": 450,
+    "scrollWidth": 720,
+    "selectedLine": {
+      "top": 16,
+      "bottom": 73,
+      "left": 27,
+      "right": 465,
+      "text": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir."
+    },
+    "selectedButton": null,
+    "question": null,
+    "bouquet": null,
+    "bouquetReview": null,
+    "collectionReview": null,
+    "editor": {
+      "top": -177,
+      "bottom": 609,
+      "left": 12,
+      "right": 708,
+      "text": "LILYANA\n        \n        \n          Geri dönen müşteriler\n          Sakin bir kış teklifi\n          İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.\n  "
+    },
+    "footer": null
+  },
+  {
+    "name": "interaction-en-390",
+    "reviewDidNotApply": true,
+    "useDidNotSave": true,
+    "saveClearedUnsaved": true
+  },
+  {
+    "name": "keyboard-simulated-tr-320",
+    "source": "c6be524ef7966f02c0e76444a4d4370505460be7",
+    "viewport": "320x480, not a physical keyboard",
+    "elements": [
+      {
+        "selector": ".desk-edit .mail-block.is-selected",
+        "top": 83,
+        "bottom": 160
+      },
+      {
+        "selector": ".edit-label",
+        "top": 288,
+        "bottom": 304
+      },
+      {
+        "selector": "#active-edit",
+        "top": 308,
+        "bottom": 367
+      },
+      {
+        "selector": ".editor-actions",
+        "top": 377,
+        "bottom": 437
+      }
+    ]
+  }
+]
