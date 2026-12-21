@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, Braces, Check, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, Braces, Check, ChevronDown, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
 import { SectionLink, Tabs } from './controls';
 import type { GrowthCopy } from './copy';
 import type { RefinementCopy } from './refinementCopy';
@@ -124,9 +124,9 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
       </div>
       <p className="gc-proof-note">{copy.demo}</p>
       <details className="gc-engage-api">
-        <summary>{apiLabels.options[1]}</summary>
+        <summary><span className="gc-api-glyph"><Braces size={16} aria-hidden /></span><span><b>{apiLabels.options[1]}</b><small>{apiLabels.apiNote}</small></span><ChevronDown className="gc-api-chevron" size={18} aria-hidden /></summary>
         <div className="gc-protocol">
-          <small><Braces size={17} aria-hidden />{apiLabels.apiNote}</small><code>{event.method} {event.path}</code><p>{apiLabels.summary}</p>
+          <code>{event.method} {event.path}</code><p>{apiLabels.summary}</p>
         </div>
       </details>
     </div>

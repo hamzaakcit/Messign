@@ -112,10 +112,17 @@
 .gc-profile-recent { padding-block: 7px; color: #405a7d; font-size: 11px; }
 .gc-profile-recent b { margin-inline-start: auto; color: #264a77; }
 
-.gc-engage-api { margin-block-start: 16px; }
-.gc-engage-api > summary { cursor: pointer; min-block-size: 44px; display: flex; align-items: center; gap: 8px; color: #16243a; font-weight: 750; font-size: 14px; }
-.gc-engage-api > summary:focus-visible { outline: 2px solid #315bc5; outline-offset: 2px; border-radius: 4px; }
-.gc-engage-api .gc-protocol { display: grid; gap: 8px; margin-block-start: 8px; padding: 14px; border: 1px solid #c9d6ea; border-radius: 10px; background: #fff; min-block-size: 0; }
+.gc-engage-api { margin-block-start: 22px; border: 1px solid #c9d6ea; border-radius: 12px; background: #fff; }
+.gc-engage-api > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-block-size: 56px; padding: 12px 18px; color: #16243a; }
+.gc-engage-api > summary::-webkit-details-marker { display: none; }
+.gc-engage-api > summary:focus-visible { outline: 2px solid #315bc5; outline-offset: -4px; border-radius: 12px; }
+.gc-engage-api > summary b { font-size: 15px; font-weight: 750; }
+.gc-engage-api > summary small { display: block; color: #4a5f7f; font-size: 12px; font-weight: 600; margin-block-start: 2px; }
+.gc-engage-api > summary .gc-api-glyph { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #e7eefb; color: #1e438d; }
+.gc-engage-api > summary .gc-api-chevron { color: #315bc5; transition: transform .2s ease; }
+.gc-engage-api[open] > summary .gc-api-chevron { transform: rotate(180deg); }
+.gc-engage-api .gc-protocol { display: grid; gap: 8px; margin: 0 18px 18px; padding: 14px; border: 1px solid #c9d6ea; border-radius: 10px; background: #f8faff; min-block-size: 0; }
 .gc-engage-api .gc-protocol small { color: #34496e; }
 .gc-engage-api .gc-protocol p { color: #34496e; font-size: 13px; min-block-size: 0; margin: 0; }
 .gc-engage-api .gc-protocol code { display: block; padding: 10px 12px; border: 0; border-radius: 6px; background: #0b2039; color: #eaf1ff; font-size: 13px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .gc-engage-api > summary .gc-api-chevron { transition: none; } }
