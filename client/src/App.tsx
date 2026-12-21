@@ -21,6 +21,8 @@ import { SiteNotFound } from '@/site/NotFoundPage';
 import { publicLocaleRoutes, unavailableLocaleRoutes } from '@/site/PublicLocaleRoutes';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
+import { PublicReleaseRoutes } from '@/site/release/PublicReleaseRoutes';
+import { RELEASE_ENABLED, publicResponse } from '@/site/release/request';
 import { ForcePasswordChangePage } from '@/pages/ForcePasswordChangePage';
 import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/productSurface';
 import { useEffectiveSurface } from '@/lib/useEffectiveSurface';
@@ -154,6 +156,10 @@ function App() {
 
   const showLoginWhileDevSignsIn = import.meta.env.DEV && !devAutoLoginAttempted && !isAuthenticated;
 
+  if (RELEASE_ENABLED && publicResponse(location.pathname).kind !== 'outside') {
+    return <PublicReleaseRoutes isAuthenticated={isAuthenticated} />;
+  }
+
   if (!appReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-app">
@@ -170,7 +176,7 @@ function App() {
     <>
       {user && <NotificationSocketSubscriber />}
       <Routes>
-        <Route element={<SiteShell />}>
+        <Route element={<SiteShell isAuthenticated={isAuthenticated} />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/engage" element={<EngagePage />} />
           <Route path="/infrastructure" element={<InfrastructurePage />} />
