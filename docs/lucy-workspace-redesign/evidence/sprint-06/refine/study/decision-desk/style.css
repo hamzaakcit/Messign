@@ -12,3 +12,5 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 
 .plain .brand span:last-child,.plain .email-art{display:none}.plain .brand{min-width:34px}.plain .email-copy{padding-top:25px}
+
+.editor-suggestion{border-left:3px solid var(--blue);background:#edf1fb;padding:12px 15px;margin-top:18px}.editor-suggestion .label{display:block}.editor-suggestion strong{display:block;margin-top:7px;font:italic 20px/1.3 var(--serif);color:var(--blue);font-weight:400}.mode-sequence .lucy{min-height:0}@media(max-width:360px){.study-tag{height:auto;min-height:25px;line-height:1.4;padding:4px 8px}}
