@@ -66,7 +66,7 @@
   .gc-section-heading > div:last-child { justify-self: start; }
 }
 @media(max-width: 599px) {
-  .gc-bento { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0; gap: 10px; padding-block-end: 4px; scrollbar-width: none; }
+  .gc-bento { display: flex; align-items: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0; gap: 10px; padding-block-end: 4px; scrollbar-width: none; }
   .gc-bento::-webkit-scrollbar { display: none; }
   .gc-bento:focus-visible { outline: 2px solid #315bc5; outline-offset: 3px; border-radius: 13px; }
   .gc-bento > .gc-proof { flex: 0 0 86%; scroll-snap-align: start; }
