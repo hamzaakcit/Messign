@@ -405,3 +405,63 @@
 @media (prefers-reduced-motion: reduce) {
   .gc-hero .gc-primary, .gc-hero .gc-secondary { transition: none; }
 }
+
+/* Liquid-glass reinforcement (owner review 22 Dec: frames and buttons must read as glass) */
+.gc-hero .gc-actions { position: relative; isolation: isolate; }
+.gc-hero .gc-actions::before {
+  content: ""; position: absolute; z-index: -1; left: -20%; right: -10%; top: -70%; bottom: -60%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,70,140,.55), transparent 70%), radial-gradient(closest-side at 25% 60%, rgba(90,140,255,.6), transparent 70%);
+  filter: blur(26px);
+}
+.gc-hero .gc-primary, .gc-hero .gc-secondary, .gc-hero .gc-outcome-action, .gc-hero .gc-channels button { position: relative; overflow: hidden; isolation: isolate; }
+.gc-hero .gc-primary::after, .gc-hero .gc-secondary::after, .gc-hero .gc-outcome-action::after, .gc-hero .gc-channels button::after {
+  content: ""; position: absolute; left: 6%; right: 6%; top: 1px; height: 48%; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0)); z-index: -1;
+}
+.gc-hero .gc-primary {
+  background: linear-gradient(135deg, rgba(110,160,255,.9), rgba(255,80,150,.75));
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -10px 18px -12px rgba(255,255,255,.35), 0 18px 34px -14px rgba(255,70,140,.75), 0 0 0 1px rgba(255,255,255,.12);
+}
+.gc-hero .gc-secondary, .gc-hero .gc-outcome-action {
+  background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.06) 60%, rgba(255,255,255,.14));
+  border: 1.5px solid rgba(255,255,255,.4);
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 16px -10px rgba(255,255,255,.25), 0 16px 30px -18px rgba(0,0,0,.8);
+}
+.gc-hero .gc-channels button {
+  background: linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,.05));
+  border: 1px solid rgba(255,255,255,.34);
+  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45);
+}
+.gc-hero .gc-channels button[aria-pressed="true"] { background: linear-gradient(160deg, rgba(255,255,255,.32), rgba(255,255,255,.1)); border-color: rgba(255,255,255,.62); }
+
+/* Frames: bright rim that fades across the glass, plus a light sheen at the top */
+.gc-hero .gc-canvas-panel, .gc-hero .gc-signal-node {
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+}
+.gc-hero .gc-canvas-panel { isolation: isolate; }
+.gc-hero .gc-canvas-panel::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.18) 30%, rgba(255,255,255,.04) 60%, rgba(255,255,255,.5) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.gc-hero .gc-canvas-panel::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: linear-gradient(170deg, rgba(255,255,255,.16), rgba(255,255,255,0) 38%);
+}
+.gc-hero .gc-canvas-panel > * { position: relative; z-index: 1; }
+.gc-hero .gc-signal-node, .gc-hero .gc-decision-node { border-color: rgba(255,255,255,.5); }
+
+/* Stronger coloured light behind the glass */
+.gc-hero::before { opacity: 1; width: 52vw; height: 52vw; right: -6vw; top: -12vw; }
+.gc-hero::after { opacity: 1; width: 48vw; height: 48vw; left: -10vw; bottom: -16vw; }
+.gc-canvas::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; left: 8%; right: 18%; top: 12%; bottom: 6%;
+  background: radial-gradient(closest-side, rgba(255,70,140,.5), transparent 72%);
+  filter: blur(40px);
+}
