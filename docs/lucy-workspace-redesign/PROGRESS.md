@@ -8,6 +8,19 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
 
+## Current checkpoint · 2026-12-21
+
+| Gate | State | Evidence |
+| --- | --- | --- |
+| Product scope and architecture | Planning baseline accepted | Master specification and Sprints 00–04 |
+| Design foundation | Exploratory foundation completed | Sprint 05 |
+| Creative direction | Artifact Desk + Paper selected | Founder decision, Sprint 06 |
+| Final visual baseline | **Open** | Owner rejected recent incremental variants; two later composition studies were rejected internally |
+| Sprint 07 Lucy Home | **Not started** | Requires final Sprint 06 visual acceptance |
+| Production, merge, deploy | **Not started** | PR #162 remains open and unmerged |
+
+The next Sprint 06 work is the product-grounded creative brief in [evidence/sprint-06/refine/PRODUCT_GROUNDED_NEXT_PASS.md](./evidence/sprint-06/refine/PRODUCT_GROUNDED_NEXT_PASS.md). It uses tenant Email Studio, customer history, and journey-version evidence as source material. It is a brief, **not a render or visual approval**. Older passages below preserve the historical sequence; statements that say no direction was selected describe their earlier dates, not the current decision.
+
 ## Completed work
 
 - Redesigned EN/TR desktop and 390 × 844 mobile first screens for A, B, and C
