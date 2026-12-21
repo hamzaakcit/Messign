@@ -8,6 +8,10 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
 
+## Live roadmap tracker
+
+The detailed [current plan and decision gates](./CURRENT_PLAN_AND_GATES.md) records Sprint 06 status, Sprints 07–14, technical critical path, and reporting rules. It is a status companion to the authoritative master specification and roadmap. The immediate deliverable remains product-grounded Sprint 06 visual evidence, followed by owner review. No final visual baseline is approved.
+
 ## Current checkpoint · 2026-12-21
 
 | Gate | State | Evidence |
