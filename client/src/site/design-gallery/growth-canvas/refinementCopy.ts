@@ -2,10 +2,10 @@ import type { Channel, Goal } from './copy';
 
 const en = {
   hero: {
-    canvas: 'Growth Canvas',
-    signal: 'Customer signal',
+    canvas: 'Journey canvas',
+    signal: 'Behavior',
     decision: 'Messign decision',
-    action: 'Channel',
+    action: 'Channel preview',
     possible: 'Possible outcome',
     forecast: { recovery: 'A completed order', social: 'A reply ready to send', loyalty: 'A repeat purchase', onsite: 'A first order' },
     completed: 'Simulation complete',
@@ -136,13 +136,13 @@ const en = {
   },
   experience: {
     label: 'Prepared examples',
-    intro: 'Edit an email, try a design or follow a customer journey. No account needed.',
+    intro: 'Edit a sample, choose a creative direction or explore a journey. Changes stay in this demo.',
     views: ['Composition', 'Inbox view'],
     show: 'Show skincare offer',
     dismiss: 'Close sample pop-up',
     add: 'Hide offer',
     popupTitle: 'A softer evening starts here.',
-    editEmail: 'Edit email', editOffer: 'Edit pop-up', reset: 'Reset example', restored: 'Example reset.', headline: 'Headline', body: 'Body text',
+    edit: 'Make it yours', reset: 'Reset example', headline: 'Headline', body: 'Body text',
     treatment: 'Creative treatment', treatments: ['Daylight', 'Texture', 'After dark'],
     treatmentAlt: ['Violet glass jar and lavender on pale limestone', 'Lavender cream in angled light', 'Violet jar against a dark plum backdrop'],
     emailSubject: 'Subject',
@@ -155,7 +155,7 @@ const en = {
     outcomes: ['Your basket is waiting', 'One night. One ritual.', 'Make evening yours.'],
   },
   global: {
-    topology: 'How an SMS travels · Example',
+    topology: 'Illustrative routing flow',
     submit: 'Submit message',
     interface: 'Business system',
     route: 'Routing layer',
@@ -168,15 +168,18 @@ const en = {
       'Routing policies determine the next path.',
       'Delivery status returns to the originating system.',
     ],
+    options: ['Routing overview', 'Engage API example'],
+    apiNote: 'Example from the Engage developer docs',
+    summary: 'This Engage API example shows how to submit a customer event.',
   },
 };
 
 const tr: typeof en = {
   hero: {
-    canvas: 'Growth Canvas',
-    signal: 'Müşteri davranışı',
+    canvas: 'Yolculuk akışı',
+    signal: 'Davranış',
     decision: 'Messign kararı',
-    action: 'Kanal',
+    action: 'Kanal önizlemesi',
     possible: 'Olası sonuç',
     forecast: { recovery: 'Tamamlanan bir sipariş', social: 'Gönderime hazır bir yanıt', loyalty: 'Yeni bir alışveriş', onsite: 'İlk sipariş' },
     completed: 'Simülasyon tamamlandı',
@@ -257,10 +260,10 @@ const tr: typeof en = {
     footnote: 'Bu öneriler örnek verilere dayanır.',
   },
   experience: {
-    label: 'Hazır örnekler', intro: 'E-postayı düzenleyin, bir tasarım seçin veya müşteri yolculuğunu inceleyin. Hesap açmanız gerekmez.',
+    label: 'Hazır örnekler', intro: 'Bir örneği düzenleyin, görsel tarzını değiştirin veya akışı keşfedin. Değişiklikler bu demoda kalır.',
     views: ['Tasarım', 'Gelen kutusu görünümü'], show: 'Bakım fırsatını göster', dismiss: 'Örnek pop-up’ı kapat',
     add: 'Teklifi gizle', popupTitle: 'Daha yumuşak bir akşam burada başlıyor.',
-    editEmail: 'E-postayı düzenle', editOffer: 'Pencereyi düzenle', reset: 'Örneği sıfırla', restored: 'Örnek sıfırlandı.', headline: 'Başlık', body: 'Mesaj metni',
+    edit: 'Örneği düzenleyin', reset: 'Örneği sıfırla', headline: 'Başlık', body: 'Mesaj metni',
     treatment: 'Görsel tarzı', treatments: ['Gün ışığı', 'Doku', 'Gece ışığı'],
     treatmentAlt: ['Açık renk kireç taşı üzerinde lavanta ve mor cam kavanoz', 'Yandan ışık alan lavantalı krem', 'Koyu erik rengi fonda mor kavanoz'],
     emailSubject: 'Konu', sender: 'Auréa Skin', story: ['Akşamüstü ışığı', 'Dokuya yakından bakış', 'Ürünle tanışma'],
@@ -271,11 +274,13 @@ const tr: typeof en = {
     outcomes: ['Sepetiniz sizi bekliyor', 'Bir akşam. Bir ritüel.', 'Akşam size kalsın.'],
   },
   global: {
-    topology: 'Bir SMS nasıl iletilir? · Örnek', submit: 'Mesaj isteği', interface: 'Kurumsal sistem',
+    topology: 'Temsili yönlendirme akışı', submit: 'Mesaj isteği', interface: 'Kurumsal sistem',
     route: 'Yönlendirme katmanı', policies: 'İletim yolunu seç',
     report: 'İletim durumu', lifecycle: 'Durumu bildir',
     steps: ['İstek', 'Yönlendirme', 'Durum'],
     states: ['Kurumsal sistem bir SMS isteği gönderir.', 'Yönlendirme kuralları izlenecek yolu belirler.', 'İletim durumu isteği gönderen sisteme döner.'],
+    options: ['Mesajın izlediği yol', 'Engage API örneği'], apiNote: 'Engage geliştirici dokümanından örnek',
+    summary: 'Bu Engage API örneği, müşteri hareketlerinin nasıl kaydedildiğini gösterir.',
   },
 };
 export const refinementCopy = { en, tr };

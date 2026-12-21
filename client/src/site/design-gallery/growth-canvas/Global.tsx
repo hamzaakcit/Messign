@@ -6,7 +6,7 @@ import type { RefinementCopy } from './refinementCopy';
 import globe from './assets/network.webp';
 import './global.css';
 
-const infrastructure = [Globe2, Radio, Network];
+const infrastructure = [Globe2, Radio, Network, Braces];
 const routeIcons = [Braces, GitBranch, Check];
 
 export function Global({ copy, labels }: { copy: GrowthCopy; labels: RefinementCopy['global'] }) {
@@ -25,7 +25,7 @@ export function Global({ copy, labels }: { copy: GrowthCopy; labels: RefinementC
           const Icon = infrastructure[i]!;
           return <li key={name}><Icon size={15} aria-hidden />{name}</li>;
         })}</ul>
-        <div className="gc-global-links"><SectionLink route="messaging">{t.link}</SectionLink><SectionLink route="messagingDevelopers">{t.dev}</SectionLink></div>
+        <div className="gc-global-links"><SectionLink route="messaging">{t.link}</SectionLink><SectionLink route="developers">{t.dev}</SectionLink></div>
       </div>
       <div className="gc-network-display">
         <img className="gc-network-globe" src={globe} alt="" width="1120" height="747" loading="lazy" decoding="async" />
