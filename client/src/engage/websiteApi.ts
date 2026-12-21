@@ -543,25 +543,34 @@ export async function selectPopupVariantWinner(installationId: string, campaignI
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Pop-up results (Phase 8I) — basic campaign analytics + captured leads. Lifetime totals, not a time series;
-// "basic" MVP analytics is a dashboard number, not a chart.
+// Pop-up results (Phase 8I, extended Phase 8J) — campaign analytics + captured leads. The campaign-level stats
+// are lifetime totals, not a time series ("basic" MVP analytics is a dashboard number, not a chart) — the
+// separate timeseries call below is the chart-ready daily breakdown added in 8J. No attributed-revenue number
+// exists anywhere here, on purpose: no reliable purchase event exists yet for a real tenant.
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface PopupVariantStats {
   variantId: string;
   name: string;
   impressions: number;
+  uniqueImpressions: number;
   clicks: number;
   leads: number;
   conversionRate: number;
 }
+export interface PopupCampaignAssist { campaignId: string; campaignName: string; assistCount: number }
 export interface PopupCampaignStats {
   campaignId: string;
   impressions: number;
+  uniqueImpressions: number;
   clicks: number;
   leads: number;
   conversionRate: number;
   variants: PopupVariantStats[];
+  /** How many of this campaign's own leads were submitted by a visitor who saw a different campaign's
+   * pop-up first (a raw touch count, not a revenue or weighted-credit model — see the file header). */
+  assistedLeadCount: number;
+  assistedByOtherCampaigns: PopupCampaignAssist[];
 }
 export interface PopupLead {
   id: string;
@@ -571,12 +580,57 @@ export interface PopupLead {
   createdAt: string;
 }
 
+export interface PopupStatsDay {
+  date: string;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+
+export interface PopupTriggerTypeStats {
+  triggerType: string;
+  campaignCount: number;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+export interface PopupAudienceKindStats {
+  audienceKind: string;
+  campaignCount: number;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+export interface PopupAnalyticsSummary {
+  byTriggerType: PopupTriggerTypeStats[];
+  byAudienceKind: PopupAudienceKindStats[];
+}
+
 export async function getPopupCampaignStats(installationId: string, campaignId: string): Promise<PopupCampaignStats> {
   return fetchAPI<PopupCampaignStats>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/stats`);
 }
 export async function listPopupLeads(installationId: string, campaignId: string): Promise<PopupLead[]> {
   const body = await fetchAPI<{ leads: PopupLead[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/leads`);
   return body.leads;
+}
+export async function getPopupCampaignTimeseries(installationId: string, campaignId: string, opts: { days?: number; variantId?: string } = {}): Promise<PopupStatsDay[]> {
+  const params = new URLSearchParams();
+  if (opts.days !== undefined) params.set('days', String(opts.days));
+  if (opts.variantId !== undefined) params.set('variantId', opts.variantId);
+  const qs = params.toString();
+  const body = await fetchAPI<{ days: PopupStatsDay[] }>(
+    `/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/stats/timeseries${qs ? `?${qs}` : ''}`,
+  );
+  return body.days;
+}
+export async function getPopupAnalyticsSummary(installationId: string): Promise<PopupAnalyticsSummary> {
+  return fetchAPI<PopupAnalyticsSummary>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/analytics-summary`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

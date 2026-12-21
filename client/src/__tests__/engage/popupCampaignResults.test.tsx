@@ -7,6 +7,19 @@ import type { WebsiteInstallation, PopupCampaign } from '@/engage/websiteApi';
  * campaign and renders them, with no date-range picker or CRM-style browsing (MVP scope). */
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+/** Phase 8J added uniqueImpressions/assistedLeadCount/assistedByOtherCampaigns to the stats response and
+ * each variant's own slice — this fills in the new fields with their zero/empty defaults so existing
+ * fixtures below don't all need updating by hand for fields they don't care about. */
+function statsBody(fields: {
+  impressions: number; clicks: number; leads: number; conversionRate: number; uniqueImpressions?: number;
+  variants?: Array<{ variantId: string; name: string; impressions: number; clicks: number; leads: number; conversionRate: number; uniqueImpressions?: number }>;
+}) {
+  return {
+    campaignId: CAMPAIGN, uniqueImpressions: 0, assistedLeadCount: 0, assistedByOtherCampaigns: [],
+    ...fields,
+    variants: (fields.variants ?? []).map((v) => ({ uniqueImpressions: 0, ...v })),
+  };
+}
 const original = globalThis.fetch;
 interface Call { url: string; method: string; body: string }
 let calls: Call[];
@@ -61,7 +74,7 @@ function render_(c: PopupCampaign = campaign) {
 
 const statsAndLeadsOk = (url: string, method: string) => {
   if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
-    return json({ campaignId: CAMPAIGN, impressions: 0, clicks: 0, leads: 0, conversionRate: 0 });
+    return json(statsBody({ impressions: 0, clicks: 0, leads: 0, conversionRate: 0 }));
   }
   if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
   return undefined;
@@ -71,7 +84,7 @@ describe('CampaignResults', () => {
   it('shows impressions, clicks, leads and conversion rate once stats load', async () => {
     mockApi((url, method) => {
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
-        return json({ campaignId: CAMPAIGN, impressions: 200, clicks: 40, leads: 10, conversionRate: 0.05 });
+        return json(statsBody({ impressions: 200, clicks: 40, leads: 10, conversionRate: 0.05 }));
       }
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
       return json({}, 404);
@@ -84,10 +97,66 @@ describe('CampaignResults', () => {
     expect(stats.textContent).toContain('5.0%');
   });
 
+  it('shows unique impressions as its own tile, separate from raw impressions', async () => {
+    mockApi((url, method) => {
+      if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
+        return json(statsBody({ impressions: 200, clicks: 40, leads: 10, conversionRate: 0.05, uniqueImpressions: 150 }));
+      }
+      if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
+      return json({}, 404);
+    });
+    render_();
+    const stats = await screen.findByTestId('popup-results-stats');
+    expect(stats.textContent).toContain('150');
+  });
+
+  it('shows an assist note when a lead was also attributed to another campaign, naming it', async () => {
+    mockApi((url, method) => {
+      if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
+        return json({
+          ...statsBody({ impressions: 10, clicks: 2, leads: 2, conversionRate: 0.2 }),
+          assistedLeadCount: 1,
+          assistedByOtherCampaigns: [{ campaignId: 'other-campaign', campaignName: 'Welcome popup', assistCount: 1 }],
+        });
+      }
+      if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
+      return json({}, 404);
+    });
+    render_();
+    const note = await screen.findByTestId('popup-results-assists');
+    expect(note.textContent).toContain('1');
+    expect(note.textContent).toContain('Welcome popup');
+  });
+
+  it('shows no assist note when no lead was assisted', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    render_();
+    await screen.findByTestId('popup-results-stats');
+    expect(screen.queryByTestId('popup-results-assists')).not.toBeInTheDocument();
+  });
+
+  it('the daily trend table is collapsed by default and fetches only once opened', async () => {
+    let timeseriesFetched = false;
+    mockApi((url, method) => {
+      if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats/timeseries`)) {
+        timeseriesFetched = true;
+        return json({ days: [{ date: '2026-12-01', impressions: 5, uniqueImpressions: 3, clicks: 1, leads: 1, conversionRate: 0.2 }] });
+      }
+      return statsAndLeadsOk(url, method) ?? json({}, 404);
+    });
+    render_();
+    await screen.findByTestId('popup-results-stats');
+    expect(timeseriesFetched).toBe(false);
+    fireEvent.click(screen.getByTestId('popup-results-timeseries-toggle'));
+    const table = await screen.findByTestId('popup-results-timeseries');
+    expect(table.textContent).toContain('2026-12-01');
+    expect(timeseriesFetched).toBe(true);
+  });
+
   it('lists captured leads with their field values, excluding consent keys from the summary', async () => {
     mockApi((url, method) => {
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
-        return json({ campaignId: CAMPAIGN, impressions: 1, clicks: 0, leads: 1, conversionRate: 1 });
+        return json(statsBody({ impressions: 1, clicks: 0, leads: 1, conversionRate: 1 }));
       }
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) {
         return json({ leads: [{ id: 'lead-1', versionId: 'v1', profileId: 'p1', fields: { email: 'a@example.com', consent_website_marketing: true }, createdAt: '2026-12-10T00:00:00.000Z' }] });
@@ -103,7 +172,7 @@ describe('CampaignResults', () => {
   it('shows an empty state when there are no leads yet', async () => {
     mockApi((url, method) => {
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
-        return json({ campaignId: CAMPAIGN, impressions: 0, clicks: 0, leads: 0, conversionRate: 0 });
+        return json(statsBody({ impressions: 0, clicks: 0, leads: 0, conversionRate: 0 }));
       }
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
       return json({}, 404);
@@ -115,7 +184,7 @@ describe('CampaignResults', () => {
   it('calling onClose closes the panel', async () => {
     mockApi((url, method) => {
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
-        return json({ campaignId: CAMPAIGN, impressions: 0, clicks: 0, leads: 0, conversionRate: 0 });
+        return json(statsBody({ impressions: 0, clicks: 0, leads: 0, conversionRate: 0 }));
       }
       if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
       return json({}, 404);
@@ -257,13 +326,13 @@ describe('CampaignResults', () => {
       const challenger = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
       mockApi((url, method) => {
         if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/stats`)) {
-          return json({
-            campaignId: CAMPAIGN, impressions: 10, clicks: 4, leads: 3, conversionRate: 0.3,
+          return json(statsBody({
+            impressions: 10, clicks: 4, leads: 3, conversionRate: 0.3,
             variants: [
               { variantId: CONTROL_VARIANT, name: 'Control', impressions: 4, clicks: 1, leads: 1, conversionRate: 0.25 },
               { variantId: challenger, name: 'Challenger', impressions: 6, clicks: 3, leads: 2, conversionRate: 2 / 6 },
             ],
-          });
+          }));
         }
         if (method === 'GET' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/leads`)) return json({ leads: [] });
         return json({}, 404);

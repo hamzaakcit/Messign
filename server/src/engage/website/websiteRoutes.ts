@@ -15,7 +15,7 @@ import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsu
 import { handlePushClick } from './pushClick.js';
 import { handleFetchPopupCampaigns, handleFetchPopupPreview, handleSubmitPopupLead } from './popupPublic.js';
 import { listPopupLeads } from './popupLeads.js';
-import { getPopupCampaignStats } from './popupStats.js';
+import { getPopupAnalyticsSummary, getPopupCampaignStats, getPopupCampaignTimeseries, parseTimeseriesDays } from './popupStats.js';
 import {
   cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type CreatePushCampaignInput,
@@ -343,6 +343,16 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns', requireEngageUser, 
   });
 });
 
+// Registered before the `:campaignId` route below (same path shape, one extra segment) so Express's
+// first-match-wins routing never mistakes "analytics-summary" for a campaign id.
+websiteAdminRouter.get('/installations/:id/popup-campaigns/analytics-summary', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPopupAnalyticsSummary(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
 websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
@@ -373,6 +383,16 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/stats', r
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await getPopupCampaignStats(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/stats/timeseries', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    const days = parseTimeseriesDays(req.query.days);
+    const variantId = optionalVariantId(req.query.variantId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ days: await getPopupCampaignTimeseries(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, days, variantId) });
   });
 });
 

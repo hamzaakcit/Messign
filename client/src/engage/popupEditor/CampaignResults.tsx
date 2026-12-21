@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  activatePopupCampaign, archivePopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaignStats, listPopupLeads,
+  activatePopupCampaign, archivePopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaignStats,
+  getPopupCampaignTimeseries, listPopupLeads,
   pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant, schedulePopupCampaign, selectPopupVariantWinner,
   unschedulePopupCampaign, updatePopupVariant,
   type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
@@ -12,7 +13,8 @@ import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
  * Phase 8I — basic campaign results: impressions/clicks/leads/conversion-rate plus a simple list of
  * captured leads. Deliberately minimal for the MVP (a count and a list, not a full CRM view) — a
  * marketing-manager reviewing a campaign's results needs to see what it captured, not browse a leads
- * database. Lifetime totals, no date-range picker.
+ * database. The headline stat tiles are lifetime totals; the daily trend (Phase 8J) is a lazy-loaded,
+ * collapsed-by-default table rather than a chart, for the same "basic MVP" reason.
  *
  * Also folds in the campaign's publish/schedule/pause/archive lifecycle (steps the MVP journey calls
  * "publish" and "pause/edit/replace") — there was previously no UI for any of this at all, even going
@@ -227,8 +229,9 @@ function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
       </div>
 
       {stats && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid={`popup-variant-stats-${variant.id}`}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid={`popup-variant-stats-${variant.id}`}>
           <StatTile label="Impressions" value={stats.impressions.toLocaleString()} />
+          <StatTile label="Unique" value={stats.uniqueImpressions.toLocaleString()} />
           <StatTile label="Clicks" value={stats.clicks.toLocaleString()} />
           <StatTile label="Leads" value={stats.leads.toLocaleString()} />
           <StatTile label="Conversion rate" value={`${(stats.conversionRate * 100).toFixed(1)}%`} />
@@ -280,6 +283,58 @@ function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
             <Button onClick={() => setConfirmingWinner(false)} disabled={selectWinner.isPending}>Cancel</Button>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Phase 8J — a compact, lazy-loaded daily trend for the campaign's last 30 days. Collapsed by default:
+ * most reviews of a campaign care about the lifetime totals above, not a day-by-day table, so this only
+ * fetches once the reader asks to see it. */
+function TimeseriesPanel({ installation, campaign }: { installation: WebsiteInstallation; campaign: PopupCampaign }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const series = useQuery({
+    queryKey: ['engage', 'website', 'popup-campaigns', installation.id, campaign.id, 'stats', 'timeseries'],
+    queryFn: () => getPopupCampaignTimeseries(installation.id, campaign.id),
+    enabled: open,
+  });
+
+  return (
+    <div className="space-y-2">
+      <Button onClick={() => setOpen((o) => !o)} testId="popup-results-timeseries-toggle">
+        {open ? 'Hide daily trend' : 'Show daily trend (last 30 days)'}
+      </Button>
+      {open && (
+        <>
+          {series.isPending && <div className="h-24 animate-pulse rounded-lg bg-app-muted/15" aria-busy="true" data-testid="popup-results-timeseries-loading" />}
+          {series.isError && <ErrorLine error={series.error} />}
+          {series.data && (
+            <div className="max-h-64 overflow-y-auto rounded-md border border-app-border" data-testid="popup-results-timeseries">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-app-card">
+                  <tr className="text-left text-app-muted">
+                    <th className="px-2 py-1 font-medium">Day</th>
+                    <th className="px-2 py-1 font-medium">Impressions</th>
+                    <th className="px-2 py-1 font-medium">Unique</th>
+                    <th className="px-2 py-1 font-medium">Clicks</th>
+                    <th className="px-2 py-1 font-medium">Leads</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {series.data.map((day) => (
+                    <tr key={day.date} className="border-t border-app-border text-app-text" data-testid={`popup-results-timeseries-day-${day.date}`}>
+                      <td className="px-2 py-1">{day.date}</td>
+                      <td className="px-2 py-1">{day.impressions.toLocaleString()}</td>
+                      <td className="px-2 py-1">{day.uniqueImpressions.toLocaleString()}</td>
+                      <td className="px-2 py-1">{day.clicks.toLocaleString()}</td>
+                      <td className="px-2 py-1">{day.leads.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -361,12 +416,24 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
       {stats.isPending && <div className="h-16 animate-pulse rounded-lg bg-app-muted/15" aria-busy="true" data-testid="popup-results-stats-loading" />}
       {stats.isError && <ErrorLine error={stats.error} />}
       {stats.data && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="popup-results-stats">
-          <StatTile label="Impressions" value={stats.data.impressions.toLocaleString()} />
-          <StatTile label="Clicks" value={stats.data.clicks.toLocaleString()} />
-          <StatTile label="Leads" value={stats.data.leads.toLocaleString()} />
-          <StatTile label="Conversion rate" value={`${(stats.data.conversionRate * 100).toFixed(1)}%`} />
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="popup-results-stats">
+            <StatTile label="Impressions" value={stats.data.impressions.toLocaleString()} />
+            <StatTile label="Unique impressions" value={stats.data.uniqueImpressions.toLocaleString()} />
+            <StatTile label="Clicks" value={stats.data.clicks.toLocaleString()} />
+            <StatTile label="Leads" value={stats.data.leads.toLocaleString()} />
+            <StatTile label="Conversion rate" value={`${(stats.data.conversionRate * 100).toFixed(1)}%`} />
+          </div>
+          {stats.data.assistedLeadCount > 0 && (
+            <p className="text-xs text-app-muted" data-testid="popup-results-assists">
+              {stats.data.assistedLeadCount} of these leads had also seen another pop-up first
+              {stats.data.assistedByOtherCampaigns.length > 0 && (
+                <>: {stats.data.assistedByOtherCampaigns.map((a) => `${a.campaignName} (${a.assistCount})`).join(', ')}</>
+              )}.
+            </p>
+          )}
+          <TimeseriesPanel installation={installation} campaign={campaign} />
+        </>
       )}
 
       <VariantsPanel installation={installation} campaign={campaign} variantStats={stats.data?.variants} onEditVariant={onEditVariant} />
