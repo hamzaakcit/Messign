@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import ExcelJS from 'exceljs';
 import { mkdtemp, writeFile, rm } from 'fs/promises';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { join, basename } from 'path';
 import { extractTextFromFile, isExtractable } from '../../services/pdfTextExtractor.js';
 
 describe('pdfTextExtractor xlsx (ExcelJS)', () => {
@@ -196,5 +196,22 @@ describe('pdfTextExtractor xlsx (ExcelJS)', () => {
     expect(text).toContain('Sheet: Sheet1');
     expect(text).toContain('Name,Amount');
     expect(text).toContain('Ada,42');
+  });
+
+  it('rejects a path with a literal traversal segment instead of reading it', async () => {
+    const secretPath = join(tmpdir(), `xlsx-secret-${Date.now()}.xlsx`);
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('Secret').addRow(['top-secret-value']);
+    await wb.xlsx.writeFile(secretPath);
+
+    try {
+      // A literal '..' segment, not pre-collapsed by path.join, simulating
+      // data that reaches extractXlsx without having been normalized first.
+      const traversalPath = `${dir}/../${basename(secretPath)}`;
+      const text = await extractTextFromFile(traversalPath);
+      expect(text).toBe('');
+    } finally {
+      await rm(secretPath, { force: true });
+    }
   });
 });

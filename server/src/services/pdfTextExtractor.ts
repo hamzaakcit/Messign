@@ -1,6 +1,6 @@
 import { existsSync } from 'fs';
 import { readFile, stat } from 'fs/promises';
-import { resolve, extname } from 'path';
+import { resolve, extname, isAbsolute, basename } from 'path';
 import { Worker } from 'worker_threads';
 
 const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
@@ -69,7 +69,29 @@ const XLSX_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 // waiting while the parse itself kept consuming CPU and memory regardless.
 const XLSX_HARD_TIMEOUT_MS = 15_000;
 
+// Re-validated here, at the point of use, rather than trusted from the
+// caller: every current caller already builds filePath from a trusted
+// directory plus a filename with no path separators, but this makes that
+// invariant explicit and checked right before the filesystem sink instead
+// of several calls away in resolveFilePath().
+function assertNoPathTraversal(filePath: string): void {
+  const hasTraversalSegment = filePath.split(/[\\/]+/).includes('..');
+  if (!isAbsolute(filePath) || hasTraversalSegment) {
+    throw new Error('Invalid file path');
+  }
+}
+
+// Logging the full path risks both log injection (control characters from
+// an attacker-influenced original filename) and leaking server-internal
+// directory structure; the basename is enough to correlate a log line with
+// the corresponding request on disk.
+function logSafeName(filePath: string): string {
+  return basename(filePath).replace(/[\r\n\t]/g, '_');
+}
+
 async function extractXlsx(filePath: string): Promise<string> {
+  assertNoPathTraversal(filePath);
+
   const stats = await stat(filePath);
   if (stats.size > XLSX_MAX_FILE_SIZE_BYTES) {
     return '[extraction skipped: file exceeds xlsx size limit]';
@@ -92,7 +114,7 @@ async function extractXlsx(filePath: string): Promise<string> {
     const hardTimeout = setTimeout(() => {
       if (settled) return;
       settled = true;
-      console.error('[extract] xlsx hard timeout exceeded, terminating worker for', filePath);
+      console.error('[extract] xlsx hard timeout exceeded, terminating worker for', logSafeName(filePath));
       worker.terminate().catch(() => { /* already dead */ });
       resolvePromise('');
     }, hardTimeoutMs);
@@ -102,7 +124,11 @@ async function extractXlsx(filePath: string): Promise<string> {
       settled = true;
       clearTimeout(hardTimeout);
       if (msg.error) {
-        console.error('[extract] xlsx worker reported error for', filePath, msg.error);
+        console.error(
+          '[extract] xlsx worker reported error for',
+          logSafeName(filePath),
+          String(msg.error).replace(/[\r\n]/g, ' '),
+        );
         resolvePromise('');
       } else {
         resolvePromise(msg.text ?? '');
@@ -114,7 +140,8 @@ async function extractXlsx(filePath: string): Promise<string> {
       if (settled) return;
       settled = true;
       clearTimeout(hardTimeout);
-      console.error('[extract] xlsx worker crashed for', filePath, err);
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[extract] xlsx worker crashed for', logSafeName(filePath), message.replace(/[\r\n]/g, ' '));
       resolvePromise('');
     });
   });
