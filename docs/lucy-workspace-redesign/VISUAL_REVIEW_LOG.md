@@ -372,3 +372,7 @@ Source `16f5e097` is rendered from the exact PR source in `evidence/sprint-06/re
 ## Sprint 06 Paper mobile refinement · 2026-12-21
 
 Source `13c366cd` and fresh EN/TR captures are in `evidence/sprint-06/refine/captures/air-default/`. The earlier Folio is available at `craft=folio`, pre-Folio Paper at `craft=classic`. Direct record destinations became a lighter text rail on mobile, the email photo has slightly more room, and Lucy's short conflict statement remains beside the selected-content story. The first attempt added too much whitespace and was rejected. In the final 390/320 frames the exact bouquet proposal and review action fit before 844 px with no horizontal overflow; the collection path requires scrolling. The first screen remains compact and text-heavy; photograph-hidden branding is restrained. Native zoom, screen reader, physical device/keyboard, and participant tests remain open. This is not final visual baseline approval. See `evidence/sprint-06/refine/AIR_REVIEW.md`.
+
+## Owner quality correction · 2026-12-21
+
+The owner judged the Folio/Air micro-refinement below the intended visual quality. Artifact Desk and Paper remain selected directions; the latest mobile variant is **not** an approved visual baseline or final candidate. The viewport and test evidence remains historical. Sprint 06 returns to a substantial creative pass across Home, editing, and review, with a second clearly labeled work type. See `evidence/sprint-06/refine/SPRINT_06_QUALITY_RESET.md`. Sprint 07, production UI, merge, and deployment remain paused.
