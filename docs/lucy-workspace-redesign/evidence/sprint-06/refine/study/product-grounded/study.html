@@ -14,7 +14,7 @@
     const previewBase = preview ? location.href.split('study.html?')[0] + 'study.html?' : '';
     const q = new URLSearchParams(preview ? location.search.split('study.html?')[1]?.replaceAll('%26','&') : location.search);
     const lang = q.get('lang') === 'tr' ? 'tr' : 'en';
-    const mode = q.get('mode') === 'stage' ? 'stage' : 'ledger';
+    const mode = ['ledger','stage','folio'].includes(q.get('mode')) ? q.get('mode') : 'ledger';
     const state = ['home','edit','review'].includes(q.get('state')) ? q.get('state') : 'home';
     const noBrand = q.get('plain') === '1';
     const t = {

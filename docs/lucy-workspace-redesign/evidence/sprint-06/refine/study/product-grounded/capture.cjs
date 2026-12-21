@@ -8,7 +8,7 @@ async function main() {
   const out = path.join(root, 'captures');
   await fs.mkdir(out, { recursive: true });
   const rows = [];
-  for (const mode of ['ledger', 'stage']) {
+  for (const mode of ['ledger', 'stage', 'folio']) {
     for (const lang of ['en', 'tr']) {
       for (const state of ['home', 'edit', 'review']) {
         for (const size of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'mobile', width: 390, height: 844 }, { name: 'narrow', width: 320, height: 844 }]) {
