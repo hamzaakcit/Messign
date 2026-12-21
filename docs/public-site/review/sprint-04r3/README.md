@@ -82,7 +82,7 @@ Editorial and critique notes: the 04R.2 notes already record Lucy as the stronge
 **Decisions the owner must make (nothing below was changed):**
 
 1. **Which source is the reviewed 04R.2 candidate?** The branch and the transfer reference differ in copy (for example "Try it yourself" here, "Try a demo" in the reference) and in files. Confirm the source of truth before 04R.3 creative work starts.
-2. **Font trade-off:** keep Manrope (+66 KB first window, owner-reviewed typography) or revert to the system stack and remove the preload. The branch currently keeps Manrope.
+2. **Font trade-off: decided.** Manrope is kept (+66 KB first window, owner-reviewed typography). The owner accepted the recommendation on this point.
 3. **Global Messaging Engage API example:** keep as a developer reference, relocate, or remove. Brief §6 asks for the evaluation. Preferred developer destinations would need verified URLs, which are not available in this repository.
 4. **Mobile length:** the Engage block is 1458 px at 390 px. Options such as fewer preview rows, a collapsed group on mobile, or shorter copy need a design decision.
 5. **Creative craft (brief §2):** no visual transformation was implemented in this pass. The owner should set the direction before anyone works on it.
