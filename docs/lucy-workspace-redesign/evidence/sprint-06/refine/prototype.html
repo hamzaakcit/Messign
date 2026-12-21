@@ -34,7 +34,7 @@
     const copy = {
       en: {
         banner: "PROTOTYPE · Sprint 06 refinement · simulated interaction · synthetic content · not the live product · no direction selected",
-        bannerDesk: "PROTOTYPE · Artifact Desk · Paper selected · visual baseline not approved · simulated interaction · synthetic content · not the live product",
+        bannerDesk: "PROTOTYPE · Artifact Desk / Paper · visual baseline not approved · synthetic, simulated · not live",
         lucy: "Lucy", customers: "Customers", journeys: "Journeys", campaigns: "Campaigns",
         records: "Records",
         brandK: "Brand", audienceK: "Audience", channelK: "Channel", permK: "Permission",
@@ -131,6 +131,7 @@
         lucySeen: "The first line says “winter selection.” The button says “Shop the bouquet.”",
         lucyUnknown: "This draft does not say which offer is intended.",
         lucyDeskInsight: "The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer is intended.",
+        lucyCompactReason: "The selected fields point to different offers. Lucy needs your choice.",
         deskDecision: "Is this campaign for one bouquet, or for the winter collection?",
         bouquetIf: "One bouquet",
         collectionIf: "Winter collection",
@@ -159,7 +160,7 @@
       },
       tr: {
         banner: "PROTOTİP · Sprint 06 iyileştirme · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil · yön seçilmedi",
-        bannerDesk: "PROTOTİP · Artifact Desk · Kağıt seçildi · görsel temel onaylanmadı · benzetilmiş etkileşim · sentetik içerik · canlı ürün değil",
+        bannerDesk: "PROTOTİP · Artifact Desk / Kağıt · görsel temel onaylanmadı · sentetik, benzetilmiş · canlı değil",
         lucy: "Lucy", customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar",
         records: "Kayıtlar",
         brandK: "Marka", audienceK: "Kitle", channelK: "Kanal", permK: "İzin",
@@ -256,6 +257,7 @@
         lucySeen: "İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor.",
         lucyUnknown: "Bu taslak hangi teklifin kastedildiğini söylemiyor.",
         lucyDeskInsight: "İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor.",
+        lucyCompactReason: "Seçili alanlar farklı teklifleri anlatıyor. Lucy’nin kararınıza ihtiyacı var.",
         deskDecision: "Bu kampanya tek buket için mi, kış koleksiyonu için mi?",
         bouquetIf: "Tek buket",
         collectionIf: "Kış koleksiyonu",
@@ -916,7 +918,7 @@
           ${unresolved ? `<aside class="lucy-compact">
             <p class="lucy-kicker">${copy.compactInsight}</p>
             <p class="lucy-reason">${copy.deskDecision}</p>
-            <p class="evidence-limit">${copy.lucyDeskInsight}</p>
+            <p class="evidence-limit">${copy.lucyCompactReason}</p>
             ${deskOutcomes()}
             <div class="row lucy-actions">
               <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>
