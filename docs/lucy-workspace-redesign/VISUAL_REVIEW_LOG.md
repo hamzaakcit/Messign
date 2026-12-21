@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Sprint 06 product-grounded composition study · 2026-12-21
+
+The [Ledger, Stage, and Folio study](./evidence/sprint-06/refine/study/product-grounded/PRODUCT_GROUNDED_REVIEW.md) was captured from source `88be573640639daa72ef0635c01db17548e9e94b` in EN/TR at desktop and mobile sizes. The representative originals and CI run are linked there. All three were rejected internally as final visual baselines after reviewing composition, first-screen comprehension, photograph-hidden identity, and editing flow. Layout smoke checks passed; native zoom, screen reader, physical device, and participant review remain open. Artifact Desk and Paper stay selected; no owner approval is inferred.
+
 ## Sprint 00B
 
 Evidence directory: [evidence/sprint-00b/](./evidence/sprint-00b/)
