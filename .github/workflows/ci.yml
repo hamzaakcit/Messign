@@ -149,29 +149,3 @@ jobs:
           name: marketing-smoke-results
           path: test-results/
           retention-days: 7
-
-  lucy-sprint06-folio-proof:
-    name: Lucy Sprint 06 folio visual proof (temporary)
-    if: github.event_name == 'pull_request' && github.head_ref == 'review/lucy-sprint06-continuity-20261220'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Capture Paper and folio study
-        run: node docs/lucy-workspace-redesign/evidence/sprint-06/refine/capture-paper.cjs
-        env:
-          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
-      - name: Upload visual evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lucy-sprint06-folio-proof
-          path: paper-visual-evidence/
-          retention-days: 7
