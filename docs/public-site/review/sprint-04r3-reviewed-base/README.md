@@ -100,6 +100,16 @@ npm exec --workspace=client -- vite --config src/site/design-gallery/growth.conf
 ../node_modules/.bin/tsc --noEmit -p .
 ```
 
+## 4a. Reflow, motion and structure (added 22 December)
+
+| Check | Result |
+| --- | --- |
+| Reflow at 320 CSS px (EN and TR) | No horizontal scroll; no element extends past the viewport |
+| Reflow at 1280 CSS px (400% zoom equivalent) | No horizontal scroll; no element extends past the viewport |
+| Motion, `prefers-reduced-motion: reduce` vs default | No running animations after 1.2 s in either mode. This does not cover animations that start on scroll. |
+| Headings | One H1; H2 per section; H3 for the four Engage cards and the Lucy card set |
+| Landmarks | Header, two navs, main#content, sections with ids for Engage, Lucy, Experience and Global, footer |
+
 ## 5. Open items and owner decisions
 
 **Decisions for the owner:**
@@ -111,6 +121,8 @@ npm exec --workspace=client -- vite --config src/site/design-gallery/growth.conf
 5. **Creative craft (brief §2):** no visual change has been made. The owner should set the direction.
 
 **Not done (needs people or devices):**
+
+- Scroll-triggered animation under reduced motion (not tested).
 
 - Independent first-view tests with real participants.
 - Native Turkish editorial sign-off.
