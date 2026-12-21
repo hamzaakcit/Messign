@@ -69,20 +69,16 @@ const XLSX_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 // waiting while the parse itself kept consuming CPU and memory regardless.
 const XLSX_HARD_TIMEOUT_MS = 15_000;
 
-// The hr/contracts resume-and-document routes write under this same
-// process.cwd()-based uploads root directly, without reading UPLOAD_DIR,
-// so it's accepted as a second root alongside UPLOAD_BASE (which does
-// honor UPLOAD_DIR, for the upload-url path via resolveFilePath above).
-const DEFAULT_UPLOAD_ROOT = resolve(process.cwd(), 'uploads');
-
 async function extractXlsx(rawFilePath: string): Promise<string> {
   // Re-validated here, at the point of use, rather than trusted from the
-  // caller: resolve-then-check-prefix, same shape as resolveFilePath above,
-  // but repeated right next to the filesystem sink it protects instead of
-  // several calls away, since a guard in a different function isn't
-  // visible at this sink's own call site.
-  const filePath = resolve(rawFilePath);
-  if (!filePath.startsWith(UPLOAD_BASE) && !filePath.startsWith(DEFAULT_UPLOAD_ROOT)) {
+  // caller: the exact resolve(ROOT, input)-then-startsWith(ROOT) shape
+  // resolveFilePath above already uses, repeated right next to the
+  // filesystem sink it protects instead of several calls away (every
+  // current caller already passes an absolute path under UPLOAD_BASE, so
+  // resolve(UPLOAD_BASE, rawFilePath) just returns it unchanged; this only
+  // changes behavior for a relative or out-of-root input, which it rejects).
+  const filePath = resolve(UPLOAD_BASE, rawFilePath);
+  if (!filePath.startsWith(UPLOAD_BASE)) {
     throw new Error('Invalid file path');
   }
 
