@@ -16,6 +16,7 @@
     const q = new URLSearchParams(location.search);
     const dir = ["a", "b", "c", "desk"].includes(q.get("dir")) ? q.get("dir") : "a";
     const plain = q.get("plain") === "1";
+    const craft = q.get("craft") === "folio";
     const lang = q.get("lang") === "tr" ? "tr" : "en";
     const allowedStates = ["home", "customers", "journeys", "campaigns", "composer", "work", "selected", "copy", "image", "preview", "saved", "approval", "approved", "material", "review", "review-approved"];
     const state = allowedStates.includes(q.get("state")) ? q.get("state") : "home";
@@ -28,7 +29,7 @@
     const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
     const role = q.get("role") === "reviewer" ? "reviewer" : "author";
     const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
-    document.body.className = "dir-" + dir + (plain ? " is-plain" : "");
+    document.body.className = "dir-" + dir + (plain ? " is-plain" : "") + (dir === "desk" && craft ? " craft-folio" : "");
     document.documentElement.lang = lang;
 
     const copy = {
@@ -1036,16 +1037,15 @@
       if (typeof window === "undefined" || dir !== "desk" || state !== "home") return;
       const line = document.querySelector(".desk-home .mail-block.is-selected");
       const lucy = document.querySelector(".desk-home .workbench .lucy");
-      const bench = document.querySelector(".desk-home .workbench");
-      if (!line || !lucy || !bench || typeof line.getBoundingClientRect !== "function") return;
-      if (window.innerWidth <= 1100 || state === "home") {
-        lucy.style.paddingTop = "";
-        lucy.style.removeProperty("--note-top");
+      if (!line || !lucy || typeof line.getBoundingClientRect !== "function") return;
+      if (window.innerWidth <= 1100 || !craft) {
+        lucy.style.removeProperty("--connection-y");
         return;
       }
-      const top = Math.max(16, Math.round(line.getBoundingClientRect().top - bench.getBoundingClientRect().top));
-      lucy.style.paddingTop = top + "px";
-      lucy.style.setProperty("--note-top", top + "px");
+      const lineRect = line.getBoundingClientRect();
+      const lucyRect = lucy.getBoundingClientRect();
+      const connection = Math.round(lineRect.top + lineRect.height / 2 - lucyRect.top);
+      lucy.style.setProperty("--connection-y", Math.max(32, connection) + "px");
     }
     alignDeskNote();
     if (typeof window !== "undefined") {
