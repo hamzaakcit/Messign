@@ -1001,6 +1001,9 @@
       if (!selected) return;
       const topSafe = 10;
       const rect = selected.getBoundingClientRect();
+      if (state === "selected" && window.innerHeight <= 520 && rect.top > 16) {
+        window.scrollBy(0, rect.top - 16);
+      }
       if (rect.top < topSafe) window.scrollBy(0, rect.top - topSafe);
       const field = document.getElementById("active-edit");
       const label = document.querySelector(".desk-edit.is-editing .edit-label");
