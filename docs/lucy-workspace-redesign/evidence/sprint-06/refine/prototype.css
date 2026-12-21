@@ -2001,6 +2001,7 @@ body.dir-desk .banner {
   background: #0c1733;
   color: #e6ecf5;
 }
+.dir-desk .banner-mobile { display: none; }
 .dir-desk .rail {
   background: #e7edf5;
   border-right: 1px solid #d5deea;
@@ -2082,6 +2083,8 @@ body.dir-desk .banner {
   .dir-desk .desk-edit .tools .editor-actions [data-go="saved"] { min-width: 150px; }
 }
 @media (max-width: 720px) {
+  .dir-desk .banner-wide { display: none; }
+  .dir-desk .banner-mobile { display: inline; }
   .dir-desk .desk-home .workbench { margin-top: 10px; }
   .dir-desk .desk-home .lucy-compact { margin-top: 12px; }
   .dir-desk .desk-home .proof .mail {
@@ -2105,7 +2108,7 @@ body.dir-desk .banner {
   .dir-desk .desk-home .lucy-compact .outcomes { margin-top: 6px; }
 }
 
-/* Paper review pass: continue the composed desktop desk to the viewport edge. */
+/* Keep the editorial preview integral to the working surface. */
 @media (min-width: 1101px) {
   .dir-desk .desk-edit {
     display: flex;
@@ -2118,6 +2121,9 @@ body.dir-desk .banner {
     align-items: stretch;
   }
   .dir-desk .desk-edit-body .proof {
-    background: #f8f5ed;
+    background: #f3f5f8;
+  }
+  .dir-desk .desk-edit .mail-hero {
+    height: 242px;
   }
 }
