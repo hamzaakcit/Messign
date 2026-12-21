@@ -1,6 +1,6 @@
 import { existsSync } from 'fs';
 import { readFile, stat } from 'fs/promises';
-import { resolve, extname, isAbsolute, basename } from 'path';
+import { resolve, extname, basename } from 'path';
 import { Worker } from 'worker_threads';
 
 const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
@@ -69,28 +69,22 @@ const XLSX_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 // waiting while the parse itself kept consuming CPU and memory regardless.
 const XLSX_HARD_TIMEOUT_MS = 15_000;
 
-// Re-validated here, at the point of use, rather than trusted from the
-// caller: every current caller already builds filePath from a trusted
-// directory plus a filename with no path separators, but this makes that
-// invariant explicit and checked right before the filesystem sink instead
-// of several calls away in resolveFilePath().
-function assertNoPathTraversal(filePath: string): void {
-  const hasTraversalSegment = filePath.split(/[\\/]+/).includes('..');
-  if (!isAbsolute(filePath) || hasTraversalSegment) {
+// The hr/contracts resume-and-document routes write under this same
+// process.cwd()-based uploads root directly, without reading UPLOAD_DIR,
+// so it's accepted as a second root alongside UPLOAD_BASE (which does
+// honor UPLOAD_DIR, for the upload-url path via resolveFilePath above).
+const DEFAULT_UPLOAD_ROOT = resolve(process.cwd(), 'uploads');
+
+async function extractXlsx(rawFilePath: string): Promise<string> {
+  // Re-validated here, at the point of use, rather than trusted from the
+  // caller: resolve-then-check-prefix, same shape as resolveFilePath above,
+  // but repeated right next to the filesystem sink it protects instead of
+  // several calls away, since a guard in a different function isn't
+  // visible at this sink's own call site.
+  const filePath = resolve(rawFilePath);
+  if (!filePath.startsWith(UPLOAD_BASE) && !filePath.startsWith(DEFAULT_UPLOAD_ROOT)) {
     throw new Error('Invalid file path');
   }
-}
-
-// Logging the full path risks both log injection (control characters from
-// an attacker-influenced original filename) and leaking server-internal
-// directory structure; the basename is enough to correlate a log line with
-// the corresponding request on disk.
-function logSafeName(filePath: string): string {
-  return basename(filePath).replace(/[\r\n\t]/g, '_');
-}
-
-async function extractXlsx(filePath: string): Promise<string> {
-  assertNoPathTraversal(filePath);
 
   const stats = await stat(filePath);
   if (stats.size > XLSX_MAX_FILE_SIZE_BYTES) {
@@ -114,7 +108,10 @@ async function extractXlsx(filePath: string): Promise<string> {
     const hardTimeout = setTimeout(() => {
       if (settled) return;
       settled = true;
-      console.error('[extract] xlsx hard timeout exceeded, terminating worker for', logSafeName(filePath));
+      console.error(
+        '[extract] xlsx hard timeout exceeded, terminating worker for',
+        basename(filePath).replace(/\n|\r/g, ''),
+      );
       worker.terminate().catch(() => { /* already dead */ });
       resolvePromise('');
     }, hardTimeoutMs);
@@ -126,8 +123,8 @@ async function extractXlsx(filePath: string): Promise<string> {
       if (msg.error) {
         console.error(
           '[extract] xlsx worker reported error for',
-          logSafeName(filePath),
-          String(msg.error).replace(/[\r\n]/g, ' '),
+          basename(filePath).replace(/\n|\r/g, ''),
+          String(msg.error).replace(/\n|\r/g, ' '),
         );
         resolvePromise('');
       } else {
@@ -141,7 +138,11 @@ async function extractXlsx(filePath: string): Promise<string> {
       settled = true;
       clearTimeout(hardTimeout);
       const message = err instanceof Error ? err.message : String(err);
-      console.error('[extract] xlsx worker crashed for', logSafeName(filePath), message.replace(/[\r\n]/g, ' '));
+      console.error(
+        '[extract] xlsx worker crashed for',
+        basename(filePath).replace(/\n|\r/g, ''),
+        message.replace(/\n|\r/g, ' '),
+      );
       resolvePromise('');
     });
   });

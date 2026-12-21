@@ -1,15 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import ExcelJS from 'exceljs';
-import { mkdtemp, writeFile, rm } from 'fs/promises';
+import { mkdtemp, mkdir, writeFile, rm } from 'fs/promises';
 import { tmpdir } from 'os';
-import { join, basename } from 'path';
+import { join, relative, resolve } from 'path';
 import { extractTextFromFile, isExtractable } from '../../services/pdfTextExtractor.js';
 
 describe('pdfTextExtractor xlsx (ExcelJS)', () => {
   let dir: string;
 
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'xlsx-extractor-'));
+    // extractXlsx only accepts paths under the real uploads root (every
+    // production caller's files live there); fixtures must too, not under
+    // the OS temp dir, so this exercises the same boundary production uses.
+    const uploadsRoot = resolve(process.cwd(), 'uploads');
+    await mkdir(uploadsRoot, { recursive: true });
+    dir = await mkdtemp(join(uploadsRoot, 'xlsx-extractor-'));
   });
 
   afterAll(async () => {
@@ -198,16 +203,35 @@ describe('pdfTextExtractor xlsx (ExcelJS)', () => {
     expect(text).toContain('Ada,42');
   });
 
-  it('rejects a path with a literal traversal segment instead of reading it', async () => {
+  it('rejects a real file outside the uploads root instead of reading it', async () => {
     const secretPath = join(tmpdir(), `xlsx-secret-${Date.now()}.xlsx`);
     const wb = new ExcelJS.Workbook();
     wb.addWorksheet('Secret').addRow(['top-secret-value']);
     await wb.xlsx.writeFile(secretPath);
 
     try {
-      // A literal '..' segment, not pre-collapsed by path.join, simulating
-      // data that reaches extractXlsx without having been normalized first.
-      const traversalPath = `${dir}/../${basename(secretPath)}`;
+      // secretPath genuinely exists and is a valid xlsx file; it's just
+      // outside the uploads root, which is what must be rejected.
+      const text = await extractTextFromFile(secretPath);
+      expect(text).toBe('');
+    } finally {
+      await rm(secretPath, { force: true });
+    }
+  });
+
+  it('rejects a traversal sequence that escapes the uploads root to reach a real file', async () => {
+    const secretPath = join(tmpdir(), `xlsx-secret-traverse-${Date.now()}.xlsx`);
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('Secret').addRow(['top-secret-value']);
+    await wb.xlsx.writeFile(secretPath);
+
+    try {
+      // Built with '..' segments, like resolveFilePath's own doc comment
+      // warns about, rather than passed as an already-resolved path.
+      const relEscape = relative(dir, secretPath);
+      const traversalPath = `${dir}/${relEscape}`;
+      expect(traversalPath).toContain('..');
+
       const text = await extractTextFromFile(traversalPath);
       expect(text).toBe('');
     } finally {
