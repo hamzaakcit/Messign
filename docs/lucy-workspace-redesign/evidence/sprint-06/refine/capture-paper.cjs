@@ -42,7 +42,7 @@ async function capture(browser, item) {
       footer: box('.desk-ledger'),
     };
   });
-  records.push({ name: item.name, source: process.env.SOURCE_SHA || process.env.GITHUB_SHA || 'local', ...metric });
+  records.push({ name: item.name, source: process.env.SOURCE_SHA || 'local', ...metric });
   await context.close();
 }
 
@@ -60,6 +60,8 @@ async function capture(browser, item) {
       // 720x450 CSS pixels approximates a 1440x900 browser at 200% zoom; it is not a native zoom claim.
       list.push({ name: `zoom-equivalent-${lang}`, lang, width: 720, height: 450, dpr: 2 });
       list.push({ name: `zoom-equivalent-${lang}-full`, lang, width: 720, height: 450, dpr: 2, fullPage: true });
+      list.push({ name: `zoom-selected-${lang}`, lang, width: 720, height: 450, dpr: 2, state: 'selected', params: { answer: 'bouquet', block: 'body' } });
+      list.push({ name: `zoom-selected-${lang}-full`, lang, width: 720, height: 450, dpr: 2, state: 'selected', params: { answer: 'bouquet', block: 'body' }, fullPage: true });
     }
     for (const item of list) await capture(browser, item);
 
@@ -81,8 +83,25 @@ async function capture(browser, item) {
     assert.ok(!(await page.locator('.desk-edit').innerText()).includes('Unsaved changes'));
     records.push({ name: 'interaction-en-390', reviewDidNotApply: true, useDidNotSave: true, saveClearedUnsaved: true });
     await context.close();
+
+    const keyboard = await browser.newContext({ viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' });
+    const keyboardPage = await keyboard.newPage();
+    const keyboardUrl = pathToFileURL(source);
+    keyboardUrl.search = 'dir=desk&lang=tr&state=copy&answer=bouquet&block=body&copy=tight';
+    await keyboardPage.goto(keyboardUrl.href);
+    await keyboardPage.locator('#active-edit').focus();
+    await keyboardPage.screenshot({ path: path.join(out, 'keyboard-simulated-tr-320.png') });
+    const keyboardMetric = await keyboardPage.evaluate(() => {
+      const selectors = ['.desk-edit .mail-block.is-selected', '.edit-label', '#active-edit', '.editor-actions'];
+      return selectors.map(selector => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return { selector, top: Math.round(rect.top), bottom: Math.round(rect.bottom) };
+      });
+    });
+    records.push({ name: 'keyboard-simulated-tr-320', source: process.env.SOURCE_SHA || 'local', viewport: '320x480, not a physical keyboard', elements: keyboardMetric });
+    await keyboard.close();
     fs.writeFileSync(path.join(out, 'measurements.json'), JSON.stringify(records, null, 2));
-    console.log(`Captured ${list.length} views and one interaction walk-through into ${out}`);
+    console.log(`Captured ${list.length} views and interaction/keyboard simulations into ${out}`);
   } finally {
     await browser.close();
   }
