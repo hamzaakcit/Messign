@@ -50,7 +50,7 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
         <div><p className="gc-kicker"><span className="gc-tick" />{t.label}</p><h2 id="gc-engage-title">{t.title}</h2></div>
         <div><p>{t.description}</p><SectionLink route="engage">{t.link}</SectionLink></div>
       </header>
-      <div className="gc-bento">
+      <div className="gc-bento" role="region" aria-label={t.title} tabIndex={0}>
         <article className="gc-proof gc-connect">
           <div className="gc-proof-heading"><h3>{t.connect}</h3><p>{t.connectText}</p></div>
           <div className="gc-product gc-campaign">
