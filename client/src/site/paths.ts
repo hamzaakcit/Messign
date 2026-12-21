@@ -6,7 +6,7 @@ import { splitLocalePath } from './i18n/paths';
  * (engage sessions are sent on to `/marketing` by the existing surface gate).
  */
 
-const EXACT = new Set([
+const EXACT = new Set(['/growth', 
   '/',
   '/engage',
   '/infrastructure',
