@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, Check, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, Braces, Check, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
 import { SectionLink, Tabs } from './controls';
 import type { GrowthCopy } from './copy';
 import type { RefinementCopy } from './refinementCopy';
 import { channelArt, runner } from './media';
+import { OPERATIONS } from '../../developers/examples';
 import './engage.css';
 
 const campaignChannels = ['email', 'sms', 'whatsapp', 'push'] as const;
@@ -32,7 +33,8 @@ export function JourneyPath({ labels, copy, title }: {
   </div>;
 }
 
-export function Engage({ copy, labels, locale }: { copy: GrowthCopy; labels: RefinementCopy['engage']; locale: string }) {
+export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; labels: RefinementCopy['engage']; locale: string; apiLabels: RefinementCopy['global'] }) {
+  const event = OPERATIONS.find(({ id }) => id === 'event')!;
   const t = copy.engage;
   const [channel, setChannel] = useState<typeof campaignChannels[number]>('email');
   const [eventMode, setEventMode] = useState(false);
@@ -121,6 +123,12 @@ export function Engage({ copy, labels, locale }: { copy: GrowthCopy; labels: Ref
         </article>
       </div>
       <p className="gc-proof-note">{copy.demo}</p>
+      <details className="gc-engage-api">
+        <summary>{apiLabels.options[1]}</summary>
+        <div className="gc-protocol">
+          <small><Braces size={17} aria-hidden />{apiLabels.apiNote}</small><code>{event.method} {event.path}</code><p>{apiLabels.summary}</p>
+        </div>
+      </details>
     </div>
   </section>;
 }

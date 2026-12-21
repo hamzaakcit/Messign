@@ -111,3 +111,11 @@
 .gc-profile-identity svg { box-sizing: content-box; padding: 5px; border-radius: 50%; color: #305aa8; background: #e2ebfa; }
 .gc-profile-recent { padding-block: 7px; color: #405a7d; font-size: 11px; }
 .gc-profile-recent b { margin-inline-start: auto; color: #264a77; }
+
+.gc-engage-api { margin-block-start: 16px; }
+.gc-engage-api > summary { cursor: pointer; min-block-size: 44px; display: flex; align-items: center; gap: 8px; color: #16243a; font-weight: 750; font-size: 14px; }
+.gc-engage-api > summary:focus-visible { outline: 2px solid #315bc5; outline-offset: 2px; border-radius: 4px; }
+.gc-engage-api .gc-protocol { display: grid; gap: 8px; margin-block-start: 8px; padding: 14px; border: 1px solid #c9d6ea; border-radius: 10px; background: #fff; min-block-size: 0; }
+.gc-engage-api .gc-protocol small { color: #34496e; }
+.gc-engage-api .gc-protocol p { color: #34496e; font-size: 13px; min-block-size: 0; margin: 0; }
+.gc-engage-api .gc-protocol code { display: block; padding: 10px 12px; border: 0; border-radius: 6px; background: #0b2039; color: #eaf1ff; font-size: 13px; overflow-wrap: anywhere; }

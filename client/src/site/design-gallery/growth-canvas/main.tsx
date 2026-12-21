@@ -44,7 +44,7 @@ function Home() {
     <NavigationHeader isAuthenticated={false} campaignImage={runner} />
     <main id="content" className="gc-main" tabIndex={-1}>
       <Canvas copy={copy} labels={labels.hero} />
-      <Engage copy={copy} labels={labels.engage} locale={locale.id} />
+      <Engage copy={copy} labels={labels.engage} locale={locale.id} apiLabels={labels.global} />
       <Lucy copy={copy} labels={labels.lucy} />
       <Experience copy={copy} labels={labels} />
       <Global copy={copy} labels={labels.global} />

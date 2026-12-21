@@ -10,6 +10,8 @@ This replaces the earlier review on `codex/public-site-04r3` (PR #166), which wa
 
 | Change | Why |
 | --- | --- |
+| Primary CTA reads "Try it yourself" (EN) and "Kendiniz deneyin" (TR) | Owner decision 2026-12-22. The copy key `try` drives the hero and closing CTAs. |
+| Engage API example moved out of Global into a disclosure under the Engage section | Owner decision 2026-12-22. Uses the existing labels and example, so no new copy. The Global toggle is removed. |
 | `growth-canvas/` replaced with the reference files (20 files, including 7 WebP assets) | Matches the reviewed 04R.2 source. `ArtworkImage.tsx`, which exists only in the earlier branch, was removed. |
 | `living-edit/` added (Manrope.woff and its OFL licence) | Required by `growth.html` and `growth.css`. Without it, the font returns 404. |
 | `client/src/__tests__/site/growthCanvasState.test.ts` (7 tests) | Pins the reducer's goal, channel, completion and reset rules. |
@@ -103,9 +105,9 @@ npm exec --workspace=client -- vite --config src/site/design-gallery/growth.conf
 **Decisions for the owner:**
 
 1. **Adopt this base as the 04R.2 reference?** Confirm that this source is what you reviewed on 19 December. If so, it becomes the base for 04R.3 work and PR #166 should be replaced or closed.
-2. **"Try a demo" or "Try it yourself"?** The reference says "Try a demo" (Turkish: "Demoyu deneyin"). The 04R.3 brief asks us to test that choice.
-3. **Global Messaging Engage API example:** keep, relocate or remove. The reference includes an "Engage API example" tab. Brief §6 asks for the evaluation.
-4. **Mobile length:** the English 390 page is 5930 CSS px. Brief §4 asks for compaction; no change has been made.
+2. **"Try a demo" or "Try it yourself"?** Decided: "Try it yourself" (EN) and "Kendiniz deneyin" (TR). The reference wording is "Try a demo".
+3. **Global Messaging Engage API example:** Decided: relocated to a disclosure under the Engage section. It is no longer a tab in the Global block.
+4. **Mobile length:** the English 390 page is 5930 CSS px. Recommendation: no content cut yet. The page is already 103 px shorter than the reviewed reference, and trimming means changing copy or merging blocks, which is the owner's call after first-view tests.
 5. **Creative craft (brief §2):** no visual change has been made. The owner should set the direction.
 
 **Not done (needs people or devices):**
