@@ -1,7 +1,10 @@
-const params = new URLSearchParams(location.search);
+const previewHost = location.host === 'htmlpreview.github.io';
+const previewBase = previewHost ? location.href.split('index.html?')[0] + 'index.html?' : '';
+const params = new URLSearchParams(previewHost ? location.search.split('index.html?')[1]?.replaceAll('%26','&') : location.search);
 const lang = params.get('lang') === 'tr' ? 'tr' : 'en';
 const mode = params.get('mode') === 'sequence' ? 'sequence' : 'dossier';
 let state = ['home','edit','review'].includes(params.get('state')) ? params.get('state') : 'home';
+const plain = params.get('plain') === '1';
 let choice = sessionStorage.getItem('lucy-study-choice') || 'original';
 let customLine = sessionStorage.getItem('lucy-study-line');
 let saved = sessionStorage.getItem('lucy-study-saved') === 'yes';
@@ -10,9 +13,9 @@ const x = {
  tr: {study:'SPRINT 06 / TASARIM ÇALIŞMASI · KURGUSAL GÖREV · SİMÜLE ETKİLEŞİMLER',nav:['Ana sayfa','Projeler','Müşteriler','Yolculuklar'],home:'İşiniz kaldığı yerden.',task:'Sepet hatırlatması · Still Objects',sub:'E-posta taslağı ve önerilen yolculuk değişikliği',resume:'Bu işe dön',next:'Bu işte sırada',journey:'Yolculuk sürüm 2’yi hazırla',journeyDesc:'Aktif sürüm 1 değişmez. İki hatırlatma, aynı bekleme.',active:'AKTİF REFERANS',draft:'TASLAK · GÖNDERİLMEDİ',permission:'YALNIZCA TASLAK',customer:'Müşteri sinyali',customerDetail:'Sepet başladı · e-posta izni verildi',journeySignal:'Yolculuk kaydı',journeyDetail:'Sürüm 1 aktif · sonuçlar henüz olgun değil',lucy:'Lucy bir iddiayı kontrol etmenizi öneriyor',claim:'“Tükenmeden önce” stokun sınırlı olduğunu ima ediyor. Bu taslağa bağlı stok kaydı yok.',limit:'Mevcut yolculuk sonuçları hangi metnin daha iyi dönüşeceğini göstermez.',proposal:'Önerilen ilk satır',line:'Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.',original:'Kaydettiğiniz parçalara tükenmeden önce yeniden göz atın.',ask:'Öneriyi incele',keep:'Mevcut metni koru',use:'Önerilen satırı kullan',save:'Taslak sürümü kaydet',unsaved:'KAYDEDİLMEMİŞ YEREL DEĞİŞİKLİK',saved:'TASLAK S2 KAYDEDİLDİ · SİMÜLE',emailTitle:'Sepetiniz hâlâ burada.',emailButton:'Sepetime dön',emailFooter:'Still Objects · Abonelikten çık',emailLabel:'E-POSTA / EM-204',step1:'Sepet olayı',step2:'Bekle',step3:'E-posta taslağı',step4:'İkinci hatırlatma',editor:'Seçili satırı düzenleyin.',editorSub:'Müşteri ve yolculuk kayıtları Lucy’nin sorusuna dayanak olur. Stoku doğrulamaz.',current:'Mevcut satır',proposed:'Düzenlenebilir satır',back:'Lucy’ye dön',review:'Taslak sürüm 2’yi inceleyin.',reviewSub:'Önemli metin değişikliği dış işlemden önce inceleme gerektirir.',before:'Aktif referans · s1',after:'Önerilen taslak · s2',unchanged:'Kitle: geri dönen müşteriler · Kanal: e-posta · Bekleme ve ikinci hatırlatma değişmedi',approve:'Onayla',schedule:'Zamanla',send:'Gönder',blocked:'Engelli: Lucy yetkileri ve uygulama kapıları doğrulanmadı.',notes:'KAYNAK NOTLARI',source1:'İzin ve iki test mesajı kaydı',source2:'Aktif sepet yolculuğu s1; sonuçlar olgun değil',source3:'Email Studio boş tuval; üretim çalıştırılmadı',fiction:'Still Objects, e-posta ve s2 kurgusal prototip içeriğidir',work:'İŞ / 01',read:'Kaynağı oku',preview:'Taslak önizleme',decision:'Karar / 01',open:'Kaydı aç',compare:'Sürümleri karşılaştır'}
 }[lang];
 document.documentElement.lang = lang;
-document.body.className = `mode-${mode} state-${state}`;
+document.body.className = `mode-${mode} state-${state}${plain?' plain':''}`;
 const h = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const url = s => `?mode=${mode}&lang=${lang}&state=${s}`;
+const url = s => previewHost ? `${previewBase}mode=${mode}%26lang=${lang}%26state=${s}${plain?'%26plain=1':''}` : `?mode=${mode}&lang=${lang}&state=${s}${plain?'&plain=1':''}`;
 const line = () => customLine || (choice === 'suggested' ? x.line : x.original);
 const source = `<div class="sources"><span>${x.notes}</span><a href="#evidence">01 ${x.source1}</a><a href="#evidence">02 ${x.source2}</a><span>03 ${x.source3}</span></div>`;
 const nav = `<div class="study-tag">${x.study}</div><header class="header"><a class="brand" href="${url('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav aria-label="Workspace"><a class="current" href="${url('home')}">${x.nav[0]}</a><span>${x.nav[1]}</span><a href="#evidence">${x.nav[2]}</a><a href="#evidence">${x.nav[3]}</a></nav><span class="user">HA</span></header>`;

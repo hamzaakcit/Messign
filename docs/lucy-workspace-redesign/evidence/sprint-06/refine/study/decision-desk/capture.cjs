@@ -29,6 +29,15 @@ const fs=require('fs');
     }
     await page.close();
   }
+  for(const mode of ['dossier','sequence']) for(const lang of ['en','tr']) for(const [width,height,label] of [[1440,900,'desktop'],[390,844,'mobile']]){
+    const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'});
+    await page.goto('file://'+path.join(__dirname,'index.html')+`?mode=${mode}&lang=${lang}&state=home&plain=1`);
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:path.join(out,`${mode}-${lang}-home-plain-${label}.png`),fullPage:label==='mobile'});
+    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+    if(overflow) throw Error(`${mode}-${lang}-plain-${label}: horizontal overflow`);
+    await page.close();
+  }
   fs.writeFileSync(path.join(out,'metrics.json'),JSON.stringify(results,null,2));
   await browser.close();
   console.log(`Captured ${results.length} states, no horizontal overflow`);
