@@ -2104,3 +2104,20 @@ body.dir-desk .banner {
   .dir-desk .desk-home .lucy-compact { margin-top: 8px; }
   .dir-desk .desk-home .lucy-compact .outcomes { margin-top: 6px; }
 }
+
+/* Paper review pass: continue the composed desktop desk to the viewport edge. */
+@media (min-width: 1101px) {
+  .dir-desk .desk-edit {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 100%;
+  }
+  .dir-desk .desk-edit-body {
+    flex: 1;
+    align-items: stretch;
+  }
+  .dir-desk .desk-edit-body .proof {
+    background: #f8f5ed;
+  }
+}
