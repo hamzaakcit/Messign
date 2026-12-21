@@ -1,0 +1,30 @@
+[
+  {
+    "lang": "en",
+    "viewport": "desktop-1440",
+    "violations": [],
+    "passes": 31,
+    "incomplete": 1
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile-390",
+    "violations": [],
+    "passes": 30,
+    "incomplete": 1
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop-1440",
+    "violations": [],
+    "passes": 31,
+    "incomplete": 1
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile-390",
+    "violations": [],
+    "passes": 30,
+    "incomplete": 1
+  }
+]

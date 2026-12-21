@@ -1,0 +1,126 @@
+[
+  {
+    "lang": "en",
+    "viewport": "desktop-1440",
+    "docHeight": 4423,
+    "docWidth": 1440,
+    "viewportWidth": 1440,
+    "horizontalOverflow": false,
+    "ctaFoundText": "Try it yourself",
+    "ctaVisibleOnFirstLoad": true,
+    "h1": "Turn every interaction into growth.",
+    "sectionCount": 5,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedResponses": [
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff",
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff"
+    ],
+    "externalRequests": [],
+    "screenshot": "en-desktop-1440.png"
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile-390",
+    "docHeight": 5406,
+    "docWidth": 390,
+    "viewportWidth": 390,
+    "horizontalOverflow": false,
+    "ctaFoundText": "Try it yourself",
+    "ctaVisibleOnFirstLoad": true,
+    "h1": "Turn every interaction into growth.",
+    "sectionCount": 5,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedResponses": [
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff"
+    ],
+    "externalRequests": [],
+    "screenshot": "en-mobile-390.png"
+  },
+  {
+    "lang": "en",
+    "viewport": "narrow-320",
+    "docHeight": 5544,
+    "docWidth": 320,
+    "viewportWidth": 320,
+    "horizontalOverflow": false,
+    "ctaFoundText": "Try it yourself",
+    "ctaVisibleOnFirstLoad": true,
+    "h1": "Turn every interaction into growth.",
+    "sectionCount": 5,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedResponses": [
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff"
+    ],
+    "externalRequests": [],
+    "screenshot": "en-narrow-320.png"
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop-1440",
+    "docHeight": 4486,
+    "docWidth": 1440,
+    "viewportWidth": 1440,
+    "horizontalOverflow": false,
+    "ctaFoundText": null,
+    "ctaVisibleOnFirstLoad": false,
+    "h1": "Her etkileşimi büyümeye dönüştürün.",
+    "sectionCount": 5,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedResponses": [
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff",
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff"
+    ],
+    "externalRequests": [],
+    "screenshot": "tr-desktop-1440.png"
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile-390",
+    "docHeight": 5382,
+    "docWidth": 390,
+    "viewportWidth": 390,
+    "horizontalOverflow": false,
+    "ctaFoundText": null,
+    "ctaVisibleOnFirstLoad": false,
+    "h1": "Her etkileşimi büyümeye dönüştürün.",
+    "sectionCount": 5,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedResponses": [
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff"
+    ],
+    "externalRequests": [],
+    "screenshot": "tr-mobile-390.png"
+  },
+  {
+    "lang": "tr",
+    "viewport": "narrow-320",
+    "docHeight": 5598,
+    "docWidth": 320,
+    "viewportWidth": 320,
+    "horizontalOverflow": false,
+    "ctaFoundText": null,
+    "ctaVisibleOnFirstLoad": false,
+    "h1": "Her etkileşimi büyümeye dönüştürün.",
+    "sectionCount": 5,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedResponses": [
+      "404 http://127.0.0.1:4221/living-edit/assets/fonts/Manrope.woff"
+    ],
+    "externalRequests": [],
+    "screenshot": "tr-narrow-320.png"
+  }
+]
