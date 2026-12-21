@@ -15,18 +15,19 @@ function render(query) {
   const app = {innerHTML: '', addEventListener: (event, handler) => { handlers[event] = handler; }};
   const banner = {innerHTML: ''};
   const location = { pathname: '/prototype.html', search: '?' + query };
+  const body = {className: ''};
   const context = {
     URLSearchParams,
     location,
     history: { replaceState: (_state, _title, url) => { location.search = url.slice(url.indexOf('?')); } },
     document: {
-      body: {className: ''}, documentElement: {lang: ''},
+      body, documentElement: {lang: ''},
       getElementById: (id) => id === 'app' ? app : id === 'active-edit' ? null : banner,
       querySelector: () => ({textContent: ''})
     }
   };
   vm.runInNewContext(script, context, {filename: 'prototype.html'});
-  return {app, handlers, location, banner};
+  return {app, handlers, location, banner, body};
 }
 
 function target(kind, attributes) {
@@ -54,6 +55,8 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.match(home.app.innerHTML, /class="mobile-state mobile-insight"/);
   }
   if (dir === 'desk') {
+    assert.match(home.body.className, /craft-folio/);
+    assert.doesNotMatch(render(base + '&state=home&craft=classic').body.className, /craft-folio/);
     assert.match(home.app.innerHTML, /class="desk-home"/);
     assert.match(home.app.innerHTML, /class="workspace"/);
     assert.match(home.app.innerHTML, /class="workbench"/);

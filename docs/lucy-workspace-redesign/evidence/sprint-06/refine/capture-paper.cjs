@@ -51,7 +51,7 @@ async function capture(browser, item) {
   try {
     const list = [];
     for (const lang of ['en', 'tr']) {
-      for (const width of [1440, 390, 320]) list.push({ name: `home-${lang}-${width}`, lang, width, height: width === 1440 ? 900 : 844 });
+      for (const width of [1440, 390, 320]) list.push({ name: `classic-home-${lang}-${width}`, lang, width, height: width === 1440 ? 900 : 844, params: { craft: 'classic' } });
       list.push({ name: `home-${lang}-390-full`, lang, width: 390, height: 844, fullPage: true });
       list.push({ name: `plain-${lang}-390`, lang, width: 390, height: 844, params: { plain: '1' } });
       list.push({ name: `bouquet-${lang}-390`, lang, width: 390, height: 844, state: 'selected', params: { answer: 'bouquet', block: 'body' } });
