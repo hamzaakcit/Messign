@@ -40,15 +40,6 @@ async function capture(browser, item) {
       collectionReview: box('.desk-home .lucy-compact [data-go="review-collection"]'),
       editor: box('.desk-edit-body'),
       footer: box('.desk-ledger'),
-      annotationDelta: (() => {
-        const line = document.querySelector('.desk-home .mail-block.is-selected');
-        const note = document.querySelector('.desk-home .workbench .lucy');
-        if (!document.body.classList.contains('craft-folio') || !line || !note || innerWidth <= 1100) return null;
-        const lineRect = line.getBoundingClientRect();
-        const noteRect = note.getBoundingClientRect();
-        const connection = Number.parseFloat(note.style.getPropertyValue('--connection-y'));
-        return Math.round(lineRect.top + lineRect.height / 2 - noteRect.top - connection);
-      })(),
     };
   });
   records.push({ name: item.name, source: process.env.SOURCE_SHA || 'local', ...metric });

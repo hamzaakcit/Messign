@@ -1033,27 +1033,6 @@
       });
       activeEdit.addEventListener("blur", () => document.body.classList.remove("keyboard-open"));
     }
-    function alignDeskNote() {
-      if (typeof window === "undefined" || dir !== "desk" || state !== "home") return;
-      const line = document.querySelector(".desk-home .mail-block.is-selected");
-      const lucy = document.querySelector(".desk-home .workbench .lucy");
-      if (!line || !lucy || typeof line.getBoundingClientRect !== "function") return;
-      if (window.innerWidth <= 1100 || !craft) {
-        lucy.style.removeProperty("--connection-y");
-        return;
-      }
-      const lineRect = line.getBoundingClientRect();
-      const lucyRect = lucy.getBoundingClientRect();
-      const connection = Math.round(lineRect.top + lineRect.height / 2 - lucyRect.top);
-      lucy.style.setProperty("--connection-y", Math.max(32, connection) + "px");
-    }
-    alignDeskNote();
-    if (typeof window !== "undefined") {
-      window.addEventListener("resize", alignDeskNote);
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignDeskNote);
-      const hero = document.querySelector(".desk-home img.mail-hero");
-      if (hero && !hero.complete) hero.addEventListener("load", alignDeskNote);
-    }
   </script>
 </body>
 </html>
