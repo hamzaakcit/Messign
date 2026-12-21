@@ -14,7 +14,7 @@
 .gc-main :where(button,textarea) { font: inherit; }
 .gc-main :where(a) { text-decoration: none; }
 .gc-main :where(button) { cursor: pointer; }
-.gc-main :where(a,button,summary,textarea,input):focus-visible,.gc-skip:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.gc-main :where(a,button,textarea):focus-visible,.gc-skip:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .gc-main :where(svg) { flex-shrink: 0; }
 .gc-skip { position: fixed; inset: 8px auto auto 8px; z-index: 60; padding: 12px 18px; color: #173789; background: white; clip-path: inset(50%); }
 .gc-skip:focus { clip-path: none; }
@@ -42,7 +42,7 @@
 @media(max-width: 899px) { .gc-container { inline-size: min(100% - 52px, 760px); } }
 @media(max-width: 599px) {
   .gc-container { inline-size: calc(100% - 28px); }
-  .gc-section { padding-block: 32px; }
+  .gc-section { padding-block: 43px; }
   .gc-section h2 { font-size: clamp(31px,8.7vw,45px); }
   .gc-kicker { font-size: 11px; }
   .gc-primary,.gc-secondary,.gc-link { font-size: 12px; }

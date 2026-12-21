@@ -21,7 +21,7 @@ function MessagePreview({ copy, labels, state }: { copy: GrowthCopy; labels: Ref
 
   return <article className="gc-artifact" data-channel={channel} data-goal={goal}>
     <header><span><img src={channelArt[channel]} alt="" width="17" height="17" />{copy.channels[channel]}</span>
-    </header>
+      <small>{copy.preview}</small></header>
     {channel === 'email' && (goal === 'loyalty' ? <div className="gc-birthday">
       <Gift size={23} aria-hidden /><span>{copy.safari}</span><strong>{story.title}</strong><p>{story.message}</p>
     </div> : <div className="gc-mail">
@@ -79,7 +79,8 @@ export function Canvas({ copy, labels }: { copy: GrowthCopy; labels: RefinementC
         <div className="gc-canvas-panel" role="tabpanel" id="gc-goal-panel" aria-labelledby={`gc-goal-${state.goal}`}>
           <div className="gc-journey-chain" key={state.goal}>
             <div className="gc-signal-node">
-              <button className="gc-step" type="button" aria-pressed={stage === stages[0]} onClick={() => setStage(stages[0])}><Signal size={16} aria-hidden />{labels.signal}</button>
+              <span className="gc-signal-icon"><Signal size={21} aria-hidden /></span>
+              <button className="gc-step" type="button" aria-pressed={stage === stages[0]} onClick={() => setStage(stages[0])}>{labels.signal}</button>
               <strong>{state.channel === 'facebook' ? copy.facebookEvent : story.signal}</strong>
               <p>{state.channel === 'facebook' ? copy.facebookSignal : story.context}</p>
             </div>

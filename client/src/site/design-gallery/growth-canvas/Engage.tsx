@@ -14,7 +14,7 @@ export function JourneyPath({ labels, copy, title }: {
 }) {
   const [ordered, setOrdered] = useState(false);
   return <div className="gc-path-inner">
-    {title && <div className="gc-product-bar"><b>{title}</b></div>}
+    {title && <div className="gc-product-bar"><GitBranch size={17} aria-hidden /><b>{title}</b></div>}
     <div className="gc-path-body">
       <ol className="gc-sequence">
         <li><CircleDot size={16} aria-hidden /><div><b>{labels.cart}</b><small>{copy.engage.trigger}</small></div></li>
@@ -50,9 +50,9 @@ export function Engage({ copy, labels, locale }: { copy: GrowthCopy; labels: Ref
       </header>
       <div className="gc-bento">
         <article className="gc-proof gc-connect">
-          <div className="gc-proof-heading"><h3><Layers3 size={20} aria-hidden className="gc-proof-icon" />{t.connect}</h3><p>{t.connectText}</p></div>
+          <div className="gc-proof-heading"><h3>{t.connect}</h3><p>{t.connectText}</p></div>
           <div className="gc-product gc-campaign">
-            <div className="gc-product-bar"><b>{labels.plan}</b><span>{labels.draft}</span></div>
+            <div className="gc-product-bar"><Layers3 size={16} aria-hidden /><b>{labels.plan}</b><span>{labels.draft}</span></div>
             <div className="gc-campaign-body">
               <div className="gc-campaign-channels" role="group" aria-label={t.campaign}>
                 {campaignChannels.map((item) => <button type="button" key={item} aria-pressed={channel === item} onClick={() => setChannel(item)}>
@@ -71,9 +71,9 @@ export function Engage({ copy, labels, locale }: { copy: GrowthCopy; labels: Ref
           </div>
         </article>
         <article className="gc-proof gc-convert">
-          <div className="gc-proof-heading"><h3><MousePointer2 size={20} aria-hidden className="gc-proof-icon" />{t.convert}</h3><p>{t.convertText}</p></div>
+          <div className="gc-proof-heading"><h3>{t.convert}</h3><p>{t.convertText}</p></div>
           <div className="gc-product gc-web-events" data-events={eventMode}>
-            <div className="gc-product-bar"><b>{labels.site}</b>
+            <div className="gc-product-bar"><MousePointer2 size={16} aria-hidden /><b>{labels.site}</b>
               <button type="button" aria-pressed={eventMode} onClick={() => setEventMode(!eventMode)}>
                 {eventMode ? labels.storefront : labels.events}<ArrowRight size={14} aria-hidden />
               </button></div>
@@ -87,13 +87,13 @@ export function Engage({ copy, labels, locale }: { copy: GrowthCopy; labels: Ref
           </div>
         </article>
         <article className="gc-proof gc-automate">
-          <div className="gc-proof-heading"><h3><GitBranch size={20} aria-hidden className="gc-proof-icon" />{t.automate}</h3><p>{t.automateText}</p></div>
+          <div className="gc-proof-heading"><h3>{t.automate}</h3><p>{t.automateText}</p></div>
           <div id="workflow" className="gc-product gc-journey-proof"><JourneyPath labels={labels} copy={copy} title={t.journey} /></div>
         </article>
         <article className="gc-proof gc-know">
-          <div className="gc-proof-heading"><h3><UserRound size={20} aria-hidden className="gc-proof-icon" />{t.know}</h3><p>{t.knowText}</p></div>
+          <div className="gc-proof-heading"><h3>{t.know}</h3><p>{t.knowText}</p></div>
           <div className="gc-product gc-intelligence">
-            <div className="gc-product-bar"><b>{t.profile}</b><span>{labels.sample}</span></div>
+            <div className="gc-product-bar"><UserRound size={16} aria-hidden /><b>{t.profile}</b><span>{labels.sample}</span></div>
             <Tabs items={profileViews} selected={profile} onSelect={setProfile} label={t.profile} prefix="gc-profile-view">{(id) => profileLabels[id]}</Tabs>
             <div className="gc-profile-panel" id="gc-profile-view-panel" role="tabpanel" data-view={profile} aria-labelledby={`gc-profile-view-${profile}`}>
               {profile === 'results' ? <>

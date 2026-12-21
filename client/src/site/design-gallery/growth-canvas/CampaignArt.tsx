@@ -1,4 +1,3 @@
-import { ArtworkImage } from './ArtworkImage';
 import email from './assets/lavender.webp';
 import social from './assets/aurea-social.webp';
 import story from './assets/aurea-story.webp';
@@ -16,7 +15,7 @@ export function CampaignArt({ format, labels, copy, emailDraft }: {
   const titles = { email: labels.emailTitle, social: labels.socialTitle, story: labels.storyTitle, reel: labels.reelTitle };
   const [w,h] = dimensions[format];
   return <div className="gc-campaign-art" data-format={format}>
-    <ArtworkImage src={campaignArt[format]} alt="" width={w} height={h} />
+    <img src={campaignArt[format]} alt="" width={w} height={h} loading="lazy" decoding="async" />
     <div className="gc-art-editorial">
       <small>{copy.brand}</small><strong>{emailDraft?.headline ?? titles[format]}</strong>
       {format === 'email' && <><p>{emailDraft?.body ?? labels.claim}</p><span>{labels.emailCta}</span></>}
