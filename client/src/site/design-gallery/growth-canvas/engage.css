@@ -65,9 +65,11 @@
 }
 @media(max-width: 599px) {
   .gc-bento { grid-template-columns: minmax(0,1fr); gap: 7px; }
-  .gc-proof { grid-column: auto; }
-  .gc-proof-heading { margin-block-end: 9px; }
-  .gc-section-heading { margin-block-end: 12px; }
+  .gc-proof { grid-column: auto; padding: 12px; }
+  .gc-proof-heading { margin-block-end: 8px; }
+  .gc-proof-heading p { font-size: 12.5px; }
+  .gc-section-heading { margin-block-end: 10px; }
+  .gc-engage .gc-proof-note { margin-block-start: 4px !important; }
   .gc-campaign-channels button { font-size: 11px; gap: 4px; padding-inline: 4px; }
   .gc-campaign-detail { padding: 7px; }
 }
