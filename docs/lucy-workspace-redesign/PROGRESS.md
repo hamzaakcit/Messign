@@ -214,3 +214,10 @@ Prototype screenshots were captured and inspected. No application tests were run
 ## Next action
 
 Submit the `paper-recheck` captures from source `64d248e0` to the owner for final visual baseline review. Keep Sprint 07 and production implementation paused. Do not merge PR #162.
+
+## Sprint 06 Paper follow-up · source candidate
+
+- PR #162 head `cd72ee7a` changes only the isolated `refine/prototype.html`, `prototype.css`, and `prototype-smoke.cjs`. The compact mobile Lucy note now states the uncertainty once, while the selected fields and both exact proposed outcomes remain. The prototype banner is shorter in EN/TR and still states that the data and interactions are simulated, the product is not live, and visual approval is pending. Desktop editing makes the paper work area fill its available height.
+- Source checks passed for EN/TR A/C/desk rendering, both proposal paths, explicit unsaved/save states, review role boundaries, malicious query escaping, and the photograph-hidden case. PostCSS parsed the stylesheet. The local Git blob SHAs matched the three files written to PR #162.
+- **No new rendered EN/TR frames exist for this source.** The local Playwright browser launch was rejected by the execution environment, and its local HTTP server could not bind a port. Browser access to the local `file:` prototype was blocked by URL policy. The `paper-recheck` images are from `64d248e0`; they show the previous state and must not be cited as proof of this pass. The first mobile viewport, 200% zoom, desktop fill, focus, overflow, screen reader, and physical device remain to be verified visually.
+- Keep final visual baseline approval open. Sprint 07, production UI, merge, and deploy remain paused. The next action is a permitted browser render of the exact PR head at EN/TR 1440 × 900, 390 × 844, 320 × 844, and 200% zoom, followed by owner review. Do not infer visual acceptance from source checks.
