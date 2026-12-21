@@ -56,7 +56,9 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   }
   if (dir === 'desk') {
     assert.match(home.body.className, /craft-folio/);
+    assert.match(home.body.className, /craft-air/);
     assert.doesNotMatch(render(base + '&state=home&craft=classic').body.className, /craft-folio/);
+    assert.doesNotMatch(render(base + '&state=home&craft=folio').body.className, /craft-air/);
     const air = render(base + '&state=home&craft=air');
     assert.match(air.body.className, /craft-air/);
     assert.match(air.app.innerHTML, lang === 'en' ? /The first line and button disagree/ : /İlk satır ve düğme uyuşmuyor/);
@@ -69,7 +71,7 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
     assert.match(home.app.innerHTML, /mail-block is-selected" data-block="cta"/);
     assert.doesNotMatch(home.app.innerHTML, /craft candidate|görsel aday|candidate-label/);
     assert.match(home.app.innerHTML, lang === 'en' ? /Is this campaign for one bouquet, or for the winter collection/ : /Bu kampanya tek buket için mi, kış koleksiyonu için mi/);
-    assert.match(home.app.innerHTML, lang === 'en' ? /The selected fields point to different offers/ : /Seçili alanlar farklı teklifleri anlatıyor/);
+    assert.match(home.app.innerHTML, lang === 'en' ? /The first line and button disagree/ : /İlk satır ve düğme uyuşmuyor/);
     assert.match(home.app.innerHTML, lang === 'en' ? /Explore the winter collection/ : /Kış koleksiyonunu keşfet/);
     assert.match(home.app.innerHTML, lang === 'en' ? /Returning customers can shop the winter bouquet through Sunday/ : /Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir/);
     assert.match(home.app.innerHTML, lang === 'en' ? /Review one-bouquet change/ : /Tek buket değişikliğini incele/);

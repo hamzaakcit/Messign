@@ -18,7 +18,7 @@
     const plain = q.get("plain") === "1";
     // Folio is the selected Paper refinement. Keep the previous Paper view for comparison.
     const craft = q.get("craft") !== "classic";
-    const craftAir = q.get("craft") === "air";
+    const craftAir = q.get("craft") !== "classic" && q.get("craft") !== "folio";
     const lang = q.get("lang") === "tr" ? "tr" : "en";
     const allowedStates = ["home", "customers", "journeys", "campaigns", "composer", "work", "selected", "copy", "image", "preview", "saved", "approval", "approved", "material", "review", "review-approved"];
     const state = allowedStates.includes(q.get("state")) ? q.get("state") : "home";
