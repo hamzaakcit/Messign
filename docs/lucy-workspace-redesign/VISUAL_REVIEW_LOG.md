@@ -376,3 +376,7 @@ Source `13c366cd` and fresh EN/TR captures are in `evidence/sprint-06/refine/cap
 ## Owner quality correction · 2026-12-21
 
 The owner judged the Folio/Air micro-refinement below the intended visual quality. Artifact Desk and Paper remain selected directions; the latest mobile variant is **not** an approved visual baseline or final candidate. The viewport and test evidence remains historical. Sprint 06 returns to a substantial creative pass across Home, editing, and review, with a second clearly labeled work type. See `evidence/sprint-06/refine/SPRINT_06_QUALITY_RESET.md`. Sprint 07, production UI, merge, and deployment remain paused.
+
+## Rejected creative composition study · 2026-12-21
+
+Two isolated Paper layouts, Decision Margin and Open Table, were rendered from source `945783b0` across EN/TR Home, edit, and review at 1440 × 900 and 390 × 844. Both were rejected by design critique before owner submission. They rearranged the same synthetic email without making Lucy's workspace substantially more distinctive. On mobile the decision fell below the first viewport. The review fixture also contradicted itself: the audience changed to all customers while the new first line still addressed returning customers. No visual baseline was approved. The temporary capture job and study source were removed from the working PR after critique; commit history and the short-lived CI artifact preserve the experiment. The next creative work must start from product-grounded work objects and correct state contracts, not another Lilyana layout variation.
