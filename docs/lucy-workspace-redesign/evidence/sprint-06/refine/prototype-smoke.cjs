@@ -57,6 +57,9 @@ for (const dir of ['a', 'c', 'desk']) for (const lang of ['en', 'tr']) {
   if (dir === 'desk') {
     assert.match(home.body.className, /craft-folio/);
     assert.doesNotMatch(render(base + '&state=home&craft=classic').body.className, /craft-folio/);
+    const air = render(base + '&state=home&craft=air');
+    assert.match(air.body.className, /craft-air/);
+    assert.match(air.app.innerHTML, lang === 'en' ? /The first line and button disagree/ : /İlk satır ve düğme uyuşmuyor/);
     assert.match(home.app.innerHTML, /class="desk-home"/);
     assert.match(home.app.innerHTML, /class="workspace"/);
     assert.match(home.app.innerHTML, /class="workbench"/);

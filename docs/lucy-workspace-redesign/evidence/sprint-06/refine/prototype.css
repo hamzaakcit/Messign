@@ -2288,3 +2288,33 @@ body.dir-desk.craft-folio,
     box-shadow: 0 8px 24px rgba(29, 32, 39, 0.095);
   }
 }
+
+/* Air study: retain the exact copy proposal, give the first mobile frame room. */
+@media (max-width: 720px) {
+  .dir-desk.craft-air .mobile-records {
+    gap: 0;
+    margin: 0 12px;
+    padding: 5px 0 0;
+    border-bottom: 1px solid #d7d3ca;
+  }
+  .dir-desk.craft-air .mobile-records button {
+    min-height: 32px;
+    padding: 4px 3px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .dir-desk.craft-air .mobile-records button:last-child { text-align: right; }
+  .dir-desk.craft-air .desk-home .workspace-bar .row .btn:not(.primary) {
+    border-color: transparent;
+    background: transparent;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .dir-desk.craft-air .desk-home .mail-hero { height: 74px; }
+  .dir-desk.craft-air .desk-home .lucy-compact { margin-top: 18px; }
+}
+@media (max-width: 360px) {
+  .dir-desk.craft-air .desk-home .mail-hero { height: 60px; }
+  .dir-desk.craft-air .desk-home .lucy-compact { margin-top: 14px; }
+}

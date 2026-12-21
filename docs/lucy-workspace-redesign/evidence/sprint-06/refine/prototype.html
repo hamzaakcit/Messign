@@ -18,6 +18,7 @@
     const plain = q.get("plain") === "1";
     // Folio is the selected Paper refinement. Keep the previous Paper view for comparison.
     const craft = q.get("craft") !== "classic";
+    const craftAir = q.get("craft") === "air";
     const lang = q.get("lang") === "tr" ? "tr" : "en";
     const allowedStates = ["home", "customers", "journeys", "campaigns", "composer", "work", "selected", "copy", "image", "preview", "saved", "approval", "approved", "material", "review", "review-approved"];
     const state = allowedStates.includes(q.get("state")) ? q.get("state") : "home";
@@ -30,7 +31,7 @@
     const dirty = !saved && (copyMode === "tight" || ["line", "headline", "buttonText", "image"].some((key) => q.has(key)));
     const role = q.get("role") === "reviewer" ? "reviewer" : "author";
     const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
-    document.body.className = "dir-" + dir + (plain ? " is-plain" : "") + (dir === "desk" && craft ? " craft-folio" : "");
+    document.body.className = "dir-" + dir + (plain ? " is-plain" : "") + (dir === "desk" && craft ? " craft-folio" : "") + (dir === "desk" && craftAir ? " craft-air" : "");
     document.documentElement.lang = lang;
 
     const copy = {
@@ -922,7 +923,7 @@
           ${unresolved ? `<aside class="lucy-compact">
             <p class="lucy-kicker">${copy.compactInsight}</p>
             <p class="lucy-reason">${copy.deskDecision}</p>
-            <p class="evidence-limit">${copy.lucyCompactReason}</p>
+            <p class="evidence-limit">${craftAir ? (lang === "tr" ? "İlk satır ve düğme uyuşmuyor." : "The first line and button disagree.") : copy.lucyCompactReason}</p>
             ${deskOutcomes()}
             <div class="row lucy-actions">
               <button class="btn" type="button" data-go="work">${copy.keepDraft}</button>

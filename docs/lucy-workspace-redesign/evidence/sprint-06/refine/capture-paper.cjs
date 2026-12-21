@@ -66,6 +66,8 @@ async function capture(browser, item) {
       for (const width of [1440, 390]) list.push({ name: `folio-plain-${lang}-${width}`, lang, width, height: width === 1440 ? 900 : 844, params: { craft: 'folio', plain: '1' } });
       list.push({ name: `folio-edit-${lang}-1440`, lang, width: 1440, height: 900, state: 'copy', params: { craft: 'folio', answer: 'bouquet', block: 'body', copy: 'tight' } });
       list.push({ name: `folio-review-${lang}-1440`, lang, width: 1440, height: 900, state: 'review', params: { craft: 'folio', role: 'reviewer' } });
+      for (const width of [390, 320]) list.push({ name: `air-home-${lang}-${width}`, lang, width, height: 844, params: { craft: 'air' } });
+      list.push({ name: `air-plain-${lang}-390`, lang, width: 390, height: 844, params: { craft: 'air', plain: '1' } });
     }
     for (const item of list) await capture(browser, item);
 
