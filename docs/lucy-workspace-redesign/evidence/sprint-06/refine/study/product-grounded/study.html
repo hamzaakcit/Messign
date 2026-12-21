@@ -9,7 +9,10 @@
 <body>
   <div id="app"></div>
   <script>
-    const q = new URLSearchParams(location.search);
+    // The public HTML preview wraps the raw file URL in its own query string.
+    const preview = location.host === 'htmlpreview.github.io';
+    const previewBase = preview ? location.href.split('study.html?')[0] + 'study.html?' : '';
+    const q = new URLSearchParams(preview ? location.search.split('study.html?')[1]?.replaceAll('%26','&') : location.search);
     const lang = q.get('lang') === 'tr' ? 'tr' : 'en';
     const mode = q.get('mode') === 'stage' ? 'stage' : 'ledger';
     const state = ['home','edit','review'].includes(q.get('state')) ? q.get('state') : 'home';
@@ -22,7 +25,7 @@
         resume:'Resume draft', editor:'Open editor', review:'Review version', back:'Back to Lucy', save:'Save version', unsaved:'Unsaved change', saved:'Draft version saved',
         context:'Task context', audience:'Audience', audienceValue:'Returning customers', channel:'Channel', channelValue:'Email', permission:'Permission', permissionValue:'Draft only',
         email:'EMAIL DRAFT', emailTitle:'Your cart is still here.', emailBody:'The pieces you saved are ready when you are. Take another look before they are gone.', emailCta:'Return to your cart', emailFooter:'A message from Still Objects · You can unsubscribe at any time.',
-        brand:'STILL OBJECTS', issue:'Lucy noticed a wording gap.', evidence:'The active journey has a second email step. The customer trail records sandbox sends and consent. The results panel says there are not enough mature customers to judge outcomes.',
+        brand:'STILL OBJECTS', issue:'Lucy noticed an unsupported claim.', evidence:'The draft says “before they are gone,” but no inventory source is attached. The customer trail records consent and sandbox sends; the journey results are not mature enough to judge outcomes.',
         limit:'I cannot tell whether new wording will improve conversion.', suggestion:'Your saved pieces are here when you are.', current:'Current first line', proposed:'Proposed first line', question:'Would you like to try this line in a new draft version?',
         task2:'JOURNEY PROPOSAL', journeyTitle:'Prepare version 2', journeyDetail:'Active version 1 stays untouched · two reminder steps · timing unchanged', inspect:'Inspect active journey',
         work:'In progress', next:'Next in your workspace', status:'DRAFT / NOT SENT', selected:'SELECTED LINE', tools:'First-line editor', use:'Use proposal', keep:'Keep current line',
@@ -39,7 +42,7 @@
         resume:'Taslağa dön', editor:'Editörü aç', review:'Sürümü incele', back:'Lucy’ye dön', save:'Sürümü kaydet', unsaved:'Kaydedilmemiş değişiklik', saved:'Taslak sürüm kaydedildi',
         context:'Görev bağlamı', audience:'Kitle', audienceValue:'Geri dönen müşteriler', channel:'Kanal', channelValue:'E-posta', permission:'Yetki', permissionValue:'Yalnızca taslak',
         email:'E-POSTA TASLAĞI', emailTitle:'Sepetiniz hâlâ burada.', emailBody:'Kaydettiğiniz parçalar sizi bekliyor. Tükenmeden önce bir kez daha göz atın.', emailCta:'Sepetime dön', emailFooter:'Still Objects’tan bir mesaj · Dilediğiniz zaman abonelikten çıkabilirsiniz.',
-        brand:'STILL OBJECTS', issue:'Lucy metinde bir boşluk gördü.', evidence:'Aktif yolculukta ikinci bir e-posta adımı var. Müşteri geçmişinde test gönderimleri ve izin kaydı görünüyor. Sonuçları değerlendirmek için henüz yeterli olgunlaşmış müşteri yok.',
+        brand:'STILL OBJECTS', issue:'Lucy doğrulanmamış bir iddia gördü.', evidence:'Taslakta “Tükenmeden önce” yazıyor; bağlı bir stok kaynağı yok. Müşteri geçmişinde izin ve test gönderimleri var. Yolculuk sonuçları değerlendirme için henüz olgunlaşmadı.',
         limit:'Yeni metnin dönüşümü artıracağını söyleyemem.', suggestion:'Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.', current:'Mevcut ilk satır', proposed:'Önerilen ilk satır', question:'Bu satırı yeni bir taslak sürümde denemek ister misiniz?',
         task2:'YOLCULUK ÖNERİSİ', journeyTitle:'Sürüm 2’yi hazırla', journeyDetail:'Aktif sürüm 1 değişmez · iki hatırlatma adımı · zamanlama aynı', inspect:'Aktif yolculuğu incele',
         work:'Devam eden iş', next:'Çalışma alanında sıradaki', status:'TASLAK / GÖNDERİLMEDİ', selected:'SEÇİLİ SATIR', tools:'İlk satır editörü', use:'Öneriyi kullan', keep:'Mevcut satırı koru',
@@ -52,7 +55,7 @@
     }[lang];
     document.documentElement.lang=lang;
     document.body.className=`mode-${mode} state-${state}${noBrand?' no-brand':''}`;
-    const url=(s)=>`?mode=${mode}&lang=${lang}&state=${s}${noBrand?'&plain=1':''}`;
+    const url=(s)=>preview ? `${previewBase}mode=${mode}%26lang=${lang}%26state=${s}${noBrand?'%26plain=1':''}` : `?mode=${mode}&lang=${lang}&state=${s}${noBrand?'&plain=1':''}`;
     const email=(changed=false)=>`<div class="email" aria-label="${t.email}"><div class="email-head"><span>${noBrand?'ARCHIVE / 02':t.brand}</span><span>02 / 04</span></div><div class="email-visual"><span class="visual-number">02</span><span class="visual-orbit orbit-one"></span><span class="visual-orbit orbit-two"></span><span class="visual-caption">A quiet return to<br>the things you chose.</span></div><div class="email-copy"><span class="micro">${t.email}</span><h2>${t.emailTitle}</h2><p class="selected-line">${changed?t.suggestion:t.emailBody}</p><span class="email-button">${t.emailCta} <b>↗</b></span></div><div class="email-foot">${t.emailFooter}</div></div>`;
     const nav=`<header class="top"><a class="wordmark" href="${url('home')}"><span class="mark">✦</span><span>${noBrand?'WORKSPACE':t.product}</span></a><span class="top-center">${t.workspace} <i>/</i> ${t.trail}</span><nav><a href="${url('home')}">${t.home}</a><span>${t.projects}</span><span>${t.engagement}</span></nav><span class="avatar">HA</span></header>`;
     const record=`<div class="record"><span>${t.version}</span><span class="status-dot">${t.status}</span></div>`;
@@ -60,10 +63,11 @@
     const lucy=`<section class="lucy"><div class="lucy-head"><span class="lucy-symbol">✳</span><span>LUCY / ${t.source}</span></div><h2>${t.issue}</h2><p>${t.evidence}</p><p class="limit">${t.limit}</p><div class="proposal"><small>${t.proposed}</small><strong>“${t.suggestion}”</strong></div><div class="lucy-actions"><a class="text-action" href="${url('edit')}">${t.question} <span>↗</span></a></div></section>`;
     let main='';
     if(state==='home') main=`<div class="home-intro"><span class="eyebrow">${t.work} <span class="line"></span> ${t.trail}</span><h1>${t.task}</h1><p>${t.sub}</p><a class="primary" href="${url('edit')}">${t.resume}<span>↗</span></a></div><div class="artifact">${record}${email()}</div>${lucy}<aside class="secondary"><div><small>${t.next} / 02</small><strong>${t.journeyTitle}</strong><p>${t.journeyDetail}</p></div><span class="secondary-icon">↗</span></aside><div class="record-links"><span>${t.records}</span><a href="#sources">${t.customers}</a><a href="#sources">${t.journeys}</a><a href="#sources">${t.campaigns}</a></div>`;
-    if(state==='edit') main=`<div class="edit-intro"><a class="back" href="${url('home')}">← ${t.back}</a><span class="eyebrow">${t.version} · ${t.unsaved}</span><h1>${t.tools}</h1><p>${t.editHint}</p>${context}</div><div class="artifact">${record}${email()}</div><section class="editing">${lucy}<div class="field"><span class="micro">${t.selected} / ${t.current}</span><div class="original">${t.emailBody}</div><label for="line">${t.proposed}</label><textarea id="line">${t.suggestion}</textarea><div class="edit-actions"><button class="primary" id="use">${t.use}<span>↗</span></button><a href="${url('home')}">${t.keep}</a></div><p class="hint">${t.simulation}</p></div></section>`;
+    if(state==='edit') main=`<div class="edit-intro"><a class="back" href="${url('home')}">← ${t.back}</a><span class="eyebrow">${t.version} · ${t.unsaved}</span><h1>${t.tools}</h1><p>${t.editHint}</p>${context}</div><div class="artifact">${record}${email()}</div><section class="editing">${lucy}<div class="field"><span class="micro">${t.selected} / ${t.current}</span><div class="original">${t.emailBody}</div><label for="line">${t.proposed}</label><textarea id="line">${t.suggestion}</textarea><div class="edit-actions"><button class="primary" id="use">${t.use}<span>↗</span></button><button id="save" disabled>${t.save}</button><a href="${url('home')}">${t.keep}</a></div><p class="hint">${t.simulation}</p></div></section>`;
     if(state==='review') main=`<div class="review-intro"><a class="back" href="${url('edit')}">← ${t.editor}</a><span class="eyebrow">${t.version} · ${t.saved}</span><h1>${t.reviewTitle}</h1><p>${t.reviewSub}</p>${context}</div><section class="comparison"><div class="version old"><small>01 / ${t.previous}</small><strong>${t.emailBody}</strong></div><div class="version new"><small>02 / ${t.draft}</small><strong>${t.suggestion}</strong></div></section><div class="review-artifact">${email(true)}</div><section class="review-decision"><h2>${t.approval}</h2><p>${t.difference}</p><button class="primary" disabled>${t.approve}</button><div class="blocked"><button disabled>${t.schedule}</button><span>${t.blocked}</span></div><div class="blocked"><button disabled>${t.send}</button><span>${t.blocked}</span></div></section>`;
     document.getElementById('app').innerHTML=`<div class="prototype">${t.prototype}</div>${nav}<main class="layout">${main}</main><footer id="sources"><span>${t.source}</span><span>01 ${t.source1}</span><span>02 ${t.source2}</span><span>03 ${t.source3}</span></footer>`;
-    document.querySelector('#use')?.addEventListener('click',()=>{document.querySelector('.selected-line').textContent=document.querySelector('#line').value;document.querySelector('.record .status-dot').textContent=t.unsaved;document.querySelector('.field .hint').textContent=t.simulation;});
+    document.querySelector('#use')?.addEventListener('click',()=>{document.querySelector('.selected-line').textContent=document.querySelector('#line').value;document.querySelector('.record .status-dot').textContent=t.unsaved;document.querySelector('#save').disabled=false;});
+    document.querySelector('#save')?.addEventListener('click',()=>{location.href=url('review');});
   </script>
 </body>
 </html>
