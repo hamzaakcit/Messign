@@ -353,4 +353,10 @@ Candid findings on `64d248e0`:
 
 ## Later sprints
 
+## Sprint 06 Paper source follow-up · 2026-12-21
+
+PR #162 source head `cd72ee7a` contains a shorter EN/TR prototype banner and compact mobile Lucy explanation. The full selected first line, button, question, and the exact two proposed outcomes remain in source. The desktop editor work surface is set to grow with its viewport. The localized source smoke test and CSS parser passed; the changed blob SHAs match the local tested files.
+
+No new EN/TR screenshots were produced. The local browser process was denied by the execution environment; a local server could not bind; the local `file:` URL was blocked by browser policy. Earlier `captures/paper-recheck/` images are from `64d248e0` and remain historical comparison only. First-screen spacing, 200% reflow, editor surface fill, contrast, focus, and overflow are unverified for `cd72ee7a`. This is a source candidate, not final visual evidence or approval.
+
 Artifact Desk is selected as the direction and Paper as the visual treatment. Final visual baseline approval and separate Sprint 07 authorization remain open. Future evidence follows [planning/VISUAL_EVIDENCE_STANDARD.md](./planning/VISUAL_EVIDENCE_STANDARD.md) and [planning/VISUAL_APPROVAL_PROTOCOL.md](./planning/VISUAL_APPROVAL_PROTOCOL.md).
