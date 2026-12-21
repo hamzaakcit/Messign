@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const assert = require('node:assert/strict');
 
 async function main() {
   const browser = await chromium.launch({ headless: true });
@@ -28,6 +29,7 @@ async function main() {
             };
             return { body: document.body.className, scrollWidth: document.documentElement.scrollWidth, viewport: innerWidth, primary: bounds('.home-intro .primary'), artifact: bounds('.artifact'), lucy: bounds('.lucy'), proposal: bounds('.proposal'), comparison: bounds('.comparison'), decision: bounds('.review-decision') };
           });
+          assert.ok(metrics.scrollWidth <= metrics.viewport, `${name}: horizontal overflow`);
           rows.push({ name, ...metrics });
           await page.close();
         }
@@ -42,6 +44,23 @@ async function main() {
         await page.close();
       }
     }
+  }
+  for (const lang of ['en', 'tr']) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const url = new URL(`file://${path.join(root, 'study.html')}`);
+    for (const [key, val] of Object.entries({ mode: 'folio', lang, state: 'edit' })) url.searchParams.set(key, val);
+    await page.goto(url.toString());
+    assert.equal(await page.locator('#save').isDisabled(), true);
+    const proposal = lang === 'en' ? 'Your selected pieces are ready.' : 'Seçtiğiniz parçalar sizi bekliyor.';
+    await page.locator('#line').fill(proposal);
+    await page.locator('#use').click();
+    assert.equal(await page.locator('.selected-line').innerText(), proposal);
+    assert.equal(await page.locator('#save').isEnabled(), true);
+    await page.locator('#save').click();
+    assert.ok(page.url().includes('state=review'));
+    assert.equal(await page.locator('.version.new strong').innerText(), proposal);
+    assert.equal(await page.locator('.review-decision .primary').isDisabled(), true);
+    await page.close();
   }
   await fs.writeFile(path.join(out, 'metrics.json'), JSON.stringify(rows, null, 2));
   await browser.close();
