@@ -42,7 +42,7 @@ async function capture(browser, item) {
       footer: box('.desk-ledger'),
     };
   });
-  records.push({ name: item.name, source: process.env.GITHUB_SHA || 'local', ...metric });
+  records.push({ name: item.name, source: process.env.SOURCE_SHA || process.env.GITHUB_SHA || 'local', ...metric });
   await context.close();
 }
 
