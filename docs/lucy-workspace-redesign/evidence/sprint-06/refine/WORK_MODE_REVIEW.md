@@ -26,7 +26,7 @@
 
 The current email button, exact bouquet sentence, and review action also fit in those four frames. The *collection* outcome is lower in the natural scroll (its review action starts after 1020 px). At 720 × 450, home still places Lucy's question below the first viewport. Opening bouquet review focuses the selected line at 16–73 px and shows the exact proposed sentence and Use/Keep actions in that short viewport. Users can scroll back to the email context. The simulated 320 × 480 focused field shows the selected line at 83–160 px, the field at 308–367 px, and actions at 377–437 px.
 
-The interaction walkthrough confirmed that Review does not apply a change, Use leaves an unsaved draft, and Save clears the unsaved state. `node prototype-smoke.cjs` passed locally. The visual proof job, marketing smoke, and production build passed on the captured source. The full type-check/test job was still running at report drafting and should be read from the run before claiming success.
+The interaction walkthrough confirmed that Review does not apply a change, Use leaves an unsaved draft, and Save clears the unsaved state. `node prototype-smoke.cjs` passed locally. The visual proof job, marketing smoke, production build, and client/server type checks passed on the captured source. The full unit-test job failed one client test: `localizedRoutes.test.tsx` expected `noindex` on an unknown English route and received `undefined` (1 failed, 1,221 passed). Server tests passed 2,875 with 10 skipped; SDK tests passed 117. This PR did not change public-site application or test code. Whether the client failure is a baseline defect or transient remains unverified.
 
 ## Design critique and open gate
 
