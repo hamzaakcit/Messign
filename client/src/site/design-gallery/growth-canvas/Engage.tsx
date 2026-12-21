@@ -10,6 +10,24 @@ import './engage.css';
 const campaignChannels = ['email', 'sms', 'whatsapp', 'push'] as const;
 const profileViews = ['profile', 'segment', 'results'] as const;
 
+function ChannelPreview({ channel, copy }: { channel: typeof campaignChannels[number]; copy: GrowthCopy }) {
+  const s = copy.stories.recovery;
+  if (channel === 'email') return <div className="gc-ch gc-ch-email" data-channel="email">
+    <p className="gc-ch-subject"><small>{copy.subject}</small><strong>{s.title}</strong></p>
+    <p>{s.message}</p>
+    <span className="gc-ch-cta">{s.action}<ArrowRight size={13} aria-hidden /></span>
+  </div>;
+  if (channel === 'sms') return <div className="gc-ch gc-ch-sms" data-channel="sms">
+    <span className="gc-ch-bubble">{s.compact}</span><small>{copy.now}</small>
+  </div>;
+  if (channel === 'whatsapp') return <div className="gc-ch gc-ch-wa" data-channel="whatsapp">
+    <span className="gc-ch-bubble">{s.message}</span><span className="gc-ch-reply">{s.action}</span><small>{copy.now}</small>
+  </div>;
+  return <div className="gc-ch gc-ch-push" data-channel="push">
+    <div className="gc-ch-note"><div className="gc-ch-head"><b>{copy.safari}</b><small>{copy.now}</small></div><strong>{s.title}</strong><p>{s.message}</p></div>
+  </div>;
+}
+
 export function JourneyPath({ labels, copy, title }: {
   labels: RefinementCopy['engage']; copy: GrowthCopy; title?: string;
 }) {
@@ -63,10 +81,7 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
               </div>
               <div className="gc-campaign-detail" aria-live="polite">
                 <span className="gc-campaign-audience"><UserRound size={14} aria-hidden />{labels.audience}</span>
-                <div className="gc-campaign-message" data-channel={channel} key={channel}>
-                  <strong>{copy.safari}</strong>
-                  <p>{channel === 'sms' || channel === 'push' ? copy.stories.recovery.compact : copy.stories.recovery.message}</p>
-                </div>
+                <ChannelPreview channel={channel} copy={copy} />
                 <div className="gc-review-line"><Check size={14} aria-hidden /><span>{labels.eligible}</span><span>{labels.mapping}</span></div>
               </div>
             </div>
