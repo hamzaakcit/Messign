@@ -231,6 +231,33 @@ export async function createPushCampaign(
 }
 
 /**
+ * Counts, without queuing anything, how many active subscriptions a rule would currently match — the same
+ * join `queueSends` uses, as a COUNT instead of an INSERT. Lets an admin see what a campaign would reach
+ * before committing to create (and, for an unscheduled campaign, immediately send) it. A live number, not a
+ * snapshot: the real count at send time can differ if visitors subscribe, unsubscribe, or match the rule
+ * differently between this call and dispatch.
+ */
+export async function estimatePushAudience(orgId: string, installationId: string, rawRule: unknown): Promise<number> {
+  return withEngageTenant(orgId, async (c) => {
+    await loadInstallationOrigin(c, orgId, installationId);
+    const rule = rawRule === undefined ? { all: true as const } : parseAudienceRule(rawRule);
+    if (!rule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
+    const compiled = compileAudienceRule(rule, 3);
+    const result = await c.query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM engage.website_visitors v
+         JOIN engage.website_push_subscriptions sub
+           ON sub.visitor_id = v.id AND sub.installation_id = v.installation_id AND sub.status = 'active'
+        WHERE v.organization_id = $1 AND v.installation_id = $2
+          AND v.revoked_at IS NULL AND v.storage_withdrawn_at IS NULL AND v.expires_at > now()
+          AND (${compiled.where})`,
+      [orgId, installationId, ...compiled.params],
+    );
+    return Number(result.rows[0]?.n ?? 0);
+  });
+}
+
+/**
  * Resolves the audience rule against eligible visitors, joins to each one's active subscription, and
  * inserts one queued send per subscription — one INSERT ... SELECT, no visitor list ever materialized in
  * this process. ON CONFLICT DO NOTHING makes this safe to call again for the same campaign (it never will

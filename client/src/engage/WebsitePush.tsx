@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bell, ChevronDown, Pause, Play, Plus, Send, Users, X } from 'lucide-react';
 import {
-  cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
+  cancelPushCampaign, createPushCampaign, estimatePushAudience, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
   pausePushCampaign, resumePushCampaign, sendTestPushNotification,
   type AudienceRule, type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus,
   type SendTestPushInput, type WebsiteInstallation,
@@ -110,6 +110,13 @@ function conditionIssue(c: Condition): string | null {
   return null;
 }
 
+/** `undefined` means "all eligible subscribers" — the same meaning `buildInput` gives the server. */
+function audienceRuleFrom(allEligible: boolean, combinator: 'and' | 'or', conditions: Condition[]): AudienceRule | undefined {
+  const rules = conditions.map(conditionToRule);
+  if (allEligible || rules.length === 0) return undefined;
+  return rules.length === 1 ? rules[0] : ({ [combinator]: rules } as AudienceRule);
+}
+
 function conditionToRule(c: Condition): AudienceRule {
   const days = Number(c.days);
   switch (c.type) {
@@ -212,6 +219,37 @@ function AudienceBuilder({ allEligible, setAllEligible, combinator, setCombinato
   );
 }
 
+/** A live count of how many active subscriptions the current audience selection matches, shown before the
+ * admin commits to creating (and, for an unscheduled campaign, immediately sending) the campaign. Debounced
+ * so typing a days value or an event name doesn't fire a request per keystroke. */
+function AudienceEstimate({ installationId, allEligible, combinator, conditions }: {
+  installationId: string; allEligible: boolean; combinator: 'and' | 'or'; conditions: Condition[];
+}): JSX.Element {
+  const invalid = !allEligible && conditions.some((c) => conditionIssue(c) !== null);
+  const rule = audienceRuleFrom(allEligible, combinator, conditions);
+  const key = JSON.stringify(rule ?? { all: true });
+  const [debouncedRule, setDebouncedRule] = useState(rule);
+  const [debouncedKey, setDebouncedKey] = useState(key);
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedRule(rule); setDebouncedKey(key); }, 400);
+    return () => clearTimeout(t);
+  }, [key, rule]);
+  const q = useQuery({
+    queryKey: ['engage', 'website', 'push-audience-estimate', installationId, debouncedKey],
+    queryFn: () => estimatePushAudience(installationId, debouncedRule),
+    enabled: !invalid,
+    staleTime: 10_000,
+  });
+  if (invalid) return <p className="text-xs text-app-muted">Fix the condition above to see an estimate.</p>;
+  return (
+    <p className="text-xs text-app-muted" data-testid="push-audience-estimate" aria-live="polite">
+      {q.isPending ? 'Estimating audience…'
+        : q.isError ? 'Could not estimate the audience.'
+        : `~${q.data} eligible subscriber${q.data === 1 ? '' : 's'} right now`}
+    </p>
+  );
+}
+
 function validActions(actions: Array<{ action: string; title: string }>): PushAction[] {
   return actions.filter((a) => a.action.trim() && a.title.trim()).map((a) => ({ action: a.action.trim(), title: a.title.trim() }));
 }
@@ -291,10 +329,7 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
   });
 
   function buildInput(): CreatePushCampaignInput {
-    const rules = conditions.map(conditionToRule);
-    const audienceRule: AudienceRule | undefined = allEligible || rules.length === 0
-      ? undefined
-      : rules.length === 1 ? rules[0] : { [combinator]: rules } as AudienceRule;
+    const audienceRule = audienceRuleFrom(allEligible, combinator, conditions);
     return {
       name: name.trim(),
       title: title.trim(),
@@ -357,6 +392,9 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
           </fieldset>
           <Field label="Audience">
             <AudienceBuilder allEligible={allEligible} setAllEligible={setAllEligible} combinator={combinator} setCombinator={setCombinator} conditions={conditions} setConditions={setConditions} />
+            <div className="mt-2">
+              <AudienceEstimate installationId={installation.id} allEligible={allEligible} combinator={combinator} conditions={conditions} />
+            </div>
           </Field>
           <Field label="Send" hint="Leave blank to send as soon as this is created">
             <input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={inputClass} data-testid="push-scheduled-at" />

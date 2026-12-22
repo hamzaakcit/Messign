@@ -14,7 +14,7 @@ import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
 import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
 import { handlePushClick } from './pushClick.js';
 import {
-  cancelPushCampaign, createPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
+  cancelPushCampaign, createPushCampaign, estimatePushAudience, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type CreatePushCampaignInput,
 } from './pushCampaigns.js';
 import { listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
@@ -271,6 +271,15 @@ websiteAdminRouter.post('/installations/:id/push-campaigns/:campaignId/resume', 
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await resumePushCampaign(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/push-audience-estimate', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const body = (req.body ?? {}) as { audienceRule?: unknown };
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ estimate: await estimatePushAudience(req.engageUser!.organizationId, req.params.id!, body.audienceRule) });
   });
 });
 

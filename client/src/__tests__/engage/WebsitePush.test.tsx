@@ -48,6 +48,7 @@ function campaign(over: Record<string, unknown> = {}) {
 }
 
 function lists(url: string, method: string): Response | null {
+  if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3 });
   if (method !== 'GET') return null;
   if (url.includes('/engage/profiles')) return json({ profiles: [], nextCursor: null });
   if (url.endsWith('/engage/templates')) return json({ templates: [] });
@@ -149,6 +150,33 @@ describe('website push campaigns', () => {
 
     await waitFor(() => expect(posted).not.toBeNull());
     expect(posted!.audienceRule).toEqual({ performed_event: { name: 'add_to_cart', withinDays: 5 } });
+  });
+
+  it('shows a live audience estimate that updates as the audience selection changes', async () => {
+    const estimateCalls: unknown[] = [];
+    mockApi((url, method, body) => {
+      if (url.includes('/push-audience-estimate') && method === 'POST') {
+        estimateCalls.push(body);
+        return json({ estimate: estimateCalls.length === 1 ? 7 : 1 });
+      }
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    fireEvent.click(screen.getByTestId('push-new'));
+    await screen.findByTestId('push-name');
+    expect(await screen.findByTestId('push-audience-estimate')).toHaveTextContent('7 eligible subscribers');
+
+    fireEvent.click(screen.getByTestId('audience-custom'));
+    fireEvent.click(screen.getByTestId('audience-add-condition'));
+    const row = screen.getByTestId('audience-condition');
+    fireEvent.change(within(row).getByLabelText('Condition type'), { target: { value: 'performed_event' } });
+    fireEvent.change(within(row).getByLabelText('Event name'), { target: { value: 'add_to_cart' } });
+
+    await waitFor(() => expect(screen.getByTestId('push-audience-estimate')).toHaveTextContent('1 eligible subscriber'), { timeout: 2000 });
+    const lastBody = estimateCalls[estimateCalls.length - 1] as Record<string, unknown>;
+    expect(lastBody.audienceRule).toEqual({ performed_event: { name: 'add_to_cart', withinDays: 7 } });
   });
 
   it('refuses to submit without a name or title, and never calls the server', async () => {
