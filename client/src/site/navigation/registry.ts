@@ -94,17 +94,17 @@ export function navigationHref(route: PublicRouteId | undefined, locale: LocaleE
   return parent?.status === 'page' ? releasePath(parent.path, locale) + '#' + entry.fragment : null;
 }
 
-export function availableGroups(menu: MenuId, locale: LocaleEntry) {
+export function availableGroups(menu: MenuId, locale: LocaleEntry, resolve: typeof navigationHref = navigationHref) {
   return NAVIGATION[menu].groups.map(({ id, items }) => ({
     id,
     items: items.flatMap(({ id: key, route, anchor }) => {
-      const href = navigationHref(route, locale, anchor);
+      const href = resolve(route, locale, anchor);
       return href ? [{ id: key, href }] : [];
     }),
   })).filter(({ items }) => items.length > 0);
 }
 
-export function menuOverview(menu: MenuId, locale: LocaleEntry) {
+export function menuOverview(menu: MenuId, locale: LocaleEntry, resolve: typeof navigationHref = navigationHref) {
   const config: Menu = NAVIGATION[menu];
-  return navigationHref(config.overview, locale);
+  return resolve(config.overview, locale);
 }
