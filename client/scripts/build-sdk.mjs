@@ -27,6 +27,28 @@ fs.rmSync(outDir, { recursive: true, force: true });
 if (!dev) fs.rmSync(path.join(repo, 'client', 'public', 'sdk', 'v1-dev'), { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
+// Phase 8C: the pop-up renderer is a second, lazily-loaded chunk, built first so its content hash can be
+// compiled into the main runtime. A page that never calls Messign('popups') never fetches this file.
+const builtPopupChunk = await esbuild.build({
+  absWorkingDir: repo,
+  entryPoints: [path.join(repo, 'sdk', 'src', 'popup-entry.ts')],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2018',
+  minify: true,
+  sourcemap: false,
+  legalComments: 'none',
+  write: false,
+  banner: { js: '/* Messign website SDK v1 - pop-up campaigns chunk. */' },
+});
+const popupChunkJs = builtPopupChunk.outputFiles[0].text;
+if (popupChunkJs.includes('sourceMappingURL')) {
+  throw new Error('Refusing to write a popup chunk that references a source map');
+}
+const popupChunkHash = crypto.createHash('sha256').update(popupChunkJs).digest('hex').slice(0, 10);
+const popupChunkName = `messign-popups.${popupChunkHash}.js`;
+
 const built = await esbuild.build({
   absWorkingDir: repo,
   entryPoints: [path.join(repo, 'sdk', 'src', 'runtime.ts')],
@@ -41,6 +63,7 @@ const built = await esbuild.build({
   define: {
     __MESSIGN_API_ORIGIN__: JSON.stringify(apiOrigin),
     __MESSIGN_SDK_MAJOR__: JSON.stringify('v1'),
+    __MESSIGN_POPUP_CHUNK__: JSON.stringify(popupChunkName),
   },
   banner: { js: '/* Messign website SDK v1. The loader URL stays stable. */' },
 });
@@ -53,6 +76,7 @@ const hash = crypto.createHash('sha256').update(js).digest('hex').slice(0, 10);
 const runtimeName = `messign.${hash}.js`;
 const loader = loaderSource(runtimeName);
 fs.writeFileSync(path.join(outDir, runtimeName), js);
+fs.writeFileSync(path.join(outDir, popupChunkName), popupChunkJs);
 fs.writeFileSync(path.join(outDir, 'loader.js'), loader);
 
 // The service worker (Phase 7b) is not loaded by the loader above — the tenant copies it to their own
@@ -91,6 +115,9 @@ console.log(JSON.stringify({
   loaderGzip: gzipSize(loader),
   runtimeBytes: Buffer.byteLength(js),
   runtimeGzip: gzipSize(js),
+  popupChunk: popupChunkName,
+  popupChunkBytes: Buffer.byteLength(popupChunkJs),
+  popupChunkGzip: gzipSize(popupChunkJs),
   pushWorkerBytes: Buffer.byteLength(workerJs),
   pushWorkerGzip: gzipSize(workerJs),
 }));
