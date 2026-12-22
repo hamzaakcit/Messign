@@ -50,7 +50,8 @@
     },
     "readdir-glob": {
       "minimatch": "^11.0.13"
-    }
+    },
+    "domutils": "^4.1.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
