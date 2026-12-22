@@ -65,3 +65,5 @@
 .gc-shell .mn-header .ms-language a:hover { background: rgba(255, 255, 255, .1); }
 .gc-shell .mn-header .ms-language a[aria-current] { color: #9fc0ff; background: rgba(159, 192, 255, .16); }
 .gc-shell .mn-drawer .mn-category svg, .gc-shell .mn-drawer .mn-group__toggle svg { color: #9fc0ff; }
+/* The compact language control is a transparent native select over a globe icon; the icon must read on the dark header. */
+.gc-shell .mn-header .ms-language, .gc-shell .mn-header .ms-language__icon { color: var(--mn-muted); }
