@@ -301,6 +301,16 @@ export async function createPushCampaign(installationId: string, input: CreatePu
   });
 }
 
+/** How many active subscriptions a rule currently matches — a live count, not a snapshot, meant to be
+ * shown before creating (and, for an unscheduled campaign, immediately sending) it. */
+export async function estimatePushAudience(installationId: string, audienceRule?: AudienceRule): Promise<number> {
+  const body = await fetchAPI<{ estimate: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
+    method: 'POST',
+    body: JSON.stringify({ audienceRule }),
+  });
+  return body.estimate;
+}
+
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
 export async function cancelPushCampaign(installationId: string, campaignId: string): Promise<PushCampaign> {
   return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}/cancel`, {

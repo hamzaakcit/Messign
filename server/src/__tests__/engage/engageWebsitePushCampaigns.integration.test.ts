@@ -313,4 +313,64 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
     );
     expect(events.rows).toHaveLength(1);
   });
+
+  describe('audience estimate', () => {
+    async function estimate(t: Tn, inst: Inst, audienceRule?: unknown) {
+      return app.http(`/website/installations/${inst.id}/push-audience-estimate`, { token: t.admin, body: { audienceRule } });
+    }
+
+    it('counts matching active subscriptions without queuing or creating anything', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      await subscribe(inst);
+      await subscribe(inst);
+      const r = await estimate(t, inst);
+      expect(r.status).toBe(200);
+      expect(r.json.estimate).toBe(2);
+      const campaigns = await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_push_campaigns WHERE installation_id = $1`, [inst.id]);
+      expect(campaigns.rows[0]!.n).toBe(0);
+      const sends = await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_push_sends WHERE organization_id = $1`, [t.org]);
+      expect(sends.rows[0]!.n).toBe(0);
+    });
+
+    it('matches the exact count createPushCampaign would have queued, for the same rule', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const shopper = await subscribe(inst);
+      const browser = await subscribe(inst);
+      await seedEvent(inst, shopper.visitorId, 'add_to_cart');
+      const rule = { performed_event: { name: 'add_to_cart', withinDays: 7 } };
+      const r = await estimate(t, inst, rule);
+      expect(r.json.estimate).toBe(1);
+      const created = await campaign(t, inst, { audienceRule: rule });
+      expect(created.json.recipientsQueued).toBe(1);
+    });
+
+    it('does not require the published policy to include website_marketing, unlike creating a campaign', async () => {
+      const t = await tenant();
+      const inst = await install(t, ['essential', 'analytics']); // no website_marketing published
+      const r = await estimate(t, inst);
+      expect(r.status).toBe(200);
+      expect(r.json.estimate).toBe(0);
+      const asCampaign = await campaign(t, inst);
+      expect(asCampaign.status).toBe(409);
+      expect(asCampaign.json.code).toBe('category_not_published');
+    });
+
+    it('rejects a malformed audienceRule the same way campaign creation does', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const r = await estimate(t, inst, { not_a_real_rule: true });
+      expect(r.status).toBe(400);
+      expect(r.json.code).toBe('invalid');
+    });
+
+    it('refuses another tenant\'s installation', async () => {
+      const a = await tenant();
+      const b = await tenant();
+      const instA = await install(a);
+      const r = await app.http(`/website/installations/${instA.id}/push-audience-estimate`, { token: b.admin, body: {} });
+      expect(r.status).toBe(404);
+    });
+  });
 });
