@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useEffect } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { SiteFooter } from '../../SiteFooter';
@@ -17,6 +17,7 @@ import { Engage } from './Engage';
 import { Experience } from './Experience';
 import { Global } from './Global';
 import { Lucy } from './Lucy';
+import { LucyStudio } from './LucyStudio';
 import { Solutions } from './Solutions';
 import { growthCopy } from './copy';
 import { refinementCopy } from './refinementCopy';
@@ -24,18 +25,11 @@ import { runner } from './media';
 
 const PublicPages = lazy(() => import('../../release/PublicReleaseRoutes').then((pages) => ({ default: pages.PublicReleaseRoutes })));
 
-function Home() {
-  const locale = useLocale();
+function Frame({ children }: { children: ReactNode }) {
   const catalog = useCatalog();
-  const lang = locale.id === 'tr' ? 'tr' : 'en';
-  const copy = growthCopy[lang];
-  const labels = refinementCopy[lang];
   const { pathname, hash } = useLocation();
   useHashNavigation();
 
-  useEffect(() => {
-    document.title = copy.title;
-  }, [copy.title]);
   useEffect(() => {
     if (takeContentFocusRequest(pathname) && !hash) document.getElementById('content')?.focus({ preventScroll: true });
   }, [pathname, hash]);
@@ -43,22 +37,37 @@ function Home() {
   return <div className="ms-site gc-shell">
     <a className="gc-skip" href="#content">{catalog.chrome.skipToContent}</a>
     <NavigationHeader isAuthenticated={false} campaignImage={runner} />
-    <main id="content" className="gc-main" tabIndex={-1}>
-      <Canvas copy={copy} labels={labels.hero} />
-      <Engage copy={copy} labels={labels.engage} locale={locale.id} apiLabels={labels.global} />
-      <Lucy copy={copy} labels={labels.lucy} />
-      <Experience copy={copy} labels={labels} />
-      <Global copy={copy} labels={labels.global} />
-      <Solutions copy={copy} />
-    </main>
+    <main id="content" className="gc-main" tabIndex={-1}>{children}</main>
     <SiteFooter />
   </div>;
+}
+
+function Home() {
+  const locale = useLocale();
+  const lang = locale.id === 'tr' ? 'tr' : 'en';
+  const copy = growthCopy[lang];
+  const labels = refinementCopy[lang];
+
+  useEffect(() => {
+    document.title = copy.title;
+  }, [copy.title]);
+
+  return <>
+    <Canvas copy={copy} labels={labels.hero} />
+    <Engage copy={copy} labels={labels.engage} locale={locale.id} apiLabels={labels.global} />
+    <Lucy copy={copy} labels={labels.lucy} />
+    <Experience copy={copy} labels={labels} />
+    <Global copy={copy} labels={labels.global} />
+    <Solutions copy={copy} />
+  </>;
 }
 
 function ReviewRoutes() {
   const { pathname, search, hash } = useLocation();
   const page = publicResponse(pathname);
   const isHome = page.kind === 'page' && page.id === 'home';
+  // The new Lucy page is written in English and Turkish; other languages keep the release overview.
+  const isLucy = page.kind === 'page' && page.id === 'lucy' && ['en', 'tr'].includes(page.locale.id);
   const auth = pathname === '/login' || pathname === '/signup';
   useEffect(() => {
     if (auth) window.location.assign(`${SITE_ORIGIN}${pathname}${search}${hash}`);
@@ -73,8 +82,8 @@ function ReviewRoutes() {
     window.history.replaceState(null, '', url);
   }, [isHome, pathname, hash, page.kind, page.kind === 'page' ? page.locale.id : undefined]);
   if (auth) return null;
-  if (!isHome) return <PublicPages />;
-  return <LocaleProvider entry={page.locale}><Home /></LocaleProvider>;
+  if (!isHome && !isLucy) return <PublicPages />;
+  return <LocaleProvider entry={page.locale}><Frame>{isLucy ? <LucyStudio /> : <Home />}</Frame></LocaleProvider>;
 }
 
 const url = new URL(location.href);

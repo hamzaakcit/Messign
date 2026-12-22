@@ -47,8 +47,8 @@ const en = {
   },
   lucy: {
     label: 'Lucy Studio', title: 'One prompt. An entire campaign.',
-    description: 'Create together, then plan content and manage the conversations it starts.',
-    link: 'Explore Lucy Studio', views: { create: 'Create', publish: 'Publish', inbox: 'Inbox', analyze: 'Analyze' },
+    description: 'One prepared campaign as email, social, story and message formats. Nothing is generated or sent here.',
+    link: 'Explore Lucy Studio', views: { create: 'Create', publish: 'Publish', inbox: 'Engage', analyze: 'Analyze' },
     workspace: 'Campaign workspace', brand: 'Auréa Skin', campaign: 'The evening ritual',
     prompt: 'Launch a lavender night cream with a calm, sensory campaign.',
     email: 'Launch email', subject: 'Make evening yours.', letter: 'Lavender Night Cream', emailBody: 'A softer end to the day.',
@@ -123,8 +123,8 @@ const tr: GrowthCopy = {
   },
   lucy: {
     label: 'Lucy Studio', title: 'Tek komutla baştan sona bir kampanya.',
-    description: 'Kampanya içeriklerini birlikte üretin, yayınları planlayın ve başlayan sohbetleri yönetin.',
-    link: 'Lucy Studio’yu keşfedin', views: { create: 'Üret', publish: 'Yayınla', inbox: 'Gelen kutusu', analyze: 'Analiz et' },
+    description: 'Hazır bir kampanyayı e-posta, sosyal medya, hikâye ve mesaj biçimlerinde inceleyin. Burada hiçbir şey üretilmez veya gönderilmez.',
+    link: 'Lucy Studio’yu keşfedin', views: { create: 'Üret', publish: 'Yayınla', inbox: 'Etkileşim', analyze: 'Analiz et' },
     workspace: 'Kampanya çalışma alanı', brand: 'Auréa Skin', campaign: 'Akşam ritüeli',
     prompt: 'Lavantalı gece kremi için huzurlu ve duyulara hitap eden bir lansman hazırla.',
     email: 'Lansman e-postası', subject: 'Akşam size kalsın.', letter: 'Lavantalı Gece Kremi', emailBody: 'Günün yumuşak kapanışı.',

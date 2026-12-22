@@ -5,6 +5,7 @@ import { studioViews, type GrowthCopy, type StudioView } from './copy';
 import { channelArt } from './media';
 import type { RefinementCopy } from './refinementCopy';
 import { CampaignArt, campaignArt, type CampaignFormat } from './CampaignArt';
+import { CampaignChannel, channelFormats } from './CampaignChannel';
 import './lucy.css';
 
 type StudioProps = { copy: GrowthCopy['lucy']; labels: RefinementCopy['lucy'] };
@@ -25,10 +26,13 @@ function Create({ copy, labels }: StudioProps) {
         <figcaption>{names[format]}</figcaption>
       </figure>)}
     </div>
+    <ul className="gc-channel-strip" aria-label={labels.channelsTitle}>
+      {channelFormats.map((format) => <li key={format}><CampaignChannel format={format} copy={copy} labels={labels} /></li>)}
+    </ul>
   </div>;
 }
 
-function Publish({ labels }: StudioProps) {
+export function Publish({ labels }: StudioProps) {
   const [selected, setSelected] = useState(0);
   const [queue, setQueue] = useState(false);
   const current = scheduled[selected]!;
@@ -62,7 +66,7 @@ function Publish({ labels }: StudioProps) {
   </div>;
 }
 
-function Messages({ labels }: StudioProps) {
+export function Messages({ labels }: StudioProps) {
   const [selected, setSelected] = useState(0);
   const [reviewed, setReviewed] = useState<number[]>([]);
   const complete = reviewed.includes(selected);
@@ -85,7 +89,7 @@ function Messages({ labels }: StudioProps) {
   </div>;
 }
 
-function Analyze({ labels }: StudioProps) {
+export function Analyze({ labels }: StudioProps) {
   const [tags, setTags] = useState(false);
   return <div className="gc-studio-workspace gc-analyze-view">
     <div className="gc-workspace-header"><Image size={19} aria-hidden /><div><b>{labels.insights}</b><small>{labels.insightNote}</small></div></div>

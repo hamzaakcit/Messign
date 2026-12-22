@@ -16,6 +16,7 @@ export const previewHref: LinkResolver = (route, locale, anchor) => {
   }
   const home = `/${locale.segment}/growth`;
   if (route === 'home') return home;
-  if (route === 'lucy' || route === 'experience') return `${home}#${route}`;
+  if (route === 'lucy') return `/${locale.segment}/lucy-studio${hash}`;
+  if (route === 'experience') return `${home}#${route}`;
   return entry.legacy ? `/${locale.segment}${entry.legacy}${hash}` : null;
 };
