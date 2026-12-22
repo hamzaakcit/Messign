@@ -4,12 +4,12 @@ Branch `feat/sprint-07-channel-pages`, started from `origin/feat/growth-canvas-g
 the Email Marketing page as the model on 2026-12-22. Pages: `/products/whatsapp`, `/products/sms`, `/products/web-push`
 (with `/en/` and `/tr/`). All are noindex and not linked from the live homepage. Nothing was merged to `main` or deployed.
 
-## Decide before release
+## Decisions and limits
 
-1. **Messign cannot send SMS today.** Engage has no SMS provider adapter, campaigns and journeys send email and WhatsApp
-   only, and segments cannot filter by SMS consent. The SMS page therefore claims drafting, permission records and customer
-   records, says "Not today" in its questions, and labels the count and phone steps as illustrations. Decide whether the
-   page ships like this, waits for SMS sending, or leaves the Products menu until then.
+1. **Decided on 2026-12-22: the SMS page ships as written.** Messign cannot send SMS today. Engage has no SMS provider
+   adapter, campaigns and journeys send email and WhatsApp only, and segments cannot filter by SMS consent. The SMS page
+   therefore claims drafting, permission records and customer records, says "Not today" in its questions, and labels the
+   count and phone steps as illustrations. Update the page when SMS sending exists.
 2. **No assisted support on WhatsApp.** The spec asks for a conversation leading to an order or assisted support. Messign
    has no chat inbox and reads replies only for stop requests, so the example ends in an order or an opt-out.
 3. **The header's Products menu now lists all three pages** on preview pages. The live site's navigation is unchanged.
