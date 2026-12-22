@@ -1,6 +1,7 @@
 import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
-import { resolve, extname } from 'path';
+import { readFile, stat } from 'fs/promises';
+import { resolve, extname, basename } from 'path';
+import { Worker } from 'worker_threads';
 
 const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
 
@@ -56,16 +57,91 @@ async function extractDocx(filePath: string): Promise<string> {
   return result.value?.trim() ?? '';
 }
 
-async function extractXlsx(filePath: string): Promise<string> {
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.readFile(filePath);
-  let text = '';
-  for (const sheetName of workbook.SheetNames) {
-    const sheet = workbook.Sheets[sheetName];
-    const csv = XLSX.utils.sheet_to_csv(sheet);
-    if (csv.trim()) text += `Sheet: ${sheetName}\n${csv.trim()}\n\n`;
+// Defense-in-depth: independent of the callers' own multer limits, which vary
+// 10-50MB across the 4 upload routes that reach this extractor.
+const XLSX_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+// Worksheet/row/cell/time budgets are enforced inside the worker (see
+// xlsxExtractWorker.mjs) as the parse runs. This is the outer, OS-level
+// backstop: worker_threads.Worker#terminate() kills the thread outright,
+// which actually stops a parse that's stuck on a single pathological
+// operation before the worker's own cooperative budget checks ever run —
+// unlike the Promise.race this replaced, which only stopped the caller from
+// waiting while the parse itself kept consuming CPU and memory regardless.
+const XLSX_HARD_TIMEOUT_MS = 15_000;
+
+async function extractXlsx(rawFilePath: string): Promise<string> {
+  // Re-validated here, at the point of use, rather than trusted from the
+  // caller: the exact resolve(ROOT, input)-then-startsWith(ROOT) shape
+  // resolveFilePath above already uses, repeated right next to the
+  // filesystem sink it protects instead of several calls away (every
+  // current caller already passes an absolute path under UPLOAD_BASE, so
+  // resolve(UPLOAD_BASE, rawFilePath) just returns it unchanged; this only
+  // changes behavior for a relative or out-of-root input, which it rejects).
+  const filePath = resolve(UPLOAD_BASE, rawFilePath);
+  if (!filePath.startsWith(UPLOAD_BASE)) {
+    throw new Error('Invalid file path');
   }
-  return text.trim();
+
+  const stats = await stat(filePath);
+  if (stats.size > XLSX_MAX_FILE_SIZE_BYTES) {
+    return '[extraction skipped: file exceeds xlsx size limit]';
+  }
+
+  // Test-only seam: lets a test prove the hard-kill actually fires during a
+  // slow read without waiting out the real 15s timeout. Unset in prod.
+  const hardTimeoutMs = Number(process.env.XLSX_HARD_TIMEOUT_MS_TEST_OVERRIDE) || XLSX_HARD_TIMEOUT_MS;
+
+  // Always .mjs, not .ts/.js: a plain JS worker entry loads identically
+  // under tsx (dev), vitest (test) and plain `node dist/...` (prod) without
+  // needing a loader or caring which of those compiled this module. The
+  // build script copies this file into dist/services/ next to the others.
+  const workerUrl = new URL('./xlsxExtractWorker.mjs', import.meta.url);
+  const worker = new Worker(workerUrl, { workerData: { filePath } });
+
+  return new Promise<string>((resolvePromise) => {
+    let settled = false;
+
+    const hardTimeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      console.error(
+        '[extract] xlsx hard timeout exceeded, terminating worker for',
+        basename(filePath).replace(/\n|\r/g, ''),
+      );
+      worker.terminate().catch(() => { /* already dead */ });
+      resolvePromise('');
+    }, hardTimeoutMs);
+
+    worker.once('message', (msg: { text?: string; error?: string }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hardTimeout);
+      if (msg.error) {
+        console.error(
+          '[extract] xlsx worker reported error for',
+          basename(filePath).replace(/\n|\r/g, ''),
+          String(msg.error).replace(/\n|\r/g, ' '),
+        );
+        resolvePromise('');
+      } else {
+        resolvePromise(msg.text ?? '');
+      }
+      worker.terminate().catch(() => { /* already exiting */ });
+    });
+
+    worker.once('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hardTimeout);
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(
+        '[extract] xlsx worker crashed for',
+        basename(filePath).replace(/\n|\r/g, ''),
+        message.replace(/\n|\r/g, ' '),
+      );
+      resolvePromise('');
+    });
+  });
 }
 
 function extractPlainText(buffer: Buffer): string {

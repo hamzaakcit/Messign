@@ -8,6 +8,7 @@ import { MarketingProvider, useMarketingContext } from './MarketingContext';
 import { MarketingWorkspaceLayout } from './MarketingWorkspaceLayout';
 import { LucyMarketingPage } from './LucyMarketingPage';
 import { LucyStudioPage } from './LucyStudioPage';
+import { ReelLibraryPage } from '@/engage/ReelLibraryPage';
 import { LeadDetailPanel } from './components/LeadDetailPanel';
 import { BrandProfileManager } from './components/BrandProfileManager';
 import { TenantContentSetupPanel } from './components/TenantContentSetupPanel';
@@ -228,6 +229,7 @@ function MarketingRouter(): JSX.Element {
         {/* Hub — exact /marketing (handles ?panel= legacy too) */}
         <Route index element={<LegacyPanelRedirect />} />
         <Route path="offer/new" element={<LucyStudioPage />} />
+        <Route path="reels" element={<ReelLibraryPage />} />
         <Route
           path="email-studio"
           element={

@@ -38,6 +38,7 @@ export const ROUTES = {
   MARKETING: '/marketing',
   /** Five-step new offer. Replaces the Instagram create modal as the way in. */
   MARKETING_OFFER_NEW: '/marketing/offer/new',
+  MARKETING_REELS: '/marketing/reels',
   /** Legacy combined hub — redirect to {@link ROUTES.MARKETING}. */
   MARKETING_WORKSPACE: '/marketing/workspace',
   MARKETING_PIPELINE: '/marketing/pipeline',
