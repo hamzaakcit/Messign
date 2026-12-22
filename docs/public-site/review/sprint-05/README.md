@@ -38,6 +38,10 @@ release build the registry addresses apply unchanged.
 - Chromium, Firefox and WebKit interaction checks: none failed, EN and TR.
 - 1440, 768, 390 and 320 widths: no horizontal overflow.
 
+## Owner decision
+
+2026-12-22: keep the dark theme below the hero. This settles the theme only; it is not a production deploy authorisation.
+
 ## Open items
 
 - Turkish copy added in this sprint needs native editorial review: card links, step names and the Solutions block.
