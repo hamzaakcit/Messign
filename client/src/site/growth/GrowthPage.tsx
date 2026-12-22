@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { SiteFooter } from '../SiteFooter';
 import { useHashNavigation } from '../SiteShell';
 import { LocaleProvider, useCatalog, useLocale } from '../i18n/LocaleContext';
@@ -19,6 +18,7 @@ import { Engage } from '../design-gallery/growth-canvas/Engage';
 import { Experience } from '../design-gallery/growth-canvas/Experience';
 import { Global } from '../design-gallery/growth-canvas/Global';
 import { Lucy } from '../design-gallery/growth-canvas/Lucy';
+import { Solutions } from '../design-gallery/growth-canvas/Solutions';
 import { growthCopy } from '../design-gallery/growth-canvas/copy';
 import { refinementCopy } from '../design-gallery/growth-canvas/refinementCopy';
 import { runner } from '../design-gallery/growth-canvas/media';
@@ -95,9 +95,7 @@ function GrowthHome(): JSX.Element {
       <Lucy copy={copy} labels={labels.lucy} />
       <Experience copy={copy} labels={labels} />
       <Global copy={copy} labels={labels.global} />
-      <div className="gc-closing"><div className="gc-container"><h2>{copy.close}</h2>
-        <Link className="gc-primary" to="#experience">{copy.try}<ArrowRight size={18} aria-hidden /></Link>
-      </div></div>
+      <Solutions copy={copy} />
     </main>
     <SiteFooter />
   </div>;

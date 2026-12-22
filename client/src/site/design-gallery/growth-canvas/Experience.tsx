@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowRight, Clapperboard, GitBranch, Image, Mail, PanelTop, Share2, X } from 'lucide-react';
 import { SectionLink, Tabs } from './controls';
 import { tools, type GrowthCopy, type Tool } from './copy';
@@ -107,7 +108,14 @@ export function Experience({ copy, labels }: ExampleProps) {
     subject: labels.lucy.emailTitle, headline: labels.lucy.emailTitle, body: labels.lucy.claim,
   });
   const [offerTitle, setOfferTitle] = useState(labels.experience.popupTitle);
+  const { key, state } = useLocation();
   const t = copy.experience;
+  // A link elsewhere on the page can ask for one of the examples, for instance the pop-up from the Engage cards.
+  useEffect(() => {
+    const requested = (state as { tool?: unknown } | null)?.tool;
+    const match = tools.find((tool) => tool === requested);
+    if (match) setFormat(match);
+  }, [key, state]);
   return <section id="experience" className="gc-experience gc-section" data-block="experience" aria-labelledby="gc-experience-title">
     <div className="gc-container">
       <header className="gc-experience-heading">

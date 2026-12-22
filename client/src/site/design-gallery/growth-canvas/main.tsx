@@ -1,7 +1,6 @@
 import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Link, MemoryRouter, useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { SiteFooter } from '../../SiteFooter';
 import { useHashNavigation } from '../../SiteShell';
 import { LocaleProvider, useCatalog, useLocale } from '../../i18n/LocaleContext';
@@ -17,6 +16,7 @@ import { Engage } from './Engage';
 import { Experience } from './Experience';
 import { Global } from './Global';
 import { Lucy } from './Lucy';
+import { Solutions } from './Solutions';
 import { growthCopy } from './copy';
 import { refinementCopy } from './refinementCopy';
 import { runner } from './media';
@@ -48,9 +48,7 @@ function Home() {
       <Lucy copy={copy} labels={labels.lucy} />
       <Experience copy={copy} labels={labels} />
       <Global copy={copy} labels={labels.global} />
-      <div className="gc-closing"><div className="gc-container"><h2>{copy.close}</h2>
-        <Link className="gc-primary" to="#experience">{copy.try}<ArrowRight size={18} aria-hidden /></Link>
-      </div></div>
+      <Solutions copy={copy} />
     </main>
     <SiteFooter />
   </div>;

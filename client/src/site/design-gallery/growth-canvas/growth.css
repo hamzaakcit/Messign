@@ -16,7 +16,7 @@
 .gc-skip:focus { clip-path: none; }
 .gc-container { inline-size: min(100% - 112px, 1312px); margin-inline: auto; }
 .gc-section { padding-block: clamp(54px,7vw,94px); }
-.gc-section h2, .gc-closing h2 { font-size: clamp(37px,4.2vw,64px); font-weight: 770; letter-spacing: -.052em; line-height: 1.05; margin-block: 7px 8px; }
+.gc-section h2 { font-size: clamp(37px,4.2vw,64px); font-weight: 770; letter-spacing: -.052em; line-height: 1.05; margin-block: 7px 8px; }
 .gc-kicker { display: flex; gap: 7px; align-items: center; color: var(--gc-blue); font-size: 12px; font-weight: 800; }
 .gc-tick { inline-size: 16px; flex: 0 0 16px; block-size: 1px; background: currentColor; }
 .gc-primary,.gc-secondary,.gc-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-block-size: 46px; font-size: 13px; font-weight: 800; }
@@ -30,10 +30,6 @@
 .gc-tabs button { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; border-radius: 5px; padding: 3px 5px; font-size: 12px; font-weight: 760; line-height: 1.17; color: #3d5478; transition: background-color 170ms ease,color 170ms ease; }
 .gc-tabs button:hover { background: #edf2fc; color: #23438d; }
 .gc-tabs button[aria-selected=true] { background: #e6efff; color: #153e9f; }
-.gc-closing { padding-block: 30px; background: #faf8f1; }
-.gc-closing .gc-container { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.gc-closing h2 { font-size: clamp(24px,3vw,42px); }
-.gc-closing .gc-primary { flex-shrink: 0; }
 @keyframes gc-reveal { from { opacity: .68; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media(max-width: 899px) { .gc-container { inline-size: min(100% - 52px, 760px); } }
 @media(max-width: 599px) {
@@ -42,7 +38,6 @@
   .gc-section h2 { font-size: clamp(31px,8.7vw,45px); }
   .gc-kicker { font-size: 11px; }
   .gc-primary,.gc-secondary,.gc-link { font-size: 12px; }
-  .gc-closing .gc-container { align-items: flex-start; flex-direction: column; }
 }
 @media(prefers-reduced-motion:reduce) {
   .gc-main *, .gc-main *::before, .gc-main *::after { animation: none !important; transition: none !important; }
