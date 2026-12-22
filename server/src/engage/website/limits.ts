@@ -51,6 +51,8 @@ export function pushClickIpLimit(): number { return cap(process.env.ENGAGE_WEBSI
 // Test sends are admin-authenticated, so the per-install cap (not per-IP) is what actually bounds them —
 // generous enough for an admin iterating on a draft, far below anything that could look like real delivery.
 export function pushTestSendInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_TEST_SEND_PER_INSTALL_MIN, 10); }
+export function popupFetchIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_IP, 60); }
+export function popupFetchInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_INSTALL_MIN, 240); }
 
 function allow(key: string, limit: number, now = Date.now()): boolean {
   if (buckets.size > 20_000) {
@@ -165,4 +167,11 @@ export function allowPushClickIp(ip: string): boolean {
 
 export function allowPushTestSendInstall(installationId: string): boolean {
   return allow(`push-test-send-inst:${installationId}`, pushTestSendInstallMinuteLimit());
+}
+
+export function allowPopupFetchIp(ip: string): boolean {
+  return allow(`popup-fetch:${ip}`, popupFetchIpLimit());
+}
+export function allowPopupFetchInstall(installationId: string): boolean {
+  return allow(`popup-fetch-inst:${installationId}`, popupFetchInstallMinuteLimit());
 }

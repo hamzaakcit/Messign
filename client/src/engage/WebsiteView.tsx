@@ -7,6 +7,7 @@ import {
 import { ConsentPolicies } from './ConsentPolicyView';
 import { WebsiteAnalytics } from './WebsiteAnalytics';
 import { WebsitePush } from './WebsitePush';
+import { WebsitePopups } from './popupEditor/WebsitePopups';
 import { setEngageLeaveGuard, type EngageLeaveTab } from './leaveGuard';
 import { Button, Empty, ErrorLine, Select, formatTime } from './ui';
 
@@ -134,7 +135,7 @@ export function VisitorDetail({ id }: { id: string }): JSX.Element {
   );
 }
 
-type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push';
+type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push' | 'popups';
 type PendingMove =
   | { kind: 'section'; area: WebsiteArea; installationId: string }
   | { kind: 'hub'; tab: EngageLeaveTab };
@@ -231,6 +232,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
         <button type="button" role="tab" aria-selected={area === 'consent'} data-testid="website-area-consent" onClick={() => requestMove({ area: 'consent', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'consent' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Consent policies</button>
         <button type="button" role="tab" aria-selected={area === 'analytics'} data-testid="website-area-analytics" onClick={() => requestMove({ area: 'analytics', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'analytics' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Analytics</button>
         <button type="button" role="tab" aria-selected={area === 'push'} data-testid="website-area-push" onClick={() => requestMove({ area: 'push', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'push' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Push</button>
+        <button type="button" role="tab" aria-selected={area === 'popups'} data-testid="website-area-popups" onClick={() => requestMove({ area: 'popups', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'popups' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Pop-ups</button>
       </div>
 
       {installations.isPending && <SkeletonRows testId="installations-loading" label="Loading installations" />}
@@ -298,6 +300,13 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       )}
       {area === 'push' && selectedSite && (
         <div className="mt-4"><WebsitePush key={selectedSite.id} installation={selectedSite} /></div>
+      )}
+
+      {area === 'popups' && sites.length > 0 && !selectedSite && (
+        <p className="mt-4 text-sm text-app-muted" data-testid="popups-choose-installation">Select an installation to manage its pop-up campaigns.</p>
+      )}
+      {area === 'popups' && selectedSite && (
+        <div className="mt-4"><WebsitePopups key={selectedSite.id} installation={selectedSite} /></div>
       )}
 
       {area === 'visitors' && <>
