@@ -55,6 +55,29 @@ describe('website assets', () => {
     });
   });
 
+  describe('installation/organization id validation', () => {
+    // CodeQL js/request-forgery alert #154 on this file's fetch calls: the storage request path is built
+    // from organizationId/installationId, both ultimately caller-supplied. The route handler already
+    // rejects a non-UUID :id before either function below is ever called, but that guard lives in a
+    // different file and isn't visible to a static analyzer (or to some future, differently-guarded
+    // caller) from here — so it's re-asserted right here, right before either id reaches the request path.
+    const evil = '../../../etc/passwd';
+
+    it('rejects a non-UUID installationId before ever calling storage', async () => {
+      await expect(uploadWebsiteAsset(ORG, evil, { buffer: await pngBuffer() })).rejects.toMatchObject({ status: 400, code: 'invalid' });
+      await expect(listWebsiteAssets(ORG, evil)).rejects.toMatchObject({ status: 400, code: 'invalid' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(getInstallation).not.toHaveBeenCalled();
+    });
+
+    it('rejects a non-UUID organizationId before ever calling storage', async () => {
+      await expect(uploadWebsiteAsset(evil, INST, { buffer: await pngBuffer() })).rejects.toMatchObject({ status: 400, code: 'invalid' });
+      await expect(listWebsiteAssets(evil, INST)).rejects.toMatchObject({ status: 400, code: 'invalid' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(getInstallation).not.toHaveBeenCalled();
+    });
+  });
+
   describe('uploadWebsiteAsset', () => {
     it('propagates a 404 when the installation is not this organization\'s', async () => {
       getInstallation.mockRejectedValueOnce(new WebsiteError(404, 'Installation not found', 'not_found'));

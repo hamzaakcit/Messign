@@ -22,6 +22,19 @@ const ALLOWED_FORMATS = ['png', 'jpeg', 'webp'] as const;
 type AllowedFormat = (typeof ALLOWED_FORMATS)[number];
 const EXT_FOR_FORMAT: Record<AllowedFormat, string> = { png: 'png', jpeg: 'jpg', webp: 'webp' };
 
+// websiteRoutes.ts already rejects a non-UUID :id before either exported function below is ever called,
+// and getInstallation's own parameterized query would reject one too — but both of those guards live in a
+// different file (and the second is a DB round-trip, not a static check), so a static analyzer can't see
+// either one from here, and a future caller of these exported functions might not have the route's guard at
+// all. Re-validated right here, immediately before organizationId/installationId are interpolated into the
+// storage request path below, so this file's own safety doesn't depend on a caller elsewhere getting it
+// right: a malformed value can only ever select a non-existent object path, never redirect the request's
+// host or escape the path segment (slashes, "..", "@", etc. all fail this pattern).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function assertUuid(value: string, label: string): void {
+  if (!UUID_RE.test(value)) throw new WebsiteError(400, `Invalid ${label}.`, 'invalid');
+}
+
 export interface WebsiteAsset {
   url: string;
   name: string;
@@ -54,6 +67,8 @@ function publicUrl(origin: string, bucket: string, objectPath: string): string {
  * easy to find in the picker. Supabase's own `created_at`/`metadata.size` are relayed as-is; nothing here
  * re-downloads or re-decodes a listed object (that cost is paid once, at upload time, by sharp below). */
 export async function listWebsiteAssets(organizationId: string, installationId: string): Promise<WebsiteAsset[]> {
+  assertUuid(organizationId, 'organization');
+  assertUuid(installationId, 'installation');
   await getInstallation(organizationId, installationId); // 404s if this installation isn't this org's
   const { base, origin, bucket, auth } = storageConfig();
   const prefix = assetPrefix(organizationId, installationId);
@@ -82,6 +97,8 @@ export async function listWebsiteAssets(organizationId: string, installationId: 
 export async function uploadWebsiteAsset(
   organizationId: string, installationId: string, file: { buffer: Buffer },
 ): Promise<WebsiteAsset> {
+  assertUuid(organizationId, 'organization');
+  assertUuid(installationId, 'installation');
   await getInstallation(organizationId, installationId);
   if (file.buffer.length === 0) throw new WebsiteError(400, 'The uploaded file is empty.', 'invalid');
   if (file.buffer.length > MAX_UPLOAD_BYTES) {
