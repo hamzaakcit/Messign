@@ -154,4 +154,11 @@ Open decisions raised by these changes:
 - Screen-reader walkthroughs, zoom and reflow at 200–400%, real devices and Safari on iOS.
 - Field performance.
 
-**Gate:** owner acceptance of the 04R.3 homepage. Deployment, merge and the next original sprint remain blocked until then.
+**Owner confirmation (22 December, all four items confirmed):**
+
+- Preview: the growth preview at /growth (dark liquid-glass hero, system typeface, dark header, glass preview cards) is reviewed and confirmed.
+- Mobile carousel: kept. The owner instruction of 22 December ("Kaydırmalı şerit") takes precedence over the earlier "no long carousel" note for the Engage section. The note in 04R_CREATIVE_RESET should be read as superseded for this section.
+- Branch: the reviewed-base commits are merged through a pull request into feat/growth-canvas-gallery.
+- 04R.3 homepage: accepted by the owner.
+
+Production deployment is still not authorised by this record and needs a separate, explicit instruction. The next original sprint may start now that the gate is accepted.
