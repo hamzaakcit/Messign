@@ -74,3 +74,22 @@
 .gc-shell .mn-drawer .ms-language label, .gc-shell .mn-drawer .ms-language__label { color: var(--mn-muted); }
 .gc-shell .mn-drawer .ms-language select { background: rgba(255, 255, 255, .08); color: #f2f5ff; border: 1px solid var(--mn-rule); }
 .gc-shell .mn-drawer .ms-language option { background: #0b0c22; color: #f2f5ff; }
+/* Products menu preview: the same glass as the hero cards, on the dark header and dropdown panel. */
+.gc-shell .mn-preview[data-theme="products"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .05));
+  border-color: rgba(255, 255, 255, .16);
+  color: #f2f5ff;
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.gc-shell .mn-journey li {
+  border-color: rgba(255, 255, 255, .16);
+  background: rgba(255, 255, 255, .07);
+  color: #f2f5ff;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.gc-shell .mn-journey li[data-active="true"] { border-color: rgba(159, 192, 255, .6); box-shadow: inset 0 0 0 1px rgba(159, 192, 255, .3); }
+.gc-shell .mn-journey li > svg, .gc-shell .mn-journey__channels { color: #9fc0ff; }
+.gc-shell .mn-journey li > span:last-child { color: #aab6d9; }
+.gc-shell .mn-journey li + li::before { border-block-start-color: rgba(159, 192, 255, .5); }
