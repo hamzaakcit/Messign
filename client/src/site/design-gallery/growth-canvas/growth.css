@@ -1,14 +1,10 @@
-@font-face {
-  font-family: Growth Manrope;
-  src: url('../living-edit/assets/fonts/Manrope.woff') format('woff');
-  font-weight: 200 800;
-  font-display: swap;
-}
+/* Page typeface: the system UI face (SF Pro on Apple devices), matching the Button reference. */
+.ms-site.gc-shell { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 .gc-shell {
   --gc-ink: #111e36; --gc-muted: #435571; --gc-blue: #1747cc; --gc-paper: #faf8f1;
   background: var(--gc-paper);
 }
-.gc-main { font-family: Growth Manrope, system-ui, sans-serif; color: var(--gc-ink); line-height: 1.45; }
+.gc-main { font-family: inherit; color: var(--gc-ink); line-height: 1.45; }
 .gc-main :where(h1,h2,h3,p,figure,ul,dl,dd) { margin: 0; }
 .gc-main :where(ul) { list-style: none; padding: 0; }
 .gc-main :where(button,textarea) { font: inherit; }
