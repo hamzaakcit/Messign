@@ -83,7 +83,7 @@
 @media(max-width: 599px) {
   .gc-creative-wall { grid-template-columns: minmax(0,1fr) minmax(0,.94fr); gap: 8px; }
   .gc-creative-wall figure[data-art-format=email] { grid-row: 1; }
-  .gc-creative-wall .gc-campaign-art { height: clamp(162px,50vw,270px); }
+  .gc-creative-wall .gc-campaign-art { height: clamp(196px,54vw,270px); }
   .gc-campaign-art[data-format=email] .gc-art-editorial { min-height: 0; }
   .gc-art-editorial strong { font-size: clamp(18px,11cqw,32px); }
   .gc-art-editorial p { font-size: 10px; }
@@ -106,3 +106,41 @@
 @keyframes gc-studio-focus { from { opacity: .55; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .gc-studio-mode[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .gc-studio-mode:not([hidden]) { animation: none; } }
+
+/* The prepared campaign as messages. Light cards, as the screens a shopper would see. */
+.gc-channel-strip { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px; margin-block-start: 14px !important; }
+.gc-channel-strip > li { display: flex; min-inline-size: 0; }
+.gc-channel-card { inline-size: 100%; min-inline-size: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 8px; background: #faf6ff; color: #36254c; font-size: 12px; line-height: 1.4; overflow-wrap: break-word; }
+.gc-channel-card p { margin: 0; }
+.gc-channel-head { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #51286e; }
+.gc-channel-bubble { padding: 8px 9px; border-radius: 10px; background: #ece3f6; }
+.gc-channel-wa { display: grid; gap: 4px; background: #e4f3e2; color: #1f3a27; }
+.gc-channel-wa span, .gc-channel-popup span { display: block; margin-block-start: 3px; padding: 6px 8px; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 750; }
+.gc-channel-wa span { background: #fff; color: #17603a; }
+.gc-channel-note { display: flex; gap: 8px; padding: 8px; border-radius: 10px; background: #fff; border: 1px solid #e4d7ee; }
+.gc-channel-note img { inline-size: 40px; block-size: 40px; flex: 0 0 40px; object-fit: cover; border-radius: 7px; }
+.gc-channel-note > div { min-inline-size: 0; }
+.gc-channel-note small { display: block; font-size: 10px; color: #6c4d81; }
+.gc-channel-note b { display: block; }
+.gc-channel-popup { display: grid; gap: 4px; padding: 7px; border-radius: 10px; background: #fff; border: 1px solid #e4d7ee; text-align: center; }
+.gc-channel-popup img { inline-size: 100%; block-size: 66px; object-fit: cover; object-position: 55% 70%; border-radius: 6px; }
+.gc-channel-popup span { background: #532e61; color: #fff; }
+@media(max-width: 899px) { .gc-channel-strip { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 599px) {
+  .gc-channel-strip { gap: 8px; }
+  .gc-channel-card { padding: 8px; font-size: 11.5px; }
+  .gc-channel-note { flex-direction: column; }
+}
+
+/* The formats arrive from the prompt as the block scrolls into view. Browsers without scroll timelines show them in place. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .gc-creative-wall > figure, .gc-channel-strip > li {
+      animation: gc-campaign-arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 45%;
+    }
+    .gc-creative-wall > figure:nth-child(2), .gc-channel-strip > li:nth-child(2) { animation-range: entry 7% entry 52%; }
+    .gc-creative-wall > figure:nth-child(3), .gc-channel-strip > li:nth-child(3) { animation-range: entry 14% entry 59%; }
+    .gc-creative-wall > figure:nth-child(4), .gc-channel-strip > li:nth-child(4) { animation-range: entry 21% entry 66%; }
+  }
+}
+@keyframes gc-campaign-arrive { from { transform: translateY(22px) scale(.97); } to { transform: none; } }
