@@ -11,6 +11,7 @@ import { NavigationHeader } from '../../navigation/NavigationHeader';
 import { publicResponse, RELEASE_LOCALES } from '../../release/request';
 import './base.css';
 import './growth.css';
+import './night.css';
 import { Canvas } from './Canvas';
 import { Engage } from './Engage';
 import { Experience } from './Experience';

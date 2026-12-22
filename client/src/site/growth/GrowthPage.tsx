@@ -13,6 +13,7 @@ import { GROWTH_LOCALES } from './locales';
 import { previewHref } from './previewLinks';
 import '../design-gallery/growth-canvas/base.css';
 import '../design-gallery/growth-canvas/growth.css';
+import '../design-gallery/growth-canvas/night.css';
 import { Canvas } from '../design-gallery/growth-canvas/Canvas';
 import { Engage } from '../design-gallery/growth-canvas/Engage';
 import { Experience } from '../design-gallery/growth-canvas/Experience';
