@@ -260,6 +260,10 @@ export interface PushCampaign {
   actions: PushAction[];
   audienceRule: AudienceRule;
   status: PushCampaignStatus;
+  /** Why the queued sends are not going out right now (the server's send switches); null when nothing holds them. */
+  heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | null;
+  /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
+  expiredSends: number;
   scheduledAt: string;
   timezone: string;
   createdAt: string;

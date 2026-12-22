@@ -198,6 +198,7 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
 
   async function tenant(): Promise<Tn> {
     const t = await f.provisionTenant(`E2E ${u()}`);
+    await f.admin.query('UPDATE engage.tenant_settings SET send_enabled = true WHERE organization_id = $1', [t.organization.id]);
     return { org: t.organization.id, admin: token(t.admin.authUserId, t.organization.id) };
   }
 
@@ -263,6 +264,7 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
   }
 
   beforeAll(async () => {
+    process.env.SEND_MODE = 'live';
     process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
     process.env.WEBSITE_VISITOR_ISSUANCE = 'on';
     process.env.ENGAGE_MASTER_KEY = master;
@@ -274,6 +276,7 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
     runtime = buildRuntime(new URL(app.baseUrl).origin);
   }, 120_000);
   afterAll(async () => {
+    delete process.env.SEND_MODE;
     delete process.env.ENGAGE_WEBSITE_ENVIRONMENT;
     delete process.env.WEBSITE_VISITOR_ISSUANCE;
     delete process.env.ENGAGE_MASTER_KEY;

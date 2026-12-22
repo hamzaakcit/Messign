@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-22 · Web push obeys the send switches
+- **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.
+- **Behaviour change on deploy:** push campaigns go out only with `SEND_MODE=live` and the tenant's sending on.
+- **Open (product choice):** should quiet hours and the frequency cap apply to push campaigns?
+
 ## 2026-12-22 · Website push notifications · Reconciliation + audience estimate (release candidate)
 
 - **Reconciled against today's `main`, not the Dec-1 status report:** PR #111 (Phase 7.1) is merged at

@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
-import { pushDispatchDeps, runPushDispatch } from '../../engage/website/pushDispatch.js';
+import { pushDispatchDeps, runPushDispatch, sendOne } from '../../engage/website/pushDispatch.js';
 
 describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () => {
   let f: TenancyFixture;
@@ -24,6 +24,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
 
   async function tenant(): Promise<Tn> {
     const t = await f.provisionTenant(`Campaign ${u()}`);
+    await f.admin.query('UPDATE engage.tenant_settings SET send_enabled = true WHERE organization_id = $1', [t.organization.id]);
     return { org: t.organization.id, admin: token(t.admin.authUserId, t.organization.id) };
   }
 
@@ -104,6 +105,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
   }
 
   beforeAll(async () => {
+    process.env.SEND_MODE = 'live';
     process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
     process.env.WEBSITE_VISITOR_ISSUANCE = 'on';
     process.env.ENGAGE_MASTER_KEY = master;
@@ -114,6 +116,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
     app = await startEngageApp();
   }, 120_000);
   afterAll(async () => {
+    delete process.env.SEND_MODE;
     delete process.env.ENGAGE_WEBSITE_ENVIRONMENT;
     delete process.env.WEBSITE_VISITOR_ISSUANCE;
     delete process.env.ENGAGE_MASTER_KEY;
@@ -312,6 +315,156 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
       `SELECT name FROM engage.website_events WHERE installation_id = $1 AND name = 'push_delivered'`, [inst.id],
     );
     expect(events.rows).toHaveLength(1);
+  });
+
+  describe('send switches (SEND_MODE and the tenant\'s send_enabled)', () => {
+    afterEach(() => { process.env.SEND_MODE = 'live'; });
+
+    const sendingOn = (t: Tn, on: boolean) =>
+      f.admin.query('UPDATE engage.tenant_settings SET send_enabled = $2 WHERE organization_id = $1', [t.org, on]);
+    const sendRows = async (campaignId: string) => (await f.admin.query<{ status: string; error_code: string | null; attempt_count: number; claimed_at: Date | null }>(
+      'SELECT status, error_code, attempt_count, claimed_at FROM engage.website_push_sends WHERE campaign_id = $1 ORDER BY status', [campaignId])).rows;
+    const view = async (t: Tn, inst: Inst, campaignId: string) =>
+      (await app.http(`/website/installations/${inst.id}/push-campaigns/${campaignId}`, { token: t.admin, method: 'GET' })).json as Record<string, unknown>;
+
+    /** A push service stub that counts only the calls for these subscriptions, not another file's leftovers. */
+    function countCalls(endpoints: string[], onCall: () => Promise<void> | void = () => undefined): { n: number } {
+      const calls = { n: 0 };
+      pushDispatchDeps.sendWebPush = async (subscription) => {
+        if (endpoints.includes(subscription.endpoint)) { calls.n += 1; await onCall(); }
+        return { statusCode: 201, body: '', headers: {} };
+      };
+      return calls;
+    }
+
+    async function queued(recipients = 1) {
+      const t = await tenant();
+      const inst = await install(t);
+      const subs: Array<{ subscriptionId: string; endpoint: string }> = [];
+      for (let i = 0; i < recipients; i += 1) subs.push(await subscribe(inst));
+      const created = await campaign(t, inst);
+      expect(created.status).toBe(201);
+      const campaignId = (created.json.campaign as Record<string, unknown>).id as string;
+      return { t, inst, subs, campaignId, endpoints: subs.map((x) => x.endpoint) };
+    }
+
+    const HOLDS: Array<[string, string, (t: Tn) => Promise<unknown>]> = [
+      ['SEND_MODE=off', 'send_mode_off', async () => { process.env.SEND_MODE = 'off'; }],
+      ['SEND_MODE unset', 'send_mode_off', async () => { delete process.env.SEND_MODE; }],
+      ['SEND_MODE=sandbox', 'send_mode_sandbox', async () => { process.env.SEND_MODE = 'sandbox'; }],
+      ['send_enabled off', 'tenant_send_disabled', (t) => sendingOn(t, false)],
+    ];
+
+    it.each(HOLDS)('%s: a queued campaign is not sent, stays queued and says why; it goes out once sending is back', async (_label, code, hold) => {
+      const q = await queued();
+      const calls = countCalls(q.endpoints);
+      await hold(q.t);
+      await runPushDispatch();
+
+      expect(calls.n).toBe(0);
+      expect(await sendRows(q.campaignId)).toEqual([{ status: 'queued', error_code: null, attempt_count: 0, claimed_at: null }]);
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ status: 'scheduled', heldReason: code, expiredSends: 0 });
+
+      process.env.SEND_MODE = 'live';
+      await sendingOn(q.t, true);
+      await runPushDispatch();
+      expect(calls.n).toBe(1);
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ heldReason: null, sendCounts: { queued: 0, accepted: 1 } });
+    });
+
+    it.each(HOLDS)('%s: a new campaign is refused and nothing is written', async (_label, code, hold) => {
+      const t = await tenant();
+      const inst = await install(t);
+      await subscribe(inst);
+      await hold(t);
+
+      const r = await campaign(t, inst);
+      expect(r.status).toBe(409);
+      expect(r.json.code).toBe(code);
+      const written = await f.admin.query('SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1', [t.org]);
+      expect(written.rowCount).toBe(0);
+    });
+
+    it('test send: refused with sending off, allowed in sandbox', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const sub = await subscribe(inst);
+      const calls = countCalls([sub.endpoint]);
+      const testSend = () => app.http(`/website/installations/${inst.id}/push-test-send`, { token: t.admin, body: { subscriptionId: sub.subscriptionId, title: 'Hi' } });
+
+      process.env.SEND_MODE = 'off';
+      const off = await testSend();
+      expect([off.status, off.json.code]).toEqual([409, 'send_mode_off']);
+
+      process.env.SEND_MODE = 'live';
+      await sendingOn(t, false);
+      const disabled = await testSend();
+      expect([disabled.status, disabled.json.code]).toEqual([409, 'tenant_send_disabled']);
+      expect(calls.n).toBe(0);
+
+      await sendingOn(t, true);
+      process.env.SEND_MODE = 'sandbox';
+      const sandbox = await testSend();
+      expect(sandbox.json).toEqual({ status: 'accepted' });
+      expect(calls.n).toBe(1);
+    });
+
+    it('the network call itself is closed with SEND_MODE off', async () => {
+      let called = false;
+      pushDispatchDeps.sendWebPush = async () => { called = true; return { statusCode: 201, body: '', headers: {} }; };
+      process.env.SEND_MODE = 'off';
+      await expect(sendOne({ endpoint: GOOD_ENDPOINT(), p256dh: 'p', auth: 'a' }, '{}', { publicKey: 'p', privateKey: 's' })).rejects.toThrow('send_mode_off');
+      expect(called).toBe(false);
+    });
+
+    it.each([
+      ['SEND_MODE', () => { process.env.SEND_MODE = 'off'; }],
+      ['send_enabled', (t: Tn) => sendingOn(t, false)],
+    ] as Array<[string, (t: Tn) => unknown]>)('%s switched off while a batch is running stops it before the next send', async (_label, switchOff) => {
+      const q = await queued(3);
+      const calls = countCalls(q.endpoints, async () => { await switchOff(q.t); });
+      await runPushDispatch();
+
+      expect(calls.n).toBe(1);
+      const rows = await sendRows(q.campaignId);
+      expect(rows.map((r) => r.status)).toEqual(['accepted', 'queued', 'queued']);
+      expect(rows.slice(1).map((r) => [r.claimed_at, r.attempt_count])).toEqual([[null, 0], [null, 0]]);
+    });
+
+    it('a send more than 24 hours overdue is dropped as expired, not delivered late', async () => {
+      const q = await queued();
+      const calls = countCalls(q.endpoints);
+      await f.admin.query(`UPDATE engage.website_push_sends SET next_attempt_at = now() - interval '25 hours' WHERE campaign_id = $1`, [q.campaignId]);
+      await runPushDispatch();
+
+      expect(calls.n).toBe(0);
+      expect(await sendRows(q.campaignId)).toMatchObject([{ status: 'failed', error_code: 'expired' }]);
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ expiredSends: 1, heldReason: null });
+    });
+
+    it('time spent paused does not expire a send', async () => {
+      const q = await queued();
+      const calls = countCalls(q.endpoints);
+      const base = `/website/installations/${q.inst.id}/push-campaigns/${q.campaignId}`;
+      await f.admin.query(`UPDATE engage.website_push_campaigns SET status = 'paused' WHERE id = $1`, [q.campaignId]);
+      await f.admin.query(`UPDATE engage.website_push_sends SET next_attempt_at = now() - interval '3 days' WHERE campaign_id = $1`, [q.campaignId]);
+      expect((await app.http(`${base}/resume`, { token: q.t.admin, body: {} })).status).toBe(200);
+      await runPushDispatch();
+
+      expect(calls.n).toBe(1);
+    });
+
+    it('a schedule time in the past means now, not already expired', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const sub = await subscribe(inst);
+      const calls = countCalls([sub.endpoint]);
+      const r = await campaign(t, inst, { scheduledAt: new Date(Date.now() - 7 * 86_400_000).toISOString() });
+      expect(r.status).toBe(201);
+      await runPushDispatch();
+
+      expect(calls.n).toBe(1);
+    });
   });
 
   describe('audience estimate', () => {

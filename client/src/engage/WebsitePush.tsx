@@ -50,6 +50,15 @@ const FRIENDLY_ERROR: Record<string, string> = {
   cross_origin_destination: "The destination URL must be on this installation's own origin.",
   not_active: 'This installation is not active.',
   verification_required: 'This installation needs current domain verification.',
+  send_mode_off: 'Sending is switched off on this server, so no push notification can go out.',
+  send_mode_sandbox: 'This server is in sandbox mode, so push campaigns cannot be sent to visitors. You can still send a test.',
+  tenant_send_disabled: 'Sending is off for your organization. Turn it on in Settings first.',
+};
+
+const HELD_NOTE: Record<NonNullable<PushCampaign['heldReason']>, string> = {
+  send_mode_off: 'Sending is switched off on this server.',
+  send_mode_sandbox: 'This server is in sandbox mode, so campaigns are not delivered to visitors.',
+  tenant_send_disabled: 'Sending is off for your organization. You can turn it on in Settings.',
 };
 
 function CampaignFormError({ error }: { error: unknown }): JSX.Element | null {
@@ -540,7 +549,17 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
         </div>
         <div>
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-app-muted">Delivery</p>
+          {campaign.heldReason && (
+            <p role="status" className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs text-app-text" data-testid="push-held">
+              <span className="font-medium">On hold.</span> {HELD_NOTE[campaign.heldReason]} Notifications more than 24 hours overdue when sending resumes are not sent.
+            </p>
+          )}
           <SendBreakdown counts={campaign.sendCounts} />
+          {campaign.expiredSends > 0 && (
+            <p className="mt-2 text-xs text-app-muted" data-testid="push-expired">
+              {campaign.expiredSends} not sent: more than 24 hours overdue.
+            </p>
+          )}
           <div className="mt-3">
             <ClickMetricsPanel clicks={campaign.clicks} accepted={campaign.sendCounts.accepted} />
           </div>
@@ -564,6 +583,7 @@ function CampaignRow({ installation, campaign, expanded, onToggle }: {
           <p className="truncate text-xs text-app-muted">{campaign.title}</p>
         </div>
         <span className="hidden text-xs text-app-muted sm:inline">{total} recipient{total === 1 ? '' : 's'}</span>
+        {campaign.heldReason && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">On hold</span>}
         <StatusChip status={campaign.status} />
         <ChevronDown className={`h-4 w-4 shrink-0 text-app-muted transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>

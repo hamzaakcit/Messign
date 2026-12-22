@@ -19,6 +19,7 @@ import { sanitizeDisplayName } from './sesAdapter.js';
  *   -> rate card + monthly budget -> content checks -> WhatsApp template (approved at Meta, category, mapping; WP-40a)
  *   -> WhatsApp account pacing (distinct recipients in 24 hours, defers; WP-40a)
  * Fails closed: an exception records a `gate_error` denial, and if even that cannot be written, the message is held.
+ * Web push has no message row and goes through `webPushHold` (below) instead.
  */
 
 export type SendMode = 'off' | 'sandbox' | 'live';
@@ -133,6 +134,29 @@ async function recordDecision(c: PoolClient, orgId: string, messageId: string, d
      VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10) RETURNING id`,
     [orgId, messageId, d.decision, d.code, JSON.stringify(d.reasons), d.mode, d.cost ?? null, d.currency ?? null, d.rateCardId ?? null, d.retryAt ?? null]);
   return String(r.rows[0]!.id);
+}
+
+export type WebPushHold = 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled';
+
+export const WEB_PUSH_HOLD_MESSAGE: Record<WebPushHold, string> = {
+  send_mode_off: 'Sending is switched off on this server (SEND_MODE).',
+  send_mode_sandbox: 'This server is in sandbox mode: push campaigns are not delivered to visitors.',
+  tenant_send_disabled: 'Sending is not enabled for this organization yet.',
+};
+
+/**
+ * The gate's two switches for web push. A push goes to a website visitor, not a CRM profile, so it has no engage.messages
+ * row for evaluateGate to judge; both push paths ask here instead (website/pushDispatch.ts, website/pushTestSend.ts).
+ * Sandbox: push has no test account, mock adapter or allow-list, so a campaign waits for live. A test send goes to the
+ * one subscription an admin picked, which stands in for the allow-list.
+ */
+export async function webPushHold(c: PoolClient, orgId: string, kind: 'campaign' | 'test'): Promise<WebPushHold | null> {
+  const mode = currentSendMode();
+  if (mode === 'off') return 'send_mode_off';
+  if (mode === 'sandbox' && kind === 'campaign') return 'send_mode_sandbox';
+  const s = (await c.query<{ send_enabled: boolean }>(
+    `SELECT send_enabled FROM engage.tenant_settings WHERE organization_id = $1`, [orgId])).rows[0];
+  return s?.send_enabled ? null : 'tenant_send_disabled';
 }
 
 export async function evaluateGate(orgId: string, messageId: string, opts: GateOptions = {}): Promise<GateResult> {
