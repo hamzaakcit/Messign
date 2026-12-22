@@ -61,6 +61,7 @@
 .gc-profile-panel table th,.gc-profile-panel table td { padding: 4px 2px; text-align: start; border-block-end: 1px solid #e2e9f4; }
 .gc-profile-panel thead { color: #526d8e; }
 .gc-stage { display: inline-flex; align-items: center; gap: 6px; margin-block-end: 6px !important; color: var(--gc-blue); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.gc-proof-heading p.gc-stage { color: var(--gc-blue); font-size: 11px; }
 .gc-proof-link { margin-block-start: auto; padding-block-start: 10px; }
 .gc-swap { animation: gc-reveal 220ms ease-out; }
 .gc-proof-note { color: #536783; text-align: right; font-size: 11px; margin-block-start: 8px !important; }
