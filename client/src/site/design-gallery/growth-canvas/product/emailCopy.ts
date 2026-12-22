@@ -30,7 +30,7 @@ const enPage: ProductPageContent = {
     title: 'What you work with.',
     groups: [
       {
-        id: 'write', owner: 'Lucy Studio', title: 'Write with Lucy', sample: 'Brief → draft',
+        id: 'write', owner: 'Lucy Studio', title: 'Write with Lucy',
         items: [
           'Draft an email from a description, in English or Turkish.',
           'Ask for a change to the whole email or to one section.',
@@ -39,7 +39,7 @@ const enPage: ProductPageContent = {
         ],
       },
       {
-        id: 'templates', owner: 'Messign Engage', title: 'Templates', sample: '{{first_name | default: "there"}}',
+        id: 'templates', owner: 'Messign Engage', title: 'Templates',
         items: [
           'Keep HTML templates with their subject lines.',
           'Paste HTML from your own editor.',
@@ -48,7 +48,7 @@ const enPage: ProductPageContent = {
         ],
       },
       {
-        id: 'campaigns', owner: 'Messign Engage', title: 'Campaigns and journeys', sample: 'Segment → send',
+        id: 'campaigns', owner: 'Messign Engage', title: 'Campaigns and journeys',
         items: [
           'Send one email to a segment.',
           'Build segments from customer details, order history and consent.',
@@ -57,7 +57,7 @@ const enPage: ProductPageContent = {
         ],
       },
       {
-        id: 'checks', owner: 'Messign Engage', title: 'Checks and results', sample: 'Sent · Blocked · Bounced',
+        id: 'checks', owner: 'Messign Engage', title: 'Checks and results',
         items: [
           'Email consent and suppressed addresses are checked before sending.',
           'Quiet hours and frequency limits apply to marketing email.',
@@ -70,9 +70,9 @@ const enPage: ProductPageContent = {
   useCases: {
     title: 'Where a team might use it.',
     items: [
-      { title: 'Announce something new', text: 'Tell the people who agreed to marketing email about a new product or collection.', how: 'Campaign to a segment' },
-      { title: 'Remind someone about a cart', text: 'Start from a cart event and use the same template for each person who follows that path.', how: 'Journey with an event trigger' },
-      { title: 'Write to past buyers', text: 'Choose customers by their order history and send them one message.', how: 'Segment and campaign' },
+      { title: 'Announce something new', text: 'Tell the people who agreed to marketing email about a new product or collection.', flow: ['New collection', 'Segment with email consent', 'One campaign'] },
+      { title: 'Remind someone about a cart', text: 'Start from a cart event and use the same template for each person who follows that path.', flow: ['Cart event', 'Journey', 'Reminder email'] },
+      { title: 'Write to past buyers', text: 'Choose customers by their order history and send them one message.', flow: ['Order history', 'Segment', 'One campaign'] },
     ],
   },
   faq: {
@@ -127,7 +127,7 @@ const trPage: ProductPageContent = {
     title: 'Neyle çalışırsınız.',
     groups: [
       {
-        id: 'write', owner: 'Lucy Studio', title: 'Lucy ile yazın', sample: 'Fikir → taslak',
+        id: 'write', owner: 'Lucy Studio', title: 'Lucy ile yazın',
         items: [
           'Bir açıklamadan Türkçe veya İngilizce e-posta taslağı oluşturun.',
           'E-postanın tamamı veya tek bir bölümü için değişiklik isteyin.',
@@ -136,7 +136,7 @@ const trPage: ProductPageContent = {
         ],
       },
       {
-        id: 'templates', owner: 'Messign Engage', title: 'Şablonlar', sample: '{{first_name | default: "değerli müşterimiz"}}',
+        id: 'templates', owner: 'Messign Engage', title: 'Şablonlar',
         items: [
           'HTML şablonlarını konu satırlarıyla birlikte saklayın.',
           'Kendi düzenleyicinizden aldığınız HTML’i yapıştırın.',
@@ -145,7 +145,7 @@ const trPage: ProductPageContent = {
         ],
       },
       {
-        id: 'campaigns', owner: 'Messign Engage', title: 'Kampanyalar ve yolculuklar', sample: 'Segment → gönderim',
+        id: 'campaigns', owner: 'Messign Engage', title: 'Kampanyalar ve yolculuklar',
         items: [
           'Bir segmente tek bir e-posta gönderin.',
           'Müşteri bilgisi, sipariş geçmişi ve izinlerle segment oluşturun.',
@@ -154,7 +154,7 @@ const trPage: ProductPageContent = {
         ],
       },
       {
-        id: 'checks', owner: 'Messign Engage', title: 'Kontroller ve sonuçlar', sample: 'Gönderildi · Engellendi · Geri döndü',
+        id: 'checks', owner: 'Messign Engage', title: 'Kontroller ve sonuçlar',
         items: [
           'Gönderimden önce e-posta izni ve engelli adresler kontrol edilir.',
           'Pazarlama e-postalarında sessiz saatler ve sıklık sınırı uygulanır.',
@@ -167,9 +167,9 @@ const trPage: ProductPageContent = {
   useCases: {
     title: 'Bir ekip nerede kullanabilir.',
     items: [
-      { title: 'Yeniliği duyurun', text: 'Yeni ürün veya koleksiyonu, pazarlama e-postasına izin veren kişilere anlatın.', how: 'Segmente kampanya' },
-      { title: 'Sepeti hatırlatın', text: 'Bir sepet olayından başlayın ve bu yolu izleyen herkes için aynı şablonu kullanın.', how: 'Olayla başlayan yolculuk' },
-      { title: 'Daha önce alışveriş edenlere yazın', text: 'Müşterileri sipariş geçmişine göre seçin ve onlara tek bir mesaj gönderin.', how: 'Segment ve kampanya' },
+      { title: 'Yeniliği duyurun', text: 'Yeni ürün veya koleksiyonu, pazarlama e-postasına izin veren kişilere anlatın.', flow: ['Yeni koleksiyon', 'E-posta izni olan segment', 'Tek kampanya'] },
+      { title: 'Sepeti hatırlatın', text: 'Bir sepet olayından başlayın ve bu yolu izleyen herkes için aynı şablonu kullanın.', flow: ['Sepet olayı', 'Yolculuk', 'Hatırlatma e-postası'] },
+      { title: 'Daha önce alışveriş edenlere yazın', text: 'Müşterileri sipariş geçmişine göre seçin ve onlara tek bir mesaj gönderin.', flow: ['Sipariş geçmişi', 'Segment', 'Tek kampanya'] },
     ],
   },
   faq: {
@@ -206,7 +206,9 @@ const trPage: ProductPageContent = {
 };
 
 const enDemo = {
-  visualLabel: 'Illustration of an email draft for Auréa Skin with its subject line and a personalized greeting.',
+  visualLabel: 'Illustration: a brief becomes an email draft for Auréa Skin, which arrives in a customer’s inbox.',
+  flow: { brief: 'Lucy · from a brief', briefText: 'Announce Lavender Night Cream, calm tone.', inbox: 'Engage · to people who agreed' },
+  vignette: { send: 'Get the email', hold: 'Held back' },
   stepsLabel: 'Steps of the example',
   steps: { write: 'Write', personalize: 'Personalize', deliver: 'Deliver', results: 'Results' } satisfies Record<EmailStep, string>,
   owners: { lucy: 'Lucy Studio · content', engage: 'Messign Engage · campaign' },
@@ -243,6 +245,7 @@ const enDemo = {
     greetingAfter: ',',
     fallback: 'there',
     readsLabel: 'This recipient reads',
+    sameSend: 'Others in the same send',
     blocked: 'The name is missing and there is no fallback, so this message is blocked instead of going out with a gap.',
     other: 'Other placeholders fill in your sender name and each recipient’s unsubscribe link.',
   },
@@ -284,7 +287,9 @@ const enDemo = {
 };
 
 const trDemo: typeof enDemo = {
-  visualLabel: 'Auréa Skin için konu satırı ve kişiselleştirilmiş selamlaması olan bir e-posta taslağının temsili görünümü.',
+  visualLabel: 'Temsili anlatım: bir fikir Auréa Skin için e-posta taslağına dönüşür ve müşterinin gelen kutusuna ulaşır.',
+  flow: { brief: 'Lucy · bir fikirden', briefText: 'Lavantalı Gece Kremi’ni duyur, sakin bir ton.', inbox: 'Engage · izin veren kişilere' },
+  vignette: { send: 'E-postayı alır', hold: 'Dışarıda' },
   stepsLabel: 'Örneğin adımları',
   steps: { write: 'Yazın', personalize: 'Kişiselleştirin', deliver: 'Gönderim', results: 'Sonuçlar' },
   owners: { lucy: 'Lucy Studio · içerik', engage: 'Messign Engage · kampanya' },
@@ -321,6 +326,7 @@ const trDemo: typeof enDemo = {
     greetingAfter: ',',
     fallback: 'değerli müşterimiz',
     readsLabel: 'Bu alıcının okuduğu',
+    sameSend: 'Aynı gönderimdeki diğerleri',
     blocked: 'Ad eksik ve yedek metin yok; bu mesaj boşlukla gitmek yerine engellenir.',
     other: 'Diğer yer tutucular gönderen adınızı ve her alıcının abonelikten çıkma bağlantısını doldurur.',
   },

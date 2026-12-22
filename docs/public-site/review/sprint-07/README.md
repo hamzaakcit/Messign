@@ -19,14 +19,30 @@ and `main` are unchanged. Nothing was deployed to production.
   served preview pages keep the page.
 - No new images and no new dependencies. The picture is the Sprint 06 Auréa Skin product picture.
 
+## Second pass
+
+On branch `codex/public-sprint-07-polish`, after pull request 171 was merged and the owner asked for the page to be
+improved. Same five blocks, same claims.
+
+- The hero picture now shows the whole promise: the brief, the draft made from it and the email arriving.
+- The **Write** step is laid out as the editor: name, version number, width switch, subject, email. A step with its tabs
+  is at most 637 px tall on a laptop, so it fits a 1280 x 720 window. On a phone the width switch is hidden and the image
+  is thinner, so a change button and the text it changes share the screen.
+- **Personalize** also shows what two other recipients of the same send read.
+- Each capability card has a small picture made from the same sample campaign. Use cases are drawn as three-step paths.
+  Questions sit beside their heading.
+- Type check, the 1268 client tests, the build and the browser checks below were run again on this version, with the same
+  results.
+
 ## Building the next product page
 
 `design-gallery/growth-canvas/product/ProductPage.tsx` draws the five blocks. A page supplies:
 
 1. a `ProductPageContent` in English and Turkish,
 2. a hero picture of its screen,
-3. its signature demo as children,
-4. a small component in `site/growth/` using `PreviewPage`, a route in `App.tsx`, the path in `site/paths.ts` and its
+3. a small picture for each capability group,
+4. its signature demo as children,
+5. a small component in `site/growth/` using `PreviewPage`, a route in `App.tsx`, the path in `site/paths.ts` and its
    line in `previewLinks.ts`.
 
 `emailCopy.ts`, `EmailDemo.tsx`, `emailExample.ts` and `EmailMarketing.tsx` are the worked example. No other product page,

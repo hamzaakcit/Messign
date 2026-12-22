@@ -16,9 +16,10 @@ export type ProductPageContent = {
   experience: { title: string; text: string; example: string };
   capabilities: {
     title: string;
-    groups: ReadonlyArray<{ id: string; owner: string; title: string; sample: string; items: readonly string[] }>;
+    groups: ReadonlyArray<{ id: string; owner: string; title: string; items: readonly string[] }>;
   };
-  useCases: { title: string; items: ReadonlyArray<{ title: string; text: string; how: string }> };
+  /** Each use case is a short path: what it starts from, who it goes to, what is sent. */
+  useCases: { title: string; items: ReadonlyArray<{ title: string; text: string; flow: readonly string[] }> };
   faq: {
     title: string;
     items: ReadonlyArray<{ question: string; answer: string; link?: { route: PublicRouteId; label: string } }>;
@@ -33,6 +34,8 @@ type Props = {
   demoId: string;
   /** The hero picture of the product's screen. */
   visual: ReactNode;
+  /** A small picture for each capability group, by its id. It repeats the text beside it, so it is decorative. */
+  visuals: Record<string, ReactNode>;
   /** The signature demo. */
   children: ReactNode;
 };
@@ -41,7 +44,7 @@ type Props = {
  * The five-block product page: outcome hero, signature demo, capabilities, use cases with questions, and related
  * products with the way into the examples. A destination that has no page on this build is left out.
  */
-export function ProductPage({ content, demoId, visual, children }: Props) {
+export function ProductPage({ content, demoId, visual, visuals, children }: Props) {
   const locale = useLocale();
   const resolve = useContext(LinkResolverContext);
   const experience = resolve('experience', locale);
@@ -86,10 +89,12 @@ export function ProductPage({ content, demoId, visual, children }: Props) {
         <h2 id="gc-pp-capabilities-title">{capabilities.title}</h2>
         <ul className="gc-pp-cards">
           {capabilities.groups.map((group) => <li key={group.id} className="gc-pp-card">
-            <p className="gc-pp-sample"><code>{group.sample}</code></p>
-            <p className="gc-pp-owner">{group.owner}</p>
-            <h3>{group.title}</h3>
-            <ul className="gc-pp-checks">{group.items.map((item) => <li key={item}><Check size={15} aria-hidden />{item}</li>)}</ul>
+            <div className="gc-pp-vignette" aria-hidden="true">{visuals[group.id]}</div>
+            <div>
+              <p className="gc-pp-owner">{group.owner}</p>
+              <h3>{group.title}</h3>
+              <ul className="gc-pp-checks">{group.items.map((item) => <li key={item}><Check size={15} aria-hidden />{item}</li>)}</ul>
+            </div>
           </li>)}
         </ul>
       </div>
@@ -102,11 +107,12 @@ export function ProductPage({ content, demoId, visual, children }: Props) {
           {useCases.items.map((item) => <li key={item.title} className="gc-pp-card">
             <h3>{item.title}</h3>
             <p>{item.text}</p>
-            <p className="gc-pp-how">{item.how}</p>
+            <ol className="gc-pp-flow">{item.flow.map((node) => <li key={node}>{node}</li>)}</ol>
           </li>)}
         </ul>
         <div className="gc-pp-faq">
           <h3>{faq.title}</h3>
+          <div>
           {faq.items.map((item) => {
             const href = item.link && resolve(item.link.route, locale);
             return <details key={item.question}>
@@ -115,6 +121,7 @@ export function ProductPage({ content, demoId, visual, children }: Props) {
               {href && <Link className="gc-link" to={href}>{item.link!.label}<ArrowRight size={16} aria-hidden /></Link>}
             </details>;
           })}
+          </div>
         </div>
       </div>
     </section>

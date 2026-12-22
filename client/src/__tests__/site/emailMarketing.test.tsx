@@ -94,9 +94,13 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
     expect(reads().textContent).toBe(t.greeting);
     fireEvent.change(name, { target: { value: '  ' } });
     expect(reads().textContent).toBe(t.fallback);
+    // The other recipients of the same send follow the same setting.
+    const unnamed = () => panel(container).querySelector('.gc-mail-others li:last-child span')!.textContent;
+    expect(unnamed()).toBe(t.fallback);
 
     fireEvent.click(panel(container).querySelector('input[type=checkbox]')!);
     expect(reads().dataset.blocked).toBe('true');
+    expect(unnamed()).not.toBe(t.fallback);
     expect(panel(container).querySelector('code')!.textContent).toContain('{{first_name}}');
     fireEvent.click(stepTab(container, 2));
     expect(panel(container).querySelector('.gc-mail-samples li')!.getAttribute('data-outcome')).toBe('missing');
