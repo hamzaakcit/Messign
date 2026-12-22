@@ -47,3 +47,21 @@
 @media(prefers-reduced-motion:reduce) {
   .gc-main *, .gc-main *::before, .gc-main *::after { animation: none !important; transition: none !important; }
 }
+
+/* Dark header on the growth page only, to match the dark hero. Other pages keep the cream header. */
+.gc-shell .mn-header,
+.gc-shell .mn-drawer {
+  --mn-ink: #f2f5ff;
+  --mn-muted: #aab6d9;
+  --mn-paper: #0b0c22;
+  --mn-rule: rgba(255, 255, 255, .14);
+}
+.gc-shell .mn-header { background: #0b0c22; }
+.gc-shell .mn-panel { border-color: var(--mn-rule); }
+.gc-shell .mn-trigger:hover, .gc-shell .mn-trigger[aria-expanded="true"], .gc-shell .mn-login:hover, .gc-shell .mn-toggle:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.gc-shell .mn-trigger svg, .gc-shell .mn-group__toggle svg { color: var(--mn-muted); }
+.gc-shell .mn-group li a svg { color: #9fc0ff; }
+.gc-shell .mn-group li a:hover, .gc-shell .mn-group li a:focus-visible { color: #9fc0ff; border-color: rgba(159, 192, 255, .6); }
+.gc-shell .mn-header .ms-language a:hover { background: rgba(255, 255, 255, .1); }
+.gc-shell .mn-header .ms-language a[aria-current] { color: #9fc0ff; background: rgba(159, 192, 255, .16); }
+.gc-shell .mn-drawer .mn-category svg, .gc-shell .mn-drawer .mn-group__toggle svg { color: #9fc0ff; }
