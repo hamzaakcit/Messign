@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-22 · Web push obeys the send switches
+- **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.
+- **Behaviour change on deploy:** push campaigns go out only with `SEND_MODE=live` and the tenant's sending on.
+- **Open (product choice):** should quiet hours and the frequency cap apply to push campaigns?
+
 ## 2026-12-06 · Engage · Email Studio persist + send
 
 - **Done:** Worker syncs compiled HTML into `marketing_content` (Lucy drafts no longer vanish after generation). Lucy home keeps email children beside Instagram and shows an Emails strip for Studio drafts. Simpler revise chips (TR/EN) on Studio + content panel. `POST …/publish-template` creates/versions an Engage template and deep-links the campaign wizard (send gate / SES path).

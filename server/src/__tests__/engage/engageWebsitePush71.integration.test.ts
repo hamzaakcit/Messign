@@ -27,6 +27,7 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
 
   async function tenant(): Promise<Tn> {
     const t = await f.provisionTenant(`Px71 ${u()}`);
+    await f.admin.query('UPDATE engage.tenant_settings SET send_enabled = true WHERE organization_id = $1', [t.organization.id]);
     return { org: t.organization.id, admin: token(t.admin.authUserId, t.organization.id) };
   }
 
@@ -120,6 +121,7 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
   }
 
   beforeAll(async () => {
+    process.env.SEND_MODE = 'live';
     process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
     process.env.WEBSITE_VISITOR_ISSUANCE = 'on';
     process.env.ENGAGE_MASTER_KEY = master;
@@ -132,6 +134,7 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
     process.env.ENGAGE_WEBSITE_PUBLIC_API_ORIGIN = clickOrigin;
   }, 120_000);
   afterAll(async () => {
+    delete process.env.SEND_MODE;
     delete process.env.ENGAGE_WEBSITE_ENVIRONMENT;
     delete process.env.WEBSITE_VISITOR_ISSUANCE;
     delete process.env.ENGAGE_MASTER_KEY;

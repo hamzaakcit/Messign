@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
+import { webPushHold, WEB_PUSH_HOLD_MESSAGE, type WebPushHold } from '../messaging/gate.js';
 import { WebsiteError } from './errors.js';
 import { verificationOpen } from './audience.js';
 import { ensureVapidKeysOn } from './pushVapid.js';
@@ -20,6 +21,9 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  * requeued. No consent pre-filter when the audience is built (dispatch's own revalidation already refuses an
  * ineligible send — this only means a since-withdrawn subscriber's send is queued and then correctly refused
  * at send time, not skipped at queue time; an optimization for later, not a correctness gap).
+ *
+ * Send switches (ADR-004): as with the one-off campaign, a campaign cannot be created while sending is held
+ * (webPushHold). One queued before the switch went off waits, and says why in `heldReason`.
  */
 
 const NAME_MAX = 200;
@@ -97,6 +101,10 @@ export interface PushCampaignView {
   createdAt: string;
   sendCounts: SendCounts;
   clicks: ClickMetrics;
+  /** Why the queued sends are not going out right now; null when nothing is queued or nothing holds them. */
+  heldReason: WebPushHold | null;
+  /** Failed sends that were never attempted because they were more than 24 hours overdue. */
+  expiredSends: number;
 }
 
 export function isNonEmptyString(value: unknown, max: number): value is string {
@@ -210,6 +218,8 @@ export async function createPushCampaign(
       }
     }
 
+    const hold = await webPushHold(c, orgId, 'campaign');
+    if (hold) throw new WebsiteError(409, WEB_PUSH_HOLD_MESSAGE[hold], hold);
     await assertReady(c, orgId, installationId);
 
     const inserted = await c.query<{ id: string }>(
@@ -242,7 +252,7 @@ async function queueSends(
   const compiled = compileAudienceRule(rule, 5);
   const result = await c.query(
     `INSERT INTO engage.website_push_sends (organization_id, campaign_id, subscription_id, next_attempt_at)
-     SELECT v.organization_id, $1::uuid, sub.id, $2::timestamptz
+     SELECT v.organization_id, $1::uuid, sub.id, greatest($2::timestamptz, now())
        FROM engage.website_visitors v
        JOIN engage.website_push_subscriptions sub
          ON sub.visitor_id = v.id AND sub.installation_id = v.installation_id AND sub.status = 'active'
@@ -332,6 +342,12 @@ export async function resumePushCampaign(orgId: string, installationId: string, 
       [orgId, installationId, campaignId],
     );
     if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_resumable');
+    // Time spent paused does not count against a send's 24 hours: resuming makes what is overdue due now.
+    await c.query(
+      `UPDATE engage.website_push_sends SET next_attempt_at = now(), updated_at = now()
+        WHERE organization_id = $1 AND campaign_id = $2 AND status IN ('queued', 'sending') AND next_attempt_at < now()`,
+      [orgId, campaignId],
+    );
     logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'resumed' });
     return loadCampaignView(c, orgId, campaignId);
   });
@@ -386,11 +402,18 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     byAction,
   };
 
+  const waiting = (campaign.status === 'scheduled' || campaign.status === 'sending') && sendCounts.queued > 0;
+  const heldReason = waiting ? await webPushHold(c, orgId, 'campaign') : null;
+  const expired = await c.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 AND error_code = 'expired'`,
+    [orgId, campaignId],
+  );
+
   return {
     id: campaign.id, name: campaign.name, title: campaign.title, body: campaign.body,
     iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
     actions: campaign.actions, audienceRule: campaign.audience_rule, status: campaign.status,
     scheduledAt: campaign.scheduled_at.toISOString(), timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
-    sendCounts, clicks,
+    sendCounts, clicks, heldReason, expiredSends: expired.rows[0]!.n,
   };
 }
