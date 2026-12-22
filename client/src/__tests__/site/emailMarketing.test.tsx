@@ -51,7 +51,8 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
     expect([...container.querySelectorAll('main [data-block]')].map((el) => el.getAttribute('data-block')))
       .toEqual(['hero', 'experience', 'capabilities', 'use-cases', 'related']);
     expect(document.documentElement.lang).toBe(lang);
-    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    // Added by a passive effect, which can run after the page's blocks appear.
+    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
     expect(container.querySelector('[data-block="hero"] a.gc-primary')?.getAttribute('href')).toBe(`/${lang}/products/email#idea-to-inbox`);
     expect(container.querySelector('#idea-to-inbox')).not.toBeNull();
   });
@@ -94,9 +95,13 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
     expect(reads().textContent).toBe(t.greeting);
     fireEvent.change(name, { target: { value: '  ' } });
     expect(reads().textContent).toBe(t.fallback);
+    // The other recipients of the same send follow the same setting.
+    const unnamed = () => panel(container).querySelector('.gc-mail-others li:last-child span')!.textContent;
+    expect(unnamed()).toBe(t.fallback);
 
     fireEvent.click(panel(container).querySelector('input[type=checkbox]')!);
     expect(reads().dataset.blocked).toBe('true');
+    expect(unnamed()).not.toBe(t.fallback);
     expect(panel(container).querySelector('code')!.textContent).toContain('{{first_name}}');
     fireEvent.click(stepTab(container, 2));
     expect(panel(container).querySelector('.gc-mail-samples li')!.getAttribute('data-outcome')).toBe('missing');

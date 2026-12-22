@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Check, Monitor, Smartphone } from 'lucide-react';
+import { ArrowRight, Check, Monitor, Send, Smartphone } from 'lucide-react';
 import { useLocale } from '../../../i18n/LocaleContext';
 import { campaignArt } from '../CampaignArt';
 import { Tabs } from '../controls';
@@ -41,7 +41,8 @@ export function EmailDemo({ t }: { t: EmailDemoCopy }) {
 
   const { personalize, deliver, results, write } = t;
   const filled = name.trim() || (useFallback ? personalize.fallback : '');
-  const greeting = filled ? `${personalize.greetingBefore}${filled}${personalize.greetingAfter}` : null;
+  const greet = (value: string) => `${personalize.greetingBefore}${value}${personalize.greetingAfter}`;
+  const greeting = filled ? greet(filled) : null;
   const placeholder = useFallback ? `{{first_name | default: "${personalize.fallback}"}}` : '{{first_name}}';
 
   const next = emailSteps[(emailSteps.indexOf(step) + 1) % emailSteps.length]!;
@@ -83,16 +84,17 @@ export function EmailDemo({ t }: { t: EmailDemoCopy }) {
             {emailVersions.map((id) => <button key={id} type="button" aria-pressed={id === version} onClick={() => setVersion(id)}>{t.versions[id].name}</button>)}
           </div>
           <p className="gc-mail-hint">{write.prepared}</p>
-          <label className="gc-mail-field">{write.subjectLabel}<input value={subject} maxLength={70} onChange={(event) => setSubject(event.target.value)} /></label>
         </div>
+        {/* Laid out as the editor: its name and version, the subject, then the email. */}
         <div className="gc-mail-screen">
           <div className="gc-mail-toolbar">
-            <span>{subject}</span>
+            <p><b lang="en">AI Email Studio</b><span lang="en">v{emailVersions.indexOf(version) + 1}</span></p>
             <div role="group" aria-label={write.widthLabel}>
               <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor size={15} aria-hidden />{write.desktop}</button>
               <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone size={15} aria-hidden />{write.mobile}</button>
             </div>
           </div>
+          <label className="gc-mail-field">{write.subjectLabel}<input value={subject} maxLength={70} onChange={(event) => setSubject(event.target.value)} /></label>
           <EmailPreview t={t} version={version} greeting={greeting} mobile={mobile} />
         </div>
       </div>}
@@ -110,6 +112,11 @@ export function EmailDemo({ t }: { t: EmailDemoCopy }) {
           <p className="gc-mail-code"><code dir="ltr">{`${personalize.greetingBefore}${placeholder}${personalize.greetingAfter}`}</code></p>
           <p className="gc-mail-label">{personalize.readsLabel}</p>
           <p className="gc-mail-reads" data-blocked={greeting === null} role="status">{greeting ?? personalize.blocked}</p>
+          <p className="gc-mail-label">{personalize.sameSend}</p>
+          <ul className="gc-mail-others">
+            <li><b>{deliver.samples[0]}</b><span>{greet(deliver.samples[0]!)}</span></li>
+            <li><b>{deliver.unnamed}</b><span>{useFallback ? greet(personalize.fallback) : deliver.outcomes.missing}</span></li>
+          </ul>
         </div>
       </div>}
 
@@ -132,7 +139,7 @@ export function EmailDemo({ t }: { t: EmailDemoCopy }) {
           <p className="gc-mail-label">{deliver.inboxTitle}</p>
           {greeting === null
             ? <p className="gc-mail-inbox" data-empty="true">{deliver.inboxEmpty}</p>
-            : <div className="gc-mail-inbox"><b lang="en">{t.brand}</b><small>{deliver.now}</small><strong>{subject}</strong><span>{greeting}</span></div>}
+            : <div className="gc-mail-inbox"><b lang="en"><Send size={14} aria-hidden />{t.brand}</b><small>{deliver.now}</small><strong>{subject}</strong><span>{greeting}</span></div>}
         </div>
       </div>}
 

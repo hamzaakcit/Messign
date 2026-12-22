@@ -42,7 +42,8 @@ describe.each(['en', 'tr'] as const)('Lucy Studio page (%s)', (lang) => {
     expect(links.map((a) => a.textContent)).toEqual(stageNames[lang]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['create', 'publish', 'engage', 'analyze'].map((id) => `/${lang}/lucy-studio#${id}`));
     expect(document.documentElement.lang).toBe(lang);
-    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    // Added by a passive effect, which can run after the page's blocks appear.
+    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
     // The header menu points at these two anchors.
     expect(container.querySelector('#campaign-brief')).not.toBeNull();
     expect(container.querySelector('#creative-review')).not.toBeNull();
