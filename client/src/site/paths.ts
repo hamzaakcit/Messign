@@ -9,6 +9,7 @@ import { splitLocalePath } from './i18n/paths';
 const EXACT = new Set([
   '/growth',
   '/lucy-studio',
+  '/products/email',
   '/',
   '/engage',
   '/infrastructure',

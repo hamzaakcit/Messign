@@ -8,6 +8,8 @@ import { takeContentFocusRequest } from '../../i18n/LanguageSelector';
 import { SITE_ORIGIN } from '../../i18n/paths';
 import { browserStorage, readSavedLocale } from '../../i18n/preference';
 import { NavigationHeader } from '../../navigation/NavigationHeader';
+import { LinkResolverContext, type LinkResolver } from '../../navigation/linkResolver';
+import { navigationHref } from '../../navigation/registry';
 import { publicResponse, RELEASE_LOCALES } from '../../release/request';
 import './base.css';
 import './growth.css';
@@ -18,12 +20,18 @@ import { Experience } from './Experience';
 import { Global } from './Global';
 import { Lucy } from './Lucy';
 import { LucyStudio } from './LucyStudio';
+import { EmailMarketing } from './product/EmailMarketing';
 import { Solutions } from './Solutions';
 import { growthCopy } from './copy';
 import { refinementCopy } from './refinementCopy';
 import { runner } from './media';
 
 const PublicPages = lazy(() => import('../../release/PublicReleaseRoutes').then((pages) => ({ default: pages.PublicReleaseRoutes })));
+
+// The release registry lists email as a section of Engage, so the gallery matches and links its review page itself.
+const emailPath = /^\/(en|tr)\/products\/email$/;
+const reviewHref: LinkResolver = (route, locale, anchor) => route === 'email' && ['en', 'tr'].includes(locale.id)
+  ? `/${locale.segment}/products/email` : navigationHref(route, locale, anchor);
 
 function Frame({ children }: { children: ReactNode }) {
   const catalog = useCatalog();
@@ -68,22 +76,27 @@ function ReviewRoutes() {
   const isHome = page.kind === 'page' && page.id === 'home';
   // The new Lucy page is written in English and Turkish; other languages keep the release overview.
   const isLucy = page.kind === 'page' && page.id === 'lucy' && ['en', 'tr'].includes(page.locale.id);
+  const emailSegment = emailPath.exec(pathname)?.[1];
+  const email = RELEASE_LOCALES.find((entry) => entry.segment === emailSegment);
+  const shown = email ?? (page.kind === 'page' ? page.locale : undefined);
   const auth = pathname === '/login' || pathname === '/signup';
   useEffect(() => {
     if (auth) window.location.assign(`${SITE_ORIGIN}${pathname}${search}${hash}`);
   }, [auth, pathname, search, hash]);
   useEffect(() => {
-    if (page.kind !== 'page') return;
+    if (!shown) return;
     const url = new URL(window.location.href);
-    url.searchParams.set('lang', page.locale.id);
+    url.searchParams.set('lang', shown.id);
     if (isHome) url.searchParams.delete('page');
     else url.searchParams.set('page', pathname);
     url.hash = hash;
     window.history.replaceState(null, '', url);
-  }, [isHome, pathname, hash, page.kind, page.kind === 'page' ? page.locale.id : undefined]);
+  }, [isHome, pathname, hash, shown?.id]);
   if (auth) return null;
-  if (!isHome && !isLucy) return <PublicPages />;
-  return <LocaleProvider entry={page.locale}><Frame>{isLucy ? <LucyStudio /> : <Home />}</Frame></LocaleProvider>;
+  if (!isHome && !isLucy && !email) return <PublicPages />;
+  return <LinkResolverContext.Provider value={reviewHref}>
+    <LocaleProvider entry={shown!}><Frame>{email ? <EmailMarketing /> : isLucy ? <LucyStudio /> : <Home />}</Frame></LocaleProvider>
+  </LinkResolverContext.Provider>;
 }
 
 const url = new URL(location.href);
@@ -95,7 +108,8 @@ const language = RELEASE_LOCALES.find(({ id }) => id === explicit)?.id
   ?? 'en';
 const requested = url.searchParams.get('page');
 const requestedPage = requested ? publicResponse(requested) : null;
-const start = requestedPage?.kind === 'page' && requestedPage.locale.id === language ? requestedPage.canonical : `/${language}/`;
+const start = requested && emailPath.exec(requested)?.[1] === language ? requested
+  : requestedPage?.kind === 'page' && requestedPage.locale.id === language ? requestedPage.canonical : `/${language}/`;
 
 createRoot(document.getElementById('growth-review')!).render(
   <StrictMode><MemoryRouter initialEntries={[start + url.hash]}>
