@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import {
   ArrowRight, Braces, ChevronDown, Compass, Layers,
   Menu, Network, Orbit, Sparkles, UserRound, X,
@@ -9,7 +9,8 @@ import { useCatalog, useLocale } from '../i18n/LocaleContext';
 import { SiteMark } from '../ui';
 import { navigationCopy } from './messages';
 import { MenuPreview } from './MenuPreview';
-import { availableGroups, menuOverview, NAVIGATION_ORDER, navigationHref, type ItemId, type MenuId } from './registry';
+import { availableGroups, menuOverview, NAVIGATION_ORDER, type ItemId, type MenuId } from './registry';
+import { LinkResolverContext } from './linkResolver';
 import './navigation.css';
 
 const MENU_ICON = {
@@ -35,7 +36,8 @@ export function NavigationHeader({ isAuthenticated, campaignImage }: { isAuthent
   const [group, setGroup] = useState<string | null>(null);
   const account = isAuthenticated ? '/dashboard' : '/login';
   const accountLabel = isAuthenticated ? catalog.chrome.workspace : catalog.chrome.login;
-  const hrefFor = (route: 'home' | 'contact' | 'experience') => navigationHref(route, locale)!;
+  const resolve = useContext(LinkResolverContext);
+  const hrefFor = (route: 'home' | 'contact' | 'experience') => resolve(route, locale)!;
 
   function desktopMenu(menu: MenuId | null) {
     setOpen(menu);
@@ -140,7 +142,7 @@ export function NavigationHeader({ isAuthenticated, campaignImage }: { isAuthent
               );
               const expanded = open === id;
               const menu = copy.menus[id];
-              const overview = menuOverview(id, locale);
+              const overview = menuOverview(id, locale, resolve);
               const panel = `${baseId}-${id}`;
               return (
                 <li key={id}>
@@ -164,7 +166,7 @@ export function NavigationHeader({ isAuthenticated, campaignImage }: { isAuthent
                           {id !== 'company' && copy.menus[id].overview}<ArrowRight size={15} aria-hidden />
                         </Link>}
                       </div>
-                      <div className="mn-panel__groups">{availableGroups(id, locale).map((entry) => linkGroup(id, entry, false))}</div>
+                      <div className="mn-panel__groups">{availableGroups(id, locale, resolve).map((entry) => linkGroup(id, entry, false))}</div>
                       {id !== 'company' && <MenuPreview menu={id} selected={selected} campaignImage={campaignImage} />}
                     </>}
                   </div>
@@ -226,9 +228,9 @@ export function NavigationHeader({ isAuthenticated, campaignImage }: { isAuthent
                   <span><Network size={18} aria-hidden />{copy.experience}</span><ArrowRight size={16} aria-hidden />
                 </Link>
               );
-              const groups = availableGroups(id, locale);
+              const groups = availableGroups(id, locale, resolve);
               const menu = copy.menus[id];
-              const overview = menuOverview(id, locale);
+              const overview = menuOverview(id, locale, resolve);
               const Icon = MENU_ICON[id];
               const panel = `${baseId}-drawer-${id}`;
               return (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, Braces, Check, ChevronDown, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Activity, ArrowRight, Braces, Check, ChevronDown, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, Send, ShoppingBag, UserRound } from 'lucide-react';
 import { SectionLink, Tabs } from './controls';
 import type { GrowthCopy } from './copy';
 import type { RefinementCopy } from './refinementCopy';
@@ -44,11 +45,17 @@ export function JourneyPath({ labels, copy, title }: {
         <button type="button" aria-pressed={ordered} onClick={() => setOrdered(true)}>{labels.converted}<ChevronRight size={14} aria-hidden /></button>
       </div>
       <div className="gc-branch-result" role="status" data-ordered={ordered}>
-        {ordered ? <Check size={17} aria-hidden /> : <img src={channelArt.email} alt="" width="17" height="17" />}
-        <b>{ordered ? labels.stop : labels.next}</b>
+        <span className="gc-swap" key={String(ordered)}>
+          {ordered ? <Check size={17} aria-hidden /> : <img src={channelArt.email} alt="" width="17" height="17" />}
+          <b>{ordered ? labels.stop : labels.next}</b>
+        </span>
       </div>
     </div>
   </div>;
+}
+
+function Stage({ index, name }: { index: number; name: string | undefined }) {
+  return <p className="gc-stage"><Send size={12} aria-hidden />{`0${index} · ${name}`}</p>;
 }
 
 export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; labels: RefinementCopy['engage']; locale: string; apiLabels: RefinementCopy['global'] }) {
@@ -70,7 +77,7 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
       </header>
       <div className="gc-bento" role="region" aria-label={t.title} tabIndex={0}>
         <article className="gc-proof gc-connect">
-          <div className="gc-proof-heading"><h3>{t.connect}</h3><p>{t.connectText}</p></div>
+          <div className="gc-proof-heading"><Stage index={1} name={t.stages[0]} /><h3>{t.connect}</h3><p>{t.connectText}</p></div>
           <div className="gc-product gc-campaign">
             <div className="gc-product-bar"><Layers3 size={16} aria-hidden /><b>{labels.plan}</b><span>{labels.draft}</span></div>
             <div className="gc-campaign-body">
@@ -81,39 +88,42 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
               </div>
               <div className="gc-campaign-detail" aria-live="polite">
                 <span className="gc-campaign-audience"><UserRound size={14} aria-hidden />{labels.audience}</span>
-                <ChannelPreview channel={channel} copy={copy} />
+                <div className="gc-swap" key={channel}><ChannelPreview channel={channel} copy={copy} /></div>
                 <div className="gc-review-line"><Check size={14} aria-hidden /><span>{labels.eligible}</span><span>{labels.mapping}</span></div>
               </div>
             </div>
           </div>
+  <div className="gc-proof-link"><SectionLink route="email">{t.emailLink}</SectionLink></div>
         </article>
         <article className="gc-proof gc-convert">
-          <div className="gc-proof-heading"><h3>{t.convert}</h3><p>{t.convertText}</p></div>
+          <div className="gc-proof-heading"><Stage index={2} name={t.stages[1]} /><h3>{t.convert}</h3><p>{t.convertText}</p></div>
           <div className="gc-product gc-web-events" data-events={eventMode}>
             <div className="gc-product-bar"><MousePointer2 size={16} aria-hidden /><b>{labels.site}</b>
               <button type="button" aria-pressed={eventMode} onClick={() => setEventMode(!eventMode)}>
                 {eventMode ? labels.storefront : labels.events}<ArrowRight size={14} aria-hidden />
               </button></div>
-            {eventMode ? <div className="gc-event-stream">
+            {eventMode ? <div className="gc-event-stream gc-swap">
               <small>{labels.source}</small>
               <ol>{[labels.visits, ...(sizeGuide ? [t.open, labels.action] : [])].map((label, i) =>
                 <li key={label}><span className="gc-event-index" aria-hidden>{i + 1}</span><b>{label}</b>{i === 2 && <Check size={14} aria-hidden />}</li>)}</ol>
-            </div> : <div className="gc-web-store"><img src={runner} alt="" width="640" height="304" loading="lazy" decoding="async" />
+            </div> : <div className="gc-web-store gc-swap"><img src={runner} alt="" width="640" height="304" loading="lazy" decoding="async" />
               <div><small>{labels.storefront}</small><b>{labels.product}</b><button type="button" aria-pressed={sizeGuide} onClick={() => setSizeGuide(!sizeGuide)}>{labels.guide}</button>
                 {sizeGuide && <small role="status">{labels.action} · EU 42</small>}</div></div>}
           </div>
+  <div className="gc-proof-link"><Link className="gc-link" to="#experience" state={{ tool: 'popup' }}>{t.popupLink}<ArrowRight size={17} aria-hidden /></Link></div>
         </article>
         <article className="gc-proof gc-automate">
-          <div className="gc-proof-heading"><h3>{t.automate}</h3><p>{t.automateText}</p></div>
+          <div className="gc-proof-heading"><Stage index={3} name={t.stages[2]} /><h3>{t.automate}</h3><p>{t.automateText}</p></div>
           <div id="workflow" className="gc-product gc-journey-proof"><JourneyPath labels={labels} copy={copy} title={t.journey} /></div>
+  <div className="gc-proof-link"><SectionLink route="journeys">{t.journeyLink}</SectionLink></div>
         </article>
         <article className="gc-proof gc-know">
-          <div className="gc-proof-heading"><h3>{t.know}</h3><p>{t.knowText}</p></div>
+          <div className="gc-proof-heading"><Stage index={4} name={t.stages[3]} /><h3>{t.know}</h3><p>{t.knowText}</p></div>
           <div className="gc-product gc-intelligence">
             <div className="gc-product-bar"><UserRound size={16} aria-hidden /><b>{t.profile}</b><span>{labels.sample}</span></div>
             <Tabs items={profileViews} selected={profile} onSelect={setProfile} label={t.profile} prefix="gc-profile-view">{(id) => profileLabels[id]}</Tabs>
             <div className="gc-profile-panel" id="gc-profile-view-panel" role="tabpanel" data-view={profile} aria-labelledby={`gc-profile-view-${profile}`}>
-              {profile === 'results' ? <>
+              <div className="gc-swap" key={profile}>{profile === 'results' ? <>
                 <small>{labels.window}</small>
                 <ul className="gc-result-bars">
                   {[8, 6].map((converted, i) => <li key={labels.cohorts[i]}>
@@ -132,9 +142,10 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
                   <div className="gc-profile-recent"><ShoppingBag size={16} aria-hidden /><span>{labels.profileFields[0]}</span><b>{labels.profileValues[0]}</b></div>
                   <dl>{labels.profileFields.slice(1).map((field, i) => <div key={field}><dt>{field}</dt><dd>{labels.profileValues[i + 1]}</dd></div>)}</dl>
                 </>}
-              </>}
+              </>}</div>
             </div>
           </div>
+  <div className="gc-proof-link"><SectionLink route="customerProfiles">{t.profileLink}</SectionLink></div>
         </article>
       </div>
       <p className="gc-proof-note">{copy.demo}</p>

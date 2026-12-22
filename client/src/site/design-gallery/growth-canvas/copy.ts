@@ -42,6 +42,8 @@ const en = {
     journey: 'Cart recovery journey', trigger: 'Customer adds a product', branch: 'Purchase recorded?', stop: 'End journey', send: 'Message step',
     profile: 'Customer profile', fixture: 'Sample profile', member: 'Returning customer', consent: 'Email consent', granted: 'Granted',
     segment: 'Segment', order: 'Order confirmed', timeline: 'Recent activity',
+    stages: ['Reach', 'Conversion', 'Automation', 'Insight'],
+    emailLink: 'Explore email', popupLink: 'Try a pop-up', journeyLink: 'Explore journeys', profileLink: 'Explore customer profiles',
   },
   lucy: {
     label: 'Lucy Studio', title: 'One prompt. An entire campaign.',
@@ -74,6 +76,14 @@ const en = {
     link: 'Explore Messaging', dev: 'Developer resources', illustration: 'Illustrative network artwork',
   },
   close: 'Great things start with a connection.',
+  solutions: {
+    label: 'Solutions', description: 'Start from the goal that matters to your team.', contact: 'Contact us',
+    goals: {
+      engagement: { name: 'Customer engagement', detail: 'Profiles, consent, segments and templates in one workspace.' },
+      automation: { name: 'Automation', detail: 'Journeys that wait for approval before they run.' },
+      enterprise: { name: 'Enterprise controls', detail: 'Tenant separation, send decisions and role limits.' },
+    },
+  },
 };
 export type GrowthCopy = typeof en;
 const tr: GrowthCopy = {
@@ -108,6 +118,8 @@ const tr: GrowthCopy = {
     journey: 'Sepet hatırlatma akışı', trigger: 'Müşteri bir ürün ekledi', branch: 'Sipariş verildi mi?', stop: 'Yolculuğu bitir', send: 'Mesaj adımı',
     profile: 'Müşteri profili', fixture: 'Örnek profil', member: 'Tekrar gelen müşteri', consent: 'E-posta izni', granted: 'Var',
     segment: 'Segment', order: 'Sipariş onaylandı', timeline: 'Son etkinlikler',
+    stages: ['Erişim', 'Dönüşüm', 'Otomasyon', 'İçgörü'],
+    emailLink: 'E-posta pazarlamasını inceleyin', popupLink: 'Bir pop-up deneyin', journeyLink: 'Yolculukları inceleyin', profileLink: 'Müşteri profillerini inceleyin',
   },
   lucy: {
     label: 'Lucy Studio', title: 'Tek komutla baştan sona bir kampanya.',
@@ -140,6 +152,14 @@ const tr: GrowthCopy = {
     link: 'Mesajlaşmayı keşfedin', dev: 'Geliştirici kaynakları', illustration: 'Temsili ağ görseli',
   },
   close: 'Güzel şeyler bir bağlantıyla başlar.',
+  solutions: {
+    label: 'Çözümler', description: 'Ekibiniz için önemli olan hedeften başlayın.', contact: 'Bize ulaşın',
+    goals: {
+      engagement: { name: 'Müşteri etkileşimi', detail: 'Profiller, izinler, segmentler ve şablonlar tek çalışma alanında.' },
+      automation: { name: 'Otomasyon', detail: 'Yayına alınmadan önce onay bekleyen yolculuklar.' },
+      enterprise: { name: 'Kurumsal kontroller', detail: 'Hesapların ayrılması, gönderim kararları ve rol sınırları.' },
+    },
+  },
 };
 
 export const growthCopy = { en, tr };

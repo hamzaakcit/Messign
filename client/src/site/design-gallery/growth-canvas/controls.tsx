@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLocale } from '../../i18n/LocaleContext';
-import { navigationHref } from '../../navigation/registry';
+import { LinkResolverContext } from '../../navigation/linkResolver';
 import type { PublicRouteId } from '../../release/registry';
 
 export function Tabs<T extends string>({
@@ -31,6 +31,8 @@ export function Tabs<T extends string>({
 
 export function SectionLink({ route, children }: { route: PublicRouteId; children: ReactNode }) {
   const locale = useLocale();
-  const destination = navigationHref(route, locale);
-  return destination && <Link className="gc-link" to={destination}>{children}<ArrowRight size={17} aria-hidden /></Link>;
+  const destination = useContext(LinkResolverContext)(route, locale);
+  // A destination that is only an anchor on this homepage has no separate page to open, so the section offers no link to itself.
+  if (!destination || /\/growth#/.test(destination)) return null;
+  return <Link className="gc-link" to={destination}>{children}<ArrowRight size={17} aria-hidden /></Link>;
 }

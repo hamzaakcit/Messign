@@ -17,7 +17,7 @@ export function CampaignArt({ format, labels, copy, emailDraft }: {
   return <div className="gc-campaign-art" data-format={format}>
     <img src={campaignArt[format]} alt="" width={w} height={h} loading="lazy" decoding="async" />
     <div className="gc-art-editorial">
-      <small>{copy.brand}</small><strong>{emailDraft?.headline ?? titles[format]}</strong>
+      <small lang="en">{copy.brand}</small><strong>{emailDraft?.headline ?? titles[format]}</strong>
       {format === 'email' && <><p>{emailDraft?.body ?? labels.claim}</p><span>{labels.emailCta}</span></>}
     </div>
   </div>;
