@@ -1,6 +1,9 @@
 import type { LinkResolver } from '../navigation/linkResolver';
 import { PUBLIC_CONTENT, type PublicRouteId } from '../release/registry';
 
+/** The product pages built so far, by route id: the last part of their /products address. */
+export const productPages: Partial<Record<PublicRouteId, string>> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', webPush: 'web-push' };
+
 /**
  * Link addresses for /growth on a build without the release routes. Each route id resolves to the page that build really
  * serves; routes with no such page resolve to a section of this homepage, or to nothing.
@@ -8,10 +11,12 @@ import { PUBLIC_CONTENT, type PublicRouteId } from '../release/registry';
 export const previewHref: LinkResolver = (route, locale, anchor) => {
   if (!route) return null;
   const entry = PUBLIC_CONTENT[route];
-  if (entry.status === 'reserved') return null;
   const hash = anchor ? `#${anchor}` : '';
-  // Email has its own review page; the release registry still lists it as a section of the Engage page.
-  if (route === 'email') return `/${locale.segment}/products/email${hash}`;
+  // The product pages have review pages of their own; the release registry still lists email as a section of the
+  // Engage page and the others as reserved.
+  const product = productPages[route];
+  if (product) return `/${locale.segment}/products/${product}${hash}`;
+  if (entry.status === 'reserved') return null;
   if (entry.status === 'section') {
     const parent = previewHref(entry.parent as PublicRouteId, locale);
     return parent ? `${parent}#${entry.fragment}` : null;
