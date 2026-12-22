@@ -32,6 +32,9 @@ import { SurfaceGate } from '@/engage/SurfaceGate';
 const GrowthPage = lazy(() => import('@/site/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
 const LucyStudioPage = lazy(() => import('@/site/growth/LucyStudioPage').then((m) => ({ default: m.LucyStudioPage })));
 const EmailMarketingPage = lazy(() => import('@/site/growth/EmailMarketingPage').then((m) => ({ default: m.EmailMarketingPage })));
+const WhatsappPage = lazy(() => import('@/site/growth/WhatsappPage').then((m) => ({ default: m.WhatsappPage })));
+const SmsPage = lazy(() => import('@/site/growth/SmsPage').then((m) => ({ default: m.SmsPage })));
+const WebPushPage = lazy(() => import('@/site/growth/WebPushPage').then((m) => ({ default: m.WebPushPage })));
 
 const AdminLayout = lazy(() => import('@/admin/layouts/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const AdminDashboard = lazy(() => import('@/admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -209,6 +212,12 @@ function App() {
           <Route key={path} path={path} element={<Suspense fallback={null}><LucyStudioPage /></Suspense>} />)}
         {['/products/email', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/email`)].map((path) =>
           <Route key={path} path={path} element={<Suspense fallback={null}><EmailMarketingPage /></Suspense>} />)}
+        {['/products/whatsapp', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/whatsapp`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><WhatsappPage /></Suspense>} />)}
+        {['/products/sms', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/sms`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><SmsPage /></Suspense>} />)}
+        {['/products/web-push', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/web-push`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><WebPushPage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />

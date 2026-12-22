@@ -1,37 +1,4 @@
-/* The email example: dark glass controls around light product screens. */
-.gc-mail-demo { display: grid; gap: 14px; min-inline-size: 0; }
-.gc-mail-demo > .gc-tabs { border-color: var(--lg-line); background: rgba(255, 255, 255, .07); border-radius: 12px; scroll-margin-block-start: 90px; }
-.gc-mail-demo > .gc-tabs button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; color: #aab6d9; font-size: 13px; overflow-wrap: anywhere; scroll-margin-block-start: 90px; }
-.gc-mail-demo > .gc-tabs button > span { display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; }
-.gc-mail-demo > .gc-tabs button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
-.gc-mail-demo > .gc-tabs button[aria-selected=true] { color: #0f2a66; background: #dbe7ff; }
-/* The shared focus ring takes the text colour, which is dark on a selected control; these rings stay visible. */
-.gc-shell .gc-mail-demo > .gc-tabs button:focus-visible { outline: 2px solid #9fc0ff; outline-offset: -3px; }
-.gc-shell .gc-mail-demo > .gc-tabs button[aria-selected=true]:focus-visible { outline-color: #1747cc; }
-
-.gc-mail-stage { display: grid; gap: 12px; border: 1px solid var(--lg-line); border-radius: 22px; background: var(--lg-fill); box-shadow: var(--lg-shadow); padding: clamp(14px,1.8vw,20px); animation: gc-reveal 220ms ease-out; }
-.gc-mail-owner { justify-self: start; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(159, 192, 255, .45); color: #cfe0ff; font-size: 11px; font-weight: 800; }
-.gc-mail-owner[data-owner=lucy] { border-color: rgba(227, 200, 255, .5); color: #ecd9ff; }
-.gc-mail-split { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: clamp(18px,3vw,40px); align-items: start; }
-.gc-mail-controls { display: grid; gap: 12px; justify-items: start; min-inline-size: 0; }
-.gc-mail-label { font-size: 11px; font-weight: 800; color: var(--gc-muted); }
-.gc-mail-brief { font-size: clamp(15px,1.5vw,19px); line-height: 1.4; }
-.gc-mail-hint { font-size: 13px; color: var(--gc-muted); }
-
-.gc-mail-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.gc-mail-choices button { min-block-size: 44px; padding-inline: 16px; border-radius: 999px; border: 1px solid var(--lg-line); background: var(--lg-fill); color: #f2f5ff; font-size: 13px; font-weight: 760; }
-.gc-mail-choices button:hover { background: rgba(255, 255, 255, .16); }
-.gc-mail-choices button[aria-pressed=true] { color: #0f2a66; background: #dbe7ff; border-color: #dbe7ff; }
-.gc-shell .gc-mail-choices button:focus-visible { outline: 2px solid #9fc0ff; outline-offset: 3px; }
-.gc-mail-field { display: grid; gap: 6px; inline-size: 100%; font-size: 12px; font-weight: 800; color: var(--gc-muted); }
-.gc-mail-field input { inline-size: 100%; min-inline-size: 0; min-block-size: 46px; padding-inline: 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .42); background: rgba(5, 8, 28, .6); color: #f2f5ff; font: inherit; font-size: 16px; font-weight: 500; }
-.gc-mail-check { display: flex; gap: 10px; align-items: center; min-block-size: 44px; font-size: 13px; cursor: pointer; }
-.gc-mail-check input { flex: 0 0 auto; inline-size: 20px; block-size: 20px; accent-color: #6f95e6; }
-
-/* Product screens are light, as a customer or a team member would see them. */
-.gc-mail-screen { display: grid; gap: 9px; min-inline-size: 0; padding: clamp(10px,1.2vw,14px); border-radius: 16px; background: #eef3fc; color: #111e36; }
-.gc-mail-screen .gc-mail-label { color: #435571; }
-.gc-mail-screen button:focus-visible { outline-color: #1747cc; }
+/* What only the email example draws: the email, the editor around it and the inbox. The rest is in demo.css. */
 .gc-mail-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 12px; }
 .gc-mail-toolbar > p { display: flex; gap: 8px; align-items: center; }
 .gc-mail-toolbar > p span { padding: 2px 7px; border-radius: 999px; background: #dbe7ff; color: #0f2a66; font-size: 11px; font-weight: 800; }
@@ -47,10 +14,8 @@
 .gc-mail-headline { font-size: clamp(17px,1.6vw,20px); font-weight: 770; letter-spacing: -.02em; line-height: 1.18; }
 .gc-mail-button { display: inline-block; padding: 8px 14px; border-radius: 8px; background: #4b2862; color: #fff; font-size: 13px; font-weight: 800; }
 .gc-mail-footer { font-size: 11px; color: #5d5568; text-decoration: underline; }
-
-.gc-mail-screen .gc-mail-field { grid-template-columns: auto minmax(0,1fr); gap: 10px; align-items: center; color: #435571; }
-.gc-mail-screen .gc-mail-field input { min-block-size: 38px; border-color: #7d8db0; background: #fff; color: #111e36; }
-.gc-mail-screen input:focus-visible { outline-color: #1747cc; outline-offset: 1px; }
+.gc-demo-path .gc-mail { inline-size: 100%; }
+.gc-demo-path .gc-mail-footer { display: none; }
 
 .gc-mail-merge { align-content: start; }
 .gc-mail-others { display: grid; gap: 6px; }
@@ -64,77 +29,21 @@
 .gc-mail-audience dt { font-size: 11px; font-weight: 800; color: var(--gc-muted); }
 .gc-mail-audience dd { display: grid; font-size: 14px; }
 .gc-mail-audience strong { font-size: 18px; }
-.gc-mail-gates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; inline-size: 100%; }
-.gc-mail-gates li { display: flex; gap: 7px; font-size: 13px; }
-.gc-mail-gates svg { margin-block-start: 2px; color: var(--gc-blue); }
-.gc-mail-samples { display: grid; gap: 6px; }
-.gc-mail-samples li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 11px 12px; border-radius: 10px; background: #fff; font-size: 13px; }
-.gc-mail-samples b { overflow-wrap: anywhere; min-inline-size: 0; }
-.gc-mail-samples span { color: #8c1d18; font-weight: 760; }
-.gc-mail-samples li[data-outcome=send] span { color: #146c3c; }
-.gc-mail-samples li[data-outcome=quiet] span { color: #7a4d00; }
 .gc-mail-inbox { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 10px; padding: 12px 14px; border-radius: 12px; background: #fff; border-inline-start: 3px solid #1747cc; font-size: 13px; overflow-wrap: anywhere; }
 .gc-mail-inbox b { display: flex; gap: 7px; align-items: center; }
 .gc-mail-inbox b svg { color: #1747cc; animation: gc-mail-fly 520ms cubic-bezier(.2,.7,.2,1) both; }
-.gc-mail-inbox { animation: gc-mail-arrive 420ms ease-out both; }
+.gc-mail-inbox { animation: gc-demo-arrive 420ms ease-out both; }
 .gc-mail-inbox small { color: #435571; }
 .gc-mail-inbox strong, .gc-mail-inbox span { grid-column: 1 / -1; }
 .gc-mail-inbox span { color: #435571; }
 .gc-mail-inbox[data-empty] { display: block; border-inline-start-color: #b3261e; }
 
-.gc-mail-results { display: grid; gap: 12px; }
-.gc-mail-total { font-size: clamp(18px,2vw,24px); font-weight: 770; }
-.gc-mail-results dl { display: grid; gap: 14px; }
-.gc-mail-results dl > div { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1.6fr); gap: 6px 18px; align-items: start; padding-block-start: 12px; border-block-start: 1px solid var(--lg-line); }
-.gc-mail-results dt { font-size: 14px; font-weight: 760; }
-.gc-mail-results dd { display: grid; grid-template-columns: 4.5ch minmax(0,1fr); gap: 4px 12px; align-items: center; }
-.gc-mail-results dd > b { font-size: 18px; font-variant-numeric: tabular-nums; }
-.gc-mail-results dd > i { display: block; block-size: 8px; }
-.gc-mail-results dd > i > i { display: block; block-size: 100%; border-radius: 0 4px 4px 0; background: #9fc0ff; }
-.gc-mail-results dd > span { grid-column: 2; font-size: 12px; color: var(--gc-muted); }
-
-.gc-mail-next { display: flex; justify-content: flex-end; }
-
-/* The hero picture reads top to bottom as the page's promise: a brief, the draft, the inbox. */
-.gc-mail-window { display: grid; gap: 0; min-inline-size: 0; padding: clamp(10px,1.4vw,16px); border: 1px solid var(--lg-line); border-radius: 22px; background: var(--lg-fill); box-shadow: var(--lg-shadow); }
-.gc-mail-window > * { min-inline-size: 0; animation: gc-mail-arrive 500ms ease-out both; }
-.gc-mail-window > :nth-child(3) { animation-delay: 220ms; }
-.gc-mail-window > :nth-child(5) { animation-delay: 520ms; }
-.gc-mail-window > i { animation: none; justify-self: center; inline-size: 1px; block-size: 14px; background: rgba(159, 192, 255, .6); }
-.gc-mail-stop { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 10px; padding: 9px 14px; border-radius: 14px; border: 1px solid var(--lg-line); background: rgba(255, 255, 255, .06); font-size: 13px; overflow-wrap: anywhere; }
-.gc-mail-stop svg { grid-row: span 2; align-self: center; color: var(--gc-blue); }
-.gc-mail-stop small { color: var(--gc-muted); font-size: 11px; font-weight: 800; }
-.gc-mail-window .gc-mail { inline-size: 100%; }
-.gc-mail-window .gc-mail-footer { display: none; }
-
-/* Capability pictures. */
-.gc-mail-chip { justify-self: start; padding: 3px 9px; border-radius: 999px; background: #dbe7ff; color: #0f2a66; font-weight: 800; }
-.gc-mail-line { padding: 8px 10px; border-radius: 8px; background: #fff; }
-.gc-mail-line del { color: #5d6780; }
-.gc-mail-line b { font-size: 13px; }
-code.gc-mail-line { background: #111e36; color: #dbe7ff; }
-.gc-mail-splitbar { display: flex; gap: 2px; block-size: 10px; }
-.gc-mail-splitbar i { display: block; border-radius: 2px; background: #1747cc; }
-.gc-mail-splitbar i + i { background: #8fa8d8; }
-.gc-mail-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-weight: 760; }
-.gc-mail-verdict { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; background: #fff; font-weight: 760; }
-.gc-mail-verdict svg { flex: 0 0 auto; color: #146c3c; }
-.gc-mail-verdict[data-blocked] { color: #8c1d18; }
-.gc-mail-verdict[data-blocked] svg { color: #8c1d18; }
-
-@keyframes gc-mail-arrive { from { opacity: .35; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes gc-mail-fly { from { opacity: 0; transform: translate(-18px, 10px); } to { opacity: 1; transform: none; } }
 
-@media(max-width: 899px) { .gc-mail-split { grid-template-columns: minmax(0,1fr); } }
 @media(max-width: 599px) {
-  .gc-mail-demo > .gc-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .gc-mail-gates { grid-template-columns: minmax(0,1fr); }
-  .gc-mail-results dl > div { grid-template-columns: minmax(0,1fr); }
-  .gc-mail-next button { inline-size: 100%; }
   .gc-mail > img { aspect-ratio: 16 / 9; }
   /* On a phone the change buttons and the email they change have to share a screen. The width
      switch would show the same thing twice here, so it goes, and the image thins. */
-  .gc-mail-demo .gc-mail > img { aspect-ratio: 4 / 1; }
+  .gc-demo .gc-mail > img { aspect-ratio: 4 / 1; }
   .gc-mail-toolbar > div { display: none; }
-  .gc-mail-screen .gc-mail-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
 }

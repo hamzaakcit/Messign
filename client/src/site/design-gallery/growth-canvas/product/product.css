@@ -17,7 +17,7 @@
 .gc-pp-actions { margin-block-start: 22px; }
 .gc-pp-notice { margin-block-start: 18px !important; padding-inline-start: 12px; border-inline-start: 2px solid #6f95e6; font-size: 13px; max-inline-size: 52ch; }
 
-.gc-shell .gc-pp :is(.gc-pp-actions, .gc-pp-close, .gc-mail-next) :is(.gc-primary, .gc-secondary) { padding-inline: 20px; border-radius: 999px; border: 1px solid var(--lg-line); box-shadow: var(--lg-shadow); }
+.gc-shell .gc-pp :is(.gc-pp-actions, .gc-pp-close, .gc-demo-next) :is(.gc-primary, .gc-secondary) { padding-inline: 20px; border-radius: 999px; border: 1px solid var(--lg-line); box-shadow: var(--lg-shadow); }
 .gc-shell .gc-pp .gc-primary { color: #fff; background: linear-gradient(180deg, rgba(70, 120, 235, .9), rgba(40, 85, 200, .9)); border-color: rgba(255, 255, 255, .3); }
 .gc-shell .gc-pp .gc-primary:hover { background: #2a55b8; }
 .gc-shell .gc-pp .gc-secondary { color: #f2f5ff; background: var(--lg-fill); }

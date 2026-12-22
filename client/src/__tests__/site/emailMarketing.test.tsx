@@ -40,7 +40,7 @@ const names = {
 };
 
 const stepTab = (container: HTMLElement, index: number) =>
-  within(container.querySelector<HTMLElement>('.gc-mail-demo')!).getAllByRole('tab')[index]!;
+  within(container.querySelector<HTMLElement>('.gc-demo')!).getAllByRole('tab')[index]!;
 const panel = (container: HTMLElement) => container.querySelector<HTMLElement>('#gc-mail-step-panel')!;
 
 describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
@@ -59,15 +59,15 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
 
   it('walks from idea to results, naming who does each step', async () => {
     const { container } = await openEmail(`/${lang}/products/email`);
-    const tabs = within(container.querySelector<HTMLElement>('.gc-mail-demo')!).getAllByRole('tab');
+    const tabs = within(container.querySelector<HTMLElement>('.gc-demo')!).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(t.steps.map((name, index) => `${index + 1}${name}`));
 
     const owners: string[] = [];
-    const next = container.querySelector<HTMLButtonElement>('.gc-mail-next button')!;
+    const next = container.querySelector<HTMLButtonElement>('.gc-demo-next button')!;
     for (const [index, id] of ['write', 'personalize', 'deliver', 'results'].entries()) {
       expect(panel(container).dataset.step).toBe(id);
       expect(panel(container)).toHaveAttribute('aria-labelledby', tabs[index]!.id);
-      owners.push(panel(container).querySelector('.gc-mail-owner')!.getAttribute('data-owner')!);
+      owners.push(panel(container).querySelector('.gc-demo-owner')!.getAttribute('data-owner')!);
       fireEvent.click(next);
       // The tab of the step that opens takes focus.
       expect(tabs[(index + 1) % 4]).toHaveFocus();
@@ -104,7 +104,7 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
     expect(unnamed()).not.toBe(t.fallback);
     expect(panel(container).querySelector('code')!.textContent).toContain('{{first_name}}');
     fireEvent.click(stepTab(container, 2));
-    expect(panel(container).querySelector('.gc-mail-samples li')!.getAttribute('data-outcome')).toBe('missing');
+    expect(panel(container).querySelector('.gc-demo-samples li')!.getAttribute('data-outcome')).toBe('missing');
     expect(panel(container).querySelector('.gc-mail-inbox')).toHaveAttribute('data-empty', 'true');
 
     fireEvent.click(stepTab(container, 1));
@@ -113,13 +113,13 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
     const inbox = panel(container).querySelector<HTMLElement>('.gc-mail-inbox')!;
     expect(inbox.textContent).toContain('A quieter night');
     expect(inbox.textContent).toContain('Ayşe');
-    expect(panel(container).querySelector('.gc-mail-samples li')!.getAttribute('data-outcome')).toBe('send');
+    expect(panel(container).querySelector('.gc-demo-samples li')!.getAttribute('data-outcome')).toBe('send');
   });
 
   it('accounts for everyone with consent in the sample results, with no open or click figures', async () => {
     const { container } = await openEmail(`/${lang}/products/email`);
     fireEvent.click(stepTab(container, 3));
-    const values = () => [...panel(container).querySelectorAll('.gc-mail-results dd > b')].map((el) => Number(el.textContent));
+    const values = () => [...panel(container).querySelectorAll('.gc-demo-results dd > b')].map((el) => Number(el.textContent));
     expect(values()).toEqual([801, 31, 14, 94]);
     expect(panel(container).textContent).not.toMatch(/open rate|click|açılma|tıklama/i);
 

@@ -4,7 +4,8 @@ Branch `codex/public-sprint-07`, started from `origin/feat/growth-canvas-gallery
 (`/en/products/email`, `/tr/products/email`). It is noindex and not linked from the live homepage. The homepage at `/`
 and `main` are unchanged. Nothing was deployed to production.
 
-**Waiting for the owner:** approval of this slice before any other product page is built.
+**Approved:** the owner approved this page on 2026-12-22 as the model for the other product pages. The WhatsApp
+Business, SMS Marketing and Web Push pages built on it are described in [`channel-pages.md`](channel-pages.md).
 
 ## Changes
 
@@ -79,7 +80,6 @@ The example's figures are invented and add up to the 940 people with consent.
 
 ## Owner decisions
 
-- Approve the slice, or say what to change, before the other product pages.
 - **"Book a demo" is not on the page.** The site has no demo request flow; the access page says so. The hero offers
   "Walk through the example" and "How to get access". Adding a demo button needs a real destination.
 - The homepage heading "One prompt. An entire campaign." is still open from Sprint 06.
