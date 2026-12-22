@@ -30,10 +30,12 @@ const EXT_FOR_FORMAT: Record<AllowedFormat, string> = { png: 'png', jpeg: 'jpg',
 // storage request path below, so this file's own safety doesn't depend on a caller elsewhere getting it
 // right: a malformed value can only ever select a non-existent object path, never redirect the request's
 // host or escape the path segment (slashes, "..", "@", etc. all fail this pattern).
+//
+// The check is inlined at each call site (not behind a shared helper): CodeQL's taint tracker only
+// recognises a `RegExp#test` guard as a sanitizer within the same function as the fetch it protects, so a
+// guard hidden behind a function call left the js/request-forgery alert open even though the value was
+// already being validated.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function assertUuid(value: string, label: string): void {
-  if (!UUID_RE.test(value)) throw new WebsiteError(400, `Invalid ${label}.`, 'invalid');
-}
 
 export interface WebsiteAsset {
   url: string;
@@ -67,8 +69,8 @@ function publicUrl(origin: string, bucket: string, objectPath: string): string {
  * easy to find in the picker. Supabase's own `created_at`/`metadata.size` are relayed as-is; nothing here
  * re-downloads or re-decodes a listed object (that cost is paid once, at upload time, by sharp below). */
 export async function listWebsiteAssets(organizationId: string, installationId: string): Promise<WebsiteAsset[]> {
-  assertUuid(organizationId, 'organization');
-  assertUuid(installationId, 'installation');
+  if (!UUID_RE.test(organizationId)) throw new WebsiteError(400, 'Invalid organization.', 'invalid');
+  if (!UUID_RE.test(installationId)) throw new WebsiteError(400, 'Invalid installation.', 'invalid');
   await getInstallation(organizationId, installationId); // 404s if this installation isn't this org's
   const { base, origin, bucket, auth } = storageConfig();
   const prefix = assetPrefix(organizationId, installationId);
@@ -97,8 +99,8 @@ export async function listWebsiteAssets(organizationId: string, installationId: 
 export async function uploadWebsiteAsset(
   organizationId: string, installationId: string, file: { buffer: Buffer },
 ): Promise<WebsiteAsset> {
-  assertUuid(organizationId, 'organization');
-  assertUuid(installationId, 'installation');
+  if (!UUID_RE.test(organizationId)) throw new WebsiteError(400, 'Invalid organization.', 'invalid');
+  if (!UUID_RE.test(installationId)) throw new WebsiteError(400, 'Invalid installation.', 'invalid');
   await getInstallation(organizationId, installationId);
   if (file.buffer.length === 0) throw new WebsiteError(400, 'The uploaded file is empty.', 'invalid');
   if (file.buffer.length > MAX_UPLOAD_BYTES) {
