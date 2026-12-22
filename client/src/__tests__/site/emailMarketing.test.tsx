@@ -51,7 +51,8 @@ describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
     expect([...container.querySelectorAll('main [data-block]')].map((el) => el.getAttribute('data-block')))
       .toEqual(['hero', 'experience', 'capabilities', 'use-cases', 'related']);
     expect(document.documentElement.lang).toBe(lang);
-    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    // Added by a passive effect, which can run after the page's blocks appear.
+    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
     expect(container.querySelector('[data-block="hero"] a.gc-primary')?.getAttribute('href')).toBe(`/${lang}/products/email#idea-to-inbox`);
     expect(container.querySelector('#idea-to-inbox')).not.toBeNull();
   });
