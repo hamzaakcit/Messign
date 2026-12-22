@@ -1,6 +1,12 @@
 {
   "accepted": [
     {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "reason": "Transitive dependency of htmlparser2 (email-template HTML parsing via @react-email/components), not a direct dependency. The installed htmlparser2@10.1.0 pins domutils@^3.2.2 and domhandler@^5.0.3; the patched domutils@4.x requires domhandler@^6.0.0, an incompatible DOM-node shape, so bumping domutils alone (via override) breaks htmlparser2 at runtime. Resolving this needs an htmlparser2 major upgrade (11.x/12.x), which is a breaking-change investigation of its own. Scheduled as a separate, controlled upgrade with regression tests, same pattern as the WP-31 Puppeteer/adm-zip family.",
+      "reviewBy": "2027-01-21"
+    },
+    {
       "id": "GHSA-xcpc-8h2w-3j85",
       "package": "adm-zip",
       "reason": "Breaking-change upgrade required (adm-zip major bump). Investigated under WP-31 point 3 (2026-12-05); non-breaking npm audit fix already applied for all resolvable advisories. Scheduled as a separate, controlled upgrade with regression tests.",
