@@ -44,7 +44,7 @@ describe.each(['en', 'tr'])('growth homepage (%s)', (lang) => {
     const cards = [...container.querySelectorAll('.gc-bento > .gc-proof')];
     expect(cards).toHaveLength(4);
     expect(cards.map((card) => card.querySelector('.gc-proof-link a')?.getAttribute('href'))).toEqual([
-      `/${lang}/engage#email`, `/${lang}/growth#experience`, `/${lang}/engage#journeys`, `/${lang}/engage#profiles`,
+      `/${lang}/products/email`, `/${lang}/growth#experience`, `/${lang}/engage#journeys`, `/${lang}/engage#profiles`,
     ]);
   });
 

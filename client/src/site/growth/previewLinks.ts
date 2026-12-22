@@ -10,6 +10,8 @@ export const previewHref: LinkResolver = (route, locale, anchor) => {
   const entry = PUBLIC_CONTENT[route];
   if (entry.status === 'reserved') return null;
   const hash = anchor ? `#${anchor}` : '';
+  // Email has its own review page; the release registry still lists it as a section of the Engage page.
+  if (route === 'email') return `/${locale.segment}/products/email${hash}`;
   if (entry.status === 'section') {
     const parent = previewHref(entry.parent as PublicRouteId, locale);
     return parent ? `${parent}#${entry.fragment}` : null;
