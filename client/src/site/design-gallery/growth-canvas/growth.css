@@ -67,3 +67,10 @@
 .gc-shell .mn-drawer .mn-category svg, .gc-shell .mn-drawer .mn-group__toggle svg { color: #9fc0ff; }
 /* The compact language control is a transparent native select over a globe icon; the icon must read on the dark header. */
 .gc-shell .mn-header .ms-language, .gc-shell .mn-header .ms-language__icon { color: var(--mn-muted); }
+/* Dropdowns and drawer on the dark header: readable group headings, active category, and the language select. */
+.gc-shell .mn-group h3, .gc-shell .mn-group__toggle { color: #aab6d9; }
+.gc-shell .mn-overview { color: #9fc0ff; }
+.gc-shell .mn-drawer .mn-category[aria-expanded="true"] { color: #fff; background: rgba(255, 255, 255, .08); }
+.gc-shell .mn-drawer .ms-language label, .gc-shell .mn-drawer .ms-language__label { color: var(--mn-muted); }
+.gc-shell .mn-drawer .ms-language select { background: rgba(255, 255, 255, .08); color: #f2f5ff; border: 1px solid var(--mn-rule); }
+.gc-shell .mn-drawer .ms-language option { background: #0b0c22; color: #f2f5ff; }
