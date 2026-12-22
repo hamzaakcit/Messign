@@ -100,6 +100,41 @@ npm exec --workspace=client -- vite --config src/site/design-gallery/growth.conf
 ../node_modules/.bin/tsc --noEmit -p .
 ```
 
+## 4b. Changes after the first review (22 December)
+
+| Change | Commit | Result |
+| --- | --- | --- |
+| Engage API example moved out of Global into a disclosure under Engage, styled as a visible row | `91a408fc`, `eee1e200` | Global toggle removed |
+| Mobile Engage cards become a snap carousel (86% width, labelled, focusable) | `afcdcc14` | Mobile Engage section 1710 → 803 px |
+| Card visuals sit 35 px below headings in all four cards (was 17–44 px) | `b62a62ce` | Consistent rhythm |
+| Connect card shows channel-specific previews: email, SMS, WhatsApp, Web Push | `71b19149` | Uses existing story copy only |
+| Contrast fix for the email subject label (#34496e) | `71b19149` | Axe: 0 violations |
+
+Current heights (CSS px, final build, gallery server):
+
+| View | Page | Engage section |
+| --- | ---: | ---: |
+| EN 1440 | 4818 | 1277 |
+| EN 390 | 5105 | 870 |
+| TR 1440 | 4825 | 1213 |
+| TR 390 | 5040 | 831 |
+
+Against the 04R.2 reference, English mobile is now 5105 px against 6033 px (about 15% shorter). The earlier figures in §2 describe the first review and are kept for the record.
+
+Open decisions raised by these changes:
+- The 04R_CREATIVE_RESET notes and the accepted architecture say "no long carousel". The mobile Engage carousel follows the owner's 22 December instruction ("Kaydırmalı şerit") but conflicts with that note; the owner should confirm it.
+- Product panels still sit inside card boxes (brief §2 asks for less nesting). Not changed.
+
+## 4a. Reflow, motion and structure (added 22 December)
+
+| Check | Result |
+| --- | --- |
+| Reflow at 320 CSS px (EN and TR) | No horizontal scroll; no element extends past the viewport |
+| Reflow at 1280 CSS px (400% zoom equivalent) | No horizontal scroll; no element extends past the viewport |
+| Motion, `prefers-reduced-motion: reduce` vs default | No running animations after 1.2 s in either mode. This does not cover animations that start on scroll. |
+| Headings | One H1; H2 per section; H3 for the four Engage cards and the Lucy card set |
+| Landmarks | Header, two navs, main#content, sections with ids for Engage, Lucy, Experience and Global, footer |
+
 ## 5. Open items and owner decisions
 
 **Decisions for the owner:**
@@ -112,9 +147,18 @@ npm exec --workspace=client -- vite --config src/site/design-gallery/growth.conf
 
 **Not done (needs people or devices):**
 
+- Scroll-triggered animation under reduced motion (not tested).
+
 - Independent first-view tests with real participants.
 - Native Turkish editorial sign-off.
 - Screen-reader walkthroughs, zoom and reflow at 200–400%, real devices and Safari on iOS.
 - Field performance.
 
-**Gate:** owner acceptance of the 04R.3 homepage. Deployment, merge and the next original sprint remain blocked until then.
+**Owner confirmation (22 December, all four items confirmed):**
+
+- Preview: the growth preview at /growth (dark liquid-glass hero, system typeface, dark header, glass preview cards) is reviewed and confirmed.
+- Mobile carousel: kept. The owner instruction of 22 December ("Kaydırmalı şerit") takes precedence over the earlier "no long carousel" note for the Engage section. The note in 04R_CREATIVE_RESET should be read as superseded for this section.
+- Branch: the reviewed-base commits are merged through a pull request into feat/growth-canvas-gallery.
+- 04R.3 homepage: accepted by the owner.
+
+Production deployment is still not authorised by this record and needs a separate, explicit instruction. The next original sprint may start now that the gate is accepted.

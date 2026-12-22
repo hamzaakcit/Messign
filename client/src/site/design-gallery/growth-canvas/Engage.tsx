@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, Braces, Check, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, Braces, Check, ChevronDown, ChevronRight, CircleDot, GitBranch, Layers3, MousePointer2, ShoppingBag, UserRound } from 'lucide-react';
 import { SectionLink, Tabs } from './controls';
 import type { GrowthCopy } from './copy';
 import type { RefinementCopy } from './refinementCopy';
@@ -9,6 +9,24 @@ import './engage.css';
 
 const campaignChannels = ['email', 'sms', 'whatsapp', 'push'] as const;
 const profileViews = ['profile', 'segment', 'results'] as const;
+
+function ChannelPreview({ channel, copy }: { channel: typeof campaignChannels[number]; copy: GrowthCopy }) {
+  const s = copy.stories.recovery;
+  if (channel === 'email') return <div className="gc-ch gc-ch-email" data-channel="email">
+    <p className="gc-ch-subject"><small>{copy.subject}</small><strong>{s.title}</strong></p>
+    <p>{s.message}</p>
+    <span className="gc-ch-cta">{s.action}<ArrowRight size={13} aria-hidden /></span>
+  </div>;
+  if (channel === 'sms') return <div className="gc-ch gc-ch-sms" data-channel="sms">
+    <span className="gc-ch-bubble">{s.compact}</span><small>{copy.now}</small>
+  </div>;
+  if (channel === 'whatsapp') return <div className="gc-ch gc-ch-wa" data-channel="whatsapp">
+    <span className="gc-ch-bubble">{s.message}</span><span className="gc-ch-reply">{s.action}</span><small>{copy.now}</small>
+  </div>;
+  return <div className="gc-ch gc-ch-push" data-channel="push">
+    <div className="gc-ch-note"><div className="gc-ch-head"><b>{copy.safari}</b><small>{copy.now}</small></div><strong>{s.title}</strong><p>{s.message}</p></div>
+  </div>;
+}
 
 export function JourneyPath({ labels, copy, title }: {
   labels: RefinementCopy['engage']; copy: GrowthCopy; title?: string;
@@ -50,7 +68,7 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
         <div><p className="gc-kicker"><span className="gc-tick" />{t.label}</p><h2 id="gc-engage-title">{t.title}</h2></div>
         <div><p>{t.description}</p><SectionLink route="engage">{t.link}</SectionLink></div>
       </header>
-      <div className="gc-bento">
+      <div className="gc-bento" role="region" aria-label={t.title} tabIndex={0}>
         <article className="gc-proof gc-connect">
           <div className="gc-proof-heading"><h3>{t.connect}</h3><p>{t.connectText}</p></div>
           <div className="gc-product gc-campaign">
@@ -63,10 +81,7 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
               </div>
               <div className="gc-campaign-detail" aria-live="polite">
                 <span className="gc-campaign-audience"><UserRound size={14} aria-hidden />{labels.audience}</span>
-                <div className="gc-campaign-message" data-channel={channel} key={channel}>
-                  <strong>{copy.safari}</strong>
-                  <p>{channel === 'sms' || channel === 'push' ? copy.stories.recovery.compact : copy.stories.recovery.message}</p>
-                </div>
+                <ChannelPreview channel={channel} copy={copy} />
                 <div className="gc-review-line"><Check size={14} aria-hidden /><span>{labels.eligible}</span><span>{labels.mapping}</span></div>
               </div>
             </div>
@@ -124,9 +139,9 @@ export function Engage({ copy, labels, locale, apiLabels }: { copy: GrowthCopy; 
       </div>
       <p className="gc-proof-note">{copy.demo}</p>
       <details className="gc-engage-api">
-        <summary>{apiLabels.options[1]}</summary>
+        <summary><span className="gc-api-glyph"><Braces size={16} aria-hidden /></span><span><b>{apiLabels.options[1]}</b><small>{apiLabels.apiNote}</small></span><ChevronDown className="gc-api-chevron" size={18} aria-hidden /></summary>
         <div className="gc-protocol">
-          <small><Braces size={17} aria-hidden />{apiLabels.apiNote}</small><code>{event.method} {event.path}</code><p>{apiLabels.summary}</p>
+          <code>{event.method} {event.path}</code><p>{apiLabels.summary}</p>
         </div>
       </details>
     </div>

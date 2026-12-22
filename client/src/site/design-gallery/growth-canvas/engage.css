@@ -10,6 +10,8 @@
 .gc-automate { background: #eaf0f6; }
 .gc-know { background: #e9edf5; }
 .gc-proof-heading { margin-block-end: 17px; }
+.gc-bento > .gc-proof { justify-content: flex-start; }
+.gc-bento > .gc-proof > .gc-product { margin-block-start: 18px; }
 .gc-proof-heading h3 { color: var(--gc-ink); font-weight: 810; font-size: clamp(19px,2vw,27px); letter-spacing: -.04em; }
 .gc-proof-heading p { color: #405773; margin-block-start: 2px; font-size: 13px; }
 .gc-product { min-inline-size: 0; background: #fcfdff; border: 1px solid #d6dfeb; border-radius: 9px; box-shadow: 0 13px 22px -17px #29457080; overflow: hidden; }
@@ -64,10 +66,15 @@
   .gc-section-heading > div:last-child { justify-self: start; }
 }
 @media(max-width: 599px) {
-  .gc-bento { grid-template-columns: minmax(0,1fr); gap: 7px; }
-  .gc-proof { grid-column: auto; }
-  .gc-proof-heading { margin-block-end: 9px; }
-  .gc-section-heading { margin-block-end: 12px; }
+  .gc-bento { display: flex; align-items: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0; gap: 10px; padding-block-end: 4px; scrollbar-width: none; }
+  .gc-bento::-webkit-scrollbar { display: none; }
+  .gc-bento:focus-visible { outline: 2px solid #315bc5; outline-offset: 3px; border-radius: 13px; }
+  .gc-bento > .gc-proof { flex: 0 0 86%; scroll-snap-align: start; }
+  .gc-proof { grid-column: auto; padding: 12px; }
+  .gc-proof-heading { margin-block-end: 8px; }
+  .gc-proof-heading p { font-size: 12.5px; }
+  .gc-section-heading { margin-block-end: 10px; }
+  .gc-engage .gc-proof-note { margin-block-start: 4px !important; }
   .gc-campaign-channels button { font-size: 11px; gap: 4px; padding-inline: 4px; }
   .gc-campaign-detail { padding: 7px; }
 }
@@ -99,11 +106,6 @@
   .gc-campaign-channels button { min-height: 44px; }
 }
 
-.gc-campaign-message { padding: 7px 9px 6px; margin-block: 6px; border-inline-start: 2px solid #5378c5; background: #edf3ff; }
-.gc-campaign-message[data-channel=whatsapp] { background: #e4f3e9; border-color: #488167; }
-.gc-campaign-message[data-channel=sms] { background: #edf0f6; border-color: #677c9f; }
-.gc-campaign-message[data-channel=push] { background: #f5f0e5; border-color: #9a7537; }
-.gc-campaign-message p { margin-block-end: 0; }
 .gc-review-line { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; color: #3d5877; font-size: 11px; font-weight: 720; }
 .gc-review-line svg { color: #23694e; }
 .gc-review-line span:last-child { margin-inline-start: auto; }
@@ -112,10 +114,34 @@
 .gc-profile-recent { padding-block: 7px; color: #405a7d; font-size: 11px; }
 .gc-profile-recent b { margin-inline-start: auto; color: #264a77; }
 
-.gc-engage-api { margin-block-start: 16px; }
-.gc-engage-api > summary { cursor: pointer; min-block-size: 44px; display: flex; align-items: center; gap: 8px; color: #16243a; font-weight: 750; font-size: 14px; }
-.gc-engage-api > summary:focus-visible { outline: 2px solid #315bc5; outline-offset: 2px; border-radius: 4px; }
-.gc-engage-api .gc-protocol { display: grid; gap: 8px; margin-block-start: 8px; padding: 14px; border: 1px solid #c9d6ea; border-radius: 10px; background: #fff; min-block-size: 0; }
+.gc-engage-api { margin-block-start: 22px; border: 1px solid #c9d6ea; border-radius: 12px; background: #fff; }
+.gc-engage-api > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-block-size: 56px; padding: 12px 18px; color: #16243a; }
+.gc-engage-api > summary::-webkit-details-marker { display: none; }
+.gc-engage-api > summary:focus-visible { outline: 2px solid #315bc5; outline-offset: -4px; border-radius: 12px; }
+.gc-engage-api > summary b { font-size: 15px; font-weight: 750; }
+.gc-engage-api > summary small { display: block; color: #4a5f7f; font-size: 12px; font-weight: 600; margin-block-start: 2px; }
+.gc-engage-api > summary .gc-api-glyph { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #e7eefb; color: #1e438d; }
+.gc-engage-api > summary .gc-api-chevron { color: #315bc5; transition: transform .2s ease; }
+.gc-engage-api[open] > summary .gc-api-chevron { transform: rotate(180deg); }
+.gc-engage-api .gc-protocol { display: grid; gap: 8px; margin: 0 18px 18px; padding: 14px; border: 1px solid #c9d6ea; border-radius: 10px; background: #f8faff; min-block-size: 0; }
 .gc-engage-api .gc-protocol small { color: #34496e; }
 .gc-engage-api .gc-protocol p { color: #34496e; font-size: 13px; min-block-size: 0; margin: 0; }
 .gc-engage-api .gc-protocol code { display: block; padding: 10px 12px; border: 0; border-radius: 6px; background: #0b2039; color: #eaf1ff; font-size: 13px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .gc-engage-api > summary .gc-api-chevron { transition: none; } }
+
+.gc-ch { min-inline-size: 0; margin-block: 6px; }
+.gc-ch small { display: block; font-size: 10px; color: #56697f; }
+.gc-ch-email { padding: 8px 10px; border-inline-start: 2px solid #5378c5; background: #edf3ff; border-radius: 0 6px 6px 0; }
+.gc-ch-subject small { font-size: 10px; color: #34496e; font-weight: 700; }
+.gc-ch-subject strong { display: block; font-size: 13px; color: #18366c; }
+.gc-ch-email p { font-size: 11.5px; line-height: 1.37; color: #46607b; margin: 3px 0 6px; }
+.gc-ch-cta { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 760; color: #1d4fb5; }
+.gc-ch-sms, .gc-ch-wa { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gc-ch-bubble { display: inline-block; max-inline-size: 88%; padding: 7px 10px; border-radius: 12px 12px 12px 3px; background: #e9edf3; color: #1f2d40; font-size: 11.5px; line-height: 1.35; }
+.gc-ch-wa .gc-ch-bubble { background: #dcf1e3; color: #173d2c; }
+.gc-ch-reply { padding: 4px 11px; border: 1px solid #488167; border-radius: 999px; background: #fff; color: #235347; font-size: 11px; font-weight: 740; }
+.gc-ch-note { padding: 8px 10px; background: #fff; border: 1px solid #e0d3b8; border-radius: 12px; box-shadow: 0 2px 6px rgba(20,30,50,.08); }
+.gc-ch-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gc-ch-head b { font-size: 11px; color: #533e29; }
+.gc-ch-note strong { display: block; font-size: 12.5px; color: #18366c; margin-block-start: 2px; }
+.gc-ch-note p { font-size: 11px; line-height: 1.35; color: #46607b; margin: 2px 0 0; }
