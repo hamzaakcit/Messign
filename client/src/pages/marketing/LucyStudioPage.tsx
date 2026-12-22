@@ -279,6 +279,7 @@ function StudioConversation({ shop, channelHint }: { shop: ContentTenantKey; cha
             if (busy) event.preventDefault();
             else closeDetail();
           }}><ArrowLeft size={17} aria-hidden="true" /> Offers</Link>
+          <Link to={ROUTES.MARKETING_REELS}>Saved Reels</Link>
           <fieldset disabled={busy || dictating} className="lucy-studio__shop"><ContentTenantSwitch /></fieldset>
         </header>
         <div className="lucy-studio__intro">

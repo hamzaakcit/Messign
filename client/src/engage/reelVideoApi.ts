@@ -9,6 +9,8 @@ export interface ReelQuote { id: ReelProfile; seconds: number; costCents: number
 export const reelCost = (quote: ReelQuote, withAudio: boolean) => (withAudio ? quote.audioCostCents ?? quote.costCents : quote.costCents);
 export const reelHasAudio = (profile: ReelProfile) => profile === 'fast' || profile === 'studio';
 export interface ReelOptions { configured: boolean; canConfigure: boolean; profiles: ReelQuote[] }
+export interface SavedReel extends ReelJob { contentId: string; coverUrl: string | null; createdAt: string }
+export interface ReelAccess { previewUrl: string; downloadUrl: string }
 
 /** Fal I2V fields the generate endpoint accepts (aligned with submitFalReel). */
 export interface ReelStartOptions {
@@ -25,6 +27,14 @@ export const reelVideoPath = (id: string) => `/engage/reel-videos/${encodeURICom
 export const reelPrice = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 
 export const reelVideoApi = {
+  library(before: string | null, signal: AbortSignal) {
+    return fetchAPI<{ items: SavedReel[]; nextCursor: string | null }>(
+      `/engage/reel-videos/library${before ? `?before=${encodeURIComponent(before)}` : ''}`, { signal },
+    );
+  },
+  access(contentId: string, jobId: string, signal?: AbortSignal) {
+    return fetchAPI<ReelAccess>(`${reelVideoPath(contentId)}/${encodeURIComponent(jobId)}/access`, { signal });
+  },
   options(signal: AbortSignal) {
     return fetchAPI<ReelOptions>('/engage/reel-videos/options', { signal });
   },

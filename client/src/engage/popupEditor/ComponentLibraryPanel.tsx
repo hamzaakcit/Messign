@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, generateNodeId, type LibraryItem } from './componentLibrary';
 import { CRAFT_RESOLVER } from './craftComponents';
+import { canInsertComponentType } from './structuralRules';
 
 /**
  * The component library (Phase 8D.2, requirement §3): searchable, categorized, with both drag-from-library
@@ -13,9 +14,16 @@ import { CRAFT_RESOLVER } from './craftComponents';
  * Insertion always goes through Craft.js's own `actions.add`, onto the currently selected canvas-capable
  * node (or the root) — there is no second path that could produce a node this editor's canvas doesn't
  * also recognize.
+ *
+ * Phase 8D.4A: `actions.add` itself never consults Craft.js's own `rules` (confirmed by reading the
+ * compiled reducer — see `structuralRules.ts`'s module doc), so `insertComponent` below runs
+ * `canInsertComponentType` by hand first. Drag-to-create (`LibraryCard`'s `connectors.create`, just below)
+ * does not need this — it drives Craft.js's own drag tracking, which already consults the same rules.
  */
 
-const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+/** Keyed by `LibraryItem.icon`; exported so other editor panels (the Layers panel's per-type icons) show
+ * the exact same icon for a given schema type, rather than maintaining a second lookup by hand. */
+export const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Square, Columns3, MoveVertical, Minus, Heading, Type, Image, MousePointerClick, X, Timer, Ticket,
   ClipboardList, TextCursorInput, Mail, Phone, CheckSquare, ShieldCheck, Layers,
 };
@@ -35,13 +43,17 @@ function freshNode(query: ReturnType<typeof useEditor>['query'], item: LibraryIt
 }
 
 /** Click-to-insert (requirement §7's keyboard-accessible alternative to drag-and-drop): adds directly onto
- * the chosen container via Craft.js's own `actions.add`. */
+ * the chosen container via Craft.js's own `actions.add`, after confirming `canInsertComponentType` allows
+ * it — `actions.add` would otherwise silently accept an incompatible insert (e.g. an `image` into a
+ * `form`) that drag-to-create already refuses. Returns `null`, inserting nothing, when the target rejects
+ * this type or is already at a size/depth cap; the caller then has nothing to select. */
 export function insertComponent(
   query: ReturnType<typeof useEditor>['query'],
   actions: ReturnType<typeof useEditor>['actions'],
   item: LibraryItem,
   containerId: string,
-): string {
+): string | null {
+  if (!canInsertComponentType(containerId, item.type, query.node)) return null;
   const id = generateNodeId(item.type);
   actions.add(freshNode(query, item, id), containerId);
   return id;
@@ -89,7 +101,7 @@ function CategorySection({ category, items, query: q, onInsert }: {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-app-muted"
+        className="flex w-full items-center justify-between rounded px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-app-muted focus:outline-none focus:ring-2 focus:ring-primary-500"
       >
         {category}
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
@@ -114,7 +126,7 @@ export function ComponentLibraryPanel({ targetContainerId }: { targetContainerId
 
   function onInsert(item: LibraryItem): void {
     const id = insertComponent(query, actions, item, targetContainerId);
-    actions.selectNode(id);
+    if (id) actions.selectNode(id);
   }
 
   return (

@@ -1,4 +1,4 @@
-import { isSafeHttpUrl, isSafeImageSrc, parsePopupDesignDocument, type PopupNode } from './popupSchema.js';
+import { isSafeHttpUrl, isSafeImageSrc, parsePopupDesignDocument, stripEditorOnlyFields, type PopupNode } from './popupSchema.js';
 
 /**
  * Direct unit coverage for the SDK's own parser — previously only exercised indirectly through
@@ -70,5 +70,33 @@ describe('parsePopupDesignDocument', () => {
   it('rejects more nodes than the cap', () => {
     const many: PopupNode[] = Array.from({ length: 310 }, (_, i) => ({ id: `t${i}`, type: 'text', props: {} }));
     expect(parsePopupDesignDocument(withRoot(many))).toBeNull();
+  });
+});
+
+describe('custom layer name (Phase 8D.4A, SDK-side parity)', () => {
+  it('accepts a bounded custom name — schema parity with the server, even though the public endpoint already strips it before this ever runs in production', () => {
+    const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'hi' }, name: 'Hero headline' }]);
+    expect(parsePopupDesignDocument(doc)).not.toBeNull();
+  });
+
+  it('rejects a name over 80 characters, matching the server bound', () => {
+    const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'hi' }, name: 'x'.repeat(81) }]);
+    expect(parsePopupDesignDocument(doc)).toBeNull();
+  });
+
+  it('rejects a non-string name', () => {
+    const doc = withRoot([{ id: 'h1', type: 'heading', props: { text: 'hi' }, name: { html: '<b>x</b>' } as unknown as string }]);
+    expect(parsePopupDesignDocument(doc)).toBeNull();
+  });
+
+  it('stripEditorOnlyFields removes `name` from a node and its descendants without touching props', () => {
+    const node: PopupNode = {
+      id: 'root', type: 'container', props: {}, name: 'My popup',
+      children: [{ id: 'h1', type: 'heading', props: { text: 'hi' }, name: 'Headline' }],
+    };
+    const stripped = stripEditorOnlyFields(node);
+    expect(stripped).not.toHaveProperty('name');
+    expect(stripped.children?.[0]).not.toHaveProperty('name');
+    expect(stripped.children?.[0]?.props).toEqual({ text: 'hi' });
   });
 });

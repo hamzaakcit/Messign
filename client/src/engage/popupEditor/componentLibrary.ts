@@ -24,7 +24,7 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
   { type: 'divider', label: 'Divider', category: 'Layout', icon: 'Minus', isCanvas: false, defaultProps: {} },
   { type: 'heading', label: 'Heading', category: 'Content', icon: 'Heading', isCanvas: false, defaultProps: { text: 'Heading', level: 2 } },
   { type: 'text', label: 'Text', category: 'Content', icon: 'Type', isCanvas: false, defaultProps: { text: 'Text' } },
-  { type: 'image', label: 'Image', category: 'Media', icon: 'Image', isCanvas: false, defaultProps: { alt: '' } },
+  { type: 'image', label: 'Image', category: 'Media', icon: 'Image', isCanvas: false, defaultProps: { src: '', alt: '' } },
   { type: 'button', label: 'Button', category: 'Interactive', icon: 'MousePointerClick', isCanvas: false, defaultProps: { label: 'Button', action: { type: 'close' } } },
   { type: 'close_button', label: 'Close Button', category: 'Interactive', icon: 'X', isCanvas: false, defaultProps: {} },
   { type: 'countdown', label: 'Countdown', category: 'Conversion', icon: 'Timer', isCanvas: false, defaultProps: { endsAt: inHour(), expiredBehavior: 'hide' } },
