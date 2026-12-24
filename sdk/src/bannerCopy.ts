@@ -6,9 +6,9 @@
  * thing as the English ones, category by category; neither makes a legal or
  * compliance claim.
  *
- * TODO(native review): the Turkish text has not been read by a native speaker
- * yet. "Gerekli" (needed) is used for Essential rather than "Zorunlu"
- * (mandatory), because a visitor can turn it off.
+ * The Turkish text was reviewed by a native speaker on 2026-12-24. "Gerekli"
+ * (needed) is used for Essential rather than "Zorunlu" (mandatory), because a
+ * visitor can turn it off.
  */
 
 import type { ConsentCategory } from './cache.js';

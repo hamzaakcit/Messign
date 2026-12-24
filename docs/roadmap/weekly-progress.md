@@ -24,7 +24,8 @@ Append one entry per session: date · session · WP · done · remaining · next
 
 ## 2026-12-24 · Consent bar in Turkish
 - **Done:** the website consent bar and preferences center can be shown in Turkish with `Messign('consentBanner', { locale: 'tr' })`. All of its words are in one catalog (`sdk/src/bannerCopy.ts`). English stays the default, an unknown value shows English, and `<html lang>` is not followed, so no existing site changes by itself. Options are documented in `docs/engagement-platform/SDK.md`. No migration; what is sent and stored is unchanged.
-- **Remaining:** a native speaker has to review the Turkish text. The site code in **Website → Setup** shows pop-ups only, not the consent bar, so there was no banner snippet to extend.
+- **Reviewed:** a native speaker approved the Turkish text on 2026-12-24.
+- **Remaining:** the site code in **Website → Setup** shows pop-ups only, not the consent bar, so there was no banner snippet to extend.
 
 ## 2026-12-24 · WP 8D.9 · "Add website" and Setup screen
 - **Why:** on the live site the Website tab said "No website installations yet." with no way to add one, so pop-ups, push and consent policies could not be opened by anyone. The admin API was complete; no screen called it.

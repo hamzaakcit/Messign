@@ -124,7 +124,7 @@ Every option can be left out. A value that is not listed is ignored and the defa
 
 The bar does not follow `<html lang>`. A site that is marked as Turkish and does not pass `locale` keeps the English bar. A shop with pages in both languages can pass its own page language, for example `locale: document.documentElement.lang` where that is exactly `tr` or `en`.
 
-The words are in `sdk/src/bannerCopy.ts`. The Turkish text is waiting for a review by a native speaker.
+The words are in `sdk/src/bannerCopy.ts`. The Turkish text was reviewed by a native speaker on 2026-12-24.
 
 ## Test-browser enrollment
 
