@@ -314,6 +314,10 @@ export type AudienceRule =
   | { viewed_page: { pattern: string; withinDays: number } }
   | { performed_event: { name: string; withinDays: number } }
   | { did_not_perform_event: { name: string; withinDays: number } }
+  // Pop-ups only: the page that is open now.
+  | { current_page: { pattern: string } }
+  | { referrer: { pattern: string } }
+  | { device: { type: 'desktop' | 'mobile' | 'tablet' } }
   | { and: AudienceRule[] }
   | { or: AudienceRule[] };
 
@@ -491,13 +495,26 @@ export interface PopupVariant {
   draft: PopupVersion;
   current: PopupVersion | null;
 }
+/** Same shapes as `popupCampaigns.ts` on the server, which validates them. */
+export type PopupTrigger = { type: string; afterSeconds?: number; percent?: number; minPages?: number; pattern?: string; eventName?: string; inactivityMinutes?: number };
+export interface PopupFrequencyCaps {
+  maxImpressionsPerSession?: number;
+  maxImpressionsPerDay?: number;
+  maxImpressionsPerVisitor?: number;
+  cooldownMinutes?: number;
+  suppressAfterConversion?: boolean;
+  suppressAfterDismiss?: boolean;
+}
+export interface PopupDisplaySettings { audienceRule?: AudienceRule; trigger?: PopupTrigger; frequencyCaps?: PopupFrequencyCaps; priority?: number }
 export interface PopupCampaign {
   id: string;
   name: string;
   status: PopupCampaignStatus;
   audienceRule: AudienceRule;
-  trigger: { type: string };
-  frequencyCaps: Record<string, unknown>;
+  trigger: PopupTrigger;
+  frequencyCaps: PopupFrequencyCaps;
+  /** The higher number is shown when two pop-ups want to open at the same time. */
+  priority: number;
   scheduledAt: string | null;
   endsAt: string | null;
   createdAt: string;
@@ -512,6 +529,8 @@ export interface CreatePopupCampaignInput {
   name: string;
   format: PopupFormat;
   designDocument?: PopupDesignDocument;
+  trigger?: PopupTrigger;
+  frequencyCaps?: PopupFrequencyCaps;
 }
 export interface CreatePopupVariantInput { name: string }
 export interface UpdatePopupVariantInput { name?: string; trafficWeight?: number }
@@ -527,6 +546,13 @@ export async function createPopupCampaign(installationId: string, input: CreateP
   return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+/** When, to whom and how often a pop-up shows. Applies at once, also to a live campaign; a left-out field stays. */
+export async function updatePopupDisplaySettings(installationId: string, campaignId: string, settings: PopupDisplaySettings): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/settings`, {
+    method: 'PUT',
+    body: JSON.stringify(settings),
   });
 }
 export async function listPopupCampaignVersions(installationId: string, campaignId: string): Promise<PopupVersion[]> {
@@ -743,6 +769,8 @@ export interface PopupTemplate {
   description: string;
   format: PopupFormat;
   document: PopupDesignDocument;
+  /** When it opens, for a template that is about a moment (exit intent). Page load otherwise. */
+  trigger?: PopupTrigger;
 }
 
 export async function listPopupTemplates(): Promise<PopupTemplate[]> {

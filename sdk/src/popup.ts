@@ -108,6 +108,18 @@ const KNOWN_FORMATS = new Set<CampaignFormat>([
   'fullscreen_overlay', 'embedded_form', 'floating_button', 'multi_step',
 ]);
 
+/** Where a pop-up sits on the page. Two never share a place, but a bar at the top or a form inside the page leaves
+ * the window free: otherwise an announcement that is always there would keep every other pop-up away. */
+const PLACE: Partial<Record<CampaignFormat, string>> = {
+  top_announcement_bar: 'top', bottom_announcement_bar: 'bottom', floating_button: 'button', embedded_form: 'page',
+};
+/** `page`: every embedded form has its own slot in the page, so those never exclude each other. */
+function placeTaken(format: CampaignFormat): boolean {
+  const place = PLACE[format];
+  if (place === 'page') return false;
+  return Array.from(mounted.values()).some((instance) => PLACE[instance.format] === place);
+}
+
 let started = false;
 const mounted = new Map<string, CampaignInstance>();
 /** Trigger watchers currently waiting to fire, keyed by campaignId, so a repeat `refresh()` (debounced
@@ -177,7 +189,7 @@ async function refresh(host: PopupHost): Promise<void> {
     const suppressAfterDismiss = wire.frequencyCaps.suppressAfterDismiss === true;
     const suppressAfterConversion = wire.frequencyCaps.suppressAfterConversion === true;
     const mount = (): void => {
-      if (mounted.size > 0) {
+      if (placeTaken(variant.format as CampaignFormat)) {
         host.debug('popups arbitration skipped a lower-priority campaign', { campaignId: wire.campaignId });
         return;
       }

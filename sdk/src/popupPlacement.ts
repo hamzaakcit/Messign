@@ -83,12 +83,12 @@ const CSS = `
 .ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
 .ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
 .ms-anchored.ms-floating-notification { left: 16px; bottom: 16px; max-width: 320px; padding: 12px; }
-.ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 44px 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .ms-bar.ms-top { top: 0; }
 .ms-bar.ms-bottom { bottom: 0; }
 .ms-embedded { position: static; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
 .ms-fab { position: fixed; right: 16px; bottom: 16px; z-index: ${Z}; width: 56px; height: 56px; border-radius: 50%; background: #111; color: #fff; border: none; font-size: 20px; cursor: pointer; }
-.ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+.ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; color: inherit; }
 .ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
 .ms-coupon { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #999; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .ms-coupon code { font-weight: 700; letter-spacing: 1px; }
@@ -98,6 +98,10 @@ button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #11
 button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
 .ms-form-error { color: #b00020; font-size: 14px; margin: 8px 0; }
 .ms-bar .ms-form-error { color: #ffb4ab; }
+.ms-bar button.ms-c-button { background: #fff; color: #111; }
+.ms-bar button.ms-style-link { background: transparent; color: inherit; }
+.ms-c-email_field, .ms-c-phone_field, .ms-c-input_field { display: block; margin: 8px 0; font-size: 14px; }
+.ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 8px; background: #fff; color: #111; font-size: 16px; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }

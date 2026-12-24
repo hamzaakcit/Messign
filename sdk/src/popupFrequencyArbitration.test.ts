@@ -170,6 +170,22 @@ describe('initPopups arbitration', () => {
   });
 });
 
+describe('initPopups places', () => {
+  const visible = (...ids: string[]) => ids.filter((id) => mountedShadowRoot(id) !== null);
+
+  it('a bar or a form inside the page does not keep a window away, and two pop-ups never share a place', async () => {
+    await initPopups(fakeHost([
+      campaign({ campaignId: 'bar', format: 'top_announcement_bar' }),
+      campaign({ campaignId: 'bar2', format: 'top_announcement_bar' }),
+      campaign({ campaignId: 'form', format: 'embedded_form' }),
+      campaign({ campaignId: 'form2', format: 'embedded_form' }),
+      campaign({ campaignId: 'modal', format: 'centered_modal' }),
+      campaign({ campaignId: 'slide', format: 'slide_in' }),
+    ]));
+    expect(visible('bar', 'bar2', 'form', 'form2', 'modal', 'slide')).toEqual(['bar', 'form', 'form2', 'modal']);
+  });
+});
+
 describe('initPopups suppression on dismiss/conversion', () => {
   it('records suppression on dismiss when suppressAfterDismiss is set', async () => {
     const host = fakeHost([campaign({ frequencyCaps: { suppressAfterDismiss: true }, designDocument: designWithButtonAction({ type: 'close' }) })]);

@@ -1,3 +1,4 @@
+import type { PopupTrigger } from './popupCampaigns.js';
 import type { PopupDesignDocument, PopupFormat } from './popupSchema.js';
 import { POPUP_SCHEMA_VERSION, validatePopupDesign } from './popupSchema.js';
 import {
@@ -35,6 +36,8 @@ export interface PopupTemplate {
   description: string;
   format: PopupFormat;
   document: PopupDesignDocument;
+  /** When it opens, for a template that is about a moment. Page load otherwise. */
+  trigger?: PopupTrigger;
 }
 
 function finish(id: string, category: PopupTemplateCategory, name: string, description: string, format: PopupFormat, root: Parameters<typeof rootContainer>[0]): PopupTemplate {
@@ -131,7 +134,7 @@ function abandonedCart(): PopupTemplate {
 
 function exitIntentOffer(): PopupTemplate {
   const id = idGen();
-  return finish('exit-intent-offer', 'conversion', 'Exit-intent offer', 'A last-chance discount shown as a visitor is about to leave.', 'fullscreen_overlay', [
+  return { trigger: { type: 'exit_intent' }, ...finish('exit-intent-offer', 'conversion', 'Exit-intent offer', 'A last-chance discount shown as a visitor is about to leave.', 'fullscreen_overlay', [
     closeButton(id()),
     heading(id(), 'Wait — before you go', 2, { align: 'center' }),
     text(id(), "Here's 10% off if you complete your order today.", { align: 'center' }),
@@ -140,12 +143,13 @@ function exitIntentOffer(): PopupTemplate {
       consentCheckbox(id(), 'website_marketing', 'I want to receive marketing emails', true),
       button(id(), 'Send me the code', submitFormAction),
     ], submitFormAction, 'Check your inbox for your code.'),
-  ]);
+  ]) };
 }
 
 function freeShippingReminder(): PopupTemplate {
   const id = idGen();
   return finish('free-shipping-reminder', 'conversion', 'Free shipping reminder', 'A slim top bar reminding visitors of a free-shipping threshold.', 'top_announcement_bar', [
+    closeButton(id()),
     text(id(), 'Free shipping on orders over 500 TL', { align: 'center' }),
     button(id(), 'Shop now', openUrlAction('https://example.com/shop'), 'link'),
   ]);
@@ -179,6 +183,7 @@ function productRecommendation(): PopupTemplate {
 function announcement(): PopupTemplate {
   const id = idGen();
   return finish('announcement', 'engagement', 'Site announcement', 'A simple top bar for store-wide news (holiday hours, a sale, a notice).', 'top_announcement_bar', [
+    closeButton(id()),
     text(id(), 'We now ship nationwide — free returns on every order.', { align: 'center' }),
   ]);
 }
@@ -206,6 +211,7 @@ function productLaunch(): PopupTemplate {
 function countdownTemplate(): PopupTemplate {
   const id = idGen();
   return finish('countdown', 'engagement', 'Countdown', 'A general-purpose countdown for an event, restock or deadline, with no coupon.', 'bottom_announcement_bar', [
+    closeButton(id()),
     text(id(), 'Back in stock in:', { align: 'center' }),
     countdown(id(), defaultCountdownEndsAt(3), 'hide'),
   ]);
@@ -273,11 +279,13 @@ function multiStepPromo(): PopupTemplate {
   const id = idGen();
   return finish('multi-step-promo', 'retention', 'Multi-step promo', 'A two-step campaign: an intro screen, then an email-capture step.', 'multi_step', [
     step(id(), 'Welcome', [
+      closeButton(id()),
       heading(id(), 'Unlock a reward', 2, { align: 'center' }),
       text(id(), "Answer isn't required — just tell us your email.", { align: 'center' }),
       button(id(), 'Continue', nextStepAction),
     ]),
     step(id(), 'Email', [
+      closeButton(id()),
       emailField(id(), 'email', 'Email address', { required: true }),
       consentCheckbox(id(), 'website_marketing', 'I want to receive marketing emails', true),
       button(id(), 'Claim my reward', submitFormAction),
