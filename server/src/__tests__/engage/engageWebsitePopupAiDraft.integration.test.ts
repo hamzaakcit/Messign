@@ -44,8 +44,8 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
   const campaigns = async (t: Tn) => (await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_popup_campaigns WHERE organization_id = $1`, [t.org])).rows[0].n as number;
 
   let t: Tn;
-  beforeAll(async () => { f = await setupTenancyFixture(); app = await startEngageApp(); t = await tenant(); }, 120_000);
-  afterAll(async () => { await app?.close(); await f?.close(); });
+  beforeAll(async () => { process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production'; f = await setupTenancyFixture(); app = await startEngageApp(); t = await tenant(); }, 120_000);
+  afterAll(async () => { delete process.env.ENGAGE_WEBSITE_ENVIRONMENT; await app?.close(); await f?.teardown(); });
   beforeEach(() => { generate.mockReset(); generate.mockResolvedValue(JSON.stringify(ANSWER)); });
 
   it('makes a draft that nobody sees yet, marked as written by AI', async () => {
