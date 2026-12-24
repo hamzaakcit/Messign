@@ -28,6 +28,11 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **On deploy:** migration 167 must run before the new server code. It also remembers the proof of windows open today, unless a newer code was created since; those need one more check by hand.
 - **Open:** no email to the tenant about a lapsing proof (same gap as ADR-020, point 9).
 
+## 2026-12-24 · Consent bar in Turkish
+- **Done:** the website consent bar and preferences center can be shown in Turkish with `Messign('consentBanner', { locale: 'tr' })`. All of its words are in one catalog (`sdk/src/bannerCopy.ts`). English stays the default, an unknown value shows English, and `<html lang>` is not followed, so no existing site changes by itself. Options are documented in `docs/engagement-platform/SDK.md`. No migration; what is sent and stored is unchanged.
+- **Reviewed:** a native speaker approved the Turkish text on 2026-12-24.
+- **Remaining:** the site code in **Website → Setup** shows pop-ups only, not the consent bar, so there was no banner snippet to extend.
+
 ## 2026-12-24 · WP 8D.9 · "Add website" and Setup screen
 - **Why:** on the live site the Website tab said "No website installations yet." with no way to add one, so pop-ups, push and consent policies could not be opened by anyone. The admin API was complete; no screen called it.
 - **Done:** an Add website form and a Setup area (`WebsiteSetup.tsx`): domain proof by DNS or file, the site code, turn on/off. Server: `GET /website/installations` also returns the server's `environment`; issuing a code also returns the DNS name, DNS value and file address; a verification file may end with a newline. No migration.
