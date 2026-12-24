@@ -174,6 +174,17 @@ function useNow(): number {
 }
 const isAfter = (value: string | null, now: number): boolean => value !== null && new Date(value).getTime() > now;
 
+const PROOF: Record<'dns' | 'file', string> = { dns: 'DNS record', file: 'file on the site' };
+/** What keeps a verified website verified. Renewal starts 14 days before the end, so inside the last 7 it has not worked for a week. */
+function renewalText(site: WebsiteSetupDetail, soon: boolean): string {
+  const lapse = 'or pop-ups stop showing and you cannot create push campaigns';
+  if (!site.verificationMethod) return `Verify again before then, ${lapse}.`;
+  if (site.status === 'disabled') return 'Messign does not renew this while the website is off.';
+  const proof = PROOF[site.verificationMethod];
+  if (soon) return `Messign has not been able to renew this. Make sure the ${proof} is in place as it was, and Messign checks again within a few hours, or verify again with a new code. Do this before then, ${lapse}.`;
+  return `Messign renews this by itself as long as the ${proof} stays in place, so do not remove it.`;
+}
+
 function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; verified: boolean; now: number }): JSX.Element {
   const qc = useQueryClient();
   const [method, setMethod] = useState<'dns' | 'file'>('dns');
@@ -191,7 +202,7 @@ function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; veri
       <div className="space-y-3" data-testid="setup-ownership">
         {verified && (
           <p className={`text-sm ${renewSoon ? 'text-amber-800' : 'text-app-text'}`} data-testid="setup-verified-until">
-            Verified until {formatTime(site.verificationExpiresAt)}. Verify again before then, or pop-ups stop showing and you cannot create push campaigns.
+            Verified until {formatTime(site.verificationExpiresAt)}. {renewalText(site, renewSoon)}
           </p>
         )}
         {!verified && !pendingCode && (
@@ -218,12 +229,12 @@ function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; veri
                 <CopyBlock label="File content" value={challenge.challengeToken} testId="setup-file-content" />
               </>
             )}
-            <p className="text-xs text-app-muted">The code works until {formatTime(challenge.expiresAt)} and is shown only once.</p>
+            <p className="text-xs text-app-muted">Check the code before {formatTime(challenge.expiresAt)}. It is shown only once. Leave it in place after it passes: Messign looks for it again to keep the website verified.</p>
           </div>
         )}
         {!challenge && pendingCode && (
           <div className="space-y-2" data-testid="setup-code-pending">
-            <p className="text-sm text-app-text">A code was created earlier and works until {formatTime(site.challengeExpiresAt)}. If it is already in place, check it now. If you no longer have it, create a new one.</p>
+            <p className="text-sm text-app-text">A code was created earlier and can be checked until {formatTime(site.challengeExpiresAt)}. If it is already in place, check it now. If you no longer have it, create a new one.</p>
             <Field label="Where did you put it?">
               <Select value={method} onChange={(m) => { check.reset(); setMethod(m); }} testId="setup-method" options={[{ value: 'dns', label: 'DNS record' }, { value: 'file', label: 'File on the site' }]} />
             </Field>

@@ -14,6 +14,8 @@ export interface CheckView {
   passed: boolean;
   code: string;
   checkedAt: string;
+  /** Made by the scheduled renewal (verificationRenewal.ts), not by a person. */
+  automatic: boolean;
 }
 
 export const websiteVerifyDeps: {
@@ -71,18 +73,19 @@ export async function listChecks(orgId: string, installationId: string): Promise
   return withEngageTenant(orgId, async (c) => {
     const inst = await c.query(`SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2`, [orgId, installationId]);
     if ((inst.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Installation not found', 'not_found');
-    const r = await c.query<{ id: string; method: 'dns' | 'file'; passed: boolean; code: string; checked_at: Date }>(
-      `SELECT id, method, passed, code, checked_at FROM engage.website_verification_checks
+    const r = await c.query<{ id: string; method: 'dns' | 'file'; passed: boolean; code: string; checked_at: Date; automatic: boolean }>(
+      `SELECT id, method, passed, code, checked_at, checked_by IS NULL AS automatic FROM engage.website_verification_checks
         WHERE organization_id = $1 AND installation_id = $2 ORDER BY checked_at DESC LIMIT 50`,
       [orgId, installationId],
     );
-    return r.rows.map((row) => ({ id: row.id, method: row.method, passed: row.passed, code: row.code, checkedAt: row.checked_at.toISOString() }));
+    return r.rows.map((row) => ({ id: row.id, method: row.method, passed: row.passed, code: row.code, checkedAt: row.checked_at.toISOString(), automatic: row.automatic }));
   });
 }
 
 /**
  * Check the current challenge. A pass opens a 30-day verification window and does not activate or change mode.
  * A failure does not shorten a window that is still open. An expired challenge never passes.
+ * A pass also remembers its proof, so that verificationRenewal.ts can look for it again after the challenge has expired.
  */
 export async function checkVerification(orgId: string, userId: string, installationId: string, method: 'dns' | 'file', now = new Date()): Promise<CheckView> {
   const loaded = await withEngageTenant(orgId, async (c) => {
@@ -106,16 +109,10 @@ export async function checkVerification(orgId: string, userId: string, installat
   let passed = false;
   if (!loaded.hash || !loaded.expires) code = 'challenge_missing';
   else if (loaded.expires.getTime() <= now.getTime()) code = 'challenge_expired';
-  else if (method === 'dns') {
-    const outcome = await readDns(loaded.origin, loaded.hash);
-    code = outcome;
-    passed = outcome === 'match';
-  } else {
-    const outcome = await readFile(loaded.origin, loaded.hash);
-    code = outcome;
-    passed = outcome === 'match';
+  else {
+    code = await readProof(loaded.origin, loaded.hash, method);
+    passed = code === 'match';
   }
-  if (passed) code = 'match';
   const expiresAt = new Date(now.getTime() + VERIFICATION_TTL_MS);
   const saved = await withEngageTenant(orgId, async (c) => {
     let recordedPassed = passed;
@@ -125,11 +122,12 @@ export async function checkVerification(orgId: string, userId: string, installat
       // while DNS or the file fetch was in flight does not open a window.
       const upd = await c.query(
         `UPDATE engage.website_installations
-            SET verification_status = 'verified', verified_at = $3, verification_expires_at = $4, updated_at = $3
+            SET verification_status = 'verified', verified_at = $3, verification_expires_at = $4, updated_at = $3,
+                verification_proof_hash = $5, verification_proof_method = $6
           WHERE organization_id = $1 AND id = $2
             AND verification_challenge_hash = $5
             AND verification_challenge_expires_at > $3`,
-        [orgId, installationId, now, expiresAt, loaded.hash],
+        [orgId, installationId, now, expiresAt, loaded.hash, method],
       );
       if ((upd.rowCount ?? 0) === 0) {
         recordedPassed = false;
@@ -147,7 +145,12 @@ export async function checkVerification(orgId: string, userId: string, installat
   if (saved.code === 'challenge_missing' || saved.code === 'challenge_expired') {
     throw new WebsiteError(409, 'The verification challenge is not current', saved.code);
   }
-  return { id: saved.id, method, passed: saved.passed, code: saved.code, checkedAt: saved.checkedAt.toISOString() };
+  return { id: saved.id, method, passed: saved.passed, code: saved.code, checkedAt: saved.checkedAt.toISOString(), automatic: false };
+}
+
+/** Looks for the token with this hash where the method says it is. `match`, or a code that says what was found instead. */
+export function readProof(origin: string, hash: string, method: 'dns' | 'file'): Promise<string> {
+  return method === 'dns' ? readDns(origin, hash) : readFile(origin, hash);
 }
 
 async function readDns(origin: string, hash: string): Promise<string> {
