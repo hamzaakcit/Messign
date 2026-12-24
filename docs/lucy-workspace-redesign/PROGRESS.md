@@ -8,6 +8,10 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
 
+## Mobile selected-artifact checkpoint · 2026-12-24
+
+The [Dossier mobile-focus review](./evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_FOCUS_REVIEW.md) records a single selected email line and Lucy decision visible together at 390 and 320 in EN/TR. The capture checks fit and overflow. Density, post-save state, native zoom, screen reader, physical device and participant comprehension remain open. **No final visual baseline.** Sprint 07, production, merge and deploy remain paused.
+
 ## Dossier reflow checkpoint · 2026-12-24
 
 [Source-matched internal review](./evidence/sprint-06/refine/study/decision-desk-v2/REFLOW_REVIEW.md) records the desktop editor improvement and mobile artifact placement after source/visual order alignment. At 320 px the email still only begins at the bottom of the first viewport. This is **not** a final visual baseline. Artifact Desk + Paper remain selected; Sprint 07, production work, PR merge and deployment remain paused.
