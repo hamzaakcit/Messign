@@ -6,6 +6,8 @@ import { EmailCard } from '../product/EmailDemo';
 import { PopupWindow } from '../product/OnSiteDemo';
 import { onSiteCopy } from '../product/onSiteCopy';
 import { firstPopup } from '../product/onSiteExample';
+import { brandCopy } from './brandCopy';
+import { brandAnchor } from './BrandForm';
 import { experienceCopy, type ExperienceCopy } from './experienceCopy';
 import { Art, ExperiencePage, formatIcons, FrameArt, useHref } from './parts';
 import { artSource, formatRoute, formats, readSample, sampleArt, sampleIds, withSample, type Format, type SampleId } from './samples';
@@ -58,6 +60,8 @@ export function ExperienceCenter() {
     return target && withSample(target, idea);
   };
 
+  const ownBrand = open('email', sample);
+
   return <ExperiencePage t={t} kicker={`${t.center} · ${hub.motto}`} headline={hub.headline} lede={hub.lede} notice={t.notice} back={null}>
     <section className="gc-xp-start" data-block="start" aria-label={hub.ideaLabel}>
       <div className="gc-container">
@@ -82,6 +86,7 @@ export function ExperienceCenter() {
                 return target && <li key={format}><Link to={target}><Icon size={20} aria-hidden />{t.formats[format]}</Link></li>;
               })}
             </ul>
+            {ownBrand && <Link className="gc-link gc-xp-on" to={`${ownBrand}#${brandAnchor}`}>{brandCopy[lang].start}<ArrowRight size={16} aria-hidden /></Link>}
           </div>
         </div>
       </div>

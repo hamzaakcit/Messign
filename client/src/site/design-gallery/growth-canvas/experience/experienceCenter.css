@@ -1,7 +1,5 @@
 /* The Experience Center: its start page, the six format pages and the Time Machine. Glass and light screens come from
    product.css and demo.css; this file only adds what those pages do not have. */
-/* Moving back up by keyboard: the focused control stops below the fixed header, not under it. */
-html:has(.gc-xp) { scroll-padding-block: 90px 24px; }
 .gc-xp-head { padding-block: clamp(26px,3.4vw,48px) clamp(24px,3vw,40px); background: #101833; }
 .gc-xp-head h1 { max-inline-size: 18ch; margin-block: 8px 12px; font-size: clamp(34px,4.6vw,66px); font-weight: 770; letter-spacing: -.05em; line-height: 1.04; }
 /* On a page with work to do, the heading leaves room for it. */
@@ -95,6 +93,7 @@ html:has(.gc-xp) { scroll-padding-block: 90px 24px; }
 .gc-xp-post .gc-xp-art { inline-size: 100%; }
 .gc-xp-account { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; }
 .gc-xp-account i { display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 50%; background: #111e36; color: #fff; font-style: normal; font-weight: 800; }
+.gc-xp-account b { min-inline-size: 0; overflow-wrap: anywhere; }
 .gc-xp-account span { color: #435571; font-size: 12px; }
 .gc-xp-caption { overflow-wrap: anywhere; }
 

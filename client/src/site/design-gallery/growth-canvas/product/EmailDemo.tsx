@@ -10,12 +10,14 @@ import './emailDemo.css';
 const tone: Record<EmailOutcomeKey, 'ok' | 'wait' | 'stop'> = { send: 'ok', quiet: 'wait', suppressed: 'stop', capped: 'stop', missing: 'stop' };
 
 /** An email as a customer would see it. Text is live HTML; the picture is a prepared one. */
-export function EmailCard({ brand, image, alt, headline, body, button, footer, greeting = null, mobile = false }: {
+export function EmailCard({ brand, image, alt, headline, body, button, footer, greeting = null, mobile = false, mark }: {
   brand: string; image: string; alt: string; headline: string; body: string; button: string; footer: string;
   greeting?: string | null; mobile?: boolean;
+  /** Stands in place of the brand's name. */
+  mark?: ReactNode;
 }) {
   return <div className="gc-mail" data-width={mobile ? 'mobile' : 'desktop'}>
-    <p className="gc-mail-brand" lang="en">{brand}</p>
+    <p className="gc-mail-brand" lang={mark ? undefined : 'en'}>{mark ?? brand}</p>
     <img src={image} alt={alt} width="960" height="720" loading="lazy" decoding="async" />
     <div className="gc-mail-body">
       {headline.trim() && <p className="gc-mail-headline">{headline}</p>}

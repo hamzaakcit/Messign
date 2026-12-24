@@ -1,7 +1,7 @@
 /* What every product page's example shares: dark glass controls around light product screens. */
 .gc-demo { display: grid; gap: 14px; min-inline-size: 0; }
-.gc-demo > .gc-tabs { border-color: var(--lg-line); background: rgba(255, 255, 255, .07); border-radius: 12px; scroll-margin-block-start: 90px; }
-.gc-demo > .gc-tabs button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; color: #aab6d9; font-size: 13px; overflow-wrap: anywhere; scroll-margin-block-start: 90px; }
+.gc-demo > .gc-tabs { border-color: var(--lg-line); background: rgba(255, 255, 255, .07); border-radius: 12px; }
+.gc-demo > .gc-tabs button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; color: #aab6d9; font-size: 13px; overflow-wrap: anywhere; }
 .gc-demo > .gc-tabs button > span { display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; }
 .gc-demo > .gc-tabs button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
 .gc-demo > .gc-tabs button[aria-selected=true] { color: #0f2a66; background: #dbe7ff; }

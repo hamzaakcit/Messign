@@ -2,7 +2,7 @@ import type { PublicRouteId } from '../../../release/registry';
 import type { ArtId, Format, Placement, SampleId, Shape } from './samples';
 
 type Sample = { name: string; sector: string; brief: string; subject: string; headline: string; body: string; button: string };
-type Fact = { title: string; items: readonly string[]; note?: string; link?: { route: PublicRouteId; label: string } };
+export type Fact = { title: string; items: readonly string[]; note?: string; link?: { route: PublicRouteId; label: string } };
 type Demo = { route: PublicRouteId; anchor?: string; title: string; text: string; link: string };
 
 const enLucyFact: Fact = {
@@ -140,12 +140,11 @@ const en = {
     },
   } satisfies Record<Format, { title: string; headline: string; lede: string; owner: string; fact: Fact }>,
   demos: [
+    { route: 'campaignTransformer', title: 'Campaign Transformer', text: 'Move one offer between email, WhatsApp, SMS and web push.', link: 'Transform the campaign' },
+    { route: 'livingStorefront', title: 'Living Storefront', text: 'Shop as a visitor and watch what the store learns, only after a yes.', link: 'Visit the store' },
     { route: 'journeyTimeMachine', title: 'Journey Time Machine', text: 'Skip through seven days and see what one order changes.', link: 'Open the Time Machine' },
-    { route: 'onSiteMarketing', anchor: 'store-to-signal', title: 'A visit to a store', text: 'Answer the consent bar, shop, and see what is recorded.', link: 'Visit the store' },
-    { route: 'customerIntelligence', anchor: 'one-customer', title: 'One customer', text: 'Add an order and watch the record, the segment and the next message change.', link: 'Meet the customer' },
-    { route: 'whatsapp', anchor: 'cart-to-order', title: 'From cart to order', text: 'Be the customer in a WhatsApp conversation.', link: 'Open the conversation' },
-    { route: 'webPush', anchor: 'yes-to-click', title: 'A notification', text: 'Say yes or no to notifications, then write one.', link: 'Write a notification' },
-    { route: 'lucy', anchor: 'engage', title: 'Comments and messages', text: 'See a comment, a direct message and a reply draft side by side.', link: 'Read the messages' },
+    { route: 'experienceInbox', title: 'Social Inbox', text: 'Answer comments and messages, and pass on what needs a person. An illustration.', link: 'Open the inbox' },
+    { route: 'experienceIntelligence', title: 'Customer Intelligence', text: 'Replay a customer’s year and see when they enter and leave your segments.', link: 'Open the passport' },
   ] satisfies readonly Demo[] as readonly Demo[],
   machine: {
     title: 'Journey Time Machine | Messign',
@@ -314,12 +313,11 @@ const tr: ExperienceCopy = {
     },
   },
   demos: [
+    { route: 'campaignTransformer', title: 'Kampanya Dönüştürücü', text: 'Tek bir teklifi e-posta, WhatsApp, SMS ve web bildirimi arasında taşıyın.', link: 'Kampanyayı dönüştürün' },
+    { route: 'livingStorefront', title: 'Yaşayan Mağaza', text: 'Ziyaretçi gibi gezin; mağazanın yalnızca izinle neler öğrendiğini izleyin.', link: 'Mağazayı ziyaret edin' },
     { route: 'journeyTimeMachine', title: 'Yolculuk Zaman Makinesi', text: 'Yedi günü hızla geçin, tek bir siparişin neyi değiştirdiğini görün.', link: 'Zaman Makinesi’ni açın' },
-    { route: 'onSiteMarketing', anchor: 'store-to-signal', title: 'Mağazaya bir ziyaret', text: 'İzin çubuğunu yanıtlayın, alışveriş yapın ve neyin kaydedildiğini görün.', link: 'Mağazayı ziyaret edin' },
-    { route: 'customerIntelligence', anchor: 'one-customer', title: 'Tek bir müşteri', text: 'Sipariş ekleyin; kaydın, segmentin ve sıradaki mesajın değiştiğini izleyin.', link: 'Müşteriyle tanışın' },
-    { route: 'whatsapp', anchor: 'cart-to-order', title: 'Sepetten siparişe', text: 'Bir WhatsApp sohbetinde müşterinin yerine geçin.', link: 'Sohbeti açın' },
-    { route: 'webPush', anchor: 'yes-to-click', title: 'Bir bildirim', text: 'Bildirimlere evet veya hayır deyin, sonra bir tane yazın.', link: 'Bildirim yazın' },
-    { route: 'lucy', anchor: 'engage', title: 'Yorumlar ve mesajlar', text: 'Bir yorumu, özel mesajı ve yanıt taslağını yan yana görün.', link: 'Mesajları okuyun' },
+    { route: 'experienceInbox', title: 'Sosyal Gelen Kutusu', text: 'Yorumları ve mesajları yanıtlayın, insan isteyeni aktarın. Temsili bir örnek.', link: 'Gelen kutusunu açın' },
+    { route: 'experienceIntelligence', title: 'Müşteri Analizi', text: 'Bir müşterinin yılını yeniden oynatın; segmentlerinize ne zaman girip çıktığını görün.', link: 'Pasaportu açın' },
   ],
   machine: {
     title: 'Yolculuk Zaman Makinesi | Messign',
