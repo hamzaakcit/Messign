@@ -6,7 +6,8 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Done:** a website in test mode serves pop-ups, takes form answers and accepts push subscriptions only from an enrolled test browser (`siteAudience.ts`, one decision in `audience.ts`). Push campaigns wait while their website is off, unverified or in test mode (`pushHold.ts`, ADR-004). Setup has a Test/Live step with a confirmation, and creates test-browser links. The preview link works in both modes.
 - **Decided by Hamza:** websites that work today are set to live (migration 168), and test mode holds push campaigns.
 - **Also fixed:** a shop's own page could not load "Preview on site" or save a pop-up form's answers, because the CORS preflight knew only `/popup-campaigns` itself and not the two routes under it.
-- **Owner steps, in this order:** apply migration 168, then deploy. The other way round, pop-ups are hidden on every existing site until the migration runs. A site turned on between the two starts in test mode and needs Go live.
+- **Also fixed:** the pop-up editor saved the same draft again two seconds after a manual Save (or after an undo). A second tab opened in between got a "Save conflict" nobody caused.
+- **Owner steps, in this order:** apply migrations 167 and 168, then deploy. The other way round, pop-ups are hidden on every existing site until the migration runs. A site turned on between the two starts in test mode and needs Go live.
 - **Good to know:** a test browser's impressions and form answers count in the campaign's statistics and leads.
 - **Still open:** a pop-up form drops answers silently when the page has no visitor token.
 
