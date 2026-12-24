@@ -32,6 +32,7 @@ import {
 import { allowPopupPreviewLinkInstall } from './limits.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { listPopupTemplates } from './popupTemplates.js';
+import { createPopupFromBrief, type PopupAiDraftInput } from './popupAiDraft.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
 import { checkVerification, issueChallenge, listChecks } from './verification.js';
@@ -43,7 +44,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 function fail(res: import('express').Response, err: unknown): void {
   if (err instanceof WebsiteError) {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(err.status).json({ error: err.message, code: err.code });
+    res.status(err.status).json({ error: err.message, code: err.code, ...(err.reasons ? { reasons: err.reasons } : {}) });
     return;
   }
   logError('website request failed', errorFields(err));
@@ -362,6 +363,16 @@ websiteAdminRouter.post('/installations/:id/popup-campaigns', requireEngageUser,
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     const campaign = await createPopupCampaign(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as CreatePopupCampaignInput);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(campaign);
+  });
+});
+
+/** A new draft campaign written by AI from a description (WP 8K). */
+websiteAdminRouter.post('/installations/:id/popup-campaigns/ai-draft', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    const campaign = await createPopupFromBrief(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupAiDraftInput);
     res.setHeader('Cache-Control', 'no-store');
     res.status(201).json(campaign);
   });

@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Pop-ups written by AI, as drafts (WP 8K)
+- **Done:** "Write with AI" in Website → Pop-ups. A description in Turkish or English becomes a draft campaign that opens in the editor. The model writes the words; our code builds the design, with our consent text and a close button (ADR-033).
+- **Refused, with the reason on screen:** answers with a number, discount code or web address that the description does not have, or with personal data. Nothing is saved then.
+- **Not verified:** the tests use a stand-in for the model. How good the Turkish texts are, and how often an answer is refused, needs a try with the real model.
+
 ## 2026-12-24 · Security review of pop-ups and push (WP 8L)
 - **Fixed seven findings**, listed in `docs/quality/popup-push-security-review.md`. The two that matter most: a page-address rule with several `*` could freeze the server for every shop, and one visitor who had sent a form stopped the nightly deletion of old visitors (migration 169).
 - **Open for the owner:** a customer record from a form without a consent checkbox; what the browser keeps before consent; whole page addresses in events; request limits before a large shop goes live.
