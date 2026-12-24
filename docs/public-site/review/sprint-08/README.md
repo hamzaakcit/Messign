@@ -1,6 +1,8 @@
-# Sprint 08: Experience Center, first slice
+# Sprint 08: Experience Center
 
-Branch `feat/sprint-08-experience`, started from `origin/feat/growth-canvas-gallery` at `60a68bc7`. The pages are noindex
+Two parts. The first slice (start page, six formats, Journey Time Machine) was merged into `feat/growth-canvas-gallery` as pull
+request 187. The second part is on `feat/sprint-08-experience-2`: Campaign Transformer, Living Storefront, Social Inbox and
+Customer Intelligence. What needs server work or money is not built; see [owner-decisions.md](owner-decisions.md). The pages are noindex
 previews in English and Turkish. The live homepage and `main` are unchanged. Nothing was deployed to production.
 
 The master spec (section 7) is the scope: a start page with a main prompt, six formats, related simulations, a gallery with
@@ -10,7 +12,7 @@ The master spec (section 7) is the scope: a start page with a main prompt, six f
 
 | Address | What a visitor can do |
 | --- | --- |
-| `/experience` | Pick one of three ideas, read its brief, open it in one of six formats; remix one of six finished pieces; go on to six simulations |
+| `/experience` | Pick one of three ideas, read its brief, open it in one of six formats; remix one of six finished pieces; go on to five simulations |
 | `/experience/email` | Change subject, headline and text; switch width; see the inbox line and the email follow |
 | `/experience/image` | See one picture in four shapes, with or without the headline on it |
 | `/experience/video` | Play a three-frame storyboard once, or stop on a frame; it never starts by itself |
@@ -18,13 +20,27 @@ The master spec (section 7) is the scope: a start page with a main prompt, six f
 | `/experience/pop-up` | Choose format, parts and words on a sample store |
 | `/experience/journey` | Set a journey up, approve and activate it, then open it in the Time Machine |
 | `/experience/journey-time-machine` | Move one sample customer through seven days, forwards or backwards, choose when they order or unsubscribe, and compare with a week in which they do nothing |
+| `/experience/campaign-transformer` | Move one offer between email, WhatsApp, SMS and web push; change the discount and the customer's name; see what each channel keeps, drops or adds |
+| `/experience/living-storefront` | Shop on a sample store, answer its consent question, leave a cart or order, come back after two days; see what is recorded and which audience the visitor matches |
+| `/experience/social-inbox` | Work through five comments and messages: use or edit a prepared answer, or pass it to a colleague. An illustration, not a Messign product |
+| `/experience/customer-intelligence` | Replay a customer's year by month, choose what they do, and see when and why they enter or leave four segments |
 
 - What a visitor types follows them from format to format, kept apart for each idea, until Reset or leaving the format pages. It is
   in memory only. The address holds the idea (`?idea=`) and the three journey settings, never typed text.
 - The header's Experience link, the homepage's "Explore Experience Center" and the product pages' closing button now open
   `/experience`.
 - The pop-up editor, email preview, journey builder and week log are the product pages' own parts, now shared, not copied.
+- Every simulation has a reset. Nothing is kept after the page is left.
+- The Customer Intelligence product page shows one customer today. The experience adds time: the same rules month by month.
 - No new images and no new dependencies.
+
+Where the four differ from the spec's suggestions:
+
+- **Living Storefront** uses Auréa Skin instead of the Safari shoes, because only one shoe picture exists. Spin-to-win, personal
+  recommendations, social proof and AI search are left out: Messign's code does not have them. "The invisible layer" is a panel
+  next to the store (a second view on phones), not an animation.
+- **Social Inbox** is marked as an illustration in its introduction, on the example and on the start page.
+- **Customer Intelligence** makes no prediction. A segment is a rule on orders, spending, time and consent.
 
 ## Corrected on merged pages
 
@@ -32,6 +48,8 @@ The master spec (section 7) is the scope: a start page with a main prompt, six f
   and they can. The capability card, one use case, one question and the example's hint were corrected in both languages.
 - The closing text of the product pages now names the Experience Center instead of the homepage.
 - A long unbroken word no longer runs out of the email example.
+- Moving backwards by keyboard, a control could stop under the fixed header (five of 22 on On-site Marketing). On all seven
+  product pages none does now, and links into a page land right below the header instead of 90 px lower.
 
 ## Claims
 
@@ -47,41 +65,50 @@ Every page says that its content is prepared and that nothing is generated, sent
 | Journeys as a step list, approved by an admin, with a hold-back group | `client/src/engage/JourneyEditor.tsx`, `server/src/engage/journeys/definition.ts` |
 | Waits, the WhatsApp branch, ending at an order | `server/src/engage/journeys/definition.ts`, `engine.ts` |
 | Unsubscribing stops the next marketing email, not the journey | `server/src/engage/unsubscribe.ts`, `messaging/gate.ts` |
+| One brief gives an email, an SMS and a WhatsApp draft; nothing turns one finished campaign into another | `server/src/engage/copy/lucyMessages.ts`, `lucyMessageRoutes.ts` |
+| WhatsApp templates: approved text with variables, a link button, a stop reply; no picture | `client/src/engage/WhatsappTemplateForm.tsx`, `server/src/engage/whatsapp/render.ts` |
+| SMS is a draft only | `server/src/engage` has no SMS provider, only a test one |
+| Web push: title, text, picture, buttons; not addressed by name | `client/src/engage/WebsitePush.tsx` |
+| Events without consent are dropped and not added later | `sdk/src/runtime.ts` |
+| Web push audiences: returning, did something, did not do something, combined | `client/src/engage/WebsitePush.tsx`, `server/src/engage/website/pushAudience.ts` |
+| WhatsApp: STOP or İPTAL opts out; other incoming messages are not shown and their text is not kept | `server/src/engage/whatsapp/inbound.ts` |
+| Segments on orders, spending, days since the last order, consent; worked out when used | `server/src/engage/segments/` |
 | Images, video and social posts are Lucy Studio and not part of an Engage account | `client/src/engage/MarketingEntry.tsx` |
 
-**The Time Machine is an illustration.** Messign cannot fast-forward a journey and does not react to an opened email; the
-page says both.
+**Illustrations, and labelled so:** the Time Machine (Messign cannot fast-forward a journey and does not react to an opened
+email), the Social Inbox (there is no inbox for social comments or messages), the month slider and membership chart of Customer
+Intelligence, and the one-press change of channel in Campaign Transformer.
 
-## Not in this slice
+## Not built
 
-- Own pages for Campaign Transformer, Living Storefront, Social Inbox and Customer Intelligence. The start page links to the
-  existing examples of a store visit, a customer, a WhatsApp order, a notification and Lucy's messages instead. No address
-  or placeholder was added for the four.
-- Real generation, guest drafts and their move into an account, quotas and Brand DNA. They need server work, a spending
-  limit and an owner decision.
+Real generation, guest drafts and their move into an account, usage limits and Brand DNA. They need server work, spending and
+owner decisions: [owner-decisions.md](owner-decisions.md).
 
 ## Verification
 
-- Type check and production build passed. Client tests: 182 files, 1,644 tests passed, 70 of them new
-  in `client/src/__tests__/site/experienceCenter.test.tsx`. No server files changed, so server tests were not run.
-- Built pages in Chromium, Firefox and WebKit, English and Turkish, at 320, 390, 768, 1280 and 1440, in the first state, with
-  60 characters in every field, in every shape, placement and pop-up format, and with each customer action: no horizontal
-  overflow, no clipped text, no target under 24 px. No `/api` or socket request. The only outside requests were the Google
-  Fonts that `index.html` already loads.
-- axe (WCAG 2.0 to 2.2 A and AA, and best practice), 140 states at 390 and 1440 in Chromium, each from the top of the page: no
-  violations. The changed Email, On-site Marketing and Customer Journeys pages were checked again as well: overflow in
-  Chromium, and axe in the first state.
-- Keyboard, Chromium and Firefox: every control on all 16 pages is reached, with a visible ring, and is not hidden by the
-  fixed header. The day slider works by arrow keys, and focus stays on Reset.
-- Every link on the eight pages was followed in both languages; every page and anchor exists.
-- Local gallery: the pages open and link to each other in Turkish, without console errors.
+On the second part, with the merged gallery branch:
+
+- Type check and production build passed. Client tests: 183 files, 1,681 tests passed. The Experience Center has 107 of them, in
+  `experienceCenter.test.tsx` and `experienceDemos.test.tsx`. No server files changed, so server tests were not run.
+- All 12 Experience pages, built, in Chromium, Firefox and WebKit, English and Turkish, at 320, 390, 768, 1280 and 1440, in the first
+  state, with 60 characters in every field and through every step of the four new pages: no horizontal overflow, no clipped text,
+  no target under 24 px. No `/api` or socket request. The only outside requests were the Google Fonts that `index.html` already
+  loads; the checks fetched those once and reused them.
+- axe (WCAG 2.0 to 2.2 A and AA, and best practice), 280 states of the Experience pages and 28 of the seven product pages, at 390
+  and 1440 in Chromium: no violations.
+- Keyboard, Chromium and Firefox: every control on the 12 pages in both languages is reached, with a visible ring, and is not
+  hidden. Backwards in Chromium, English, on these and the seven product pages: nothing stops under the header.
+- Every link on the 12 pages was followed in both languages; every page and anchor exists.
+- Vercel preview of `c2a62570`: the 12 pages in both languages load without errors, missing pictures or app requests, and the four
+  new ones were used from start to end, each in one language. The commit after it changes only tests and these notes.
 
 ## Open
 
 - Turkish copy needs native review.
 - Screen reader, real phone and Safari checks.
-- On merged product pages, a control reached backwards by keyboard can stop under the fixed header (five of 22 on On-site
-  Marketing, none on Email). Fixed for the Experience Center only.
+- Turkish WhatsApp product page: one label in the example is 5 px wider than its column. It was there before; not changed here.
+- The page waits for Google's font stylesheet before it shows anything. When that is slow, the whole site is. Hosting the fonts
+  ourselves would remove the wait and the outside request.
 - The picture of the running shoe exists only at 640 x 304, so square and tall shapes show it whole on a dark ground. A larger
   picture would fill them.
 - The release build profile still lists these addresses as reserved. Moving them belongs to the release cutover.

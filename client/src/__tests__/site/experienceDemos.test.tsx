@@ -24,7 +24,9 @@ async function openPage(address: string) {
   return view;
 }
 const one = <T extends HTMLElement = HTMLElement>(container: HTMLElement, selector: string) => container.querySelector<T>(selector)!;
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+/** Only the example itself: searching the whole page by role is slow. */
+const example = () => within(one(document.body, 'main [data-block="work"]'));
+const press = (name: string | RegExp) => fireEvent.click(example().getByRole('button', { name }));
 
 describe('the sample store', () => {
   const after = (...actions: StoreAction[]) => actions.reduce(visitStore, firstVisit);
@@ -101,7 +103,7 @@ describe.each(langs)('the four experiences (%s)', (lang) => {
     press(t.accept);
     fireEvent.click(one(container, '.gc-sf-popup .gc-site-buy'));
     press(t.add);
-    expect(screen.getByRole('button', { name: t.cart })).toBeInTheDocument();
+    expect(example().getByRole('button', { name: t.cart })).toBeInTheDocument();
     expect(matched(container)).toEqual([false, true, true]);
     fireEvent.click(one(container, '.gc-sf-view .gc-site-buy'));
     press(t.order);
@@ -110,13 +112,13 @@ describe.each(langs)('the four experiences (%s)', (lang) => {
       .toEqual(['order_completed', 'page_view', 'add_to_cart', 'product_view', 'popup_click', 'popup_impression', 'page_view']);
     press(t.over);
     expect(container.querySelectorAll('.gc-sf-events li')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: t.accept })).toBeInTheDocument();
+    expect(example().getByRole('button', { name: t.accept })).toBeInTheDocument();
   });
 
   it('Campaign Transformer: the offer follows into each channel, with what that channel can carry', async () => {
     const { container } = await openPage(`/${lang}/experience/campaign-transformer`);
     press(t.off);
-    fireEvent.change(screen.getByRole('textbox', { name: t.name }), { target: { value: 'Mira' } });
+    fireEvent.change(example().getByRole('textbox', { name: t.name }), { target: { value: 'Mira' } });
     const card = () => one(container, '.gc-ct-piece');
     const seen: Record<string, { picture: boolean; name: boolean }> = {};
     for (const channel of [t.email, 'WhatsApp', 'SMS', t.push]) {
@@ -126,7 +128,7 @@ describe.each(langs)('the four experiences (%s)', (lang) => {
       seen[channel] = { picture: card().querySelector('.gc-ct-card img') !== null, name: card().textContent!.includes('Mira') };
     }
     expect(Object.values(seen)).toEqual([{ picture: true, name: true }, { picture: false, name: true }, { picture: false, name: true }, { picture: true, name: false }]);
-    fireEvent.change(screen.getByRole('textbox', { name: t.name }), { target: { value: ' ' } });
+    fireEvent.change(example().getByRole('textbox', { name: t.name }), { target: { value: ' ' } });
     for (const channel of [t.email, 'WhatsApp', 'SMS']) {
       press(channel);
       expect(card().textContent).not.toMatch(/[{}]|: ,|  /);
@@ -142,27 +144,27 @@ describe.each(langs)('the four experiences (%s)', (lang) => {
     expect(screen.getByText(t.illustration)).toBeInTheDocument();
     const list = one(container, '.gc-si-list');
     const states = () => [...list.querySelectorAll('i')].map((el) => el.getAttribute('data-status'));
-    fireEvent.change(screen.getByRole('textbox', { name: t.answer }), { target: { value: ' ' } });
-    expect(screen.getByRole('button', { name: t.ready })).toBeDisabled();
-    fireEvent.change(screen.getByRole('textbox', { name: t.answer }), { target: { value: 'My own words' } });
+    fireEvent.change(example().getByRole('textbox', { name: t.answer }), { target: { value: ' ' } });
+    expect(example().getByRole('button', { name: t.ready })).toBeDisabled();
+    fireEvent.change(example().getByRole('textbox', { name: t.answer }), { target: { value: 'My own words' } });
     press(t.ready);
     expect(states()[0]).toBe('ready');
-    expect(screen.getByRole('textbox', { name: t.answer })).toHaveAttribute('readonly');
+    expect(example().getByRole('textbox', { name: t.answer })).toHaveAttribute('readonly');
     fireEvent.click(within(list).getAllByRole('button')[4]!);
-    expect(screen.queryByRole('textbox', { name: t.answer })).toBeNull();
-    expect(screen.queryByRole('button', { name: t.ready })).toBeNull();
+    expect(example().queryByRole('textbox', { name: t.answer })).toBeNull();
+    expect(example().queryByRole('button', { name: t.ready })).toBeNull();
     press(t.pass);
     expect(states()[4]).toBe('person');
     press(`${t.waiting} (3)`);
     expect(list.querySelectorAll('button')).toHaveLength(3);
     press(t.over);
     expect(states()).toEqual(Array(5).fill('waiting'));
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: t.answer }).value).not.toBe('My own words');
+    expect(example().getByRole<HTMLTextAreaElement>('textbox', { name: t.answer }).value).not.toBe('My own words');
   });
 
   it('Customer Intelligence: the month and what the customer does decide the segments', async () => {
     const { container } = await openPage(`/${lang}/experience/customer-intelligence`);
-    const slider = screen.getByRole('slider', { name: t.month });
+    const slider = example().getByRole('slider', { name: t.month });
     const membership = () => [...container.querySelectorAll('.gc-ps-segments > ul > li')].map((el) => el.getAttribute('data-in') === 'true');
     expect(membership()).toEqual([false, true, false, true]);
     press(t.withdraws);
