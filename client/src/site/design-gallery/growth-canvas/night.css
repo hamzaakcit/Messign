@@ -1,0 +1,62 @@
+/* Dark theme below the hero, using the hero's glass recipe for frames. Product screens inside the frames stay light, as the
+   screens a customer would see. Removing this import restores the cream sections. */
+.ms-site.gc-shell { background: #0b0c22; }
+
+.gc-shell .gc-engage,
+.gc-shell .gc-experience,
+.gc-shell .gc-solutions {
+  --gc-ink: #f2f5ff; --gc-muted: #aab6d9; --gc-blue: #9fc0ff;
+  --lg-line: rgba(255, 255, 255, .16);
+  --lg-fill: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .045));
+  --lg-shadow: 0 16px 32px -24px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .16);
+  color: var(--gc-ink);
+  background: #0b0c22;
+  border-block-start: 1px solid rgba(255, 255, 255, .1);
+}
+.gc-shell .gc-experience { background: #0f1130; }
+
+/* Light product screens keep their own dark text. */
+.gc-shell :is(.gc-product, .gc-example-email, .gc-example-social, .gc-example-video, .gc-sample-offer, .gc-example-journey) {
+  --gc-ink: #111e36; --gc-muted: #435571; --gc-blue: #1747cc;
+}
+.gc-shell :is(.gc-product, .gc-example-journey) { color: #111e36; }
+
+/* Engage */
+.gc-shell .gc-engage .gc-section-heading p:not(.gc-kicker) { color: var(--gc-muted); }
+.gc-shell .gc-engage .gc-proof { background: var(--lg-fill); border: 1px solid var(--lg-line); border-radius: 22px; box-shadow: var(--lg-shadow); }
+.gc-shell .gc-engage .gc-proof-heading p:not(.gc-stage) { color: #aab6d9; }
+.gc-shell .gc-engage .gc-product { border-color: rgba(255, 255, 255, .3); border-radius: 14px; box-shadow: none; }
+.gc-shell .gc-engage .gc-proof-note { color: #aab6d9; }
+.gc-shell .gc-engage-api { background: var(--lg-fill); border-color: var(--lg-line); border-radius: 16px; }
+.gc-shell .gc-engage-api > summary { color: #f2f5ff; }
+.gc-shell .gc-engage-api > summary small { color: #aab6d9; }
+.gc-shell .gc-engage-api > summary .gc-api-glyph { background: rgba(159, 192, 255, .16); color: #9fc0ff; }
+.gc-shell .gc-engage-api > summary .gc-api-chevron { color: #9fc0ff; }
+.gc-shell .gc-engage-api .gc-protocol { background: rgba(255, 255, 255, .05); border-color: var(--lg-line); }
+.gc-shell .gc-engage-api .gc-protocol :is(small, p) { color: #c5d0ee; }
+
+/* Experience */
+.gc-shell .gc-example-lab > .gc-tabs { border-color: var(--lg-line); background: rgba(255, 255, 255, .07); border-radius: 12px; }
+.gc-shell .gc-example-lab > .gc-tabs button { color: #aab6d9; }
+.gc-shell .gc-example-lab > .gc-tabs button:hover { color: #f2f5ff; background: rgba(255, 255, 255, .08); }
+.gc-shell .gc-example-lab > .gc-tabs button[aria-selected=true] { color: #fff; background: rgba(255, 255, 255, .18); }
+.gc-shell .gc-example-lab [role=tabpanel] { background: var(--lg-fill); border: 1px solid var(--lg-line); border-radius: 22px; box-shadow: var(--lg-shadow); }
+.gc-shell .gc-example-edit { color: #f2f5ff; }
+.gc-shell :is(.gc-example-reset, .gc-treatment button) { color: #c9d8ff; }
+.gc-shell :is(.gc-example-reset, .gc-treatment button):hover { background: rgba(255, 255, 255, .1); }
+.gc-shell .gc-treatment button[aria-pressed=true] { color: #fff; background: rgba(159, 192, 255, .28); }
+.gc-shell .gc-example-footer > small { color: #aab6d9; }
+
+/* Solutions */
+.gc-shell .gc-goals a { background: var(--lg-fill); border-color: var(--lg-line); box-shadow: var(--lg-shadow); }
+.gc-shell .gc-goals a:hover { background: rgba(255, 255, 255, .14); border-color: rgba(159, 192, 255, .6); }
+.gc-shell .gc-solutions :is(.gc-primary, .gc-secondary) { padding-inline: 20px; border-radius: 999px; border: 1px solid var(--lg-line); box-shadow: var(--lg-shadow); }
+.gc-shell .gc-solutions .gc-primary { color: #fff; background: linear-gradient(180deg, rgba(110, 150, 255, .55), rgba(70, 110, 235, .4)); border-color: rgba(255, 255, 255, .3); }
+.gc-shell .gc-solutions .gc-secondary { color: #f2f5ff; background: var(--lg-fill); }
+
+/* Footer */
+.gc-shell footer { background: #0b0c22; border-color: rgba(255, 255, 255, .14); }
+.gc-shell footer * { border-color: rgba(255, 255, 255, .14); }
+.gc-shell footer :is(a, p) { color: #aab6d9; }
+.gc-shell footer a:hover { color: #fff; }
+.gc-shell footer h2 { color: #9fc0ff; }

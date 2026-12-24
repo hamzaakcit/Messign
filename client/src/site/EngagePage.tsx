@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useCatalog } from './i18n/LocaleContext';
+import { useCatalog, useLocale } from './i18n/LocaleContext';
 import { useSiteHref } from './i18n/hooks';
 import { Kicker, PrimaryLink, SecondaryLink, SiteContainer, useSiteMeta } from './ui';
 import { EngageChannelDemo } from './story/EngageChannelDemo';
@@ -8,8 +8,8 @@ import { HeroStage } from './story/HeroStage';
 import { JourneyStory } from './story/JourneyStory';
 import { ProfilesAndConsentStory } from './story/ProfilesAndConsentStory';
 
-/** Template example. It is code, so it is shown as written and is not translated. */
-const TEMPLATE_EXAMPLE = 'Subject: Your order is ready, {{first_name | default: "there"}}';
+import { releaseCatalogs, enRelease } from './release/messages';
+import { RELEASE_ENABLED } from './release/request';
 
 /**
  * Engage product story. It answers five questions in order: what a team organizes, how a journey takes shape, who approves
@@ -21,8 +21,11 @@ const TEMPLATE_EXAMPLE = 'Subject: Your order is ready, {{first_name | default: 
  */
 export function EngagePage(): JSX.Element {
   const catalog = useCatalog();
+  const locale = useLocale();
   const hrefFor = useSiteHref();
   const copy = catalog.engage;
+  const hasLocalizedSample = RELEASE_ENABLED && Object.prototype.hasOwnProperty.call(releaseCatalogs, locale.id);
+  const template = hasLocalizedSample ? releaseCatalogs[locale.id]!.emailTemplate : enRelease.emailTemplate;
   useSiteMeta(copy.meta.title, copy.meta.description);
 
   return (
@@ -82,7 +85,7 @@ export function EngagePage(): JSX.Element {
               {copy.templates.exampleLabel}
             </figcaption>
             <pre className="story-code-block">
-              <code>{TEMPLATE_EXAMPLE}</code>
+              <code lang={RELEASE_ENABLED ? (hasLocalizedSample ? locale.tag : 'en') : undefined} dir={RELEASE_ENABLED ? 'ltr' : undefined}>{template}</code>
             </pre>
             <p className="story-note">{copy.templates.note}</p>
           </figure>

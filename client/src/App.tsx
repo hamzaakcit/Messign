@@ -20,11 +20,26 @@ import { SolutionPage } from '@/site/SolutionPage';
 import { SiteNotFound } from '@/site/NotFoundPage';
 import { publicLocaleRoutes, unavailableLocaleRoutes } from '@/site/PublicLocaleRoutes';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
+import { experiencePaths } from '@/site/growth/experiencePaths';
+import { GROWTH_LOCALES } from '@/site/growth/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
+import { PublicReleaseRoutes } from '@/site/release/PublicReleaseRoutes';
+import { RELEASE_ENABLED, publicResponse } from '@/site/release/request';
 import { ForcePasswordChangePage } from '@/pages/ForcePasswordChangePage';
 import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/productSurface';
 import { useEffectiveSurface } from '@/lib/useEffectiveSurface';
 import { SurfaceGate } from '@/engage/SurfaceGate';
+
+const GrowthPage = lazy(() => import('@/site/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
+const LucyStudioPage = lazy(() => import('@/site/growth/LucyStudioPage').then((m) => ({ default: m.LucyStudioPage })));
+const EmailMarketingPage = lazy(() => import('@/site/growth/EmailMarketingPage').then((m) => ({ default: m.EmailMarketingPage })));
+const WhatsappPage = lazy(() => import('@/site/growth/WhatsappPage').then((m) => ({ default: m.WhatsappPage })));
+const SmsPage = lazy(() => import('@/site/growth/SmsPage').then((m) => ({ default: m.SmsPage })));
+const WebPushPage = lazy(() => import('@/site/growth/WebPushPage').then((m) => ({ default: m.WebPushPage })));
+const OnSitePage = lazy(() => import('@/site/growth/OnSitePage').then((m) => ({ default: m.OnSitePage })));
+const JourneysPage = lazy(() => import('@/site/growth/JourneysPage').then((m) => ({ default: m.JourneysPage })));
+const IntelligencePage = lazy(() => import('@/site/growth/IntelligencePage').then((m) => ({ default: m.IntelligencePage })));
+const ExperiencePage = lazy(() => import('@/site/growth/ExperiencePage').then((m) => ({ default: m.ExperiencePage })));
 
 const AdminLayout = lazy(() => import('@/admin/layouts/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const AdminDashboard = lazy(() => import('@/admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -154,6 +169,10 @@ function App() {
 
   const showLoginWhileDevSignsIn = import.meta.env.DEV && !devAutoLoginAttempted && !isAuthenticated;
 
+  if (RELEASE_ENABLED && publicResponse(location.pathname).kind !== 'outside') {
+    return <PublicReleaseRoutes isAuthenticated={isAuthenticated} />;
+  }
+
   if (!appReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-app">
@@ -172,7 +191,7 @@ function App() {
     <>
       {user && <NotificationSocketSubscriber />}
       <Routes>
-        <Route element={<SiteShell />}>
+        <Route element={<SiteShell isAuthenticated={isAuthenticated} />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/engage" element={<EngagePage />} />
           <Route path="/infrastructure" element={<InfrastructurePage />} />
@@ -194,6 +213,26 @@ function App() {
         </Route>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        {['/growth', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/growth`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><GrowthPage /></Suspense>} />)}
+        {['/lucy-studio', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/lucy-studio`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><LucyStudioPage /></Suspense>} />)}
+        {['/products/email', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/email`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><EmailMarketingPage /></Suspense>} />)}
+        {['/products/whatsapp', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/whatsapp`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><WhatsappPage /></Suspense>} />)}
+        {['/products/sms', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/sms`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><SmsPage /></Suspense>} />)}
+        {['/products/web-push', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/web-push`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><WebPushPage /></Suspense>} />)}
+        {['/products/on-site-marketing', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/on-site-marketing`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><OnSitePage /></Suspense>} />)}
+        {['/products/customer-journeys', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-journeys`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><JourneysPage /></Suspense>} />)}
+        {['/products/customer-intelligence', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-intelligence`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><IntelligencePage /></Suspense>} />)}
+        {experiencePaths.flatMap((page) => [`/${page}`, ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/${page}`)]).map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><ExperiencePage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />

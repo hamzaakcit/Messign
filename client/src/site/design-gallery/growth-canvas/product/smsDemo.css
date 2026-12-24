@@ -1,0 +1,27 @@
+/* The SMS example: the draft, how it is counted, and the text on a phone. */
+.gc-demo-screen .gc-sms-editor { grid-template-columns: minmax(0,1fr); gap: 4px; }
+.gc-demo-screen .gc-sms-editor textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
+.gc-sms-counter { justify-self: end; font-size: 12px; font-weight: 760; color: #435571; font-variant-numeric: tabular-nums; }
+
+.gc-sms-phone { display: grid; gap: 6px; min-inline-size: 0; padding: 12px; border-radius: 16px; background: #fff; color: #171c2c; }
+.gc-sms-from { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.gc-sms-from > span { display: inline-grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%; background: #dbe7ff; color: #0f2a66; font-weight: 800; }
+.gc-sms-from small { margin-inline-start: auto; color: #4d5670; }
+.gc-sms-bubble { justify-self: start; max-inline-size: 320px; padding: 10px 13px; border-radius: 4px 16px 16px; background: #e9ecf4; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+
+.gc-sms-meter { display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
+.gc-sms-parts { font-size: clamp(28px,3vw,38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.gc-sms-encoding { color: #435571; font-weight: 760; }
+.gc-sms-blocks { display: flex; gap: 4px; }
+.gc-sms-blocks > i { flex: 1 1 0; block-size: 12px; overflow: hidden; border-radius: 4px; background: #cdd8ee; }
+.gc-sms-blocks > i > i { display: block; block-size: 100%; background: #1747cc; transition: inline-size 220ms ease; }
+.gc-sms-whole { padding: 12px 14px; border-radius: 12px; background: #fff; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+
+.gc-sms-warning { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 180, 170, .6); color: #ffd9d3; font-size: 13px; font-weight: 700; }
+
+.gc-demo-path .gc-sms-bubble { max-inline-size: none; }
+
+@media(max-width: 599px) {
+  /* The draft and its change buttons share a phone screen; the phone below repeats the draft, so it goes here. */
+  .gc-demo-stage[data-step=write] .gc-demo-screen .gc-sms-phone { display: none; }
+}

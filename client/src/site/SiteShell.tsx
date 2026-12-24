@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { useAuthStore } from '@/stores/authStore';
 import { usePublicSiteConfig } from './i18n/config';
-import { LocaleProvider, useCatalog } from './i18n/LocaleContext';
+import { LocaleProvider, useCatalog, useLocale } from './i18n/LocaleContext';
 import { takeContentFocusRequest } from './i18n/LanguageSelector';
 import { LocaleNotice } from './i18n/LocaleNotice';
 import { PublicLocaleBoundary } from './i18n/LocaleLoading';
 import { pageLocaleForPathname, splitLocalePath } from './i18n/paths';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
+import { NavigationHeader } from './navigation/NavigationHeader';
+import { NAVIGATION_ENABLED } from './navigation/registry';
+import { RELEASE_LOCALES } from './release/request';
 import './site.css';
 
 /** Reads the reduced-motion preference. A missing matchMedia (old browsers, some test environments) means no preference. */
@@ -37,7 +39,8 @@ function hashTargetElement(hash: string): HTMLElement | null {
 }
 
 export function useHashNavigation(): void {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  const navigationKey = NAVIGATION_ENABLED ? key : undefined;
 
   useEffect(() => {
     const goToSection = (): void => {
@@ -60,7 +63,7 @@ export function useHashNavigation(): void {
       return () => window.removeEventListener('load', goToSection);
     }
     return undefined;
-  }, [pathname, hash]);
+  }, [pathname, hash, navigationKey]);
 }
 
 /**
@@ -70,23 +73,24 @@ export function useHashNavigation(): void {
  * The page's locale comes from the URL: a published locale segment names it, and an unprefixed address is the English page.
  * The locale is provided to every component below, which sets <html lang> and <html dir> for the public page.
  */
-export function SiteShell(): JSX.Element {
+export function SiteShell({ isAuthenticated = false }: { isAuthenticated?: boolean }): JSX.Element {
   const { pathname } = useLocation();
   const { registry } = usePublicSiteConfig();
   const entry = pageLocaleForPathname(pathname, registry);
   return (
     <PublicLocaleBoundary entry={entry}>
       <LocaleProvider entry={entry}>
-        <SiteChrome />
+        <SiteChrome isAuthenticated={isAuthenticated} />
       </LocaleProvider>
     </PublicLocaleBoundary>
   );
 }
 
-function SiteChrome(): JSX.Element {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+function SiteChrome({ isAuthenticated }: { isAuthenticated: boolean }): JSX.Element {
   const catalog = useCatalog();
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  const locale = useLocale();
+  const navigationKey = NAVIGATION_ENABLED ? key : undefined;
   const overFilm = splitLocalePath(pathname).rest === '/';
   // Runs after useHashNavigation (declared above), so a valid hash target has already taken focus when this runs.
   useHashNavigation();
@@ -97,7 +101,7 @@ function SiteChrome(): JSX.Element {
     if (!takeContentFocusRequest(pathname)) return;
     if (hashTargetElement(hash)) return;
     document.getElementById('content')?.focus({ preventScroll: true });
-  }, [pathname, hash]);
+  }, [pathname, hash, navigationKey]);
 
   useEffect(() => {
     const previousBackground = document.body.style.background;
@@ -115,7 +119,9 @@ function SiteChrome(): JSX.Element {
       >
         {catalog.chrome.skipToContent}
       </a>
-      <SiteNav isAuthenticated={isAuthenticated} overFilm={overFilm} />
+      {NAVIGATION_ENABLED && RELEASE_LOCALES.includes(locale)
+        ? <NavigationHeader isAuthenticated={isAuthenticated} />
+        : <SiteNav isAuthenticated={isAuthenticated} overFilm={overFilm} />}
       {!overFilm && <LocaleNotice />}
       <main id="content" tabIndex={-1}>
         <Outlet />
