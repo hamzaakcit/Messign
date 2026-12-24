@@ -27,17 +27,27 @@ export function originFrom(input: string): string | null {
   }
 }
 
+/** The languages of the consent bar's own words, as the SDK knows them (`sdk/src/bannerCopy.ts`), or no bar. */
+export type ConsentBarChoice = 'none' | 'en' | 'tr';
+const CONSENT_BAR_OPTIONS: ReadonlyArray<{ value: ConsentBarChoice; label: string }> = [
+  { value: 'none', label: 'Do not show it' }, { value: 'en', label: 'Show it in English' }, { value: 'tr', label: 'Show it in Turkish' },
+];
+
+/** The line that shows the consent bar. The runtime ignores it before `init`. */
+export const consentBarLine = (locale: 'en' | 'tr'): string => `Messign('consentBanner', { locale: '${locale}' });`;
+
 /**
- * The code a shop pastes. `init` has to be queued before `popups`, because the runtime ignores `popups` until a site
- * key is active, and the loader queues its own `init` last. So the key goes in the inline part, not on the loader tag.
+ * The code a shop pastes. `init` has to be queued before `consentBanner` and `popups`, because the runtime ignores both
+ * until a site key is active, and the loader queues its own `init` last. So the key goes in the inline part, not on the
+ * loader tag.
  */
-export function siteSnippet(siteKey: string, environment: WebsiteEnvironment): string {
+export function siteSnippet(siteKey: string, environment: WebsiteEnvironment, consentBar: ConsentBarChoice = 'none'): string {
   const loader = environment === 'development' ? 'http://127.0.0.1:3000/sdk/v1-dev/loader.js' : 'https://www.messign.com/sdk/v1/loader.js';
   return `<script>
   window.Messign = window.Messign || function () {
     (Messign.q = Messign.q || []).push(arguments);
   };
-  Messign('init', { siteKey: '${siteKey}' });
+  Messign('init', { siteKey: '${siteKey}' });${consentBar === 'none' ? '' : `\n  ${consentBarLine(consentBar)}`}
   Messign('popups');
 </script>
 <script async src="${loader}"></script>`;
@@ -260,9 +270,24 @@ function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; veri
   );
 }
 
+/** Only changes the text of the code on screen. It never asks the server for anything, so the site key stays as it is. */
+function ConsentBarField({ value, onChange }: { value: ConsentBarChoice; onChange: (v: ConsentBarChoice) => void }): JSX.Element {
+  return (
+    <div className="space-y-1" data-testid="setup-consent-bar">
+      <Field label="Consent bar">
+        <Select value={value} onChange={onChange} testId="setup-consent-bar-choice" options={CONSENT_BAR_OPTIONS} />
+      </Field>
+      <p className="text-xs text-app-muted">
+        The bar asks visitors for their privacy choices. It shows nothing until you publish a policy in Consent policies. After that, every visitor sees it while the website is on, in test mode too. The language is for the bar's own words; your policy text is shown as you wrote it.
+      </p>
+    </div>
+  );
+}
+
 function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
   const qc = useQueryClient();
   const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [consentBar, setConsentBar] = useState<ConsentBarChoice>('none');
   const [confirming, setConfirming] = useState(false);
   const active = site.keys.find((k) => k.revokedAt === null) ?? null;
   const issue = useMutation({
@@ -280,9 +305,10 @@ function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
         {siteKey && (
           <>
             <p className="text-sm text-app-text">Paste this before <code className="text-xs">&lt;/head&gt;</code> on every page. <strong>Copy it now:</strong> it is shown only once.</p>
-            <CopyBlock label="Site code" value={siteSnippet(siteKey, site.environment)} testId="setup-snippet" />
+            <ConsentBarField value={consentBar} onChange={setConsentBar} />
+            <CopyBlock label="Site code" value={siteSnippet(siteKey, site.environment, consentBar)} testId="setup-snippet" />
             <p className="text-xs text-app-muted">
-              This shows pop-ups. Saving what people type into a pop-up form also needs visitor tracking, which is set up separately.
+              This shows pop-ups{consentBar === 'none' ? '' : ' and the consent bar'}. Saving what people type into a pop-up form also needs visitor tracking, which is set up separately.
               If the site has a Content Security Policy, it must allow this inline script, www.messign.com and the Messign API.
             </p>
           </>
@@ -291,6 +317,17 @@ function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
           <p className="text-sm text-app-muted" data-testid="setup-key">
             Site key <code className="font-mono text-xs text-app-text">{active.prefix}…</code>, created {formatTime(active.createdAt)}. {active.lastUsedAt ? `Last seen on the site ${formatTime(active.lastUsedAt)}.` : 'Not seen on the site yet.'}
           </p>
+        )}
+        {active && !siteKey && (
+          <>
+            <ConsentBarField value={consentBar} onChange={setConsentBar} />
+            {consentBar !== 'none' && (
+              <>
+                <p className="text-sm text-app-text">Add this line right after the <code className="text-xs">init</code> line in the code already on your site. If there is a <code className="text-xs">consentBanner</code> line, replace it. You do not need a new key.</p>
+                <CopyBlock label="Line to add" value={consentBarLine(consentBar)} testId="setup-consent-bar-line" />
+              </>
+            )}
+          </>
         )}
         <SetupError error={issue.error} />
         {confirming ? (
@@ -319,7 +356,7 @@ function SwitchStep({ site, verified }: { site: WebsiteSetupDetail; verified: bo
       <div className="space-y-3" data-testid="setup-switch">
         <p className="text-sm text-app-text">
           {on ? 'Messign is working on this site. Step 4 decides who sees the pop-ups you activate.'
-            : 'While it is off, no pop-ups show on the site and push campaigns wait. It starts in test mode, so visitors see nothing until you go live.'}
+            : 'While it is off, no pop-ups show on the site and push campaigns wait. It starts in test mode, so visitors see no pop-ups until you go live.'}
         </p>
         {!on && !verified && <p className="text-sm text-app-muted">Finish step 1 to turn it on.</p>}
         <SetupError error={change.error} />
@@ -396,7 +433,7 @@ function LiveStep({ site, verified }: { site: WebsiteSetupDetail; verified: bool
       <div className="space-y-3" data-testid="setup-mode">
         <p className="text-sm text-app-text">
           {live ? 'Every visitor of this site can see the pop-ups you activate, and push campaigns go out to subscribers.'
-            : 'In test mode only your test browsers see the pop-ups you activate or can subscribe to push. Other visitors see nothing, and push campaigns wait.'}
+            : 'In test mode only your test browsers see the pop-ups you activate or can subscribe to push. Other visitors do not see them, and push campaigns wait.'}
         </p>
         {!live && !ready && <p className="text-sm text-app-muted">Finish steps 1 and 3 to go live.</p>}
         <SetupError error={change.error} />

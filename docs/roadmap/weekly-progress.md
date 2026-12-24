@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Consent bar in the site code of Website → Setup
+- **Why:** the consent bar had no place in the app. Its code was only in the SDK docs, so a tenant admin could publish a consent policy that no visitor ever saw.
+- **Done:** step 2 of Setup has a Consent bar choice: not shown (default), English or Turkish. It adds the `consentBanner` line after `init` in the code on screen, and asks the server for nothing, so the site key stays. A site that already has the code gets the one line to add, without a new key. The screen says that the bar shows nothing until a policy is published, and that it then shows to every visitor, in test mode too. Two sentences in steps 3 and 4 said visitors see "nothing" in test mode; they now speak of pop-ups. No migration, no server change.
+- **Remaining:** the screen offers the language only. Placement, theme and accent are still added by hand (`SDK.md`).
+
 ## 2026-12-24 · WP 8D.11 · Test mode is enforced, and a website that is off holds its pushes
 - **Done:** a website in test mode serves pop-ups, takes form answers and accepts push subscriptions only from an enrolled test browser (`siteAudience.ts`, one decision in `audience.ts`). Push campaigns wait while their website is off, unverified or in test mode (`pushHold.ts`, ADR-004). Setup has a Test/Live step with a confirmation, and creates test-browser links. The preview link works in both modes.
 - **Decided by Hamza:** websites that work today are set to live (migration 168), and test mode holds push campaigns.
