@@ -26,8 +26,9 @@ and the message decision. All of it is local state; no `/api` request is made.
 
 ## Decisions and limits
 
-1. **Pop-ups are shown as drafts only.** On `main` the app can choose a format, arrange parts and save a draft. It has no
-   publish button and cannot change a part's wording. Pull requests 179 and 180 would change this; update the page then.
+1. **Pop-ups are shown as drafts only.** Since pull request 180 reached `main` on 2026-12-24 the app can also edit wording,
+   images and colors and preview the result, and the page says so. It still has no publish button, and nothing chooses
+   who sees a pop-up. Pull request 179 (triggers, targeting, results) is open; update the page when that lands.
 2. **Not today, and said so:** spin to win, product recommendations, AI search, social proof. Personalization is named
    only as a consent category.
 3. **The spec's "open" action is not in the journey example,** because Messign does not record email opens. The visitor
@@ -38,7 +39,7 @@ and the message decision. All of it is local state; no `/api` request is made.
 
 ## Claims
 
-Checked in `origin/main` on 2026-12-24. None was checked against a live tenant.
+Checked in `origin/main` at `3622bd84` on 2026-12-24. None was checked against a live tenant.
 
 ### On-site Marketing
 
@@ -49,7 +50,7 @@ Checked in `origin/main` on 2026-12-24. None was checked against a live tenant.
 | Page views and reported events, kept only with consent | `sdk/src/runtime.ts`, `server/src/engage/website/events.ts` |
 | Daily chart against the previous period | `client/src/engage/WebsiteAnalytics.tsx` |
 | Visitors under a random identifier, not joined to customers | `server/src/engage/website/`, `pushAudience.ts` |
-| Nine formats, parts, three widths, save draft | `client/src/engage/popupEditor/` |
+| Nine formats, parts, editing, preview by screen size, save draft | `client/src/engage/popupEditor/` |
 | Notifications: audience by page, schedule, clicks | `server/src/engage/website/pushCampaigns.ts` |
 
 The event names in the example are the sample store's own. "Rejected" and "not answered" share one button because both
@@ -90,7 +91,7 @@ predictions, scores, AI insights, attribution.
   error.
 - axe (WCAG 2.0 to 2.2, A and AA rules), Chromium at 390 and 1440: 102 runs, no violations. The first run found
   unreadable text in the On-site hero and behind the pop-up; both were fixed.
-- Keyboard: 108 focus stops in the examples, each with a visible ring.
+- Keyboard: 110 focus stops in the examples, each with a visible ring.
 - 51 distinct links from the three pages in both languages, including the open Products menu: every page and anchor existed.
 - No `/api` or socket request.
 

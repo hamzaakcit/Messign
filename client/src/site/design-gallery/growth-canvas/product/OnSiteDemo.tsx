@@ -34,6 +34,7 @@ export function OnSiteDemo({ t }: { t: OnSiteDemoCopy }) {
   const [view, setView] = useState<'store' | 'log'>('store');
   const [format, setFormat] = useState<PopupFormat>('modal');
   const [parts, setParts] = useState<readonly PopupPart[]>(['image', 'coupon']);
+  const [headline, setHeadline] = useState(t.popup.headline);
 
   const { consent: ask, store, popup } = t;
   const page: ShopPage = visit[visit.length - 1]?.page ?? 'home';
@@ -136,6 +137,7 @@ export function OnSiteDemo({ t }: { t: OnSiteDemoCopy }) {
         <div className="gc-demo-choices" role="group" aria-labelledby="gc-site-format">
           {popupFormats.map((id) => <button key={id} type="button" aria-pressed={format === id} onClick={() => setFormat(id)}>{popup.formats[id]}</button>)}
         </div>
+        <label className="gc-demo-field">{popup.headlineLabel}<input value={headline} maxLength={60} autoComplete="off" onChange={(event) => setHeadline(event.target.value)} /></label>
         <p className="gc-demo-label" id="gc-site-parts">{popup.partsLabel}</p>
         <div role="group" aria-labelledby="gc-site-parts">
           {popupParts.map((id) => <label key={id} className="gc-demo-check"><input type="checkbox" checked={has(id)} onChange={() => toggle(id)} />{popup.parts[id]}</label>)}
@@ -149,7 +151,7 @@ export function OnSiteDemo({ t }: { t: OnSiteDemoCopy }) {
             <img src={campaignArt.email} alt="" width="960" height="720" decoding="async" />
             <div className="gc-site-popup" data-format={format} role="group" aria-label={popup.previewLabel}>
               {has('image') && <img src={campaignArt.email} alt="" width="960" height="720" decoding="async" />}
-              <p><strong>{popup.headline}</strong></p>
+              {headline.trim() && <p><strong>{headline}</strong></p>}
               {format !== 'bar' && <p>{popup.body}</p>}
               {has('coupon') && <code lang="en" dir="ltr">NIGHT10</code>}
               {has('consent') && <small><i aria-hidden="true" />{popup.agree}</small>}
