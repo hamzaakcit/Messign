@@ -3,7 +3,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { errorFields, logError } from '../log.js';
 import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
-import { WEBSITE_ENVIRONMENTS } from './environment.js';
+import { WEBSITE_ENVIRONMENTS, processWebsiteEnvironment } from './environment.js';
 import { WebsiteError } from './errors.js';
 import { createEnrollment, listEnrollments, revokeEnrollment } from './enrollments.js';
 import { activateInstallation, createInstallation, disableInstallation, getInstallation, listInstallations, setInstallationMode } from './installations.js';
@@ -132,7 +132,8 @@ websiteAdminRouter.post('/installations', requireEngageUser, requireEngageAdmin,
 websiteAdminRouter.get('/installations', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ installations: await listInstallations(req.engageUser!.organizationId) });
+    // `environment` is the only one this server will create an installation for; null means the feature is off.
+    res.json({ installations: await listInstallations(req.engageUser!.organizationId), environment: processWebsiteEnvironment() });
   });
 });
 

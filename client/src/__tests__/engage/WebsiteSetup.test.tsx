@@ -1,0 +1,197 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { WebsiteSection } from '@/engage/WebsiteView';
+import { originFrom, siteSnippet } from '@/engage/WebsiteSetup';
+
+/** Adding a website and taking it live. The API is a small in-memory stand-in for the admin routes. */
+
+const ID = '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f';
+const KEY = `msk_abcd1234_${'k'.repeat(43)}`;
+const CODE = `msv_${'c'.repeat(43)}`;
+const future = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
+const original = globalThis.fetch;
+
+interface Site { [k: string]: unknown; status: string; verificationExpiresAt: string | null; challengeExpiresAt: string | null; keys: unknown[] }
+interface Call { path: string; method: string; body: unknown }
+let site: Site | null;
+let environment: string | null | undefined;
+let calls: Call[];
+let override: ((path: string, method: string) => Response | undefined) | null;
+
+const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+function siteOf(over: Partial<Site> = {}): Site {
+  return {
+    id: ID, label: 'Shop', origin: 'https://www.shop.com', environment: 'production', mode: 'test', status: 'pending',
+    verificationStatus: 'unverified', verificationExpiresAt: null, challengeExpiresAt: null, keys: [], ...over,
+  };
+}
+const activeKey = (over: Record<string, unknown> = {}) => ({ id: 'k1', prefix: 'msk_abcd1234', createdAt: future(-1), revokedAt: null, lastUsedAt: null, ...over });
+
+beforeEach(() => {
+  site = null; environment = 'production'; calls = []; override = null;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input).replace(/^.*\/engage\/website/, '');
+    const method = init?.method ?? 'GET';
+    calls.push({ path, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const forced = override?.(path, method);
+    if (forced) return forced;
+    if (path.startsWith('/visitors')) return json({ visitors: [], nextCursor: null });
+    if (path === '/installations' && method === 'GET') return json({ installations: site ? [site] : [], environment });
+    if (path === '/installations') { site = siteOf(); return json(site, 201); }
+    if (!site) return json({ error: 'Installation not found', code: 'not_found' }, 404);
+    if (path === `/installations/${ID}`) return json(site);
+    if (path.endsWith('/verification')) {
+      site.challengeExpiresAt = future(1);
+      return json({ challengeToken: CODE, expiresAt: future(1), dnsName: '_messign-site.www.shop.com', dnsValue: `messign-site-verify=${CODE}`, fileUrl: 'https://www.shop.com/.well-known/messign-site.txt' }, 201);
+    }
+    if (path.endsWith('/verification/check')) { site.verificationExpiresAt = future(30); return json({ passed: true, code: 'match' }); }
+    if (path.endsWith('/keys/rotate')) { site.keys = [activeKey()]; return json({ siteKey: KEY }, 201); }
+    if (path.endsWith('/activate')) { site.status = 'active'; return json(site); }
+    if (path.endsWith('/disable')) { site.status = 'disabled'; return json(site); }
+    return json({}, 404);
+  }) as typeof fetch;
+});
+afterEach(() => { globalThis.fetch = original; });
+
+function show(): void {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <WebsiteSection onOpen={() => undefined} />
+    </QueryClientProvider>,
+  );
+}
+async function openSetup(over: Partial<Site> = {}): Promise<void> {
+  site = siteOf(over);
+  show();
+  fireEvent.click(await screen.findByTestId('website-area-setup'));
+  fireEvent.click(await screen.findByTestId(`installation-${ID}`));
+  await screen.findByTestId('website-setup');
+}
+const posts = (end: string): Call[] => calls.filter((c) => c.method === 'POST' && c.path.endsWith(end));
+
+describe('originFrom', () => {
+  it.each([
+    ['www.shop.com', 'https://www.shop.com'], ['  shop.com/tr/?a=1#x ', 'https://shop.com'], ['HTTP://Shop.COM', 'https://shop.com'],
+    ['https://shop.com:8443/', 'https://shop.com:8443'], ['http://localhost:4173/x', 'http://localhost:4173'],
+  ])('reads %s', (typed, origin) => {
+    expect(originFrom(typed)).toBe(origin);
+  });
+  it.each(['', 'shop', 'ftp://shop.com', 'https://user:pw@shop.com', 'javascript:alert(1)', 'a b.com'])('refuses %s', (typed) => {
+    expect(originFrom(typed)).toBeNull();
+  });
+});
+
+it('queues init before popups, and leaves the key off the loader tag', () => {
+  const code = siteSnippet(KEY, 'production');
+  expect(code.indexOf(`Messign('init', { siteKey: '${KEY}' })`)).toBeGreaterThan(0);
+  expect(code.indexOf("Messign('popups')")).toBeGreaterThan(code.indexOf("Messign('init'"));
+  expect(code).toContain('src="https://www.messign.com/sdk/v1/loader.js"');
+  expect(code).not.toContain('data-site-key');
+});
+
+describe('adding a website', () => {
+  it('goes from an empty account to a website that is on', async () => {
+    show();
+    fireEvent.change(await screen.findByTestId('website-add-address'), { target: { value: 'www.shop.com/tr' } });
+    expect(screen.getByTestId('website-add-origin')).toHaveTextContent('https://www.shop.com.');
+    fireEvent.change(screen.getByTestId('website-add-name'), { target: { value: ' Shop ' } });
+    fireEvent.click(screen.getByTestId('website-add-submit'));
+
+    expect(await screen.findByTestId('website-setup')).toBeInTheDocument();
+    expect(posts('/installations')[0]!.body).toEqual({ origin: 'https://www.shop.com', environment: 'production', label: 'Shop' });
+    expect(screen.queryByTestId('website-add-form')).toBeNull();
+    expect(screen.getByTestId('setup-turn-on')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('setup-issue'));
+    expect(await screen.findByTestId('setup-dns-name')).toHaveTextContent('_messign-site.www.shop.com');
+    expect(screen.getByTestId('setup-dns-value')).toHaveTextContent(`messign-site-verify=${CODE}`);
+    fireEvent.change(screen.getByTestId('setup-method'), { target: { value: 'file' } });
+    expect(screen.getByTestId('setup-file-url')).toHaveTextContent('https://www.shop.com/.well-known/messign-site.txt');
+    expect(screen.getByTestId('setup-file-content')).toHaveTextContent(CODE);
+    fireEvent.click(screen.getByTestId('setup-check'));
+    expect(await screen.findByTestId('setup-verified-until')).toBeInTheDocument();
+    expect(posts('/verification/check')[0]!.body).toEqual({ method: 'file' });
+
+    fireEvent.click(screen.getByTestId('setup-key-create'));
+    expect((await screen.findByTestId('setup-snippet')).textContent).toBe(siteSnippet(KEY, 'production'));
+
+    fireEvent.click(screen.getByTestId('setup-turn-on'));
+    expect(await screen.findByTestId('setup-turn-off')).toBeInTheDocument();
+  });
+
+  it('refuses something that is not a web address without calling the server', async () => {
+    show();
+    fireEvent.change(await screen.findByTestId('website-add-address'), { target: { value: 'my shop' } });
+    expect(screen.getByTestId('website-add-invalid')).toBeInTheDocument();
+    expect(screen.getByTestId('website-add-submit')).toBeDisabled();
+    expect(posts('/installations')).toHaveLength(0);
+  });
+
+  it('explains a website that was already added', async () => {
+    override = (path, method) => (path === '/installations' && method === 'POST' ? json({ error: 'exists', code: 'installation_exists' }, 409) : undefined);
+    show();
+    fireEvent.change(await screen.findByTestId('website-add-address'), { target: { value: 'shop.com' } });
+    fireEvent.click(screen.getByTestId('website-add-submit'));
+    expect(await screen.findByText('This website has already been added.')).toBeInTheDocument();
+  });
+
+  it.each([null, undefined])('says so when this server does not add websites (%s)', async (value) => {
+    environment = value;
+    show();
+    expect(await screen.findByTestId('website-add-off')).toBeInTheDocument();
+    expect(screen.queryByTestId('website-add-form')).toBeNull();
+  });
+
+  it('offers a second website next to the first, and can be cancelled', async () => {
+    site = siteOf();
+    show();
+    fireEvent.click(await screen.findByTestId('website-add'));
+    expect(screen.getByTestId('website-add-form')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('website-add-form')).toBeNull();
+  });
+});
+
+describe('website setup', () => {
+  it('explains a failed check and keeps the code on screen', async () => {
+    await openSetup();
+    override = (path) => (path.endsWith('/check') ? json({ passed: false, code: 'absent' }) : undefined);
+    fireEvent.click(screen.getByTestId('setup-issue'));
+    fireEvent.click(await screen.findByTestId('setup-check'));
+    expect(await screen.findByTestId('setup-check-failed')).toHaveTextContent('The record was not found yet.');
+    expect(screen.getByTestId('setup-dns-value')).toBeInTheDocument();
+    expect(screen.getByTestId('setup-turn-on')).toBeDisabled();
+  });
+
+  it('can check a code that was created before a reload', async () => {
+    await openSetup({ challengeExpiresAt: future(1) });
+    expect(screen.getByTestId('setup-code-pending')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('setup-check'));
+    expect(await screen.findByTestId('setup-verified-until')).toBeInTheDocument();
+  });
+
+  it('shows an active website with a lapsed proof as paused, not on', async () => {
+    await openSetup({ status: 'active', verificationStatus: 'verified', verificationExpiresAt: future(-1) });
+    expect(screen.getByText('Paused until verified')).toBeInTheDocument();
+    expect(screen.getByText('Expired')).toBeInTheDocument();
+  });
+
+  it('replaces a key only after a warning, and never shows the full key of an existing one', async () => {
+    await openSetup({ keys: [activeKey({ lastUsedAt: future(-0.1) })] });
+    expect(screen.getByText('Connected')).toBeInTheDocument();
+    expect(screen.queryByTestId('setup-snippet')).toBeNull();
+    fireEvent.click(screen.getByTestId('setup-key-create'));
+    expect(posts('/keys/rotate')).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('setup-key-confirm'));
+    expect(await screen.findByTestId('setup-snippet')).toBeInTheDocument();
+    expect(posts('/keys/rotate')).toHaveLength(1);
+  });
+
+  it('turns off only after a warning', async () => {
+    await openSetup({ status: 'active', verificationExpiresAt: future(20) });
+    fireEvent.click(screen.getByTestId('setup-turn-off'));
+    expect(posts('/disable')).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('setup-off-confirm'));
+    await waitFor(() => expect(screen.getByTestId('setup-turn-on')).toBeEnabled());
+  });
+});

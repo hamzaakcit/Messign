@@ -1,0 +1,113 @@
+import { readFileSync } from 'fs';
+import path from 'path';
+import { expect, test, type Page } from '@playwright/test';
+import pg from 'pg';
+
+/**
+ * From "Add website" to a pop-up on the shop's own page, with nothing mocked between the two except the network edge:
+ * the shop page, the SDK files (from the local build) and the public API are answered here, and every other outside
+ * address is blocked, so the test never reaches a real site or the production API. DNS proof is the one step a test
+ * domain cannot pass, so its window is opened in the throwaway database after the screen has shown the failed check.
+ */
+interface Seed { email: string; password: string; organizationId: string }
+const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
+const API = 'http://127.0.0.1:3201';
+const SDK_DIR = path.resolve('client/public/sdk/v1');
+
+async function signIn(page: Page): Promise<void> {
+  const s = seed();
+  await page.goto('/login');
+  await page.getByTestId('login-email').fill(s.email);
+  await page.getByTestId('login-password').fill(s.password);
+  await page.getByTestId('login-submit').click();
+  await expect(page).toHaveURL(/\/marketing$/, { timeout: 30_000 });
+}
+
+/** From a fresh page load, so what it shows comes from the server. */
+async function openSetup(page: Page): Promise<void> {
+  await page.goto('/marketing');
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-area-setup').click();
+  await page.getByRole('button', { name: /New shop/ }).click();
+}
+
+test.use({ actionTimeout: 15_000 });
+test('a new website can be added, connected and turned on, and then shows a pop-up', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const host = `www.new-shop-${Date.now().toString(36)}.example.com`;
+  await signIn(page);
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-add').click();
+  await page.getByTestId('website-add-address').fill(`${host}/tr`);
+  await page.getByTestId('website-add-name').fill('New shop');
+  await page.getByTestId('website-add-submit').click();
+  await expect(page.getByTestId('website-setup')).toBeVisible();
+  await expect(page.getByTestId('setup-turn-on')).toBeDisabled();
+
+  await page.getByTestId('setup-issue').click();
+  await expect(page.getByTestId('setup-dns-name')).toHaveText(`_messign-site.${host}`);
+  await page.getByTestId('setup-check').click();
+  await expect(page.getByTestId('setup-check-failed')).toBeVisible();
+
+  const db = new pg.Client({ connectionString: process.env.ENGAGE_E2E_ADMIN_URL });
+  await db.connect();
+  try {
+    const r = await db.query(
+      `UPDATE engage.website_installations SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+        WHERE organization_id = $1 AND origin = $2`, [seed().organizationId, `https://${host}`]);
+    expect(r.rowCount).toBe(1);
+  } finally { await db.end(); }
+
+  await openSetup(page);
+  await expect(page.getByTestId('setup-verified-until')).toBeVisible();
+  await page.getByTestId('setup-key-create').click();
+  const snippet = await page.getByTestId('setup-snippet').innerText();
+  await page.getByTestId('setup-turn-on').click();
+  await expect(page.getByTestId('setup-turn-off')).toBeVisible();
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT, fullPage: true });
+
+  await page.getByTestId('website-area-popups').click();
+  await page.getByTestId('popup-new').click();
+  await page.getByTestId('popup-new-name').fill('Welcome');
+  await page.getByTestId('popup-new-create').click();
+  await expect(page.getByTestId('editor-toolbar')).toBeVisible();
+
+  await page.getByTestId('library-item-heading').click();
+  await page.getByTestId('toolbar-save').click();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved');
+
+  // Publishing has its own tests. Here the campaign is published and activated through the same admin API.
+  const published = await page.evaluate(async () => {
+    const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string, o?: RequestInit) => Promise<Record<string, unknown>> };
+    const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string; label: string }> };
+    const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/popup-campaigns`;
+    const { campaigns } = await fetchAPI(base) as { campaigns: Array<{ id: string }> };
+    const send = (p: string, method: string, body: unknown) => fetchAPI(`${base}/${campaigns[0]!.id}${p}`, { method, body: JSON.stringify(body) });
+    await send('/publish', 'POST', {});
+    return (await send('/activate', 'POST', {})).status;
+  });
+  expect(published).toBe('active');
+
+  const shop = await context.newPage();
+  const escaped: string[] = [];
+  await shop.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.host === host) return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head>${snippet}</head><body><h1>Shop</h1></body></html>` });
+    if (url.host === 'www.messign.com' && url.pathname.startsWith('/sdk/v1/')) {
+      return route.fulfill({ contentType: 'application/javascript', body: readFileSync(path.join(SDK_DIR, path.basename(url.pathname))) });
+    }
+    if (url.pathname.startsWith('/api/engage/website/v1/')) return route.fulfill({ response: await route.fetch({ url: `${API}${url.pathname}${url.search}` }) });
+    escaped.push(url.href);
+    return route.abort();
+  });
+  const campaigns = shop.waitForResponse((r) => r.url().includes('/website/v1/popup-campaigns'));
+  await shop.goto(`https://${host}/`);
+  expect((await campaigns).status()).toBe(200);
+  await expect(shop.getByRole('dialog').getByRole('heading')).toBeVisible();
+  expect(escaped).toEqual([]);
+  if (process.env.SETUP_SHOT) await shop.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop.png') });
+
+  // The site has now used its key, so Setup says it is connected.
+  await openSetup(page);
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+});
