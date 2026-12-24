@@ -88,6 +88,8 @@ describe('new campaign wizard', () => {
     const sent: string[] = [];
     wrap(<NewCampaignPanel onSent={(id) => sent.push(id)} />);
     await fill();
+    // The browser test in e2e-engage/journey-builder.spec.ts picks the template by this exact label.
+    expect(screen.getByRole('option', { name: 'Email: Autumn (autumn)' })).toBeInTheDocument();
     expect(screen.queryByTestId('send-campaign')).toBeNull();
     fireEvent.click(screen.getByTestId('check-campaign'));
     expect(await screen.findByTestId('audience-count')).toHaveTextContent('120 customers have email consent');
