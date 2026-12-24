@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { withEngageTenant } from '../db.js';
 import { normalizeEmail, normalizePhone, upsertProfileOn } from '../profiles.js';
 import { WebsiteError } from './errors.js';
@@ -10,7 +10,8 @@ import { CONSENT_CATEGORIES, validatePopupDesign, type PopupDesignDocument, type
 /**
  * Phase 8H lead capture. A real form submission, server-side validated against the exact published
  * version's own field nodes (never a raw passthrough of the request body), scoped to one
- * installation + one still-live published campaign, deduplicated per visitor, and matched against an
+ * installation + one still-live published campaign, deduplicated per visitor (per submission when the page has no
+ * visitor token), and matched against an
  * existing customer profile (engage.profiles) rather than silently overwriting one.
  *
  * Website marketing consent never becomes channel consent here, by construction, not by a check that
@@ -185,43 +186,51 @@ export async function loadLiveCampaignVersion(
 
 export interface SubmitPopupLeadResult { leadId: string; created: boolean }
 
+/** Who sent the answers: a known visitor, or only the id the browser gave this one shown form. */
+export type LeadSubmitter = { visitorId: string } | { submissionId: string };
+
+/** The row id of a submission without a visitor, so a retry finds the first one. Hashed with where it was sent, so an
+ * id made up by a caller can never point at another campaign's or tenant's row. */
+function submissionLeadId(orgId: string, installationId: string, campaignId: string, submissionId: string): string {
+  const h = createHash('sha256').update([orgId, installationId, campaignId, submissionId].join('|')).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 /**
- * Inserts the lead row (idempotent per visitor+campaign via the unique index — a retried/duplicate
- * submission resolves to the already-created row rather than erroring or duplicating), matching/creating
+ * Inserts the lead row (idempotent per visitor+campaign via the unique index, or per submission via the primary
+ * key — a retried/duplicate submission resolves to the already-created row rather than erroring or duplicating), matching/creating
  * the customer profile first only when this is genuinely new. Runs inside its own tenant transaction.
  */
 export async function recordPopupLead(
-  orgId: string, installationId: string, campaignId: string, versionId: string, visitorId: string,
+  orgId: string, installationId: string, campaignId: string, versionId: string, submitter: LeadSubmitter,
   validated: ValidatedLeadFields,
 ): Promise<SubmitPopupLeadResult> {
+  const visitorId = 'visitorId' in submitter ? submitter.visitorId : null;
+  const leadId = 'visitorId' in submitter ? randomUUID() : submissionLeadId(orgId, installationId, campaignId, submitter.submissionId);
   return withEngageTenant(orgId, async (c) => {
-    const existing = await c.query<{ id: string }>(
+    const saved = async (): Promise<string | undefined> => (await c.query<{ id: string }>(
       `SELECT id FROM engage.website_popup_leads
-        WHERE organization_id = $1 AND installation_id = $2 AND campaign_id = $3 AND visitor_id = $4`,
-      [orgId, installationId, campaignId, visitorId],
-    );
-    if (existing.rows[0]) return { leadId: existing.rows[0]!.id, created: false };
+        WHERE organization_id = $1 AND installation_id = $2 AND campaign_id = $3 AND (visitor_id = $4 OR id = $5)`,
+      [orgId, installationId, campaignId, visitorId, leadId],
+    )).rows[0]?.id;
+    const existing = await saved();
+    if (existing) return { leadId: existing, created: false };
 
     const allowed = await consumePopupLeadQuotaOn(c, orgId, installationId, utcDay(), popupLeadInstallDayLimit());
     if (!allowed) throw new WebsiteError(429, 'Daily lead limit reached for this installation', 'quota_exceeded');
 
     const profileId = await matchOrCreateProfile(c, orgId, validated.email, validated.phone);
     const inserted = await c.query<{ id: string }>(
-      `INSERT INTO engage.website_popup_leads (organization_id, installation_id, campaign_id, version_id, visitor_id, profile_id, fields)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
-       ON CONFLICT (organization_id, installation_id, campaign_id, visitor_id) DO NOTHING
+      `INSERT INTO engage.website_popup_leads (id, organization_id, installation_id, campaign_id, version_id, visitor_id, profile_id, fields)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+       ON CONFLICT DO NOTHING
        RETURNING id`,
-      [orgId, installationId, campaignId, versionId, visitorId, profileId, JSON.stringify(validated.values)],
+      [leadId, orgId, installationId, campaignId, versionId, visitorId, profileId, JSON.stringify(validated.values)],
     );
     if (inserted.rows[0]) return { leadId: inserted.rows[0]!.id, created: true };
 
-    // Lost the race to a concurrent submission from the same visitor — fetch the row it created.
-    const reread = await c.query<{ id: string }>(
-      `SELECT id FROM engage.website_popup_leads
-        WHERE organization_id = $1 AND installation_id = $2 AND campaign_id = $3 AND visitor_id = $4`,
-      [orgId, installationId, campaignId, visitorId],
-    );
-    return { leadId: reread.rows[0]!.id, created: false };
+    // Lost the race to a concurrent submission of the same answers — fetch the row it created.
+    return { leadId: (await saved())!, created: false };
   });
 }
 

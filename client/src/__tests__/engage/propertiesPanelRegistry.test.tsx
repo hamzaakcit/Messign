@@ -104,6 +104,7 @@ describe('PropertiesPanel: remaining component inspectors (8D.3F)', () => {
   it('form: submitAction uses the same generic action editor as button.action, keyed to submitAction not action', async () => {
     mountSelected({ id: 'root', type: 'container', props: {}, children: [{ id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' } } }] }, 'form1');
     await waitFor(() => expect(screen.getByTestId('prop-form-submitAction')).toBeInTheDocument());
+    expect(screen.getByTestId('prop-form-successMessage')).toBeInTheDocument();
   });
 
   it('step: title is optional and offers Reset once set', async () => {

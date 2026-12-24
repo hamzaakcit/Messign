@@ -48,6 +48,7 @@ import {
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
+import type { LeadOutcome } from './popupPlacement.js';
 import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
@@ -1376,7 +1377,8 @@ function buildPopupHost(siteKey: string): PopupHost {
     recordImpression: (campaignId) => recordPopupImpression(siteKey, campaignId),
     recordSuppression: (campaignId) => recordPopupSuppression(siteKey, campaignId),
     getVariantAssignment: (campaignId) => readPopupVariantAssignment(siteKey, campaignId),
-    submitLead: (campaignId, versionId, fields) => { void submitPopupLead(siteKey, campaignId, versionId, fields); },
+    submitLead: (campaignId, versionId, fields, submissionId) => submitPopupLead(siteKey, campaignId, versionId, fields, submissionId),
+    newSubmissionId: () => newCreationId() ?? '',
   };
 }
 
@@ -1413,17 +1415,17 @@ async function fetchPreviewCampaign(siteKey: string, campaignId: string, token: 
 }
 
 /**
- * Phase 8H: the one real network effect a pop-up form submission has. Best-effort and silent on failure —
- * the visitor's own feedback (`successMessage`) already rendered optimistically in popupPlacement.ts, so
- * there is nothing left in the UI to roll back or retry visibly; `debug()` is the only trace a dropped
- * submission leaves. Without a resolved visitor token there is nothing to submit at all (the server
- * requires one, same as every other per-visitor write this runtime makes).
+ * Phase 8H: the one real network effect a pop-up form submission has. The outcome goes back to the form, which
+ * thanks the visitor or asks them to try again. The answers are sent with or without a visitor token: most pages have
+ * none (no `Messign('visitor')`, no consent, blocked storage), and what a visitor chose to send must not be dropped
+ * for that. Nothing is stored in the browser for it.
  */
-async function submitPopupLead(siteKey: string, campaignId: string, versionId: string, fields: Record<string, string | boolean>): Promise<void> {
+async function submitPopupLead(
+  siteKey: string, campaignId: string, versionId: string, fields: Record<string, string | boolean>, submissionId: string,
+): Promise<LeadOutcome> {
   const host = globalThis as Host;
-  if (typeof host.fetch !== 'function') return;
+  if (typeof host.fetch !== 'function') return 'failed';
   const visitorToken = currentVisitorTokenNow();
-  if (!visitorToken) { debug('popup lead skipped: no visitor'); return; }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -1433,13 +1435,16 @@ async function submitPopupLead(siteKey: string, campaignId: string, versionId: s
       credentials: 'omit',
       mode: 'cors',
       cache: 'no-store',
-      body: JSON.stringify({ visitorToken, versionId, fields }),
+      body: JSON.stringify({ ...(visitorToken ? { visitorToken } : {}), submissionId, versionId, fields }),
       signal: controller.signal,
     });
     release(response);
-    if (response.status !== 200) debug('popup lead rejected', { campaignId, status: response.status });
+    if (response.status === 200) return 'saved';
+    debug('popup lead rejected', { campaignId, status: response.status });
+    return response.status === 400 ? 'invalid' : 'failed';
   } catch (err) {
     debug('popup lead failed', { campaignId, result: isAbort(err) ? 'timeout' : 'network' });
+    return 'failed';
   } finally {
     clearTimeout(timer);
   }

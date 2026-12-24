@@ -22,7 +22,7 @@ export interface RenderContext {
  * exist, not what was filled in). A checkbox contributes its checked state; anything else contributes its
  * trimmed string value, and only when non-empty, since an untouched optional field is "not answered", not
  * an empty string the server would otherwise have to tell apart from a real blank submission. */
-function collectFormFields(formEl: HTMLElement): Record<string, string | boolean> {
+export function collectFormFields(formEl: HTMLElement): Record<string, string | boolean> {
   const values: Record<string, string | boolean> = {};
   for (const input of Array.from(formEl.querySelectorAll<HTMLInputElement>('input[name]'))) {
     const name = input.name;
@@ -32,6 +32,25 @@ function collectFormFields(formEl: HTMLElement): Record<string, string | boolean
     if (value.length > 0) values[name] = value;
   }
   return values;
+}
+
+/** The browser's own check of every field under `root`: shows its message at the first field that is not right and
+ * answers false. A `<form>` gets this for free only from a native submit, which our buttons never make. */
+export function fieldsAreValid(root: HTMLElement): boolean {
+  return Array.from(root.querySelectorAll<HTMLInputElement>('input')).every((input) => input.reportValidity());
+}
+
+/** The form node each rendered `<form>` came from, so a button inside it can submit as that form. */
+const formNodes = new WeakMap<Element, PopupNode>();
+
+/**
+ * A "Submit form" button. It submits what was typed: the fields of the form it sits in or, in a design without one,
+ * of its step or of the whole pop-up. The form's own node is passed on, since that is what carries `successMessage`.
+ */
+function submitFromButton(btn: HTMLElement, action: Record<string, unknown>, node: PopupNode, ctx: RenderContext): void {
+  const scope = btn.closest<HTMLElement>('form') ?? btn.closest<HTMLElement>('[data-ms-step], [data-ms-body]');
+  if (scope && !fieldsAreValid(scope)) return;
+  ctx.onAction(action, (scope && formNodes.get(scope)) ?? node, scope ? collectFormFields(scope) : {});
 }
 
 function str(value: unknown, fallback = ''): string {
@@ -125,7 +144,9 @@ function renderButton(node: PopupNode, ctx: RenderContext): HTMLElement {
   if (node.props.style === 'secondary' || node.props.style === 'link') btn.classList.add(`ms-style-${node.props.style}`);
   const action = node.props.action;
   btn.addEventListener('click', () => {
-    if (action && typeof action === 'object' && !Array.isArray(action)) ctx.onAction(action as Record<string, unknown>, node);
+    if (!action || typeof action !== 'object' || Array.isArray(action)) return;
+    if ((action as Record<string, unknown>).type === 'submit_form') submitFromButton(btn, action as Record<string, unknown>, node, ctx);
+    else ctx.onAction(action as Record<string, unknown>, node);
   });
   return btn;
 }
@@ -234,6 +255,7 @@ function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
   const tag = node.type === 'form' ? 'form' : 'div';
   const el = document.createElement(tag);
   if (tag === 'form') {
+    formNodes.set(el, node);
     (el as HTMLFormElement).addEventListener('submit', (e) => {
       e.preventDefault(); // never a real HTTP submission - the caller decides what submitAction does
       const action = node.props.submitAction;
