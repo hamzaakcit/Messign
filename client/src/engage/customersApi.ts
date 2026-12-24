@@ -56,6 +56,16 @@ export function getCustomerTrail(id: string): Promise<CustomerTrail> {
 export interface NewCustomerInput {
   external_id: string; email?: string | null; phone?: string | null; email_consent: boolean; whatsapp_consent?: boolean; consent_note?: string | null;
 }
+/** Everything stored about one customer (WP-35). `incomplete` names the parts too large for one document. */
+export function exportCustomer(id: string): Promise<Record<string, unknown> & { incomplete: string[] }> {
+  return fetchAPI(`/engage/profiles/${encodeURIComponent(id)}/export`, { method: 'POST', body: '{}' });
+}
+
+/** Deletes the customer's personal data for good. `confirm` is the customer ID, typed by the admin. */
+export function eraseCustomer(id: string, confirm: string): Promise<{ erasedAt: string }> {
+  return fetchAPI(`/engage/profiles/${encodeURIComponent(id)}/erase`, { method: 'POST', body: JSON.stringify({ confirm }) });
+}
+
 /** Add one customer by hand (admins). The server stores email consent only with a note of where the customer agreed. */
 export function createCustomer(input: NewCustomerInput): Promise<{ id: string; externalId: string }> {
   return fetchAPI('/engage/profiles', { method: 'POST', body: JSON.stringify(input) });

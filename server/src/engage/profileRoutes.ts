@@ -1,5 +1,6 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { requireEngageAdmin, requireEngageUser } from './middleware/auth.js';
+import { CustomerErasureError, eraseCustomer, exportCustomer } from './customerData.js';
 import { CustomerExistsError, createCustomer, createCustomerSchema } from './customerEntry.js';
 import { describeIssues } from './ingest.js';
 import { IdentifierConflictError, ProfileInputError } from './profiles.js';
@@ -29,6 +30,33 @@ profileRouter.post('/', requireEngageUser, requireEngageAdmin, async (req, res) 
     if (err instanceof CustomerExistsError || err instanceof IdentifierConflictError) return void res.status(409).json({ error: err.message });
     logError('manual customer add failed', errorFields(err));
     res.status(500).json({ error: 'Request failed' });
+  }
+});
+
+const dataRequestFailed = (res: Response, what: string, err: unknown): void => {
+  if (err instanceof ProfileNotFoundError) return void res.status(404).json({ error: 'Profile not found' });
+  if (err instanceof CustomerErasureError) return void res.status(err.status).json({ error: err.message, code: err.code });
+  logError(`customer ${what} failed`, errorFields(err));
+  res.status(500).json({ error: 'Request failed' });
+};
+
+/** Everything stored about one customer, as one JSON document (WP-35). A POST because it writes an audit entry. */
+profileRouter.post('/:id/export', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await exportCustomer(req.engageUser!.organizationId, req.params.id ?? ''));
+  } catch (err) {
+    dataRequestFailed(res, 'export', err);
+  }
+});
+
+/** Delete one customer's personal data (WP-35). It cannot be undone, so the request repeats the customer ID. */
+profileRouter.post('/:id/erase', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await eraseCustomer(req.engageUser!.organizationId, req.params.id ?? '', str((req.body as { confirm?: unknown } | undefined)?.confirm) ?? ''));
+  } catch (err) {
+    dataRequestFailed(res, 'erasure', err);
   }
 });
 

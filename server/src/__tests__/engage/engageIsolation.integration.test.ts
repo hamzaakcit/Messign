@@ -96,6 +96,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'email_domain_recheck_work', result: 'TABLE(organization_id uuid)' }, // migration 132: ids only
         { proname: 'ensure_event_partition', result: 'void' }, // migration 114: creates event partitions only
         { proname: 'ensure_website_event_partition', result: 'void' }, // migration 148: creates website_events partitions only
+        { proname: 'erase_profile', result: 'jsonb' }, // migration 170: deletes one customer's data in the current tenant, returns counts
         { proname: 'iys_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 134: ids only
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only

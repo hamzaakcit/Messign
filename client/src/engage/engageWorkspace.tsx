@@ -276,7 +276,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
 
   const render = (p: NonNullable<Panel>): JSX.Element => {
     switch (p.kind) {
-      case 'customer': return <CustomerDetailPage id={p.id} />;
+      case 'customer': return <CustomerDetailPage id={p.id} isAdmin={workspace.isAdmin} />;
       case 'customer-new': return <NewCustomerPanel onSaved={(id) => { void refreshAll(); show('customers', { kind: 'customer', id }); }} />;
       case 'journey': return <JourneyPanel id={p.id} onNewVersion={(from) => show('journeys', { kind: 'journey-version', id: p.id, from })} />;
       case 'journey-new': return <JourneyEditPanel onSaved={(id) => { void refreshAll(); show('journeys', { kind: 'journey', id }); }} />;

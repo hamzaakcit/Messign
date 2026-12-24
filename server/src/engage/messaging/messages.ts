@@ -192,8 +192,10 @@ export async function ingestProviderEvents(orgId: string, provider: string, even
   if (events.length === 0) return out;
   await withEngageTenant(orgId, async (c) => {
     for (const [i, ev] of events.entries()) {
-      const m = await c.query<{ id: string; channel: string; profile_id: string }>(
-        `SELECT id, channel, profile_id FROM engage.messages WHERE organization_id = $1 AND provider = $2 AND provider_message_id = $3`,
+      const m = await c.query<{ id: string; channel: string; profile_id: string; erased: boolean }>(
+        `SELECT m.id, m.channel, m.profile_id, p.erased_at IS NOT NULL AS erased
+           FROM engage.messages m JOIN engage.profiles p ON p.organization_id = m.organization_id AND p.id = m.profile_id
+          WHERE m.organization_id = $1 AND m.provider = $2 AND m.provider_message_id = $3`,
         [orgId, provider, ev.providerMessageId]);
       if (!m.rows[0]) { out.unmatched++; continue; }
       // A repeat of a known provider event id is skipped by the unique index. The apply trigger runs first but cannot
@@ -207,7 +209,8 @@ export async function ingestProviderEvents(orgId: string, provider: string, even
         [orgId, m.rows[0].id, ev.type, ev.providerEventId, source, ev.occurredAt, ev.errorCode ?? null]);
       // A hard bounce or complaint suppresses the address at once for this tenant and channel (R-3), whatever the
       // message status ended up as. Repeats are harmless (unique per tenant, channel and address).
-      for (const address of ins.rows[0] ? ev.suppress?.addresses ?? [] : []) {
+      // An erased customer's address is blocked by its hash already; a late report must not store it again (WP-35).
+      for (const address of ins.rows[0] && !m.rows[0].erased ? ev.suppress?.addresses ?? [] : []) {
         const value = normalizeEmail(address);
         if (!value || m.rows[0].channel !== 'email') continue;
         await c.query(

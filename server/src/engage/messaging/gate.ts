@@ -4,6 +4,7 @@ import { effectiveCategory, getTemplateStatusOn, isSendableStatus, mappingProble
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import type { Channel } from '../credentials.js';
+import { isErasedOn } from '../erasedIdentifiers.js';
 import { describeError, logError } from '../log.js';
 import { sanitizeDisplayName } from './sesAdapter.js';
 
@@ -225,7 +226,8 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
     // Address-level: applies to every purpose and to every profile that ever holds this address.
     const sup = await c.query(
       `SELECT 1 FROM engage.suppressions WHERE organization_id = $1 AND channel = $2 AND value_normalized = $3`, [orgId, m.channel, to]);
-    if (sup.rowCount) reasons.push({ rule: 'suppression', code: 'suppressed' });
+    // An erased person's address is known only by its hash (WP-35); asked here too, so no path that stores an address can miss it.
+    if (sup.rowCount || await isErasedOn(c, orgId, CHANNEL_IDENTIFIER[m.channel], to)) reasons.push({ rule: 'suppression', code: 'suppressed' });
   }
 
   if (marketing) {

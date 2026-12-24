@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Deleting and downloading one customer's data (WP-35)
+- **Done:** on a customer's page, an admin can download everything stored about them as one file, or delete it. Deleting takes typing the customer ID (ADR-034, migration 170).
+- **After a deletion:** no engage table holds anything that says who it was. A test searches every table for the person's addresses, name, IP address, page views and form answers. Consent and message records stay without the person.
+- **Never messaged again:** the address stays blocked if it comes back by import, API or form. The customer ID is refused, so the shop's next export does not bring the person back.
+- **Good to know:** events leave with the person, so past order and conversion figures go down a little. Backups keep deleted data until they expire; after a restore, newer deletions must be repeated (runbook).
+- **For the owner and a lawyer [LC]:** which consent evidence may stay; whether a person who returns should get order messages again (today: no, and it cannot be lifted).
+- **Owner steps, in this order:** apply migration 170, then deploy.
+
 ## 2026-12-24 · Pop-ups written by AI, as drafts (WP 8K)
 - **Done:** "Write with AI" in Website → Pop-ups. A description in Turkish or English becomes a draft campaign that opens in the editor. The model writes the words; our code builds the design, with our consent text and a close button (ADR-033).
 - **Refused, with the reason on screen:** answers with a number, discount code or web address that the description does not have, or with personal data. Nothing is saved then.

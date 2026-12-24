@@ -65,3 +65,40 @@ test('an old customer link lands on the Lucy page, not on a separate screen', as
   await expect(page).toHaveURL(/\/marketing$/);
   await expect(page.getByTestId('engage-hub')).toBeVisible();
 });
+
+test('an admin downloads a customer\'s data, deletes it, and the customer cannot come back', async ({ page }) => {
+  const s = seed();
+  await signIn(page, s);
+  const id = `silinecek-${Date.now()}`;
+  const add = async () => {
+    await page.getByTestId('new-customer').click();
+    await page.getByTestId('customer-external-id').fill(id);
+    await page.getByTestId('customer-email').fill(`${id}@example.com`);
+    await page.getByTestId('save-customer').click();
+  };
+  await add();
+  await expect(page.getByRole('heading', { name: id })).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByTestId('customer-export').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(`customer-${id}.json`);
+  const doc = JSON.parse(readFileSync(await file.path(), 'utf8')) as { customer: { customerId: string }; addresses: Array<{ value: string }>; incomplete: string[] };
+  expect(doc.customer.customerId).toBe(id);
+  expect(doc.addresses.map((a) => a.value)).toContain(`${id}@example.com`);
+  expect(doc.incomplete).toEqual([]);
+
+  await page.getByTestId('customer-erase').click();
+  await page.getByTestId('customer-erase-confirm').fill(id);
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT });
+  await page.getByTestId('customer-erase-submit').click();
+  await expect(page.getByRole('heading', { name: 'Deleted customer' })).toBeVisible();
+  await expect(page.getByTestId('hub-panel')).not.toContainText(id);
+
+  // Gone from the list too, and the same customer ID is refused.
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Search customers').fill(id);
+  await expect(page.getByText('No customer matches this search.')).toBeVisible();
+  await add();
+  await expect(page.getByText(/was erased and cannot be modified/)).toBeVisible();
+});

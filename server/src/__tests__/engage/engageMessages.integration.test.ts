@@ -458,8 +458,10 @@ describe.skipIf(!adminUrl)('messaging core (real Postgres, non-bypass role)', ()
       const send = spySend();
       const a = await account(A);
       const erased = await profile(A);
+      const waiting = await msg(A, a.id, erased.id);
       await sql(A, `UPDATE engage.profiles SET erased_at = now() WHERE id = $1`, [erased.id]);
-      expect(await M.dispatchMessage(A, (await msg(A, a.id, erased.id)).id)).toEqual({ outcome: 'blocked', code: 'no_recipient' });
+      expect(await M.dispatchMessage(A, waiting.id)).toEqual({ outcome: 'blocked', code: 'no_recipient' });
+      await expect(msg(A, a.id, erased.id), 'a new message to an erased profile').rejects.toThrow(/erased/);
       const moved = await profile(A);
       await sql(A, `UPDATE engage.identifiers SET is_active = false, deactivated_at = now() WHERE profile_id = $1 AND type = 'email'`, [moved.id]);
       expect(await M.dispatchMessage(A, (await msg(A, a.id, moved.id)).id)).toEqual({ outcome: 'blocked', code: 'no_recipient' });

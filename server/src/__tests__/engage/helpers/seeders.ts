@@ -202,6 +202,14 @@ export const SEEDERS: Record<string, Seeder> = {
   whatsapp_template_checks: async (c, org) => {
     await c.query(`INSERT INTO engage.whatsapp_template_checks (organization_id, last_attempt_at) VALUES ($1, now())`, [org]);
   },
+  erasure_keys: async (c, org) => {
+    await c.query(`INSERT INTO engage.erasure_keys (organization_id, secret_ciphertext, wrapped_data_key, key_id) VALUES ($1, $2, $2, 'k1')`, [org, DUMMY]);
+  },
+  // The engage role only reads this table; engage.erase_profile (migration 170) writes it.
+  erased_identifiers: async (c, org) => {
+    const id = await seedProfile(c, org);
+    await c.query(`INSERT INTO engage.erased_identifiers (organization_id, type, value_hash, profile_id) VALUES ($1, 'email', $2, $3)`, [org, randomHash(), id]);
+  },
   // audit_log has no direct writes for the engage role: its one writer is the definer function (migration 158), which checks the tenant.
   audit_log: async (c, org) => {
     await c.query(`SELECT engage.audit_append($1::uuid, 'system', 'tenant.created', 'tenant', $1::text, '{}'::jsonb)`, [org]);
