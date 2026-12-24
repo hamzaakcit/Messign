@@ -2,6 +2,10 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Consent bar in Turkish
+- **Done:** the website consent bar and preferences center can be shown in Turkish with `Messign('consentBanner', { locale: 'tr' })`. All of its words are in one catalog (`sdk/src/bannerCopy.ts`). English stays the default, an unknown value shows English, and `<html lang>` is not followed, so no existing site changes by itself. Options are documented in `docs/engagement-platform/SDK.md`. No migration; what is sent and stored is unchanged.
+- **Remaining:** a native speaker has to review the Turkish text. The tenant screen shows no banner snippet, so there was nothing to add there.
+
 ## 2026-12-22 · Web push obeys the send switches
 - **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.
 - **Behaviour change on deploy:** push campaigns go out only with `SEND_MODE=live` and the tenant's sending on.
