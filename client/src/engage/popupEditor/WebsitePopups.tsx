@@ -9,6 +9,7 @@ import { Button, Empty, ErrorLine, Field, Select, formatTime, inputClass } from 
 import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
 import { TemplateGallery } from './TemplateGallery';
 import { CampaignResults } from './CampaignResults';
+import { startingFrequency } from './PopupDisplaySettings';
 import { PopupAnalyticsSummary } from './PopupAnalyticsSummary';
 
 /**
@@ -52,7 +53,7 @@ function NewCampaignForm({ installation, onCreated, onCancel }: {
   const [name, setName] = useState('');
   const [format, setFormat] = useState<PopupFormat>('centered_modal');
   const create = useMutation({
-    mutationFn: () => createPopupCampaign(installation.id, { name: name.trim(), format }),
+    mutationFn: () => createPopupCampaign(installation.id, { name: name.trim(), format, frequencyCaps: startingFrequency(format) }),
     onSuccess: onCreated,
   });
   return (

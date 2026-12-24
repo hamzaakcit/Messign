@@ -1,21 +1,19 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Bell, ChevronDown, Pause, Play, Plus, Send, Users, X } from 'lucide-react';
+import { Bell, ChevronDown, Pause, Play, Plus, Send } from 'lucide-react';
 import {
   cancelPushCampaign, createPushCampaign, estimatePushAudience, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
   pausePushCampaign, resumePushCampaign, sendTestPushNotification,
-  type AudienceRule, type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus,
+  type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus,
   type SendTestPushInput, type WebsiteInstallation,
 } from './websiteApi';
+import { AudienceBuilder, audienceRuleFrom, conditionIssue, type Condition } from './audienceBuilder';
 import { Button, Empty, ErrorLine, Field, inputClass } from './ui';
 
 /** Phase 7e: the campaign builder and reporting view for one installation's push notifications. Reuses
  * Phase 6d's visual language (framer-motion entrance/bar animations) for a feature that otherwise has no
  * chart of its own — a campaign's send counts are a snapshot, not a time series. */
-
-const EVENT_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/;
-const MAX_WITHIN_DAYS = 365;
 
 const STATUS_LABEL: Record<PushCampaignStatus, string> = {
   draft: 'Draft', scheduled: 'Scheduled', sending: 'Sending', paused: 'Paused', completed: 'Completed', canceled: 'Canceled',
@@ -90,142 +88,6 @@ function NotificationPreview({ title, body, iconUrl, imageUrl }: { title: string
       {imageUrl && (
         <div className="mt-2 overflow-hidden rounded-md bg-app-muted/10">
           <img src={imageUrl} alt="" className="h-28 w-full object-cover" />
-        </div>
-      )}
-    </div>
-  );
-}
-
-type ConditionType = 'new_visitors' | 'returning_visitors' | 'viewed_page' | 'performed_event' | 'did_not_perform_event';
-interface Condition { key: string; type: ConditionType; days: string; text: string }
-const CONDITION_TYPES: Array<{ value: ConditionType; label: string }> = [
-  { value: 'new_visitors', label: 'New visitors' },
-  { value: 'returning_visitors', label: 'Returning visitors' },
-  { value: 'viewed_page', label: 'Viewed a page' },
-  { value: 'performed_event', label: 'Performed an event' },
-  { value: 'did_not_perform_event', label: 'Did not perform an event' },
-];
-
-function newCondition(key: string): Condition {
-  return { key, type: 'new_visitors', days: '7', text: '' };
-}
-
-/** A condition's own validation message, or null when it is well formed. Shown inline, next to that row. */
-function conditionIssue(c: Condition): string | null {
-  const days = Number(c.days);
-  const daysOk = Number.isInteger(days) && days >= 1 && days <= MAX_WITHIN_DAYS;
-  if (c.type === 'returning_visitors') return null;
-  if (!daysOk) return `Enter a whole number of days from 1 to ${MAX_WITHIN_DAYS}.`;
-  if (c.type === 'viewed_page') return c.text.trim().length >= 1 && c.text.length <= 200 ? null : 'Enter a page pattern, e.g. /collections/*.';
-  if (c.type === 'performed_event' || c.type === 'did_not_perform_event') {
-    return EVENT_NAME_RE.test(c.text) ? null : 'Enter a lowercase event name, e.g. add_to_cart.';
-  }
-  return null;
-}
-
-/** `undefined` means "all eligible subscribers" — the same meaning `buildInput` gives the server. */
-function audienceRuleFrom(allEligible: boolean, combinator: 'and' | 'or', conditions: Condition[]): AudienceRule | undefined {
-  const rules = conditions.map(conditionToRule);
-  if (allEligible || rules.length === 0) return undefined;
-  return rules.length === 1 ? rules[0] : ({ [combinator]: rules } as AudienceRule);
-}
-
-function conditionToRule(c: Condition): AudienceRule {
-  const days = Number(c.days);
-  switch (c.type) {
-    case 'new_visitors': return { new_visitors: { sinceDays: days } };
-    case 'returning_visitors': return { returning_visitors: true };
-    case 'viewed_page': return { viewed_page: { pattern: c.text.trim(), withinDays: days } };
-    case 'performed_event': return { performed_event: { name: c.text.trim(), withinDays: days } };
-    case 'did_not_perform_event': return { did_not_perform_event: { name: c.text.trim(), withinDays: days } };
-  }
-}
-
-/** One level of and/or over a flat list of conditions — not a full rule tree. Covers every documented rule
- * shape (architecture doc §6) without asking an admin to build nested logic for a first dashboard. */
-function AudienceBuilder({ allEligible, setAllEligible, combinator, setCombinator, conditions, setConditions }: {
-  allEligible: boolean; setAllEligible: (v: boolean) => void;
-  combinator: 'and' | 'or'; setCombinator: (v: 'and' | 'or') => void;
-  conditions: Condition[]; setConditions: (v: Condition[]) => void;
-}): JSX.Element {
-  const keyId = useId();
-  let nextKey = 0;
-
-  function addCondition(): void {
-    setConditions([...conditions, newCondition(`${keyId}-${nextKey++}-${conditions.length}`)]);
-  }
-  function updateCondition(key: string, patch: Partial<Condition>): void {
-    setConditions(conditions.map((c) => (c.key === key ? { ...c, ...patch } : c)));
-  }
-  function removeCondition(key: string): void {
-    setConditions(conditions.filter((c) => c.key !== key));
-  }
-
-  return (
-    <div>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Audience">
-        <button type="button" role="radio" aria-checked={allEligible} onClick={() => setAllEligible(true)} data-testid="audience-all"
-          className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${allEligible ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>
-          <Users className="h-3.5 w-3.5" aria-hidden="true" /> All eligible subscribers
-        </button>
-        <button type="button" role="radio" aria-checked={!allEligible} onClick={() => setAllEligible(false)} data-testid="audience-custom"
-          className={`rounded-md border px-3 py-1.5 text-sm ${!allEligible ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>
-          Custom audience
-        </button>
-      </div>
-
-      {!allEligible && (
-        <div className="mt-3 space-y-2.5">
-          {conditions.length > 1 && (
-            <div className="flex items-center gap-2 text-sm text-app-muted">
-              Match
-              <select value={combinator} onChange={(e) => setCombinator(e.target.value as 'and' | 'or')} className={`${inputClass} w-auto`} data-testid="audience-combinator" aria-label="Match all or any condition">
-                <option value="and">all</option>
-                <option value="or">any</option>
-              </select>
-              of these conditions
-            </div>
-          )}
-          {conditions.map((c) => {
-            const issue = conditionIssue(c);
-            return (
-              <div key={c.key} className="rounded-md border border-app-border p-2.5" data-testid="audience-condition">
-                <div className="flex flex-wrap items-center gap-2">
-                  <select value={c.type} onChange={(e) => updateCondition(c.key, { type: e.target.value as ConditionType })} className={`${inputClass} w-auto`} aria-label="Condition type">
-                    {CONDITION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </select>
-                  {(c.type === 'viewed_page' || c.type === 'performed_event' || c.type === 'did_not_perform_event') && (
-                    <input
-                      value={c.text}
-                      onChange={(e) => updateCondition(c.key, { text: e.target.value })}
-                      placeholder={c.type === 'viewed_page' ? '/collections/*' : 'add_to_cart'}
-                      aria-label={c.type === 'viewed_page' ? 'Page pattern' : 'Event name'}
-                      className={`${inputClass} w-40`}
-                    />
-                  )}
-                  {c.type !== 'returning_visitors' && (
-                    <span className="flex items-center gap-1.5 text-sm text-app-muted">
-                      within
-                      <input
-                        type="number" min={1} max={MAX_WITHIN_DAYS} value={c.days}
-                        onChange={(e) => updateCondition(c.key, { days: e.target.value })}
-                        aria-label="Days" className={`${inputClass} w-16`}
-                      />
-                      days
-                    </span>
-                  )}
-                  <button type="button" onClick={() => removeCondition(c.key)} aria-label="Remove condition" className="ml-auto rounded p-1 text-app-muted hover:bg-app-muted/10 hover:text-app-text">
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-                {issue && <p role="alert" className="mt-1.5 text-xs text-red-600">{issue}</p>}
-              </div>
-            );
-          })}
-          <Button onClick={addCondition} testId="audience-add-condition">
-            <span className="flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add condition</span>
-          </Button>
-          {conditions.length === 0 && <p className="text-xs text-app-muted">No conditions yet — this would match every eligible subscriber, same as "All eligible subscribers".</p>}
         </div>
       )}
     </div>

@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Pop-ups checked against the plan: when, who and how often (WP 8E-8G follow-up)
+- **Why:** triggers, audiences, frequency limits and priority all worked on the server, but no screen set them. Every pop-up opened on every page load, for everyone, without a limit, also after it was closed. The "Exit-intent offer" template opened on page load.
+- **Done:** "When, who and how often" in a campaign's Results (`PopupDisplaySettings.tsx`, over the existing settings route). New campaigns start with once per visit and never again after the form is sent; bars, embedded forms and the floating button stay until they are closed. Existing campaigns keep what they have. Push and pop-ups share one audience form (`audienceBuilder.tsx`).
+- **Also fixed, found by drawing all 20 templates at phone and computer size:** in the black bars, the button and the close button were black on black; the bar templates and the multi-step template had no close button; form fields were cramped next to their label. An announcement bar or an embedded form kept every other pop-up away; now each only takes its own place. An embedded form shows the code that places it in the page.
+- **Good to know:** "has been here before" and conditions about past visits need the website to recognise visitors (`Messign('visitor')`, after consent). Limits are kept in the visitor's browser, not on the server as the plan first said.
+- **Open:** a countdown and buttons cannot be centred in the editor; the "Push opt-in" template explains notifications but cannot turn them on.
+
 ## 2026-12-24 · Pop-up form answers are no longer lost (WP-8H follow-up)
 - **Why:** visitors saw "thank you" while nothing was saved. Four causes: (1) the submit button, which every ready-made form template uses, sent an empty form (only the Enter key sent the answers); (2) a page without a visitor token sent nothing, and the code from Setup never asks for one; (3) an answer the server refused, or a lost connection, was ignored; (4) a multi-step pop-up sent only its last step.
 - **Done:** the button sends the filled-in form after checking it. Answers are saved without a visitor token, once per submission (migration 169 makes the visitor optional). The visitor is thanked only after the save; otherwise the form stays, says so, and can be sent again. Multi-step pop-ups keep and send every step. The form's thank-you message can be edited in the pop-up editor.
