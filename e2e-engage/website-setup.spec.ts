@@ -11,6 +11,9 @@ import pg from 'pg';
  *
  * On the way it proves test mode: a visitor sees nothing, the browser that opened the test link sees the pop-up, and
  * after Go live the visitor sees it too. The visitor and the test browser are separate browser contexts.
+ *
+ * The code on the shop page is the one on screen, with the consent bar in Turkish. The bar stays away until a policy is
+ * published, and then shows to every visitor, in test mode too.
  */
 interface Seed { email: string; password: string; organizationId: string }
 const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
@@ -64,7 +67,11 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await openSetup(page);
   await expect(page.getByTestId('setup-verified-until')).toBeVisible();
   await page.getByTestId('setup-key-create').click();
+  const plain = await page.getByTestId('setup-snippet').innerText();
+  expect(plain).not.toContain('consentBanner');
+  await page.getByTestId('setup-consent-bar-choice').selectOption('tr');
   const snippet = await page.getByTestId('setup-snippet').innerText();
+  expect(snippet.replace("  Messign('consentBanner', { locale: 'tr' });\n", '')).toBe(plain);
   await page.getByTestId('setup-turn-on').click();
   await expect(page.getByTestId('setup-turn-off')).toBeVisible();
   if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT, fullPage: true });
@@ -140,6 +147,23 @@ test('a new website can be added and turned on, tested in one browser, and then 
     expect(await visit(visitor)).toBe(1);
     await expect(visitor.getByRole('dialog').getByRole('heading')).toBeVisible();
     if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop.png') });
+
+    // The code has asked for the consent bar on every visit so far. It shows once there is a policy, in test mode too.
+    const bar = visitor.getByRole('region', { name: 'Gizlilik seçimleri' });
+    await expect(bar).toHaveCount(0);
+    await page.getByTestId('setup-go-test').click();
+    await page.getByTestId('setup-test-confirm').click();
+    await expect(page.getByTestId('setup-go-live')).toBeVisible();
+    await page.evaluate(async () => {
+      const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string, o?: RequestInit) => Promise<Record<string, unknown>> };
+      const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string; label: string }> };
+      const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/consent-policy`;
+      await fetchAPI(base, { method: 'PUT', body: JSON.stringify({ policyText: 'Test policy text.', categories: ['essential', 'analytics'] }) });
+      await fetchAPI(`${base}/publish`, { method: 'POST', body: JSON.stringify({}) });
+    });
+    expect(await visit(visitor)).toBe(0);
+    await expect(bar.getByRole('button', { name: 'Tümünü kabul et' })).toBeVisible();
+    if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-consent-bar.png') });
     expect(escaped).toEqual([]);
   } finally {
     await visitorContext.close();
