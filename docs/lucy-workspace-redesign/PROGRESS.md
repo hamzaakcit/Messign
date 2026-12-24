@@ -8,6 +8,10 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
 
+## Dossier reflow checkpoint · 2026-12-24
+
+[Source-matched internal review](./evidence/sprint-06/refine/study/decision-desk-v2/REFLOW_REVIEW.md) records the desktop editor improvement and mobile artifact placement after source/visual order alignment. At 320 px the email still only begins at the bottom of the first viewport. This is **not** a final visual baseline. Artifact Desk + Paper remain selected; Sprint 07, production work, PR merge and deployment remain paused.
+
 ## Dossier v2 working study · 2026-12-24
 
 The isolated Dossier source-inspection and original campaign-plate pass was captured in EN/TR from source `425686a7`. [Review and source-matched frames](./evidence/sprint-06/refine/study/decision-desk-v2/DOSSIER_V2_REVIEW.md) record 56 views, keyboard overlay checks and the remaining first-screen composition defects. It is a working study, **not** final visual approval. Artifact Desk + Paper remain selected; Sprint 07, production, merge and deploy remain paused.
