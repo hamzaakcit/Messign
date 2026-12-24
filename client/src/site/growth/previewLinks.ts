@@ -1,5 +1,6 @@
 import type { LinkResolver } from '../navigation/linkResolver';
 import { PUBLIC_CONTENT, type PublicRouteId } from '../release/registry';
+import { experiencePages } from './experiencePaths';
 
 export type ProductSlug = 'email' | 'whatsapp' | 'sms' | 'web-push' | 'on-site-marketing' | 'customer-journeys' | 'customer-intelligence';
 
@@ -20,18 +21,17 @@ export const previewHref: LinkResolver = (route, locale, anchor) => {
   if (!route) return null;
   const entry = PUBLIC_CONTENT[route];
   const hash = anchor ? `#${anchor}` : '';
-  // The product pages have review pages of their own; the release registry still lists them as sections
+  // The product pages and the Experience Center have review pages of their own; the release registry still lists them as sections
   // of the Engage page or as reserved.
   const product = productPages[route];
   if (product) return `/${locale.segment}/products/${product}${hash}`;
+  if (route in experiencePages) return `/${locale.segment}/${experiencePages[route as keyof typeof experiencePages]}${hash}`;
   if (entry.status === 'reserved') return null;
   if (entry.status === 'section') {
     const parent = previewHref(entry.parent as PublicRouteId, locale);
     return parent ? `${parent}#${entry.fragment}` : null;
   }
-  const home = `/${locale.segment}/growth`;
-  if (route === 'home') return home;
+  if (route === 'home') return `/${locale.segment}/growth`;
   if (route === 'lucy') return `/${locale.segment}/lucy-studio${hash}`;
-  if (route === 'experience') return `${home}#${route}`;
   return entry.legacy ? `/${locale.segment}${entry.legacy}${hash}` : null;
 };

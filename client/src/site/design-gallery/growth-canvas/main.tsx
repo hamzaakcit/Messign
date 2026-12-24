@@ -10,6 +10,7 @@ import { browserStorage, readSavedLocale } from '../../i18n/preference';
 import { NavigationHeader } from '../../navigation/NavigationHeader';
 import { LinkResolverContext, type LinkResolver } from '../../navigation/linkResolver';
 import { navigationHref } from '../../navigation/registry';
+import type { PublicRouteId } from '../../release/registry';
 import { publicResponse, RELEASE_LOCALES } from '../../release/request';
 import './base.css';
 import './growth.css';
@@ -27,6 +28,8 @@ import { OnSiteMarketing } from './product/OnSiteMarketing';
 import { SmsMarketing } from './product/SmsMarketing';
 import { WebPush } from './product/WebPush';
 import { WhatsappMarketing } from './product/WhatsappMarketing';
+import { ExperienceView } from '../../growth/ExperiencePage';
+import { experiencePages, experiencePaths } from '../../growth/experiencePaths';
 import { productPages, type ProductSlug } from '../../growth/previewLinks';
 import { Solutions } from './Solutions';
 import { growthCopy } from './copy';
@@ -35,14 +38,22 @@ import { runner } from './media';
 
 const PublicPages = lazy(() => import('../../release/PublicReleaseRoutes').then((pages) => ({ default: pages.PublicReleaseRoutes })));
 
-// The release registry has no pages for these products yet, so the gallery matches and links their review pages itself.
+// The release registry has no such pages for these yet, so the gallery matches and links their review pages itself.
 const productViews: Record<ProductSlug, () => JSX.Element> = {
   email: EmailMarketing, whatsapp: WhatsappMarketing, sms: SmsMarketing, 'web-push': WebPush, 'on-site-marketing': OnSiteMarketing,
   'customer-journeys': CustomerJourneys, 'customer-intelligence': CustomerIntelligence,
 };
-const productPath = new RegExp(`^/(en|tr)/products/(${Object.keys(productViews).join('|')})$`);
-const reviewHref: LinkResolver = (route, locale, anchor) => route && productPages[route] && ['en', 'tr'].includes(locale.id)
-  ? `/${locale.segment}/products/${productPages[route]}${anchor ? `#${anchor}` : ''}` : navigationHref(route, locale, anchor);
+const reviewPath = new RegExp(`^/(en|tr)/(products/(?:${Object.keys(productViews).join('|')})|${experiencePaths.join('|')})$`);
+const reviewPages: Partial<Record<PublicRouteId, string>> = {
+  ...Object.fromEntries(Object.entries(productPages).map(([route, slug]) => [route, `products/${slug}`])), ...experiencePages,
+};
+const reviewHref: LinkResolver = (route, locale, anchor) => route && reviewPages[route] && ['en', 'tr'].includes(locale.id)
+  ? `/${locale.segment}/${reviewPages[route]}${anchor ? `#${anchor}` : ''}` : navigationHref(route, locale, anchor);
+
+function ReviewView({ path }: { path: string }) {
+  const Product = productViews[path.replace('products/', '') as ProductSlug];
+  return Product ? <Product /> : <ExperienceView path={path} />;
+}
 
 function Frame({ children }: { children: ReactNode }) {
   const catalog = useCatalog();
@@ -87,10 +98,9 @@ function ReviewRoutes() {
   const isHome = page.kind === 'page' && page.id === 'home';
   // The new Lucy page is written in English and Turkish; other languages keep the release overview.
   const isLucy = page.kind === 'page' && page.id === 'lucy' && ['en', 'tr'].includes(page.locale.id);
-  const [, productSegment, productName] = productPath.exec(pathname) ?? [];
-  const productLocale = RELEASE_LOCALES.find((entry) => entry.segment === productSegment);
-  const Product = productLocale && productViews[productName as ProductSlug];
-  const shown = productLocale ?? (page.kind === 'page' ? page.locale : undefined);
+  const [, reviewSegment, review] = reviewPath.exec(pathname) ?? [];
+  const reviewLocale = RELEASE_LOCALES.find((entry) => entry.segment === reviewSegment);
+  const shown = reviewLocale ?? (page.kind === 'page' ? page.locale : undefined);
   const auth = pathname === '/login' || pathname === '/signup';
   useEffect(() => {
     if (auth) window.location.assign(`${SITE_ORIGIN}${pathname}${search}${hash}`);
@@ -105,9 +115,9 @@ function ReviewRoutes() {
     window.history.replaceState(null, '', url);
   }, [isHome, pathname, hash, shown?.id]);
   if (auth) return null;
-  if (!isHome && !isLucy && !Product) return <PublicPages />;
+  if (!isHome && !isLucy && !review) return <PublicPages />;
   return <LinkResolverContext.Provider value={reviewHref}>
-    <LocaleProvider entry={shown!}><Frame>{Product ? <Product /> : isLucy ? <LucyStudio /> : <Home />}</Frame></LocaleProvider>
+    <LocaleProvider entry={shown!}><Frame>{review ? <ReviewView path={review} /> : isLucy ? <LucyStudio /> : <Home />}</Frame></LocaleProvider>
   </LinkResolverContext.Provider>;
 }
 
@@ -120,7 +130,7 @@ const language = RELEASE_LOCALES.find(({ id }) => id === explicit)?.id
   ?? 'en';
 const requested = url.searchParams.get('page');
 const requestedPage = requested ? publicResponse(requested) : null;
-const start = requested && productPath.exec(requested)?.[1] === language ? requested
+const start = requested && reviewPath.exec(requested)?.[1] === language ? requested
   : requestedPage?.kind === 'page' && requestedPage.locale.id === language ? requestedPage.canonical : `/${language}/`;
 
 createRoot(document.getElementById('growth-review')!).render(

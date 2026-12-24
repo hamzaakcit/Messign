@@ -40,6 +40,23 @@ type Props = {
   children: ReactNode;
 };
 
+/** The end of a page: the way into the prepared examples, how to get access, and sign in. */
+export function PageClose({ close }: { close: Omit<ProductPageContent['close'], 'experience'> & { experience?: string } }) {
+  const locale = useLocale();
+  const resolve = useContext(LinkResolverContext);
+  const experience = close.experience && resolve('experience', locale);
+  const contact = resolve('contact', locale);
+  return <div className="gc-pp-close">
+    <h3>{close.title}</h3>
+    <p>{close.text}</p>
+    <div className="gc-actions">
+      {experience && <Link className="gc-primary" to={experience}>{close.experience}<ArrowRight size={18} aria-hidden /></Link>}
+      {contact && <Link className={experience ? 'gc-secondary' : 'gc-primary'} to={contact}>{close.access}</Link>}
+      <Link className="gc-link" to="/login">{close.signIn}</Link>
+    </div>
+  </div>;
+}
+
 /**
  * The five-block product page: outcome hero, signature demo, capabilities, use cases with questions, and related
  * products with the way into the examples. A destination that has no page on this build is left out.
@@ -47,7 +64,6 @@ type Props = {
 export function ProductPage({ content, demoId, visual, visuals, children }: Props) {
   const locale = useLocale();
   const resolve = useContext(LinkResolverContext);
-  const experience = resolve('experience', locale);
   const contact = resolve('contact', locale);
 
   useEffect(() => {
@@ -139,15 +155,7 @@ export function ProductPage({ content, demoId, visual, visuals, children }: Prop
             </li>;
           })}
         </ul>
-        <div className="gc-pp-close">
-          <h3>{close.title}</h3>
-          <p>{close.text}</p>
-          <div className="gc-actions">
-            {experience && <Link className="gc-primary" to={experience}>{close.experience}<ArrowRight size={18} aria-hidden /></Link>}
-            {contact && <Link className="gc-secondary" to={contact}>{close.access}</Link>}
-            <Link className="gc-link" to="/login">{close.signIn}</Link>
-          </div>
-        </div>
+        <PageClose close={close} />
       </div>
     </section>
   </div>;

@@ -6,6 +6,16 @@ export const lastDay = 7;
 /** Days between the two messages. */
 export const waits = [1, 3] as const;
 
+/** A journey as the visitor has set it up. */
+export type JourneyPlan = {
+  kind: JourneyKind;
+  wait: number;
+  /** Whether an order ends the journey. */
+  stopOnOrder: boolean;
+  state: 'draft' | 'approved' | 'active';
+};
+export const firstPlan: JourneyPlan = { kind: 'cart', wait: 3, stopOnOrder: true, state: 'draft' };
+
 export type Run = {
   wait: number;
   /** Whether an order ends the journey. */
@@ -13,23 +23,31 @@ export type Run = {
   day: number;
   /** The day the sample customer ordered, or null. */
   orderedOn: number | null;
+  /** The day the sample customer unsubscribed from email, or null. */
+  unsubscribedOn?: number | null;
+  /** Whether the second message can go by WhatsApp. Without it the message is an email. */
+  whatsapp?: boolean;
 };
 
-export type RunEntry = { id: 'start' | 'first' | 'second' | 'end' | 'order' | 'stopped'; day: number };
+export type RunEntry = { id: 'start' | 'first' | 'second' | 'blocked' | 'end' | 'order' | 'unsubscribed' | 'stopped'; day: number };
 
 /**
- * What has happened by `day`, oldest first. An order counts after that day's message has gone out, so it can only stop
- * a message of a later day.
+ * What has happened by `day`, oldest first. What the customer does counts after that day's message has gone out, so it can
+ * only stop a message of a later day. An order can end the journey; unsubscribing does not, but it stops the next email.
  */
-export function journeyLog({ wait, stopOnOrder, day, orderedOn }: Run): RunEntry[] {
+export function journeyLog({ wait, stopOnOrder, day, orderedOn, unsubscribedOn = null, whatsapp = true }: Run): RunEntry[] {
   const stopped = stopOnOrder && orderedOn !== null && orderedOn < wait;
   const log: RunEntry[] = [{ id: 'start', day: 0 }, { id: 'first', day: 0 }];
-  if (!stopped && day >= wait) log.push({ id: 'second', day: wait }, { id: 'end', day: wait });
-  if (orderedOn !== null) log.push({ id: 'order', day: orderedOn });
-  if (stopped) log.push({ id: 'stopped', day: orderedOn! });
+  const blocked = !whatsapp && unsubscribedOn !== null && unsubscribedOn < wait;
+  if (!stopped && day >= wait) log.push({ id: blocked ? 'blocked' : 'second', day: wait }, { id: 'end', day: wait });
+  if (unsubscribedOn !== null && day >= unsubscribedOn) log.push({ id: 'unsubscribed', day: unsubscribedOn });
+  if (orderedOn !== null && day >= orderedOn) log.push({ id: 'order', day: orderedOn });
+  if (stopped && day >= orderedOn!) log.push({ id: 'stopped', day: orderedOn! });
   // A stable sort: entries of one day keep the order above.
   return log.sort((a, b) => a.day - b.day);
 }
+
+export const messagesIn = (log: readonly RunEntry[]) => log.filter(({ id }) => id === 'first' || id === 'second').length;
 
 /** Two invented results with the same rates and a different number of customers. Holdout is a tenth in both. */
 export const journeySamples = {

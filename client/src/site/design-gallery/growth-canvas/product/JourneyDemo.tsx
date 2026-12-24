@@ -1,14 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PlayCircle, Clock, GitBranch, Mail } from 'lucide-react';
 import { useLocale } from '../../../i18n/LocaleContext';
 import { DemoFrame } from './DemoParts';
 import { journeySteps, type JourneyDemoCopy, type JourneyStep } from './journeyCopy';
-import { journeyKinds, journeyLog, journeySamples, lastDay, orderRateDifference, waits, type JourneyKind, type SampleSize } from './journeyExample';
+import { firstPlan, journeyKinds, journeyLog, journeySamples, lastDay, orderRateDifference, waits, type JourneyKind, type JourneyPlan, type RunEntry, type SampleSize } from './journeyExample';
 import './journeyDemo.css';
 
-const states = ['draft', 'approved', 'active'] as const;
-const days = Array.from({ length: lastDay + 1 }, (_, day) => day);
-const focusOn = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+export const days = Array.from({ length: lastDay + 1 }, (_, day) => day);
+export const focusOn = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
 /** The journey as a list of steps, which is also how Messign's own editor lays it out. */
 export function StepList({ t, kind, wait }: { t: JourneyDemoCopy; kind: JourneyKind; wait: number }) {
@@ -23,42 +22,80 @@ export function StepList({ t, kind, wait }: { t: JourneyDemoCopy; kind: JourneyK
   </ol>;
 }
 
+/** Choose a journey and its rules, then approve and activate it. Any change makes it a draft again. */
+export function JourneyBuilder({ t, plan, onPlan, before, after }: {
+  t: JourneyDemoCopy; plan: JourneyPlan; onPlan: (plan: JourneyPlan) => void;
+  /** Replaces the title; more controls below the builder's own. */
+  before?: ReactNode; after?: ReactNode;
+}) {
+  const { build } = t;
+  const { kind, wait, stopOnOrder, state } = plan;
+  const change = (patch: Partial<JourneyPlan>) => onPlan({ ...plan, ...patch, state: 'draft' });
+  const review = () => {
+    onPlan({ ...plan, state: state === 'draft' ? 'approved' : 'active' });
+    // The button goes once the journey is active, so focus moves to the state it changed.
+    if (state === 'approved') focusOn('gc-jr-state');
+  };
+
+  return <div className="gc-demo-split">
+    <div className="gc-demo-controls">
+      {before ?? <h3>{build.title}</h3>}
+      <p className="gc-demo-label" id="gc-jr-kind">{build.kindLabel}</p>
+      <div className="gc-demo-choices" role="group" aria-labelledby="gc-jr-kind">
+        {journeyKinds.map((id) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => change({ kind: id })}>{t.journeys[id].name}</button>)}
+      </div>
+      <p className="gc-demo-label" id="gc-jr-wait">{build.waitLabel}</p>
+      <div className="gc-demo-choices" role="group" aria-labelledby="gc-jr-wait">
+        {waits.map((value) => <button key={value} type="button" aria-pressed={wait === value} onClick={() => change({ wait: value })}>{build.waits[value]}</button>)}
+      </div>
+      <label className="gc-demo-check"><input type="checkbox" checked={stopOnOrder} onChange={(event) => change({ stopOnOrder: event.target.checked })} />{build.stopLabel}</label>
+      <p className="gc-demo-hint">{build.hint}</p>
+      {after}
+    </div>
+    <div className="gc-demo-screen">
+      <p className="gc-jr-head"><b>{t.journeys[kind].name}</b><span id="gc-jr-state" data-state={state} role="status" tabIndex={-1}>{build.states[state]}</span></p>
+      <StepList t={t} kind={kind} wait={wait} />
+      <p className="gc-jr-rule">{stopOnOrder ? build.stopOn : build.stopOff}</p>
+      <div className="gc-jr-review">
+        <p>{build.reviewText[state]}</p>
+        {state !== 'active' && <button type="button" onClick={review}>{state === 'draft' ? build.approve : build.activate}</button>}
+      </div>
+    </div>
+  </div>;
+}
+
+/** What has happened so far, one line a day. */
+export function WeekLog({ t, log, text }: { t: JourneyDemoCopy; log: readonly RunEntry[]; text: Partial<Record<RunEntry['id'], string>> }) {
+  return <ol className="gc-jr-log">
+    {log.map((entry) => <li key={entry.id} data-kind={entry.id}><small>{t.week.day.replace('{day}', String(entry.day))}</small><span>{text[entry.id]}</span></li>)}
+  </ol>;
+}
+
+/** The words for a journey's log. */
+export const logText = (t: JourneyDemoCopy, kind: JourneyKind, whatsapp: boolean) => ({
+  start: t.journeys[kind].start, first: t.journeys[kind].first,
+  second: whatsapp ? t.week.secondWhatsapp : t.week.secondEmail,
+  end: t.week.end, order: t.week.order, stopped: t.week.stopped,
+});
+
 /** One journey from draft to result, in three steps. The clock is this page's own: nothing is scheduled or sent. */
 export function JourneyDemo({ t }: { t: JourneyDemoCopy }) {
   const locale = useLocale();
   const [step, setStep] = useState<JourneyStep>('build');
-  const [kind, setKind] = useState<JourneyKind>('cart');
-  const [wait, setWait] = useState<number>(3);
-  const [stopOnOrder, setStopOnOrder] = useState(true);
-  const [state, setState] = useState<typeof states[number]>('draft');
+  const [plan, setPlan] = useState<JourneyPlan>(firstPlan);
   const [day, setDay] = useState(0);
   const [orderedOn, setOrderedOn] = useState<number | null>(null);
   const [whatsapp, setWhatsapp] = useState(true);
   const [size, setSize] = useState<SampleSize>('small');
 
-  const { build, week, results } = t;
-  const journey = t.journeys[kind];
+  const { week, results } = t;
+  const { kind, wait, stopOnOrder } = plan;
   const log = journeyLog({ wait, stopOnOrder, day, orderedOn });
   const over = log.some((entry) => entry.id === 'end' || entry.id === 'stopped');
-  const text = {
-    start: journey.start, first: journey.first,
-    second: whatsapp ? week.secondWhatsapp : week.secondEmail,
-    end: week.end, order: week.order, stopped: week.stopped,
-  };
 
   const restart = () => {
     setDay(0);
     setOrderedOn(null);
-  };
-  /* A changed journey is a new draft, and the week starts over with it. */
-  const change = (apply: () => void) => {
-    apply();
-    setState('draft');
-    restart();
-  };
-  const review = () => {
-    setState(state === 'draft' ? 'approved' : 'active');
-    if (state === 'approved') focusOn('gc-jr-state');
   };
   // Both buttons can switch themselves off, so focus goes to the line that says what happened.
   const nextDay = () => {
@@ -79,30 +116,7 @@ export function JourneyDemo({ t }: { t: JourneyDemoCopy }) {
 
   return <DemoFrame prefix="gc-jr-step" steps={journeySteps} step={step} onStep={setStep} label={t.stepsLabel} names={t.steps}
     owner={step === 'week' ? 'example' : 'engage'} ownerText={t.owners[step]} next={t.next[step]}>
-    {step === 'build' && <div className="gc-demo-split">
-      <div className="gc-demo-controls">
-        <h3>{build.title}</h3>
-        <p className="gc-demo-label" id="gc-jr-kind">{build.kindLabel}</p>
-        <div className="gc-demo-choices" role="group" aria-labelledby="gc-jr-kind">
-          {journeyKinds.map((id) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => change(() => setKind(id))}>{t.journeys[id].name}</button>)}
-        </div>
-        <p className="gc-demo-label" id="gc-jr-wait">{build.waitLabel}</p>
-        <div className="gc-demo-choices" role="group" aria-labelledby="gc-jr-wait">
-          {waits.map((value) => <button key={value} type="button" aria-pressed={wait === value} onClick={() => change(() => setWait(value))}>{build.waits[value]}</button>)}
-        </div>
-        <label className="gc-demo-check"><input type="checkbox" checked={stopOnOrder} onChange={(event) => { const { checked } = event.target; change(() => setStopOnOrder(checked)); }} />{build.stopLabel}</label>
-        <p className="gc-demo-hint">{build.hint}</p>
-      </div>
-      <div className="gc-demo-screen">
-        <p className="gc-jr-head"><b>{journey.name}</b><span id="gc-jr-state" data-state={state} role="status" tabIndex={-1}>{build.states[state]}</span></p>
-        <StepList t={t} kind={kind} wait={wait} />
-        <p className="gc-jr-rule">{stopOnOrder ? build.stopOn : build.stopOff}</p>
-        <div className="gc-jr-review">
-          <p>{build.reviewText[state]}</p>
-          {state !== 'active' && <button type="button" onClick={review}>{state === 'draft' ? build.approve : build.activate}</button>}
-        </div>
-      </div>
-    </div>}
+    {step === 'build' && <JourneyBuilder t={t} plan={plan} onPlan={(next) => { setPlan(next); if (next.state === 'draft') restart(); }} />}
 
     {step === 'week' && <div className="gc-demo-split">
       <div className="gc-demo-controls">
@@ -121,16 +135,14 @@ export function JourneyDemo({ t }: { t: JourneyDemoCopy }) {
         </div>
       </div>
       <div className="gc-demo-screen">
-        <p className="gc-jr-head"><b>{journey.name}</b></p>
+        <p className="gc-jr-head"><b>{t.journeys[kind].name}</b></p>
         <ol className="gc-jr-days" aria-label={week.daysLabel}>
           {days.map((value) => <li key={value} data-past={value < day} aria-current={value === day ? 'step' : undefined}>{value}</li>)}
         </ol>
         <p className="gc-jr-status" id="gc-jr-status" role="status" tabIndex={-1}>
           {week.day.replace('{day}', String(day))} · {over ? week.over : week.waiting}
         </p>
-        <ol className="gc-jr-log">
-          {log.map((entry) => <li key={entry.id} data-kind={entry.id}><small>{week.day.replace('{day}', String(entry.day))}</small><span>{text[entry.id]}</span></li>)}
-        </ol>
+        <WeekLog t={t} log={log} text={logText(t, kind, whatsapp)} />
       </div>
     </div>}
 
