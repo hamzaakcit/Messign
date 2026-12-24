@@ -11,7 +11,7 @@ export function SolutionPage(): JSX.Element {
   return isSolutionSlug(slug) ? <SolutionContent slug={slug} /> : <SiteNotFound />;
 }
 
-function SolutionContent({ slug }: { slug: SolutionSlug }): JSX.Element {
+export function SolutionContent({ slug }: { slug: SolutionSlug }): JSX.Element {
   const catalog = useCatalog();
   const hrefFor = useSiteHref();
   const page = catalog.solutions.pages[slug];

@@ -1,0 +1,6 @@
+chromium en {"goalTabs":4,"goalSelectionExclusive":true,"simulateShowsReset":true,"resetReturnsToSimulate":true,"goalChangeClearsCompletion":true,"arrowRightMovesSelection":true,"consoleErrors":0,"nonLocalRequests":0} 
+chromium tr {"goalTabs":4,"goalSelectionExclusive":true,"simulateShowsReset":true,"resetReturnsToSimulate":true,"goalChangeClearsCompletion":true,"arrowRightMovesSelection":true,"consoleErrors":0,"nonLocalRequests":0} 
+firefox en {"goalTabs":4,"goalSelectionExclusive":true,"simulateShowsReset":true,"resetReturnsToSimulate":true,"goalChangeClearsCompletion":true,"arrowRightMovesSelection":true,"consoleErrors":0,"nonLocalRequests":0} 
+firefox tr {"goalTabs":4,"goalSelectionExclusive":true,"simulateShowsReset":true,"resetReturnsToSimulate":true,"goalChangeClearsCompletion":true,"arrowRightMovesSelection":true,"consoleErrors":0,"nonLocalRequests":0} 
+webkit en {"goalTabs":4,"goalSelectionExclusive":true,"simulateShowsReset":true,"resetReturnsToSimulate":true,"goalChangeClearsCompletion":true,"arrowRightMovesSelection":true,"consoleErrors":0,"nonLocalRequests":0} 
+webkit tr {"goalTabs":4,"goalSelectionExclusive":true,"simulateShowsReset":true,"resetReturnsToSimulate":true,"goalChangeClearsCompletion":true,"arrowRightMovesSelection":true,"consoleErrors":0,"nonLocalRequests":0} 
