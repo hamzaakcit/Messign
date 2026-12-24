@@ -67,13 +67,13 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 | 8D.10 | Domain proof renews itself, with an attention item when it cannot | P0 | done (ADR-032; migration 167) | A verified website stays verified past 30 days while the record or file is in place; the admin is told a week before it lapses |
 | 8D.11 | Test mode enforced, Test/Live step in Setup, pushes held while a website is off | P0 | done (migration 168) | In test mode only an enrolled browser sees a pop-up; turning a website off holds pushes already queued |
 | 8E | Responsive templates + asset integration | P1 | done (20 templates, drawn at phone and computer size 2026-12-24) | Templates editable, responsive |
-| 8F | Behavioral trigger engine | P0 | done (the screen to set it came 2026-12-24; the consent check is part of 8L) | Triggers fire per §7; consent-gated |
+| 8F | Behavioral trigger engine | P0 | done (the screen to set it came 2026-12-24; consent question 2 in the 8L review) | Triggers fire per §7; consent-gated |
 | 8G | Audience targeting + frequency capping + arbitration | P0 | done (limits are kept in the browser; the screen to set them came 2026-12-24) | Extends `pushAudience.ts`; deterministic arbitration |
 | 8H | Lead capture + profile integration | P0 | done (answers no longer lost: migration 169) | No silent profile overwrite; channel consent stays separate |
 | 8I | A/B testing | P1 | done (migration 166; `website_popup_campaign_variants`; stable per-visitor assignment; manual winner selection only) | Stable variant assignment; no automatic winner selection |
 | 8J | Analytics + conversion attribution | P0 | done (`popupStats.ts`: uniqueImpressions, 30/90-day time-series, trigger-type/audience-kind rollup, basic cross-campaign lead "assists" — no attributed-revenue number, `popup_convert` for the conversion rate; revenue waits for a reliable purchase event) | Every metric has a written denominator |
 | 8K | AI campaign creation | P1 | todo | Drafts only; schema-validated output |
-| 8L | Security hardening, browser testing, performance, docs | P0 | todo | Dedicated security review closed |
+| 8L | Security hardening, browser testing, performance, docs | P0 | in-progress (review and fixes done 2026-12-24, `docs/quality/popup-push-security-review.md`; its four owner decisions are open) | Dedicated security review closed |
 
 ## Public Experiment Center
 

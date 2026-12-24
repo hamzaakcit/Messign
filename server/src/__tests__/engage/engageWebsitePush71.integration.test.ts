@@ -178,6 +178,26 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
       expect(await pushClickedEventCount(t.org, inst.id)).toBe(1); // never double-counted
     });
 
+    it('a click after marketing consent was withdrawn is counted, but nothing more is recorded about the visitor', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const sub = await subscribe(inst);
+      const created = await campaign(t, inst);
+      const sendId = await sendIdFor((created.json.campaign as Record<string, unknown>).id as string, sub.subscriptionId);
+      let payload: Record<string, unknown> = {};
+      let timeout: number | undefined;
+      pushDispatchDeps.sendWebPush = async (_sub, body, options) => { payload = JSON.parse(String(body)); timeout = options.timeout; return { statusCode: 201, body: '', headers: {} }; };
+      await runPushDispatch();
+      expect(timeout).toBe(10_000); // a push service that never answers must not hold up the rest
+      await call('POST', '/consent', inst.origin, inst.siteKey, {
+        requestId: randomUUID(), clientConsentId: sub.clientConsentId, policyVersion: inst.version,
+        choices: [{ category: 'website_marketing', decision: 'withdrawn' }],
+      });
+      expect((await clickCall({ token: payload.clickToken })).json).toEqual({ ok: true });
+      expect((await sendRow(sendId)).status).toBe('clicked');
+      expect(await pushClickedEventCount(t.org, inst.id)).toBe(0);
+    });
+
     it('records which action button was clicked, and drops an action id that is not one of the campaign\'s own', async () => {
       const t = await tenant();
       const inst = await install(t);

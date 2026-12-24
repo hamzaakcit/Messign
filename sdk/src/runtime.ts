@@ -1467,16 +1467,14 @@ async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutco
     // Context the server needs for Phase 8G audience targeting (current_page/referrer/device rules, and
     // returning_visitors/viewed_page/did_not_perform_event checks against a real visitor) — never sent for
     // anything beyond matching audience rules server-side; popupPublic.ts never echoes audience_rule back.
-    const params: string[] = [];
-    const currentUrl = pageUrl();
-    if (currentUrl) params.push(`url=${encodeURIComponent(currentUrl)}`);
-    const referrer = pageReferrer();
-    if (referrer) params.push(`referrer=${encodeURIComponent(referrer)}`);
-    const visitorToken = currentVisitorTokenNow();
-    if (visitorToken) params.push(`visitorToken=${encodeURIComponent(visitorToken)}`);
-    const query = params.length > 0 ? `?${params.join('&')}` : '';
-    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}${query}`, {
-      method: 'GET', headers: siteHeaders(siteKey), credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+    // In the body, not the address: a query string ends up in access logs. An address longer than the server reads
+    // counts as unknown there, so it is left out here.
+    const short = (value: string | undefined) => (value && value.length <= 2000 ? value : undefined);
+    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...siteHeaders(siteKey) },
+      credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+      body: JSON.stringify({ url: short(pageUrl()), referrer: short(pageReferrer()), visitorToken: currentVisitorTokenNow() || undefined }),
     });
     if (response.status !== 200) {
       release(response);

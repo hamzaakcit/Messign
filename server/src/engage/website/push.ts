@@ -36,7 +36,7 @@ const MAX_KEY_LEN = 400;
 // Push-service endpoints a legitimate Web Push subscription can ever point at. Anything else is refused
 // before the server ever makes an outbound request to it (SSRF — architecture doc §10).
 const ALLOWED_PUSH_HOSTS: RegExp[] = [
-  /(^|\.)googleapis\.com$/,                 // Chrome, Edge, most Chromium browsers (FCM)
+  /^fcm\.googleapis\.com$/,                 // Chrome, Edge, most Chromium browsers (FCM)
   /^updates\.push\.services\.mozilla\.com$/, // Firefox
   /(^|\.)push\.apple\.com$/,                // Safari (macOS and iOS/iPadOS home-screen apps)
   /(^|\.)notify\.windows\.com$/,            // Legacy Edge/WNS
@@ -65,7 +65,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** HTTPS only, a bounded length, and a hostname matching a known push service. */
+/** HTTPS only on its normal port, no user name, a bounded length, and a hostname matching a known push service. */
 export function isAllowedPushEndpoint(raw: unknown): raw is string {
   if (typeof raw !== 'string' || raw.length < 1 || raw.length > MAX_ENDPOINT_LEN) return false;
   let url: URL;
@@ -74,7 +74,7 @@ export function isAllowedPushEndpoint(raw: unknown): raw is string {
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:') return false;
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
   return ALLOWED_PUSH_HOSTS.some((re) => re.test(url.hostname));
 }
 

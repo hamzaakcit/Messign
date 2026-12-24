@@ -37,7 +37,9 @@ function stripDesignDocumentNames(value: unknown): unknown {
 }
 
 /**
- * GET /api/engage/website/v1/popup-campaigns (Phase 8C, extended in Phase 8G). Interactions (impressions,
+ * POST /api/engage/website/v1/popup-campaigns (Phase 8C, extended in Phase 8G). A read, but the page address and the
+ * visitor token belong in the body: a query string ends up in access logs. GET with the same names in the query still
+ * answers copies of the script from before that change. Interactions (impressions,
  * clicks, dismissals, opens, step transitions) all reuse the existing generic events pipeline from the SDK
  * side (`popup.ts`'s `reportEvent` → `enqueueEvent` → POST /events), per "do not introduce a parallel
  * analytics system without architectural justification." There is nothing else for the server to do for
@@ -253,10 +255,11 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
     // In test mode only an enrolled test browser is served. Nothing to show is an ordinary answer, not an error.
     if (await requestAudience(site, req) === 'none') return void send(res, { status: 200, body: { campaigns: [] } });
 
-    const rawVisitorToken = typeof req.query.visitorToken === 'string' ? req.query.visitorToken : undefined;
+    const sent = (req.method === 'POST' ? req.body ?? {} : req.query) as { url?: unknown; referrer?: unknown; visitorToken?: unknown };
+    const rawVisitorToken = typeof sent.visitorToken === 'string' ? sent.visitorToken : undefined;
     const ctx: RequestContext = {
-      currentUrl: sanitizeContextString(req.query.url),
-      referrer: sanitizeContextString(req.query.referrer),
+      currentUrl: sanitizeContextString(sent.url),
+      referrer: sanitizeContextString(sent.referrer),
       device: classifyDevice(req.header('user-agent')),
       visitorToken: rawVisitorToken && looksLikeVisitorToken(rawVisitorToken) ? rawVisitorToken : null,
     };

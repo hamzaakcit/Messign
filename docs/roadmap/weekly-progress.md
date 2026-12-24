@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Security review of pop-ups and push (WP 8L)
+- **Fixed seven findings**, listed in `docs/quality/popup-push-security-review.md`. The two that matter most: a page-address rule with several `*` could freeze the server for every shop, and one visitor who had sent a form stopped the nightly deletion of old visitors (migration 169).
+- **Open for the owner:** a customer record from a form without a consent checkbox; what the browser keeps before consent; whole page addresses in events; request limits before a large shop goes live.
+- **Deploy note:** the shop script now asks for pop-ups with a POST. If the script is live a few minutes before the server, no pop-up shows in between.
+
 ## 2026-12-24 · Pop-up analytics count the right things (WP 8J)
 - **Fixed:** closing a pop-up with the × counted as a click. The conversion rate divided saved forms from everyone by impressions from visitors who accepted analytics, so it could pass 100%; it now compares the same visitors, with a `popup_convert` event the SDK reports after the save. A floating button never counted an impression. Days are UTC days whatever the database's time zone.
 - **Added:** closed pop-ups as a figure, and one line in Results that says what each figure counts.

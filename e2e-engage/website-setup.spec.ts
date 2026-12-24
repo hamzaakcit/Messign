@@ -115,7 +115,7 @@ test('a new website can be added and turned on, tested in one browser, and then 
   });
   /** Opens the shop and returns how many pop-up campaigns the API served to this browser. */
   const visit = async (shop: Page, url = `https://${host}/`): Promise<number> => {
-    const answer = shop.waitForResponse((r) => r.url().includes('/website/v1/popup-campaigns') && r.request().method() === 'GET');
+    const answer = shop.waitForResponse((r) => r.url().endsWith('/website/v1/popup-campaigns') && r.request().method() === 'POST');
     await shop.goto(url);
     const response = await answer;
     expect(response.status()).toBe(200);
