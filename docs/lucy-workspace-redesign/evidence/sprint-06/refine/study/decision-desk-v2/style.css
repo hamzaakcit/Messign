@@ -49,3 +49,24 @@
   .flow-left>.journey{order:1}
   .flow-left .edit-context{order:2}
 }
+
+/* Mobile Dossier: one selected artifact and one Lucy decision before the full draft. */
+.mobile-focus{display:none}
+@media(max-width:700px){
+  .mode-dossier .home-grid>.lucy{display:none}
+  .mode-dossier .mobile-focus{display:block;order:1;border:1px solid var(--line);border-top:4px solid var(--blue);background:var(--white)}
+  .focus-head{display:flex;justify-content:space-between;align-items:stretch;gap:11px;padding:12px 13px 0}
+  .focus-head>div:first-child{min-width:0;flex:1}
+  .focus-head h2{font:normal 22px/1.08 var(--serif);letter-spacing:-.035em;margin:5px 0 10px}
+  .focus-art{width:76px;min-height:65px;flex:none;background:#1c3028 url('./assets/still-objects.png') 68% center/cover no-repeat}
+  .plain .focus-art{display:none}
+  .focus-current{padding:8px 13px 10px}
+  .focus-current p{margin:4px 0 0;padding:7px 9px;border-left:3px solid var(--blue);background:var(--pale);font:16px/1.22 var(--serif)}
+  .focus-decision{padding:11px 13px 13px;border-top:1px solid var(--line)}
+  .focus-decision p{font-size:11px;line-height:1.3;margin:5px 0}
+  .focus-decision .focus-limit{color:var(--muted);font-weight:600}
+  .focus-decision strong{display:block;font:italic 17px/1.2 var(--serif);color:var(--blue);margin:5px 0 9px}
+  .focus-decision a{display:block;border-top:1px solid var(--line);padding-top:8px;color:var(--blue);font-size:11px;font-weight:700;text-decoration:none}
+  .mode-dossier .preview-wrap{margin-top:10px}
+  .mode-dossier .task{padding-bottom:15px}
+}

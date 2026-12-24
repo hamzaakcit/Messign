@@ -25,6 +25,10 @@ const fs=require('fs');
         return {overflow:document.documentElement.scrollWidth>innerWidth,primary:rect('.task .primary'),lucy:rect('.home-grid>.lucy'),email:rect('.preview-wrap .email'),review:rect('.diff'),body:document.body.scrollHeight};
       });
       if(m.overflow) throw Error(`${name}: horizontal overflow`);
+      if(mode==='dossier'&&state==='home'&&width<=390){
+        const focus=await page.evaluate(()=>({current:document.querySelector('.focus-current p').getBoundingClientRect().bottom,proposal:document.querySelector('.focus-decision strong').getBoundingClientRect().bottom,visible:getComputedStyle(document.querySelector('.mobile-focus')).display!=='none'}));
+        if(!focus.visible||focus.current>height||focus.proposal>height) throw Error(`${name}: selected artifact or exact suggestion outside first viewport: ${JSON.stringify(focus)}`);
+      }
       results.push({name,...m});
     }
     await page.close();
