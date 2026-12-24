@@ -19,3 +19,21 @@
 .email-art{background:#1c3028 url('./assets/still-objects.png') center center/cover no-repeat}.art-letter{left:19px;bottom:12px;font-size:58px;color:#f6f1e3c9;text-shadow:0 1px 9px #11251c66}
 .inspector[hidden],.inspector-scrim[hidden]{display:none}.inspector-open{overflow:hidden}.inspector-scrim{position:fixed;inset:0;background:#132b2dcc;z-index:20}.inspector{position:fixed;right:0;top:0;bottom:0;width:min(540px,100%);background:var(--white);z-index:21;box-shadow:-24px 0 60px #071f2140;overflow:auto}.inspector-head{background:#17342f;color:#e9eee8;padding:24px 29px 26px;display:flex;justify-content:space-between;align-items:start;gap:18px}.inspector-head .label{color:#c6d7cb;max-width:260px}.inspector-close{background:none;border:0;color:#fff;text-align:right;font:11px var(--mono);padding:0}.inspector-body{padding:34px 35px 50px}.inspector-number{font:12px var(--mono);color:var(--blue)}.inspector h2{font:normal 46px/1.1 var(--serif);letter-spacing:-.04em;margin:16px 0 9px}.inspector-fixture{margin:0 0 31px;color:var(--muted);font-size:13px}.inspector-rows{margin:0;border-top:1px solid var(--line)}.inspector-rows>div{display:grid;grid-template-columns:130px 1fr;gap:14px;border-bottom:1px solid var(--line);padding:16px 0}.inspector dt{font:11px var(--mono);color:#55716d}.inspector dd{margin:0;font-size:15px;font-weight:600}.inspector-conclusion{margin-top:34px;border-left:4px solid var(--blue);padding:10px 0 12px 18px;background:#edf1f7}.inspector-conclusion p{font:20px/1.35 var(--serif);margin:10px 15px 0 0}.inspector-disclaimer{margin-top:25px;font:10px/1.6 var(--mono);color:var(--muted)}
 @media(max-width:700px){.header nav button{display:none}.signal button{display:block;font-size:9px}.inspector-head{padding:21px 18px}.inspector-body{padding:28px 19px}.inspector h2{font-size:38px}.inspector-rows>div{grid-template-columns:100px 1fr}.inspector-conclusion p{font-size:18px}}
+
+/* Keep the work action in front of supporting records. The evidence remains inspectable. */
+@media(min-width:701px){
+  .flow-left,.flow-right{display:flex;flex-direction:column}
+  .flow-left .editor-panel{order:0;margin-top:0}
+  .flow-left>.journey{order:1;margin-top:24px}
+  .flow-left .edit-context{order:2}
+  .flow-right .lucy-edit{order:0;margin:0 0 20px}
+  .flow-right>.email{order:1}
+}
+@media(max-width:700px){
+  .home-grid .preview-wrap{order:2}
+  .home-grid .signals{order:3;border-top:1px solid var(--line)}
+  .home-grid .journey-wrap{order:4}
+  .flow-left .editor-panel{order:0}
+  .flow-left>.journey{order:1}
+  .flow-left .edit-context{order:2}
+}
