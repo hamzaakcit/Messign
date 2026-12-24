@@ -1,6 +1,6 @@
 /* The WhatsApp example: an ordinary chat and a store page, drawn light. */
 .gc-wa-values { display: grid; gap: 6px; inline-size: 100%; }
-.gc-wa-values > div { display: grid; grid-template-columns: 6.5ch minmax(0,1fr); gap: 10px; font-size: 13px; }
+.gc-wa-values > div { display: grid; grid-template-columns: 8ch minmax(0,1fr); gap: 10px; font-size: 13px; }
 .gc-wa-values dt { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #173f9f; }
 .gc-wa-values dd { overflow-wrap: anywhere; }
 

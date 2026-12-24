@@ -28,14 +28,16 @@ and the message decision. All of it is local state; no `/api` request is made.
 
 1. **Pop-ups are shown as drafts only.** Since pull request 180 reached `main` on 2026-12-24 the app can also edit wording,
    images and colors and preview the result, and the page says so. It still has no publish button, and nothing chooses
-   who sees a pop-up. Pull request 179 (triggers, targeting, results) is open; update the page when that lands.
+   who sees a pop-up. *Superseded on 2026-12-24:* pull request 179 added publishing, and pull request 188 made test mode
+   count. The page now says that pop-ups can be published and that visitors see them once the website is live.
 2. **Not today, and said so:** spin to win, product recommendations, AI search, social proof. Personalization is named
    only as a consent category.
 3. **The spec's "open" action is not in the journey example,** because Messign does not record email opens. The visitor
    orders or does nothing.
 4. **No prompt-to-journey.** The page says Lucy does not build journeys today.
 5. **The consent bar's own buttons and category names are English only** (`sdk/src/banner.ts`). The page says this in both
-   languages, and says that the Turkish example is translated.
+   languages, and says that the Turkish example is translated. *Superseded on 2026-12-24:* pull request 184 added Turkish
+   labels (`sdk/src/bannerCopy.ts`), and the page now says English or Turkish.
 
 ## Claims
 

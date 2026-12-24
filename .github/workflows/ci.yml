@@ -149,3 +149,67 @@ jobs:
           name: marketing-smoke-results
           path: test-results/
           retention-days: 7
+
+  engage-e2e:
+    name: Engage browser tests (Playwright)
+    # Pinned for the same reason as marketing-smoke.
+    runs-on: ubuntu-24.04
+    # Takes a few minutes. The limit stops a hung server or browser from holding the runner for hours.
+    timeout-minutes: 20
+    # WP-19: the engage screens against a real API and database. playwright.engage.config.ts migrates and seeds the
+    # database, builds the website SDK, and starts its own server (3201, SEND_MODE sandbox) and client (3200).
+
+    services:
+      postgres:
+        # Same image as the build job. Exists only for this job; the seed script refuses any host that is not local.
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        # The server does not start listening until Redis answers (localhost:6379 when REDIS_URL is empty).
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Engage browser tests
+        run: npm run e2e:engage
+        env:
+          ENGAGE_E2E_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
+      # The traces hold the seeded admin's password and session token. Both are generated for this run and work only
+      # against the database above, which is gone when the job ends. Keep real secrets out of this job's env.
+      - name: Upload traces and screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engage-e2e-results
+          path: test-results/
+          retention-days: 7
