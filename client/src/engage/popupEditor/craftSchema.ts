@@ -34,7 +34,10 @@ export interface CraftSerializedNode {
   isCanvas: boolean;
   props: Record<string, unknown>;
   displayName: string;
-  custom: { msId: string; msType: string };
+  // `msName` is the editor-only custom layer name (Phase 8D.4A), carried in `custom` alongside `msId`/
+  // `msType` rather than in `props` — it is metadata about the node, not something any component's render
+  // function reads, so it must never flow into the props a `UserComponent` receives.
+  custom: { msId: string; msType: string; msName?: string };
   hidden: boolean;
   nodes: string[];
   linkedNodes: Record<string, string>;
@@ -61,12 +64,13 @@ export function popupDocumentToCraftNodes(doc: PopupDesignDocument): CraftSerial
     const childKeys = (node.children ?? []).map((child) => visit(child, key, false));
     const resolvedName = DISPLAY_NAMES[node.type] ? node.type : UNKNOWN_RESOLVED_NAME;
     const responsiveProp = node.responsive ? { responsive: node.responsive } : {};
+    const customName = node.name !== undefined ? { msName: node.name } : {};
     out[key] = {
       type: { resolvedName },
       isCanvas: CONTAINER_TYPES.has(node.type),
       props: { ...node.props, ...responsiveProp },
       displayName: DISPLAY_NAMES[node.type] ?? node.type,
-      custom: { msId: node.id, msType: node.type },
+      custom: { msId: node.id, msType: node.type, ...customName },
       hidden: false,
       nodes: childKeys,
       linkedNodes: {},
@@ -90,12 +94,13 @@ export function craftNodesToPopupDocument(nodes: SerializedNodes, schemaVersion:
   const build = (key: string): PopupNode => {
     const n = nodes[key];
     if (!n) throw new Error(`craftNodesToPopupDocument: node "${key}" is referenced but missing`);
-    const custom = (n.custom ?? {}) as { msId?: string; msType?: string };
+    const custom = (n.custom ?? {}) as { msId?: string; msType?: string; msName?: string };
     const type = custom.msType ?? resolvedNameOf(n.type);
     const id = custom.msId ?? key;
     const { responsive, ...props } = n.props as Record<string, unknown> & { responsive?: PopupNode['responsive'] };
     const node: PopupNode = { id, type, props };
     if (responsive !== undefined) node.responsive = responsive;
+    if (custom.msName !== undefined) node.name = custom.msName;
     if (n.nodes.length > 0) node.children = n.nodes.map((childKey) => build(childKey));
     return node;
   };

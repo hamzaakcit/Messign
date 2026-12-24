@@ -32,6 +32,10 @@ export type ControlKind =
   | { kind: 'toggle' }
   | { kind: 'color' }
   | { kind: 'url' }
+  /** Renders `ImagePropertyField` (propertyControls.tsx, Phase 8D.6C) — upload or pick an existing asset
+   * for this installation instead of typing a URL by hand. Still just a plain http(s) URL in the document
+   * once committed, so no schema change was needed (`popupSchema.ts`'s `imageSrc` already accepts one). */
+  | { kind: 'image' }
   | { kind: 'datetime' }
   /** Renders `ActionPropertyField` (actionEditor.tsx) against this field's own key — `button.action` and
    * `form.submitAction` both use this, generically, instead of PropertiesPanel special-casing a type name. */
@@ -90,7 +94,7 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
   ],
   image: [
-    { key: 'src', label: 'Image URL', group: 'content', optional: false, control: { kind: 'url' }, default: '' },
+    { key: 'src', label: 'Image', group: 'content', optional: false, control: { kind: 'image' }, default: '' },
     { key: 'alt', label: 'Alt text', group: 'content', optional: false, control: { kind: 'text', maxLength: 300, placeholder: 'Describes the image for screen readers' }, default: '' },
     {
       key: 'objectFit', label: 'Fit', group: 'style', optional: true, default: 'cover',

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderNode, type RenderContext } from './popupRender.js';
+import { collectResponsiveCss, renderNode, type RenderContext } from './popupRender.js';
 import type { PopupNode } from './popupSchema.js';
 
 /**
@@ -118,5 +118,63 @@ describe('applyBaseStyle (shared align/color/background/borderRadius/padding)', 
     const el = renderNode(node({ type: 'container', props: { borderRadius: 9999, padding: -5 } }), ctx);
     expect(el.style.borderRadius).toBe('64px');
     expect(el.style.padding).toBe('0px');
+  });
+});
+
+describe('collectResponsiveCss (Phase 8D.5B: production rendering of responsive overrides)', () => {
+  it('emits nothing for a node with no responsive block', () => {
+    expect(collectResponsiveCss(node({ type: 'text', props: { text: 'hi' } }))).toBe('');
+  });
+  it('emits nothing for an empty tablet/mobile override object', () => {
+    expect(collectResponsiveCss(node({ type: 'text', props: {}, responsive: { tablet: {}, mobile: {} } }))).toBe('');
+  });
+  it('targets the node\'s own #ms-n-<id> selector, matching renderNode\'s id convention', () => {
+    const css = collectResponsiveCss(node({ id: 'heading-abc123', type: 'heading', props: {}, responsive: { mobile: { hidden: true } } }));
+    expect(css).toContain('#ms-n-heading-abc123');
+  });
+  it('8D.7: un-hides at mobile with an explicit hidden:false, overriding a wider hidden:true (same source-order win as any other field)', () => {
+    const css = collectResponsiveCss(node({ type: 'text', props: {}, responsive: { tablet: { hidden: true }, mobile: { hidden: false } } }));
+    const tabletIdx = css.indexOf('@media (max-width: 768px)');
+    const mobileIdx = css.indexOf('@media (max-width: 480px)');
+    expect(css).toContain('display: none !important;'); // tablet's hide, still present (matches 480-768px alone)
+    expect(css).toContain('display: block !important;'); // mobile's explicit un-hide, wins at <480px by source order
+    expect(mobileIdx).toBeGreaterThan(tabletIdx);
+  });
+  it('8D.7: un-hiding a columns container restores display:grid, not plain block, so its layout survives', () => {
+    const css = collectResponsiveCss(node({ type: 'columns', props: { count: 2 }, responsive: { tablet: { hidden: true }, mobile: { hidden: false } } }));
+    expect(css).toContain('display: grid !important;');
+  });
+  it('wraps tablet overrides in a tablet-width media query, mobile overrides in a narrower one, tablet first', () => {
+    const css = collectResponsiveCss(node({ type: 'text', props: {}, responsive: { tablet: { align: 'center' }, mobile: { align: 'left' } } }));
+    const tabletIdx = css.indexOf('@media (max-width: 768px)');
+    const mobileIdx = css.indexOf('@media (max-width: 480px)');
+    expect(tabletIdx).toBeGreaterThanOrEqual(0);
+    expect(mobileIdx).toBeGreaterThan(tabletIdx); // source order: mobile declared after tablet, so it wins when both match
+    expect(css).toContain('text-align: center !important;');
+    expect(css).toContain('text-align: left !important;');
+  });
+  it('uses !important so the override beats applyBaseStyle\'s own inline align/padding', () => {
+    const css = collectResponsiveCss(node({ type: 'container', props: { padding: 20 }, responsive: { mobile: { padding: 4 } } }));
+    expect(css).toContain('padding: 4px !important;');
+  });
+  it('clamps fontSize and widthPercent to sane bounds, mirroring applyBaseStyle\'s own clamping', () => {
+    const css = collectResponsiveCss(node({ type: 'heading', props: {}, responsive: { mobile: { fontSize: 9999, widthPercent: 500 } } }));
+    expect(css).toContain('font-size: 96px !important;');
+    expect(css).toContain('width: 100% !important;');
+  });
+  it('ignores a malformed override value instead of emitting invalid CSS', () => {
+    const css = collectResponsiveCss(node({ type: 'text', props: {}, responsive: { mobile: { align: 'justify', fontSize: 'big' } } as unknown as PopupNode['responsive'] }));
+    expect(css).toBe('');
+  });
+  it('walks the whole subtree, including nodes nested several levels deep', () => {
+    const leaf: PopupNode = { id: 'leaf-1', type: 'text', props: {}, responsive: { mobile: { hidden: true } }, children: [] };
+    const inner: PopupNode = { id: 'inner-1', type: 'container', props: {}, children: [leaf] };
+    const root: PopupNode = { id: 'root-1', type: 'container', props: {}, children: [inner] };
+    expect(collectResponsiveCss(root)).toContain('#ms-n-leaf-1');
+  });
+  it('strips characters outside the schema\'s id charset before building the selector, defensively', () => {
+    const css = collectResponsiveCss(node({ id: 'ok-id"}</style><script>', type: 'text', props: {}, responsive: { mobile: { hidden: true } } }));
+    expect(css).not.toContain('<script>');
+    expect(css).toContain('#ms-n-ok-id');
   });
 });

@@ -11,8 +11,17 @@ import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
+import { StepStrip } from './StepStrip';
+import { StepIsolationProvider } from './stepIsolation';
+import { PopupPreview } from './PopupPreview';
 import { getPopupCampaign, savePopupDraft, type PopupCampaign, type PopupVersion, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
+import { useEditorKeyboardShortcuts } from './editorKeyboardShortcuts';
+import { capHistoryEntries } from './editorHistory';
+import { useDebouncedCallback } from '../../hooks';
+import {
+  clearRecoverySnapshot, isStillRestorable, readRecoverySnapshot, saveRecoverySnapshot, type DraftRecoverySnapshot,
+} from './draftRecovery';
 
 /**
  * The three-panel editor shell (Phase 8D.2). Everything that needs Craft.js's `query`/`actions` lives
@@ -41,11 +50,28 @@ function draftOf(campaign: PopupCampaign, variantId?: string): PopupVersion {
   return campaign.variants.find((v) => v.id === variantId)?.draft ?? campaign.draft;
 }
 
+// Phase 8D.6A: debounced autosave. 2s of no further edits is long enough to batch a burst of rapid typing
+// or drag/resize moves into one network write (unlike PropertiesPanel's own, much shorter, per-field
+// debounces, which only coalesce local state updates), while still saving promptly enough that a crash
+// loses at most a couple of seconds of work, not a whole editing session.
+const AUTOSAVE_DEBOUNCE_MS = 2_000;
+// Phase 8D.8: same convention propertyControls.tsx already established and 8D.5H already audited for the
+// Properties panel — applied here so every interactive toolbar control, not just undo/redo, shows a visible
+// focus ring for keyboard navigation.
+const FOCUS_RING = 'focus:outline-none focus:ring-2 focus:ring-primary-500';
+// A transient failure (anything but `draft_conflict`, which always needs the user's own "Reload latest
+// draft" action — see ConflictBanner) retries automatically with this bounded backoff, then gives up rather
+// than retrying forever: an outage that outlasts ~50s is more likely a real, persistent problem the user
+// should see (the visible "Save failed" status and the manual Save button are both still right there) than
+// one more silent retry will fix.
+const AUTOSAVE_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
+
 function EditorToolbar({
-  installation, campaign, draft, variantName, viewport, onViewport, saveState, onSave, onExit, dirty,
+  installation, campaign, draft, variantName, viewport, onViewport, saveState, retrying, onSave, onExit, dirty, canUndo, canRedo, onUndo, onRedo, onPreview,
 }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; draft: PopupVersion; variantName: string | null; viewport: EditorViewport;
-  onViewport: (v: EditorViewport) => void; saveState: SaveState; onSave: () => void; onExit: () => void; dirty: boolean;
+  onViewport: (v: EditorViewport) => void; saveState: SaveState; retrying: boolean; onSave: () => void; onExit: () => void; dirty: boolean;
+  canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; onPreview: () => void;
 }): JSX.Element {
   const format = draft.format;
   return (
@@ -59,7 +85,7 @@ function EditorToolbar({
           </p>
           <p className="text-xs text-app-muted">{installation.label ?? installation.origin} · {CAMPAIGN_FORMAT_LABELS[format]}</p>
         </div>
-        <SaveStatusBadge state={saveState} dirty={dirty} />
+        <SaveStatusBadge state={saveState} dirty={dirty} retrying={retrying} />
       </div>
 
       <div className="flex items-center gap-1 rounded-md border border-app-border p-0.5" role="group" aria-label="Preview viewport">
@@ -73,7 +99,7 @@ function EditorToolbar({
               onClick={() => onViewport(v)}
               data-testid={`viewport-${v}`}
               title={`${v[0]!.toUpperCase()}${v.slice(1)} preview`}
-              className={`rounded px-2 py-1 ${viewport === v ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
+              className={`rounded px-2 py-1 ${FOCUS_RING} ${viewport === v ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
             >
               <Icon className="h-4 w-4" />
             </button>
@@ -82,13 +108,33 @@ function EditorToolbar({
       </div>
 
       <div className="flex items-center gap-2">
-        <button type="button" disabled title="Undo (coming soon)" data-testid="toolbar-undo" className="rounded-md border border-app-border p-1.5 text-app-muted opacity-40">
+        <button
+          type="button"
+          disabled={!canUndo}
+          onClick={onUndo}
+          title="Undo (Cmd/Ctrl+Z)"
+          data-testid="toolbar-undo"
+          className={`rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40 ${FOCUS_RING}`}
+        >
           <Undo2 className="h-4 w-4" />
         </button>
-        <button type="button" disabled title="Redo (coming soon)" data-testid="toolbar-redo" className="rounded-md border border-app-border p-1.5 text-app-muted opacity-40">
+        <button
+          type="button"
+          disabled={!canRedo}
+          onClick={onRedo}
+          title="Redo (Shift+Cmd/Ctrl+Z)"
+          data-testid="toolbar-redo"
+          className={`rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 disabled:pointer-events-none disabled:opacity-40 ${FOCUS_RING}`}
+        >
           <Redo2 className="h-4 w-4" />
         </button>
-        <button type="button" disabled title="Preview (coming soon)" data-testid="toolbar-preview" className="flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-muted opacity-40">
+        <button
+          type="button"
+          onClick={onPreview}
+          title="Preview"
+          data-testid="toolbar-preview"
+          className={`flex items-center gap-1.5 rounded-md border border-app-border px-2.5 py-1.5 text-sm text-app-text hover:bg-app-muted/10 ${FOCUS_RING}`}
+        >
           <Eye className="h-4 w-4" /> Preview
         </button>
         <button
@@ -96,11 +142,11 @@ function EditorToolbar({
           onClick={onSave}
           disabled={saveState === 'saving'}
           data-testid="toolbar-save"
-          className="flex items-center gap-1.5 rounded-md bg-primary-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60"
+          className={`flex items-center gap-1.5 rounded-md bg-primary-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60 ${FOCUS_RING}`}
         >
           <Save className="h-4 w-4" /> {saveState === 'saving' ? 'Saving…' : 'Save draft'}
         </button>
-        <button type="button" onClick={onExit} data-testid="toolbar-exit" className="rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10" aria-label="Exit editor">
+        <button type="button" onClick={onExit} data-testid="toolbar-exit" className={`rounded-md border border-app-border p-1.5 text-app-muted hover:bg-app-muted/10 ${FOCUS_RING}`} aria-label="Exit editor">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -108,7 +154,7 @@ function EditorToolbar({
   );
 }
 
-function SaveStatusBadge({ state, dirty }: { state: SaveState; dirty: boolean }): JSX.Element | null {
+function SaveStatusBadge({ state, dirty, retrying }: { state: SaveState; dirty: boolean; retrying: boolean }): JSX.Element | null {
   if (state === 'idle') {
     if (!dirty) return null;
     return <span className="text-xs text-amber-600" data-testid="save-status">Unsaved changes</span>;
@@ -118,7 +164,9 @@ function SaveStatusBadge({ state, dirty }: { state: SaveState; dirty: boolean })
     // this badge is just the at-a-glance status, same role it plays for every other state.
     return <span className="text-xs text-red-600" data-testid="save-status">Save conflict</span>;
   }
-  const text = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save failed';
+  // Phase 8D.6A: while an automatic retry is still scheduled, say so — a bare "Save failed" would read as
+  // the editor having given up, when it's actually about to try again on its own.
+  const text = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : retrying ? 'Save failed — retrying…' : 'Save failed';
   const cls = state === 'error' ? 'text-red-600' : 'text-app-muted';
   return <span className={`text-xs ${cls}`} data-testid="save-status">{text}</span>;
 }
@@ -178,6 +226,45 @@ function ConflictBanner({ onReload }: { onReload: () => Promise<void> }): JSX.El
   );
 }
 
+// Phase 8D.6B: offered on open when a localStorage snapshot from a previous session is still safely
+// restorable (see draftRecovery.ts) — never applied automatically. Styled like ConflictBanner (an
+// informational banner with an explicit confirm step) rather than a modal, since it's advisory, not
+// blocking: the editor is already usable on the normally-opened draft while this sits above it.
+function RecoveryBanner({ savedAt, onRestore, onDiscard }: { savedAt: string; onRestore: () => void; onDiscard: () => void }): JSX.Element {
+  const [confirming, setConfirming] = useState(false);
+  const when = (() => {
+    try {
+      return new Date(savedAt).toLocaleString();
+    } catch {
+      return 'a previous session';
+    }
+  })();
+  return (
+    <div role="alert" data-testid="popup-recovery-banner" className="border-b border-app-border bg-amber-500/10 px-4 py-3">
+      <p className="text-sm font-medium text-app-text">Unsaved work from a previous session was found</p>
+      <p className="mt-0.5 text-sm text-app-text">
+        From {when} — never saved to the server, likely lost to a crash or closed tab before it could be. The
+        draft you just opened is untouched either way; restoring replaces what's in the editor now with that
+        unsaved version.
+      </p>
+      {!confirming ? (
+        <div className="mt-2 flex gap-2">
+          <Button testId="popup-recovery-restore" onClick={() => setConfirming(true)}>Restore it</Button>
+          <Button testId="popup-recovery-discard" onClick={onDiscard}>Discard it</Button>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <p className="text-sm font-medium text-app-text">Replace the currently open draft with the recovered version?</p>
+          <div className="mt-2 flex gap-2">
+            <Button testId="popup-recovery-restore-cancel" onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button kind="danger" testId="popup-recovery-restore-confirm" onClick={onRestore}>Restore</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.Element {
   const [tab, setTab] = useState<'components' | 'layers'>('components');
   return (
@@ -186,14 +273,14 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
         <button
           type="button" role="tab" aria-selected={tab === 'components'} onClick={() => setTab('components')}
           data-testid="tab-components"
-          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm ${tab === 'components' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
+          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${tab === 'components' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
         >
           <LayoutGrid className="h-3.5 w-3.5" /> Components
         </button>
         <button
           type="button" role="tab" aria-selected={tab === 'layers'} onClick={() => setTab('layers')}
           data-testid="tab-layers"
-          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm ${tab === 'layers' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
+          className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${tab === 'layers' ? 'border-b-2 border-primary-500 text-app-text' : 'text-app-muted'}`}
         >
           <LayersIcon className="h-3.5 w-3.5" /> Layers
         </button>
@@ -214,9 +301,31 @@ function EditorInner({
 }): JSX.Element {
   const draft = draftOf(campaign, variantId);
   const variantName = variantId ? campaign.variants.find((v) => v.id === variantId)?.name ?? null : null;
-  const { query, nodes } = useEditor((state) => ({ nodes: state.nodes }));
+  // Each A/B variant has its own draft, so each keeps its own crash-recovery snapshot.
+  const recoveryKey = variantId ? `${campaign.id}:${variantId}` : campaign.id;
+  const { query, actions, store, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [confirmExit, setConfirmExit] = useState(false);
+  const [retrying, setRetrying] = useState(false); // Phase 8D.6A: a retry is currently scheduled, pending
+
+  // Phase 8D.4D/E: Cmd/Ctrl+D, Delete/Backspace, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z / Ctrl+Y — see
+  // editorKeyboardShortcuts.ts for the full rationale (all four dispatch to the same actions.* calls a
+  // pointer interaction would use).
+  useEditorKeyboardShortcuts(query, actions);
+
+  // Phase 8D.4E (architecture doc §7): Craft.js's own `history.undo`/`redo` is the one history engine —
+  // this effect only keeps its in-memory timeline bounded. Reacting to `nodes` (not a dedicated history
+  // counter) is deliberate: it's the same "did the live tree actually change" signal the dirty-check effect
+  // below already relies on, and every history-producing action changes `state.nodes` by definition — a
+  // selection-only change (history-exempt in Craft itself, confirmed via its own `ignoreHistoryForActions`)
+  // never retriggers this either.
+  useEffect(() => {
+    capHistoryEntries(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes]);
+
+  const canUndo = query.history.canUndo();
+  const canRedo = query.history.canRedo();
 
   const { targetContainerId } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
@@ -258,13 +367,47 @@ function EditorInner({
   );
   const [dirty, setDirty] = useState(false);
 
+  // Phase 8D.6B: a snapshot from a previous session, offered back only if still safe to (see
+  // draftRecovery.ts's `isStillRestorable`) — read once, lazily, so opening the editor never does more
+  // than one localStorage read even across re-renders.
+  const [recovery, setRecovery] = useState<DraftRecoverySnapshot | null>(() => {
+    const snapshot = readRecoverySnapshot(recoveryKey);
+    if (!snapshot) return null;
+    if (!isStillRestorable(snapshot, draft.id, draft.revision)) {
+      // Someone saved since this snapshot was taken (maybe this same user, in another tab) — the server's
+      // current draft has already moved past it, so offering it back would be confusing, not helpful.
+      clearRecoverySnapshot(recoveryKey);
+      return null;
+    }
+    const normalized = craftNodesToPopupDocument(popupDocumentToCraftNodes(snapshot.document), schemaVersion);
+    if (stableStringify(normalized) === stableStringify(baselineRef.current)) {
+      // Nothing to restore — the snapshot matches what's already open (e.g. it was written right before a
+      // save that then succeeded cleanly, but the snapshot itself didn't get cleared for some reason).
+      clearRecoverySnapshot(recoveryKey);
+      return null;
+    }
+    return snapshot;
+  });
+
   useEffect(() => {
     const current = craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion);
     const isDirty = stableStringify(current) !== stableStringify(baselineRef.current);
     setDirty(isDirty);
     // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
     // showing once the saved content and the live draft have diverged again.
-    if (isDirty) setSaveState((prior) => (prior === 'saved' || prior === 'error' || prior === 'conflict' ? 'idle' : prior));
+    if (isDirty) {
+      setSaveState((prior) => (prior === 'saved' || prior === 'error' || prior === 'conflict' ? 'idle' : prior));
+      // Phase 8D.6A: a fresh edit is the user actively working again, which takes priority over any pending
+      // auto-retry backoff from an earlier transient failure — cancel it and let the normal debounced
+      // autosave path (below) take over, rather than racing a stale retry against a save of newer content.
+      clearRetry();
+      triggerAutosave();
+      // Phase 8D.6B: mirror every dirty edit into localStorage immediately (not on the 2s autosave debounce)
+      // — this is the one thing meant to survive a crash that happens *before* that debounce ever fires.
+      // Keyed to `ackRef`'s current token (not the opening `campaign.draft`), since after any save within
+      // this session that token is what the next restore would need to still match against.
+      saveRecoverySnapshot(recoveryKey, { draftId: ackRef.current.draftId, revision: ackRef.current.revision, document: current, savedAt: new Date().toISOString() });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
 
@@ -309,6 +452,19 @@ function EditorInner({
   // background refetch of `campaign`, and never by guessing — only the server's own response is trusted).
   const ackRef = useRef<{ revision: number; draftId: string }>({ revision: draft.revision, draftId: draft.id });
 
+  // Phase 8D.6A: how many automatic retries have been attempted since the last successful save or the last
+  // fresh edit (whichever is more recent) — reset by `clearRetry()`, which both a new edit and an explicit
+  // manual Save call run, so a retry backoff never fires behind the user's back once they've either moved
+  // on (new edit) or already taken the matter into their own hands (clicked Save themselves).
+  const retryAttemptRef = useRef(0);
+  const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function clearRetry(): void {
+    if (retryTimeoutRef.current) { clearTimeout(retryTimeoutRef.current); retryTimeoutRef.current = null; }
+    retryAttemptRef.current = 0;
+    setRetrying(false);
+  }
+  useEffect(() => () => { if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current); }, []);
+
   const save = useMutation({
     mutationFn: async () => {
       const nodes: SerializedNodes = query.getSerializedNodes();
@@ -324,6 +480,7 @@ function EditorInner({
     },
     onSuccess: ({ version, document }, _vars, context) => {
       if (context.seq !== saveSeqRef.current) return; // superseded by a newer save; this response is stale
+      clearRetry(); // a retry that succeeds re-arms the full backoff for next time, same as any other save
       // The token for the *next* save: always what the server just returned, never computed locally — so a
       // second consecutive save in this same session is sent with the revision that is actually current, not
       // the one this editor happened to open with (the bug Phase 8D.3 Finalization §2 fixes).
@@ -342,6 +499,22 @@ function EditorInner({
           ? { ...campaign, variants: campaign.variants.map((v) => (v.id === variantId ? { ...v, draft: version } : v)) }
           : { ...campaign, draft: version },
       );
+      // Phase 8D.6A: document B (the edit made while A was saving) didn't itself re-run the dirty-check
+      // effect below — `nodes` already changed and was handled when the edit happened, back when the
+      // autosave guard still saw `saveState === 'saving'` and skipped. Without this, B would sit dirty with
+      // no autosave scheduled until some *further* edit happens to come along. Re-arming it here is what
+      // makes autosave eventually cover B too, without requiring the user to type anything else.
+      if (stillDirty) {
+        triggerAutosave();
+        // Phase 8D.6B: B's snapshot must now be keyed to A's just-returned token, or a crash before B's own
+        // next edit (which would otherwise refresh it) would leave a recovery snapshot on disk that no
+        // longer matches the server's current revision — making it look stale and un-restorable next time,
+        // even though it's exactly the content that should be offered back.
+        saveRecoverySnapshot(recoveryKey, { draftId: version.id, revision: version.revision, document: current, savedAt: new Date().toISOString() });
+      } else {
+        // Fully caught up with the server — nothing left that a crash right now could lose.
+        clearRecoverySnapshot(recoveryKey);
+      }
     },
     // `draft_conflict` means the UPDATE was refused, not applied — the live edits are intact and still
     // dirty, but retrying blindly would just re-send the same stale token and conflict again, so this is
@@ -349,11 +522,51 @@ function EditorInner({
     // retry. (`dirty` is left exactly as it was; nothing here discards anything the user typed.)
     onError: (err, _vars, context) => {
       if (context && context.seq !== saveSeqRef.current) return; // superseded; see onSuccess
-      setSaveState(errorCode(err) === 'draft_conflict' ? 'conflict' : 'error');
+      if (errorCode(err) === 'draft_conflict') {
+        setSaveState('conflict');
+        clearRetry(); // retrying a conflict would just conflict again — only "Reload latest draft" clears it
+        return;
+      }
+      setSaveState('error');
+      // Phase 8D.6A: a transient failure (network blip, 5xx) gets a few automatic retries with backoff
+      // before falling back to the visible "Save failed" status — see AUTOSAVE_RETRY_DELAYS_MS above. This
+      // runs for *every* save, not just autosave-triggered ones, since a manual Save that fails transiently
+      // deserves the same safety net; `clearRetry()` on the next edit or next manual click still takes
+      // precedence, so this never fights a user who's already moved on.
+      if (retryAttemptRef.current < AUTOSAVE_RETRY_DELAYS_MS.length) {
+        const delay = AUTOSAVE_RETRY_DELAYS_MS[retryAttemptRef.current]!;
+        retryAttemptRef.current += 1;
+        setRetrying(true);
+        retryTimeoutRef.current = setTimeout(() => {
+          retryTimeoutRef.current = null;
+          save.mutate();
+        }, delay);
+      } else {
+        // Retries exhausted — stop claiming one is still scheduled; the plain "Save failed" status and the
+        // manual Save button are what's left, same as if retries had never been attempted.
+        setRetrying(false);
+      }
     },
   });
 
+  // Phase 8D.6A: fires `save.mutate()` — the same mutation the manual Save button uses, never a second save
+  // path — AUTOSAVE_DEBOUNCE_MS after the last edit. Guarded against firing while a save is already in
+  // flight (the debounce alone can't prevent this: a save slower than the debounce window would otherwise
+  // overlap the next one) and against a conflict state (where only an explicit "Reload latest draft" may
+  // act; a conflict itself leaves `dirty`/`nodes` unchanged, so this won't be invoked again until a fresh
+  // edit — which independently flips the state out of `'conflict'` already, per the dirty-check effect
+  // below). `saveState` is read directly in the closure rather than through a ref: `useDebouncedCallback`
+  // re-captures `callbackRef.current` to this render's closure on every render, so by the time the timeout
+  // actually fires it already sees whatever `saveState` was current as of the last render before then.
+  const triggerAutosave = useDebouncedCallback(() => {
+    if (saveState === 'saving' || saveState === 'conflict') return;
+    save.mutate();
+  }, AUTOSAVE_DEBOUNCE_MS);
+
   async function reloadLatestDraft(): Promise<void> {
+    // An explicit, confirmed discard of local edits in favor of the server's current draft (ConflictBanner
+    // already requires its own confirm step before this runs) — nothing local is left to recover from.
+    clearRecoverySnapshot(recoveryKey);
     const fresh = await getPopupCampaign(installation.id, campaign.id);
     onReload(fresh);
   }
@@ -366,12 +579,41 @@ function EditorInner({
     onExit();
   }
 
+  function restoreRecovery(): void {
+    if (!recovery) return;
+    actions.deserialize(popupDocumentToCraftNodes(recovery.document));
+    clearRecoverySnapshot(recoveryKey);
+    setRecovery(null);
+  }
+
+  function discardRecovery(): void {
+    clearRecoverySnapshot(recoveryKey);
+    setRecovery(null);
+  }
+
+  // Phase 8D.7: a snapshot of the live document, taken the moment Preview is clicked — not re-read on
+  // every render — so the preview never remounts (and never loses whatever step/scroll position the
+  // marketer navigated to inside it) just because they keep editing in the canvas behind it. Closing and
+  // reopening Preview always takes a fresh snapshot, so it's never more than one click stale.
+  const [previewDocument, setPreviewDocument] = useState<PopupDesignDocument | null>(null);
+
   return (
     <div className="flex h-full flex-col">
       <EditorToolbar
         installation={installation} campaign={campaign} draft={draft} variantName={variantName} viewport={viewport} onViewport={onViewport}
-        saveState={saveState} dirty={dirty} onSave={() => save.mutate()} onExit={requestExit}
+        saveState={saveState} retrying={retrying} dirty={dirty} onSave={() => { clearRetry(); save.mutate(); }} onExit={requestExit}
+        canUndo={canUndo} canRedo={canRedo} onUndo={() => actions.history.undo()} onRedo={() => actions.history.redo()}
+        onPreview={() => setPreviewDocument(craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion))}
       />
+      {previewDocument && (
+        <PopupPreview
+          format={draft.format}
+          designDocument={previewDocument}
+          viewport={viewport}
+          onViewportChange={onViewport}
+          onClose={() => setPreviewDocument(null)}
+        />
+      )}
       {confirmExit && (
         <div
           role="group" aria-labelledby="popup-discard-title" data-testid="popup-discard-guard"
@@ -380,24 +622,28 @@ function EditorInner({
           <p id="popup-discard-title" className="text-sm font-medium text-app-text">Discard unsaved changes?</p>
           <p className="text-sm text-app-text">This campaign has edits that have not been saved. Leaving the editor discards them.</p>
           <div className="mt-2 flex gap-2">
-            <Button kind="danger" onClick={onExit} testId="popup-discard">Discard changes</Button>
+            <Button kind="danger" onClick={() => { clearRecoverySnapshot(recoveryKey); onExit(); }} testId="popup-discard">Discard changes</Button>
             <Button onClick={() => setConfirmExit(false)} testId="popup-keep-editing">Keep editing</Button>
           </div>
         </div>
       )}
+      {recovery && <RecoveryBanner savedAt={recovery.savedAt} onRestore={restoreRecovery} onDiscard={discardRecovery} />}
       {saveState === 'conflict' && <ConflictBanner onReload={reloadLatestDraft} />}
       {save.isError && saveState !== 'conflict' && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
-      <div className="flex min-h-0 flex-1">
-        <LeftSidebar targetContainerId={targetContainerId} />
-        <div className="min-w-0 flex-1" data-testid="editor-canvas">
-          <FormatCanvas format={draft.format} viewport={viewport}>
-            <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
-          </FormatCanvas>
+      <StepIsolationProvider>
+        <StepStrip format={draft.format} />
+        <div className="flex min-h-0 flex-1">
+          <LeftSidebar targetContainerId={targetContainerId} />
+          <div className="min-w-0 flex-1" data-testid="editor-canvas">
+            <FormatCanvas format={draft.format} viewport={viewport}>
+              <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
+            </FormatCanvas>
+          </div>
+          <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
+            <PropertiesPanel installationId={installation.id} />
+          </div>
         </div>
-        <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
-          <PropertiesPanel />
-        </div>
-      </div>
+      </StepIsolationProvider>
     </div>
   );
 }
@@ -451,7 +697,11 @@ export function PopupEditorShell({ installation, campaign, variantId, onExit, on
   // real viewport.
   return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col bg-app-bg" data-testid="popup-editor-shell">
-      <Editor resolver={CRAFT_RESOLVER}>
+      {/* Phase 8D.4C: styled to the app's own tokens (`primary-600`/`danger` in tailwind.config.js) — Craft.js
+          renders this insertion-indicator overlay itself during a native drag (`RenderIndicator`, wired to
+          every component via the `connect`/`drag` connectors already in `craftComponents.tsx`); its own
+          default is an unbranded red/green, not new rendering we have to build. */}
+      <Editor resolver={CRAFT_RESOLVER} indicator={{ success: '#2563eb', error: '#ef4444', thickness: 2 }}>
         <EditorInner
           key={`${campaignId}:${variantId ?? 'primary'}:${remountNonce}`}
           installation={installation}

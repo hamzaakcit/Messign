@@ -266,3 +266,87 @@ export function cleanupRenderedTree(root: ParentNode): void {
 export function buildRootElement(doc: PopupDesignDocument, ctx: RenderContext): HTMLElement {
   return renderNode(doc.root, ctx);
 }
+
+/**
+ * Responsive-override rendering (Phase 8D.5B). The architecture doc's §3.1/§3.5 cascade
+ * (`responsiveOverrides.ts`'s `resolveResponsiveProps`) is deliberately *not* reused here: that function
+ * computes a merged value for the editor's inspector, but the renderer only needs real CSS media queries
+ * — the browser's own cascade already does the "inherit from the next-wider breakpoint if unset" merge,
+ * for free, as long as each breakpoint's rule only states the fields it actually overrides. Two
+ * `@media (max-width: …)` blocks per node, tablet's declared before mobile's, so at a sub-480px viewport
+ * (where both match) mobile's later declaration wins on source order — the same cascade, expressed in
+ * CSS rather than in a merge function. `!important` is required and deliberate: `applyBaseStyle` already
+ * sets `align`/`padding` as plain inline styles for every node, and an inline style otherwise beats any
+ * stylesheet rule regardless of specificity.
+ *
+ * `hidden` (Phase 8D.7 revisit): explicitly setting `hidden: false` at a narrower breakpoint un-hides a
+ * node a wider breakpoint hid (the Properties panel's "Hide at this breakpoint" toggle has always written
+ * a real `false` when turned off, not cleared the key — `PropertiesPanel.tsx`'s `setOverride` — so a
+ * marketer could already author this; only the renderer failed to honor it). This was judged a real gap,
+ * not an edge case: "show this only on mobile" (hide at tablet-and-wider, reveal at mobile) is an ordinary
+ * mobile-first pattern for a majority-mobile storefront, not a rare combination. The restore value can't
+ * be a generic CSS "undo" keyword like `revert`, because `revert` would also roll back `columns`' own
+ * deliberate inline `display: grid` (an inline style is author-origin too, so `revert` skips past it to
+ * the user-agent default) — the fix is `DEFAULT_DISPLAY_BY_TYPE` below, correct for the one node type that
+ * sets its own inline `display` and safe (plain `block`) for every other node type, none of which do.
+ */
+const TABLET_MAX_WIDTH_PX = 768;
+const MOBILE_MAX_WIDTH_PX = 480;
+
+/** What a node's `display` resolves to with no hide override at all — only `columns` sets its own inline
+ * `display` (`renderContainer` above); everything else is a block-level element in this renderer's own
+ * CSS (`popupPlacement.ts`'s stylesheet sets no conflicting `display`), so `block` is the correct, safe
+ * default to restore to for every other current and future node type. */
+function defaultDisplayFor(nodeType: string): string {
+  return nodeType === 'columns' ? 'grid' : 'block';
+}
+
+function cssIdSelector(nodeId: string): string {
+  return `#ms-n-${nodeId.replace(/[^a-zA-Z0-9-]/g, '')}`;
+}
+
+function overrideDeclarations(overrides: Record<string, unknown>, nodeType: string): string {
+  const decls: string[] = [];
+  if (overrides.hidden === true) decls.push('display: none !important;');
+  else if (overrides.hidden === false) decls.push(`display: ${defaultDisplayFor(nodeType)} !important;`);
+  if (overrides.align === 'left' || overrides.align === 'center' || overrides.align === 'right') {
+    decls.push(`text-align: ${overrides.align} !important;`);
+  }
+  if (typeof overrides.fontSize === 'number' && Number.isFinite(overrides.fontSize)) {
+    decls.push(`font-size: ${clampPx(overrides.fontSize, 96)}px !important;`);
+  }
+  if (typeof overrides.padding === 'number' && Number.isFinite(overrides.padding)) {
+    decls.push(`padding: ${clampPx(overrides.padding, 200)}px !important;`);
+  }
+  if (typeof overrides.widthPercent === 'number' && Number.isFinite(overrides.widthPercent)) {
+    decls.push(`width: ${Math.max(1, Math.min(100, overrides.widthPercent))}% !important;`);
+  }
+  return decls.join(' ');
+}
+
+function responsiveCssForNode(node: PopupNode): string {
+  const responsive = node.responsive;
+  if (!responsive || typeof responsive !== 'object') return '';
+  const selector = cssIdSelector(node.id);
+  let css = '';
+  if (responsive.tablet && typeof responsive.tablet === 'object') {
+    const decls = overrideDeclarations(responsive.tablet, node.type);
+    if (decls) css += `@media (max-width: ${TABLET_MAX_WIDTH_PX}px) { ${selector} { ${decls} } }\n`;
+  }
+  if (responsive.mobile && typeof responsive.mobile === 'object') {
+    const decls = overrideDeclarations(responsive.mobile, node.type);
+    if (decls) css += `@media (max-width: ${MOBILE_MAX_WIDTH_PX}px) { ${selector} { ${decls} } }\n`;
+  }
+  return css;
+}
+
+/** Walks the *whole* design document (not just whatever is currently mounted) and returns every node's
+ * responsive-override CSS, so a single computation at mount time covers every multi-step page the visitor
+ * might navigate to later — `popupPlacement.ts`'s `advanceStep` swaps the mounted body but never touches
+ * the `<style>` tag, so rules for not-yet-visible steps must already be present. A rule for a node that
+ * never ends up mounted is simply inert. */
+export function collectResponsiveCss(root: PopupNode): string {
+  let css = responsiveCssForNode(root);
+  for (const child of root.children ?? []) css += collectResponsiveCss(child);
+  return css;
+}

@@ -6,7 +6,7 @@ import { loadInstallationOrigin } from './pushCampaigns.js';
 import { parseAudienceRule, type AudienceRule } from './pushAudience.js';
 import { issuePreviewToken, PREVIEW_TOKEN_TTL_MS } from './popupPreviewToken.js';
 import {
-  POPUP_FORMATS, emptyPopupDesignDocument, validatePopupDesign,
+  POPUP_FORMATS, emptyPopupDesignDocument, stripEditorOnlyFields, validatePopupDesign,
   type PopupDesignDocument, type PopupFormat,
 } from './popupSchema.js';
 
@@ -430,10 +430,17 @@ export async function publishPopupDraft(orgId: string, installationId: string, c
         WHERE organization_id = $1 AND variant_id = $2 AND published_at IS NOT NULL AND superseded_at IS NULL`,
       [orgId, resolvedVariantId],
     );
+    // The published row's own design_document is stripped of editor-only metadata (currently just the
+    // custom layer `name`, Phase 8D.4A) — the row this UPDATE lands on is what `popupPublic.ts` serves to
+    // every visitor's browser from here on, so it must never carry a field the public SDK has no use for.
+    // The fresh draft cloned below keeps the *unstripped* document, so a marketer's custom layer names
+    // survive their own publish and are still there the next time they open the editor.
+    const draftDocument = draft.design_document as PopupDesignDocument;
+    const publishedDocument: PopupDesignDocument = { ...draftDocument, root: stripEditorOnlyFields(draftDocument.root) };
     const published = await c.query(
-      `UPDATE engage.website_popup_campaign_versions SET published_at = now(), published_by = $1
+      `UPDATE engage.website_popup_campaign_versions SET published_at = now(), published_by = $1, design_document = $4::jsonb
         WHERE organization_id = $2 AND id = $3 AND published_at IS NULL RETURNING version`,
-      [publishedBy, orgId, draft.id],
+      [publishedBy, orgId, draft.id, JSON.stringify(publishedDocument)],
     );
     if (!published.rows[0]) throw new WebsiteError(409, 'The draft has already been published', 'draft_already_published');
 

@@ -59,3 +59,11 @@
 - **No AI:** a test walks every import reachable from `engage/templates/` and fails if any leads to the AI services; the renderer imports nothing at all (R-5, ADR-009).
 - **Not done:** importing designs straight from the existing Lucy/Unlayer builder (WP-20 UI), SMS and WhatsApp templates (WP-27/28), localisation and date/number formatting, conditional blocks (deliberately out: they are where blank or wrong sends come from), and a template editor UI (WP-20). The journey message step (WP-17) creates templated messages through `createTemplatedMessageOn` inside its own transaction, and the dispatcher (`dispatchDueAcrossTenants`, run by the journey tick) sends due messages through this gate (ADR-012 §8).
 
+### Web push under the gate's switches (2026-12-22)
+- **What was wrong.** `website/pushDispatch.ts` and `website/pushTestSend.ts` sent with `web-push` without reading `SEND_MODE` or the tenant's `send_enabled`. The push architecture note (§14b) had recorded that push had "no send-gate concept", which was about quiet hours, budget and frequency; it was never a decision to leave the switches out.
+- **Where.** `webPushHold` in `messaging/gate.ts`. A push goes to a website visitor, not a profile, so it has no `engage.messages` row, no `send_decisions` row and no `evaluateGate` call.
+- **Rules.** `SEND_MODE` off: nothing leaves, test sends included. Tenant `send_enabled` off: the same. `sandbox`: campaigns are held, because push has no test account, mock adapter or allow-list; a test send to the one subscription an admin picks is allowed. Held sends stay `queued` and the campaign view says why (`heldReason`). A new campaign is refused while held, as a one-off campaign is. Switches are read again before every network call.
+- **Expiry.** A send more than 24 hours overdue when sending resumes is failed as `expired`, the same lifetime as a held message. Time paused does not count.
+- **Consent** was already checked again at send time.
+- **Not applied, open product choice:** quiet hours and the frequency cap. Budget has nothing to count (web push has no per-message cost), and there are no push readiness items.
+- **Consequence:** `send_enabled` can only be turned on once email is ready (`setSendEnabled`), so a tenant that only wants push needs that too.

@@ -123,6 +123,21 @@ describe.skipIf(!adminUrl)('website pop-up preview on site (real Postgres, HTTP)
     expect(doc.root.children[0]!.props.text).toBe('draft preview');
   });
 
+  it('never sends the editor-only layer name to the page', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createCampaign(t, inst);
+    const designDocument = { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', name: 'Internal layer name', props: { text: 'named', level: 1 } }] } };
+    const saved = await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/draft`, { token: t.admin, method: 'PUT', body: { designDocument } });
+    expect(JSON.stringify(saved.json)).toContain('Internal layer name');
+
+    const link = await mintLink(t, inst, campaignId);
+    const r = await fetchPreview(inst, campaignId, paramsOf(String(link.json.url)).get('messign_popup_preview_token')!);
+    expect(r.status).toBe(200);
+    expect(JSON.stringify(r.json)).toContain('named');
+    expect(JSON.stringify(r.json)).not.toContain('Internal layer name');
+  });
+
   it('serves the draft regardless of campaign status: untouched draft (never activated/scheduled)', async () => {
     const t = await tenant();
     const inst = await install(t);

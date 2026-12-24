@@ -678,6 +678,12 @@ limitation §14e already named for the subscribe flow, extended to clicks: a rea
 a real click are still not exercised by anything automated, and still need the first live pilot installation
 to verify for real — see the new `website-push-pilot-checklist.md` for exactly what that walkthrough covers.
 
+## 14g. Send switches (2026-12-22)
+
+Corrects §14b on one point: push does obey the send gate's two switches. With `SEND_MODE` off or the tenant's
+sending off nothing leaves; in `sandbox` campaigns are held and only the test send works. Rules and reasons:
+ADR-004, "Web push under the gate's switches". Quiet hours and frequency caps are still not applied to push.
+
 ## 15. Still open — not blocking delivery
 
 - **Retention window** for revoked subscriptions and completed campaigns' send ledgers: ties to WP-35

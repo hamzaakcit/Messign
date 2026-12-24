@@ -2,6 +2,52 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-22 · Web push obeys the send switches
+- **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.
+- **Behaviour change on deploy:** push campaigns go out only with `SEND_MODE=live` and the tenant's sending on.
+- **Open (product choice):** should quiet hours and the frequency cap apply to push campaigns?
+
+## 2026-12-22 · Website push notifications · Reconciliation + audience estimate (release candidate)
+
+- **Reconciled against today's `main`, not the Dec-1 status report:** PR #111 (Phase 7.1) is merged at
+  `1cfc5e49`. Re-ran all 76 push integration/unit tests plus the 117-test SDK suite (including the real
+  built `push-sw.js` bundle) against a fresh local Postgres (`db:migrate:local`, not any shared scratch
+  database) — all green. No unmerged push-specific branch or uncommitted push work exists anywhere else in
+  the repo's worktrees; the only other active branches are Pop-up/Visual-Studio work, unrelated to this
+  track. Full server suite 2873/2882 (9 pre-existing unrelated skips, 0 failures outside this track); full
+  client suite 1223/1223. Two pre-existing, unrelated failures noted and left alone: a missing `exceljs`
+  install from PR #160 (dependency, not code), and a known concurrent-request flake in
+  `engageWebsiteConsentApi.integration.test.ts`.
+- **A real gap found against the acceptance workflow, not in the 7a-7.1 log:** "customer selects an audience,
+  sees an estimate" (step 6) didn't exist — `createPushCampaign` compiled the audience rule and queued real
+  sends in the same call that created the campaign, so the only way to learn how many subscribers a rule
+  matched was to already have committed to sending. Fixed: `estimatePushAudience` (`pushCampaigns.ts`) runs
+  the identical join `queueSends` uses, as a `COUNT` instead of an `INSERT` — no row written, nothing queued,
+  nothing created. New admin route `POST .../push-audience-estimate`; wired into the campaign builder
+  (`WebsitePush.tsx`) as a debounced live count next to the audience picker. Deliberately does not require a
+  published `website_marketing` policy or existing VAPID keys the way creating a campaign does — it's a
+  read-only preview, not a precondition check.
+- **Verified:** a new integration test proves the estimate returns the exact count `createPushCampaign` goes
+  on to queue, for the same rule; tenant isolation (another tenant's installation gets 404 — covered both
+  directly and by the generic cross-tenant route suite); malformed-rule rejection matches campaign creation's
+  own; and that the estimate works even when the published policy lacks `website_marketing` (campaign
+  creation itself still correctly refuses at that point). New client test confirms the UI shows a live count
+  and recomputes it, debounced, as the audience selection changes. `tsc` clean in both workspaces.
+- **Browser-support claims checked, not just logged:** read `detectPushSupport()` itself — the
+  Chrome/Edge/Firefox-desktop-and-Android/Safari-macOS "supported" claim and the iOS/iPadOS
+  Home-Screen-install requirement both match the code exactly, and the known gap (no iOS *version* check, so
+  pre-16.4 Safari gets the same `needs_home_screen_install` status as 16.4+) is already honestly documented
+  as an accepted, shrinking edge case rather than a defect — no change needed here.
+- **Not done / genuinely open, same two items 7.1 already named honestly:** the real-browser/real-device
+  walkthrough (needs an actual live installation — Push API calls reach real FCM/Mozilla/Apple
+  infrastructure, which nothing in CI should contact) and the retention-window question (ties to WP-35).
+  Neither blocks an independent release of this track.
+- **This session's branch:** `feat/engage-website-push-audience-estimate`, cut from `main` at `f8e37b35`
+  (nothing else pending there). PR opened as a release candidate; **not merged, no production migration run,
+  no production deploy, no live pilot executed** — all of that needs separate, explicit authorization.
+- **Next:** merge when reviewed; then the manual real-browser pilot walkthrough against the first actual
+  Kitapyurdu/Lilyana installation, same recommendation 7.1 already made.
+
 ## 2026-12-06 · Engage · Email Studio persist + send
 
 - **Done:** Worker syncs compiled HTML into `marketing_content` (Lucy drafts no longer vanish after generation). Lucy home keeps email children beside Instagram and shows an Emails strip for Studio drafts. Simpler revise chips (TR/EN) on Studio + content panel. `POST …/publish-template` creates/versions an Engage template and deep-links the campaign wizard (send gate / SES path).

@@ -23,6 +23,8 @@ browser family before trusting it with a live tenant's traffic.
 
 ## Before you start
 
+- [ ] Sending is on: the server runs with `SEND_MODE=live` and the tenant's sending is turned on in Settings.
+      Otherwise campaigns are refused or held (in `sandbox` only the test send works).
 - [ ] The installation is `active`, domain-verified, and has a **published** consent policy that includes
       `website_marketing`.
 - [ ] `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` is set in this environment — without it, pushes still deliver but

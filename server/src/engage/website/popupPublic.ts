@@ -19,6 +19,21 @@ import {
 import { setWebsiteCors } from './publicCors.js';
 import { WebsiteError } from './errors.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
+import { stripEditorOnlyFields, type PopupNode } from './popupSchema.js';
+
+/** `row.design_document` is the whole `{schemaVersion, root}` document (what `publishPopupDraft` writes
+ * and what `parsePopupDesignDocument` on the SDK side expects), never a bare `PopupNode` — this just
+ * applies `stripEditorOnlyFields` to its `root`. Defensive about shape (this is the one place a stored
+ * document crosses the trust boundary to the public internet): an unrecognized shape is passed through
+ * unchanged rather than thrown on, since a thrown error here would be a 500 for every visitor of an
+ * otherwise-valid campaign, which is worse than occasionally failing to strip a field no renderer reads.
+ */
+function stripDesignDocumentNames(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || !('root' in value)) return value;
+  const doc = value as { root: unknown };
+  if (!doc.root || typeof doc.root !== 'object') return value;
+  return { ...value, root: stripEditorOnlyFields(doc.root as PopupNode) };
+}
 
 /**
  * GET /api/engage/website/v1/popup-campaigns (Phase 8C, extended in Phase 8G). Interactions (impressions,
@@ -248,8 +263,10 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
       trigger: row.trigger,
       frequencyCaps: row.frequencyCaps,
       priority: row.priority,
+      // Defense-in-depth (Phase 8D.4A): publishing already strips the editor-only layer `name`, but this is
+      // where a document crosses to a visitor's browser, so every variant is stripped again.
       variants: row.variants.map((v) => ({
-        variantId: v.variantId, trafficWeight: v.trafficWeight, versionId: v.versionId, format: v.format, designDocument: v.designDocument,
+        variantId: v.variantId, trafficWeight: v.trafficWeight, versionId: v.versionId, format: v.format, designDocument: stripDesignDocumentNames(v.designDocument),
       })),
     }));
     send(res, { status: 200, body: { campaigns } });
@@ -317,7 +334,7 @@ export async function handleFetchPopupPreview(req: Request, res: Response): Prom
 
     const row = await loadPreviewDraft(site, campaignId, claims.variantId);
     if (!row) return void send(res, codeReply(404, 'Campaign not found', 'not_found'));
-    send(res, { status: 200, body: { campaignId, versionId: row.version_id, format: row.format, designDocument: row.design_document } });
+    send(res, { status: 200, body: { campaignId, versionId: row.version_id, format: row.format, designDocument: stripDesignDocumentNames(row.design_document) } });
   } catch (err) {
     logInfo('website popup preview fetch', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));

@@ -305,6 +305,81 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     await until(() => page.calls.some((c) => pathOf(c) === EVENTS && JSON.stringify(bodyOf(c)).includes('popup_step')), 'step transition reported');
   });
 
+  // 8D.5F: prove, not assume, that advanceStep's boundary clamp (popupPlacement.ts: "refuse to go past
+  // either end, never wraps") actually holds at the real edges of a multi-step document, the gap the
+  // architecture doc's §4.3 called out as untested. `stepIndex` always starts fresh at 0 per mount (there
+  // is no cross-reload persistence in this SDK, confirmed by reading popupPlacement.ts directly), so the
+  // "a visitor on step 3 of 4 where an editor then deletes step 4" scenario reduces to exactly this: the
+  // clamp must hold at whatever the true last/first index is for the document actually being rendered -
+  // the real multi-step campaign a visitor is served always has however many steps it has *right now*.
+  it('next_step from the last step of a 4-step campaign is a no-op: it never overruns past the final step', async () => {
+    const fourSteps = campaignWire({
+      format: 'multi_step',
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          // Every step, including the last, carries its own next_step button - the last one's is what
+          // actually exercises the clamp: pressing it must do nothing, since there is no fifth step.
+          children: [1, 2, 3, 4].map((n) => ({
+            id: `s${n}`, type: 'step', props: { title: `Step ${n}` },
+            children: [{ id: `n${n}`, type: 'button', props: { label: 'Next', action: { type: 'next_step' } } }],
+          })),
+        },
+      },
+    });
+    const page = open(baseHandler([fourSteps]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    for (let step = 1; step <= 3; step += 1) {
+      const shadow = shadowOf(popupHost(page))!;
+      expect(shadow.textContent).toContain(`Step ${step} of 4`);
+      shadow.querySelector('button')?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
+      // eslint-disable-next-line no-loop-func
+      await until(() => shadowOf(popupHost(page))!.textContent?.includes(`Step ${step + 1} of 4`) ?? false, `advanced to step ${step + 1}`);
+    }
+    const onLastStep = shadowOf(popupHost(page))!;
+    expect(onLastStep.textContent).toContain('Step 4 of 4');
+    // Step 4's own next_step button is the boundary itself: pressing it must be a genuine no-op, not just
+    // an absent button that trivially can't be clicked.
+    onLastStep.querySelector('button')?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(shadowOf(popupHost(page))!.textContent).toContain('Step 4 of 4'); // still clamped, never wrapped to step 1 or thrown
+  });
+
+  it('previous_step from the first step is a no-op: it never underruns before the first step', async () => {
+    const twoSteps = campaignWire({
+      format: 'multi_step',
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [
+            // A previous_step button directly on step 1 is unusual authored content, but schema-valid -
+            // and the most direct way to exercise the start-of-sequence clamp without first needing to
+            // navigate anywhere (there is nothing "before" step 1 to arrive from).
+            { id: 's1', type: 'step', props: { title: 'One' }, children: [{ id: 'p1', type: 'button', props: { label: 'Back', action: { type: 'previous_step' } } }] },
+            { id: 's2', type: 'step', props: { title: 'Two' }, children: [] },
+          ],
+        },
+      },
+    });
+    const page = open(baseHandler([twoSteps]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    expect(shadow.textContent).toContain('Step 1 of 2');
+    shadow.querySelector('button')?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(shadowOf(popupHost(page))!.textContent).toContain('Step 1 of 2'); // still clamped, never underran to a nonexistent "step 0"
+  });
+
   it('a delay trigger does not mount immediately, but does once its wait elapses (Phase 8F)', async () => {
     const page = open(baseHandler([campaignWire({ trigger: { type: 'delay', afterSeconds: 1 } })]));
     page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));

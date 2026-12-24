@@ -260,6 +260,10 @@ export interface PushCampaign {
   actions: PushAction[];
   audienceRule: AudienceRule;
   status: PushCampaignStatus;
+  /** Why the queued sends are not going out right now (the server's send switches); null when nothing holds them. */
+  heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | null;
+  /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
+  expiredSends: number;
   scheduledAt: string;
   timezone: string;
   createdAt: string;
@@ -299,6 +303,16 @@ export async function createPushCampaign(installationId: string, input: CreatePu
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** How many active subscriptions a rule currently matches — a live count, not a snapshot, meant to be
+ * shown before creating (and, for an unscheduled campaign, immediately sending) it. */
+export async function estimatePushAudience(installationId: string, audienceRule?: AudienceRule): Promise<number> {
+  const body = await fetchAPI<{ estimate: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
+    method: 'POST',
+    body: JSON.stringify({ audienceRule }),
+  });
+  return body.estimate;
 }
 
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
@@ -652,6 +666,29 @@ export interface PopupTemplate {
 export async function listPopupTemplates(): Promise<PopupTemplate[]> {
   const body = await fetchAPI<{ templates: PopupTemplate[] }>('/engage/website/popup-templates');
   return body.templates;
+}
+
+/** Phase 8D.6C: images reusable across a popup/campaign's Image component, scoped to one installation
+ * (not one campaign — the whole point is reuse across campaigns). `uploadWebsiteAsset` sends a `FormData`
+ * body; `fetchAPI` (apiCore.ts) already skips setting `Content-Type` for one, so the browser supplies its
+ * own multipart boundary. */
+export interface WebsiteAsset {
+  url: string;
+  name: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+export async function listWebsiteAssets(installationId: string): Promise<WebsiteAsset[]> {
+  const body = await fetchAPI<{ assets: WebsiteAsset[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/assets`);
+  return body.assets;
+}
+export async function uploadWebsiteAsset(installationId: string, file: File): Promise<WebsiteAsset> {
+  const form = new FormData();
+  form.append('file', file);
+  return fetchAPI<WebsiteAsset>(`/engage/website/installations/${encodeURIComponent(installationId)}/assets`, {
+    method: 'POST',
+    body: form,
+  });
 }
 
 /** Revoke one visitor. A repeated call reports the original actor and time. */

@@ -178,3 +178,84 @@ describe('Phase 8H: submit_form optimistic successMessage and field pass-through
     expect(document.querySelector('[data-messign-popup="c2"]')).toBeNull();
   });
 });
+
+/**
+ * Phase 8D.7 (editor preview): `options.previewMode`/`options.targetDocument` on `mountCampaign`. Every
+ * production caller omits `options` entirely, so the tests above (none of which pass a 3rd argument)
+ * already double as "default behavior is unchanged" coverage; these tests exercise the new argument only.
+ */
+describe('mountCampaign preview options (Phase 8D.7)', () => {
+  function freshIframeDocument(): Document {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const doc = iframe.contentDocument;
+    if (!doc) throw new Error('iframe produced no contentDocument - test environment issue, not a product one');
+    return doc;
+  }
+
+  it('previewMode suppresses the real open_url navigation, but still calls events.onAction', () => {
+    const assign = spyOnAssign();
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const e = events();
+    mountCampaign(campaignWithButtonAction({ type: 'open_url', url: 'https://example.com/offer' }), e, { previewMode: true });
+    mountedHost('c1').querySelector('button')!.click();
+    expect(assign).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(e.actions).toEqual([{ type: 'open_url', url: 'https://example.com/offer' }]);
+  });
+
+  it('previewMode still suppresses navigation for a newTab open_url action', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    mountCampaign(campaignWithButtonAction({ type: 'open_url', url: 'https://example.com/offer', newTab: true }), events(), { previewMode: true });
+    mountedHost('c1').querySelector('button')!.click();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('without previewMode (the default), open_url still navigates exactly as before', () => {
+    const assign = spyOnAssign();
+    mountCampaign(campaignWithButtonAction({ type: 'open_url', url: 'https://example.com/offer' }), events());
+    mountedHost('c1').querySelector('button')!.click();
+    expect(assign).toHaveBeenCalledWith('https://example.com/offer');
+  });
+
+  it('targetDocument mounts the campaign host into that document, not the ambient global document', () => {
+    const doc = freshIframeDocument();
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), events(), { targetDocument: doc });
+    expect(document.querySelector('[data-messign-popup="c1"]')).toBeNull(); // not in the top document
+    expect(doc.querySelector('[data-messign-popup="c1"]')).not.toBeNull(); // in the target instead
+  });
+
+  it('with targetDocument, Escape still dismisses - the focus-trap listener binds to the target document, not the ambient one', () => {
+    const doc = freshIframeDocument();
+    const e = events();
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), e, { targetDocument: doc });
+    expect(doc.querySelector('[data-messign-popup="c1"]')).not.toBeNull();
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(doc.querySelector('[data-messign-popup="c1"]')).toBeNull(); // dismissed
+    expect(e.actions).toEqual([]); // Escape dismisses directly, it is not itself a design-document action
+  });
+
+  it('with targetDocument, dispatching Escape on the ambient document does nothing (listener is correctly scoped)', () => {
+    const doc = freshIframeDocument();
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), events(), { targetDocument: doc });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(doc.querySelector('[data-messign-popup="c1"]')).not.toBeNull(); // still mounted, unaffected
+  });
+
+  it('multi_step navigation works the same with a targetDocument as with the default document', () => {
+    const step1: PopupNode = { id: 's1', type: 'step', props: {}, children: [{ id: 'b1', type: 'button', props: { label: 'Next', action: { type: 'next_step' } }, children: [] }] };
+    const step2: PopupNode = { id: 's2', type: 'step', props: {}, children: [{ id: 'h2', type: 'heading', props: { text: 'Step two' }, children: [] }] };
+    const campaign: MountableCampaign = {
+      campaignId: 'ms1', versionId: 'v1', format: 'multi_step',
+      designDocument: { root: { id: 'root', type: 'container', props: {}, children: [step1, step2] } } as MountableCampaign['designDocument'],
+    };
+    const doc = freshIframeDocument();
+    mountCampaign(campaign, events(), { targetDocument: doc });
+    const host = doc.querySelector<HTMLElement>('[data-messign-popup="ms1"]');
+    const shadow = host?.shadowRoot;
+    if (!shadow) throw new Error('host/shadow root not found in target document');
+    expect(shadow.textContent).not.toContain('Step two');
+    shadow.querySelector('button')!.click();
+    expect(shadow.textContent).toContain('Step two');
+  });
+});

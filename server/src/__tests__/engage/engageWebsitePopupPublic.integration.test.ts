@@ -154,6 +154,21 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
     expect(JSON.stringify(r.json)).not.toMatch(/audienceRule|audience_rule/);
   });
 
+  it('never sends the editor-only layer name in any variant', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst);
+    const designDocument = { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', name: 'Internal layer name', props: { text: 'named', level: 1 } }] } };
+    const base = `/website/installations/${inst.id}/popup-campaigns/${campaignId}`;
+    expect((await app.http(`${base}/draft`, { token: t.admin, method: 'PUT', body: { designDocument } })).status).toBe(200);
+    expect((await app.http(`${base}/publish`, { token: t.admin, body: {} })).status).toBe(200);
+    expect((await app.http(`${base}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+
+    const r = await fetchCampaigns(inst);
+    expect(JSON.stringify(r.json)).toContain('named');
+    expect(JSON.stringify(r.json)).not.toContain('Internal layer name');
+  });
+
   it('serves a campaign\'s configured frequencyCaps and priority for client-side enforcement', async () => {
     const t = await tenant();
     const inst = await install(t);
