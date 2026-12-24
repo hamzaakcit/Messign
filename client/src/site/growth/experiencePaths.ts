@@ -10,6 +10,10 @@ export const experiencePages = {
   experiencePopup: 'experience/pop-up',
   experienceJourney: 'experience/journey',
   journeyTimeMachine: 'experience/journey-time-machine',
+  campaignTransformer: 'experience/campaign-transformer',
+  livingStorefront: 'experience/living-storefront',
+  experienceInbox: 'experience/social-inbox',
+  experienceIntelligence: 'experience/customer-intelligence',
 } as const satisfies Partial<Record<PublicRouteId, string>>;
 export type ExperiencePath = typeof experiencePages[keyof typeof experiencePages];
 export const experiencePaths = Object.values(experiencePages);

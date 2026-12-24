@@ -1,11 +1,11 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, useEffect, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Clapperboard, GitBranch, Image, Mail, PanelTop, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLocale } from '../../../i18n/LocaleContext';
 import { LinkResolverContext } from '../../../navigation/linkResolver';
 import type { PublicRouteId } from '../../../release/registry';
 import { PageClose } from '../product/ProductPage';
-import type { ExperienceCopy } from './experienceCopy';
+import type { ExperienceCopy, Fact } from './experienceCopy';
 import { artFor, artSource, sampleArt, type Format, type Frame, type SampleId, type Shape } from './samples';
 import './experienceCenter.css';
 
@@ -16,6 +16,13 @@ export function useHref() {
   const locale = useLocale();
   const resolve = useContext(LinkResolverContext);
   return (route: PublicRouteId, anchor?: string) => resolve(route, locale, anchor);
+}
+
+/** The browser tab's title while a page is open. */
+export function useTitle(title: string) {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
 }
 
 /** The frame of the pages under the Experience Center: the way back, what the page is for, its work and its end. */
@@ -40,13 +47,13 @@ export function ExperiencePage({ t, kicker, headline, lede, notice, back, close,
   </div>;
 }
 
-export function FactCard({ fact }: { fact: ExperienceCopy['pages'][Format]['fact'] | ExperienceCopy['machine']['fact'] }) {
+export function FactCard({ fact }: { fact: Fact }) {
   const href = useHref();
   const target = fact.link && href(fact.link.route);
   return <section className="gc-pp-card gc-xp-fact" aria-labelledby="gc-xp-fact">
     <h2 id="gc-xp-fact">{fact.title}</h2>
     <ul className="gc-pp-checks">{fact.items.map((item) => <li key={item}><Check size={15} aria-hidden />{item}</li>)}</ul>
-    {'note' in fact && fact.note && <p>{fact.note}</p>}
+    {fact.note && <p>{fact.note}</p>}
     {target && <Link className="gc-link" to={target}>{fact.link!.label}<ArrowRight size={16} aria-hidden /></Link>}
   </section>;
 }

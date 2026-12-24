@@ -7,7 +7,9 @@
   color: var(--gc-ink); background: #0b0c22;
 }
 .gc-pp :where(h1, h2, h3) { text-wrap: balance; }
-.gc-pp section[id] { scroll-margin-block-start: 90px; }
+/* Links into a page and moving back up by keyboard both stop below the fixed header, not under it. */
+html:has(.gc-pp) { scroll-padding-block: 90px 24px; }
+.gc-shell .gc-pp [id] { scroll-margin-block-start: 0; }
 .gc-pp :where(input, summary):focus-visible { outline: 2px solid #9fc0ff; outline-offset: 3px; }
 
 .gc-pp-hero { padding-block: clamp(36px,5vw,72px); background: #101833; }
