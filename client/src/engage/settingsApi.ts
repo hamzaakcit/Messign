@@ -73,9 +73,9 @@ export const checkEmailDomain = (dkimSelectors: string[] | null): Promise<EmailD
 
 /** What needs an admin's attention (the email domain lost by the scheduled re-check, the İYS sync late or stale). */
 export interface AttentionItem {
-  /** `email_domain_lost` and `iys_sync` are derived; any other code is the rule of an open ops alert (WP-29). */
+  /** Derived by server/src/engage/settings/attention.ts, or the rule of an open ops alert (WP-29). */
   code: string;
-  /** What an ops alert is about: a channel account id or a gate denial code. */
+  /** What the item is about, when there can be more than one: a channel account id, a gate denial code or a website id. */
   subject?: string;
   severity: 'warning' | 'critical';
   since: string | null;
