@@ -9,6 +9,7 @@ import { NavigationHeader } from '../navigation/NavigationHeader';
 import { LinkResolverContext } from '../navigation/linkResolver';
 import { navigationHref } from '../navigation/registry';
 import { RELEASE_ENABLED } from '../release/request';
+import type { ExperiencePath } from './experiencePaths';
 import { GROWTH_LOCALES } from './locales';
 import { previewHref, type ProductSlug } from './previewLinks';
 import '../design-gallery/growth-canvas/base.css';
@@ -20,11 +21,11 @@ const config = { ...productionPublicSiteConfig, registry: GROWTH_LOCALES };
 const linkResolver = RELEASE_ENABLED ? navigationHref : previewHref;
 
 /**
- * The frame of the Growth Canvas review pages (/growth, /lucy-studio and the product pages under /products, with their
- * /en and /tr addresses). They are not linked from the live site and are marked noindex. They are written in English and Turkish, so
- * only those two are offered.
+ * The frame of the Growth Canvas review pages (/growth, /lucy-studio, the product pages under /products and the
+ * Experience Center under /experience, with their /en and /tr addresses). They are not linked from the live site and are
+ * marked noindex. They are written in English and Turkish, so only those two are offered.
  */
-export function PreviewPage({ name, children }: { name: 'growth' | 'lucy-studio' | `products/${ProductSlug}`; children: ReactNode }): JSX.Element {
+export function PreviewPage({ name, children }: { name: 'growth' | 'lucy-studio' | `products/${ProductSlug}` | ExperiencePath; children: ReactNode }): JSX.Element {
   const { pathname, search, hash } = useLocation();
   const segment = pathname.split('/')[1];
   const entry = GROWTH_LOCALES.find((item) => item.segment === segment) ?? GROWTH_LOCALES[0]!;

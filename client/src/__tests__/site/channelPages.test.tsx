@@ -315,8 +315,8 @@ describe('Web Push example', () => {
 
 describe('On-site example', () => {
   const text = {
-    en: { reject: 'Reject non-essential', accept: 'Accept all', view: 'View the cream', cart: 'Add to cart', order: 'Place the order', all: 'Accepted all', top: 'Top', coupon: 'Coupon code', bar: 'Top bar', heading: 'Heading', question: 'Can we publish a pop-up from Messign?', no: /^Not today\./ },
-    tr: { reject: 'Zorunlu olmayanları reddet', accept: 'Tümünü kabul et', view: 'Kremi inceleyin', cart: 'Sepete ekleyin', order: 'Siparişi verin', all: 'Tümünü kabul etti', top: 'Üstte', coupon: 'Kupon kodu', bar: 'Üst çubuk', heading: 'Başlık', question: 'Messign’den pop-up yayımlayabilir miyiz?', no: /^Bugün hayır\./ },
+    en: { reject: 'Reject non-essential', accept: 'Accept all', view: 'View the cream', cart: 'Add to cart', order: 'Place the order', all: 'Accepted all', top: 'Top', coupon: 'Coupon code', bar: 'Top bar', heading: 'Heading', question: 'Can we publish a pop-up from Messign?', answer: /^Yes\. .*not in the app yet\.$/ },
+    tr: { reject: 'Zorunlu olmayanları reddet', accept: 'Tümünü kabul et', view: 'Kremi inceleyin', cart: 'Sepete ekleyin', order: 'Siparişi verin', all: 'Tümünü kabul etti', top: 'Üstte', coupon: 'Kupon kodu', bar: 'Üst çubuk', heading: 'Başlık', question: 'Messign’den pop-up yayımlayabilir miyiz?', answer: /^Evet\. .*henüz uygulamada yok\.$/ },
   };
   const press = (container: HTMLElement, name: string) => fireEvent.click(within(panel(container)).getByRole('button', { name }));
   const recorded = (container: HTMLElement) => [...panel(container).querySelectorAll('.gc-site-log li')].map((li) => li.getAttribute('data-recorded'));
@@ -340,7 +340,7 @@ describe('On-site example', () => {
     await waitFor(() => expect(one(container, '#gc-site-done')).toHaveFocus());
   });
 
-  it.each(['en', 'tr'] as const)('lays out a pop-up that stays a draft (%s)', async (lang) => {
+  it.each(['en', 'tr'] as const)('lays out a pop-up, and says what publishing one covers (%s)', async (lang) => {
     const t = text[lang];
     const { container } = await openPage(`/${lang}/products/on-site-marketing`);
     fireEvent.click(stepTab(container, 2));
@@ -351,7 +351,7 @@ describe('On-site example', () => {
     expect(one(container, '.gc-site-popup').textContent).toContain('Good night');
     press(container, t.bar);
     expect(one(container, '.gc-site-popup').dataset.format).toBe('bar');
-    expect(screen.getByText(t.question).closest('details')!.querySelector('p')!.textContent).toMatch(t.no);
+    expect(screen.getByText(t.question).closest('details')!.querySelector('p')!.textContent).toMatch(t.answer);
   });
 });
 

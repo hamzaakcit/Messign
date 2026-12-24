@@ -20,6 +20,7 @@ import { SolutionPage } from '@/site/SolutionPage';
 import { SiteNotFound } from '@/site/NotFoundPage';
 import { publicLocaleRoutes, unavailableLocaleRoutes } from '@/site/PublicLocaleRoutes';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
+import { experiencePaths } from '@/site/growth/experiencePaths';
 import { GROWTH_LOCALES } from '@/site/growth/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
 import { PublicReleaseRoutes } from '@/site/release/PublicReleaseRoutes';
@@ -38,6 +39,7 @@ const WebPushPage = lazy(() => import('@/site/growth/WebPushPage').then((m) => (
 const OnSitePage = lazy(() => import('@/site/growth/OnSitePage').then((m) => ({ default: m.OnSitePage })));
 const JourneysPage = lazy(() => import('@/site/growth/JourneysPage').then((m) => ({ default: m.JourneysPage })));
 const IntelligencePage = lazy(() => import('@/site/growth/IntelligencePage').then((m) => ({ default: m.IntelligencePage })));
+const ExperiencePage = lazy(() => import('@/site/growth/ExperiencePage').then((m) => ({ default: m.ExperiencePage })));
 
 const AdminLayout = lazy(() => import('@/admin/layouts/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const AdminDashboard = lazy(() => import('@/admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -227,6 +229,8 @@ function App() {
           <Route key={path} path={path} element={<Suspense fallback={null}><JourneysPage /></Suspense>} />)}
         {['/products/customer-intelligence', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-intelligence`)].map((path) =>
           <Route key={path} path={path} element={<Suspense fallback={null}><IntelligencePage /></Suspense>} />)}
+        {experiencePaths.flatMap((page) => [`/${page}`, ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/${page}`)]).map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><ExperiencePage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />

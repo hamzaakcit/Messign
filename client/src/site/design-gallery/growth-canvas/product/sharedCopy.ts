@@ -38,7 +38,7 @@ export const sharedCopy: Record<'en' | 'tr', Shared> = {
     },
     close: {
       title: 'Try the idea in another format.',
-      text: 'The homepage has prepared examples for email, social posts, pop-ups and more.',
+      text: 'The Experience Center has prepared examples for email, social posts, pop-ups and more.',
       experience: 'Try a prepared example',
       access: 'How to get access',
       signIn: 'Sign in to your workspace',
@@ -65,7 +65,7 @@ export const sharedCopy: Record<'en' | 'tr', Shared> = {
     },
     close: {
       title: 'Fikri başka bir biçimde deneyin.',
-      text: 'Ana sayfada e-posta, sosyal medya gönderisi, pop-up ve diğerleri için hazır örnekler var.',
+      text: 'Deneyim Merkezi’nde e-posta, sosyal medya gönderisi, pop-up ve diğerleri için hazır örnekler var.',
       experience: 'Hazır bir örneği deneyin',
       access: 'Erişim nasıl sağlanır',
       signIn: 'Çalışma alanınıza giriş yapın',

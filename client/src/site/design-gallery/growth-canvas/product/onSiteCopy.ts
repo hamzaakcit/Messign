@@ -45,12 +45,12 @@ const enPage: ProductPageContent = {
         ],
       },
       {
-        id: 'popups', owner: 'Messign Engage', title: 'Pop-up drafts',
+        id: 'popups', owner: 'Messign Engage', title: 'Pop-ups',
         items: [
-          'Start from one of nine formats.',
-          'Add parts such as an image, a coupon or a consent box.',
-          'Edit the wording, images and colors, and preview by screen size.',
-          'Save the design as a draft.',
+          'Start from a template or one of nine formats.',
+          'Add parts such as an image, a coupon or a consent box, and preview by screen size.',
+          'Publish now or on a date, and pause when you like.',
+          'Split visitors between versions and compare the results.',
         ],
       },
       {
@@ -69,7 +69,7 @@ const enPage: ProductPageContent = {
     items: [
       { title: 'Learn which products get attention', text: 'Report product views and carts, then compare this week with the last one.', flow: ['Consent', 'Store events', 'Daily chart'] },
       { title: 'Bring a visitor back', text: 'Send a notification to subscribers who looked at a page.', flow: ['Viewed a page', 'Subscribed', 'One notification'] },
-      { title: 'Prepare a welcome offer', text: 'Lay out a pop-up and look at it at phone width before anyone sees it.', flow: ['Format', 'Parts', 'Saved draft'] },
+      { title: 'Show a welcome offer', text: 'Lay out a pop-up, look at it at phone width, then publish it on your store.', flow: ['Layout', 'Preview', 'Published'] },
     ],
   },
   faq: {
@@ -80,7 +80,7 @@ const enPage: ProductPageContent = {
         link: { route: 'developers', label: 'Read the developer pages' },
       },
       { question: 'Which languages does the consent bar speak?', answer: 'The policy text is yours, in any language. The bar’s own buttons and category names are in English only today.' },
-      { question: 'Can we publish a pop-up from Messign?', answer: 'Not today. In the app you design, preview and save a draft. Publishing a pop-up and choosing who sees it are not available in the app yet.' },
+      { question: 'Can we publish a pop-up from Messign?', answer: 'Yes. You publish it now or on a date, and it opens when a page of your site loads. Choosing another moment or who sees it is not in the app yet.' },
       { question: 'Do you offer spin to win, product recommendations, AI search or social proof?', answer: 'Not today, so this page does not show them.' },
       { question: 'Is a website visitor linked to a customer record?', answer: 'No. Visitors are kept under a random identifier, separate from your customer records.' },
       { question: 'Does website consent cover email or WhatsApp?', answer: 'No. Website marketing consent is for that browser only. Email and WhatsApp consent are recorded separately for each customer.' },
@@ -128,12 +128,12 @@ const trPage: ProductPageContent = {
         ],
       },
       {
-        id: 'popups', owner: 'Messign Engage', title: 'Pop-up taslakları',
+        id: 'popups', owner: 'Messign Engage', title: 'Pop-up’lar',
         items: [
-          'Dokuz biçimden biriyle başlayın.',
-          'Görsel, kupon veya izin kutusu gibi parçalar ekleyin.',
-          'Metni, görselleri ve renkleri düzenleyin, ekran boyutuna göre önizleyin.',
-          'Tasarımı taslak olarak kaydedin.',
+          'Bir şablonla veya dokuz biçimden biriyle başlayın.',
+          'Görsel, kupon veya izin kutusu gibi parçalar ekleyin, ekran boyutuna göre önizleyin.',
+          'Hemen veya bir tarihte yayımlayın, istediğinizde duraklatın.',
+          'Ziyaretçileri sürümler arasında bölün ve sonuçları karşılaştırın.',
         ],
       },
       {
@@ -152,7 +152,7 @@ const trPage: ProductPageContent = {
     items: [
       { title: 'Hangi ürünler ilgi görüyor, öğrenin', text: 'Ürün görüntülemelerini ve sepetleri bildirin, bu haftayı geçen haftayla karşılaştırın.', flow: ['İzin', 'Mağaza olayları', 'Günlük grafik'] },
       { title: 'Ziyaretçiyi geri çağırın', text: 'Bir sayfaya bakan abonelere bildirim gönderin.', flow: ['Sayfa görüntüleme', 'Abonelik', 'Tek bildirim'] },
-      { title: 'Hoş geldin teklifi hazırlayın', text: 'Bir pop-up yerleştirin ve kimse görmeden telefon genişliğinde bakın.', flow: ['Biçim', 'Parçalar', 'Kayıtlı taslak'] },
+      { title: 'Hoş geldin teklifi gösterin', text: 'Bir pop-up tasarlayın, telefon genişliğinde bakın, sonra mağazanızda yayımlayın.', flow: ['Tasarım', 'Önizleme', 'Yayında'] },
     ],
   },
   faq: {
@@ -163,7 +163,7 @@ const trPage: ProductPageContent = {
         link: { route: 'developers', label: 'Geliştirici sayfalarını okuyun' },
       },
       { question: 'İzin çubuğu hangi dillerde?', answer: 'Politika metnini siz, istediğiniz dilde yazarsınız. Çubuğun kendi düğmeleri ve kategori adları bugün yalnızca İngilizce; bu sayfadaki örnek Türkçeye çevrilmiştir.' },
-      { question: 'Messign’den pop-up yayımlayabilir miyiz?', answer: 'Bugün hayır. Uygulamada tasarlar, önizler ve taslak kaydedersiniz. Pop-up yayımlamak ve kimin göreceğini seçmek henüz uygulamada yok.' },
+      { question: 'Messign’den pop-up yayımlayabilir miyiz?', answer: 'Evet. Hemen veya bir tarihte yayımlarsınız; sitenizin bir sayfası yüklenince açılır. Başka bir an veya kimin göreceğini seçmek henüz uygulamada yok.' },
       { question: 'Çevir ve kazan, ürün önerisi, yapay zekâ ile arama veya sosyal kanıt sunuyor musunuz?', answer: 'Bugün hayır, bu yüzden bu sayfada göstermiyoruz.' },
       { question: 'Site ziyaretçisi bir müşteri kaydına bağlanır mı?', answer: 'Hayır. Ziyaretçiler rastgele bir kimlikle, müşteri kayıtlarınızdan ayrı tutulur.' },
       { question: 'Site izni e-posta veya WhatsApp’ı kapsar mı?', answer: 'Hayır. Sitedeki pazarlama izni yalnızca o tarayıcı içindir. E-posta ve WhatsApp izinleri her müşteri için ayrıca kaydedilir.' },
@@ -216,7 +216,7 @@ const enDemo = {
   },
   popup: {
     title: 'Lay out a pop-up.',
-    text: 'Choose a format, its parts and the heading. In Messign this stays a draft: publishing from the app is not available yet.',
+    text: 'Choose a format, its parts and the heading. Here it stays a draft: this example publishes nothing.',
     formatLabel: 'Format',
     formats: { modal: 'Centered modal', slide: 'Slide-in', bar: 'Top bar' } satisfies Record<PopupFormat, string>,
     partsLabel: 'Parts',
@@ -276,7 +276,7 @@ const trDemo: typeof enDemo = {
   },
   popup: {
     title: 'Bir pop-up yerleştirin.',
-    text: 'Biçimini, parçalarını ve başlığını seçin. Messign’de bu bir taslak olarak kalır: uygulamadan yayımlamak henüz mümkün değil.',
+    text: 'Biçimini, parçalarını ve başlığını seçin. Burada taslak olarak kalır: bu örnek hiçbir şey yayımlamaz.',
     formatLabel: 'Biçim',
     formats: { modal: 'Ortada pencere', slide: 'Kenardan gelen', bar: 'Üst çubuk' },
     partsLabel: 'Parçalar',

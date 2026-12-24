@@ -19,3 +19,7 @@ export const popupFormats = ['modal', 'slide', 'bar'] as const;
 export type PopupFormat = typeof popupFormats[number];
 export const popupParts = ['image', 'coupon', 'consent'] as const;
 export type PopupPart = typeof popupParts[number];
+
+/** What the visitor can change about the pop-up. */
+export type PopupDraft = { format: PopupFormat; parts: readonly PopupPart[]; headline: string };
+export const firstPopup = { format: 'modal', parts: ['image', 'coupon'] } as const satisfies Omit<PopupDraft, 'headline'>;

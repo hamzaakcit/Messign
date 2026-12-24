@@ -6,7 +6,7 @@
 .gc-mail-toolbar button { display: inline-flex; align-items: center; gap: 6px; min-block-size: 36px; padding-inline: 10px; border-radius: 8px; border: 1px solid #c3d0e6; background: #fff; color: #23385f; font-size: 12px; font-weight: 760; }
 .gc-mail-toolbar button[aria-pressed=true] { background: #173f9f; border-color: #173f9f; color: #fff; }
 
-.gc-mail { inline-size: min(100%, 460px); margin-inline: auto; overflow: hidden; border-radius: 12px; background: #fff; color: #2a2236; box-shadow: 0 10px 26px -20px rgba(20, 30, 70, .6); transition: inline-size 220ms ease; }
+.gc-mail { inline-size: min(100%, 460px); margin-inline: auto; overflow: hidden; border-radius: 12px; background: #fff; color: #2a2236; overflow-wrap: anywhere; box-shadow: 0 10px 26px -20px rgba(20, 30, 70, .6); transition: inline-size 220ms ease; }
 .gc-mail[data-width=mobile] { inline-size: min(100%, 300px); }
 .gc-mail > img { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 3 / 1; object-fit: cover; object-position: 50% 62%; }
 .gc-mail-brand { padding: 8px 16px; font-size: 14px; font-weight: 800; letter-spacing: .04em; }

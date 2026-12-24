@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Monitor, Send, Smartphone } from 'lucide-react';
 import { useLocale } from '../../../i18n/LocaleContext';
 import { campaignArt } from '../CampaignArt';
@@ -9,20 +9,39 @@ import './emailDemo.css';
 
 const tone: Record<EmailOutcomeKey, 'ok' | 'wait' | 'stop'> = { send: 'ok', quiet: 'wait', suppressed: 'stop', capped: 'stop', missing: 'stop' };
 
-/** The email as a customer would see it. Text is live HTML; the picture is the prepared campaign picture. */
-export function EmailPreview({ t, version, greeting, mobile = false }: {
+/** An email as a customer would see it. Text is live HTML; the picture is a prepared one. */
+export function EmailCard({ brand, image, alt, headline, body, button, footer, greeting = null, mobile = false }: {
+  brand: string; image: string; alt: string; headline: string; body: string; button: string; footer: string;
+  greeting?: string | null; mobile?: boolean;
+}) {
+  return <div className="gc-mail" data-width={mobile ? 'mobile' : 'desktop'}>
+    <p className="gc-mail-brand" lang="en">{brand}</p>
+    <img src={image} alt={alt} width="960" height="720" loading="lazy" decoding="async" />
+    <div className="gc-mail-body">
+      {headline.trim() && <p className="gc-mail-headline">{headline}</p>}
+      {greeting !== null && <p data-testid="mail-greeting">{greeting}</p>}
+      <p>{body}</p>
+      <p><span className="gc-mail-button">{button}</span></p>
+      <p className="gc-mail-footer">{footer}</p>
+    </div>
+  </div>;
+}
+
+export function EmailPreview({ t, version, greeting, mobile }: {
   t: EmailDemoCopy; version: EmailVersion; greeting: string | null; mobile?: boolean;
 }) {
-  const content = t.versions[version];
-  return <div className="gc-mail" data-width={mobile ? 'mobile' : 'desktop'}>
-    <p className="gc-mail-brand" lang="en">{t.brand}</p>
-    <img src={campaignArt.email} alt={t.imageAlt} width="960" height="720" loading="lazy" decoding="async" />
-    <div className="gc-mail-body">
-      <p className="gc-mail-headline">{content.headline}</p>
-      {greeting !== null && <p data-testid="mail-greeting">{greeting}</p>}
-      <p>{content.body}</p>
-      <p><span className="gc-mail-button">{content.button}</span></p>
-      <p className="gc-mail-footer">{t.unsubscribe}</p>
+  return <EmailCard brand={t.brand} image={campaignArt.email} alt={t.imageAlt} {...t.versions[version]} footer={t.unsubscribe} greeting={greeting} mobile={mobile} />;
+}
+
+/** The bar over an email draft: what it is, and the preview width. */
+export function EmailToolbar({ t, badge, mobile, onMobile }: {
+  t: EmailDemoCopy['write']; badge: ReactNode; mobile: boolean; onMobile: (mobile: boolean) => void;
+}) {
+  return <div className="gc-mail-toolbar">
+    <p><b lang="en">AI Email Studio</b>{badge}</p>
+    <div role="group" aria-label={t.widthLabel}>
+      <button type="button" aria-pressed={!mobile} onClick={() => onMobile(false)}><Monitor size={15} aria-hidden />{t.desktop}</button>
+      <button type="button" aria-pressed={mobile} onClick={() => onMobile(true)}><Smartphone size={15} aria-hidden />{t.mobile}</button>
     </div>
   </div>;
 }
@@ -76,13 +95,7 @@ export function EmailDemo({ t }: { t: EmailDemoCopy }) {
         </div>
         {/* Laid out as the editor: its name and version, the subject, then the email. */}
         <div className="gc-demo-screen">
-          <div className="gc-mail-toolbar">
-            <p><b lang="en">AI Email Studio</b><span lang="en">v{emailVersions.indexOf(version) + 1}</span></p>
-            <div role="group" aria-label={write.widthLabel}>
-              <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor size={15} aria-hidden />{write.desktop}</button>
-              <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone size={15} aria-hidden />{write.mobile}</button>
-            </div>
-          </div>
+          <EmailToolbar t={write} badge={<span lang="en">v{emailVersions.indexOf(version) + 1}</span>} mobile={mobile} onMobile={setMobile} />
           <label className="gc-demo-field">{write.subjectLabel}<input value={subject} maxLength={70} onChange={(event) => setSubject(event.target.value)} /></label>
           <EmailPreview t={t} version={version} greeting={greeting} mobile={mobile} />
         </div>
