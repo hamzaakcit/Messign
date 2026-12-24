@@ -20,7 +20,7 @@
 - **Suppressions:** append-only, unique per tenant, channel and address; a recipient opt-out (unsubscribe link, STOP keyword) writes ledger, state and suppression in one transaction; an API revocation withdraws consent but does not suppress the address. `isSuppressed` fails closed on an address it cannot normalize. The salted-hash form for erased people arrives with WP-35.
 - **No deletes:** the engage role cannot delete profiles or identifiers (erasure in WP-35 nulls and deactivates, so the 10-year ledger keeps its profile row).
 - **API:** read-only `GET /api/engage/profiles/:id` for tenant users (404 for another tenant's id). Writes come with ingestion (WP-08) and CSV import (WP-09); `upsertProfile`, `recordConsent`, `addSuppression`, `isSuppressed`, `hasConsent` are the service surface they will use.
-- **Not done:** events table (WP-08), erasure and export (WP-35), IYS sync (WP-26), the send gate's use of `hasConsent` / `isSuppressed` (WP-11).
+- **Not done:** events table (WP-08), erasure and export (built later in WP-35, ADR-034), IYS sync (WP-26), the send gate's use of `hasConsent` / `isSuppressed` (WP-11).
 
 ## Implementation notes (WP-09, 2026-11-08)
 - **Import** (`engage/import/`): CSV parser (own, RFC 4180, BOM, `,` or `;`), row validation, set-based chunk writers (500 rows per transaction, a handful of statements per chunk), run records in `engage.imports` (migration 115). Format in `docs/onboarding/csv-import-format.md`.

@@ -1,12 +1,13 @@
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from './db.js';
+import { ERASED_CHANNELS, holdErasures, isErasedOn } from './erasedIdentifiers.js';
 
 export const CONSENT_CHANNELS = ['sms', 'email', 'call', 'whatsapp'] as const;
 export const CONSENT_SOURCES = ['iys', 'web', 'import', 'api', 'unsubscribe_link', 'stop_keyword'] as const;
 export type ConsentChannel = (typeof CONSENT_CHANNELS)[number];
 export type ConsentSource = (typeof CONSENT_SOURCES)[number];
 export type IdentifierType = 'email' | 'phone';
-export type SuppressionReason = 'hard_bounce' | 'complaint' | 'opt_out' | 'manual' | 'invalid';
+export type SuppressionReason = 'hard_bounce' | 'complaint' | 'opt_out' | 'manual' | 'invalid' | 'erased';
 
 export class ProfileInputError extends Error {}
 export class ProfileNotFoundError extends Error {}
@@ -89,6 +90,13 @@ async function setIdentifier(c: PoolClient, orgId: string, profileId: string, ty
   await c.query(
     `INSERT INTO engage.identifiers (organization_id, profile_id, type, value_normalized) VALUES ($1, $2, $3, $4)`,
     [orgId, profileId, type, normalized]);
+  await suppressIfErasedOn(c, orgId, type, normalized);
+}
+
+/** An address that was erased (WP-35) is suppressed again as soon as a customer has it, on every channel that uses it. */
+async function suppressIfErasedOn(c: PoolClient, orgId: string, type: IdentifierType, normalized: string): Promise<void> {
+  if (!await isErasedOn(c, orgId, type, normalized)) return;
+  for (const channel of ERASED_CHANNELS[type]) await addSuppressionOn(c, orgId, channel, normalized, 'erased');
 }
 
 async function loadView(c: PoolClient, orgId: string, profileId: string): Promise<ProfileView | null> {
@@ -132,6 +140,8 @@ function prepareIdentifiers(input: UpsertProfileInput): void {
   if (phone === null && typeof input.phone === 'string') throw new ProfileInputError('phone is not a valid number');
 }
 
+const ERASED_MESSAGE = 'This profile was erased and cannot be modified';
+
 /** Same as upsertProfile, inside a transaction the caller already opened for this tenant (so it can be combined with other writes). */
 export async function upsertProfileOn(c: PoolClient, orgId: string, input: UpsertProfileInput): Promise<ProfileView> {
   parseUpsert(input);
@@ -140,6 +150,9 @@ export async function upsertProfileOn(c: PoolClient, orgId: string, input: Upser
   if (email === null && typeof input.email === 'string') throw new ProfileInputError('email is not a valid address');
   if (phone === null && typeof input.phone === 'string') throw new ProfileInputError('phone is not a valid number');
   {
+    // An erased customer's own row no longer carries the customer ID, so the kept hash is what refuses it.
+    await holdErasures(c, orgId);
+    if (await isErasedOn(c, orgId, 'external', input.externalId)) throw new ProfileInputError(ERASED_MESSAGE);
     const res = await c.query<{ id: string; erased_at: Date | null }>(
       `INSERT INTO engage.profiles (organization_id, external_id, attributes, timezone, locale)
        VALUES ($1, $2, '{}'::jsonb, $3, $4)
@@ -147,7 +160,7 @@ export async function upsertProfileOn(c: PoolClient, orgId: string, input: Upser
        RETURNING id, erased_at`,
       [orgId, input.externalId, input.timezone ?? null, input.locale ?? null]);
     const { id, erased_at } = res.rows[0]!;
-    if (erased_at) throw new ProfileInputError('This profile was erased and cannot be modified');
+    if (erased_at) throw new ProfileInputError(ERASED_MESSAGE);
     if (input.attributes) {
       await c.query(
         `UPDATE engage.profiles SET attributes = jsonb_strip_nulls(attributes || $3::jsonb), updated_at = now()
@@ -260,7 +273,7 @@ export async function isSuppressed(orgId: string, channel: ConsentChannel, rawVa
   return withEngageTenant(orgId, async (c) => {
     const r = await c.query(
       `SELECT 1 FROM engage.suppressions WHERE organization_id = $1 AND channel = $2 AND value_normalized = $3`, [orgId, channel, value]);
-    return (r.rowCount ?? 0) > 0;
+    return (r.rowCount ?? 0) > 0 || isErasedOn(c, orgId, CHANNEL_IDENTIFIER[channel], value);
   });
 }
 

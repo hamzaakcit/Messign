@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from './db.js';
 import { decryptSecrets, encryptSecrets, loadKeyring, rewrapDataKey, type Keyring } from './crypto.js';
+import { rewrapErasureKeyOn } from './erasedIdentifiers.js';
 import { looksLikeSecretKey } from './redact.js';
 
 export const CHANNELS = ['email', 'sms', 'whatsapp'] as const;
@@ -223,6 +224,6 @@ export async function rewrapTenant(organizationId: string, keyring: Keyring = lo
       const next = rewrapDataKey({ secretCiphertext: r.secret_ciphertext, wrappedDataKey: r.wrapped_data_key, keyId: r.key_id }, { organizationId, accountId: r.id }, keyring);
       await client.query(`UPDATE engage.channel_accounts SET wrapped_data_key = $1, key_id = $2, rewrapped_at = now() WHERE id = $3`, [next.wrappedDataKey, next.keyId, r.id]);
     }
-    return rows.length;
+    return rows.length + await rewrapErasureKeyOn(client, organizationId, keyring);
   });
 }

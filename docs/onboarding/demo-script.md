@@ -40,6 +40,6 @@ Set `SEND_MODE=sandbox` on the server and `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PU
 
 ## After the demo
 
-- Say what is **not** in the product yet: SMS (waits for the operator's documents), erasure and export tooling (WP-35), real-time cart events from the shop's own site unless it integrates (B8).
+- Say what is **not** in the product yet: SMS (waits for the operator's documents), real-time cart events from the shop's own site unless it integrates (B8).
 - Say what the tenant needs to do next: `onboarding-checklist.md`, and the paperwork that sets the date (`tenant-agreements.md`, `sms-baslik-iys.md`).
 - Do not describe any of this as compliant with any law; the agreements and the classification of messages are for the tenant's and Messign's advisers **[LC]**.

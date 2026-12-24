@@ -91,10 +91,16 @@ Nobody has restored a backup yet, so treat backups as unproven.
    `npm run db:migrate:production -- --confirm-database <restored db name>` against it (it should report the
    baseline matches), then run the engage tests against it.
 3. Write down how long it took and what you did, and replace this section with the real steps.
+4. **After any real restore, repeat the customer deletions made since that backup** before sending is turned on again: a
+   restored backup holds those people again. While the damaged database can still be read, list them there:
+   `SELECT organization_id, subject_id, occurred_at FROM engage.audit_log WHERE action = 'customer.erased' ORDER BY occurred_at`.
+   `subject_id` is the customer's internal id, the same in the backup. If it cannot be read, ask each tenant for the
+   requests it received since the backup.
 
 ## Secrets that must be backed up outside Railway
 
-- `ENGAGE_MASTER_KEY` (and any `ENGAGE_MASTER_KEYS_OLD`): losing it makes every stored tenant credential unrecoverable.
+- `ENGAGE_MASTER_KEY` (and any `ENGAGE_MASTER_KEYS_OLD`): losing it makes every stored tenant credential unrecoverable,
+  and stops all sending for a tenant that has deleted a customer (its list of blocked addresses can no longer be read).
   Keep it in a password manager.
 
 ## Variables that change behavior

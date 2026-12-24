@@ -29,4 +29,4 @@
 
 ## Accepted
 - The site key is public by design, so figures can be inflated and forms can be filled in by a script. The limits bound it; there is no bot check.
-- Erasing one person's answers on request belongs to WP-34.
+- Erasing one person's answers on request belongs to WP-35 (built since: ADR-034).

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { ERASED_CHANNELS, erasedAmong, holdErasures } from '../erasedIdentifiers.js';
 import { normalizeEmail, normalizePhone, type ConsentChannel } from '../profiles.js';
 import { CsvError, type CsvTable } from './csv.js';
 
@@ -167,7 +168,18 @@ function mergeChunk(rows: ProfileRow[], counts: ImportCounts): ProfileRow[] {
 
 /** Writes one chunk of profiles inside the caller's tenant transaction. */
 export async function writeProfileChunk(c: PoolClient, orgId: string, chunk: ProfileRow[], counts: ImportCounts, sink: ErrorSink): Promise<void> {
-  const rows = mergeChunk(chunk, counts);
+  const merged = mergeChunk(chunk, counts);
+  if (merged.length === 0) return;
+  // Erased customers (WP-35) are known only by the hash of their customer ID: a store's file that still lists them must
+  // not bring them back.
+  await holdErasures(c, orgId);
+  const erased = await erasedAmong(c, orgId, 'external', merged.map((r) => r.externalId));
+  const rows = merged.filter((r) => !erased.has(r.externalId));
+  for (const r of merged) {
+    if (!erased.has(r.externalId)) continue;
+    sink.add(r.line, 'external_id', 'profile_erased', 'This profile was erased and cannot be imported into');
+    counts.rows_rejected++;
+  }
   if (rows.length === 0) return;
 
   const up = await c.query<{ id: string; external_id: string; inserted: boolean }>(
@@ -247,6 +259,15 @@ async function writeIdentifiers(c: PoolClient, orgId: string, live: Array<{ row:
       `INSERT INTO engage.identifiers (organization_id, profile_id, type, value_normalized)
        SELECT $1, t.profile_id, t.type, t.value FROM unnest($2::uuid[], $3::text[], $4::text[]) AS t(profile_id, type, value)`,
       [orgId, insert.map((x) => x.id), insert.map((x) => x.type), insert.map((x) => x.value)]);
+    // An address that was erased and is now on another customer stays blocked.
+    for (const type of ['email', 'phone'] as const) {
+      const back = [...await erasedAmong(c, orgId, type, insert.filter((x) => x.type === type).map((x) => x.value))];
+      if (back.length === 0) continue;
+      await c.query(
+        `INSERT INTO engage.suppressions (organization_id, channel, value_normalized, reason)
+         SELECT $1, ch, v, 'erased' FROM unnest($2::text[]) AS ch CROSS JOIN unnest($3::text[]) AS v
+         ON CONFLICT (organization_id, channel, value_normalized) DO NOTHING`, [orgId, ERASED_CHANNELS[type], back]);
+    }
   }
 }
 

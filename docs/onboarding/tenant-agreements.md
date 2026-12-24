@@ -25,4 +25,6 @@ sends in its own name; the tenant's accounts, sender names and registrations are
 
 Per-tenant isolation in the database, per-tenant encrypted credentials, a send gate that checks consent, suppression, quiet hours, frequency, budget and
 sender identity before every message, an append-only decision and consent trail, an instant opt-out, a global and a per-tenant kill switch, and an
-ops monitor. Erasure and export are WP-35 and are not built yet; do not promise them in the agreement.
+ops monitor. An admin can download everything stored about one customer and delete it (ADR-034). What stays after a deletion (consent and message records
+without the person, and a keyed hash that keeps the address blocked), and whether that is enough, is **[LC]**. Backups keep deleted data until they expire; name
+that period in the agreement.
