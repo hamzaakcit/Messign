@@ -95,6 +95,7 @@ describe('CampaignResults', () => {
     expect(stats.textContent).toContain('40');
     expect(stats.textContent).toContain('10');
     expect(stats.textContent).toContain('5.0%');
+    expect(screen.getByTestId('popup-results-meaning').textContent).toContain('accepted analytics');
   });
 
   it('shows unique impressions as its own tile, separate from raw impressions', async () => {

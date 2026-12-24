@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Pop-up analytics count the right things (WP 8J)
+- **Fixed:** closing a pop-up with the × counted as a click. The conversion rate divided saved forms from everyone by impressions from visitors who accepted analytics, so it could pass 100%; it now compares the same visitors, with a `popup_convert` event the SDK reports after the save. A floating button never counted an impression. Days are UTC days whatever the database's time zone.
+- **Added:** closed pop-ups as a figure, and one line in Results that says what each figure counts.
+- **Good to know:** forms saved before this have no `popup_convert` event, so they stay in Leads and drop out of the conversion rate.
+- **Not built, as planned:** attributed revenue. It needs a purchase event a real shop sends reliably.
+
 ## 2026-12-24 · Pop-ups checked against the plan: when, who and how often (WP 8E-8G follow-up)
 - **Why:** triggers, audiences, frequency limits and priority all worked on the server, but no screen set them. Every pop-up opened on every page load, for everyone, without a limit, also after it was closed. The "Exit-intent offer" template opened on page load.
 - **Done:** "When, who and how often" in a campaign's Results (`PopupDisplaySettings.tsx`, over the existing settings route). New campaigns start with once per visit and never again after the form is sent; bars, embedded forms and the floating button stay until they are closed. Existing campaigns keep what they have. Push and pop-ups share one audience form (`audienceBuilder.tsx`).

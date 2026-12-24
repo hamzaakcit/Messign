@@ -108,6 +108,7 @@ describe.skipIf(!adminUrl)('website pop-up campaign analytics: timeseries + anal
       await insertEventOn(t, inst, 'popup_impression', campaignId, daysAgo(5));
       await insertEventOn(t, inst, 'popup_impression', campaignId, daysAgo(5));
       await insertEventOn(t, inst, 'popup_click', campaignId, daysAgo(5));
+      await insertEventOn(t, inst, 'popup_convert', campaignId, daysAgo(5));
       await seedLeadOn(t, inst, campaignId, daysAgo(5));
       await insertEventOn(t, inst, 'popup_impression', campaignId, daysAgo(0));
 
@@ -204,6 +205,7 @@ describe.skipIf(!adminUrl)('website pop-up campaign analytics: timeseries + anal
       await insertEventOn(t, inst, 'popup_impression', scrollCampaign, daysAgo(0));
       await insertEventOn(t, inst, 'popup_impression', scrollCampaign, daysAgo(0));
       await insertEventOn(t, inst, 'popup_impression', exitCampaign, daysAgo(0));
+      await insertEventOn(t, inst, 'popup_convert', exitCampaign, daysAgo(0));
       await seedLeadOn(t, inst, exitCampaign, daysAgo(0));
 
       const r = await app.http(`/website/installations/${inst.id}/popup-campaigns/analytics-summary`, { token: t.admin, method: 'GET' });

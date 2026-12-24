@@ -11,7 +11,7 @@ import type { PopupPreviewWire } from './schema.js';
  *
  * Interaction naming matches requirement §9's own list exactly, as five distinct event names reusing the
  * existing website-events pipeline (`enqueueEvent` in runtime.ts): `popup_impression`, `popup_click`,
- * `popup_dismiss`, `popup_open`, `popup_step` — not a parallel analytics system, the same consent gate,
+ * `popup_dismiss`, `popup_open`, `popup_step`, `popup_convert` — not a parallel analytics system, the same consent gate,
  * batching, retry and server-side dedup/validation every other tracked event already goes through.
  */
 
@@ -210,12 +210,16 @@ async function refresh(host: PopupHost): Promise<void> {
           },
           onAction: (action, _node, fields) => {
             const type = typeof action.type === 'string' ? action.type : 'unknown';
+            // Closing is not a click: `onDismiss` reports it.
             const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
-            host.reportEvent(name, 'analytics', { ...attribution, action: type });
+            if (type !== 'close') host.reportEvent(name, 'analytics', { ...attribution, action: type });
             if (type !== 'submit_form') return undefined;
             return host.submitLead(wire.campaignId, variant.versionId, fields ?? {}, submissionId).then((outcome) => {
               // Only a saved answer is a conversion: a visitor whose answers were lost is asked again.
-              if (outcome === 'saved' && suppressAfterConversion) host.recordSuppression(wire.campaignId);
+              if (outcome === 'saved') {
+                host.reportEvent('popup_convert', 'analytics', attribution);
+                if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
+              }
               return outcome;
             });
           },

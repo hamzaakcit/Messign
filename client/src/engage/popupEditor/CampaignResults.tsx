@@ -32,6 +32,11 @@ function StatTile({ label, value }: { label: string; value: string }): JSX.Eleme
   );
 }
 
+/** No rate without an impression to divide by. */
+export function conversionText(stats: { impressions: number; conversionRate: number }): string {
+  return stats.impressions > 0 ? `${(stats.conversionRate * 100).toFixed(1)}%` : '—';
+}
+
 function fieldSummary(fields: Record<string, string | boolean>): string {
   const parts = Object.entries(fields)
     .filter(([key]) => !key.startsWith('consent_'))
@@ -235,7 +240,7 @@ function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
           <StatTile label="Unique" value={stats.uniqueImpressions.toLocaleString()} />
           <StatTile label="Clicks" value={stats.clicks.toLocaleString()} />
           <StatTile label="Leads" value={stats.leads.toLocaleString()} />
-          <StatTile label="Conversion rate" value={`${(stats.conversionRate * 100).toFixed(1)}%`} />
+          <StatTile label="Conversion rate" value={conversionText(stats)} />
         </div>
       )}
 
@@ -419,13 +424,18 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
       {stats.isError && <ErrorLine error={stats.error} />}
       {stats.data && (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="popup-results-stats">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="popup-results-stats">
             <StatTile label="Impressions" value={stats.data.impressions.toLocaleString()} />
             <StatTile label="Unique impressions" value={stats.data.uniqueImpressions.toLocaleString()} />
             <StatTile label="Clicks" value={stats.data.clicks.toLocaleString()} />
+            <StatTile label="Closed" value={(stats.data.dismissals ?? 0).toLocaleString()} />
             <StatTile label="Leads" value={stats.data.leads.toLocaleString()} />
-            <StatTile label="Conversion rate" value={`${(stats.data.conversionRate * 100).toFixed(1)}%`} />
+            <StatTile label="Conversion rate" value={conversionText(stats.data)} />
           </div>
+          <p className="text-xs text-app-muted" data-testid="popup-results-meaning">
+            Leads are all saved forms. Everything else counts only visitors who accepted analytics, and unique impressions only those your website recognises.
+            The conversion rate is how many of the counted impressions ended in a saved form.
+          </p>
           {stats.data.assistedLeadCount > 0 && (
             <p className="text-xs text-app-muted" data-testid="popup-results-assists">
               {stats.data.assistedLeadCount} of these leads had also seen another pop-up first

@@ -186,6 +186,44 @@ describe('initPopups places', () => {
   });
 });
 
+describe('initPopups reported events', () => {
+  const names = (host: TestHost) => host.events.map((e) => e.name);
+  const click = async () => { mountedShadowRoot('c1')!.querySelector('button')!.click(); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+
+  it('closing is a dismissal, not a click', async () => {
+    const host = fakeHost([campaign({})]);
+    await initPopups(host);
+    await click();
+    expect(names(host)).toEqual(['popup_impression', 'popup_dismiss']);
+  });
+
+  it('a conversion is reported once the answers are saved, and not when they are not', async () => {
+    const design = designWithButtonAction({ type: 'submit_form' });
+    const saved = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(saved);
+    await click();
+    expect(names(saved)).toEqual(['popup_impression', 'popup_click', 'popup_convert']);
+    expect(saved.events[2]!.properties).toEqual({ campaignId: 'c1', versionId: 'v1', variantId: 'var1' });
+
+    document.body.innerHTML = '';
+    resetPopupsForTests();
+    const failed = fakeHost([campaign({ designDocument: design })], 'failed');
+    await initPopups(failed);
+    await click();
+    expect(names(failed)).toEqual(['popup_impression', 'popup_click']);
+  });
+
+  it('a floating button counts one impression, when it is first opened', async () => {
+    const host = fakeHost([campaign({ format: 'floating_button' })]);
+    await initPopups(host);
+    expect(names(host)).toEqual([]);
+    const button = mountedShadowRoot('c1')!.querySelector<HTMLButtonElement>('.ms-fab')!;
+    button.click(); button.click(); button.click();
+    expect(names(host)).toEqual(['popup_impression', 'popup_open', 'popup_open']);
+    expect(host.impressions).toEqual(['c1']);
+  });
+});
+
 describe('initPopups suppression on dismiss/conversion', () => {
   it('records suppression on dismiss when suppressAfterDismiss is set', async () => {
     const host = fakeHost([campaign({ frequencyCaps: { suppressAfterDismiss: true }, designDocument: designWithButtonAction({ type: 'close' }) })]);
