@@ -98,6 +98,19 @@ it('queues init before popups, and leaves the key off the loader tag', () => {
   expect(code).not.toContain('data-site-key');
 });
 
+it('leaves the consent bar out of the code unless it is chosen', () => {
+  expect(siteSnippet(KEY, 'production')).not.toContain('consentBanner');
+  expect(siteSnippet(KEY, 'production', 'none')).toBe(siteSnippet(KEY, 'production'));
+});
+
+it.each(['en', 'tr'] as const)('adds the consent bar in %s after init, and changes nothing else', (locale) => {
+  const code = siteSnippet(KEY, 'production', locale);
+  const line = `  Messign('consentBanner', { locale: '${locale}' });\n`;
+  expect(code.split(line)).toHaveLength(2);
+  expect(code.indexOf(line)).toBeGreaterThan(code.indexOf("Messign('init'"));
+  expect(code.replace(line, '')).toBe(siteSnippet(KEY, 'production'));
+});
+
 describe('adding a website', () => {
   it('goes from an empty account to a website that is on', async () => {
     show();
@@ -214,6 +227,37 @@ describe('website setup', () => {
     fireEvent.click(screen.getByTestId('setup-key-confirm'));
     expect(await screen.findByTestId('setup-snippet')).toBeInTheDocument();
     expect(posts('/keys/rotate')).toHaveLength(1);
+  });
+
+  it('puts the consent bar in the code on screen without a new key', async () => {
+    await openSetup();
+    expect(screen.queryByTestId('setup-consent-bar')).toBeNull();
+    fireEvent.click(screen.getByTestId('setup-key-create'));
+    const code = await screen.findByTestId('setup-snippet');
+    const choice = screen.getByLabelText('Consent bar');
+    expect(choice).toHaveValue('none');
+    expect(code.textContent).toBe(siteSnippet(KEY, 'production'));
+    expect(screen.getByTestId('setup-consent-bar')).toHaveTextContent('It shows nothing until you publish a policy');
+    const before = calls.length;
+
+    fireEvent.change(choice, { target: { value: 'en' } });
+    expect(screen.getByTestId('setup-snippet').textContent).toBe(siteSnippet(KEY, 'production', 'en'));
+    fireEvent.change(choice, { target: { value: 'tr' } });
+    expect(screen.getByTestId('setup-snippet').textContent).toBe(siteSnippet(KEY, 'production', 'tr'));
+    fireEvent.change(choice, { target: { value: 'none' } });
+    expect(screen.getByTestId('setup-snippet').textContent).toBe(siteSnippet(KEY, 'production'));
+
+    expect(calls.slice(before).filter((c) => c.method !== 'GET')).toEqual([]);
+    expect(posts('/keys/rotate')).toHaveLength(1);
+  });
+
+  it('gives a site that already has the code one line to add, not a new key', async () => {
+    await openSetup({ keys: [activeKey({ lastUsedAt: future(-0.1) })] });
+    expect(screen.queryByTestId('setup-consent-bar-line')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Consent bar'), { target: { value: 'tr' } });
+    expect(screen.getByTestId('setup-consent-bar-line').textContent).toBe("Messign('consentBanner', { locale: 'tr' });");
+    expect(screen.queryByTestId('setup-snippet')).toBeNull();
+    expect(posts('/keys/rotate')).toHaveLength(0);
   });
 
   it('turns off only after a warning', async () => {

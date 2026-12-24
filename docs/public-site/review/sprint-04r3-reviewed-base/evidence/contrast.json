@@ -1,0 +1,622 @@
+[
+ {
+  "sel": ".gc-hero-copy > .gc-kicker",
+  "text": "AI-powered customer engagement",
+  "fontPx": 12,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 6.96,
+  "medianRatio": 7.03,
+  "pass": true
+ },
+ {
+  "sel": "span[data-last=\"false\"]:nth-child(1)",
+  "text": "Turn every",
+  "fontPx": 79.2,
+  "weight": 760,
+  "required": 3,
+  "minRatio5pct": 15.35,
+  "medianRatio": 15.52,
+  "pass": true
+ },
+ {
+  "sel": "span[data-last=\"false\"]:nth-child(2)",
+  "text": "interaction",
+  "fontPx": 79.2,
+  "weight": 760,
+  "required": 3,
+  "minRatio5pct": 15.22,
+  "medianRatio": 15.49,
+  "pass": true
+ },
+ {
+  "sel": "span[data-last=\"true\"]",
+  "text": "into growth.",
+  "fontPx": 79.2,
+  "weight": 760,
+  "required": 3,
+  "minRatio5pct": 6.83,
+  "medianRatio": 6.91,
+  "pass": true
+ },
+ {
+  "sel": ".gc-proposition",
+  "text": "Create with AI. Connect across email",
+  "fontPx": 19,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 6.98,
+  "medianRatio": 7.05,
+  "pass": true
+ },
+ {
+  "sel": ".gc-secondary",
+  "text": "Explore platform",
+  "fontPx": 13,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 13.22,
+  "medianRatio": 13.22,
+  "pass": true
+ },
+ {
+  "sel": ".gc-canvas-bar > span",
+  "text": "Journey canvas",
+  "fontPx": 15,
+  "weight": 830,
+  "required": 4.5,
+  "minRatio5pct": 13.65,
+  "medianRatio": 13.77,
+  "pass": true
+ },
+ {
+  "sel": ".gc-canvas-bar > small",
+  "text": "Illustrative demo",
+  "fontPx": 11,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 6.24,
+  "medianRatio": 6.3,
+  "pass": true
+ },
+ {
+  "sel": "#gc-goal-recovery",
+  "text": "Cart recovery",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 7.51,
+  "medianRatio": 7.51,
+  "pass": true
+ },
+ {
+  "sel": "#gc-goal-social",
+  "text": "Social discovery",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 7.33,
+  "medianRatio": 7.33,
+  "pass": true
+ },
+ {
+  "sel": "#gc-goal-loyalty",
+  "text": "Loyalty",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 7.33,
+  "medianRatio": 7.33,
+  "pass": true
+ },
+ {
+  "sel": "#gc-goal-onsite",
+  "text": "On-site conversion",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 7.33,
+  "medianRatio": 7.33,
+  "pass": true
+ },
+ {
+  "sel": ".gc-signal-node > .gc-step",
+  "text": "Behavior",
+  "fontPx": 11,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 6.73,
+  "medianRatio": 6.73,
+  "pass": true
+ },
+ {
+  "sel": ".gc-signal-node > strong",
+  "text": "Cart left open",
+  "fontPx": 17.3,
+  "weight": 700,
+  "required": 4.5,
+  "minRatio5pct": 14.54,
+  "medianRatio": 14.54,
+  "pass": true
+ },
+ {
+  "sel": ".gc-signal-node > p",
+  "text": "Safari Runner added to cart",
+  "fontPx": 11,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 6.48,
+  "medianRatio": 6.48,
+  "pass": true
+ },
+ {
+  "sel": ".gc-decision-node > .gc-step",
+  "text": "Messign decision",
+  "fontPx": 11,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 6.22,
+  "medianRatio": 6.35,
+  "pass": true
+ },
+ {
+  "sel": ".gc-decision-node > strong",
+  "text": "Follow up if no order",
+  "fontPx": 31,
+  "weight": 790,
+  "required": 3,
+  "minRatio5pct": 6.44,
+  "medianRatio": 6.74,
+  "pass": true
+ },
+ {
+  "sel": ".gc-decision-node > ol > li:nth-child(1)",
+  "text": "Wait 1 hour",
+  "fontPx": 11,
+  "weight": 680,
+  "required": 4.5,
+  "minRatio5pct": 6.66,
+  "medianRatio": 6.96,
+  "pass": true
+ },
+ {
+  "sel": ".gc-decision-node > ol > li:nth-child(2)",
+  "text": "No order detected",
+  "fontPx": 11,
+  "weight": 680,
+  "required": 4.5,
+  "minRatio5pct": 6.79,
+  "medianRatio": 6.96,
+  "pass": true
+ },
+ {
+  "sel": "ol > li:nth-child(3)",
+  "text": "Eligible channel",
+  "fontPx": 11,
+  "weight": 680,
+  "required": 4.5,
+  "minRatio5pct": 6.96,
+  "medianRatio": 6.96,
+  "pass": true
+ },
+ {
+  "sel": ".gc-channel-title",
+  "text": "Channel preview",
+  "fontPx": 11,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 5.88,
+  "medianRatio": 5.99,
+  "pass": true
+ },
+ {
+  "sel": "header > span",
+  "text": "Email",
+  "fontPx": 11,
+  "weight": 820,
+  "required": 4.5,
+  "minRatio5pct": 3.05,
+  "medianRatio": 14.13,
+  "pass": false
+ },
+ {
+  "sel": "header > small",
+  "text": "Preview",
+  "fontPx": 10,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 6.68,
+  "medianRatio": 6.68,
+  "pass": true
+ },
+ {
+  "sel": ".gc-envelope > span:nth-child(1)",
+  "text": "To Customer in example",
+  "fontPx": 10.5,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 1.8,
+  "medianRatio": 6.11,
+  "pass": false
+ },
+ {
+  "sel": "span:nth-child(1) > b",
+  "text": "Customer in example",
+  "fontPx": 10.5,
+  "weight": 700,
+  "required": 4.5,
+  "minRatio5pct": 12.7,
+  "medianRatio": 12.7,
+  "pass": true
+ },
+ {
+  "sel": ".gc-envelope > span:nth-child(2)",
+  "text": "Subject Still thinking it over?",
+  "fontPx": 10.5,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 1.77,
+  "medianRatio": 6.11,
+  "pass": false
+ },
+ {
+  "sel": "span:nth-child(2) > b",
+  "text": "Still thinking it over?",
+  "fontPx": 10.5,
+  "weight": 700,
+  "required": 4.5,
+  "minRatio5pct": 12.7,
+  "medianRatio": 12.7,
+  "pass": true
+ },
+ {
+  "sel": ".gc-email-body > div > b",
+  "text": "Safari Athletics",
+  "fontPx": 10,
+  "weight": 700,
+  "required": 4.5,
+  "minRatio5pct": 11.02,
+  "medianRatio": 11.02,
+  "pass": true
+ },
+ {
+  "sel": ".gc-email-body > div > p",
+  "text": "Your Safari Runners are right where ",
+  "fontPx": 11,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 14.13,
+  "medianRatio": 14.13,
+  "pass": true
+ },
+ {
+  "sel": ".gc-channels > button:nth-child(1)",
+  "text": "Email",
+  "fontPx": 11,
+  "weight": 770,
+  "required": 4.5,
+  "minRatio5pct": 2.71,
+  "medianRatio": 9.27,
+  "pass": false
+ },
+ {
+  "sel": ".gc-channels > button:nth-child(2)",
+  "text": "SMS",
+  "fontPx": 11,
+  "weight": 770,
+  "required": 4.5,
+  "minRatio5pct": 2.85,
+  "medianRatio": 7.49,
+  "pass": false
+ },
+ {
+  "sel": ".gc-channels > button:nth-child(3)",
+  "text": "WhatsApp",
+  "fontPx": 11,
+  "weight": 770,
+  "required": 4.5,
+  "minRatio5pct": 4.17,
+  "medianRatio": 7.49,
+  "pass": false
+ },
+ {
+  "sel": ".gc-channels > button:nth-child(4)",
+  "text": "Web Push",
+  "fontPx": 11,
+  "weight": 770,
+  "required": 4.5,
+  "minRatio5pct": 2.85,
+  "medianRatio": 7.6,
+  "pass": false
+ },
+ {
+  "sel": ".gc-route-note > p",
+  "text": "A reminder is prepared only if the c",
+  "fontPx": 12,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 6.82,
+  "medianRatio": 6.83,
+  "pass": true
+ },
+ {
+  "sel": ".gc-outcome-text > small",
+  "text": "Possible outcome",
+  "fontPx": 10.5,
+  "weight": 780,
+  "required": 4.5,
+  "minRatio5pct": 6.58,
+  "medianRatio": 6.64,
+  "pass": true
+ },
+ {
+  "sel": ".gc-outcome-text > b",
+  "text": "A completed order",
+  "fontPx": 14,
+  "weight": 700,
+  "required": 4.5,
+  "minRatio5pct": 13.55,
+  "medianRatio": 13.66,
+  "pass": true
+ },
+ {
+  "sel": ".gc-outcome-action",
+  "text": "Simulate purchase",
+  "fontPx": 11,
+  "weight": 810,
+  "required": 4.5,
+  "minRatio5pct": 7.98,
+  "medianRatio": 7.98,
+  "pass": true
+ },
+ {
+  "sel": ".gc-lucy-heading > div:nth-child(1) > .gc-kicker",
+  "text": "Lucy Studio",
+  "fontPx": 12,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 9.09,
+  "medianRatio": 11.01,
+  "pass": true
+ },
+ {
+  "sel": "#gc-lucy-title",
+  "text": "One prompt. An entire campaign.",
+  "fontPx": 60.5,
+  "weight": 770,
+  "required": 3,
+  "minRatio5pct": 11.92,
+  "medianRatio": 14.23,
+  "pass": true
+ },
+ {
+  "sel": ".gc-lucy-heading > div:nth-child(2) > p",
+  "text": "Create together, then plan content a",
+  "fontPx": 14,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 8.39,
+  "medianRatio": 8.61,
+  "pass": true
+ },
+ {
+  "sel": "a[href$=\"lucy-studio/\"]",
+  "text": "Explore Lucy Studio",
+  "fontPx": 13,
+  "weight": 800,
+  "required": 4.5,
+  "minRatio5pct": 8.76,
+  "medianRatio": 8.92,
+  "pass": true
+ },
+ {
+  "sel": ".gc-studio-bar > span",
+  "text": "Auréa Skin / Campaign workspace",
+  "fontPx": 12,
+  "weight": 750,
+  "required": 4.5,
+  "minRatio5pct": 13.97,
+  "medianRatio": 13.97,
+  "pass": true
+ },
+ {
+  "sel": ".gc-studio-bar > small",
+  "text": "Illustrative demo",
+  "fontPx": 10,
+  "weight": 750,
+  "required": 4.5,
+  "minRatio5pct": 8.87,
+  "medianRatio": 8.93,
+  "pass": true
+ },
+ {
+  "sel": "#gc-studio-publish",
+  "text": "Publish",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 13.16,
+  "medianRatio": 13.34,
+  "pass": true
+ },
+ {
+  "sel": "#gc-studio-inbox",
+  "text": "Inbox",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 12.47,
+  "medianRatio": 12.75,
+  "pass": true
+ },
+ {
+  "sel": "#gc-studio-analyze",
+  "text": "Analyze",
+  "fontPx": 12,
+  "weight": 760,
+  "required": 4.5,
+  "minRatio5pct": 11.89,
+  "medianRatio": 12.23,
+  "pass": true
+ },
+ {
+  "sel": ".gc-studio-prompt",
+  "text": "Launch a lavender night cream with a",
+  "fontPx": 12,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 9.4,
+  "medianRatio": 10.3,
+  "pass": true
+ },
+ {
+  "sel": "figure[data-art-format=\"email\"] > figcaption",
+  "text": "Launch email",
+  "fontPx": 11,
+  "weight": 780,
+  "required": 4.5,
+  "minRatio5pct": 13.27,
+  "medianRatio": 13.27,
+  "pass": true
+ },
+ {
+  "sel": "div[data-format=\"social\"] > .gc-art-editorial > small",
+  "text": "Auréa Skin",
+  "fontPx": 13,
+  "weight": 820,
+  "required": 4.5,
+  "minRatio5pct": 16.89,
+  "medianRatio": 16.96,
+  "pass": true
+ },
+ {
+  "sel": "div[data-format=\"social\"] > .gc-art-editorial > strong",
+  "text": "The light changes.",
+  "fontPx": 36,
+  "weight": 500,
+  "required": 3,
+  "minRatio5pct": 16.49,
+  "medianRatio": 16.7,
+  "pass": true
+ },
+ {
+  "sel": "figure[data-art-format=\"social\"] > figcaption",
+  "text": "Social post",
+  "fontPx": 11,
+  "weight": 780,
+  "required": 4.5,
+  "minRatio5pct": 13.27,
+  "medianRatio": 13.27,
+  "pass": true
+ },
+ {
+  "sel": "div[data-format=\"story\"] > .gc-art-editorial > small",
+  "text": "Auréa Skin",
+  "fontPx": 12,
+  "weight": 820,
+  "required": 4.5,
+  "minRatio5pct": 9.67,
+  "medianRatio": 9.74,
+  "pass": true
+ },
+ {
+  "sel": "div[data-format=\"story\"] > .gc-art-editorial > strong",
+  "text": "The texture of quiet.",
+  "fontPx": 25,
+  "weight": 500,
+  "required": 3,
+  "minRatio5pct": 9.66,
+  "medianRatio": 9.7,
+  "pass": true
+ },
+ {
+  "sel": "figure[data-art-format=\"story\"] > figcaption",
+  "text": "Story",
+  "fontPx": 11,
+  "weight": 780,
+  "required": 4.5,
+  "minRatio5pct": 13.27,
+  "medianRatio": 13.27,
+  "pass": true
+ },
+ {
+  "sel": "div[data-format=\"reel\"] > .gc-art-editorial > small",
+  "text": "Auréa Skin",
+  "fontPx": 12,
+  "weight": 820,
+  "required": 4.5,
+  "minRatio5pct": 17.53,
+  "medianRatio": 17.62,
+  "pass": true
+ },
+ {
+  "sel": "div[data-format=\"reel\"] > .gc-art-editorial > strong",
+  "text": "After the light.",
+  "fontPx": 25,
+  "weight": 500,
+  "required": 3,
+  "minRatio5pct": 17.58,
+  "medianRatio": 17.68,
+  "pass": true
+ },
+ {
+  "sel": "figure[data-art-format=\"reel\"] > figcaption",
+  "text": "Reel cover",
+  "fontPx": 11,
+  "weight": 780,
+  "required": 4.5,
+  "minRatio5pct": 13.27,
+  "medianRatio": 13.27,
+  "pass": true
+ },
+ {
+  "sel": ".gc-example-edit > h3",
+  "text": "Make it yours",
+  "fontPx": 16,
+  "weight": 400,
+  "required": 4.5,
+  "minRatio5pct": 10.92,
+  "medianRatio": 10.92,
+  "pass": true
+ },
+ {
+  "sel": "label:nth-child(2)",
+  "text": "Subject",
+  "fontPx": 11,
+  "weight": 790,
+  "required": 4.5,
+  "minRatio5pct": 3.08,
+  "medianRatio": 12.79,
+  "pass": false
+ },
+ {
+  "sel": "label:nth-child(3)",
+  "text": "Headline",
+  "fontPx": 11,
+  "weight": 790,
+  "required": 4.5,
+  "minRatio5pct": 3.43,
+  "medianRatio": 12.79,
+  "pass": false
+ },
+ {
+  "sel": "label:nth-child(4)",
+  "text": "Body textLavender Night Cream",
+  "fontPx": 11,
+  "weight": 790,
+  "required": 4.5,
+  "minRatio5pct": 3.6,
+  "medianRatio": 12.79,
+  "pass": false
+ },
+ {
+  "sel": ".gc-example-reset",
+  "text": "Reset example",
+  "fontPx": 12,
+  "weight": 780,
+  "required": 4.5,
+  "minRatio5pct": 9.05,
+  "medianRatio": 9.12,
+  "pass": true
+ }
+]
