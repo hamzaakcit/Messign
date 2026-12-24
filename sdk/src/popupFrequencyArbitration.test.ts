@@ -3,7 +3,7 @@ import {
   initPopups, isWithinFrequencyCaps, resetPopupsForTests,
   type EligibleCampaignWire, type FetchCampaignsOutcome, type PopupFrequencyState, type PopupHost,
 } from './popup.js';
-import type { LeadOutcome } from './popupPlacement.js';
+import type { LeadOutcome, PushOptInOutcome } from './popupPlacement.js';
 import { POPUP_SCHEMA_VERSION, type PopupNode } from './popupSchema.js';
 
 /**
@@ -53,7 +53,7 @@ interface TestHost extends PopupHost {
   setState: (campaignId: string, state: PopupFrequencyState) => void;
 }
 
-function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 'saved'): TestHost {
+function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 'saved', push: { offer?: boolean; outcome?: PushOptInOutcome } = {}): TestHost {
   let submissions = 0;
   const events: TestHost['events'] = [];
   const suppressions: string[] = [];
@@ -80,6 +80,8 @@ function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 
       return leadOutcome;
     },
     newSubmissionId: () => `submission-${++submissions}`,
+    canOfferPush: async () => push.offer ?? true,
+    enablePush: async () => push.outcome ?? 'subscribed',
     setState: (campaignId, state) => { states.set(campaignId, state); },
   };
 }
@@ -183,6 +185,38 @@ describe('initPopups places', () => {
       campaign({ campaignId: 'slide', format: 'slide_in' }),
     ]));
     expect(visible('bar', 'bar2', 'form', 'form2', 'modal', 'slide')).toEqual(['bar', 'form', 'form2', 'modal']);
+  });
+});
+
+describe('a pop-up that offers notifications', () => {
+  const design = designWithButtonAction({ type: 'enable_push' });
+  const names = (host: TestHost) => host.events.map((e) => e.name);
+  const press = async () => { mountedShadowRoot('c1')!.querySelector('button')!.click(); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+
+  it('does not show where the button could not work, and leaves other pop-ups alone', async () => {
+    const host = fakeHost([campaign({ designDocument: design }), campaign({ campaignId: 'c2' })], 'saved', { offer: false });
+    await initPopups(host);
+    expect(mountedShadowRoot('c1')).toBeNull();
+    expect(mountedShadowRoot('c2')).not.toBeNull();
+  });
+
+  it('is a conversion once this browser is subscribed, and says so in place of the button', async () => {
+    const host = fakeHost([campaign({ designDocument: design, frequencyCaps: { suppressAfterConversion: true } })]);
+    await initPopups(host);
+    await press();
+    expect(names(host)).toEqual(['popup_impression', 'popup_click', 'popup_convert']);
+    expect(host.suppressions).toEqual(['c1']);
+    expect(mountedShadowRoot('c1')!.querySelector('button')).toBeNull();
+    expect(mountedShadowRoot('c1')!.textContent).toContain('Notifications are on.');
+  });
+
+  it('keeps the button and gives a reason when the visitor says no', async () => {
+    const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'denied' });
+    await initPopups(host);
+    await press();
+    expect(names(host)).toEqual(['popup_impression', 'popup_click']);
+    expect(mountedShadowRoot('c1')!.querySelector('button')).not.toBeNull();
+    expect(mountedShadowRoot('c1')!.querySelector('[role=alert]')?.textContent).toContain('not turned on');
   });
 });
 

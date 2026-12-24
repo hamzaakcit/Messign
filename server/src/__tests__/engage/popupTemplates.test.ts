@@ -27,6 +27,11 @@ describe('listPopupTemplates', () => {
     }
   });
 
+  it('the push opt-in template has a button that turns notifications on', () => {
+    const template = listPopupTemplates().find((t) => t.id === 'push-optin')!;
+    expect(JSON.stringify(template.document)).toContain('{"type":"enable_push"}');
+  });
+
   it('every template has a non-empty name and description', () => {
     for (const template of listPopupTemplates()) {
       expect(template.name.length).toBeGreaterThan(0);

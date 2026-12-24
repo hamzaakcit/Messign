@@ -295,12 +295,22 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     expect(page.probes).toEqual({ register: 0, permission: 0 });
   });
 
-  it('refuses to subscribe without a visitor', async () => {
+  it('creates the visitor the browser has allowed, when the page never did, before asking for permission', async () => {
+    const token = `mvi_${'c'.repeat(43)}`;
+    const page = open({ handler: (call) => (pathOf(call).endsWith('/visitors') ? json(201, { visitorToken: token, expiresAt: EXPIRES, creationId: bodyOf(call).creationId }) : defaultHandler(call)) });
+    grantConsent(page);
+    await boot(page);
+    expect(await pushSubscribe(page)).toBe('subscribed');
+    expect(bodyOf(page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!).visitorToken).toBe(token);
+  });
+
+  it('refuses to subscribe when no visitor can be created, without a wasted permission prompt', async () => {
     const page = open({ handler: defaultHandler });
     grantConsent(page);
     await boot(page);
     const result = await pushSubscribe(page);
     expect(result).toBe('visitor_required');
+    expect(page.probes).toEqual({ register: 0, permission: 0 });
   });
 
   it('reports permission_denied without ever calling the server', async () => {

@@ -433,7 +433,11 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     byAction,
   };
 
-  const waiting = (campaign.status === 'scheduled' || campaign.status === 'sending') && sendCounts.queued > 0;
+  const live = campaign.status === 'scheduled' || campaign.status === 'sending';
+  const waiting = live && sendCounts.queued > 0;
+  // Worked out here instead of stored: every recipient is queued when the campaign is made, so it is finished once its
+  // time has come and nothing is left to send.
+  const finished = live && campaign.scheduled_at.getTime() <= Date.now() && sendCounts.queued + sendCounts.sending === 0;
   const heldReason = waiting ? await pushCampaignHold(c, orgId, campaign.installation_id) : null;
   const expired = await c.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 AND error_code = 'expired'`,
@@ -443,7 +447,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   return {
     id: campaign.id, name: campaign.name, title: campaign.title, body: campaign.body,
     iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
-    actions: campaign.actions, audienceRule: campaign.audience_rule, status: campaign.status,
+    actions: campaign.actions, audienceRule: campaign.audience_rule, status: finished ? 'completed' : campaign.status,
     scheduledAt: campaign.scheduled_at.toISOString(), timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
     sendCounts, clicks, heldReason, expiredSends: expired.rows[0]!.n,
   };

@@ -370,7 +370,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
       await sendingOn(q.t, true);
       await runPushDispatch();
       expect(calls.n).toBe(1);
-      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ heldReason: null, sendCounts: { queued: 0, accepted: 1 } });
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ status: 'completed', heldReason: null, sendCounts: { queued: 0, accepted: 1 } });
     });
 
     it.each(HOLDS)('%s: a new campaign is refused and nothing is written', async (_label, code, hold) => {
@@ -410,7 +410,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
       await site(q.inst, ON);
       await runPushDispatch();
       expect(calls.n).toBe(1);
-      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ heldReason: null, sendCounts: { queued: 0, accepted: 1 } });
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ status: 'completed', heldReason: null, sendCounts: { queued: 0, accepted: 1 } });
       expect((await campaign(q.t, q.inst)).status).toBe(201);
     });
 

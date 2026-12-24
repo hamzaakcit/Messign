@@ -105,6 +105,8 @@ if (workerJs.includes('sourceMappingURL')) {
   throw new Error('Refusing to write a service worker that references a source map');
 }
 fs.writeFileSync(path.join(outDir, 'push-sw.js'), workerJs);
+// messign.com is a Messign website too, so its own root has the copy every shop hosts (client/src/site/MessignOnSite.tsx).
+if (!dev) fs.writeFileSync(path.join(repo, 'client', 'public', 'messign-push-sw.js'), workerJs);
 
 const gzipSize = (text) => zlib.gzipSync(Buffer.from(text)).length;
 console.log(JSON.stringify({
