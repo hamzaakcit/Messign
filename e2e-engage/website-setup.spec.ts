@@ -12,6 +12,8 @@ import pg from 'pg';
  * On the way it proves test mode: a visitor sees nothing, the browser that opened the test link sees the pop-up, and
  * after Go live the visitor sees it too. The visitor and the test browser are separate browser contexts.
  *
+ * The pop-up is the ready-made newsletter form, on a page that never asks for a visitor token (the code from Setup does
+ * not). The visitor's answers have to reach the results screen, also when the first try to send them fails.
  * The code on the shop page is the one on screen, with the consent bar in Turkish. The bar stays away until a policy is
  * published, and then shows to every visitor, in test mode too.
  */
@@ -93,6 +95,8 @@ test('a new website can be added and turned on, tested in one browser, and then 
     const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/popup-campaigns`;
     const { campaigns } = await fetchAPI(base) as { campaigns: Array<{ id: string }> };
     const send = (p: string, method: string, body: unknown) => fetchAPI(`${base}/${campaigns[0]!.id}${p}`, { method, body: JSON.stringify(body) });
+    const { templates } = await fetchAPI('/engage/website/popup-templates') as { templates: Array<{ id: string; document: unknown }> };
+    await send('/draft', 'PUT', { designDocument: templates.find((t) => t.id === 'newsletter-signup')!.document });
     await send('/publish', 'POST', {});
     return (await send('/activate', 'POST', {})).status;
   });
@@ -148,6 +152,29 @@ test('a new website can be added and turned on, tested in one browser, and then 
     await expect(visitor.getByRole('dialog').getByRole('heading')).toBeVisible();
     if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop.png') });
 
+    // Nothing is sent before the form is filled in. A failed try keeps the answers, and the next one saves them.
+    const form = visitor.getByRole('dialog');
+    const subscribe = form.getByRole('button', { name: 'Subscribe' });
+    const sent: string[] = [];
+    visitor.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/leads')) sent.push(r.url()); });
+    await subscribe.click();
+    await form.getByLabel('Email address').fill('visitor@example.com');
+    await form.getByLabel('I want to receive marketing emails').check();
+    expect(sent).toHaveLength(0);
+    await visitorContext.route('**/leads', (route) => route.abort());
+    await subscribe.click();
+    await expect(form.getByRole('alert')).toHaveText('Your answers could not be sent. Please try again.');
+    if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop-failed.png') });
+    await visitorContext.unroute('**/leads');
+    await subscribe.click();
+    await expect(form.getByRole('status')).toHaveText('Thanks — you are on the list.');
+    if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop-saved.png') });
+
+    // Somebody who answered is not asked again: a new campaign starts with that setting.
+    expect(await visit(visitor)).toBe(1);
+    await visitor.waitForTimeout(1_000);
+    await expect(visitor.getByRole('dialog')).toHaveCount(0);
+
     // The code has asked for the consent bar on every visit so far. It shows once there is a policy, in test mode too.
     const bar = visitor.getByRole('region', { name: 'Gizlilik seçimleri' });
     await expect(bar).toHaveCount(0);
@@ -173,4 +200,27 @@ test('a new website can be added and turned on, tested in one browser, and then 
   // The site has now used its key, so Setup says it is connected.
   await openSetup(page);
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+
+  const leads = await page.evaluate(async () => {
+    const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string) => Promise<Record<string, unknown>> };
+    const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string; label: string }> };
+    const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/popup-campaigns`;
+    const { campaigns } = await fetchAPI(base) as { campaigns: Array<{ id: string }> };
+    return ((await fetchAPI(`${base}/${campaigns[0]!.id}/leads`)).leads as Array<{ fields: unknown }>).map((l) => l.fields);
+  });
+  expect(leads).toEqual([{ email: 'visitor@example.com', consent_website_marketing: true }]);
+
+  // When it opens and how often can be changed on the live campaign, and the server keeps it.
+  await page.getByTestId('website-area-popups').click();
+  await page.getByTestId(/^popup-results-open-/).click();
+  await expect(page.getByTestId('popup-display-summary')).toHaveText('When the page opens · everyone · times per visit: 1');
+  await page.getByTestId('popup-display-edit').click();
+  await page.getByTestId('popup-display-trigger').selectOption('delay');
+  await page.getByTestId('popup-display-number').fill('5');
+  await page.getByTestId('audience-custom').click();
+  await page.getByTestId('audience-add-condition').click();
+  await page.getByLabel('Page address').fill(`https://${host}/*`);
+  if (process.env.SETUP_SHOT) await page.getByTestId('popup-results').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-rules.png') });
+  await page.getByTestId('popup-display-save').click();
+  await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · times per visit: 1');
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsePopupTrigger } from '../../engage/website/popupCampaigns.js';
 import { validatePopupDesign } from '../../engage/website/popupSchema.js';
 import { listPopupTemplates, POPUP_TEMPLATE_CATEGORIES } from '../../engage/website/popupTemplates.js';
 
@@ -62,6 +63,22 @@ describe('listPopupTemplates', () => {
     for (const node of countdownNodes) {
       expect(new Date(node.props.endsAt).getTime()).toBeGreaterThan(before);
     }
+  });
+
+  it('every template that covers part of the page can be closed', () => {
+    const closable = (node: unknown): boolean => {
+      const n = node as { type?: string; children?: unknown[] };
+      return n.type === 'close_button' || (n.children ?? []).some(closable);
+    };
+    // An embedded form is part of the page, so it needs no close button.
+    const open = listPopupTemplates().filter((t) => t.format !== 'embedded_form' && !closable(t.document.root)).map((t) => t.id);
+    expect(open).toEqual([]);
+  });
+
+  it('only the exit-intent template brings its own moment to open, and the server accepts it', () => {
+    const own = listPopupTemplates().filter((t) => t.trigger);
+    expect(own.map((t) => t.id)).toEqual(['exit-intent-offer']);
+    expect(parsePopupTrigger(own[0]!.trigger)).toEqual({ type: 'exit_intent' });
   });
 
   it('the multi-step promo template uses the multi_step format with step nodes', () => {

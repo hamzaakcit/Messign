@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mountCampaign, type PlacementEvents, type MountableCampaign } from './popupPlacement.js';
+import { mountCampaign, type LeadOutcome, type PlacementEvents, type MountableCampaign } from './popupPlacement.js';
 import type { PopupNode } from './popupSchema.js';
 
 /**
@@ -95,7 +95,7 @@ describe('mountCampaign action dispatch (open_url / submit_form security contrac
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('is a true no-op for submit_form: no navigation, no network call, the campaign stays open, but onAction still fires for analytics', () => {
+  it('sends nothing itself for submit_form: no navigation, no network call, the campaign stays open, and onAction gets it', () => {
     const assign = spyOnAssign();
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => { throw new Error('must not be called'); });
@@ -138,7 +138,7 @@ describe('mountCampaign action dispatch (open_url / submit_form security contrac
   });
 });
 
-describe('Phase 8H: submit_form optimistic successMessage and field pass-through', () => {
+describe('Phase 8H: submit_form outcome and field pass-through', () => {
   it('forwards the collected field values to events.onAction on submit_form', () => {
     const fieldsSeen: Array<Record<string, string | boolean> | undefined> = [];
     const e: PlacementEvents = {
@@ -161,12 +161,120 @@ describe('Phase 8H: submit_form optimistic successMessage and field pass-through
     expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks, check your inbox!');
   });
 
-  it('leaves the form in place when the campaign sets no successMessage', () => {
-    mountCampaign(campaignWithForm({ type: 'submit_form' }), events());
+  it('thanks the visitor in the language of the page when the campaign sets no successMessage', () => {
+    document.documentElement.lang = 'tr-TR';
+    try {
+      mountCampaign(campaignWithForm({ type: 'submit_form' }), events());
+      const root = mountedHost('c2');
+      root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      expect(root.querySelector('form')).toBeNull();
+      expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Teşekkürler. Yanıtlarınızı aldık.');
+    } finally { document.documentElement.lang = ''; }
+  });
+
+  /** A caller that sends the answers and reports each outcome in turn, like the live site. */
+  function sending(...outcomes: LeadOutcome[]): { events: PlacementEvents; sent: Array<Record<string, string | boolean> | undefined> } {
+    const sent: Array<Record<string, string | boolean> | undefined> = [];
+    return {
+      sent,
+      events: {
+        onImpression: () => {}, onOpen: () => {}, onDismiss: () => {},
+        onAction: (action, _node, fields) => {
+          if (action.type !== 'submit_form') return undefined;
+          sent.push(fields);
+          return Promise.resolve(outcomes[sent.length - 1]!);
+        },
+      },
+    };
+  }
+  const settle = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+  const field = (id: string, type: string, props: Record<string, unknown>): PopupNode => ({ id, type, props, children: [] }) as PopupNode;
+  const submitButton: PopupNode = { id: 'send', type: 'button', props: { label: 'Send', action: { type: 'submit_form' } }, children: [] };
+  function design(format: MountableCampaign['format'], children: PopupNode[]): MountableCampaign {
+    return {
+      campaignId: 'c3', versionId: 'v1', format,
+      designDocument: { root: { id: 'root', type: 'container', props: {}, children } } as MountableCampaign['designDocument'],
+    };
+  }
+
+  it('says thank you only after the answers are saved, and ignores a second click while they are on their way', async () => {
+    const s = sending('saved');
+    mountCampaign(campaignWithForm({ type: 'submit_form' }, { successMessage: 'Thanks!' }), s.events);
     const root = mountedHost('c2');
-    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    expect(root.querySelector('form')).not.toBeNull();
+    const submit = () => root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    submit();
+    submit();
     expect(root.querySelector('.ms-c-form-success')).toBeNull();
+    await settle();
+    expect(s.sent).toHaveLength(1);
+    expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks!');
+  });
+
+  it('keeps the form and what was typed when the answers are not saved, says so, and lets the visitor try again', async () => {
+    const s = sending('failed', 'invalid', 'saved');
+    mountCampaign(campaignWithForm({ type: 'submit_form' }, { successMessage: 'Thanks!' }), s.events);
+    const root = mountedHost('c2');
+    root.querySelector<HTMLInputElement>('input[name="email"]')!.value = 'shopper@example.com';
+    const submit = async () => { root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); await settle(); };
+    await submit();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe('Your answers could not be sent. Please try again.');
+    expect(root.querySelector<HTMLInputElement>('input[name="email"]')!.value).toBe('shopper@example.com');
+    await submit();
+    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe('Please check your answers and try again.');
+    await submit();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks!');
+    expect(s.sent).toEqual([1, 2, 3].map(() => ({ email: 'shopper@example.com' })));
+  });
+
+  it('a submit button inside the form sends what was typed, once the required fields are filled in', async () => {
+    const s = sending('saved');
+    mountCampaign(design('centered_modal', [{
+      id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Thanks!' },
+      children: [field('f1', 'email_field', { name: 'email', label: 'Email', required: true }), submitButton],
+    }]), s.events);
+    const root = mountedHost('c3');
+    const input = root.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const send = root.querySelector<HTMLButtonElement>('form button')!;
+    send.click();
+    input.value = 'not an address';
+    send.click();
+    expect(s.sent).toEqual([]);
+    input.value = 'shopper@example.com';
+    send.click();
+    await settle();
+    expect(s.sent).toEqual([{ email: 'shopper@example.com' }]);
+    expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks!');
+  });
+
+  it('a multi-step design keeps the answers of earlier steps, sends all of them, and shows them again on the way back', async () => {
+    const s = sending('saved');
+    const go = (id: string, type: string): PopupNode => ({ id, type: 'button', props: { label: id, action: { type } }, children: [] });
+    mountCampaign(design('multi_step', [
+      { id: 's1', type: 'step', props: {}, children: [
+        field('f1', 'input_field', { name: 'city', label: 'City', required: true }), field('f2', 'checkbox', { name: 'gift', label: 'Gift' }), go('next', 'next_step'),
+      ] },
+      { id: 's2', type: 'step', props: {}, children: [field('f3', 'email_field', { name: 'email', label: 'Email' }), go('back', 'previous_step'), submitButton] },
+    ]), s.events);
+    const root = mountedHost('c3');
+    const input = (name: string) => root.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    const click = (label: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === label)!.click();
+    click('next');
+    expect(input('email')).toBeNull(); // the required field is empty
+    input('city')!.value = 'Izmir';
+    input('gift')!.checked = true;
+    click('next');
+    input('email')!.value = 'shopper@example.com';
+    click('back');
+    expect(input('city')!.value).toBe('Izmir');
+    expect(input('gift')!.checked).toBe(true);
+    click('next');
+    expect(input('email')!.value).toBe('shopper@example.com');
+    click('Send');
+    await settle();
+    expect(s.sent).toEqual([{ city: 'Izmir', gift: true, email: 'shopper@example.com' }]);
+    expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Thank you. We received your answers.');
   });
 
   it('does not swap in a successMessage for a non-submit_form action, even one configured on the form', () => {

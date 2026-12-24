@@ -1,4 +1,4 @@
-import { cleanupRenderedTree, collectResponsiveCss, renderNode, type RenderContext } from './popupRender.js';
+import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, type RenderContext } from './popupRender.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -26,7 +26,8 @@ export interface PlacementEvents {
   onImpression: () => void;
   onOpen: () => void;
   onDismiss: () => void;
-  onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => void;
+  /** For `submit_form`, the outcome of sending the answers, or nothing when they are not sent (the previews). */
+  onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => Promise<LeadOutcome> | undefined | void;
 }
 
 export interface CampaignInstance {
@@ -51,7 +52,7 @@ export interface CampaignInstance {
  *   `window.location.assign`/`window.open`, which would otherwise navigate the admin's own tab away from
  *   the editor or spawn a real external tab. `events.onAction` itself still fires exactly as before (the
  *   preview surfaces "would open <url>" from there), only the navigation itself is skipped. `submit_form`
- *   needs no equivalent flag: it is already a true no-op here with no network call of its own (the real
+ *   needs no equivalent flag: it sends nothing from here (the real
  *   lead-capture submission, Phase 8H, lives in the caller-supplied `events.onAction`'s own implementation
  *   on the production site's bootstrap, not inside this function — the editor preview supplies its own
  *   `events.onAction`, never that production one, so it is unreachable from preview by construction).
@@ -60,6 +61,15 @@ export interface MountOptions {
   targetDocument?: Document;
   previewMode?: boolean;
 }
+
+/** What became of a submitted form: `saved` is the server's own answer, `invalid` means it refused the values. */
+export type LeadOutcome = 'saved' | 'invalid' | 'failed';
+
+/** The renderer's own words for a form, in the language of the page (`<html lang>`): Turkish or English. */
+const FORM_COPY = {
+  en: { saved: 'Thank you. We received your answers.', invalid: 'Please check your answers and try again.', failed: 'Your answers could not be sent. Please try again.' },
+  tr: { saved: 'Teşekkürler. Yanıtlarınızı aldık.', invalid: 'Lütfen yanıtlarınızı kontrol edip tekrar deneyin.', failed: 'Yanıtlarınız gönderilemedi. Lütfen tekrar deneyin.' },
+};
 
 const MODAL_FORMATS = new Set<CampaignFormat>(['centered_modal', 'fullscreen_overlay', 'multi_step']);
 const Z = 2147482000;
@@ -73,12 +83,12 @@ const CSS = `
 .ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
 .ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
 .ms-anchored.ms-floating-notification { left: 16px; bottom: 16px; max-width: 320px; padding: 12px; }
-.ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 44px 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .ms-bar.ms-top { top: 0; }
 .ms-bar.ms-bottom { bottom: 0; }
 .ms-embedded { position: static; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
 .ms-fab { position: fixed; right: 16px; bottom: 16px; z-index: ${Z}; width: 56px; height: 56px; border-radius: 50%; background: #111; color: #fff; border: none; font-size: 20px; cursor: pointer; }
-.ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+.ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; color: inherit; }
 .ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
 .ms-coupon { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #999; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .ms-coupon code { font-weight: 700; letter-spacing: 1px; }
@@ -86,6 +96,12 @@ button { cursor: pointer; }
 .ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
 button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #111; }
 button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
+.ms-form-error { color: #b00020; font-size: 14px; margin: 8px 0; }
+.ms-bar .ms-form-error { color: #ffb4ab; }
+.ms-bar button.ms-c-button { background: #fff; color: #111; }
+.ms-bar button.ms-style-link { background: transparent; color: inherit; }
+.ms-c-email_field, .ms-c-phone_field, .ms-c-input_field { display: block; margin: 8px 0; font-size: 14px; }
+.ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 8px; background: #fff; color: #111; font-size: 16px; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }
@@ -176,8 +192,14 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
 
   const ctx: RenderContext = {
     onAction: (action, node, fields) => {
-      events.onAction(action, node, fields);
       const type = action.type;
+      // Moving on needs this step's fields to be right, as submitting does: the last step sends all of them.
+      if (type === 'next_step' && panelEl && !fieldsAreValid(panelEl)) return;
+      if (type === 'submit_form') {
+        submit(action, node, fields ?? {});
+        return;
+      }
+      void events.onAction(action, node, fields);
       if (type === 'close') dismiss();
       else if (type === 'next_step' || type === 'previous_step') advanceStep(type === 'next_step' ? 1 : -1);
       else if (type === 'open_url' && typeof action.url === 'string' && !options.previewMode) {
@@ -188,24 +210,54 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
             else window.location.assign(url.toString());
           }
         } catch { /* a malformed URL is simply not navigated */ }
-      } else if (type === 'submit_form') {
-        // Optimistic: the visitor sees their own successMessage the instant they submit, regardless of
-        // network — the actual lead submission (popup.ts → runtime.ts's host.submitLead) is fire-and-
-        // forget and never blocks or reverses this. The real server-side acceptance/validation happens
-        // there; this is purely "did the browser accept this click", which it always does.
-        const successMessage = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
-        if (successMessage) showFormSuccess(node.id, successMessage);
       }
     },
   };
 
-  function showFormSuccess(formNodeId: string, message: string): void {
-    const formEl = root.querySelector(`#ms-n-${cssEscape(formNodeId)}`);
-    if (!formEl) return;
+  /** What was typed in the steps already left, so the last one sends it and going back shows it again. */
+  let answers: Record<string, string | boolean> = {};
+  let submitting = false;
+  const copy = FORM_COPY[/^tr\b/i.test(targetDoc.documentElement.lang) ? 'tr' : 'en'];
+
+  /**
+   * Says "thank you" only once the answers are saved. When they are not, the form stays as the visitor filled it in,
+   * with a message, so they can correct it or try again. A caller that sends nothing (the previews) returns no
+   * outcome and gets the success message at once.
+   */
+  function submit(action: Record<string, unknown>, node: PopupNode, fields: Record<string, string | boolean>): void {
+    if (submitting) return;
+    const outcome = events.onAction(action, node, { ...answers, ...fields });
+    const el = root.querySelector<HTMLElement>(`#ms-n-${cssEscape(node.id)}`);
+    if (!outcome) {
+      showSuccess(el, node);
+      return;
+    }
+    submitting = true;
+    root.querySelector('.ms-form-error')?.remove();
+    el?.setAttribute('aria-busy', 'true');
+    void outcome.catch((): LeadOutcome => 'failed').then((result) => {
+      submitting = false;
+      el?.removeAttribute('aria-busy');
+      if (destroyed) return;
+      if (result === 'saved') { showSuccess(el, node); return; }
+      const error = document.createElement('p');
+      error.className = 'ms-form-error';
+      error.setAttribute('role', 'alert');
+      error.textContent = copy[result];
+      if (el?.tagName === 'FORM') el.append(error);
+      else el?.after(error);
+    });
+  }
+
+  /** Replaces the form or, in a design without one, the button that sent the answers. */
+  function showSuccess(el: HTMLElement | null, node: PopupNode): void {
+    if (!el) return;
+    const own = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
     const msg = document.createElement('p');
     msg.className = 'ms-c-form-success';
-    msg.textContent = message;
-    formEl.replaceWith(msg);
+    msg.setAttribute('role', 'status');
+    msg.textContent = own || copy.saved;
+    el.replaceWith(msg);
   }
 
   let stepIndex = 0;
@@ -228,9 +280,15 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     const next = stepIndex + delta;
     if (next < 0 || next >= steps.length) return; // refuse to go past either end, never wraps
     stepIndex = next;
-    const old = panelEl.querySelector('[data-ms-body]');
+    const old = panelEl.querySelector<HTMLElement>('[data-ms-body]');
+    if (old) answers = { ...answers, ...collectFormFields(old) };
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
+    for (const input of Array.from(body.querySelectorAll<HTMLInputElement>('input[name]'))) {
+      const typed = answers[input.name];
+      if (typeof typed === 'boolean') input.checked = typed;
+      else if (typed !== undefined) input.value = typed;
+    }
     old?.replaceWith(body);
     // 8D.5F: the "Step N of M" indicator is only ever created once, in the `multi_step` branch below, as a
     // static text node - without this it silently kept showing "Step 1 of M" for the rest of the visit no

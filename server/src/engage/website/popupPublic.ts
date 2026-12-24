@@ -377,11 +377,16 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     // any other, so the whole path, up to the customer record, can be checked before going live.
     if (await requestAudience(site, req) === 'none') return void send(res, codeReply(403, 'This website is in test mode', 'test_mode'));
 
-    const body = (req.body ?? {}) as { visitorToken?: unknown; versionId?: unknown; fields?: unknown };
+    const body = (req.body ?? {}) as { visitorToken?: unknown; submissionId?: unknown; versionId?: unknown; fields?: unknown };
     const rawVisitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
-    if (!looksLikeVisitorToken(rawVisitorToken)) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
-    const visitor = await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken));
-    if (!visitor) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
+    const visitor = looksLikeVisitorToken(rawVisitorToken)
+      ? await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken))
+      : null;
+    // Most pages have no visitor token, and one can expire or be withdrawn. The answers are saved either way: then the
+    // submission id is what keeps a retry from saving them twice.
+    const submissionId = typeof body.submissionId === 'string' && UUID_RE.test(body.submissionId) ? body.submissionId.toLowerCase() : null;
+    const submitter = visitor ? { visitorId: visitor.id } : submissionId ? { submissionId } : null;
+    if (!submitter) return void send(res, codeReply(400, 'A submission id is required', 'submission_required'));
 
     if (typeof body.versionId !== 'string' || !UUID_RE.test(body.versionId)) {
       return void send(res, codeReply(400, 'A versionId is required', 'invalid'));
@@ -397,7 +402,7 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
 
     const spec = leadSpecFor(live.document);
     const validated = validateLeadFields(spec, rawFields as Record<string, unknown>);
-    const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, visitor.id, validated);
+    const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, submitter, validated);
     send(res, { status: 200, body: { leadId: result.leadId, created: result.created } });
   } catch (err) {
     if (err instanceof WebsiteError) return void send(res, codeReply(err.status, err.message, err.code));

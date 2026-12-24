@@ -4,6 +4,7 @@ import {
   createPopupCampaign, listPopupTemplates,
   type PopupCampaign, type PopupTemplate, type PopupTemplateCategory, type WebsiteInstallation,
 } from '../websiteApi';
+import { startingFrequency } from './PopupDisplaySettings';
 import { Button, Empty, ErrorLine } from '../ui';
 import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
 
@@ -49,7 +50,7 @@ export function TemplateGallery({ installation, onCreated, onCancel }: {
   const create = useMutation({
     mutationFn: (template: PopupTemplate) => {
       setPendingId(template.id);
-      return createPopupCampaign(installation.id, { name: template.name, format: template.format, designDocument: template.document });
+      return createPopupCampaign(installation.id, { name: template.name, format: template.format, designDocument: template.document, frequencyCaps: startingFrequency(template.format), ...(template.trigger ? { trigger: template.trigger } : {}) });
     },
     onSuccess: onCreated,
     onSettled: () => setPendingId(null),

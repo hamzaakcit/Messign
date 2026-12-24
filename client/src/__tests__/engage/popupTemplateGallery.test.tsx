@@ -79,13 +79,14 @@ describe('TemplateGallery', () => {
   it('using a template creates a campaign with the template\'s design document and calls onCreated', async () => {
     mockApi((url, method, body) => {
       if (method === 'GET' && url.endsWith('/engage/website/popup-templates')) {
-        return json({ templates: [template('a', 'acquisition')] });
+        return json({ templates: [{ ...template('a', 'acquisition'), trigger: { type: 'exit_intent' } }] });
       }
       if (method === 'POST' && url.includes(`/engage/website/installations/${SHOP}/popup-campaigns`)) {
         const input = JSON.parse(body) as { name: string; format: string; designDocument: unknown };
         expect(input.name).toBe('Template a');
         expect(input.format).toBe('centered_modal');
         expect(input.designDocument).toEqual(template('a', 'acquisition').document);
+        expect(JSON.parse(body)).toMatchObject({ frequencyCaps: { maxImpressionsPerSession: 1, suppressAfterConversion: true }, trigger: { type: 'exit_intent' } });
         return json({ id: 'new-campaign', name: input.name, status: 'draft' });
       }
       return json({}, 404);

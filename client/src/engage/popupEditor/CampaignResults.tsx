@@ -7,6 +7,7 @@ import {
   unschedulePopupCampaign, updatePopupVariant,
   type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
+import { PopupDisplaySettings } from './PopupDisplaySettings';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
 
 /**
@@ -412,6 +413,7 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
       </div>
 
       <CampaignLifecycle installation={installation} campaign={campaign} />
+      <PopupDisplaySettings installation={installation} campaign={campaign} />
 
       {stats.isPending && <div className="h-16 animate-pulse rounded-lg bg-app-muted/15" aria-busy="true" data-testid="popup-results-stats-loading" />}
       {stats.isError && <ErrorLine error={stats.error} />}
