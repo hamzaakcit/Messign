@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Public site · Sprint 09, Solutions (first slice)
+- **Done:** a Solutions overview, three industry pages (e-commerce, fashion, beauty) and two goal pages (cart recovery, retention), in English and Turkish, noindex. One switch changes brand, picture, messages and automations together. The Experience Center has a fourth sample, a fictional knitwear brand.
+- **No server change and no migration.** Notes, claims and evidence: `docs/public-site/review/sprint-09/README.md`.
+- **Remaining:** retail, electronics, home, travel; acquisition, conversion, loyalty, social growth. They need pictures first (listed in the notes).
+- **Needs a person:** native read of the Turkish text; screen reader, real phone and Safari.
+
 ## 2026-12-24 · Deleting and downloading one customer's data (WP-35)
 - **Done:** on a customer's page, an admin can download everything stored about them as one file, or delete it. Deleting takes typing the customer ID (ADR-034, migration 170).
 - **After a deletion:** no engage table holds anything that says who it was. A test searches every table for the person's addresses, name, IP address, page views and form answers. Consent and message records stay without the person.

@@ -47,6 +47,10 @@ const en = {
       direct: { subject: 'New: the Safari Runner', headline: 'The Safari Runner is here.', body: 'A new shoe for the run before work. See it today.', button: 'See the shoe' },
       warm: { subject: 'Good morning, runner', headline: 'See you out there.', body: 'Those early runs are yours. We made the Safari Runner to keep you company.', button: 'Meet the shoe' },
     },
+    knit: {
+      direct: { subject: 'New: the Harbour Sweater', headline: 'The Harbour Sweater is here.', body: 'A ribbed sweater in oatmeal. The first of our new season.', button: 'See the sweater' },
+      warm: { subject: 'For when it gets cooler', headline: 'Stay out a little longer.', body: 'Evenings are getting cooler. We knitted the Harbour Sweater for those.', button: 'Try it on' },
+    },
   } satisfies Record<SampleId, Record<Exclude<Tone, 'idea'>, Voice>>,
 };
 export type BrandCopy = typeof en;
@@ -93,6 +97,10 @@ const tr: BrandCopy = {
     runner: {
       direct: { subject: 'Yeni: Safari Runner', headline: 'Safari Runner geldi.', body: 'İşten önceki koşu için yeni bir ayakkabı. Bugün inceleyin.', button: 'Ayakkabıyı inceleyin' },
       warm: { subject: 'Günaydın, koşucu', headline: 'Yolda görüşürüz.', body: 'O erken koşular sizin. Safari Runner’ı size eşlik etsin diye hazırladık.', button: 'Ayakkabıyla tanışın' },
+    },
+    knit: {
+      direct: { subject: 'Yeni: Liman Kazak', headline: 'Liman Kazak geldi.', body: 'Yulaf renginde, fitilli bir kazak. Yeni sezonun ilk parçası.', button: 'Kazağı inceleyin' },
+      warm: { subject: 'Hava serinlerken', headline: 'Biraz daha dışarıda kalın.', body: 'Akşamlar serinliyor. Liman Kazak’ı o akşamlar için ördük.', button: 'Kazağa bakın' },
     },
   },
 };

@@ -11,7 +11,7 @@ type Catalog = {
   experience: string; getStarted: string; accountAccess: string;
   examples: {
     cart: string; emailWhatsApp: string; prompt: string; socialLine: string; importLabel: string;
-    outcomes: Record<'engagement' | 'automation' | 'enterprise', { title: string; signal: string; result: string }>;
+    outcomes: Record<'engagement' | 'automation' | 'enterprise' | 'retention', { title: string; signal: string; result: string }>;
   };
 };
 
@@ -26,6 +26,7 @@ export const enNavigation = {
       engagement: { title: 'Recover a cart', signal: 'Cart left behind', result: 'Return to checkout' },
       automation: { title: 'Respond to an event', signal: 'Cart updated', result: 'Journey starts' },
       enterprise: { title: 'Review before sending', signal: 'Draft prepared', result: 'Approved for launch' },
+      retention: { title: 'Bring a customer back', signal: 'No order for a while', result: 'A reason to return' },
     },
   },
   menus: {
@@ -96,6 +97,7 @@ export const trNavigation: Catalog = {
       engagement: { title: 'Sepeti geri kazanın', signal: 'Sepet terk edildi', result: 'Ödemeye dönüş' },
       automation: { title: 'Bir olaya yanıt verin', signal: 'Sepet güncellendi', result: 'Yolculuk başlar' },
       enterprise: { title: 'Gönderimden önce inceleyin', signal: 'Taslak hazırlandı', result: 'Yayın onayı' },
+      retention: { title: 'Müşteriyi geri getirin', signal: 'Bir süredir sipariş yok', result: 'Dönmek için bir neden' },
     },
   },
   menus: {

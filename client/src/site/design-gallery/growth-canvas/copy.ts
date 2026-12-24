@@ -77,7 +77,7 @@ const en = {
   },
   close: 'Great things start with a connection.',
   solutions: {
-    label: 'Solutions', description: 'Start from the goal that matters to your team.', contact: 'Contact us',
+    label: 'Solutions', description: 'Start from the goal that matters to your team.', contact: 'Contact us', industries: 'By industry', all: 'All solutions',
     goals: {
       engagement: { name: 'Customer engagement', detail: 'Profiles, consent, segments and templates in one workspace.' },
       automation: { name: 'Automation', detail: 'Journeys that wait for approval before they run.' },
@@ -153,7 +153,7 @@ const tr: GrowthCopy = {
   },
   close: 'Güzel şeyler bir bağlantıyla başlar.',
   solutions: {
-    label: 'Çözümler', description: 'Ekibiniz için önemli olan hedeften başlayın.', contact: 'Bize ulaşın',
+    label: 'Çözümler', description: 'Ekibiniz için önemli olan hedeften başlayın.', contact: 'Bize ulaşın', industries: 'Sektöre göre', all: 'Tüm çözümler',
     goals: {
       engagement: { name: 'Müşteri etkileşimi', detail: 'Profiller, izinler, segmentler ve şablonlar tek çalışma alanında.' },
       automation: { name: 'Otomasyon', detail: 'Yayına alınmadan önce onay bekleyen yolculuklar.' },

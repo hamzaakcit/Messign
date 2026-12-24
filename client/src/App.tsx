@@ -20,6 +20,7 @@ import { SiteNotFound } from '@/site/NotFoundPage';
 import { publicLocaleRoutes, unavailableLocaleRoutes } from '@/site/PublicLocaleRoutes';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
 import { experiencePaths } from '@/site/growth/experiencePaths';
+import { solutionPaths } from '@/site/growth/solutionPaths';
 import { GROWTH_LOCALES } from '@/site/growth/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
 import { PublicReleaseRoutes } from '@/site/release/PublicReleaseRoutes';
@@ -31,6 +32,7 @@ import { SurfaceGate } from '@/engage/SurfaceGate';
 
 const GrowthRedirect = lazy(() => import('@/site/growth/GrowthRedirect').then((m) => ({ default: m.GrowthRedirect })));
 const GrowthPage = lazy(() => import('@/site/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
+const SolutionsPage = lazy(() => import('@/site/growth/SolutionsPage').then((m) => ({ default: m.SolutionsPage })));
 const LucyStudioPage = lazy(() => import('@/site/growth/LucyStudioPage').then((m) => ({ default: m.LucyStudioPage })));
 const EmailMarketingPage = lazy(() => import('@/site/growth/EmailMarketingPage').then((m) => ({ default: m.EmailMarketingPage })));
 const WhatsappPage = lazy(() => import('@/site/growth/WhatsappPage').then((m) => ({ default: m.WhatsappPage })));
@@ -198,9 +200,8 @@ function App() {
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/company" element={<CompanyPage />} />
           <Route path="/contact" element={<ContactPage />} />
-          {/* Public not-found: the public address spaces and the bare solutions address. Workspace paths are not listed here. */}
+          {/* Public not-found: the public address spaces. Workspace paths are not listed here. */}
           <Route path="/not-found" element={<SiteNotFound />} />
-          <Route path="/solutions" element={<SiteNotFound />} />
           <Route path="/engage/*" element={<SiteNotFound />} />
           <Route path="/developers/*" element={<SiteNotFound />} />
           <Route path="/company/*" element={<SiteNotFound />} />
@@ -234,6 +235,8 @@ function App() {
           <Route key={path} path={path} element={<Suspense fallback={null}><IntelligencePage /></Suspense>} />)}
         {experiencePaths.flatMap((page) => [`/${page}`, ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/${page}`)]).map((path) =>
           <Route key={path} path={path} element={<Suspense fallback={null}><ExperiencePage /></Suspense>} />)}
+        {solutionPaths.flatMap((page) => [`/${page}`, ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/${page}`)]).map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><SolutionsPage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />

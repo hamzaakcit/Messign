@@ -17,6 +17,7 @@ export const sampleColours: Record<SampleId, Record<ColourKey, string>> = {
   ritual: { main: '#4b2862', second: '#ffffff' },
   night: { main: '#4b2862', second: '#ffffff' },
   runner: { main: '#123a9c', second: '#ffffff' },
+  knit: { main: '#5b4028', second: '#ffffff' },
 };
 
 /** #abc, abc, #aabbcc or aabbcc as #aabbcc; anything else is null. */

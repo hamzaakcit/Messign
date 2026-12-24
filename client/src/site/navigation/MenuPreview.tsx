@@ -9,7 +9,7 @@ const ENGAGE_STEPS = {
 } as const satisfies Partial<Record<ItemId, number>>;
 
 const outcomeKey = (selected: ItemId | null) =>
-  selected === 'automationGoal' ? 'automation' : selected === 'enterprise' ? 'enterprise' : 'engagement';
+  selected === 'automationGoal' ? 'automation' : selected === 'enterprise' || selected === 'retention' ? selected : 'engagement';
 
 export function MenuPreview({ menu, selected, campaignImage = '/nav-campaign.webp' }: {
   menu: Exclude<MenuId, 'company'>;

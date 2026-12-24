@@ -10,11 +10,13 @@ import './pushDemo.css';
 type Permission = 'idle' | 'asking' | 'allowed' | 'blocked';
 
 /** A browser notification, drawn in HTML. `action` is its button. */
-export function Notification({ t, title, body, action }: { t: PushDemoCopy; title: string; body: string; action: React.ReactNode }) {
+export function Notification({ t, title, body, action, image = campaignArt.email, initial = 'A' }: {
+  t: Pick<PushDemoCopy, 'site'>; title: string; body: string; action: React.ReactNode; image?: string; initial?: string;
+}) {
   return <div className="gc-push-note">
-    <span className="gc-push-icon" aria-hidden="true">A</span>
+    <span className="gc-push-icon" aria-hidden="true">{initial}</span>
     <p><b>{title}</b><span>{body}</span><small lang="en" dir="ltr">{t.site}</small></p>
-    <img src={campaignArt.email} alt="" width="960" height="720" loading="lazy" decoding="async" />
+    <img src={image} alt="" width="960" height="720" loading="lazy" decoding="async" />
     {action}
   </div>;
 }
