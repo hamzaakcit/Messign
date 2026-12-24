@@ -47,15 +47,13 @@ describe('form submitAction (migration 162 companion: previously ignored by the 
     expect(event.defaultPrevented).toBe(true); // this.preventDefault() is unconditional, regardless of submitAction
     expect(calls).toEqual([{ action: { type: 'open_url', url: 'https://example.com' }, node: formNode }]);
   });
-  it('still does nothing for submit_form itself - no lead-capture backend exists yet (Phase 8H)', () => {
-    const calls: unknown[] = [];
+  it('for submit_form, passes the form node, action, and nothing else when the form has no fields', () => {
+    const calls: Array<{ action: Record<string, unknown>; n: PopupNode; fields: unknown }> = [];
     const formNode = node({ type: 'form', props: { submitAction: { type: 'submit_form' } } });
-    const formCtx: RenderContext = { onAction: (action, n) => calls.push({ action, n }) };
+    const formCtx: RenderContext = { onAction: (action, n, fields) => calls.push({ action, n, fields }) };
     const el = renderNode(formNode, formCtx) as HTMLFormElement;
     el.dispatchEvent(new Event('submit', { cancelable: true }));
-    // onAction is still called (the caller decides what submit_form does; popupPlacement.ts's handler
-    // leaves it a deliberate no-op) - what must never happen is the renderer itself inventing a result.
-    expect(calls).toEqual([{ action: { type: 'submit_form' }, n: formNode }]);
+    expect(calls).toEqual([{ action: { type: 'submit_form' }, n: formNode, fields: {} }]);
   });
   it('does not call onAction, and does not throw, when submitAction is missing or malformed', () => {
     const calls: unknown[] = [];
@@ -63,6 +61,44 @@ describe('form submitAction (migration 162 companion: previously ignored by the 
     const el = renderNode(node({ type: 'form', props: {} }), formCtx) as HTMLFormElement;
     expect(() => el.dispatchEvent(new Event('submit', { cancelable: true }))).not.toThrow();
     expect(calls).toEqual([]);
+  });
+});
+
+describe('Phase 8H: submit_form collects the real DOM field values (never the design document)', () => {
+  it('collects a text/email/phone field by its name, trimmed, only when non-empty, plus a checkbox\'s checked state', () => {
+    const formNode = node({
+      type: 'form',
+      props: { submitAction: { type: 'submit_form' } },
+      children: [
+        node({ type: 'email_field', props: { name: 'email', label: 'Email' } }),
+        node({ type: 'input_field', props: { name: 'first_name', label: 'First name' } }),
+        node({ type: 'input_field', props: { name: 'notes', label: 'Notes' } }),
+        node({ type: 'checkbox', props: { name: 'subscribe', label: 'Subscribe' } }),
+        node({ type: 'consent_checkbox', props: { category: 'website_marketing', label: 'OK' } }),
+      ],
+    });
+    const calls: Array<{ fields?: Record<string, string | boolean> }> = [];
+    const formCtx: RenderContext = { onAction: (_a, _n, fields) => calls.push({ fields }) };
+    const el = renderNode(formNode, formCtx) as HTMLFormElement;
+    (el.querySelector('input[name="email"]') as HTMLInputElement).value = '  shopper@example.com  ';
+    (el.querySelector('input[name="first_name"]') as HTMLInputElement).value = 'Ada';
+    // "notes" left blank on purpose - an untouched optional field must not become an empty-string answer.
+    (el.querySelector('input[name="subscribe"]') as HTMLInputElement).checked = true;
+    (el.querySelector('input[name="consent_website_marketing"]') as HTMLInputElement).checked = false;
+    el.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(calls).toEqual([{ fields: { email: 'shopper@example.com', first_name: 'Ada', subscribe: true, consent_website_marketing: false } }]);
+  });
+  it('passes undefined fields for a non-submit_form action, even from inside a form', () => {
+    const formNode = node({
+      type: 'form',
+      props: { submitAction: { type: 'close' } },
+      children: [node({ type: 'input_field', props: { name: 'first_name' } })],
+    });
+    const calls: Array<{ fields?: Record<string, string | boolean> }> = [];
+    const formCtx: RenderContext = { onAction: (_a, _n, fields) => calls.push({ fields }) };
+    const el = renderNode(formNode, formCtx) as HTMLFormElement;
+    el.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(calls).toEqual([{ fields: undefined }]);
   });
 });
 

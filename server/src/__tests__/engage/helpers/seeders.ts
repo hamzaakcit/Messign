@@ -397,16 +397,58 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, 'Seed campaign')`,
       [org, id]);
   },
-  website_popup_campaign_versions: async (c, org) => {
+  website_popup_campaign_variants: async (c, org) => {
     const id = await seedWebsiteInstallation(c, org);
     const campaign = await c.query<{ id: string }>(
       `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name)
        VALUES ($1, $2, 'Seed campaign') RETURNING id`,
       [org, id]);
     await c.query(
-      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, version, format, design_document)
-       VALUES ($1, $2, 1, 'centered_modal', '{"schemaVersion":"popup-v1","root":{"id":"root","type":"container","props":{}}}'::jsonb)`,
+      `INSERT INTO engage.website_popup_campaign_variants (organization_id, campaign_id, name, position)
+       VALUES ($1, $2, 'Control', 0)`,
       [org, campaign.rows[0]!.id]);
+  },
+  website_popup_campaign_versions: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    const campaign = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name)
+       VALUES ($1, $2, 'Seed campaign') RETURNING id`,
+      [org, id]);
+    const variant = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaign_variants (organization_id, campaign_id, name, position)
+       VALUES ($1, $2, 'Control', 0) RETURNING id`,
+      [org, campaign.rows[0]!.id]);
+    await c.query(
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, variant_id, version, format, design_document)
+       VALUES ($1, $2, $3, 1, 'centered_modal', '{"schemaVersion":"popup-v1","root":{"id":"root","type":"container","props":{}}}'::jsonb)`,
+      [org, campaign.rows[0]!.id, variant.rows[0]!.id]);
+  },
+  website_popup_leads: async (c, org) => {
+    const id = await seedWebsiteInstallation(c, org);
+    const campaign = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name)
+       VALUES ($1, $2, 'Seed campaign') RETURNING id`,
+      [org, id]);
+    const variant = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaign_variants (organization_id, campaign_id, name, position)
+       VALUES ($1, $2, 'Control', 0) RETURNING id`,
+      [org, campaign.rows[0]!.id]);
+    const version = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, variant_id, version, format, design_document)
+       VALUES ($1, $2, $3, 1, 'centered_modal', '{"schemaVersion":"popup-v1","root":{"id":"root","type":"container","props":{}}}'::jsonb)
+       RETURNING id`,
+      [org, campaign.rows[0]!.id, variant.rows[0]!.id]);
+    const visitor = await c.query<{ id: string }>(
+      `INSERT INTO engage.website_visitors (
+         id, organization_id, installation_id, token_prefix, visitor_hash, environment, expires_at, creation_id
+       ) VALUES (gen_random_uuid(), $1, $2, 'mvi_seedtok1', $3, 'production', now() + interval '180 days', gen_random_uuid())
+       RETURNING id`,
+      [org, id, randomHash()]);
+    const profile = await seedProfile(c, org);
+    await c.query(
+      `INSERT INTO engage.website_popup_leads (organization_id, installation_id, campaign_id, version_id, visitor_id, profile_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [org, id, campaign.rows[0]!.id, version.rows[0]!.id, visitor.rows[0]!.id, profile]);
   },
 };
 

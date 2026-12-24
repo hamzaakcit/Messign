@@ -8,6 +8,11 @@ export function joinTxt(records: string[][]): string[] {
 
 export type DnsMatch = 'match' | 'absent' | 'ambiguous' | 'mismatch';
 
+/** The TXT value for a challenge token, as the admin screen shows it. */
+export function verificationDnsValue(token: string): string {
+  return `messign-site-verify=${token}`;
+}
+
 /** Exactly one TXT record at the dedicated name, equal to `messign-site-verify=<token>`. */
 export function matchVerificationTxt(records: string[][], token: string): DnsMatch {
   const found = joinTxt(records).filter((r) => r.startsWith('messign-site-verify='));

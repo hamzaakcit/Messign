@@ -53,6 +53,16 @@ export function pushClickIpLimit(): number { return cap(process.env.ENGAGE_WEBSI
 export function pushTestSendInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_TEST_SEND_PER_INSTALL_MIN, 10); }
 export function popupFetchIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_IP, 60); }
 export function popupFetchInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_INSTALL_MIN, 240); }
+// Lower than the fetch limits on purpose — a real visitor submits a given lead form at most a handful of
+// times per minute (typos, retries), nothing like the rate a fetch (page load) can happen at.
+export function popupLeadIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_LEAD_PER_IP, 10); }
+export function popupLeadInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_LEAD_PER_INSTALL_MIN, 60); }
+export function popupLeadInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_LEAD_PER_INSTALL_DAY, 5_000); }
+// Preview-link minting (admin action) mirrors pushTestSendInstallMinuteLimit's low per-install rate; the
+// public preview-fetch endpoint it hands a token to is capped like any other public popup read.
+export function popupPreviewLinkInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_PREVIEW_LINK_PER_INSTALL_MIN, 20); }
+export function popupPreviewFetchIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_PREVIEW_FETCH_PER_IP, 60); }
+export function popupPreviewFetchInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_PREVIEW_FETCH_PER_INSTALL_MIN, 60); }
 
 function allow(key: string, limit: number, now = Date.now()): boolean {
   if (buckets.size > 20_000) {
@@ -174,4 +184,21 @@ export function allowPopupFetchIp(ip: string): boolean {
 }
 export function allowPopupFetchInstall(installationId: string): boolean {
   return allow(`popup-fetch-inst:${installationId}`, popupFetchInstallMinuteLimit());
+}
+
+export function allowPopupLeadIp(ip: string): boolean {
+  return allow(`popup-lead:${ip}`, popupLeadIpLimit());
+}
+export function allowPopupLeadInstall(installationId: string): boolean {
+  return allow(`popup-lead-inst:${installationId}`, popupLeadInstallMinuteLimit());
+}
+
+export function allowPopupPreviewLinkInstall(installationId: string): boolean {
+  return allow(`popup-preview-link-inst:${installationId}`, popupPreviewLinkInstallMinuteLimit());
+}
+export function allowPopupPreviewFetchIp(ip: string): boolean {
+  return allow(`popup-preview-fetch:${ip}`, popupPreviewFetchIpLimit());
+}
+export function allowPopupPreviewFetchInstall(installationId: string): boolean {
+  return allow(`popup-preview-fetch-inst:${installationId}`, popupPreviewFetchInstallMinuteLimit());
 }

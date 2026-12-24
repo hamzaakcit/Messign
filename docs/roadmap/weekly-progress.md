@@ -4,7 +4,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 
 ## 2026-12-24 · Consent bar in Turkish
 - **Done:** the website consent bar and preferences center can be shown in Turkish with `Messign('consentBanner', { locale: 'tr' })`. All of its words are in one catalog (`sdk/src/bannerCopy.ts`). English stays the default, an unknown value shows English, and `<html lang>` is not followed, so no existing site changes by itself. Options are documented in `docs/engagement-platform/SDK.md`. No migration; what is sent and stored is unchanged.
-- **Remaining:** a native speaker has to review the Turkish text. The tenant screen shows no banner snippet, so there was nothing to add there.
+- **Remaining:** a native speaker has to review the Turkish text. The site code in **Website → Setup** shows pop-ups only, not the consent bar, so there was no banner snippet to extend.
+
+## 2026-12-24 · WP 8D.9 · "Add website" and Setup screen
+- **Why:** on the live site the Website tab said "No website installations yet." with no way to add one, so pop-ups, push and consent policies could not be opened by anyone. The admin API was complete; no screen called it.
+- **Done:** an Add website form and a Setup area (`WebsiteSetup.tsx`): domain proof by DNS or file, the site code, turn on/off. Server: `GET /website/installations` also returns the server's `environment`; issuing a code also returns the DNS name, DNS value and file address; a verification file may end with a newline. No migration.
+- **Verified:** a browser test goes from Add website to a pop-up on a shop page that carries the exact code the screen shows (`e2e-engage/website-setup.spec.ts`).
+- **Needs on the server:** `ENGAGE_WEBSITE_ENVIRONMENT=production`. Without it the screen says adding websites is not switched on.
+- **Found, not fixed:** (1) an installation's test mode does not hide pop-ups from visitors, so the screen has no test/live switch; (2) turning a website off does not stop push messages that are already queued; (3) domain proof lasts 30 days, nothing renews it or warns by email, and pop-ups stop when it lapses; (4) a pop-up form drops answers silently when the page has no visitor token.
 
 ## 2026-12-22 · Web push obeys the send switches
 - **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.

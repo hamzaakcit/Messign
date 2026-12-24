@@ -213,6 +213,12 @@ describe.skipIf(!adminUrl)('website installations (real Postgres, HTTP)', () => 
     const first = await app.http(`/website/installations/${id}/verification`, { token: t.admin, body: {} });
     expect(first.status).toBe(201);
     expect(String(first.json.challengeToken)).toMatch(/^msv_/);
+    // The screen shows these as they are, so they have to be what the check looks for.
+    expect(first.json).toMatchObject({
+      dnsName: `_messign-site.${new URL(origin).hostname}`,
+      dnsValue: `messign-site-verify=${String(first.json.challengeToken)}`,
+      fileUrl: `${origin}/.well-known/messign-site.txt`,
+    });
     expect((await app.http(`/website/installations/${id}/verification`, { token: t.admin, body: {} })).status).toBe(429);
     await f.admin.query(`UPDATE engage.website_installations SET verification_challenge_set_at = now() - interval '1 minute' WHERE id = $1`, [id]);
     const second = await app.http(`/website/installations/${id}/verification`, { token: t.admin, body: {} });
@@ -242,6 +248,26 @@ describe.skipIf(!adminUrl)('website installations (real Postgres, HTTP)', () => 
     expect(expired.status).toBe(409);
     expect(expired.json.code).toBe('challenge_expired');
     expect((await app.http(`/website/installations/${id}`, { method: 'GET', token: t.admin })).json.verificationStatus).toBe('verified');
+  });
+
+  it('accepts a verification file that a text editor ended with a newline', async () => {
+    const t = await tenant();
+    const id = String((await create(t)).json.id);
+    const issued = await app.http(`/website/installations/${id}/verification`, { token: t.admin, body: {} });
+    websiteVerifyDeps.fetchFile = async () => ({ body: Buffer.from(`${String(issued.json.challengeToken)}\r\n`) });
+    const check = await app.http(`/website/installations/${id}/verification/check`, { token: t.admin, body: { method: 'file' } });
+    expect(check.json).toMatchObject({ passed: true, code: 'match' });
+  });
+
+  it('tells the admin screen which environment this server adds websites for, or that it adds none', async () => {
+    const t = await tenant();
+    expect((await app.http('/website/installations', { method: 'GET', token: t.admin })).json).toEqual({ installations: [], environment: 'production' });
+    delete process.env.ENGAGE_WEBSITE_ENVIRONMENT;
+    try {
+      expect((await app.http('/website/installations', { method: 'GET', token: t.admin })).json).toEqual({ installations: [], environment: null });
+    } finally {
+      process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
+    }
   });
 
   it('does not open a verification window when the challenge is replaced during the check', async () => {

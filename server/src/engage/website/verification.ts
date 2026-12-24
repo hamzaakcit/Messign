@@ -1,7 +1,7 @@
 import { withEngageTenant } from '../db.js';
 import { WebsiteError } from './errors.js';
-import { fetchVerificationBody } from './filePin.js';
-import { verificationDnsName } from './dnsVerify.js';
+import { VERIFICATION_FILE_PATH, fetchVerificationBody } from './filePin.js';
+import { verificationDnsName, verificationDnsValue } from './dnsVerify.js';
 import { CHALLENGE_MIN_INTERVAL_MS, CHALLENGE_TTL_MS, FILE_TIMEOUT_MS, VERIFICATION_TTL_MS, generateChallenge, hashEquals } from './tokens.js';
 import type { AddressResolver } from './filePin.js';
 import { systemTxtResolver, type TxtResolver } from './dnsVerify.js';
@@ -25,12 +25,21 @@ export const websiteVerifyDeps: {
   addresses: undefined,
 };
 
-export async function issueChallenge(orgId: string, userId: string, installationId: string, now = new Date()): Promise<{ challengeToken: string; expiresAt: string }> {
+export interface IssuedChallenge {
+  challengeToken: string;
+  expiresAt: string;
+  /** Exactly what `checkVerification` will look for, so no client has to rebuild it. */
+  dnsName: string;
+  dnsValue: string;
+  fileUrl: string;
+}
+
+export async function issueChallenge(orgId: string, userId: string, installationId: string, now = new Date()): Promise<IssuedChallenge> {
   const token = generateChallenge();
   const expires = new Date(now.getTime() + CHALLENGE_TTL_MS);
   const row = await withEngageTenant(orgId, async (c) => {
-    const cur = await c.query<{ verification_challenge_set_at: Date | null }>(
-      `SELECT verification_challenge_set_at FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR UPDATE`,
+    const cur = await c.query<{ origin: string; verification_challenge_set_at: Date | null }>(
+      `SELECT origin, verification_challenge_set_at FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR UPDATE`,
       [orgId, installationId],
     );
     const existing = cur.rows[0];
@@ -44,12 +53,18 @@ export async function issueChallenge(orgId: string, userId: string, installation
         WHERE organization_id = $1 AND id = $2`,
       [orgId, installationId, token.hash, expires, now],
     );
-    return 'ok' as const;
+    return { origin: existing.origin };
   });
   if (row === 'missing') throw new WebsiteError(404, 'Installation not found', 'not_found');
   if (row === 'throttled') throw new WebsiteError(429, 'A challenge was issued a moment ago', 'challenge_throttled');
   logInfo('website challenge issued', { installationId });
-  return { challengeToken: token.plaintext, expiresAt: expires.toISOString() };
+  return {
+    challengeToken: token.plaintext,
+    expiresAt: expires.toISOString(),
+    dnsName: verificationDnsName(new URL(row.origin).hostname),
+    dnsValue: verificationDnsValue(token.plaintext),
+    fileUrl: `${row.origin}${VERIFICATION_FILE_PATH}`,
+  };
 }
 
 export async function listChecks(orgId: string, installationId: string): Promise<CheckView[]> {
@@ -161,6 +176,7 @@ async function readFile(origin: string, hash: string): Promise<string> {
   const fetchFile = websiteVerifyDeps.fetchFile ?? fetchVerificationBody;
   const result = await fetchFile(origin, { timeoutMs: FILE_TIMEOUT_MS, resolver: websiteVerifyDeps.addresses, allowLoopback });
   if ('error' in result) return result.error;
-  const body = result.body.toString('utf8');
+  // Text editors end a file with a newline. The token itself never contains whitespace.
+  const body = result.body.toString('utf8').trim();
   return hashEquals(hash, body) ? 'match' : 'mismatch';
 }

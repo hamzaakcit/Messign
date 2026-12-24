@@ -705,6 +705,29 @@ describe('popup editor: draft recovery (8D.6B)', () => {
     expect(readRecoverySnapshot(campaign().id)).toBeNull();
   });
 
+  it('keeps a separate snapshot per A/B variant: opening one variant neither offers nor clears another draft\'s', async () => {
+    const variantDraft: PopupVersion = { ...draft(), id: 'draft-b' };
+    const withVariant = {
+      ...campaign(),
+      variants: [{
+        id: 'var-b', name: 'Challenger', trafficWeight: 50, status: 'running' as const, isWinner: false, position: 1,
+        createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', draft: variantDraft, current: null,
+      }],
+    } as PopupCampaign;
+    saveRecoverySnapshot(campaign().id, {
+      draftId: draft().id, revision: draft().revision, document: documentWithHeadings(2), savedAt: '2026-06-01T10:00:00Z',
+    });
+    render(
+      <QueryClientProvider client={client()}>
+        <PopupEditorShell installation={INSTALLATION} campaign={withVariant} variantId="var-b" onExit={vi.fn()} onSaved={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await insertHeading();
+    await waitFor(() => expect(readRecoverySnapshot(`${campaign().id}:var-b`)?.draftId).toBe('draft-b'));
+    expect(screen.queryByTestId('popup-recovery-banner')).toBeNull();
+    expect(readRecoverySnapshot(campaign().id)?.document).toEqual(documentWithHeadings(2));
+  });
+
   it('explicitly discarding unsaved changes on exit also clears the recovery snapshot', async () => {
     renderShell(vi.fn(), vi.fn());
     await insertHeading();

@@ -436,6 +436,75 @@ describe.skipIf(!adminUrl)('website popup campaigns (real Postgres, HTTP)', () =
     expect(still.json.status).toBe('draft');
   });
 
+  it('PUT .../settings updates audienceRule/trigger/frequencyCaps/priority independently, partial updates leave the rest untouched', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+
+    const r1 = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/settings`, {
+      token: t.admin, method: 'PUT', body: { priority: 400 },
+    });
+    expect(r1.status).toBe(200);
+    expect(r1.json.priority).toBe(400);
+    expect(r1.json.audienceRule).toEqual({ all: true });
+    expect(r1.json.trigger).toEqual({ type: 'page_load' });
+
+    const r2 = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/settings`, {
+      token: t.admin, method: 'PUT',
+      body: {
+        audienceRule: { device: { type: 'mobile' } },
+        trigger: { type: 'delay', afterSeconds: 5 },
+        frequencyCaps: { maxImpressionsPerSession: 2 },
+      },
+    });
+    expect(r2.status).toBe(200);
+    expect(r2.json.audienceRule).toEqual({ device: { type: 'mobile' } });
+    expect(r2.json.trigger).toEqual({ type: 'delay', afterSeconds: 5 });
+    expect(r2.json.frequencyCaps).toEqual({ maxImpressionsPerSession: 2 });
+    // priority from the first update is untouched by the second, which didn't mention it.
+    expect(r2.json.priority).toBe(400);
+
+    const r3 = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/settings`, { token: t.admin, method: 'PUT', body: {} });
+    expect(r3.status).toBe(200);
+    expect(r3.json.priority).toBe(400);
+  });
+
+  it('PUT .../settings rejects an invalid priority or audienceRule rather than silently coercing it', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const created = await createCampaign(t, inst);
+    const campaignId = created.json.id as string;
+
+    const badPriority = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/settings`, {
+      token: t.admin, method: 'PUT', body: { priority: 1001 },
+    });
+    expect(badPriority.status).toBe(400);
+    const badRule = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/settings`, {
+      token: t.admin, method: 'PUT', body: { audienceRule: { not_a_real_leaf: true } },
+    });
+    expect(badRule.status).toBe(400);
+
+    const still = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}`, { token: t.admin, method: 'GET' });
+    expect(still.json.priority).toBe(0);
+  });
+
+  it('a tenant cannot update another tenant\'s campaign settings', async () => {
+    const owner = await tenant();
+    const attacker = await tenant();
+    const inst = await install(owner);
+    const created = await createCampaign(owner, inst);
+    const campaignId = created.json.id as string;
+
+    const r = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}/settings`, {
+      token: attacker.admin, method: 'PUT', body: { priority: 999 },
+    });
+    expect(r.status).toBe(404);
+
+    const still = await app.http(`/website/installations/${inst}/popup-campaigns/${campaignId}`, { token: owner.admin, method: 'GET' });
+    expect(still.json.priority).toBe(0);
+  });
+
   it('a tenant cannot create a campaign on another tenant\'s installation, and lists only its own', async () => {
     const owner = await tenant();
     const attacker = await tenant();

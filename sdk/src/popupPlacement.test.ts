@@ -30,9 +30,9 @@ function campaignWithButtonAction(action: Record<string, unknown>): MountableCam
   };
 }
 
-function campaignWithForm(submitAction: Record<string, unknown>): MountableCampaign {
+function campaignWithForm(submitAction: Record<string, unknown>, formProps: Record<string, unknown> = {}): MountableCampaign {
   const field: PopupNode = { id: 'f1', type: 'input_field', props: { name: 'email', label: 'Email' }, children: [] };
-  const form: PopupNode = { id: 'form1', type: 'form', props: { submitAction }, children: [field] };
+  const form: PopupNode = { id: 'form1', type: 'form', props: { submitAction, ...formProps }, children: [field] };
   return {
     campaignId: 'c2', versionId: 'v1', format: 'centered_modal',
     designDocument: { root: { id: 'root', type: 'container', props: {}, children: [form] } } as MountableCampaign['designDocument'],
@@ -135,6 +135,47 @@ describe('mountCampaign action dispatch (open_url / submit_form security contrac
     button.click();
     expect(e.actions).toHaveLength(1);
     expect(document.querySelector('[data-messign-popup="c1"]')).toBeNull();
+  });
+});
+
+describe('Phase 8H: submit_form optimistic successMessage and field pass-through', () => {
+  it('forwards the collected field values to events.onAction on submit_form', () => {
+    const fieldsSeen: Array<Record<string, string | boolean> | undefined> = [];
+    const e: PlacementEvents = {
+      onImpression: () => {}, onOpen: () => {}, onDismiss: () => {},
+      onAction: (_action, _node, fields) => { fieldsSeen.push(fields); },
+    };
+    mountCampaign(campaignWithForm({ type: 'submit_form' }), e);
+    const form = mountedHost('c2').querySelector('form')!;
+    (form.querySelector('input[name="email"]') as HTMLInputElement).value = 'shopper@example.com';
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    expect(fieldsSeen).toEqual([{ email: 'shopper@example.com' }]);
+  });
+
+  it('replaces the form with its successMessage text, without touching any other mounted content', () => {
+    mountCampaign(campaignWithForm({ type: 'submit_form' }, { successMessage: 'Thanks, check your inbox!' }), events());
+    const root = mountedHost('c2');
+    const form = root.querySelector('form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    expect(root.querySelector('form')).toBeNull();
+    expect(root.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks, check your inbox!');
+  });
+
+  it('leaves the form in place when the campaign sets no successMessage', () => {
+    mountCampaign(campaignWithForm({ type: 'submit_form' }), events());
+    const root = mountedHost('c2');
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    expect(root.querySelector('form')).not.toBeNull();
+    expect(root.querySelector('.ms-c-form-success')).toBeNull();
+  });
+
+  it('does not swap in a successMessage for a non-submit_form action, even one configured on the form', () => {
+    mountCampaign(campaignWithForm({ type: 'close' }, { successMessage: 'Thanks!' }), events());
+    const root = mountedHost('c2');
+    root.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    // close() already dismisses and removes the whole host - nothing left to assert the form against,
+    // but the host itself must be gone, not replaced by a stray success message.
+    expect(document.querySelector('[data-messign-popup="c2"]')).toBeNull();
   });
 });
 

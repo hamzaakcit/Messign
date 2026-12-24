@@ -7,6 +7,9 @@ import {
 } from '../websiteApi';
 import { Button, Empty, ErrorLine, Field, Select, formatTime, inputClass } from '../ui';
 import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
+import { TemplateGallery } from './TemplateGallery';
+import { CampaignResults } from './CampaignResults';
+import { PopupAnalyticsSummary } from './PopupAnalyticsSummary';
 
 /**
  * Website pop-up campaign management (Phase 8D.2) — the entry point into the visual editor, following the
@@ -71,7 +74,7 @@ function NewCampaignForm({ installation, onCreated, onCancel }: {
   );
 }
 
-function CampaignRow({ campaign, onOpen }: { campaign: PopupCampaign; onOpen: () => void }): JSX.Element {
+function CampaignRow({ campaign, onOpen, onResults }: { campaign: PopupCampaign; onOpen: () => void; onResults: () => void }): JSX.Element {
   return (
     <div
       role="button"
@@ -85,7 +88,12 @@ function CampaignRow({ campaign, onOpen }: { campaign: PopupCampaign; onOpen: ()
         <p className="truncate text-sm font-medium text-app-text">{campaign.name}</p>
         <p className="text-xs text-app-muted">{CAMPAIGN_FORMAT_LABELS[campaign.draft.format]} · Created {formatTime(campaign.createdAt)}</p>
       </div>
-      <StatusChip status={campaign.status} />
+      <div className="flex shrink-0 items-center gap-2">
+        <span onClick={(e) => e.stopPropagation()}>
+          <Button onClick={onResults} testId={`popup-results-open-${campaign.id}`}>Results</Button>
+        </span>
+        <StatusChip status={campaign.status} />
+      </div>
     </div>
   );
 }
@@ -119,7 +127,11 @@ export function WebsitePopups({ installation, onDirtyChange }: {
   installation: WebsiteInstallation; onDirtyChange?: (dirty: boolean) => void;
 }): JSX.Element {
   const [creating, setCreating] = useState(false);
+  const [browsingTemplates, setBrowsingTemplates] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingVariantId, setEditingVariantId] = useState<string | undefined>(undefined);
+  const [resultsId, setResultsId] = useState<string | null>(null);
+  const [showAnalyticsSummary, setShowAnalyticsSummary] = useState(false);
   const qc = useQueryClient();
   const listKey = ['engage', 'website', 'popup-campaigns', installation.id];
 
@@ -132,11 +144,13 @@ export function WebsitePopups({ installation, onDirtyChange }: {
 
   function afterCreate(campaign: PopupCampaign): void {
     setCreating(false);
+    setBrowsingTemplates(false);
     void qc.invalidateQueries({ queryKey: listKey });
     setEditingId(campaign.id);
   }
   function exitEditor(): void {
     setEditingId(null);
+    setEditingVariantId(undefined);
     void qc.invalidateQueries({ queryKey: listKey });
   }
   function afterSave(updated: PopupCampaign): void {
@@ -153,7 +167,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
     return (
       <Suspense fallback={<div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>}>
         <PopupEditorShell
-          installation={installation} campaign={editing.data} onExit={exitEditor} onSaved={afterSave}
+          installation={installation} campaign={editing.data} variantId={editingVariantId} onExit={exitEditor} onSaved={afterSave}
           onDirtyChange={onDirtyChange}
         />
       </Suspense>
@@ -168,14 +182,29 @@ export function WebsitePopups({ installation, onDirtyChange }: {
     <div className="space-y-4" data-testid="website-popups">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-app-muted">Visual on-site pop-up campaigns for this installation's visitors.</p>
-        {!creating && (
-          <Button kind="primary" onClick={() => setCreating(true)} testId="popup-new">
-            <span className="flex items-center gap-1.5"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> New campaign</span>
-          </Button>
+        {!creating && !browsingTemplates && !showAnalyticsSummary && (
+          <div className="flex gap-2">
+            <Button onClick={() => setShowAnalyticsSummary(true)} testId="popup-analytics-summary-open">Program analytics</Button>
+            <Button onClick={() => setBrowsingTemplates(true)} testId="popup-browse-templates">Browse templates</Button>
+            <Button kind="primary" onClick={() => setCreating(true)} testId="popup-new">
+              <span className="flex items-center gap-1.5"><Plus className="h-3.5 w-3.5" aria-hidden="true" /> New campaign</span>
+            </Button>
+          </div>
         )}
       </div>
 
       {creating && <NewCampaignForm installation={installation} onCreated={afterCreate} onCancel={() => setCreating(false)} />}
+      {browsingTemplates && <TemplateGallery installation={installation} onCreated={afterCreate} onCancel={() => setBrowsingTemplates(false)} />}
+      {showAnalyticsSummary && <PopupAnalyticsSummary installation={installation} onClose={() => setShowAnalyticsSummary(false)} />}
+      {resultsId && list.data && (() => {
+        const campaign = list.data!.find((c) => c.id === resultsId);
+        return campaign ? (
+          <CampaignResults
+            installation={installation} campaign={campaign} onClose={() => setResultsId(null)}
+            onEditVariant={(variantId) => { setResultsId(null); setEditingVariantId(variantId); setEditingId(campaign.id); }}
+          />
+        ) : null;
+      })()}
 
       {list.isPending && (
         <div className="space-y-2" aria-busy="true" aria-label="Loading campaigns" data-testid="popups-loading">
@@ -188,13 +217,13 @@ export function WebsitePopups({ installation, onDirtyChange }: {
           <Button onClick={() => void list.refetch()} testId="popups-retry">Try again</Button>
         </div>
       )}
-      {!list.isPending && !list.isError && list.data!.length === 0 && !creating && (
+      {!list.isPending && !list.isError && list.data!.length === 0 && !creating && !browsingTemplates && (
         <Empty>No pop-up campaigns yet. Create one to design your first on-site campaign.</Empty>
       )}
       {!list.isPending && !list.isError && list.data!.length > 0 && (
         <div className="space-y-2">
           {list.data!.map((campaign) => (
-            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => setEditingId(campaign.id)} />
+            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => setEditingId(campaign.id)} onResults={() => setResultsId(campaign.id)} />
           ))}
         </div>
       )}

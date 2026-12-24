@@ -28,6 +28,7 @@ import {
   parseConsentReceipt,
   parseEventsResult,
   parsePopupCampaignsBody,
+  parsePopupPreviewBody,
   parsePushConfigBody,
   parsePushStatusBody,
   parsePushSubscribeBody,
@@ -47,7 +48,7 @@ import {
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
-import type { FetchCampaignsOutcome, PopupHost } from './popup.js';
+import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
 declare const __MESSIGN_SDK_MAJOR__: string;
@@ -79,6 +80,20 @@ const PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
 const PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 const PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
 const POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
+const popupLeadsPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/leads`;
+const popupPreviewPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/preview`;
+/** Query params an admin's "Preview on site" link carries (§12 of the MVP journey). Read once at boot,
+ * same as `pageUrl()`/`pageReferrer()` already read `location` unconditionally for the real pop-up flow —
+ * this is not the "automatic production campaign activation" requirement §7 forbids (see onPopupPreview's
+ * own comment): it can never surface a real, live campaign, only the one draft named by a token that only
+ * an authenticated admin could have minted. */
+const POPUP_PREVIEW_CAMPAIGN_PARAM = 'messign_popup_preview';
+const POPUP_PREVIEW_TOKEN_PARAM = 'messign_popup_preview_token';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Loose shape check only (6 dot-separated parts: campaignId.organizationId.installationId.expiresAt.
+ * keyId.sig) — the server is the one that actually verifies the signature and expiry; this just avoids a
+ * wasted network round trip for an obviously-garbage query string. */
+const PREVIEW_TOKEN_SHAPE_RE = /^[0-9a-f-]{36}\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[0-9]{1,20}\.[a-z0-9_-]{1,16}\.[A-Za-z0-9_-]{16,64}$/i;
 /** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
  * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
 const PUSH_SW_PATH = '/messign-push-sw.js';
@@ -100,6 +115,7 @@ interface Host {
   location?: { origin?: string; href?: string };
   document?: { referrer?: string; title?: string; visibilityState?: string; addEventListener?: (type: string, listener: () => void) => void };
   localStorage?: Storage;
+  sessionStorage?: Storage;
   fetch?: typeof fetch;
 }
 
@@ -136,6 +152,7 @@ function boot(): void {
     live.q = [];
     host.Messign = live;
     for (const item of queued) dispatch(argsOf(item));
+    maybeStartPopupPreview();
   } catch {
     /* The host page must not see an SDK exception. */
   }
@@ -420,6 +437,217 @@ function store(): Storage | null {
   } catch {
     return null;
   }
+}
+
+/** sessionStorage-backed, not localStorage: Phase 8F trigger state (`page_count`, "has this named event
+ * fired yet") is deliberately per-browser-session, not persisted across visits like the visitor token is. */
+function sessionStore(): Storage | null {
+  try {
+    const storage = (globalThis as Host).sessionStorage;
+    if (!storage) return null;
+    const probe = 'msdk:v1:probe';
+    storage.setItem(probe, '1');
+    storage.removeItem(probe);
+    return storage;
+  } catch {
+    return null;
+  }
+}
+
+function popupPageCountKey(siteKey: string): string {
+  return `msdk:v1:popup:pagecount:${siteKey}`;
+}
+
+/** Bumped once per `Messign('page', ...)` call — the same call sites that already auto-fire `page_view` —
+ * so `page_count` trigger reads a real "pages visited this session" count without any new instrumentation. */
+function bumpPopupPageCount(siteKey: string): void {
+  const storage = sessionStore();
+  if (!storage) return;
+  try {
+    const current = Number(storage.getItem(popupPageCountKey(siteKey)) ?? '0');
+    storage.setItem(popupPageCountKey(siteKey), String((Number.isFinite(current) ? current : 0) + 1));
+  } catch {
+    /* best effort only — page_count simply reads as 1 (its floor) if this failed */
+  }
+}
+
+function readPopupPageCount(siteKey: string): number {
+  const storage = sessionStore();
+  if (!storage) return 1;
+  try {
+    const current = Number(storage.getItem(popupPageCountKey(siteKey)) ?? '0');
+    return Number.isFinite(current) && current > 0 ? current : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function popupEventSeenKey(siteKey: string, name: string): string {
+  return `msdk:v1:popup:evt:${siteKey}:${name}`;
+}
+
+/** Marks a named `Messign('track', name, ...)` event as having fired this session — read back by
+ * `cart_abandonment`'s `cart_add`/`checkout_started` check, which must survive a full navigation from the
+ * product page to checkout (an in-memory flag in the popup chunk alone would not). */
+function markPopupEventSeen(siteKey: string, name: string): void {
+  const storage = sessionStore();
+  if (!storage) return;
+  try {
+    storage.setItem(popupEventSeenKey(siteKey, name), '1');
+  } catch {
+    /* best effort only */
+  }
+}
+
+function wasPopupEventSeen(siteKey: string, name: string): boolean {
+  const storage = sessionStore();
+  if (!storage) return false;
+  try {
+    return storage.getItem(popupEventSeenKey(siteKey, name)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Phase 8G frequency-cap/suppression state. localStorage-backed (not sessionStorage) because
+ * `maxImpressionsPerDay`/`maxImpressionsPerVisitor`/`cooldownMinutes`/suppression all need to survive past
+ * one browser session — only the per-session count (below) is intentionally session-scoped. */
+function popupFrequencyKey(siteKey: string, campaignId: string): string {
+  return `msdk:v1:popup:freq:${siteKey}:${campaignId}`;
+}
+function popupFrequencySessionKey(siteKey: string, campaignId: string): string {
+  return `msdk:v1:popup:freqsession:${siteKey}:${campaignId}`;
+}
+
+interface PopupFrequencyRecord { day: string; dayCount: number; totalCount: number; lastShownAt: number | null; suppressed: boolean }
+
+function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readFrequencyRecord(siteKey: string, campaignId: string): PopupFrequencyRecord {
+  const today = todayKey();
+  const empty: PopupFrequencyRecord = { day: today, dayCount: 0, totalCount: 0, lastShownAt: null, suppressed: false };
+  const storage = store();
+  if (!storage) return empty;
+  try {
+    const raw = storage.getItem(popupFrequencyKey(siteKey, campaignId));
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<PopupFrequencyRecord>;
+    // A stored day-count from a previous calendar day resets to 0 — the whole point of "per day" — while
+    // the lifetime total and suppression flag never reset on their own.
+    const dayCount = parsed.day === today && typeof parsed.dayCount === 'number' ? parsed.dayCount : 0;
+    const totalCount = typeof parsed.totalCount === 'number' ? parsed.totalCount : 0;
+    const lastShownAt = typeof parsed.lastShownAt === 'number' ? parsed.lastShownAt : null;
+    return { day: today, dayCount, totalCount, lastShownAt, suppressed: parsed.suppressed === true };
+  } catch {
+    return empty;
+  }
+}
+
+function writeFrequencyRecord(siteKey: string, campaignId: string, record: PopupFrequencyRecord): void {
+  const storage = store();
+  if (!storage) return;
+  try {
+    storage.setItem(popupFrequencyKey(siteKey, campaignId), JSON.stringify(record));
+  } catch {
+    /* best effort only */
+  }
+}
+
+function readPopupFrequencyState(siteKey: string, campaignId: string): PopupFrequencyState {
+  const record = readFrequencyRecord(siteKey, campaignId);
+  let sessionImpressions = 0;
+  const session = sessionStore();
+  if (session) {
+    try {
+      const raw = Number(session.getItem(popupFrequencySessionKey(siteKey, campaignId)) ?? '0');
+      sessionImpressions = Number.isFinite(raw) && raw > 0 ? raw : 0;
+    } catch {
+      /* leave at 0 */
+    }
+  }
+  return {
+    sessionImpressions, dayImpressions: record.dayCount, totalImpressions: record.totalCount,
+    lastShownAt: record.lastShownAt, suppressed: record.suppressed,
+  };
+}
+
+/** Called from `popup.ts`'s `onImpression` — the moment a campaign actually becomes visible, not when
+ * `mount()` merely starts the attempt (arbitration can still turn that into a no-op). */
+function recordPopupImpression(siteKey: string, campaignId: string): void {
+  const record = readFrequencyRecord(siteKey, campaignId);
+  writeFrequencyRecord(siteKey, campaignId, {
+    ...record, dayCount: record.dayCount + 1, totalCount: record.totalCount + 1, lastShownAt: Date.now(),
+  });
+  const session = sessionStore();
+  if (!session) return;
+  try {
+    const key = popupFrequencySessionKey(siteKey, campaignId);
+    const current = Number(session.getItem(key) ?? '0');
+    session.setItem(key, String((Number.isFinite(current) ? current : 0) + 1));
+  } catch {
+    /* best effort only */
+  }
+}
+
+/** Permanent (until storage is cleared) — `suppressAfterDismiss`/`suppressAfterConversion` in `popup.ts`. */
+function recordPopupSuppression(siteKey: string, campaignId: string): void {
+  writeFrequencyRecord(siteKey, campaignId, { ...readFrequencyRecord(siteKey, campaignId), suppressed: true });
+}
+
+/** Phase 8J A/B testing: this visitor's stable `[0, 1)` bucket fraction per `(siteKey, campaignId)`,
+ * generated once on first eligibility check and reused forever (localStorage, mirroring the frequency-cap
+ * state above) so `pickVariant` (popup.ts) always lands the same visitor in the same variant, across
+ * reloads and the debounced SPA-navigation `refresh()`. Never re-rolled once stored, even if the stored
+ * value looks stale — a visitor's bucket must not change mid-experiment. */
+function popupVariantAssignmentKey(siteKey: string, campaignId: string): string {
+  return `msdk:v1:popup:variant:${siteKey}:${campaignId}`;
+}
+
+function readPopupVariantAssignment(siteKey: string, campaignId: string): number {
+  const storage = store();
+  const key = popupVariantAssignmentKey(siteKey, campaignId);
+  if (storage) {
+    try {
+      const raw = Number(storage.getItem(key));
+      if (Number.isFinite(raw) && raw >= 0 && raw < 1) return raw;
+    } catch {
+      /* fall through to a fresh fraction, best effort only */
+    }
+  }
+  const fraction = Math.random();
+  if (storage) {
+    try {
+      storage.setItem(key, String(fraction));
+    } catch {
+      /* A blocked/full store just means this fraction won't persist past this page view. */
+    }
+  }
+  return fraction;
+}
+
+/** Phase 8F trigger engine's hook into the generic track pipeline: `custom_event` and its fixed-name
+ * sugar (`product_viewed`/`cart_add`/`checkout_started`) need to know the moment a matching
+ * `Messign('track', name, ...)` call happens, for as long as the popup chunk's watcher is listening —
+ * this is a plain per-event-name pub/sub, notified from `onTrack` below, never a new network call. */
+const trackEventSubscribers = new Map<string, Set<() => void>>();
+function subscribeTrackEvent(name: string, cb: () => void): () => void {
+  let subs = trackEventSubscribers.get(name);
+  if (!subs) {
+    subs = new Set();
+    trackEventSubscribers.set(name, subs);
+  }
+  subs.add(cb);
+  return () => {
+    subs!.delete(cb);
+    if (subs!.size === 0) trackEventSubscribers.delete(name);
+  };
+}
+function notifyTrackEventSubscribers(name: string): void {
+  const subs = trackEventSubscribers.get(name);
+  if (!subs) return;
+  for (const cb of [...subs]) cb();
 }
 
 function readCache(origin: string, prefix: string): ReturnType<typeof parseCacheEntry> {
@@ -992,7 +1220,11 @@ function onConsentBanner(payload: unknown): void {
  * "automatic production campaign activation" requirement §7 forbids, so a page must call this on
  * purpose. `onPage` re-runs it (debounced) so an SPA route change can surface a newly-eligible campaign.
  */
-type PopupChunkGlobal = { init: (host: PopupHost) => Promise<void>; refresh: (host: PopupHost) => Promise<void> };
+type PopupChunkGlobal = {
+  init: (host: PopupHost) => Promise<void>;
+  refresh: (host: PopupHost) => Promise<void>;
+  preview: (host: PreviewPopupHost, campaignId: string) => Promise<void>;
+};
 let popupsRequested = false;
 let popupChunkState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let popupsRefreshAt = 0;
@@ -1018,6 +1250,43 @@ function maybeRefreshPopups(): void {
   popupsRefreshAt = now;
   const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
   if (chunk) void chunk.refresh(buildPopupHost(activeSiteKey));
+}
+
+/**
+ * Admin "Preview on site" (§12 of the MVP journey). Not the "automatic production campaign activation"
+ * requirement §7 forbids (onPopups' own comment above): this can never surface a real, live campaign to
+ * an ordinary visitor — only the one draft a signed, short-lived, single-campaign-scoped token names, and
+ * that token only ever exists because an authenticated admin minted it from the dashboard a moment ago.
+ * Called once, at boot, only when the page's own URL already carries both preview query params — a page
+ * with neither (every ordinary visitor, always) runs none of this.
+ */
+function onPopupPreview(campaignId: string, token: string): void {
+  if (!started || !activeSiteKey) {
+    debug('ignored popup preview');
+    return;
+  }
+  const siteKey = activeSiteKey;
+  ensurePopupChunk(() => {
+    const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
+    if (chunk) void chunk.preview(buildPreviewPopupHost(siteKey, token), campaignId);
+  });
+}
+
+/** Reads the preview query params exactly once, at boot (`boot()` calls this after flushing the site's
+ * own queued commands, so `init` — and therefore `activeSiteKey` — has already run). */
+function maybeStartPopupPreview(): void {
+  try {
+    const host = globalThis as Host;
+    const search = host.location?.href ? new URL(host.location.href).search : '';
+    if (!search) return;
+    const params = new URLSearchParams(search);
+    const campaignId = params.get(POPUP_PREVIEW_CAMPAIGN_PARAM);
+    const token = params.get(POPUP_PREVIEW_TOKEN_PARAM);
+    if (!campaignId || !token || !UUID_RE.test(campaignId) || !PREVIEW_TOKEN_SHAPE_RE.test(token)) return;
+    onPopupPreview(campaignId, token);
+  } catch {
+    /* The host page must not see an SDK exception. */
+  }
 }
 
 /** Injects the popup chunk's `<script>` tag at most once per page, resolved relative to this runtime's
@@ -1061,12 +1330,99 @@ function ensurePopupChunk(onReady: () => void): void {
 }
 const pendingPopupChunkCallbacks: Array<() => void> = [];
 
+function visitorTokenPresentNow(): boolean {
+  return currentVisitorTokenNow() !== '';
+}
+
 function buildPopupHost(siteKey: string): PopupHost {
   return {
     fetchCampaigns: () => fetchPopupCampaigns(siteKey),
     reportEvent: (name, category, properties) => { void enqueueEvent(name, category, properties); },
     debug,
+    onTrackEvent: subscribeTrackEvent,
+    pageCount: () => readPopupPageCount(siteKey),
+    visitorTokenPresent: visitorTokenPresentNow,
+    currentUrl: () => pageUrl() ?? '',
+    wasEventSeen: (name) => wasPopupEventSeen(siteKey, name),
+    getFrequencyState: (campaignId) => readPopupFrequencyState(siteKey, campaignId),
+    recordImpression: (campaignId) => recordPopupImpression(siteKey, campaignId),
+    recordSuppression: (campaignId) => recordPopupSuppression(siteKey, campaignId),
+    getVariantAssignment: (campaignId) => readPopupVariantAssignment(siteKey, campaignId),
+    submitLead: (campaignId, versionId, fields) => { void submitPopupLead(siteKey, campaignId, versionId, fields); },
   };
+}
+
+/** Preview-on-site host: just the one network call, plus `debug` — no storage read/write of any kind,
+ * since a preview has no frequency state, impressions or leads of its own to keep. */
+function buildPreviewPopupHost(siteKey: string, token: string): PreviewPopupHost {
+  return {
+    fetchPreviewCampaign: (campaignId) => fetchPreviewCampaign(siteKey, campaignId, token),
+    debug,
+  };
+}
+
+async function fetchPreviewCampaign(siteKey: string, campaignId: string, token: string): Promise<FetchPreviewOutcome> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return { kind: 'network' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${popupPreviewPath(campaignId)}?token=${encodeURIComponent(token)}`, {
+      method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+    });
+    if (response.status !== 200) {
+      release(response);
+      return { kind: 'unavailable' };
+    }
+    const parsed = await readJson(response);
+    const campaign = parsePopupPreviewBody(parsed);
+    return campaign ? { kind: 'ok', campaign } : { kind: 'unavailable' };
+  } catch (err) {
+    return { kind: isAbort(err) ? 'unavailable' : 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Phase 8H: the one real network effect a pop-up form submission has. Best-effort and silent on failure —
+ * the visitor's own feedback (`successMessage`) already rendered optimistically in popupPlacement.ts, so
+ * there is nothing left in the UI to roll back or retry visibly; `debug()` is the only trace a dropped
+ * submission leaves. Without a resolved visitor token there is nothing to submit at all (the server
+ * requires one, same as every other per-visitor write this runtime makes).
+ */
+async function submitPopupLead(siteKey: string, campaignId: string, versionId: string, fields: Record<string, string | boolean>): Promise<void> {
+  const host = globalThis as Host;
+  if (typeof host.fetch !== 'function') return;
+  const visitorToken = currentVisitorTokenNow();
+  if (!visitorToken) { debug('popup lead skipped: no visitor'); return; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await host.fetch(`${API_ORIGIN}${popupLeadsPath(campaignId)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      credentials: 'omit',
+      mode: 'cors',
+      cache: 'no-store',
+      body: JSON.stringify({ visitorToken, versionId, fields }),
+      signal: controller.signal,
+    });
+    release(response);
+    if (response.status !== 200) debug('popup lead rejected', { campaignId, status: response.status });
+  } catch (err) {
+    debug('popup lead failed', { campaignId, result: isAbort(err) ? 'timeout' : 'network' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The visitor token read fresh at call time (not cached) — `visitorTokenPresentNow` below is this minus
+ * the value, kept for the places that only need to know whether one exists. */
+function currentVisitorTokenNow(): string {
+  const origin = pageOrigin();
+  if (!origin || !activePrefix) return '';
+  return currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, activePrefix));
 }
 
 async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutcome> {
@@ -1075,7 +1431,18 @@ async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutco
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}`, {
+    // Context the server needs for Phase 8G audience targeting (current_page/referrer/device rules, and
+    // returning_visitors/viewed_page/did_not_perform_event checks against a real visitor) — never sent for
+    // anything beyond matching audience rules server-side; popupPublic.ts never echoes audience_rule back.
+    const params: string[] = [];
+    const currentUrl = pageUrl();
+    if (currentUrl) params.push(`url=${encodeURIComponent(currentUrl)}`);
+    const referrer = pageReferrer();
+    if (referrer) params.push(`referrer=${encodeURIComponent(referrer)}`);
+    const visitorToken = currentVisitorTokenNow();
+    if (visitorToken) params.push(`visitorToken=${encodeURIComponent(visitorToken)}`);
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
+    const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}${query}`, {
       method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
     });
     if (response.status !== 200) {
@@ -1542,6 +1909,8 @@ function onTrack(payload: unknown): void {
     return;
   }
   void enqueueEvent(command.name, command.category, command.properties);
+  markPopupEventSeen(activeSiteKey, command.name);
+  notifyTrackEventSubscribers(command.name);
 }
 
 function onPage(payload: unknown): void {
@@ -1561,6 +1930,7 @@ function onPage(payload: unknown): void {
     ...extra,
   };
   void enqueueEvent('page_view', null, properties);
+  if (activeSiteKey) bumpPopupPageCount(activeSiteKey);
   maybeRefreshPopups();
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { WebsiteError } from '../../engage/website/errors.js';
 import {
-  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupTrigger, validateExpectedDraftId, validateExpectedRevision,
+  isPopupCampaignEffectivelyActive, parsePopupFrequencyCaps, parsePopupPriority, parsePopupTrigger, validateExpectedDraftId,
+  validateExpectedRevision,
 } from '../../engage/website/popupCampaigns.js';
 
 /** Pure unit coverage for the campaign-level (not design-document) validators and the SDK eligibility
@@ -14,11 +15,50 @@ describe('parsePopupTrigger', () => {
   it('accepts manual', () => {
     expect(parsePopupTrigger({ type: 'manual' })).toEqual({ type: 'manual' });
   });
-  it('rejects a trigger type Phase 8F has not built yet, by name, not silently', () => {
-    expect(() => parsePopupTrigger({ type: 'exit_intent' })).toThrow(WebsiteError);
+  it('rejects a trigger type no phase has built, by name, not silently', () => {
+    expect(() => parsePopupTrigger({ type: 'teleports_the_visitor' })).toThrow(WebsiteError);
   });
-  it('rejects extra keys', () => {
+  it('rejects extra keys on a no-param type', () => {
     expect(() => parsePopupTrigger({ type: 'page_load', seconds: 5 })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'exit_intent', foo: 1 })).toThrow(WebsiteError);
+  });
+
+  it('accepts the Phase 8F client-evaluated types with their own params', () => {
+    expect(parsePopupTrigger({ type: 'exit_intent' })).toEqual({ type: 'exit_intent' });
+    expect(parsePopupTrigger({ type: 'returning_visitor' })).toEqual({ type: 'returning_visitor' });
+    expect(parsePopupTrigger({ type: 'delay', afterSeconds: 5 })).toEqual({ type: 'delay', afterSeconds: 5 });
+    expect(parsePopupTrigger({ type: 'scroll_percentage', percent: 50 })).toEqual({ type: 'scroll_percentage', percent: 50 });
+    expect(parsePopupTrigger({ type: 'page_count', minPages: 3 })).toEqual({ type: 'page_count', minPages: 3 });
+    expect(parsePopupTrigger({ type: 'specific_url', pattern: '/checkout*' })).toEqual({ type: 'specific_url', pattern: '/checkout*' });
+    expect(parsePopupTrigger({ type: 'custom_event', eventName: 'wishlist_add' })).toEqual({ type: 'custom_event', eventName: 'wishlist_add' });
+    expect(parsePopupTrigger({ type: 'inactivity', afterSeconds: 30 })).toEqual({ type: 'inactivity', afterSeconds: 30 });
+  });
+
+  it('accepts the "reuses existing event infra" sugar types with no params of their own', () => {
+    expect(parsePopupTrigger({ type: 'product_viewed' })).toEqual({ type: 'product_viewed' });
+    expect(parsePopupTrigger({ type: 'cart_add' })).toEqual({ type: 'cart_add' });
+    expect(parsePopupTrigger({ type: 'checkout_started' })).toEqual({ type: 'checkout_started' });
+  });
+
+  it('accepts cart_abandonment with its own inactivityMinutes', () => {
+    expect(parsePopupTrigger({ type: 'cart_abandonment', inactivityMinutes: 15 })).toEqual({ type: 'cart_abandonment', inactivityMinutes: 15 });
+  });
+
+  it('rejects a type-specific param when missing, out of range, or the wrong shape', () => {
+    expect(() => parsePopupTrigger({ type: 'delay' })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'delay', afterSeconds: 0 })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'delay', afterSeconds: 601 })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'delay', afterSeconds: '5' })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'scroll_percentage', percent: 0 })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'scroll_percentage', percent: 101 })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'custom_event', eventName: 'Not Valid' })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'custom_event' })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'specific_url', pattern: '' })).toThrow(WebsiteError);
+    expect(() => parsePopupTrigger({ type: 'cart_abandonment', inactivityMinutes: 181 })).toThrow(WebsiteError);
+  });
+
+  it('rejects extra keys beyond the type-specific param it already consumed', () => {
+    expect(() => parsePopupTrigger({ type: 'delay', afterSeconds: 5, extra: true })).toThrow(WebsiteError);
   });
 });
 
@@ -43,6 +83,24 @@ describe('parsePopupFrequencyCaps', () => {
   });
   it('rejects a boolean field given as a string', () => {
     expect(() => parsePopupFrequencyCaps({ suppressAfterDismiss: 'true' })).toThrow(WebsiteError);
+  });
+});
+
+describe('parsePopupPriority', () => {
+  it('defaults to 0 when omitted', () => {
+    expect(parsePopupPriority(undefined)).toBe(0);
+    expect(parsePopupPriority(null)).toBe(0);
+  });
+  it('accepts an in-range integer', () => {
+    expect(parsePopupPriority(0)).toBe(0);
+    expect(parsePopupPriority(500)).toBe(500);
+    expect(parsePopupPriority(1000)).toBe(1000);
+  });
+  it('rejects a non-integer, out-of-range, or non-number value', () => {
+    expect(() => parsePopupPriority(1.5)).toThrow(WebsiteError);
+    expect(() => parsePopupPriority(-1)).toThrow(WebsiteError);
+    expect(() => parsePopupPriority(1001)).toThrow(WebsiteError);
+    expect(() => parsePopupPriority('5')).toThrow(WebsiteError);
   });
 });
 

@@ -11,6 +11,9 @@ import { FILE_BODY_MAX, FILE_TIMEOUT_MS } from './tokens.js';
  * The socket is opened to an address that was classified safe and was still present on a second lookup.
  */
 
+/** Where a site hosts its verification file. The admin screen shows this exact address. */
+export const VERIFICATION_FILE_PATH = '/.well-known/messign-site.txt';
+
 const BLOCK = new BlockList();
 for (const [net, bits] of [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
@@ -90,7 +93,7 @@ export async function fetchVerificationBody(origin: string, opts: { timeoutMs?: 
   const timeoutMs = opts.timeoutMs ?? FILE_TIMEOUT_MS;
   let url: URL;
   try { url = new URL(origin); } catch { return { error: 'origin_invalid' }; }
-  const path = '/.well-known/messign-site.txt';
+  const path = VERIFICATION_FILE_PATH;
   const port = url.port === '' ? (url.protocol === 'https:' ? 443 : 80) : Number(url.port);
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
   if (local) {

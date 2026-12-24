@@ -16,10 +16,13 @@ const SECRET = `Qz7_${'1'.repeat(28)}`;
 const SITE = `msk_abcdefgh_${SECRET}`;
 const ORIGIN = 'https://shop.example.com';
 const CONSENT_KEY = `msdk:v1:consent:${encodeURIComponent(ORIGIN)}:msk_abcdefgh`;
+const VISITOR_KEY = `msdk:v1:visitor:${encodeURIComponent(ORIGIN)}:msk_abcdefgh`;
+const VISITOR_TOKEN = `mvi_${'a'.repeat(43)}`;
 const RESOLVE = '/api/engage/website/v1/resolve';
 const POLICY = '/api/engage/website/v1/consent/policy';
 const EVENTS = '/api/engage/website/v1/events';
 const POPUP_CAMPAIGNS = '/api/engage/website/v1/popup-campaigns';
+const popupLeadsPath = (campaignId: string): string => `/api/engage/website/v1/popup-campaigns/${campaignId}/leads`;
 const CLIENT = '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f';
 
 const NONE = { installationId: '11111111-1111-4111-8111-111111111111', environment: 'production', mode: 'test', audience: 'none' };
@@ -61,12 +64,20 @@ function grantedConsentRecord(): Record<string, unknown> {
   };
 }
 
-function open(handler: (call: Call) => Response | Promise<Response>): Page {
+/**
+ * `autoInit`: mirrors the real snippet's own `<script src="loader.js" data-site-key="...">` pattern —
+ * loader.js reads that attribute and calls `Messign('init', ...)` before the runtime script is even
+ * inserted, so by the time `boot()` flushes the queue (and so by the time `maybeStartPopupPreview` runs
+ * right after it), `started`/`activeSiteKey` are already set. Every other test calls `init(page)` itself,
+ * later, by design (it wants to control exactly when `init` fires), so this stays opt-in.
+ */
+function open(handler: (call: Call) => Response | Promise<Response>, url = `${ORIGIN}/products`, autoInit = false): Page {
   const { loader, runtime, popupChunk } = built();
   const calls: Call[] = [];
-  const html = '<!DOCTYPE html><body><script>__LOADER__</script></body>'.split('__LOADER__').join(loader);
+  const tag = autoInit ? `<script data-site-key="${SITE}">__LOADER__</script>` : '<script>__LOADER__</script>';
+  const html = `<!DOCTYPE html><body>${tag}</body>`.split('__LOADER__').join(loader);
   const dom = new JSDOM(html, {
-    url: `${ORIGIN}/products`,
+    url,
     runScripts: 'dangerously',
     beforeParse(window) {
       window.setTimeout = globalThis.setTimeout.bind(globalThis);
@@ -136,23 +147,31 @@ function shadowOf(el: Element | null): ShadowRoot | null {
   return (el as unknown as { shadowRoot?: ShadowRoot } | null)?.shadowRoot ?? null;
 }
 
+/** Builds a single-variant eligible campaign in the Phase 8J wire shape. `versionId`/`format`/
+ * `designDocument`/`variantId`/`trafficWeight` shape that one variant (as every existing call site here
+ * expects); pass `variants` directly to test a real multi-variant A/B experiment. */
 function campaignWire(overrides: Partial<Record<string, unknown>> = {}) {
+  const { versionId, format, designDocument, variantId, trafficWeight, variants, ...rest } = overrides;
   return {
     campaignId: 'c1',
-    versionId: 'v1',
-    format: 'centered_modal',
     trigger: { type: 'page_load' },
-    designDocument: {
-      schemaVersion: 'popup-v1',
-      root: {
-        id: 'root', type: 'container', props: {},
-        children: [
-          { id: 'h1', type: 'heading', props: { text: 'Get 15% off', level: 1 } },
-          { id: 'close1', type: 'close_button', props: {} },
-        ],
+    variants: variants ?? [{
+      variantId: variantId ?? 'var1',
+      trafficWeight: trafficWeight ?? 100,
+      versionId: versionId ?? 'v1',
+      format: format ?? 'centered_modal',
+      designDocument: designDocument ?? {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [
+            { id: 'h1', type: 'heading', props: { text: 'Get 15% off', level: 1 } },
+            { id: 'close1', type: 'close_button', props: {} },
+          ],
+        },
       },
-    },
-    ...overrides,
+    }],
+    ...rest,
   };
 }
 
@@ -162,6 +181,7 @@ function baseHandler(campaigns: unknown[]) {
     if (pathOf(call) === POLICY) return json(200, policyBody());
     if (pathOf(call) === POPUP_CAMPAIGNS) return json(200, { campaigns });
     if (pathOf(call) === EVENTS) return json(200, { accepted: campaigns.map(() => true) });
+    if (pathOf(call).endsWith('/leads')) return json(200, { leadId: '22222222-2222-4222-8222-222222222222', created: true });
     throw new Error(`unexpected ${call.url}`);
   };
 }
@@ -358,5 +378,273 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     shadow.querySelector('button')?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
     await new Promise((resolve) => { setTimeout(resolve, 80); });
     expect(shadowOf(popupHost(page))!.textContent).toContain('Step 1 of 2'); // still clamped, never underran to a nonexistent "step 0"
+  });
+
+  it('a delay trigger does not mount immediately, but does once its wait elapses (Phase 8F)', async () => {
+    const page = open(baseHandler([campaignWire({ trigger: { type: 'delay', afterSeconds: 1 } })]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
+    expect(popupHost(page)).toBeNull();
+    await until(() => popupHost(page) !== null, 'mounted once the delay elapsed');
+  });
+
+  it('a custom_event trigger mounts only after the matching Messign("track", ...) call (Phase 8F)', async () => {
+    const page = open(baseHandler([campaignWire({ trigger: { type: 'custom_event', eventName: 'wishlist_add' } })]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(popupHost(page)).toBeNull();
+    messign(page.window)('track', { name: 'wishlist_add' });
+    await until(() => popupHost(page) !== null, 'mounted after the named track event fired');
+  });
+
+  it('Phase 8G: sends the current page URL and referrer as query params on the campaigns request', async () => {
+    const page = open(baseHandler([campaignWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
+    const call = page.calls.find((c) => pathOf(c) === POPUP_CAMPAIGNS)!;
+    const url = new URL(call.url);
+    expect(url.searchParams.get('url')).toBe(`${ORIGIN}/products`);
+  });
+
+  it('Phase 8G arbitration: only the first (highest-priority) of two simultaneously eligible page_load campaigns mounts', async () => {
+    const high = campaignWire({ campaignId: 'high', priority: 100 });
+    const low = campaignWire({
+      campaignId: 'low', priority: 0,
+      designDocument: { schemaVersion: 'popup-v1', root: { id: 'root2', type: 'container', props: {}, children: [{ id: 'h2', type: 'heading', props: { text: 'Second offer', level: 1 } }] } },
+    });
+    const page = open(baseHandler([high, low]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page, 'high') !== null, 'highest-priority campaign mounted');
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(popupHost(page, 'low')).toBeNull();
+  });
+
+  it('Phase 8G: a campaign with suppressAfterDismiss writes a real, persistent suppression flag to localStorage on dismiss', async () => {
+    const wire = campaignWire({ frequencyCaps: { suppressAfterDismiss: true } });
+    const page = open(baseHandler([wire]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    shadow.querySelector<HTMLButtonElement>('.ms-close')?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
+    await until(() => popupHost(page) === null, 'dismissed');
+    const raw = page.window.localStorage.getItem(`msdk:v1:popup:freq:${SITE}:c1`);
+    expect(raw).not.toBeNull();
+    expect((JSON.parse(raw!) as { suppressed: boolean }).suppressed).toBe(true);
+  });
+
+  it('Phase 8H: submitting a real form posts the visitor token and filled-in fields to the leads endpoint, and shows the successMessage', async () => {
+    const withForm = campaignWire({
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [{
+            id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Thanks for signing up!' },
+            children: [{ id: 'f1', type: 'email_field', props: { name: 'email', label: 'Email' } }],
+          }],
+        },
+      },
+    });
+    const page = open(baseHandler([withForm]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VISITOR_KEY, JSON.stringify({ v: 1, state: 'stored', creationId: CLIENT, visitorToken: VISITOR_TOKEN, expiresAt: '2099-01-01T00:00:00.000Z' }));
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    const input = shadow.querySelector<HTMLInputElement>('input[name="email"]')!;
+    input.value = 'shopper@example.com';
+    shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
+    // The successMessage swap is optimistic (synchronous, popupPlacement.ts) — no network wait needed for it.
+    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks for signing up!');
+    await until(() => page.calls.some((c) => pathOf(c) === popupLeadsPath('c1')), 'lead submitted');
+    const call = page.calls.find((c) => pathOf(c) === popupLeadsPath('c1'))!;
+    const body = bodyOf(call);
+    expect(body.fields).toEqual({ email: 'shopper@example.com' });
+    expect(body.versionId).toBe('v1');
+    expect(body.visitorToken).toBe(VISITOR_TOKEN);
+  });
+
+  it('Phase 8H: does not post to the leads endpoint when there is no resolved visitor token', async () => {
+    const withForm = campaignWire({
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [{ id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' } }, children: [] }],
+        },
+      },
+    });
+    const page = open(baseHandler([withForm]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    // No VISITOR_KEY seeded, and NONE's audience: 'none' means /resolve never issues one either.
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const shadow = shadowOf(popupHost(page))!;
+    shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    expect(page.calls.some((c) => pathOf(c) === popupLeadsPath('c1'))).toBe(false);
+  });
+});
+
+describe('Phase 8J: A/B testing variant assignment (real built runtime + popup chunk, JSDOM)', () => {
+  const VARIANT_KEY = `msdk:v1:popup:variant:${SITE}:c1`;
+  function twoVariantWire() {
+    return campaignWire({
+      variants: [
+        {
+          variantId: 'control', trafficWeight: 50, versionId: 'v-control', format: 'centered_modal',
+          designDocument: {
+            schemaVersion: 'popup-v1',
+            root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Control offer', level: 1 } }] },
+          },
+        },
+        {
+          variantId: 'challenger', trafficWeight: 50, versionId: 'v-challenger', format: 'centered_modal',
+          designDocument: {
+            schemaVersion: 'popup-v1',
+            root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h1', type: 'heading', props: { text: 'Challenger offer', level: 1 } }] },
+          },
+        },
+      ],
+    });
+  }
+
+  it('honors a pre-existing stored fraction: a low fraction mounts the control variant, with attribution on its own ids', async () => {
+    const page = open(baseHandler([twoVariantWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VARIANT_KEY, '0');
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    expect(shadowOf(popupHost(page))?.textContent).toContain('Control offer');
+    await until(() => page.calls.some((c) => pathOf(c) === EVENTS && JSON.stringify(bodyOf(c)).includes('popup_impression')), 'impression reported');
+    const eventsCall = page.calls.find((c) => pathOf(c) === EVENTS && JSON.stringify(bodyOf(c)).includes('popup_impression'))!;
+    const sent = JSON.stringify(bodyOf(eventsCall));
+    expect(sent).toContain('v-control');
+    expect(sent).toContain('"control"');
+    // The stored fraction is never overwritten once read — the same visitor must keep the same bucket.
+    expect(page.window.localStorage.getItem(VARIANT_KEY)).toBe('0');
+  });
+
+  it('honors a pre-existing stored fraction landing in the second bucket: mounts the challenger variant', async () => {
+    const page = open(baseHandler([twoVariantWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VARIANT_KEY, '0.9');
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    expect(shadowOf(popupHost(page))?.textContent).toContain('Challenger offer');
+  });
+
+  it('generates and persists a fresh fraction in [0, 1) when none is stored yet, for a new visitor', async () => {
+    const page = open(baseHandler([twoVariantWire()]));
+    page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    expect(page.window.localStorage.getItem(VARIANT_KEY)).toBeNull();
+    init(page);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'mounted');
+    const stored = Number(page.window.localStorage.getItem(VARIANT_KEY));
+    expect(Number.isFinite(stored)).toBe(true);
+    expect(stored).toBeGreaterThanOrEqual(0);
+    expect(stored).toBeLessThan(1);
+  });
+});
+
+// §12 of the MVP journey: admin "Preview on site". A token's real signature is verified server-side only
+// (popupPreviewToken.ts); here the mock server accepts whatever shape-valid token the client sends, since
+// this suite is testing the SDK's own behavior around the preview, not the token scheme itself.
+const PREVIEW_CAMPAIGN = '33333333-3333-4333-8333-333333333333';
+const PREVIEW_TOKEN = `${PREVIEW_CAMPAIGN}.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.9999999999999.k1.${'a'.repeat(32)}`;
+const previewPath = (campaignId: string): string => `/api/engage/website/v1/popup-campaigns/${campaignId}/preview`;
+function previewUrl(campaignId = PREVIEW_CAMPAIGN, token = PREVIEW_TOKEN): string {
+  return `${ORIGIN}/products?messign_popup_preview=${campaignId}&messign_popup_preview_token=${encodeURIComponent(token)}`;
+}
+
+describe('website pop-up preview-on-site (real built runtime + popup chunk, JSDOM)', () => {
+  it('mounts the draft from the URL preview params with no eligibility fetch and no analytics/lead traffic, even on submit', async () => {
+    // The preview wire shape (`PopupPreviewWire`, schema.ts) is unchanged by Phase 8J's variants[] rework
+    // of the eligibility list: a preview is always one specific variant's one specific draft, so it stays
+    // flat (campaignId/versionId/format/designDocument), never wrapped in a `variants` array.
+    const withForm = {
+      campaignId: PREVIEW_CAMPAIGN, versionId: 'draft-v7', format: 'centered_modal',
+      designDocument: {
+        schemaVersion: 'popup-v1',
+        root: {
+          id: 'root', type: 'container', props: {},
+          children: [{
+            id: 'form1', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Thanks!' },
+            children: [{ id: 'f1', type: 'email_field', props: { name: 'email', label: 'Email' } }],
+          }],
+        },
+      },
+    };
+    // autoInit (data-site-key) means `init` itself still runs its own /resolve the same as any real page
+    // load — the preview path is additional to that, not a replacement for the rest of boot.
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === previewPath(PREVIEW_CAMPAIGN)) return json(200, withForm);
+      throw new Error(`unexpected ${call.url}`);
+    }, previewUrl(), true);
+    await until(() => popupHost(page, PREVIEW_CAMPAIGN) !== null, 'preview mounted');
+    expect(page.calls.some((c) => pathOf(c) === previewPath(PREVIEW_CAMPAIGN))).toBe(true);
+    expect(new URL(page.calls.find((c) => pathOf(c) === previewPath(PREVIEW_CAMPAIGN))!.url).searchParams.get('token')).toBe(PREVIEW_TOKEN);
+    // No eligibility round trip for the draft itself: never the plain /popup-campaigns list endpoint,
+    // never /consent/policy, never /events — just init's own /resolve plus the one /preview fetch.
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE || pathOf(c) === previewPath(PREVIEW_CAMPAIGN))).toBe(true);
+
+    const shadow = shadowOf(popupHost(page, PREVIEW_CAMPAIGN))!;
+    const input = shadow.querySelector<HTMLInputElement>('input[name="email"]')!;
+    input.value = 'admin@example.com';
+    shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
+    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks!');
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    // Still only /resolve + /preview: submitting in preview never calls /leads, and no /events call was
+    // ever made for the impression or the submit action either.
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE || pathOf(c) === previewPath(PREVIEW_CAMPAIGN))).toBe(true);
+    expect(page.calls.some((c) => pathOf(c) === popupLeadsPath(PREVIEW_CAMPAIGN))).toBe(false);
+  });
+
+  it('does nothing beyond init\'s own resolve when the URL has a preview campaign id but no token', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      throw new Error(`unexpected ${call.url}`);
+    }, `${ORIGIN}/products?messign_popup_preview=${PREVIEW_CAMPAIGN}`, true);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(popupHost(page, PREVIEW_CAMPAIGN)).toBeNull();
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE)).toBe(true);
+  });
+
+  it('does nothing beyond init\'s own resolve on an ordinary page with no preview params at all', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      throw new Error(`unexpected ${call.url}`);
+    }, `${ORIGIN}/products`, true);
+    await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(page.calls.every((c) => pathOf(c) === RESOLVE)).toBe(true);
   });
 });

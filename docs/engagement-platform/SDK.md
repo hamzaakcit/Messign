@@ -12,9 +12,26 @@ The snippet below is the stable install. Minor releases change the hashed runtim
 ></script>
 ```
 
-Put the publishable site key in `data-site-key`. The loader reads it from its own script element while that script is running. The page does not need an inline script. A strict Content Security Policy needs `script-src` to allow `https://www.messign.com` and `connect-src` to allow `https://server-production-7283.up.railway.app`. It does not need `script-src 'unsafe-inline'`.
+That tag alone connects the site and shows nothing. To show pop-ups, use the code that **Website → Setup** gives out:
 
-The files are not on `www.messign.com` until a production deploy is approved. The deployment that is live today still rewrites every unknown path, including `/sdk/v1/loader.js`, to `index.html`. After the rewrite in `client/vercel.json` is deployed, a real SDK file is served as JavaScript and a missing `/sdk/` path returns 404.
+```html
+<script>
+  window.Messign = window.Messign || function () {
+    (Messign.q = Messign.q || []).push(arguments);
+  };
+  Messign('init', { siteKey: 'msk_...' });
+  Messign('popups');
+</script>
+<script async src="https://www.messign.com/sdk/v1/loader.js"></script>
+```
+
+The order matters. The runtime ignores `popups` until a site key is active, and the loader adds its own `init` after everything already queued, so a queued `popups` with the key only in `data-site-key` does nothing. This form is an inline script, so a strict Content Security Policy needs a nonce or hash for it. Pop-up form answers are saved only for a visitor, which needs `Messign('visitor')` and visitor issuance on the server.
+
+A tenant admin adds a website, proves the domain, creates the key and turns the site on in **Website → Setup**. The installation's `mode` (test or live) is not on that screen: resolve reports it, but the pop-up endpoint does not check it, so it does not hide pop-ups from visitors.
+
+For the plain tag, put the publishable site key in `data-site-key`. The loader reads it from its own script element while that script is running. The page does not need an inline script. A strict Content Security Policy needs `script-src` to allow `https://www.messign.com` and `connect-src` to allow `https://server-production-7283.up.railway.app`. It does not need `script-src 'unsafe-inline'`.
+
+The files are live on `www.messign.com` (checked 2026-12-24): a real SDK file is served as JavaScript and a missing `/sdk/` path returns 404.
 
 ## What the loader does
 
@@ -36,7 +53,7 @@ These two commands start the SDK. The consent banner has its own section below. 
 
 The external script already calls `init` from `data-site-key`. Call `enroll` from the browser console after the script has loaded, then reload the page. That path still needs no inline script.
 
-If a page must enroll before the loader runs, it can define the queue first. This is optional, and it is the only case that uses inline JavaScript:
+If a page must enroll before the loader runs, it can define the queue first. This is optional, and like the pop-up and consent banner snippets it uses inline JavaScript:
 
 ```html
 <script>
@@ -58,7 +75,7 @@ The loader leaves an existing `Messign` function in place and appends its own `i
 
 `Messign('consentBanner', options)` shows the consent bar and the preferences center for the installation's published policy. Nothing is shown when no policy is published. The page has to ask for it: the loader and `init` never do. A call before `init` is ignored, and so is a second call.
 
-This snippet shows the bar in Turkish. The queue comes first, so the order of `init` and `consentBanner` does not depend on when the loader arrives. It replaces the plain install snippet, and it uses inline JavaScript.
+This snippet shows the bar in Turkish. The queue comes first, so the order of `init` and `consentBanner` does not depend on when the loader arrives. It replaces the plain install snippet, and it uses inline JavaScript. A site that already has the code from **Website → Setup** only adds the `consentBanner` line, anywhere after `init`.
 
 ```html
 <script>
