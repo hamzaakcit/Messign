@@ -81,6 +81,8 @@ const buttonAction = z.discriminatedUnion('type', [
   // previous_step action can target, and the renderer refuses to go past either end rather than wrapping.
   z.object({ type: z.literal('previous_step') }).strict(),
   z.object({ type: z.literal('submit_form') }).strict(),
+  // Asks the visitor's browser for push notifications (ADR-035). A pop-up with it is only shown where that can work.
+  z.object({ type: z.literal('enable_push') }).strict(),
 ]);
 
 const headingProps = z.object({

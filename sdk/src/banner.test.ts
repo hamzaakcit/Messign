@@ -257,6 +257,23 @@ describe('public consent banner', () => {
     ]);
   });
 
+  it('gets out of the way once the choice is saved, leaving the control to change it', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === POLICY) return json(200, policy());
+      return json(200, { receiptId: RECEIPT, recordedAt: EXPIRES });
+    });
+    init(page);
+    await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+    messign(page.window)('consentBanner');
+    await until(() => byTestId(page, 'ms-accept-all') !== null);
+    click(byTestId(page, 'ms-accept-all'));
+    await until(() => stored(page, CONSENT_KEY)?.receiptId === RECEIPT);
+    expect(byTestId(page, 'ms-accept-all')).not.toBeNull();
+    await until(() => byTestId(page, 'ms-accept-all') === null);
+    expect(page.window.document.querySelector('[data-messign-consent]')!.shadowRoot!.querySelector('.ms-fab')).not.toBeNull();
+  });
+
   it('reject non-essential denies optional categories but discloses the essential grant needed to remember it', async () => {
     const page = open((call) => {
       if (pathOf(call) === RESOLVE) return json(200, NONE);

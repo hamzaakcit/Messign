@@ -2,7 +2,7 @@ import type { PopupTrigger } from './popupCampaigns.js';
 import type { PopupDesignDocument, PopupFormat } from './popupSchema.js';
 import { POPUP_SCHEMA_VERSION, validatePopupDesign } from './popupSchema.js';
 import {
-  button, checkboxField, closeAction, closeButton, consentCheckbox, couponCode,
+  button, checkboxField, closeAction, enablePushAction, closeButton, consentCheckbox, couponCode,
   countdown, defaultCountdownEndsAt, emailField, form, heading, idGen, nextStepAction, openUrlAction,
   phoneField, rootContainer, step, submitFormAction, text,
 } from './popupTemplateBuilders.js';
@@ -243,10 +243,11 @@ function returningCustomerOffer(): PopupTemplate {
 
 function pushOptIn(): PopupTemplate {
   const id = idGen();
-  return finish('push-optin', 'retention', 'Push opt-in prompt', 'Explains the value of browser push notifications before the permission prompt. Does not itself trigger the browser permission dialog — pair with the site\'s own "enable notifications" call (see website push, Phase 7.1).', 'floating_notification', [
+  return finish('push-optin', 'retention', 'Push opt-in prompt', 'Offers browser notifications. Shows to visitors who accepted website marketing and do not get notifications yet; the button asks the browser for permission.', 'floating_notification', [
     closeButton(id()),
     heading(id(), 'Never miss a deal', 4),
     text(id(), 'Turn on notifications for order updates and offers.'),
+    button(id(), 'Turn on notifications', enablePushAction),
     button(id(), 'Maybe later', closeAction, 'link'),
   ]);
 }

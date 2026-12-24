@@ -136,6 +136,7 @@ describe('adding a website', () => {
 
     fireEvent.click(screen.getByTestId('setup-key-create'));
     expect((await screen.findByTestId('setup-snippet')).textContent).toBe(siteSnippet(KEY, 'production'));
+    expect(screen.getByTestId('setup-push-download')).toHaveAttribute('download', 'messign-push-sw.js');
 
     fireEvent.click(screen.getByTestId('setup-turn-on'));
     expect(await screen.findByTestId('setup-turn-off')).toBeInTheDocument();

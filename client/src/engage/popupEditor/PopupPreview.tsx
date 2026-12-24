@@ -74,6 +74,8 @@ export function PopupPreview({
             notify(`Would open ${action.url} (preview — navigation is disabled)`);
           } else if (action.type === 'submit_form') {
             notify('Form would submit here (preview only — nothing was sent)');
+          } else if (action.type === 'enable_push') {
+            notify('The browser would ask to allow notifications here (preview only)');
           }
         },
       }, { previewMode: true, targetDocument: doc });

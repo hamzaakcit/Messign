@@ -50,6 +50,18 @@ For the plain tag, put the publishable site key in `data-site-key`. The loader r
 
 The files are live on `www.messign.com` (checked 2026-12-24): a real SDK file is served as JavaScript and a missing `/sdk/` path returns 404.
 
+## Push notifications
+
+A shop needs three things, all in **Website → Setup** (ADR-035):
+
+1. The worker file at `https://<shop>/messign-push-sw.js`. It is the same file as `/sdk/v1/push-sw.js`, and it must come from the shop's own address.
+2. The consent bar, with a published policy that includes Essential and Website marketing.
+3. A pop-up with a "Turn on notifications" button, for example from the template "Push opt-in prompt". It shows only to visitors who accepted website marketing, in a browser that supports push, has not refused it and is not subscribed yet. A site can also call `Messign('pushSubscribe', { onResult })` from a button of its own.
+
+The server needs `WEBSITE_VISITOR_ISSUANCE=on` (a subscription belongs to a visitor), `ENGAGE_VAPID_SUBJECT` (to send) and `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` (to count clicks).
+
+messign.com runs the same code on its public pages (`client/src/site/MessignOnSite.tsx`) when the build has `VITE_MESSIGN_SITE_KEY`. It never loads in the signed-in app.
+
 ## Pop-up forms
 
 A form's answers go to `POST /website/v1/popup-campaigns/:id/leads` as `{ submissionId, versionId, fields }`, plus `visitorToken` when the page has one. `submissionId` is a random id for one shown pop-up. It is not stored in the browser, and it does not follow the visitor.
