@@ -20,6 +20,7 @@ const PAGE = 50;
 const STATUS_LABEL: Record<VisitorStatus, string> = { active: 'Active', expired: 'Expired', revoked: 'Revoked' };
 const INSTALL_STATUS: Record<WebsiteInstallation['status'], string> = { pending: 'Pending', active: 'Active', disabled: 'Disabled' };
 const VERIFY_STATUS: Record<WebsiteInstallation['verificationStatus'], string> = { unverified: 'Unverified', verified: 'Verified', expired: 'Expired' };
+const MODE_LABEL: Record<WebsiteInstallation['mode'], string> = { test: 'Test mode', live: 'Live' };
 const ENVIRONMENTS: WebsiteEnvironment[] = ['development', 'staging', 'production'];
 
 const STATUS_STYLE: Record<VisitorStatus, string> = {
@@ -274,7 +275,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
             >
               <span className="block font-medium text-app-text">{installationName(site.label, site.origin)}</span>
               <span className="block text-xs text-app-muted">{site.origin}</span>
-              <span className="mt-1 block text-xs text-app-muted">{site.environment} · {INSTALL_STATUS[site.status]} · {VERIFY_STATUS[site.verificationStatus]}</span>
+              <span className="mt-1 block text-xs text-app-muted">{site.environment} · {INSTALL_STATUS[site.status]} · {VERIFY_STATUS[site.verificationStatus]}{site.status === 'active' ? ` · ${MODE_LABEL[site.mode]}` : ''}</span>
             </button>
           ))}
           {!adding && (
@@ -329,7 +330,12 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
         <p className="mt-4 text-sm text-app-muted" data-testid="popups-choose-installation">Select an installation to manage its pop-up campaigns.</p>
       )}
       {area === 'popups' && selectedSite && (
-        <div className="mt-4"><WebsitePopups key={selectedSite.id} installation={selectedSite} onDirtyChange={setPopupsDirty} /></div>
+        <div className="mt-4">
+          {selectedSite.status === 'active' && selectedSite.mode === 'test' && (
+            <p className="mb-3 text-sm text-amber-800" data-testid="popups-test-mode">This website is in test mode: active pop-ups show only in your test browsers. Go live in Setup when you are ready.</p>
+          )}
+          <WebsitePopups key={selectedSite.id} installation={selectedSite} onDirtyChange={setPopupsDirty} />
+        </div>
       )}
 
       {area === 'setup' && sites.length > 0 && !selectedSite && (

@@ -44,6 +44,7 @@ prompts for permission on page load). `onResult` receives one of:
 | `permission_denied` | The visitor's own browser-level notification permission is denied. | A message to re-enable it in browser settings — the SDK cannot re-prompt. |
 | `consent_required` | Messign's own `website_marketing` consent is not currently granted. | Show your consent banner/preference center; this is independent of the browser permission above. |
 | `visitor_required` | No visitor identity is stored yet (consent was granted but the visitor record hasn't landed). Rare in practice once `init` has run. | Retry shortly, or treat like `error`. |
+| `test_mode` | The website is in test mode and this browser is not a test browser. No permission prompt was shown. | Nothing, or hide the control. It works for everyone once the website is live. |
 | `error` | Something else failed (network, the server, an unexpected browser rejection). | A generic retry message. |
 
 `Messign('pushStatus', { onResult })` reports the same `supported` value (`'supported' | 'needs_home_screen_install' | 'unsupported'`) up front, plus the live browser `permission` and whether an active subscription already exists — useful for deciding whether to show a subscribe button at all before the visitor clicks anything.

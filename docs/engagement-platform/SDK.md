@@ -27,7 +27,22 @@ That tag alone connects the site and shows nothing. To show pop-ups, use the cod
 
 The order matters. The runtime ignores `popups` until a site key is active, and the loader adds its own `init` after everything already queued, so a queued `popups` with the key only in `data-site-key` does nothing. This form is an inline script, so a strict Content Security Policy needs a nonce or hash for it. Pop-up form answers are saved only for a visitor, which needs `Messign('visitor')` and visitor issuance on the server.
 
-A tenant admin adds a website, proves the domain, creates the key and turns the site on in **Website → Setup**. The installation's `mode` (test or live) is not on that screen: resolve reports it, but the pop-up endpoint does not check it, so it does not hide pop-ups from visitors.
+A tenant admin adds a website, proves the domain, creates the key, turns the site on and takes it live in **Website → Setup**.
+
+## Test mode and live
+
+A website starts in test mode, and again each time it is turned off and on. The server decides on every request (`audience.ts`); what the SDK sends or has cached never grants anything.
+
+| | Test mode | Live |
+| --- | --- | --- |
+| Active pop-ups | Enrolled test browsers only. Everyone else gets an empty list. | Every visitor |
+| Pop-up form answers | From a test browser only, and saved like any other answer (a customer record included). Others get `403 test_mode`. | Every visitor |
+| `pushSubscribe` | Test browsers only. Others get `test_mode`, before the browser's permission prompt. | Every visitor |
+| Push campaigns | Held: a new one is refused, and one already queued waits. A test send to one chosen subscriber works. | Sent |
+| "Preview on site" link | Works in any browser | Works in any browser |
+| Consent, visitors, events, `pushStatus`, `pushUnsubscribe` | Everyone | Everyone |
+
+A website that is off, or whose domain proof has lapsed, serves nothing in either mode, and its push campaigns wait. A live website is live again as soon as the domain is proven again.
 
 For the plain tag, put the publishable site key in `data-site-key`. The loader reads it from its own script element while that script is running. The page does not need an inline script. A strict Content Security Policy needs `script-src` to allow `https://www.messign.com` and `connect-src` to allow `https://server-production-7283.up.railway.app`. It does not need `script-src 'unsafe-inline'`.
 
@@ -107,7 +122,11 @@ The words are in `sdk/src/bannerCopy.ts`. The Turkish text is waiting for a revi
 
 ## Test-browser enrollment
 
-The SDK never generates a browser id. A tenant admin creates one on the existing API:
+The usual way is the link that **Website → Setup → Test browsers** creates: `https://<the site>/#messign_test_browser=mbt_...`. Open it once in the browser you want to test with. The runtime stores the id for that site and removes it from the address. The id is after the `#`, so it is not sent to the shop's server. Any browser that opens the link becomes a test browser, until an admin removes it on the same screen.
+
+From then on that browser sends the id with resolve and, in an `X-Test-Browser` header, with the pop-up, form and push-subscribe calls.
+
+The SDK never generates a browser id. A tenant admin can also create one on the API:
 
 `POST /api/engage/website/installations/:installationId/enrollments`
 

@@ -38,6 +38,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
           SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+    expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);
     const key = await app.http(`/website/installations/${id}/keys`, { token: t.admin, body: {} });
     expect(key.status).toBe(201);
     const draft = await app.http(`/website/installations/${id}/consent-policy`, { token: t.admin, method: 'PUT', body: { policyText: TEXT, categories } });
@@ -383,6 +384,64 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
       expect(r.json.code).toBe(code);
       const written = await f.admin.query('SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1', [t.org]);
       expect(written.rowCount).toBe(0);
+    });
+
+    const site = (inst: Inst, set: string) => f.admin.query(`UPDATE engage.website_installations SET ${set} WHERE id = $1`, [inst.id]);
+    const OFF = `status = 'disabled', mode = 'test'`;
+    const LAPSED = `verification_expires_at = now() - interval '1 minute'`;
+    const ON = `status = 'active', mode = 'live', verification_expires_at = now() + interval '30 days'`;
+
+    it.each([
+      ['turned off', 'website_off', OFF, 'not_active'],
+      ['with a lapsed domain proof', 'website_unverified', LAPSED, 'verification_required'],
+      ['in test mode', 'website_test_mode', `mode = 'test'`, 'website_test_mode'],
+    ])('a website %s holds what is queued and refuses a new campaign; both work again afterwards', async (_label, code, set, refusal) => {
+      const q = await queued();
+      const calls = countCalls(q.endpoints);
+      await site(q.inst, set);
+      await runPushDispatch();
+
+      expect(calls.n).toBe(0);
+      expect(await sendRows(q.campaignId)).toEqual([{ status: 'queued', error_code: null, attempt_count: 0, claimed_at: null }]);
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ status: 'scheduled', heldReason: code, expiredSends: 0 });
+      const refused = await campaign(q.t, q.inst);
+      expect([refused.status, refused.json.code]).toEqual([409, refusal]);
+
+      await site(q.inst, ON);
+      await runPushDispatch();
+      expect(calls.n).toBe(1);
+      expect(await view(q.t, q.inst, q.campaignId)).toMatchObject({ heldReason: null, sendCounts: { queued: 0, accepted: 1 } });
+      expect((await campaign(q.t, q.inst)).status).toBe(201);
+    });
+
+    it('a website that is off does not hold another website of the same tenant', async () => {
+      const q = await queued();
+      const second = await install(q.t);
+      const sub = await subscribe(second);
+      expect((await campaign(q.t, second)).status).toBe(201);
+      await site(q.inst, OFF);
+      const held = countCalls(q.endpoints);
+      await runPushDispatch();
+      expect(held.n).toBe(0);
+      const sent = await f.admin.query<{ status: string }>('SELECT status FROM engage.website_push_sends WHERE subscription_id = $1', [sub.subscriptionId]);
+      expect(sent.rows).toEqual([{ status: 'accepted' }]);
+    });
+
+    it('a website turned off while a batch is running stops it before the next send', async () => {
+      const q = await queued(3);
+      const calls = countCalls(q.endpoints, async () => { await site(q.inst, OFF); });
+      await runPushDispatch();
+      expect(calls.n).toBe(1);
+      expect((await sendRows(q.campaignId)).map((r) => [r.status, r.claimed_at === null])).toEqual([['accepted', false], ['queued', true], ['queued', true]]);
+    });
+
+    it('a test send still works in test mode', async () => {
+      const q = await queued();
+      const calls = countCalls(q.endpoints);
+      await site(q.inst, `mode = 'test'`);
+      const r = await app.http(`/website/installations/${q.inst.id}/push-test-send`, { token: q.t.admin, body: { subscriptionId: q.subs[0]!.subscriptionId, title: 'Hi' } });
+      expect(r.json).toEqual({ status: 'accepted' });
+      expect(calls.n).toBe(1);
     });
 
     it('test send: refused with sending off, allowed in sandbox', async () => {

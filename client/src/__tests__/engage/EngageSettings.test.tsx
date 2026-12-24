@@ -376,6 +376,23 @@ describe('needs attention', () => {
     expect(within(card).getAllByRole('listitem').map((li) => li.getAttribute('data-testid'))).toEqual(['attention-email_domain_lost', 'attention-iys_sync']);
   });
 
+  it('says which website is losing its domain proof, why, and what to do', async () => {
+    const site = (subject: string, severity: string, data: Record<string, unknown>) =>
+      ({ code: 'website_verification_lapsing', subject, severity, since: null, data: { origin: `https://${subject}.example`, method: 'dns', expiresAt: '2026-12-30T08:00:00Z', closed: false, ...data } });
+    iysApi({ attention: [
+      site('closed', 'critical', { reason: 'absent', closed: true }), site('gone', 'warning', { reason: 'absent' }),
+      site('file', 'warning', { reason: 'http_503', method: 'file' }), site('job', 'warning', { reason: 'not_checked' }), site('old', 'warning', { reason: 'no_proof', method: null }),
+    ] });
+    renderHub();
+    const items = await within(await openSettings()).findAllByTestId('attention-website_verification_lapsing');
+    expect(items).toHaveLength(5);
+    expect(items[0]).toHaveTextContent(/Pop-ups are off on closed\.example.*has expired: the DNS record is gone.*verify again with a new code/);
+    expect(items[1]).toHaveTextContent(/Pop-ups on gone\.example are about to stop.*because the DNS record is gone\. Put the DNS record back as it was/);
+    expect(items[2]).toHaveTextContent(/because the site answered with error 503\. Put the file back/);
+    expect(items[3]).toHaveTextContent(/The automatic renewal has not run/);
+    expect(items[4]).toHaveTextContent(/cannot renew this proof by itself/);
+  });
+
   it('a warning alone gives an amber dot', async () => {
     iysApi({ attention: [IYS_LATE] });
     renderHub();

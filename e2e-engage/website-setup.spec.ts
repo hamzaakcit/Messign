@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import path from 'path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import pg from 'pg';
 
 /**
@@ -8,6 +8,9 @@ import pg from 'pg';
  * the shop page, the SDK files (from the local build) and the public API are answered here, and every other outside
  * address is blocked, so the test never reaches a real site or the production API. DNS proof is the one step a test
  * domain cannot pass, so its window is opened in the throwaway database after the screen has shown the failed check.
+ *
+ * On the way it proves test mode: a visitor sees nothing, the browser that opened the test link sees the pop-up, and
+ * after Go live the visitor sees it too. The visitor and the test browser are separate browser contexts.
  */
 interface Seed { email: string; password: string; organizationId: string }
 const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
@@ -32,7 +35,7 @@ async function openSetup(page: Page): Promise<void> {
 }
 
 test.use({ actionTimeout: 15_000 });
-test('a new website can be added, connected and turned on, and then shows a pop-up', async ({ page, context }) => {
+test('a new website can be added and turned on, tested in one browser, and then taken live for every visitor', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const host = `www.new-shop-${Date.now().toString(36)}.example.com`;
   await signIn(page);
@@ -88,9 +91,8 @@ test('a new website can be added, connected and turned on, and then shows a pop-
   });
   expect(published).toBe('active');
 
-  const shop = await context.newPage();
   const escaped: string[] = [];
-  await shop.route('**/*', async (route) => {
+  const serveShop = (context: BrowserContext) => context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.host === host) return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head>${snippet}</head><body><h1>Shop</h1></body></html>` });
     if (url.host === 'www.messign.com' && url.pathname.startsWith('/sdk/v1/')) {
@@ -100,12 +102,49 @@ test('a new website can be added, connected and turned on, and then shows a pop-
     escaped.push(url.href);
     return route.abort();
   });
-  const campaigns = shop.waitForResponse((r) => r.url().includes('/website/v1/popup-campaigns'));
-  await shop.goto(`https://${host}/`);
-  expect((await campaigns).status()).toBe(200);
-  await expect(shop.getByRole('dialog').getByRole('heading')).toBeVisible();
-  expect(escaped).toEqual([]);
-  if (process.env.SETUP_SHOT) await shop.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop.png') });
+  /** Opens the shop and returns how many pop-up campaigns the API served to this browser. */
+  const visit = async (shop: Page, url = `https://${host}/`): Promise<number> => {
+    const answer = shop.waitForResponse((r) => r.url().includes('/website/v1/popup-campaigns') && r.request().method() === 'GET');
+    await shop.goto(url);
+    const response = await answer;
+    expect(response.status()).toBe(200);
+    return ((await response.json()) as { campaigns: unknown[] }).campaigns.length;
+  };
+  const visitorContext = await browser.newContext();
+  const testerContext = await browser.newContext();
+  try {
+    for (const context of [visitorContext, testerContext]) await serveShop(context);
+    const visitor = await visitorContext.newPage();
+    const tester = await testerContext.newPage();
+
+    // Test mode: nothing for a visitor.
+    expect(await visit(visitor)).toBe(0);
+    await expect(visitor.getByRole('dialog')).toHaveCount(0);
+
+    // The link from Setup turns one browser into a test browser, and it stays one on the next page.
+    await openSetup(page);
+    await page.getByTestId('setup-browser-name').fill('Laptop');
+    await page.getByTestId('setup-browser-add').click();
+    const link = await page.getByTestId('setup-browser-link').innerText();
+    if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-test-mode.png'), fullPage: true });
+    expect(await visit(tester, link)).toBe(1);
+    await expect(tester.getByRole('dialog').getByRole('heading')).toBeVisible();
+    expect(tester.url()).toBe(`https://${host}/`);
+    expect(await visit(tester)).toBe(1);
+
+    // Live, after a confirmation: the same visitor now sees it.
+    await page.getByTestId('setup-go-live').click();
+    await page.getByTestId('setup-live-confirm').click();
+    await expect(page.getByTestId('setup-go-test')).toBeVisible();
+    if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-live.png'), fullPage: true });
+    expect(await visit(visitor)).toBe(1);
+    await expect(visitor.getByRole('dialog').getByRole('heading')).toBeVisible();
+    if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop.png') });
+    expect(escaped).toEqual([]);
+  } finally {
+    await visitorContext.close();
+    await testerContext.close();
+  }
 
   // The site has now used its key, so Setup says it is connected.
   await openSetup(page);

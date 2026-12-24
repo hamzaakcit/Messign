@@ -17,6 +17,7 @@ import {
   classifyDevice, evaluateAudienceRuleForRequest, globToLike, type AudienceRule, type DeviceType, type PopupAudienceContext,
 } from './pushAudience.js';
 import { setWebsiteCors } from './publicCors.js';
+import { requestAudience } from './siteAudience.js';
 import { WebsiteError } from './errors.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
 import { stripEditorOnlyFields, type PopupNode } from './popupSchema.js';
@@ -249,6 +250,9 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
     if (gate) return void send(res, gate);
     if (!allowPopupFetchInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
+    // In test mode only an enrolled test browser is served. Nothing to show is an ordinary answer, not an error.
+    if (await requestAudience(site, req) === 'none') return void send(res, { status: 200, body: { campaigns: [] } });
+
     const rawVisitorToken = typeof req.query.visitorToken === 'string' ? req.query.visitorToken : undefined;
     const ctx: RequestContext = {
       currentUrl: sanitizeContextString(req.query.url),
@@ -307,7 +311,8 @@ async function loadPreviewDraft(
  * requires `token` to verify against this exact campaign/organization/installation — the SDK on the real
  * page has no admin session, only this token, minted a moment ago by `createPopupPreviewLink`
  * (popupCampaigns.ts) from the dashboard. Always serves the current draft, whatever `status` the campaign
- * is in — eligibility, trigger, audience and frequency caps are all deliberately bypassed; this is a
+ * is in and whatever mode the website is in — eligibility, trigger, audience, test-browser enrollment and
+ * frequency caps are all deliberately bypassed; this is a
  * design-fidelity check, not a dry run of real serving logic (that logic already has its own tests).
  */
 export async function handleFetchPopupPreview(req: Request, res: Response): Promise<void> {
@@ -367,6 +372,10 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     const gate = await installationGate(site);
     if (gate) return void send(res, gate);
     if (!allowPopupLeadInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+
+    // Same audience as the fetch: whoever is not shown a pop-up cannot answer one. A test browser's answer is saved like
+    // any other, so the whole path, up to the customer record, can be checked before going live.
+    if (await requestAudience(site, req) === 'none') return void send(res, codeReply(403, 'This website is in test mode', 'test_mode'));
 
     const body = (req.body ?? {}) as { visitorToken?: unknown; versionId?: unknown; fields?: unknown };
     const rawVisitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';

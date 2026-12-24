@@ -1,4 +1,5 @@
 import type { AttentionItem } from './settingsApi';
+import { formatTime } from './ui';
 import { CHECK_ERROR_TEXT, META_STATUS_TEXT } from './whatsappText';
 
 /** What an attention item means, in words for the admin (the codes and numbers are the server's). */
@@ -9,6 +10,31 @@ const REASONS: Record<string, string> = {
   dmarc_missing: 'there is no DMARC record', dmarc_multiple: 'there is more than one DMARC record', dmarc_invalid: 'the DMARC record has no valid policy',
   lookup_failed: 'DNS could not be reached',
 };
+
+/** Why the domain proof of a website could not be renewed (the codes of server/src/engage/website/verification.ts). */
+const PROOF_REASONS: Record<string, string> = {
+  absent: 'the DNS record is gone', ambiguous: 'there is more than one Messign record', mismatch: 'the code there is not the one that was verified',
+  lookup_failed: 'the site or its DNS could not be reached', timeout: 'the site took too long to answer', no_address: 'the domain does not point to a website',
+  blocked_address: 'the domain points to a private address', rebinding: 'the address of the domain changed during the check',
+  redirect: 'the file address redirects somewhere else', too_large: 'the file holds more than the code', http_404: 'the file is gone',
+};
+const proofReason = (code: string): string => PROOF_REASONS[code] ?? (code.startsWith('http_') ? `the site answered with error ${code.slice(5)}` : 'the check did not pass');
+
+function websiteText(d: Record<string, unknown>): { title: string; detail: string } {
+  const site = typeof d.origin === 'string' ? d.origin.replace(/^https?:\/\//, '') : 'your website';
+  const reason = String(d.reason);
+  const until = typeof d.expiresAt === 'string' ? formatTime(d.expiresAt) : 'soon';
+  if (d.closed === true) {
+    return {
+      title: `Pop-ups are off on ${site}`,
+      detail: `The proof that you own the domain has expired${reason === 'no_proof' || reason === 'not_checked' ? '' : `: ${proofReason(reason)}`}. Open Website, then Setup, and verify again with a new code.`,
+    };
+  }
+  const why = reason === 'no_proof' ? 'Messign cannot renew this proof by itself. Open Website, then Setup, and verify again with a new code.'
+    : reason === 'not_checked' ? 'The automatic renewal has not run. Tell your Messign contact, or verify again with a new code in Website, then Setup.'
+      : `Messign could not renew it because ${proofReason(reason)}. Put the ${d.method === 'file' ? 'file' : 'DNS record'} back as it was and Messign checks again within a few hours, or verify again with a new code in Website, then Setup.`;
+  return { title: `Pop-ups on ${site} are about to stop`, detail: `The proof that you own the domain ends ${until}. ${why}` };
+}
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 
@@ -74,6 +100,7 @@ export function attentionText(item: AttentionItem): { title: string; detail: str
   const d = item.data;
   const ops = opsAlertText(item);
   if (ops) return ops;
+  if (item.code === 'website_verification_lapsing') return websiteText(d);
   if (item.code === 'email_domain_lost') {
     const reasons = (Array.isArray(d.reasons) ? d.reasons : []).map((r) => REASONS[String(r)] ?? String(r));
     return {
