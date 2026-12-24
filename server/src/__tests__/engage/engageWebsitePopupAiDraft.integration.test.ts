@@ -27,7 +27,7 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
   const u = () => Math.random().toString(36).slice(2, 10);
   interface Tn { org: string; admin: string; member: string; inst: string }
 
-  async function tenant(): Promise<Tn> {
+  async function tenant(on = true): Promise<Tn> {
     const t = await f.provisionTenant(`PopupAi ${u()}`);
     const org = t.organization.id;
     const admin = token(t.admin.authUserId, org);
@@ -37,7 +37,14 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
       [org, member, `${member}@example.com`]);
     const created = await app.http('/website/installations', { token: admin, body: { origin: `https://shop-${u()}.example.com`, environment: 'production', label: 'Shop' } });
     expect(created.status).toBe(201);
-    return { org, admin, member: token(member, org), inst: String(created.json.id) };
+    const inst = String(created.json.id);
+    if (on) {
+      await f.admin.query(
+        `UPDATE engage.website_installations SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+          WHERE organization_id = $1 AND id = $2`, [org, inst]);
+      expect((await app.http(`/website/installations/${inst}/activate`, { token: admin, body: {} })).status).toBe(200);
+    }
+    return { org, admin, member: token(member, org), inst };
   }
   const ask = (t: Tn, body: Record<string, unknown> = {}, over: { token?: string; inst?: string } = {}) =>
     app.http(`/website/installations/${over.inst ?? t.inst}/popup-campaigns/ai-draft`, { token: over.token ?? t.admin, body: { brief: BRIEF, language: 'tr', ...body } });
@@ -82,6 +89,12 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
     expect((await ask(t, {}, { token: t.member })).status).toBe(403);
     expect((await ask(t, {}, { inst: other.inst })).status).toBe(404);
     expect((await ask(t, {}, { inst: randomUUID() })).status).toBe(404);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('asks the model nothing for a website that is not verified and turned on', async () => {
+    const off = await tenant(false);
+    expect((await ask(off)).status).toBe(409);
     expect(generate).not.toHaveBeenCalled();
   });
 

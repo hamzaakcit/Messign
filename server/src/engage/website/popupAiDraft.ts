@@ -2,10 +2,11 @@ import { z } from 'zod';
 import { AiBudgetExceededError, generateText } from '../../services/ai/gateway.js';
 import { COPY_LANGUAGES, hasLinkOtherThanUnsubscribe, type CopyLanguage } from '../copy/copyDraft.js';
 import { containsPersonalData, personalDataKinds } from '../copy/personalData.js';
+import { withEngageTenant } from '../db.js';
 import { logError, logInfo } from '../log.js';
 import { WebsiteError } from './errors.js';
-import { getInstallation } from './installations.js';
 import { createPopupCampaign, type PopupCampaignView } from './popupCampaigns.js';
+import { loadInstallationOrigin } from './pushCampaigns.js';
 import { POPUP_SCHEMA_VERSION, validatePopupDesign, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 import {
   button, closeAction, closeButton, consentCheckbox, couponCode, emailField, form, heading, idGen, inputField, openUrlAction, phoneField, rootContainer, text,
@@ -159,7 +160,8 @@ export async function createPopupFromBrief(orgId: string, installationId: string
   if (found.length > 0) {
     throw new WebsiteError(400, `The description contains personal data (${found.join(', ')}). Leave out names, contact details and order details.`, 'personal_data');
   }
-  await getInstallation(orgId, installationId); // before the model is paid for
+  // The same check as for any new campaign (own website, turned on, domain verified), before the model is paid for.
+  await withEngageTenant(orgId, (c) => loadInstallationOrigin(c, orgId, installationId));
 
   const prompt = buildPopupPrompt({ language, brief });
   if (containsPersonalData(prompt.system) || containsPersonalData(prompt.user)) throw new WebsiteError(422, 'The request contains personal data and was not sent to the AI model', 'personal_data');
