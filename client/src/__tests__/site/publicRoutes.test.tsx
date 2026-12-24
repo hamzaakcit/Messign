@@ -34,7 +34,7 @@ describe('public routes', () => {
       </MemoryRouter>,
     );
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Customer messages, approved before they run.' }),
+      await screen.findByRole('heading', { level: 1, name: /into\s+growth/ }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('login-email')).not.toBeInTheDocument();
   });

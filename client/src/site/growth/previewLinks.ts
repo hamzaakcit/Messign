@@ -14,7 +14,7 @@ export const productPages: Partial<Record<PublicRouteId, ProductSlug>> = {
 };
 
 /**
- * Link addresses for /growth on a build without the release routes. Each route id resolves to the page that build really
+ * Link addresses for the Growth Canvas pages on a build without the release routes. Each route id resolves to the page that build really
  * serves; routes with no such page resolve to a section of this homepage, or to nothing.
  */
 export const previewHref: LinkResolver = (route, locale, anchor) => {
@@ -31,7 +31,7 @@ export const previewHref: LinkResolver = (route, locale, anchor) => {
     const parent = previewHref(entry.parent as PublicRouteId, locale);
     return parent ? `${parent}#${entry.fragment}` : null;
   }
-  if (route === 'home') return `/${locale.segment}/growth`;
+  if (route === 'home') return `/${locale.segment}/${hash}`;
   if (route === 'lucy') return `/${locale.segment}/lucy-studio${hash}`;
   return entry.legacy ? `/${locale.segment}${entry.legacy}${hash}` : null;
 };
