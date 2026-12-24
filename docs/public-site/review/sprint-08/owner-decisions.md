@@ -1,22 +1,35 @@
 # Sprint 08: decisions before anything real is generated
 
 The Experience Center works on prepared samples in the visitor's browser. The spec (section 7) also describes four things that
-need server work, spending and an owner decision. **None of them is built.** This note says what each one asks, what exists, what
+need server work, spending and an owner decision. **None of them is built** beyond the browser-only brand form named below. This note says what each one asks, what exists, what
 can go wrong, and the default I recommend. Code facts were read on `origin/main` at `49b69b34`; nothing was run against a live
 account or a provider.
 
+## Decided on 2026-12-24
+
+The owner accepted all four recommended defaults for launch:
+
+1. **Real generation:** no paid AI call for anonymous visitors. They get prepared samples.
+2. **Guest drafts:** no visitor draft is stored on the server before the visitor has an account.
+3. **Usage limits:** the budget for public trials is zero.
+4. **Brand DNA:** a manual brand form that works in the browser alone. Messign does not read the visitor's website.
+
+Of the work packages below, only number 1, the manual form, remains before launch. A version of it is on this branch since `d4e5087e`
+and waits for the owner's review. **Work packages 2 to 6 are not approved** and need a new decision. The analysis below is kept as it
+was written before the decision.
+
 ## In short
 
-| | Recommended default | Question for the owner |
-| --- | --- | --- |
-| 1. Real generation | Visitors keep the prepared samples. Real text and images start after sign-in, inside a workspace. No public video | **May an anonymous visitor trigger a paid AI call at all? If yes: text only, or images too?** |
-| 2. Guest drafts | Keep the draft in the browser tab. Add a "send this with my access request" step later, only for text and choices | **Should a visitor's draft be stored on our server before they have an account? If yes, for how many days?** |
-| 3. Usage limits | Build the limits before the first public paid call, with a hard monthly ceiling that stops everything | **What is the most Messign may spend per month on public trials, in total?** |
-| 4. Brand DNA | Start with a manual brand form (name, logo, colours, tone). Reading a visitor's website comes later, as its own project | **Is a manual brand form enough for launch, or must Messign read the visitor's website?** |
-
-If the answers are "no", "no", "zero" and "the manual form is enough", only work package 1 below is left before launch.
+| | Recommended default | Question for the owner | Decided 2026-12-24 |
+| --- | --- | --- | --- |
+| 1. Real generation | Visitors keep the prepared samples. Real text and images start after sign-in, inside a workspace. No public video | **May an anonymous visitor trigger a paid AI call at all? If yes: text only, or images too?** | No paid AI call |
+| 2. Guest drafts | Keep the draft in the browser tab. Add a "send this with my access request" step later, only for text and choices | **Should a visitor's draft be stored on our server before they have an account? If yes, for how many days?** | Not stored |
+| 3. Usage limits | Build the limits before the first public paid call, with a hard monthly ceiling that stops everything | **What is the most Messign may spend per month on public trials, in total?** | Zero |
+| 4. Brand DNA | Start with a manual brand form (name, logo, colours, tone). Reading a visitor's website comes later, as its own project | **Is a manual brand form enough for launch, or must Messign read the visitor's website?** | The manual form; no website reading |
 
 ## 1. Real generation
+
+**Decided 2026-12-24:** no paid AI call by anonymous visitors.
 
 **The spec asks:** a limited, server-authorized trial for AI text and images with clear quotas; prepared samples while budget or
 risk is unresolved. Video only for a signed-in, verified account with explicit credit approval. Never a paid call on page load,
@@ -43,6 +56,8 @@ briefs with a small free field. Images after a month of measured cost.
 
 ## 2. Guest drafts
 
+**Decided 2026-12-24:** no visitor draft on the server before there is an account.
+
 **The spec asks:** a visitor can take a sample they edited into their own workspace after sign-in. If the account needs approval,
 the draft waits behind a secure, expiring link. Nothing is published or sent automatically.
 
@@ -62,6 +77,8 @@ the draft waits behind a secure, expiring link. Nothing is published or sent aut
 request" button, text and choices only, kept 14 days, one-time link, imported as a draft by the approved account.
 
 ## 3. Usage limits
+
+**Decided 2026-12-24:** the public trial budget is zero, so nothing here is needed for launch.
 
 **The spec asks:** limits per session, account and IP address, a global limit on parallel work, a budget cap, credits reserved
 before the call, and protection against double charges on refresh or retry.
@@ -83,6 +100,8 @@ share of the monthly ceiling, and one switch that turns the trial off. Starting 
 tries per visitor per day.
 
 ## 4. Brand DNA
+
+**Decided 2026-12-24:** a manual form in the browser, with no reading of the visitor's website.
 
 **The spec asks:** a visitor gives a website address or uploads brand assets; Messign proposes logo, colours, type and products; the
 visitor edits them and sees every sample in their brand. The spec calls it a separate workstream and accepts a good manual form
@@ -107,7 +126,7 @@ most of the effect with no server risk. Website reading only after a threat revi
 
 ## Suggested order of work
 
-Each is one work package. Nothing from 3 onwards starts without the answers above.
+Each is one work package. Only number 1 is approved in principle by the decisions above; 2 to 6 are not approved.
 
 1. **Manual brand form**, browser only: the visitor's name, colours and tone in the existing samples. No server, no cost.
 2. **Limits first:** trial budget, counters, off switch, alert, idempotency. Tested with a pretend provider; no paid call.

@@ -2,8 +2,8 @@
 
 Two parts. The first slice (start page, six formats, Journey Time Machine) was merged into `feat/growth-canvas-gallery` as pull
 request 187. The second part is on `feat/sprint-08-experience-2`: Campaign Transformer, Living Storefront, Social Inbox and
-Customer Intelligence. What needs server work or money is not built; see [owner-decisions.md](owner-decisions.md). The pages are noindex
-previews in English and Turkish. The live homepage and `main` are unchanged. Nothing was deployed to production.
+Customer Intelligence, and the manual brand form. What needs server work or money is not built; the owner decided on 2026-12-24 to
+launch without it, see [owner-decisions.md](owner-decisions.md). The pages are noindex previews in English and Turkish. The live homepage and `main` are unchanged. Nothing was deployed to production.
 
 The master spec (section 7) is the scope: a start page with a main prompt, six formats, related simulations, a gallery with
 "Remix this" and designed reset states. `MASTER_SPEC.md` itself is not on this branch; it was read from the owner's checkout.
@@ -20,6 +20,7 @@ The master spec (section 7) is the scope: a start page with a main prompt, six f
 | `/experience/pop-up` | Choose format, parts and words on a sample store |
 | `/experience/journey` | Set a journey up, approve and activate it, then open it in the Time Machine |
 | `/experience/journey-time-machine` | Move one sample customer through seven days, forwards or backwards, choose when they order or unsubscribe, and compare with a week in which they do nothing |
+| The five formats other than Journey | "Use your own brand": the visitor's name, two colours, tone and logo on the samples |
 | `/experience/campaign-transformer` | Move one offer between email, WhatsApp, SMS and web push; change the discount and the customer's name; see what each channel keeps, drops or adds |
 | `/experience/living-storefront` | Shop on a sample store, answer its consent question, leave a cart or order, come back after two days; see what is recorded and which audience the visitor matches |
 | `/experience/social-inbox` | Work through five comments and messages: use or edit a prepared answer, or pass it to a colleague. An illustration, not a Messign product |
@@ -34,7 +35,20 @@ The master spec (section 7) is the scope: a start page with a main prompt, six f
 - The Customer Intelligence product page shows one customer today. The experience adds time: the same rules month by month.
 - No new images and no new dependencies.
 
-Where the four differ from the spec's suggestions:
+**Use your own brand** (the manual form, in line with the decisions of 2026-12-24; not reviewed by the owner yet):
+
+- It opens over the email, image, video, social post and pop-up samples, and from "Or start with your own brand" on the start page.
+  It follows the visitor between formats, also through Journey, which shows no brand itself.
+- It runs in the page alone. The logo is shown from the visitor's own file (PNG, JPEG, WebP or SVG, up to 2 MB) and is not uploaded or
+  stored. Leaving the format pages drops everything.
+- Text on a visitor's colour is black or white, whichever reads better; one of them always reaches 4.5:1. A logo stands on white, or on
+  dark if it is a light one, so it cannot disappear into the header.
+- Tone switches between texts written in advance, two extra versions of each idea in each language. It never changes words the visitor
+  typed. Nothing is generated.
+- The form says that no brand is set up in Messign. Engage has no brand profile today, and the page does not call this Brand DNA.
+- If the site gets a content security policy, it must allow `blob:` pictures, or the logo will not show.
+
+Where the four simulations differ from the spec's suggestions:
 
 - **Living Storefront** uses Auréa Skin instead of the Safari shoes, because only one shoe picture exists. Spin-to-win, personal
   recommendations, social proof and AI search are left out: Messign's code does not have them. "The invisible layer" is a panel
@@ -81,26 +95,28 @@ Intelligence, and the one-press change of channel in Campaign Transformer.
 
 ## Not built
 
-Real generation, guest drafts and their move into an account, usage limits and Brand DNA. They need server work, spending and
-owner decisions: [owner-decisions.md](owner-decisions.md).
+Real generation, guest drafts and their move into an account, usage limits, and reading a visitor's website for their brand. The owner
+decided on 2026-12-24 to launch without them: [owner-decisions.md](owner-decisions.md).
 
 ## Verification
 
 On the second part, with the merged gallery branch:
 
-- Type check and production build passed. Client tests: 183 files, 1,681 tests passed. The Experience Center has 107 of them, in
-  `experienceCenter.test.tsx` and `experienceDemos.test.tsx`. No server files changed, so server tests were not run.
+- Type check and production build passed. Client tests: 184 files, 1,698 tests passed. The Experience Center has 124 of them, in
+  `experienceCenter.test.tsx`, `experienceDemos.test.tsx` and `experienceBrand.test.tsx`. No server files changed, so server tests were not run.
 - All 12 Experience pages, built, in Chromium, Firefox and WebKit, English and Turkish, at 320, 390, 768, 1280 and 1440, in the first
-  state, with 60 characters in every field and through every step of the four new pages: no horizontal overflow, no clipped text,
+  state, with 60 characters in every field and through every step of the four simulations, and with the brand form filled with a
+  30-letter name without spaces, a wide logo, a rejected file and awkward colours: no horizontal overflow, no clipped text,
   no target under 24 px. No `/api` or socket request. The only outside requests were the Google Fonts that `index.html` already
   loads; the checks fetched those once and reused them.
-- axe (WCAG 2.0 to 2.2 A and AA, and best practice), 280 states of the Experience pages and 28 of the seven product pages, at 390
+- axe (WCAG 2.0 to 2.2 A and AA, and best practice), 400 states of the Experience pages and 28 of the seven product pages, at 390
   and 1440 in Chromium: no violations.
 - Keyboard, Chromium and Firefox: every control on the 12 pages in both languages is reached, with a visible ring, and is not
-  hidden. Backwards in Chromium, English, on these and the seven product pages: nothing stops under the header.
+  hidden. The open brand form was walked both ways, and its order is the order on the screen. Backwards in Chromium, English, on these and the seven product pages: nothing stops under the header.
 - Every link on the 12 pages was followed in both languages; every page and anchor exists.
-- Vercel preview of `c2a62570`: the 12 pages in both languages load without errors, missing pictures or app requests, and the four
-  new ones were used from start to end, each in one language. The commit after it changes only tests and these notes.
+- Vercel preview of `d4e5087e`: the 12 pages in both languages load without errors or app requests. A name, a colour and a logo were
+  given there and show in all five formats; nothing was sent. The four simulations were used from start to end on the preview of
+  `c2a62570`, each in one language. The commit after `d4e5087e` changes only these notes.
 
 ## Open
 
