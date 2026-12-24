@@ -101,10 +101,70 @@ function detailOf(row: VisitorDetail): VisitorDetail {
   };
 }
 
+export interface WebsiteInstallationList {
+  installations: WebsiteInstallation[];
+  /** The environment this server adds websites for. Null when adding websites is switched off on it. */
+  environment: WebsiteEnvironment | null;
+}
+
 /** Installations for this organization. Key material on the payload is dropped before it reaches the screen. */
-export async function listWebsiteInstallations(): Promise<WebsiteInstallation[]> {
-  const body = await fetchAPI<{ installations: InstallationPayload[] }>('/engage/website/installations');
-  return body.installations.map(installationOf);
+export async function listWebsiteInstallations(): Promise<WebsiteInstallationList> {
+  const body = await fetchAPI<{ installations: InstallationPayload[]; environment?: WebsiteEnvironment | null }>('/engage/website/installations');
+  return { installations: body.installations.map(installationOf), environment: body.environment ?? null };
+}
+
+export interface WebsiteSiteKey {
+  id: string;
+  prefix: string;
+  createdAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+}
+
+/** One website as the Setup screen needs it. Keys carry their prefix only; the full key is returned once, on create. */
+export interface WebsiteSetupDetail extends WebsiteInstallation {
+  verificationExpiresAt: string | null;
+  challengeExpiresAt: string | null;
+  keys: WebsiteSiteKey[];
+}
+
+export interface WebsiteChallenge {
+  challengeToken: string;
+  expiresAt: string;
+  dnsName: string;
+  dnsValue: string;
+  fileUrl: string;
+}
+
+export interface WebsiteVerificationCheck { passed: boolean; code: string }
+
+const installationPath = (id: string, rest = ''): string => `/engage/website/installations/${encodeURIComponent(id)}${rest}`;
+const post = <T>(path: string, body: unknown = {}): Promise<T> => fetchAPI<T>(path, { method: 'POST', body: JSON.stringify(body) });
+
+export async function createWebsiteInstallation(input: { origin: string; environment: WebsiteEnvironment; label?: string }): Promise<WebsiteInstallation> {
+  return installationOf(await post<InstallationPayload>('/engage/website/installations', input));
+}
+
+export async function getWebsiteSetup(id: string): Promise<WebsiteSetupDetail> {
+  const row = await fetchAPI<WebsiteSetupDetail>(installationPath(id));
+  return {
+    ...installationOf(row),
+    verificationExpiresAt: row.verificationExpiresAt,
+    challengeExpiresAt: row.challengeExpiresAt,
+    keys: row.keys.map((k) => ({ id: k.id, prefix: k.prefix, createdAt: k.createdAt, revokedAt: k.revokedAt, lastUsedAt: k.lastUsedAt })),
+  };
+}
+
+/** Replaces any earlier code. The token is returned once. */
+export const issueWebsiteChallenge = (id: string): Promise<WebsiteChallenge> => post(installationPath(id, '/verification'));
+export const checkWebsiteVerification = (id: string, method: 'dns' | 'file'): Promise<WebsiteVerificationCheck> =>
+  post(installationPath(id, '/verification/check'), { method });
+export const activateWebsite = (id: string): Promise<unknown> => post(installationPath(id, '/activate'));
+export const disableWebsite = (id: string): Promise<unknown> => post(installationPath(id, '/disable'));
+
+/** Issues a key and revokes every earlier one, so a site has one working key. The full key is returned once. */
+export async function issueWebsiteSiteKey(id: string): Promise<string> {
+  return (await post<{ siteKey: string }>(installationPath(id, '/keys/rotate'))).siteKey;
 }
 
 /** One page of visitors. The caller supplies only filters the admin chose. */

@@ -8,6 +8,7 @@ import { ConsentPolicies } from './ConsentPolicyView';
 import { WebsiteAnalytics } from './WebsiteAnalytics';
 import { WebsitePush } from './WebsitePush';
 import { WebsitePopups } from './popupEditor/WebsitePopups';
+import { AddWebsite, WebsiteSetup } from './WebsiteSetup';
 import { setEngageLeaveGuard, type EngageLeaveTab } from './leaveGuard';
 import { Button, Empty, ErrorLine, Select, formatTime } from './ui';
 
@@ -135,7 +136,7 @@ export function VisitorDetail({ id }: { id: string }): JSX.Element {
   );
 }
 
-type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push' | 'popups';
+type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push' | 'popups' | 'setup';
 type PendingMove =
   | { kind: 'section'; area: WebsiteArea; installationId: string }
   | { kind: 'hub'; tab: EngageLeaveTab };
@@ -146,6 +147,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
   const [area, setArea] = useState<WebsiteArea>('visitors');
   const [consentDirty, setConsentDirty] = useState(false);
   const [popupsDirty, setPopupsDirty] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [environment, setEnvironment] = useState<'' | WebsiteEnvironment>('');
   const [status, setStatus] = useState<'' | VisitorStatus>('');
@@ -228,18 +230,20 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
   }
 
   const rows = visitors.data?.pages.flatMap((p) => p.visitors) ?? [];
-  const sites = installations.data ?? [];
+  const sites = installations.data?.installations ?? [];
+  const serverEnvironment = installations.data?.environment ?? null;
   const selectedSite = sites.find((site) => site.id === installationId) ?? null;
 
   return (
     <div data-testid="hub-website">
-      <p className="text-sm text-app-muted">Choose an installation to see its visitors or its consent policy. Creating new visitors is off unless it has been turned on for this workspace.</p>
+      <p className="text-sm text-app-muted">Choose a website to see its visitors, consent policy, pop-ups and setup. Creating new visitors is off unless it has been turned on for this workspace.</p>
       <div role="tablist" aria-label="Website" className="mt-4 flex flex-wrap gap-1.5">
         <button type="button" role="tab" aria-selected={area === 'visitors'} data-testid="website-area-visitors" onClick={() => requestMove({ area: 'visitors', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'visitors' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Visitors</button>
         <button type="button" role="tab" aria-selected={area === 'consent'} data-testid="website-area-consent" onClick={() => requestMove({ area: 'consent', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'consent' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Consent policies</button>
         <button type="button" role="tab" aria-selected={area === 'analytics'} data-testid="website-area-analytics" onClick={() => requestMove({ area: 'analytics', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'analytics' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Analytics</button>
         <button type="button" role="tab" aria-selected={area === 'push'} data-testid="website-area-push" onClick={() => requestMove({ area: 'push', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'push' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Push</button>
         <button type="button" role="tab" aria-selected={area === 'popups'} data-testid="website-area-popups" onClick={() => requestMove({ area: 'popups', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'popups' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Pop-ups</button>
+        <button type="button" role="tab" aria-selected={area === 'setup'} data-testid="website-area-setup" onClick={() => requestMove({ area: 'setup', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'setup' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Setup</button>
       </div>
 
       {installations.isPending && <SkeletonRows testId="installations-loading" label="Loading installations" />}
@@ -273,10 +277,20 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
               <span className="mt-1 block text-xs text-app-muted">{site.environment} · {INSTALL_STATUS[site.status]} · {VERIFY_STATUS[site.verificationStatus]}</span>
             </button>
           ))}
+          {!adding && (
+            <button type="button" onClick={() => setAdding(true)} data-testid="website-add" className="shrink-0 rounded-md border border-dashed border-app-border px-3 py-2 text-sm text-app-text hover:bg-app-muted/10">
+              Add website
+            </button>
+          )}
         </div>
       )}
-      {!installations.isPending && !installations.error && sites.length === 0 && (
-        <Empty>No website installations yet.</Empty>
+      {installations.data && (adding || sites.length === 0) && (
+        <AddWebsite
+          environment={serverEnvironment}
+          first={sites.length === 0}
+          onCancel={sites.length > 0 ? () => setAdding(false) : undefined}
+          onAdded={(site) => { setAdding(false); requestMove({ area: 'setup', installationId: site.id }); }}
+        />
       )}
       {pendingMove && (
         <div role="group" aria-labelledby="consent-discard-title" data-testid="consent-discard-guard" className="mt-4 space-y-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
@@ -318,7 +332,12 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
         <div className="mt-4"><WebsitePopups key={selectedSite.id} installation={selectedSite} onDirtyChange={setPopupsDirty} /></div>
       )}
 
-      {area === 'visitors' && <>
+      {area === 'setup' && sites.length > 0 && !selectedSite && (
+        <p className="mt-4 text-sm text-app-muted" data-testid="setup-choose-installation">Select a website to finish setting it up.</p>
+      )}
+      {area === 'setup' && selectedSite && <WebsiteSetup key={selectedSite.id} id={selectedSite.id} />}
+
+      {area === 'visitors' && !(installations.data && sites.length === 0) && <>
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <Select
           value={installationId}
