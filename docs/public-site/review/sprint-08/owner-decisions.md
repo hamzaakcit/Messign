@@ -14,8 +14,8 @@ The owner accepted all four recommended defaults for launch:
 3. **Usage limits:** the budget for public trials is zero.
 4. **Brand DNA:** a manual brand form that works in the browser alone. Messign does not read the visitor's website.
 
-Of the work packages below, only number 1, the manual form, remains before launch. A version of it is on this branch since `d4e5087e`
-and waits for the owner's review. **Work packages 2 to 6 are not approved** and need a new decision. The analysis below is kept as it
+Of the work packages below, only number 1, the manual form, was needed before launch. It is on this branch since `d4e5087e`, and the
+owner chose to keep it there on 2026-12-24. **Work packages 2 to 6 are not approved** and need a new decision. The analysis below is kept as it
 was written before the decision.
 
 ## In short

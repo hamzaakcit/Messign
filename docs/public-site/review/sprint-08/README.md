@@ -35,7 +35,7 @@ The master spec (section 7) is the scope: a start page with a main prompt, six f
 - The Customer Intelligence product page shows one customer today. The experience adds time: the same rules month by month.
 - No new images and no new dependencies.
 
-**Use your own brand** (the manual form, in line with the decisions of 2026-12-24; not reviewed by the owner yet):
+**Use your own brand** (the manual form, in line with the decisions of 2026-12-24; the owner chose to keep it):
 
 - It opens over the email, image, video, social post and pop-up samples, and from "Or start with your own brand" on the start page.
   It follows the visitor between formats, also through Journey, which shows no brand itself.
