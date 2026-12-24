@@ -34,6 +34,17 @@ export function isWebsitePublicPath(url: string | undefined): boolean {
     || path === WEBSITE_POPUP_CAMPAIGNS_PATH || path === WEBSITE_POPUP_IMPRESSIONS_PATH || path === WEBSITE_POPUP_INTERACTIONS_PATH;
 }
 
+/** The two routes under one pop-up campaign: a form's answers, and "Preview on site". */
+const POPUP_CAMPAIGN_ROUTE = new RegExp(`^${WEBSITE_POPUP_CAMPAIGNS_PATH}/[^/]+/(leads|preview)$`);
+
+/**
+ * Every path a shop's page calls, so the browser's preflight is answered for the shop's own origin. Kept apart from
+ * `isWebsitePublicPath`, which also picks the small JSON body limit: a pop-up form's answers may be larger than that.
+ */
+export function isWebsiteCorsPath(url: string | undefined): boolean {
+  return isWebsitePublicPath(url) || POPUP_CAMPAIGN_ROUTE.test(websitePath(url));
+}
+
 export function isWebsiteEventsPath(url: string | undefined): boolean {
   return websitePath(url) === WEBSITE_EVENTS_PATH;
 }
@@ -106,9 +117,10 @@ export async function handleWebsitePreflight(req: Request, res: Response): Promi
     }
     setWebsiteCors(res, origin);
     const path = websitePath(req.originalUrl ?? req.url);
-    const isGet = path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_PUSH_CONFIG_PATH || path === WEBSITE_POPUP_CAMPAIGNS_PATH;
+    const isGet = path === WEBSITE_CONSENT_POLICY_PATH || path === WEBSITE_PUSH_CONFIG_PATH || path === WEBSITE_POPUP_CAMPAIGNS_PATH
+      || (POPUP_CAMPAIGN_ROUTE.test(path) && path.endsWith('/preview'));
     res.setHeader('Access-Control-Allow-Methods', isGet ? 'GET' : 'POST');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Site-Key');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Site-Key, X-Test-Browser');
     res.setHeader('Access-Control-Max-Age', '600');
     res.status(204).end();
   } catch (err) {

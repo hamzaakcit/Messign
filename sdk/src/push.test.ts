@@ -29,7 +29,8 @@ const EXPIRES = '2099-01-01T00:00:00.000Z';
 const TEXT = 'Subscribe to notifications from this shop.';
 const VAPID_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxxTx4ywHEzOazZVutdQAXAmLnGiyMk5Y9iuQT3zaCGI2P_yO8Yc';
 
-const NONE = { installationId: '11111111-1111-4111-8111-111111111111', environment: 'production', mode: 'test', audience: 'none' };
+const LIVE = { installationId: '11111111-1111-4111-8111-111111111111', environment: 'production', mode: 'live', audience: 'live' };
+const BROWSER = `mbt_${'B'.repeat(43)}`;
 
 interface Call { url: string; init: RequestInit }
 interface Probes { register: number; permission: number }
@@ -84,6 +85,7 @@ interface OpenOptions {
   registerThrows?: boolean;
   noServiceWorker?: boolean;
   noNotification?: boolean;
+  hash?: string;
 }
 
 function open(options: OpenOptions): Page {
@@ -103,7 +105,7 @@ function open(options: OpenOptions): Page {
   const registration = { pushManager };
 
   const dom = new JSDOM(`<!DOCTYPE html><body><script data-site-key="${SITE}">__LOADER__</script></body>`.split('__LOADER__').join(loader), {
-    url: `${ORIGIN}/products/shoe`,
+    url: `${ORIGIN}/products/shoe${options.hash ?? ''}`,
     runScripts: 'dangerously',
     beforeParse(window) {
       window.setTimeout = globalThis.setTimeout.bind(globalThis);
@@ -209,7 +211,7 @@ function pushStatus(page: Page): Promise<unknown> {
 
 function defaultHandler(call: Call): Response {
   const p = pathOf(call);
-  if (p === RESOLVE) return json(200, NONE);
+  if (p === RESOLVE) return json(200, LIVE);
   if (p === POLICY) return json(200, policy());
   if (p === PUSH_CONFIG) return json(200, { publicKey: VAPID_KEY });
   if (p === PUSH_SUBSCRIBE) return json(200, { subscriptionId: '22222222-2222-4222-8222-222222222222', status: 'active' });
@@ -247,6 +249,29 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     expect(body.visitorToken).toBe(`mvi_${'a'.repeat(43)}`);
     expect(body.subscription).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc123', keys: { p256dh: 'p256dh-value', auth: 'auth-value' } });
     expect((post.init.headers as Record<string, string>)['X-Site-Key']).toBe(SITE);
+    expect(post.init.headers).not.toHaveProperty('X-Test-Browser');
+  });
+
+  it('on a site in test mode, stops before the permission prompt unless this is a test browser', async () => {
+    const inTest = (audience: string) => (call: Call): Response =>
+      (pathOf(call) === RESOLVE ? json(200, { ...LIVE, mode: 'test', audience }) : defaultHandler(call));
+    const start = async (audience: string, hash?: string): Promise<Page> => {
+      const page = open({ handler: inTest(audience), hash });
+      grantConsent(page);
+      storeVisitor(page);
+      await boot(page);
+      await new Promise((resolve) => { setTimeout(resolve, 50); }); // the resolve answer has been read
+      return page;
+    };
+    const stranger = await start('none');
+    expect(await pushSubscribe(stranger)).toBe('test_mode');
+    expect(stranger.probes).toEqual({ register: 0, permission: 0 });
+
+    const tester = await start('test', `#messign_test_browser=${BROWSER}`);
+    expect(await pushSubscribe(tester)).toBe('subscribed');
+    for (const p of [PUSH_CONFIG, PUSH_SUBSCRIBE]) {
+      expect((tester.calls.find((call) => pathOf(call) === p)!.init.headers as Record<string, string>)['X-Test-Browser']).toBe(BROWSER);
+    }
   });
 
   it('does not request permission again, and does not re-call pushManager.subscribe, when already subscribed', async () => {

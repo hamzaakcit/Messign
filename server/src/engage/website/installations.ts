@@ -66,7 +66,8 @@ function iso(v: Date | null): string | null {
 export function toView(row: InstRow, keys: KeyView[]): InstallationView {
   return {
     id: row.id, origin: row.origin, environment: row.environment, mode: row.mode, status: row.status,
-    verificationStatus: row.verification_status, verifiedAt: iso(row.verified_at),
+    // The timestamp is what counts (audience.ts). The stored status can lag behind it, and always does for a live website.
+    verificationStatus: row.verification_status === 'verified' && !verificationOpen(row.verification_expires_at, new Date()) ? 'expired' : row.verification_status, verifiedAt: iso(row.verified_at),
     verificationExpiresAt: iso(row.verification_expires_at), challengeExpiresAt: iso(row.verification_challenge_expires_at),
     activatedAt: iso(row.activated_at), disabledAt: iso(row.disabled_at), label: row.label,
     createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), keys,
@@ -201,13 +202,17 @@ export async function setInstallationMode(orgId: string, id: string, mode: Insta
   });
 }
 
-/** Best-effort cache update. Callers still deny when the timestamp is past if this throws. */
+/**
+ * Best-effort cache update. Callers still deny when the timestamp is past if this throws. A live website is left as it
+ * is: the table does not allow `live` with an expired status, and it goes back to live once the domain is proven again.
+ */
 export async function markVerificationExpired(orgId: string, id: string, now = new Date()): Promise<void> {
   await withEngageTenant(orgId, (c) => c.query(
     `UPDATE engage.website_installations
         SET verification_status = 'expired', updated_at = $3
       WHERE organization_id = $1 AND id = $2
         AND verification_status = 'verified'
+        AND mode <> 'live'
         AND verification_expires_at IS NOT NULL
         AND verification_expires_at <= $3`,
     [orgId, id, now],

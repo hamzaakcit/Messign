@@ -2,12 +2,20 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · WP 8D.11 · Test mode is enforced, and a website that is off holds its pushes
+- **Done:** a website in test mode serves pop-ups, takes form answers and accepts push subscriptions only from an enrolled test browser (`siteAudience.ts`, one decision in `audience.ts`). Push campaigns wait while their website is off, unverified or in test mode (`pushHold.ts`, ADR-004). Setup has a Test/Live step with a confirmation, and creates test-browser links. The preview link works in both modes.
+- **Decided by Hamza:** websites that work today are set to live (migration 168), and test mode holds push campaigns.
+- **Also fixed:** a shop's own page could not load "Preview on site" or save a pop-up form's answers, because the CORS preflight knew only `/popup-campaigns` itself and not the two routes under it.
+- **Owner steps, in this order:** apply migration 168, then deploy. The other way round, pop-ups are hidden on every existing site until the migration runs. A site turned on between the two starts in test mode and needs Go live.
+- **Good to know:** a test browser's impressions and form answers count in the campaign's statistics and leads.
+- **Still open:** domain proof lasts 30 days and nothing renews it or warns by email; a pop-up form drops answers silently when the page has no visitor token.
+
 ## 2026-12-24 · WP 8D.9 · "Add website" and Setup screen
 - **Why:** on the live site the Website tab said "No website installations yet." with no way to add one, so pop-ups, push and consent policies could not be opened by anyone. The admin API was complete; no screen called it.
 - **Done:** an Add website form and a Setup area (`WebsiteSetup.tsx`): domain proof by DNS or file, the site code, turn on/off. Server: `GET /website/installations` also returns the server's `environment`; issuing a code also returns the DNS name, DNS value and file address; a verification file may end with a newline. No migration.
 - **Verified:** a browser test goes from Add website to a pop-up on a shop page that carries the exact code the screen shows (`e2e-engage/website-setup.spec.ts`).
 - **Needs on the server:** `ENGAGE_WEBSITE_ENVIRONMENT=production`. Without it the screen says adding websites is not switched on.
-- **Found, not fixed:** (1) an installation's test mode does not hide pop-ups from visitors, so the screen has no test/live switch; (2) turning a website off does not stop push messages that are already queued; (3) domain proof lasts 30 days, nothing renews it or warns by email, and pop-ups stop when it lapses; (4) a pop-up form drops answers silently when the page has no visitor token.
+- **Found, not fixed (1 and 2 fixed in WP 8D.11):** (1) an installation's test mode does not hide pop-ups from visitors, so the screen has no test/live switch; (2) turning a website off does not stop push messages that are already queued; (3) domain proof lasts 30 days, nothing renews it or warns by email, and pop-ups stop when it lapses; (4) a pop-up form drops answers silently when the page has no visitor token.
 
 ## 2026-12-22 · Web push obeys the send switches
 - **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.

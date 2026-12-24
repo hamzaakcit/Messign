@@ -64,6 +64,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 | 8D.1 | Craft.js integration, editor architecture, schema adapters | P0 | done (ADR-029; cross-workspace adapter; found + fixed an SDK-parser URL-validation gap) | Real Craft.js engine round-trips a document losslessly; zero Craft.js/React in the public SDK |
 | 8D.2-8D.8 | Visual drag-and-drop editor shell, properties, layers, responsive/multi-step editing, autosave, shared-renderer preview, polish (Craft.js shell) | P0 | todo | Component palette matches §4 list; no raw HTML/script path |
 | 8D.9 | "Add website" and Setup screen: address, domain proof, site code, on/off | P0 | done (no migration; the admin API existed, no screen called it) | A tenant admin can go from no website to a pop-up on their page without the API |
+| 8D.11 | Test mode enforced, Test/Live step in Setup, pushes held while a website is off | P0 | done (migration 168) | In test mode only an enrolled browser sees a pop-up; turning a website off holds pushes already queued |
 | 8E | Responsive templates + asset integration | P1 | todo | Templates editable, responsive |
 | 8F | Behavioral trigger engine | P0 | todo | Triggers fire per §7; consent-gated |
 | 8G | Audience targeting + frequency capping + arbitration | P0 | todo | Extends `pushAudience.ts`; deterministic arbitration |

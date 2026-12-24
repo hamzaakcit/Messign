@@ -15,6 +15,7 @@ import {
 } from './limits.js';
 import { getOrCreateVapidPublicKey } from './pushVapid.js';
 import { setWebsiteCors } from './publicCors.js';
+import { requestAudience } from './siteAudience.js';
 import { consumePushSubscribeQuotaOn, utcDay } from './quota.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
 
@@ -56,6 +57,9 @@ function send(res: Response, reply: Reply): void {
   res.setHeader('Cache-Control', 'no-store');
   res.status(reply.status).json(reply.body);
 }
+
+/** In test mode only an enrolled test browser can subscribe. Status and unsubscribe stay open to everyone. */
+const testModeReply = (): Reply => codeReply(403, 'This website is in test mode', 'test_mode');
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -209,6 +213,7 @@ export async function handlePushConfig(req: Request, res: Response): Promise<voi
     const gate = await installationGate(site, { requireActive: true });
     if (gate) return void send(res, gate);
     if (!allowPushConfigInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (await requestAudience(site, req) === 'none') return void send(res, testModeReply());
     const publicKey = await getOrCreateVapidPublicKey(site.organizationId, site.installationId);
     send(res, { status: 200, body: { publicKey } });
   } catch (err) {
@@ -252,6 +257,7 @@ async function serveSubscribe(req: Request, res: Response): Promise<void> {
   const gate = await installationGate(site, { requireActive: true });
   if (gate) return void send(res, gate);
   if (!allowPushSubscribeInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+  if (await requestAudience(site, req) === 'none') return void send(res, testModeReply());
 
   const hint = browserHint(req.header('user-agent'));
   const reply = await withEngageTenant(site.organizationId, (c) => recordSubscribe(c, site, parsed, hint));

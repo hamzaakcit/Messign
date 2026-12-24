@@ -13,6 +13,8 @@ export interface WebsiteInstallation {
   origin: string;
   environment: WebsiteEnvironment;
   status: 'pending' | 'active' | 'disabled';
+  /** `test`: pop-ups show only in enrolled test browsers and push campaigns wait. */
+  mode: 'test' | 'live';
   verificationStatus: 'unverified' | 'verified' | 'expired';
 }
 
@@ -71,6 +73,7 @@ function installationOf(row: InstallationPayload): WebsiteInstallation {
     origin: row.origin,
     environment: row.environment,
     status: row.status,
+    mode: row.mode,
     verificationStatus: row.verificationStatus,
   };
 }
@@ -161,6 +164,22 @@ export const checkWebsiteVerification = (id: string, method: 'dns' | 'file'): Pr
   post(installationPath(id, '/verification/check'), { method });
 export const activateWebsite = (id: string): Promise<unknown> => post(installationPath(id, '/activate'));
 export const disableWebsite = (id: string): Promise<unknown> => post(installationPath(id, '/disable'));
+
+export const setWebsiteMode = (id: string, mode: WebsiteInstallation['mode']): Promise<unknown> =>
+  fetchAPI(installationPath(id, '/mode'), { method: 'PUT', body: JSON.stringify({ mode }) });
+
+export interface TestBrowser { id: string; label: string | null; createdAt: string; revokedAt: string | null }
+
+export async function listTestBrowsers(id: string): Promise<TestBrowser[]> {
+  const { enrollments } = await fetchAPI<{ enrollments: TestBrowser[] }>(installationPath(id, '/enrollments'));
+  return enrollments.map((e) => ({ id: e.id, label: e.label, createdAt: e.createdAt, revokedAt: e.revokedAt }));
+}
+/** The browser id is returned once. */
+export async function addTestBrowser(id: string, label: string): Promise<string> {
+  return (await post<{ browserId: string }>(installationPath(id, '/enrollments'), label ? { label } : {})).browserId;
+}
+export const removeTestBrowser = (id: string, enrollmentId: string): Promise<unknown> =>
+  post(installationPath(id, `/enrollments/${encodeURIComponent(enrollmentId)}/revoke`));
 
 /** Issues a key and revokes every earlier one, so a site has one working key. The full key is returned once. */
 export async function issueWebsiteSiteKey(id: string): Promise<string> {
@@ -321,7 +340,7 @@ export interface PushCampaign {
   audienceRule: AudienceRule;
   status: PushCampaignStatus;
   /** Why the queued sends are not going out right now (the server's send switches); null when nothing holds them. */
-  heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | null;
+  heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | 'website_off' | 'website_unverified' | 'website_test_mode' | null;
   /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
   expiredSends: number;
   scheduledAt: string;

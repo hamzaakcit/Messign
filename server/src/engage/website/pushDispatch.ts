@@ -8,6 +8,7 @@ import { currentSendMode, webPushHold } from '../messaging/gate.js';
 import { tracked } from '../ops/errors.js';
 import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { issueClickToken } from './pushClickToken.js';
+import { deliverableInstallations, pushCampaignHold } from './pushHold.js';
 import { loadVapidKeys, vapidSubject } from './pushVapid.js';
 
 /**
@@ -28,6 +29,9 @@ import { loadVapidKeys, vapidSubject } from './pushVapid.js';
  * tenant's send_enabled on. Otherwise nothing is claimed and the sends stay `queued`; the switches are read again
  * before every network call. As with a held message, a send more than 24 hours overdue when sending resumes is
  * failed as `expired` rather than delivered late.
+ *
+ * The website's own state holds in the same way (pushHold.ts): while it is turned off, its domain proof is not current,
+ * or it is in test mode, its sends are not claimed. Other websites of the same tenant are not affected.
  */
 
 const ORG_BATCH = 50;
@@ -105,7 +109,7 @@ export async function runPushDispatch(): Promise<DispatchStats> {
     if (stats.organizations >= ORG_BATCH) break;
     try {
       const result = await dispatchOrganization(orgId);
-      if (!result) continue; // sending is off for this tenant
+      if (!result) continue; // held, or nothing to claim: does not use up a place in this tick
       stats.organizations += 1;
       stats.accepted += result.accepted;
       stats.failed += result.failed;
@@ -129,7 +133,10 @@ export async function runPushDispatch(): Promise<DispatchStats> {
 async function dispatchOrganization(orgId: string): Promise<{ accepted: number; failed: number } | null> {
   return withEngageTenant(orgId, async (c) => {
     if (await webPushHold(c, orgId, 'campaign')) return null;
-    const claimed = await claimDueSends(c, orgId);
+    const installationIds = await deliverableInstallations(c, orgId);
+    if (installationIds.length === 0) return null;
+    const claimed = await claimDueSends(c, orgId, installationIds);
+    if (claimed.length === 0) return null;
     let accepted = 0;
     let failed = 0;
     for (const row of claimed) {
@@ -153,7 +160,7 @@ async function dispatchOrganization(orgId: string): Promise<{ accepted: number; 
  * worker (`sending` past its lease). `FOR UPDATE SKIP LOCKED` lets concurrent workers split a batch without
  * blocking each other, the same concurrency shape dispatch.ts's claim_message already relies on.
  */
-async function claimDueSends(c: PoolClient, orgId: string): Promise<ClaimedSend[]> {
+async function claimDueSends(c: PoolClient, orgId: string, installationIds: string[]): Promise<ClaimedSend[]> {
   const ids = await c.query<{ id: string }>(
     // `FOR UPDATE OF s` locks only website_push_sends rows, never the joined campaign row — an admin
     // pausing or resuming a campaign (a plain UPDATE on website_push_campaigns) never blocks on, or is
@@ -163,6 +170,7 @@ async function claimDueSends(c: PoolClient, orgId: string): Promise<ClaimedSend[
        JOIN engage.website_push_campaigns cmp ON cmp.id = s.campaign_id
         WHERE s.organization_id = $1
           AND cmp.status <> 'paused'
+          AND cmp.installation_id = ANY($4::uuid[])
           AND ((s.status = 'queued' AND s.next_attempt_at <= now())
             OR (s.status = 'sending' AND s.claimed_at < now() - ($2::text || ' seconds')::interval))
         ORDER BY s.next_attempt_at
@@ -174,7 +182,7 @@ async function claimDueSends(c: PoolClient, orgId: string): Promise<ClaimedSend[
        FROM due
       WHERE s.id = due.id
     RETURNING s.id`,
-    [orgId, LEASE_SECONDS, SEND_BATCH_PER_ORG],
+    [orgId, LEASE_SECONDS, SEND_BATCH_PER_ORG, installationIds],
   );
   if (ids.rows.length === 0) return [];
   const rows = await c.query<ClaimedSend>(
@@ -193,7 +201,7 @@ async function claimDueSends(c: PoolClient, orgId: string): Promise<ClaimedSend[
 
 /** True on success (including a permanent failure that is still a handled, finished outcome) — false only
  * counts as "failed" in the stats, not as a crash; a retry schedules the next attempt and returns true. Null when
- * sending was switched off while the batch was running: the claim is released and nothing is counted. */
+ * sending, or the website, was switched off while the batch was running: the claim is released and nothing is counted. */
 async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Promise<boolean | null> {
   if (row.expired) {
     await finish(c, row, { kind: 'failed', code: 'expired', invalidateSubscription: false });
@@ -241,7 +249,7 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     clickToken: clickEndpoint ? issueClickToken(row.id, orgId) : undefined,
   });
 
-  if (await webPushHold(c, orgId, 'campaign')) {
+  if (await pushCampaignHold(c, orgId, row.installation_id)) {
     await c.query(`UPDATE engage.website_push_sends SET status = 'queued', claimed_at = NULL, updated_at = now() WHERE id = $1`, [row.id]);
     return null;
   }

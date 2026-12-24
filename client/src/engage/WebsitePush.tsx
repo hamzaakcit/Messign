@@ -53,12 +53,16 @@ const FRIENDLY_ERROR: Record<string, string> = {
   send_mode_off: 'Sending is switched off on this server, so no push notification can go out.',
   send_mode_sandbox: 'This server is in sandbox mode, so push campaigns cannot be sent to visitors. You can still send a test.',
   tenant_send_disabled: 'Sending is off for your organization. Turn it on in Settings first.',
+  website_test_mode: 'This website is in test mode, so push campaigns cannot be sent to visitors. Go live in Setup first. You can still send a test.',
 };
 
 const HELD_NOTE: Record<NonNullable<PushCampaign['heldReason']>, string> = {
   send_mode_off: 'Sending is switched off on this server.',
   send_mode_sandbox: 'This server is in sandbox mode, so campaigns are not delivered to visitors.',
   tenant_send_disabled: 'Sending is off for your organization. You can turn it on in Settings.',
+  website_off: 'This website is turned off. You can turn it on in Setup.',
+  website_unverified: 'The domain proof of this website has expired. Verify the domain again in Setup.',
+  website_test_mode: 'This website is in test mode. Push campaigns go out once it is live, which you can do in Setup.',
 };
 
 function CampaignFormError({ error }: { error: unknown }): JSX.Element | null {

@@ -273,6 +273,30 @@ describe('production SDK artifact', () => {
     expect(second.calls[0]!.init.body).toBe(JSON.stringify({ browserId: `mbt_${'C'.repeat(43)}` }));
   });
 
+  it('enrolls from a test-browser link, keeps it for later pages and takes it off the address', async () => {
+    const page = open(auto(), (_window) => json(200, { ...NONE, audience: 'test' }), { url: `https://shop.example.com/p?a=1#size=m&messign_test_browser=${BROWSER}` });
+    page.window.localStorage.setItem('messign_debug', '1');
+    await settled();
+    expect(page.calls[0]!.init.body).toBe(JSON.stringify({ browserId: BROWSER }));
+    expect(page.window.location.href).toBe('https://shop.example.com/p?a=1#size=m');
+    expect(page.logs.join('\n')).not.toContain(BROWSER);
+    const later = open(auto(), (_window) => json(200, { ...NONE, audience: 'test' }), { seed: dump(page.window) });
+    await settled();
+    expect(later.calls[0]!.init.body).toBe(JSON.stringify({ browserId: BROWSER }));
+
+    const alone = open(auto(), (_window) => json(200, NONE), { url: `https://shop.example.com/#messign_test_browser=${BROWSER}` });
+    await settled();
+    expect(alone.window.location.href).toBe('https://shop.example.com/');
+  });
+
+  it('leaves the address alone when the link does not hold a well-formed id', async () => {
+    const url = 'https://shop.example.com/#messign_test_browser=mbt_short';
+    const page = open(auto(), (_window) => json(200, NONE), { url });
+    await settled();
+    expect(page.calls[0]!.init.body).toBe('{}');
+    expect(page.window.location.href).toBe(url);
+  });
+
   it('rejects an invalid enrollment id and an unsupported command', async () => {
     const page = open(manual, (_window) => json(200, NONE));
     page.window.localStorage.setItem('messign_debug', '1');
