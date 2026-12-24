@@ -4,6 +4,7 @@ import { withEngageScheduler, withEngageTenant } from '../db.js';
 import { decryptPushSubscription, type PushSubscriptionSecrets } from '../crypto.js';
 import { logError, logInfo } from '../log.js';
 import { JOB_NAMES, registerJobHandler, scheduleJob } from '../../services/jobQueue.js';
+import { currentSendMode, webPushHold } from '../messaging/gate.js';
 import { tracked } from '../ops/errors.js';
 import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { issueClickToken } from './pushClickToken.js';
@@ -22,9 +23,18 @@ import { loadVapidKeys, vapidSubject } from './pushVapid.js';
  * whose campaign is paused is simply never claimed, queued or not — resuming needs no code of its own here,
  * since the same consent/subscription revalidation below already runs fresh on every claim regardless of
  * how long a send sat paused.
+ *
+ * Send switches (ADR-004, `webPushHold` in messaging/gate.ts): campaigns go out only with SEND_MODE=live and the
+ * tenant's send_enabled on. Otherwise nothing is claimed and the sends stay `queued`; the switches are read again
+ * before every network call. As with a held message, a send more than 24 hours overdue when sending resumes is
+ * failed as `expired` rather than delivered late.
  */
 
 const ORG_BATCH = 50;
+/** More than ORG_BATCH are listed, so that tenants with sending off cannot take every place in a tick. */
+const ORG_SCAN = 1000;
+/** The send gate's default message lifetime (engage.messages.expires_at, migration 117). */
+const SEND_LIFETIME_HOURS = 24;
 const SEND_BATCH_PER_ORG = 50;
 const LEASE_SECONDS = 120;
 const MAX_ATTEMPTS = 5;
@@ -54,6 +64,7 @@ interface ClaimedSend {
   secret_ciphertext: Buffer;
   key_id: string;
   sub_status: string;
+  expired: boolean;
 }
 
 export type SendOutcome =
@@ -84,14 +95,18 @@ export function websitePushClickEndpoint(env: NodeJS.ProcessEnv = process.env): 
 }
 
 export async function runPushDispatch(): Promise<DispatchStats> {
+  const stats: DispatchStats = { organizations: 0, accepted: 0, failed: 0 };
+  if (currentSendMode() !== 'live') return stats; // before anything is read or claimed
   const orgs = await withEngageScheduler(async (c) => {
-    const r = await c.query<{ organization_id: string }>(`SELECT organization_id FROM engage.website_push_dispatch_work($1)`, [ORG_BATCH]);
+    const r = await c.query<{ organization_id: string }>(`SELECT organization_id FROM engage.website_push_dispatch_work($1)`, [ORG_SCAN]);
     return r.rows.map((row) => row.organization_id);
   });
-  const stats: DispatchStats = { organizations: orgs.length, accepted: 0, failed: 0 };
   for (const orgId of orgs) {
+    if (stats.organizations >= ORG_BATCH) break;
     try {
       const result = await dispatchOrganization(orgId);
+      if (!result) continue; // sending is off for this tenant
+      stats.organizations += 1;
       stats.accepted += result.accepted;
       stats.failed += result.failed;
     } catch (err) {
@@ -111,8 +126,9 @@ export async function runPushDispatch(): Promise<DispatchStats> {
  * is picked up again once its lease expires (claimDueSends's stale-`sending` clause), the same recovery
  * dispatch.ts already relies on for a crashed worker.
  */
-async function dispatchOrganization(orgId: string): Promise<{ accepted: number; failed: number }> {
+async function dispatchOrganization(orgId: string): Promise<{ accepted: number; failed: number } | null> {
   return withEngageTenant(orgId, async (c) => {
+    if (await webPushHold(c, orgId, 'campaign')) return null;
     const claimed = await claimDueSends(c, orgId);
     let accepted = 0;
     let failed = 0;
@@ -121,7 +137,7 @@ async function dispatchOrganization(orgId: string): Promise<{ accepted: number; 
       try {
         const ok = await processSend(c, orgId, row);
         await c.query('RELEASE SAVEPOINT push_send_process');
-        if (ok) accepted += 1; else failed += 1;
+        if (ok === true) accepted += 1; else if (ok === false) failed += 1;
       } catch (err) {
         await c.query('ROLLBACK TO SAVEPOINT push_send_process');
         failed += 1;
@@ -164,19 +180,26 @@ async function claimDueSends(c: PoolClient, orgId: string): Promise<ClaimedSend[
   const rows = await c.query<ClaimedSend>(
     `SELECT s.id, s.campaign_id, s.subscription_id, s.attempt_count,
             cmp.title, cmp.body, cmp.icon_url, cmp.image_url, cmp.destination_url, cmp.actions,
-            sub.installation_id, sub.visitor_id, sub.client_consent_id, sub.secret_ciphertext, sub.key_id, sub.status AS sub_status
+            sub.installation_id, sub.visitor_id, sub.client_consent_id, sub.secret_ciphertext, sub.key_id, sub.status AS sub_status,
+            s.next_attempt_at < now() - make_interval(hours => $2) AS expired
        FROM engage.website_push_sends s
        JOIN engage.website_push_campaigns cmp ON cmp.id = s.campaign_id
        JOIN engage.website_push_subscriptions sub ON sub.id = s.subscription_id
       WHERE s.id = ANY($1::uuid[])`,
-    [ids.rows.map((row) => row.id)],
+    [ids.rows.map((row) => row.id), SEND_LIFETIME_HOURS],
   );
   return rows.rows;
 }
 
 /** True on success (including a permanent failure that is still a handled, finished outcome) — false only
- * counts as "failed" in the stats, not as a crash; a retry schedules the next attempt and returns true. */
-async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Promise<boolean> {
+ * counts as "failed" in the stats, not as a crash; a retry schedules the next attempt and returns true. Null when
+ * sending was switched off while the batch was running: the claim is released and nothing is counted. */
+async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Promise<boolean | null> {
+  if (row.expired) {
+    await finish(c, row, { kind: 'failed', code: 'expired', invalidateSubscription: false });
+    return false;
+  }
+
   if (row.sub_status !== 'active') {
     await finish(c, row, { kind: 'failed', code: 'subscription_not_active', invalidateSubscription: false });
     return false;
@@ -218,6 +241,11 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     clickToken: clickEndpoint ? issueClickToken(row.id, orgId) : undefined,
   });
 
+  if (await webPushHold(c, orgId, 'campaign')) {
+    await c.query(`UPDATE engage.website_push_sends SET status = 'queued', claimed_at = NULL, updated_at = now() WHERE id = $1`, [row.id]);
+    return null;
+  }
+
   const outcome = await sendOne(secrets, payload, keys);
   if (outcome.kind === 'accepted') {
     await finish(c, row, outcome);
@@ -234,6 +262,7 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
 /** Exported for pushTestSend.ts — same network call and error classification as a real dispatch, so a test
  * send's "accepted"/"failed" result means exactly what it means for a real campaign. */
 export async function sendOne(secrets: PushSubscriptionSecrets, payload: string, keys: { publicKey: string; privateKey: string }): Promise<SendOutcome> {
+  if (currentSendMode() === 'off') throw new Error('send_mode_off'); // the one network call: closed whoever calls it
   try {
     const result = await pushDispatchDeps.sendWebPush(
       { endpoint: secrets.endpoint, keys: { p256dh: secrets.p256dh, auth: secrets.auth } },

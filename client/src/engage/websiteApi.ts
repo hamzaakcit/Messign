@@ -260,6 +260,10 @@ export interface PushCampaign {
   actions: PushAction[];
   audienceRule: AudienceRule;
   status: PushCampaignStatus;
+  /** Why the queued sends are not going out right now (the server's send switches); null when nothing holds them. */
+  heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | null;
+  /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
+  expiredSends: number;
   scheduledAt: string;
   timezone: string;
   createdAt: string;
@@ -299,6 +303,16 @@ export async function createPushCampaign(installationId: string, input: CreatePu
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** How many active subscriptions a rule currently matches — a live count, not a snapshot, meant to be
+ * shown before creating (and, for an unscheduled campaign, immediately sending) it. */
+export async function estimatePushAudience(installationId: string, audienceRule?: AudienceRule): Promise<number> {
+  const body = await fetchAPI<{ estimate: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
+    method: 'POST',
+    body: JSON.stringify({ audienceRule }),
+  });
+  return body.estimate;
 }
 
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
