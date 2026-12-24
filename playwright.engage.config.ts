@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
  * ENGAGE_E2E_ADMIN_URL: a throwaway local database (migrated and seeded on every run). API on 3201 (engage surface,
  * SEND_MODE sandbox, mock email account), client on 3200 (VITE_PRODUCT_SURFACE=engage). All secrets here are test
  * values generated for this run.
+ *
+ * Also needs a Redis on localhost:6379: without one the server never starts listening and the run times out.
  */
 const adminUrl = process.env.ENGAGE_E2E_ADMIN_URL ?? '';
 const seedFile = 'e2e-engage/.auth/seed.json';

@@ -446,3 +446,16 @@ describe('Customer Intelligence example', () => {
     expect(one(container, '.gc-cu-decision').textContent).toContain(t.blocked);
   });
 });
+
+// Both answers follow the app: the bar has English and Turkish labels, and a new website starts in test mode.
+describe('On-site Marketing answers', () => {
+  it.each([
+    { lang: 'en', question: 'Which languages does the consent bar speak?', answer: /in English or Turkish\.$/ },
+    { lang: 'tr', question: 'İzin çubuğu hangi dillerde?', answer: /Türkçe veya İngilizce olabilir\.$/ },
+    { lang: 'en', question: 'Can we publish a pop-up from Messign?', answer: /^Yes\. A new website starts in test mode/ },
+    { lang: 'tr', question: 'Messign’den pop-up yayımlayabilir miyiz?', answer: /^Evet\. Yeni bir site test modunda başlar/ },
+  ])('$question', async ({ lang, question, answer }) => {
+    await openPage(`/${lang}/products/on-site-marketing`);
+    expect(screen.getByText(question).closest('details')!.querySelector('p')!.textContent).toMatch(answer);
+  });
+});
