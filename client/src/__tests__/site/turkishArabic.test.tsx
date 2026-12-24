@@ -152,7 +152,8 @@ describe('every translated public page renders in its own language and direction
       it(`${code} /${page.path || ''}: heading, lang and direction`, async () => {
         const path = `/${code}/${page.path}`.replace(/\/$/, '') + (page.path ? '' : '/');
         renderAt(path);
-        const expected = page.heading(catalog as typeof tr);
+        // The Turkish homepage is the Growth Canvas design, which has its own copy.
+        const expected = code === 'tr' && !page.path ? /dönüştürün/ : page.heading(catalog as typeof tr);
         expect(await screen.findByRole('heading', { level: 1, name: expected })).toBeInTheDocument();
         expect(document.documentElement.lang).toBe(code);
         expect(document.documentElement.dir).toBe(code === 'ar' ? 'rtl' : 'ltr');
@@ -316,8 +317,9 @@ describe('Arabic navigation and the mobile dialog', () => {
 });
 
 describe('interactive states in each language', () => {
-  it('the homepage approval preview announces each stage in Turkish and in Arabic', async () => {
-    for (const [code, catalog] of [['tr', tr], ['ar', ar]] as const) {
+  it('the homepage approval preview announces each stage in Arabic', async () => {
+    // The Turkish homepage no longer carries this preview: it is the Growth Canvas design.
+    for (const [code, catalog] of [['ar', ar]] as const) {
       const view = renderAt(`/${code}/`);
       await screen.findByRole('heading', { level: 1, name: catalog.home.hero.title });
       fireEvent.click(screen.getByRole('button', { name: catalog.approvalPreview.next }));

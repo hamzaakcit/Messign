@@ -267,7 +267,8 @@ describe('language selector and suggestion', () => {
 
   it('an English page offers no Spanish or French suggestion when the visitor saved no choice', async () => {
     const view = renderAt('/en/');
-    await screen.findByRole('heading', { level: 1, name: enCatalog.home.hero.title });
+    // The English homepage is the Growth Canvas design, which has its own headline.
+    await screen.findByRole('heading', { level: 1, name: /into\s+growth/ }, { timeout: 5000 });
     expect(screen.queryByText(/Read this page in/)).toBeNull();
     view.unmount();
   });
