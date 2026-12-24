@@ -10,7 +10,6 @@ import { LoginPage } from '@/pages/LoginPage';
 import { SignUpPage } from '@/pages/SignUpPage';
 import { UnsubscribePage } from '@/engage/UnsubscribePage';
 import { SiteShell } from '@/site/SiteShell';
-import { HomePage } from '@/site/HomePage';
 import { EngagePage } from '@/site/EngagePage';
 import { InfrastructurePage } from '@/site/InfrastructurePage';
 import { DevelopersPage } from '@/site/DevelopersPage';
@@ -30,6 +29,7 @@ import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/pr
 import { useEffectiveSurface } from '@/lib/useEffectiveSurface';
 import { SurfaceGate } from '@/engage/SurfaceGate';
 
+const GrowthRedirect = lazy(() => import('@/site/growth/GrowthRedirect').then((m) => ({ default: m.GrowthRedirect })));
 const GrowthPage = lazy(() => import('@/site/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
 const LucyStudioPage = lazy(() => import('@/site/growth/LucyStudioPage').then((m) => ({ default: m.LucyStudioPage })));
 const EmailMarketingPage = lazy(() => import('@/site/growth/EmailMarketingPage').then((m) => ({ default: m.EmailMarketingPage })));
@@ -192,7 +192,6 @@ function App() {
       {user && <NotificationSocketSubscriber />}
       <Routes>
         <Route element={<SiteShell isAuthenticated={isAuthenticated} />}>
-          <Route path="/" element={<HomePage />} />
           <Route path="/engage" element={<EngagePage />} />
           <Route path="/infrastructure" element={<InfrastructurePage />} />
           <Route path="/solutions/:slug" element={<SolutionPage />} />
@@ -208,13 +207,15 @@ function App() {
           <Route path="/contact/*" element={<SiteNotFound />} />
           <Route path="/infrastructure/*" element={<SiteNotFound />} />
           {/* Locale-aware addresses: one route group per published locale, and the reserved locales (see PublicLocaleRoutes.tsx). */}
-          {publicLocaleRoutes(LOCALE_REGISTRY)}
+          {publicLocaleRoutes(LOCALE_REGISTRY, GROWTH_LOCALES)}
           {unavailableLocaleRoutes(LOCALE_REGISTRY)}
         </Route>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         {['/growth', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/growth`)].map((path) =>
-          <Route key={path} path={path} element={<Suspense fallback={null}><GrowthPage /></Suspense>} />)}
+          <Route key={path} path={path} element={<Suspense fallback={null}><GrowthRedirect /></Suspense>} />)}
+        {['/', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><GrowthPage isAuthenticated={isAuthenticated} /></Suspense>} />)}
         {['/lucy-studio', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/lucy-studio`)].map((path) =>
           <Route key={path} path={path} element={<Suspense fallback={null}><LucyStudioPage /></Suspense>} />)}
         {['/products/email', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/email`)].map((path) =>
