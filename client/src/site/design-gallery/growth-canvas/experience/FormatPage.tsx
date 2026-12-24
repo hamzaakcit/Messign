@@ -10,6 +10,9 @@ import { firstPlan } from '../product/journeyExample';
 import { PopupEditor } from '../product/OnSiteDemo';
 import { onSiteCopy } from '../product/onSiteCopy';
 import { firstPopup, type PopupDraft } from '../product/onSiteExample';
+import { hasOwnBrand, noBrand, type Brand } from './brand';
+import { brandCopy } from './brandCopy';
+import { BrandForm, LogoImage, lookOf, type Look } from './BrandForm';
 import { useSample } from './ExperienceCenter';
 import { experienceCopy, type ExperienceCopy } from './experienceCopy';
 import { Art, ExperiencePage, FactCard, formatIcons, FrameArt, useHref } from './parts';
@@ -33,6 +36,9 @@ const frameTime = 1600;
 type PanelProps = {
   t: ExperienceCopy; lang: 'en' | 'tr'; sample: SampleId; work: Work; set: (patch: Partial<Work>) => void;
   words: Words; write: (patch: Partial<Words>) => void;
+  look: Look;
+  /** The label of the idea's button, in the chosen tone. */
+  button: string;
   /** The idea choice, which every panel but the journey starts with, and the reset that ends each one. */
   ideas: ReactNode; reset: ReactNode;
   /** Goes up with every reset. */
@@ -59,8 +65,8 @@ function Choices<T extends string>({ id, label, items, selected, names, onSelect
 const Split = ({ controls, children }: { controls: ReactNode; children: ReactNode }) =>
   <div className="gc-demo-split"><div className="gc-demo-controls">{controls}</div>{children}</div>;
 
-function EmailPanel({ t, lang, sample, work, set, words, write, ideas, reset }: PanelProps) {
-  const { brand, wide } = sampleArt[sample];
+function EmailPanel({ t, lang, sample, work, set, words, write, look, button, ideas, reset }: PanelProps) {
+  const { wide } = sampleArt[sample];
   return <Split controls={<>
     {ideas}
     <Field label={t.work.subject} value={words.subject} max={70} onChange={(subject) => write({ subject })} />
@@ -71,14 +77,14 @@ function EmailPanel({ t, lang, sample, work, set, words, write, ideas, reset }: 
     <div className="gc-demo-screen">
       <EmailToolbar t={emailCopy[lang].demo.write} badge={<span>{t.work.draft}</span>} mobile={work.mobile} onMobile={(mobile) => set({ mobile })} />
       <p className="gc-demo-label">{t.work.inbox}</p>
-      <div className="gc-mail-inbox"><b lang="en">{brand}</b><small>{t.work.now}</small><strong>{words.subject}</strong></div>
-      <EmailCard brand={brand} image={artSource(wide)} alt={t.art[wide]} headline={words.headline} body={words.body}
-        button={t.samples[sample].button} footer={t.work.unsubscribe} mobile={work.mobile} />
+      <div className="gc-mail-inbox"><b lang={look.nameLang}>{look.name}</b><small>{t.work.now}</small><strong>{words.subject}</strong></div>
+      <EmailCard brand={look.name} mark={look.mark} image={artSource(wide)} alt={t.art[wide]} headline={words.headline} body={words.body}
+        button={button} footer={t.work.unsubscribe} mobile={work.mobile} />
     </div>
   </Split>;
 }
 
-function ImagePanel({ t, sample, work, set, words, write, ideas, reset }: PanelProps) {
+function ImagePanel({ t, sample, work, set, words, write, look, ideas, reset }: PanelProps) {
   return <Split controls={<>
     {ideas}
     <Choices id="gc-xp-shape" label={t.work.shapeLabel} items={shapes} selected={work.shape} names={t.work.shapes} onSelect={(shape) => set({ shape })} />
@@ -88,13 +94,14 @@ function ImagePanel({ t, sample, work, set, words, write, ideas, reset }: PanelP
   </>}>
     <div className="gc-demo-screen gc-xp-stage">
       <Art key={work.shape} sample={sample} shape={work.shape} alt={t.art[artFor(sample, work.shape)]}>
+        {look.mark && <span className="gc-xp-mark">{look.mark}</span>}
         {work.overlay && words.headline.trim() && <p>{words.headline}</p>}
       </Art>
     </div>
   </Split>;
 }
 
-function VideoPanel({ t, sample, words, write, ideas, reset, round }: PanelProps) {
+function VideoPanel({ t, sample, words, write, look, button, ideas, reset, round }: PanelProps) {
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const { frames } = sampleArt[sample];
@@ -120,7 +127,7 @@ function VideoPanel({ t, sample, words, write, ideas, reset, round }: PanelProps
     setPlaying(!playing);
   };
   // The opening line, the text in the middle, and the call to action over the last frame.
-  const lines = [words.headline, words.body, t.samples[sample].button];
+  const lines = [words.headline, words.body, button];
 
   return <Split controls={<>
     {ideas}
@@ -132,6 +139,7 @@ function VideoPanel({ t, sample, words, write, ideas, reset, round }: PanelProps
       <p className="gc-jr-head"><b>{t.work.storyboard}</b><span>{t.work.frameOf.replace('{n}', String(frame + 1))}</span></p>
       <div className="gc-xp-now" key={frame}>
         <FrameArt frame={frames[frame]!} alt={t.art[frames[frame]!.art]} />
+        {look.mark && <span className="gc-xp-mark">{look.mark}</span>}
         {lines[frame]!.trim() && <p>{lines[frame]}</p>}
       </div>
       <button type="button" className="gc-xp-play" onClick={toggle}>{playing ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}{playing ? t.work.pause : t.work.play}</button>
@@ -144,8 +152,7 @@ function VideoPanel({ t, sample, words, write, ideas, reset, round }: PanelProps
   </Split>;
 }
 
-function SocialPanel({ t, sample, work, set, words, write, ideas, reset }: PanelProps) {
-  const { brand } = sampleArt[sample];
+function SocialPanel({ t, sample, work, set, words, write, look, ideas, reset }: PanelProps) {
   const post = work.placement === 'post';
   const shape = post ? 'square' : 'story';
   return <Split controls={<>
@@ -157,20 +164,20 @@ function SocialPanel({ t, sample, work, set, words, write, ideas, reset }: Panel
   </>}>
     <div className="gc-demo-screen gc-xp-stage">
       <div className="gc-xp-post" data-placement={work.placement}>
-        <p className="gc-xp-account"><i aria-hidden="true">{brand[0]}</i><b lang="en">{brand}</b><span>{t.work.placements[work.placement]}</span></p>
+        <p className="gc-xp-account">{look.logo ? <LogoImage logo={look.logo} alt="" /> : <i aria-hidden="true">{[...look.name][0]}</i>}<b lang={look.nameLang}>{look.name}</b><span>{t.work.placements[work.placement]}</span></p>
         <Art key={work.placement} sample={sample} shape={shape} alt={t.art[artFor(sample, shape)]}>{words.headline.trim() && <p>{words.headline}</p>}</Art>
-        {words.body.trim() && <p className="gc-xp-caption"><b lang="en">{brand}</b> {words.body}</p>}
+        {words.body.trim() && <p className="gc-xp-caption"><b lang={look.nameLang}>{look.name}</b> {words.body}</p>}
       </div>
     </div>
   </Split>;
 }
 
-function PopupPanel({ t, lang, sample, work, set, words, write, ideas, reset }: PanelProps) {
-  const { site, code, square } = sampleArt[sample];
+function PopupPanel({ t, lang, sample, work, set, words, write, look, button, ideas, reset }: PanelProps) {
+  const { code, square } = sampleArt[sample];
   const demo = onSiteCopy[lang].demo;
   return <PopupEditor t={demo} draft={{ ...work.popup, headline: words.headline }}
     onChange={({ headline, ...popup }) => { set({ popup }); if (headline !== words.headline) write({ headline }); }}
-    image={artSource(square)} site={site} code={code} name={t.samples[sample].name} body={words.body} button={t.samples[sample].button}
+    image={artSource(square)} site={look.site} mark={look.mark} code={code} name={t.samples[sample].name} body={words.body} button={button}
     before={ideas} after={<><Field label={t.work.body} value={words.body} max={180} rows={2} onChange={(body) => write({ body })} />{reset}</>} />;
 }
 
@@ -193,12 +200,21 @@ const panels: Record<Format, (props: PanelProps) => JSX.Element> = {
  */
 export function FormatPage({ format }: { format: Format }) {
   const lang = useLocale().id === 'tr' ? 'tr' : 'en';
+  const [brand, setBrand] = useState(noBrand);
+
+  // The logo is read from the visitor's own file. Let go of it when it is replaced, removed or left behind.
+  const logo = brand.logo?.url;
+  useEffect(() => {
+    if (logo) return () => URL.revokeObjectURL(logo);
+  }, [logo]);
+
   // The words are in one language, so another language starts from its own samples.
-  return <FormatWork key={lang} format={format} lang={lang} />;
+  return <FormatWork key={lang} format={format} lang={lang} brand={brand} onBrand={setBrand} />;
 }
 
-function FormatWork({ format, lang }: { format: Format; lang: 'en' | 'tr' }) {
+function FormatWork({ format, lang, brand, onBrand }: { format: Format; lang: 'en' | 'tr'; brand: Brand; onBrand: (brand: Brand) => void }) {
   const t = experienceCopy[lang];
+  const b = brandCopy[lang];
   const href = useHref();
   const [sample, setSample] = useSample();
   const [work, setWork] = useState<Work>(first);
@@ -212,14 +228,18 @@ function FormatWork({ format, lang }: { format: Format; lang: 'en' | 'tr' }) {
     setWasReset(false);
   }, [page.title]);
 
-  const words = work.words[sample] ?? t.samples[sample];
+  /** The idea's own text, in the chosen tone. */
+  const prepared = brand.tone === 'idea' ? t.samples[sample] : b.voices[sample][brand.tone];
+  const words = work.words[sample] ?? prepared;
+  const look = lookOf(brand, sample, b.unnamed);
+  const branded = format !== 'journey';
   const set = (patch: Partial<Work>) => {
     setWork((now) => ({ ...now, ...patch }));
     setWasReset(false);
   };
   const write = (patch: Partial<Words>) => {
     setWork((now) => {
-      const { subject, headline, body } = now.words[sample] ?? t.samples[sample];
+      const { subject, headline, body } = now.words[sample] ?? prepared;
       return { ...now, words: { ...now.words, [sample]: { subject, headline, body, ...patch } } };
     });
     setWasReset(false);
@@ -245,13 +265,14 @@ function FormatWork({ format, lang }: { format: Format; lang: 'en' | 'tr' }) {
             })}
           </ul>
         </nav>
-        <div className="gc-demo-stage" data-format={format} data-idea={sample}>
+        {branded && <BrandForm t={b} brand={brand} onBrand={(next) => { onBrand(next); setWasReset(false); }} sample={sample} button={prepared.button} ownWords={work.words[sample] !== undefined} />}
+        <div className="gc-demo-stage" data-format={format} data-idea={sample} {...look.paint}>
           <p className="gc-demo-owner" data-owner={page.owner.startsWith('Lucy') ? 'lucy' : 'engage'}>{t.work.tag} · {page.owner}</p>
-          <Panel t={t} round={round} lang={lang} sample={sample} work={work} set={set} words={words} write={write}
+          <Panel t={t} round={round} lang={lang} sample={sample} work={work} set={set} words={words} write={write} look={look} button={prepared.button}
             ideas={<Choices id="gc-xp-idea" label={t.work.ideaLabel} items={sampleIds} selected={sample} onSelect={(next) => { setSample(next); setWasReset(false); }}
               names={{ ritual: t.samples.ritual.name, night: t.samples.night.name, runner: t.samples.runner.name }} />}
             reset={<button type="button" className="gc-xp-reset" onClick={reset}><RotateCcw size={15} aria-hidden />{t.work.reset}</button>} />
-          <p className="gc-xp-status" role="status">{wasReset ? t.work.wasReset : emptyHeadline ? t.work.empty : format !== 'journey' && t.work.carries}</p>
+          <p className="gc-xp-status" role="status">{wasReset ? (branded && (hasOwnBrand(brand) || brand.tone !== 'idea') ? b.wasReset : t.work.wasReset) : emptyHeadline ? t.work.empty : format !== 'journey' && t.work.carries}</p>
         </div>
         <FactCard fact={page.fact} />
       </div>

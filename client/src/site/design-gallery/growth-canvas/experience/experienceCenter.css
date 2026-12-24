@@ -93,6 +93,7 @@
 .gc-xp-post .gc-xp-art { inline-size: 100%; }
 .gc-xp-account { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; align-items: center; }
 .gc-xp-account i { display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 50%; background: #111e36; color: #fff; font-style: normal; font-weight: 800; }
+.gc-xp-account b { min-inline-size: 0; overflow-wrap: anywhere; }
 .gc-xp-account span { color: #435571; font-size: 12px; }
 .gc-xp-caption { overflow-wrap: anywhere; }
 

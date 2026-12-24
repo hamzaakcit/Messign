@@ -22,9 +22,9 @@ function Product({ t }: { t: OnSiteDemoCopy }) {
 }
 
 /** A pop-up laid out on a sample store: its format, heading and parts on one side, the result on the other. */
-export function PopupEditor({ t, draft, onChange, image, site, name, body, button, code, before, after }: {
+export function PopupEditor({ t, draft, onChange, image, site, name, body, button, code, mark, before, after }: {
   t: OnSiteDemoCopy; draft: PopupDraft; onChange: (draft: PopupDraft) => void;
-  image: string; site: string; name: string; body: string; button: string; code: string;
+  image: string; site: string; name: string; body: string; button: string; code: string; mark?: ReactNode;
   /** More controls, above and below the editor's own. */
   before?: ReactNode; after?: ReactNode;
 }) {
@@ -52,15 +52,17 @@ export function PopupEditor({ t, draft, onChange, image, site, name, body, butto
     </div>
     <div className="gc-demo-screen">
       <p className="gc-site-draft"><span>{name}</span><b>{popup.draft}</b></p>
-      <PopupWindow t={t} draft={draft} image={image} site={site} body={body} button={button} code={code} />
+      <PopupWindow t={t} draft={draft} image={image} site={site} body={body} button={button} code={code} mark={mark} />
       <p className="gc-demo-label">{popup.note}</p>
     </div>
   </div>;
 }
 
 /** The pop-up over the sample store. */
-export function PopupWindow({ t, draft: { format, parts, headline }, image, site, body, button, code }: {
+export function PopupWindow({ t, draft: { format, parts, headline }, image, site, body, button, code, mark }: {
   t: OnSiteDemoCopy; draft: PopupDraft; image: string; site: string; body: string; button: string; code: string;
+  /** The brand's name or logo, over the text. */
+  mark?: ReactNode;
 }) {
   return <div className="gc-site-window">
     <Address site={site} />
@@ -68,6 +70,7 @@ export function PopupWindow({ t, draft: { format, parts, headline }, image, site
       <img src={image} alt="" width="960" height="720" decoding="async" />
       <div className="gc-site-popup" data-format={format} role="group" aria-label={t.popup.previewLabel}>
         {parts.includes('image') && <img src={image} alt="" width="960" height="720" decoding="async" />}
+        {mark && format !== 'bar' && <div className="gc-site-mark">{mark}</div>}
         {headline.trim() && <p><strong>{headline}</strong></p>}
         {format !== 'bar' && <p>{body}</p>}
         {parts.includes('coupon') && <code lang="en" dir="ltr">{code}</code>}

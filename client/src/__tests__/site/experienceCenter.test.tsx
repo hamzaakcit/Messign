@@ -80,7 +80,7 @@ describe.each(langs.flatMap((lang) => experiencePaths.map((path) => ({ lang, pat
     for (let round = 0; round < 2; round += 1) {
       for (const control of main.querySelectorAll<HTMLElement>('button, input[type=checkbox]')) fireEvent.click(control);
     }
-    for (const input of main.querySelectorAll<HTMLInputElement>('input:not([type=checkbox]):not([type=range]), textarea')) {
+    for (const input of main.querySelectorAll<HTMLInputElement>('input:not([type=checkbox]):not([type=range]):not([type=file]), textarea')) {
       fireEvent.change(input, { target: { value: 'x' } });
     }
     for (const input of main.querySelectorAll<HTMLInputElement>('input[type=range]')) fireEvent.change(input, { target: { value: '7' } });
