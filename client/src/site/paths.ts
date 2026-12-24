@@ -1,3 +1,4 @@
+import { experiencePaths } from './growth/experiencePaths';
 import { splitLocalePath } from './i18n/paths';
 
 /**
@@ -7,6 +8,16 @@ import { splitLocalePath } from './i18n/paths';
  */
 
 const EXACT = new Set([
+  '/growth',
+  '/lucy-studio',
+  '/products/email',
+  '/products/whatsapp',
+  '/products/sms',
+  '/products/web-push',
+  '/products/on-site-marketing',
+  '/products/customer-journeys',
+  '/products/customer-intelligence',
+  ...experiencePaths.map((path) => `/${path}`),
   '/',
   '/engage',
   '/infrastructure',

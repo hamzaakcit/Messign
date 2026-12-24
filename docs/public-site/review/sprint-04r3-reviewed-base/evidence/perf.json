@@ -1,0 +1,74 @@
+{
+ "desktop-EN font-served": {
+  "lcpMedianMs": 84,
+  "lcpRangeMs": [
+   80,
+   88
+  ],
+  "requestsMedian": 10,
+  "rawKB": 729.6,
+  "gzipKB": 413.7,
+  "jsGzipKB": 106.8,
+  "cssGzipKB": 20.9
+ },
+ "desktop-EN font-404": {
+  "lcpMedianMs": 100,
+  "lcpRangeMs": [
+   96,
+   104
+  ],
+  "requestsMedian": 9,
+  "rawKB": 663.6,
+  "gzipKB": 347.8,
+  "jsGzipKB": 106.8,
+  "cssGzipKB": 20.9
+ },
+ "mobile-EN font-served": {
+  "lcpMedianMs": 80,
+  "lcpRangeMs": [
+   76,
+   80
+  ],
+  "requestsMedian": 9,
+  "rawKB": 656.2,
+  "gzipKB": 340.1,
+  "jsGzipKB": 106.8,
+  "cssGzipKB": 20.9
+ },
+ "mobile-EN font-404": {
+  "lcpMedianMs": 92,
+  "lcpRangeMs": [
+   92,
+   100
+  ],
+  "requestsMedian": 8,
+  "rawKB": 590.1,
+  "gzipKB": 274.3,
+  "jsGzipKB": 106.8,
+  "cssGzipKB": 20.9
+ },
+ "mobile-TR font-served": {
+  "lcpMedianMs": 84,
+  "lcpRangeMs": [
+   84,
+   96
+  ],
+  "requestsMedian": 10,
+  "rawKB": 691.4,
+  "gzipKB": 350.8,
+  "jsGzipKB": 117.5,
+  "cssGzipKB": 20.9
+ },
+ "mobile-TR font-404": {
+  "lcpMedianMs": 100,
+  "lcpRangeMs": [
+   96,
+   104
+  ],
+  "requestsMedian": 9,
+  "rawKB": 625.4,
+  "gzipKB": 284.9,
+  "jsGzipKB": 117.5,
+  "cssGzipKB": 20.9
+ }
+}

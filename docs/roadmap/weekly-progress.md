@@ -9,6 +9,11 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Found, not fixed:** when Redis is unreachable, the server waits forever at startup instead of falling back or exiting, and `/api/health` hangs instead of reporting an error. The first CI run failed on this.
 - **Open:** a red job does not block the merge button, because GitHub's current plan has no required checks for this private repo; look at it before merging. The older `e2e/` specs still do not run in CI.
 
+## 2026-12-24 · Consent bar in the site code of Website → Setup
+- **Why:** the consent bar had no place in the app. Its code was only in the SDK docs, so a tenant admin could publish a consent policy that no visitor ever saw.
+- **Done:** step 2 of Setup has a Consent bar choice: not shown (default), English or Turkish. It adds the `consentBanner` line after `init` in the code on screen, and asks the server for nothing, so the site key stays. A site that already has the code gets the one line to add, without a new key. The screen says that the bar shows nothing until a policy is published, and that it then shows to every visitor, in test mode too. Two sentences in steps 3 and 4 said visitors see "nothing" in test mode; they now speak of pop-ups. No migration, no server change.
+- **Remaining:** the screen offers the language only. Placement, theme and accent are still added by hand (`SDK.md`).
+
 ## 2026-12-24 · The engage browser tests pass again
 - **Why:** `e2e-engage/journey-builder.spec.ts` ("send an email to a segment now") failed on every run since WP-40b (2026-11-23) and was noted as a flake. The campaign wizard was right: WP-40b put "Email: " or "WhatsApp: " before each template name, and the test still looked for the name without it.
 - **Done:** the test uses the current label, and a client unit test (which CI runs) now checks it. Also fixed a second, occasional failure: in local development only, the background demo sign-in could replace the sign-in page and clear what was typed. The suite now builds the website SDK itself, so it runs from a clean checkout.
@@ -28,6 +33,11 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Admin sees:** Settings "Needs attention" from 7 days before the end when renewal has not worked, critical once the window has closed; Website > Setup says to leave the record in place instead of verifying again every month.
 - **On deploy:** migration 167 must run before the new server code. It also remembers the proof of windows open today, unless a newer code was created since; those need one more check by hand.
 - **Open:** no email to the tenant about a lapsing proof (same gap as ADR-020, point 9).
+
+## 2026-12-24 · Consent bar in Turkish
+- **Done:** the website consent bar and preferences center can be shown in Turkish with `Messign('consentBanner', { locale: 'tr' })`. All of its words are in one catalog (`sdk/src/bannerCopy.ts`). English stays the default, an unknown value shows English, and `<html lang>` is not followed, so no existing site changes by itself. Options are documented in `docs/engagement-platform/SDK.md`. No migration; what is sent and stored is unchanged.
+- **Reviewed:** a native speaker approved the Turkish text on 2026-12-24.
+- **Remaining:** the site code in **Website → Setup** shows pop-ups only, not the consent bar, so there was no banner snippet to extend.
 
 ## 2026-12-24 · WP 8D.9 · "Add website" and Setup screen
 - **Why:** on the live site the Website tab said "No website installations yet." with no way to add one, so pop-ups, push and consent policies could not be opened by anyone. The admin API was complete; no screen called it.
