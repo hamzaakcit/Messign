@@ -1,5 +1,7 @@
 # Static analysis of the client and server code (WP-31). Free for a public repository; findings appear under
 # Security -> Code scanning. Actions are pinned by commit (Dependabot proposes updates).
+# While the repository is private, GitHub refuses the results (code scanning is a paid add-on there), so the job is
+# skipped. It runs again by itself if the repository becomes public; drop the `if` if code scanning is bought.
 name: CodeQL
 
 on:
@@ -15,6 +17,7 @@ permissions:
 jobs:
   analyze:
     name: Analyze (JavaScript and TypeScript)
+    if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
     permissions:
       contents: read
