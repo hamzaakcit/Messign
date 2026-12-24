@@ -472,9 +472,9 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     const input = shadow.querySelector<HTMLInputElement>('input[name="email"]')!;
     input.value = 'shopper@example.com';
     shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
-    // The successMessage swap is optimistic (synchronous, popupPlacement.ts) — no network wait needed for it.
-    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks for signing up!');
     await until(() => page.calls.some((c) => pathOf(c) === popupLeadsPath('c1')), 'lead submitted');
+    await until(() => shadow.querySelector('.ms-c-form-success') !== null, 'thanked');
+    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks for signing up!');
     const call = page.calls.find((c) => pathOf(c) === popupLeadsPath('c1'))!;
     const body = bodyOf(call);
     expect(body.fields).toEqual({ email: 'shopper@example.com' });
@@ -482,7 +482,7 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     expect(body.visitorToken).toBe(VISITOR_TOKEN);
   });
 
-  it('Phase 8H: does not post to the leads endpoint when there is no resolved visitor token', async () => {
+  it('Phase 8H: posts the answers without a visitor token when the page has none, with a submission id instead', async () => {
     const withForm = campaignWire({
       designDocument: {
         schemaVersion: 'popup-v1',
@@ -501,8 +501,11 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     await until(() => popupHost(page) !== null, 'mounted');
     const shadow = shadowOf(popupHost(page))!;
     shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
-    await new Promise((resolve) => { setTimeout(resolve, 80); });
-    expect(page.calls.some((c) => pathOf(c) === popupLeadsPath('c1'))).toBe(false);
+    await until(() => page.calls.some((c) => pathOf(c) === popupLeadsPath('c1')), 'lead submitted');
+    const body = bodyOf(page.calls.find((c) => pathOf(c) === popupLeadsPath('c1'))!);
+    expect(body).not.toHaveProperty('visitorToken');
+    expect(body.submissionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    await until(() => shadow.querySelector('.ms-c-form-success') !== null, 'thanked');
   });
 });
 

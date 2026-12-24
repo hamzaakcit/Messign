@@ -11,6 +11,9 @@ import pg from 'pg';
  *
  * On the way it proves test mode: a visitor sees nothing, the browser that opened the test link sees the pop-up, and
  * after Go live the visitor sees it too. The visitor and the test browser are separate browser contexts.
+ *
+ * The pop-up is the ready-made newsletter form, on a page that never asks for a visitor token (the code from Setup does
+ * not). The visitor's answers have to reach the results screen, also when the first try to send them fails.
  */
 interface Seed { email: string; password: string; organizationId: string }
 const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
@@ -86,6 +89,8 @@ test('a new website can be added and turned on, tested in one browser, and then 
     const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/popup-campaigns`;
     const { campaigns } = await fetchAPI(base) as { campaigns: Array<{ id: string }> };
     const send = (p: string, method: string, body: unknown) => fetchAPI(`${base}/${campaigns[0]!.id}${p}`, { method, body: JSON.stringify(body) });
+    const { templates } = await fetchAPI('/engage/website/popup-templates') as { templates: Array<{ id: string; document: unknown }> };
+    await send('/draft', 'PUT', { designDocument: templates.find((t) => t.id === 'newsletter-signup')!.document });
     await send('/publish', 'POST', {});
     return (await send('/activate', 'POST', {})).status;
   });
@@ -140,6 +145,24 @@ test('a new website can be added and turned on, tested in one browser, and then 
     expect(await visit(visitor)).toBe(1);
     await expect(visitor.getByRole('dialog').getByRole('heading')).toBeVisible();
     if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop.png') });
+
+    // Nothing is sent before the form is filled in. A failed try keeps the answers, and the next one saves them.
+    const form = visitor.getByRole('dialog');
+    const subscribe = form.getByRole('button', { name: 'Subscribe' });
+    const sent: string[] = [];
+    visitor.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/leads')) sent.push(r.url()); });
+    await subscribe.click();
+    await form.getByLabel('Email address').fill('visitor@example.com');
+    await form.getByLabel('I want to receive marketing emails').check();
+    expect(sent).toHaveLength(0);
+    await visitorContext.route('**/leads', (route) => route.abort());
+    await subscribe.click();
+    await expect(form.getByRole('alert')).toHaveText('Your answers could not be sent. Please try again.');
+    if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop-failed.png') });
+    await visitorContext.unroute('**/leads');
+    await subscribe.click();
+    await expect(form.getByRole('status')).toHaveText('Thanks — you are on the list.');
+    if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop-saved.png') });
     expect(escaped).toEqual([]);
   } finally {
     await visitorContext.close();
@@ -149,4 +172,13 @@ test('a new website can be added and turned on, tested in one browser, and then 
   // The site has now used its key, so Setup says it is connected.
   await openSetup(page);
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+
+  const leads = await page.evaluate(async () => {
+    const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string) => Promise<Record<string, unknown>> };
+    const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string; label: string }> };
+    const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/popup-campaigns`;
+    const { campaigns } = await fetchAPI(base) as { campaigns: Array<{ id: string }> };
+    return ((await fetchAPI(`${base}/${campaigns[0]!.id}/leads`)).leads as Array<{ fields: unknown }>).map((l) => l.fields);
+  });
+  expect(leads).toEqual([{ email: 'visitor@example.com', consent_website_marketing: true }]);
 });

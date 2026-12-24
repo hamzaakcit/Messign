@@ -22,10 +22,8 @@ import { VIEWPORT_WIDTH, type EditorViewport } from './FormatCanvas';
  * `previewMode: true` is the one SDK-level change this required (`popupPlacement.ts`) — it suppresses the
  * one real external side effect `mountCampaign` can trigger on its own initiative, `open_url`'s actual
  * navigation, so clicking a button here never navigates the admin's own tab or opens a real external one.
- * `submit_form` needs no such flag: it is already a true no-op in this engine (no lead-capture network
- * call happens inside `mountCampaign` itself — see popupPlacement.ts's own comment on `MountOptions`), and
- * this component supplies its own `onAction`, never the production site's, so even once Phase 8H's real
- * lead-capture wiring exists elsewhere it is simply unreachable from here.
+ * `submit_form` needs no such flag: `mountCampaign` sends nothing itself. This component supplies its own
+ * `onAction`, which returns no outcome, so the form shows its thank-you message and nothing is sent.
  */
 
 interface Notice { id: number; text: string; }

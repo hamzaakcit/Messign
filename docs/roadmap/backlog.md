@@ -69,7 +69,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 | 8E | Responsive templates + asset integration | P1 | todo | Templates editable, responsive |
 | 8F | Behavioral trigger engine | P0 | todo | Triggers fire per §7; consent-gated |
 | 8G | Audience targeting + frequency capping + arbitration | P0 | todo | Extends `pushAudience.ts`; deterministic arbitration |
-| 8H | Lead capture + profile integration | P0 | todo | No silent profile overwrite; channel consent stays separate |
+| 8H | Lead capture + profile integration | P0 | done (answers no longer lost: migration 169) | No silent profile overwrite; channel consent stays separate |
 | 8I | A/B testing | P1 | done (migration 166; `website_popup_campaign_variants`; stable per-visitor assignment; manual winner selection only) | Stable variant assignment; no automatic winner selection |
 | 8J | Analytics + conversion attribution | P0 | in progress (`popupStats.ts`: uniqueImpressions, 30/90-day time-series, trigger-type/audience-kind rollup, basic cross-campaign lead "assists" — no attributed-revenue number, no new tracking infra) | Every metric has a written denominator |
 | 8K | AI campaign creation | P1 | todo | Drafts only; schema-validated output |

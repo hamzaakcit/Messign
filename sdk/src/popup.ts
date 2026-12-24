@@ -1,4 +1,4 @@
-import { mountCampaign, type CampaignFormat, type CampaignInstance } from './popupPlacement.js';
+import { mountCampaign, type CampaignFormat, type CampaignInstance, type LeadOutcome } from './popupPlacement.js';
 import { parsePopupDesignDocument } from './popupSchema.js';
 import { AUTO_TRIGGER_TYPES, createTriggerWatcher, NEVER_AUTO_TRIGGER_TYPES, type TriggerHost } from './popupTriggers.js';
 import type { PopupPreviewWire } from './schema.js';
@@ -81,10 +81,10 @@ export interface PopupHost extends TriggerHost {
    * generated once (`runtime.ts`) and reused on every later fetch so the same visitor always lands in the
    * same variant bucket, including across page reloads and the debounced SPA-navigation `refresh()`. */
   getVariantAssignment(campaignId: string): number;
-  /** Phase 8H: submits a real lead to the server. Fire-and-forget from this module's point of view — the
-   * visitor already sees their own successMessage optimistically (popupPlacement.ts), so a slow or failed
-   * network call here must never reopen/block the UI; `runtime.ts` owns all of that failure handling. */
-  submitLead(campaignId: string, versionId: string, fields: Record<string, string | boolean>): void;
+  /** Phase 8H: sends a form's answers and says what became of them. Never rejects. `submissionId` is the same for
+   * every try from one shown pop-up, so a retry after a lost reply cannot save the answers twice. */
+  submitLead(campaignId: string, versionId: string, fields: Record<string, string | boolean>, submissionId: string): Promise<LeadOutcome>;
+  newSubmissionId(): string;
 }
 
 /** True when `state` still satisfies every cap `caps` configures. An unconfigured cap (key absent, or not
@@ -181,6 +181,7 @@ async function refresh(host: PopupHost): Promise<void> {
         host.debug('popups arbitration skipped a lower-priority campaign', { campaignId: wire.campaignId });
         return;
       }
+      const submissionId = host.newSubmissionId();
       const attribution = { campaignId: wire.campaignId, versionId: variant.versionId, variantId: variant.variantId };
       const instance = mountCampaign(
         { campaignId: wire.campaignId, versionId: variant.versionId, format: variant.format as CampaignFormat, designDocument: doc },
@@ -197,12 +198,14 @@ async function refresh(host: PopupHost): Promise<void> {
           },
           onAction: (action, _node, fields) => {
             const type = typeof action.type === 'string' ? action.type : 'unknown';
-            if (type === 'submit_form') {
-              if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
-              host.submitLead(wire.campaignId, variant.versionId, fields ?? {});
-            }
             const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
             host.reportEvent(name, 'analytics', { ...attribution, action: type });
+            if (type !== 'submit_form') return undefined;
+            return host.submitLead(wire.campaignId, variant.versionId, fields ?? {}, submissionId).then((outcome) => {
+              // Only a saved answer is a conversion: a visitor whose answers were lost is asked again.
+              if (outcome === 'saved' && suppressAfterConversion) host.recordSuppression(wire.campaignId);
+              return outcome;
+            });
           },
         },
       );
@@ -253,10 +256,9 @@ let previewInstance: CampaignInstance | null = null;
  * Shows one draft campaign immediately, bypassing trigger/audience/frequency entirely (an admin asking to
  * preview a specific draft wants to see it now, not wait on its trigger) — reusing the exact same
  * `mountCampaign` renderer a real visitor gets, per "don't build a parallel renderer." Nothing here reports
- * an event or submits a lead: `onAction`'s `submit_form` case is a no-op beyond the `debug` call, since
- * popupPlacement.ts already renders the optimistic success message locally regardless of any network call
- * (the same property `popup.ts`'s real submitLead path already relies on), so the admin sees the real
- * success UX with nothing recorded. At most one preview instance exists at a time — a second call replaces
+ * an event or submits a lead: `onAction`'s `submit_form` case is a no-op beyond the `debug` call and returns no
+ * outcome, which popupPlacement.ts answers with the success message, so the admin sees the real success UX
+ * with nothing recorded. At most one preview instance exists at a time — a second call replaces
  * the first rather than stacking two panels.
  */
 export async function previewPopup(host: PreviewPopupHost, campaignId: string): Promise<void> {

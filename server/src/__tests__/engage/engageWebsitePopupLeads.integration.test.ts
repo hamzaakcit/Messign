@@ -1,7 +1,7 @@
 /**
  * POST /website/v1/popup-campaigns/:campaignId/leads and the admin leads listing (Phase 8H) on real
- * Postgres + HTTP: field validation against the published version's own form, visitor requirement,
- * idempotent dedup per visitor, customer-profile matching vs. creation (without overwriting an existing
+ * Postgres + HTTP: field validation against the published version's own form, idempotent dedup
+ * per visitor or per submission, customer-profile matching vs. creation (without overwriting an existing
  * profile), cross-tenant isolation, and that a website-category consent_checkbox answer never reaches
  * engage.consents.
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@127.0.0.1:5432/engage_scratch npx vitest run src/__tests__/engage/engageWebsitePopupLeads.integration.test.ts
@@ -222,14 +222,62 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     expect(r.json.code).toBe('invalid');
   });
 
-  it('rejects a submission with no visitor token at all', async () => {
+  it('saves the answers of a page without a visitor token once per submission id, also when they arrive twice at the same time', async () => {
     const t = await tenant();
     const inst = await install(t);
     const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
     const versionId = await currentVersionId(t, inst, campaignId);
-    const r = await submitLead(inst, campaignId, { versionId, fields: { email: 'a@example.com' } });
-    expect(r.status).toBe(400);
-    expect(r.json.code).toBe('visitor_required');
+    const submissionId = randomUUID();
+    const body = { submissionId, versionId, fields: { email: 'a@example.com' } };
+    const [one, two] = await Promise.all([submitLead(inst, campaignId, body), submitLead(inst, campaignId, body)]);
+    const retry = await submitLead(inst, campaignId, body);
+    expect([one.status, two.status, retry.status]).toEqual([200, 200, 200]);
+    expect([one.json.created, two.json.created, retry.json.created].filter(Boolean)).toHaveLength(1);
+    expect(new Set([one.json.leadId, two.json.leadId, retry.json.leadId]).size).toBe(1);
+
+    const other = await submitLead(inst, campaignId, { ...body, submissionId: randomUUID(), fields: { email: 'b@example.com' } });
+    expect(other.json.created).toBe(true);
+    expect((await listLeads(t, inst, campaignId)).map((l) => (l.fields as { email: string }).email).sort()).toEqual(['a@example.com', 'b@example.com']);
+    const stats = await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/stats`, { token: t.admin, method: 'GET' });
+    expect(stats.status).toBe(200);
+    expect(stats.json.leads).toBe(2);
+  });
+
+  it('gives the same submission id its own lead in every campaign and tenant', async () => {
+    const submissionId = randomUUID();
+    const ids: unknown[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const t = await tenant();
+      const inst = await install(t);
+      const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+      const r = await submitLead(inst, campaignId, { submissionId, versionId: await currentVersionId(t, inst, campaignId), fields: { email: 'a@example.com' } });
+      expect(r.json.created).toBe(true);
+      expect(await listLeads(t, inst, campaignId)).toHaveLength(1);
+      ids.push(r.json.leadId);
+    }
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it('saves the answers when the visitor token is not one the server knows', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const versionId = await currentVersionId(t, inst, campaignId);
+    const r = await submitLead(inst, campaignId, { visitorToken: generateVisitorToken().plaintext, submissionId: randomUUID(), versionId, fields: { email: 'a@example.com' } });
+    expect(r.status).toBe(200);
+    expect(r.json.created).toBe(true);
+  });
+
+  it('rejects a submission with neither a visitor token nor a usable submission id', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const versionId = await currentVersionId(t, inst, campaignId);
+    for (const extra of [{}, { submissionId: 'not-an-id' }]) {
+      const r = await submitLead(inst, campaignId, { ...extra, versionId, fields: { email: 'a@example.com' } });
+      expect(r.status).toBe(400);
+      expect(r.json.code).toBe('submission_required');
+    }
   });
 
   it('rejects a submission with no versionId at all', async () => {

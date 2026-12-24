@@ -25,7 +25,7 @@ That tag alone connects the site and shows nothing. To show pop-ups, use the cod
 <script async src="https://www.messign.com/sdk/v1/loader.js"></script>
 ```
 
-The order matters. The runtime ignores `popups` until a site key is active, and the loader adds its own `init` after everything already queued, so a queued `popups` with the key only in `data-site-key` does nothing. This form is an inline script, so a strict Content Security Policy needs a nonce or hash for it. Pop-up form answers are saved only for a visitor, which needs `Messign('visitor')` and visitor issuance on the server.
+The order matters. The runtime ignores `popups` until a site key is active, and the loader adds its own `init` after everything already queued, so a queued `popups` with the key only in `data-site-key` does nothing. This form is an inline script, so a strict Content Security Policy needs a nonce or hash for it. Pop-up form answers are saved with or without a visitor token (see **Pop-up forms**).
 
 A tenant admin adds a website, proves the domain, creates the key, turns the site on and takes it live in **Website → Setup**.
 
@@ -47,6 +47,16 @@ A website that is off, or whose domain proof has lapsed, serves nothing in eithe
 For the plain tag, put the publishable site key in `data-site-key`. The loader reads it from its own script element while that script is running. The page does not need an inline script. A strict Content Security Policy needs `script-src` to allow `https://www.messign.com` and `connect-src` to allow `https://server-production-7283.up.railway.app`. It does not need `script-src 'unsafe-inline'`.
 
 The files are live on `www.messign.com` (checked 2026-12-24): a real SDK file is served as JavaScript and a missing `/sdk/` path returns 404.
+
+## Pop-up forms
+
+A form's answers go to `POST /website/v1/popup-campaigns/:id/leads` as `{ submissionId, versionId, fields }`, plus `visitorToken` when the page has one. `submissionId` is a random id for one shown pop-up. It is not stored in the browser, and it does not follow the visitor.
+
+- **Without a visitor token**, or with one the server does not know, the answers are saved once per submission id. With a known visitor they are saved once per visitor and campaign, so a second form from the same visitor keeps the first answers.
+- The visitor is thanked only after the server has saved the answers. When it has not, the form stays as filled in, with a message, and can be sent again. "Hide after conversion" also counts from that moment.
+- Required fields and the format of email addresses are checked before anything is sent. In a multi-step pop-up each step is checked on Next, and the last step sends the answers of every step.
+- The thank-you text is the form's own. Without one, and for the error messages, the SDK uses Turkish when the page's `<html lang>` is Turkish and English otherwise.
+- A lead without a visitor counts as a lead. It cannot be part of "assisted" results, which follow a visitor across pop-ups.
 
 ## What the loader does
 

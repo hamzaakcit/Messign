@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Pop-up form answers are no longer lost (WP-8H follow-up)
+- **Why:** visitors saw "thank you" while nothing was saved. Four causes: (1) the submit button, which every ready-made form template uses, sent an empty form (only the Enter key sent the answers); (2) a page without a visitor token sent nothing, and the code from Setup never asks for one; (3) an answer the server refused, or a lost connection, was ignored; (4) a multi-step pop-up sent only its last step.
+- **Done:** the button sends the filled-in form after checking it. Answers are saved without a visitor token, once per submission (migration 169 makes the visitor optional). The visitor is thanked only after the save; otherwise the form stays, says so, and can be sent again. Multi-step pop-ups keep and send every step. The form's thank-you message can be edited in the pop-up editor.
+- **Verified:** `e2e-engage/website-setup.spec.ts` fills in the newsletter template on a shop page with the exact code from Setup, fails once, tries again, and finds the answers in the results.
+- **Owner steps, in this order:** apply migration 169, then deploy. The other way round, answers without a visitor are refused until the migration runs (the visitor is told, nothing is lost silently).
+
 ## 2026-12-24 · The engage browser tests pass again
 - **Why:** `e2e-engage/journey-builder.spec.ts` ("send an email to a segment now") failed on every run since WP-40b (2026-11-23) and was noted as a flake. The campaign wizard was right: WP-40b put "Email: " or "WhatsApp: " before each template name, and the test still looked for the name without it.
 - **Done:** the test uses the current label, and a client unit test (which CI runs) now checks it. Also fixed a second, occasional failure: in local development only, the background demo sign-in could replace the sign-in page and clear what was typed. The suite now builds the website SDK itself, so it runs from a clean checkout.
