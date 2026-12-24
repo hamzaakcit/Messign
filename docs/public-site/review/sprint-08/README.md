@@ -65,6 +65,10 @@ Where the four simulations differ from the spec's suggestions:
 - Moving backwards by keyboard, a control could stop under the fixed header (five of 22 on On-site Marketing). On all seven
   product pages none does now, and links into a page land right below the header instead of 90 px lower.
 
+- After the release: the pop-up texts say that a website must be live before visitors see a published pop-up
+  (`client/src/engage/WebsiteSetup.tsx`), the consent bar answer names English and Turkish, and the wide "Bağlantı" label on the
+  Turkish WhatsApp page fits its column.
+
 ## Claims
 
 Every page says that its content is prepared and that nothing is generated, sent or saved. Checked against `origin/main` at
@@ -122,7 +126,6 @@ On the second part, with the merged gallery branch:
 
 - Turkish copy needs native review.
 - Screen reader, real phone and Safari checks.
-- Turkish WhatsApp product page: one label in the example is 5 px wider than its column. It was there before; not changed here.
 - The page waits for Google's font stylesheet before it shows anything. When that is slow, the whole site is. Hosting the fonts
   ourselves would remove the wait and the outside request.
 - The picture of the running shoe exists only at 640 x 304, so square and tall shapes show it whole on a dark ground. A larger

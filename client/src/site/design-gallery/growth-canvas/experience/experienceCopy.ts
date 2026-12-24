@@ -125,7 +125,7 @@ const en = {
       fact: {
         title: 'In Messign',
         items: ['Start from a template or one of nine formats.', 'Publish now or on a date, and pause when you like.', 'Split visitors between versions and compare views, clicks and sign-ups.'],
-        note: 'A published pop-up opens when a page loads. Choosing another moment or audience is not in the app yet.',
+        note: 'Once your website is live, a published pop-up opens when a page loads. Choosing another moment or audience is not in the app yet.',
         link: { route: 'onSiteMarketing', label: 'Explore On-site Marketing' },
       },
     },
@@ -298,7 +298,7 @@ const tr: ExperienceCopy = {
       fact: {
         title: 'Messign’de',
         items: ['Bir şablonla veya dokuz biçimden biriyle başlayın.', 'Hemen veya bir tarihte yayımlayın, istediğinizde duraklatın.', 'Ziyaretçileri sürümler arasında bölün; görüntülemeleri, tıklamaları ve kayıtları karşılaştırın.'],
-        note: 'Yayımlanan pop-up, sayfa yüklenince açılır. Başka bir an veya hedef kitle seçmek henüz uygulamada yok.',
+        note: 'Siteniz canlıya alındıktan sonra yayımlanan pop-up, sayfa yüklenince açılır. Başka bir an veya hedef kitle seçmek henüz uygulamada yok.',
         link: { route: 'onSiteMarketing', label: 'Site İçi Pazarlamayı inceleyin' },
       },
     },
