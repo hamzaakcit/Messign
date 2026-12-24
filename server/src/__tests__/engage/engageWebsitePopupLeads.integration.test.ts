@@ -12,6 +12,7 @@ import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/te
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { generateVisitorToken } from '../../engage/website/tokens.js';
+import { cleanVisitorOrganization } from '../../engage/website/visitorRetention.js';
 
 describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', () => {
   let f: TenancyFixture;
@@ -338,6 +339,20 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     const campaignB = await createPublishActivate(b, instB, leadFormWithEmailAndConsent());
     expect(await listLeads(b, instB, campaignB)).toEqual([]);
     expect(await listLeads(a, instA, campaignA)).toHaveLength(1);
+  });
+
+  it('an old visitor who sent a form can still be deleted: the answers stay, without the link to the visitor', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const visitorToken = await insertVisitor(t, inst);
+    await insertVisitor(t, inst); // sent nothing, and must go in the same run
+    const versionId = await currentVersionId(t, inst, campaignId);
+    expect((await submitLead(inst, campaignId, { visitorToken, versionId, fields: { email: 'a@example.com' } })).status).toBe(200);
+    await f.admin.query(`UPDATE engage.website_visitors SET storage_withdrawn_at = now() - interval '31 days' WHERE organization_id = $1`, [t.org]);
+    expect((await cleanVisitorOrganization(t.org)).deletedWithdrawn).toBe(2);
+    const left = await f.admin.query(`SELECT visitor_id FROM engage.website_popup_leads WHERE organization_id = $1`, [t.org]);
+    expect(left.rows).toEqual([{ visitor_id: null }]);
   });
 
   it('rate-limits submissions per installation', async () => {

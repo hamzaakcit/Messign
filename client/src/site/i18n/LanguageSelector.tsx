@@ -1,11 +1,12 @@
 import { useId } from 'react';
 import { Globe2 } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCatalog, useLocale } from './LocaleContext';
 import { type LocaleEntry } from './locales';
 import { usePublicSiteConfig } from './config';
 import { localizedPath, splitLocalePath } from './paths';
 import { browserStorage, selectableLocales, writeSavedLocale } from './preference';
+import { RELEASE_ENABLED, RELEASE_LOCALES, releaseEquivalent } from '../release/request';
 
 /**
  * The page a language choice opened, by pathname. When that page is shown, its focus is set by the site shell: the selector
@@ -42,13 +43,16 @@ export function LanguageSelector({
   current: currentOverride,
   label,
   compact = false,
+  shortLabels = false,
 }: {
   registry?: readonly LocaleEntry[];
   current?: LocaleEntry;
   label?: string;
   compact?: boolean;
+  shortLabels?: boolean;
 }): JSX.Element | null {
-  const registry = override ?? usePublicSiteConfig().registry;
+  const config = usePublicSiteConfig();
+  const registry = override ?? (RELEASE_ENABLED ? RELEASE_LOCALES : config.registry);
   const providedLocale = useLocale();
   const catalog = useCatalog();
   const navigate = useNavigate();
@@ -58,6 +62,25 @@ export function LanguageSelector({
   const current = currentOverride ?? providedLocale;
 
   if (options.length < 2) return null;
+
+  if (RELEASE_ENABLED) {
+    return (
+      <nav aria-label={label ?? catalog.localeUi.selector.label} className={`ms-language gap-2${compact ? ' ms-language--compact' : ''}`}>
+        {compact && !shortLabels && <Globe2 className="ms-language__icon" size={19} aria-hidden />}
+        {options.map((entry) => {
+          const target = releaseEquivalent(`${pathname}${search}${hash}`, entry);
+          return <Link key={entry.id} to={target} lang={entry.tag} dir={entry.dir}
+            aria-label={shortLabels ? entry.nativeName : undefined}
+            aria-current={current.id === entry.id ? 'page' : undefined}
+            className={current.id === entry.id ? 'font-semibold underline underline-offset-4' : 'hover:underline'}
+            onClick={() => {
+              writeSavedLocale(browserStorage(), entry.id, registry);
+              requestContentFocusAt(target.split(/[?#]/)[0]!);
+            }}>{shortLabels ? entry.segment.toUpperCase() : entry.nativeName}</Link>;
+        })}
+      </nav>
+    );
+  }
 
   const rest = splitLocalePath(pathname, registry).rest;
   return (
