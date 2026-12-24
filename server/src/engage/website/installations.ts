@@ -26,6 +26,8 @@ export interface InstallationView {
   verificationStatus: VerificationStatus;
   verifiedAt: string | null;
   verificationExpiresAt: string | null;
+  /** Where the proof that passed was found, and is looked for again. Null when none is remembered. */
+  verificationMethod: 'dns' | 'file' | null;
   challengeExpiresAt: string | null;
   activatedAt: string | null;
   disabledAt: string | null;
@@ -45,6 +47,7 @@ interface InstRow {
   verification_status: VerificationStatus;
   verified_at: Date | null;
   verification_expires_at: Date | null;
+  verification_proof_method: 'dns' | 'file' | null;
   verification_challenge_hash: string | null;
   verification_challenge_expires_at: Date | null;
   verification_challenge_set_at: Date | null;
@@ -56,7 +59,7 @@ interface InstRow {
 }
 
 const COLS = `id, organization_id, origin, environment, mode, status, verification_status, verified_at,
-  verification_expires_at, verification_challenge_hash, verification_challenge_expires_at, verification_challenge_set_at,
+  verification_expires_at, verification_proof_method, verification_challenge_hash, verification_challenge_expires_at, verification_challenge_set_at,
   activated_at, disabled_at, label, created_at, updated_at`;
 
 function iso(v: Date | null): string | null {
@@ -68,7 +71,7 @@ export function toView(row: InstRow, keys: KeyView[]): InstallationView {
     id: row.id, origin: row.origin, environment: row.environment, mode: row.mode, status: row.status,
     // The timestamp is what counts (audience.ts). The stored status can lag behind it, and always does for a live website.
     verificationStatus: row.verification_status === 'verified' && !verificationOpen(row.verification_expires_at, new Date()) ? 'expired' : row.verification_status, verifiedAt: iso(row.verified_at),
-    verificationExpiresAt: iso(row.verification_expires_at), challengeExpiresAt: iso(row.verification_challenge_expires_at),
+    verificationExpiresAt: iso(row.verification_expires_at), verificationMethod: row.verification_proof_method, challengeExpiresAt: iso(row.verification_challenge_expires_at),
     activatedAt: iso(row.activated_at), disabledAt: iso(row.disabled_at), label: row.label,
     createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), keys,
   };

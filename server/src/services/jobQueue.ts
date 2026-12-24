@@ -35,6 +35,8 @@ export const JOB_NAMES = {
   ENGAGE_WEBSITE_EVENTS_ROLLUP: 'engage/website-events-rollup',
   /** Engage: deliver queued website push notifications (every minute). */
   ENGAGE_WEBSITE_PUSH_DISPATCH: 'engage/website-push-dispatch',
+  /** Engage: look again at the domain proof of websites whose verification closes soon, and extend it when it is still there (hourly). */
+  ENGAGE_WEBSITE_VERIFICATION_RENEWAL: 'engage/website-verification-renewal',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];

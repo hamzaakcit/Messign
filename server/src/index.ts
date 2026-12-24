@@ -482,6 +482,8 @@ if (pgBossEnabled) {
           await registerEngageWebsiteEventsRollupJob();
           const { registerEngageWebsitePushDispatchJob } = await import('./engage/website/pushDispatch.js');
           await registerEngageWebsitePushDispatchJob();
+          const { registerEngageWebsiteVerificationRenewalJob } = await import('./engage/website/verificationRenewal.js');
+          await registerEngageWebsiteVerificationRenewalJob();
         } catch (importErr) {
           console.warn('[Server] Engage import handler failed (non-fatal):', importErr instanceof Error ? importErr.message : importErr);
         }

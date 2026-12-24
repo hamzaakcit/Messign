@@ -127,6 +127,8 @@ export interface WebsiteSiteKey {
 /** One website as the Setup screen needs it. Keys carry their prefix only; the full key is returned once, on create. */
 export interface WebsiteSetupDetail extends WebsiteInstallation {
   verificationExpiresAt: string | null;
+  /** Where the proof that passed is, and is looked for again. Null when Messign cannot renew it by itself. */
+  verificationMethod: 'dns' | 'file' | null;
   challengeExpiresAt: string | null;
   keys: WebsiteSiteKey[];
 }
@@ -153,6 +155,7 @@ export async function getWebsiteSetup(id: string): Promise<WebsiteSetupDetail> {
   return {
     ...installationOf(row),
     verificationExpiresAt: row.verificationExpiresAt,
+    verificationMethod: row.verificationMethod ?? null,
     challengeExpiresAt: row.challengeExpiresAt,
     keys: row.keys.map((k) => ({ id: k.id, prefix: k.prefix, createdAt: k.createdAt, revokedAt: k.revokedAt, lastUsedAt: k.lastUsedAt })),
   };

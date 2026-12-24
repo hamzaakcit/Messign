@@ -30,6 +30,7 @@ export function describeCondition(c: Pick<Condition, 'rule' | 'subject' | 'data'
     case 'iys_sync': return `the İYS sync needs attention: ${n(d.breached)} past the limit, ${n(d.atRisk)} at risk, ${n(d.failed)} refused`;
     case 'whatsapp_template_unhealthy': return `${n(d.count)} WhatsApp template(s) in use are paused, disabled, rejected or rated red at Meta: ${templates(d.templates)}`;
     case 'whatsapp_template_check_failing': return `the WhatsApp template check failed ${n(d.failures)} times in a row (${s(d.code)}); template statuses are getting old`;
+    case 'website_verification_lapsing': return `the domain proof of website ${s(c.subject)} ${d.closed === true ? 'has expired and its pop-ups are off' : 'closes within 7 days and could not be renewed'} (${s(d.reason)})`;
     case 'whatsapp_frequency_limited': return `${via}: Meta held back ${n(d.limited)} of ${n(d.sent)} WhatsApp messages in 24 hours (131049, ${pct(d.rate)})`;
     case 'whatsapp_pacing_holding': return `${via}: ${n(d.overADay)} WhatsApp messages held over a day by the daily limit of ${n(d.limit)} new customers (${n(d.waiting)} waiting)`;
     case 'audit_chain_broken': return `the audit log no longer verifies (first problem at entry ${n(d.firstBadSeq)} of ${n(d.entries)}); an entry was changed or removed, treat it as a security incident`;

@@ -181,6 +181,24 @@ describe('website setup', () => {
     expect(await screen.findByTestId('setup-verified-until')).toBeInTheDocument();
   });
 
+  it.each([
+    ['renews by itself', { status: 'active', verificationMethod: 'dns', verificationExpiresAt: future(20) }, /renews this by itself as long as the DNS record stays in place/, /Verify again before then/],
+    ['could not renew a file', { status: 'active', verificationMethod: 'file', verificationExpiresAt: future(5) }, /has not been able to renew this\. Make sure the file on the site is in place/, /by itself/],
+    ['has no proof to look for', { status: 'active', verificationMethod: null, verificationExpiresAt: future(20) }, /Verify again before then/, /by itself/],
+    ['is off', { status: 'disabled', verificationMethod: 'dns', verificationExpiresAt: future(20) }, /does not renew this while the website is off/, /by itself/],
+  ] as Array<[string, Partial<Site>, RegExp, RegExp]>)('says what happens to the proof of a website that %s', async (_name, over, says, never) => {
+    await openSetup(over);
+    const line = screen.getByTestId('setup-verified-until');
+    expect(line).toHaveTextContent(says);
+    expect(line).not.toHaveTextContent(never);
+  });
+
+  it('asks to leave the code in place when it is created', async () => {
+    await openSetup();
+    fireEvent.click(screen.getByTestId('setup-issue'));
+    expect(await screen.findByText(/Leave it in place after it passes/)).toBeInTheDocument();
+  });
+
   it('shows an active website with a lapsed proof as paused, not on', async () => {
     await openSetup({ status: 'active', verificationStatus: 'verified', verificationExpiresAt: future(-1) });
     expect(screen.getByText('Paused until verified')).toBeInTheDocument();
