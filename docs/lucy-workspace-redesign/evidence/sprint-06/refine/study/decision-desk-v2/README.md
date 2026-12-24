@@ -7,3 +7,5 @@ Dossier opens synthetic customer and journey source inspections from the first s
 The asset, brand, customer and email copy, Lucy response, proposed journey v2 and interactions are fictional prototype material. The audit observed only an Email Studio empty state, fixture customer trail and active journey with immature results. No model call, persistence, provider action, approval, schedule or send is claimed.
 
 Fresh source-matched evidence and candid visual assessment: [DOSSIER_V2_REVIEW.md](./DOSSIER_V2_REVIEW.md). The full capture is in [Actions run 51592024632](https://github.com/hamzaakcit/Messign/actions/runs/51592024632); representative originals are retained in `captures/`. Sprint 07 and production work remain paused.
+
+Latest focused pass: [CONTINUITY_REVIEW.md](./CONTINUITY_REVIEW.md) and [source-matched captures](./captures/continuity/). It keeps the final visual baseline and Sprint 07 gate open.

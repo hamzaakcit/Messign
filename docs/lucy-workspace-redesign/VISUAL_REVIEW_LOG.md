@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Sprint 06 Dossier continuity · 2026-12-24
+
+The [Dossier continuity review](./evidence/sprint-06/refine/study/decision-desk-v2/CONTINUITY_REVIEW.md) records source `34d3bb3c`, the headless EN/TR first-screen and save-return checks, and original captures. The selected email line and exact suggestion fit at 320/390; the simulated saved home changes to a review state instead of repeating Lucy's old suggestion. This is a working study, not a founder-approved final baseline. Native zoom, screen reader, device touch/keyboard, participant comprehension and real persistence remain unverified.
+
 ## Sprint 06 product-grounded composition study · 2026-12-21
 
 The [Ledger, Stage, and Folio study](./evidence/sprint-06/refine/study/product-grounded/PRODUCT_GROUNDED_REVIEW.md) was captured from source `88be573640639daa72ef0635c01db17548e9e94b` in EN/TR at desktop and mobile sizes. The representative originals and CI run are linked there. All three were rejected internally as final visual baselines after reviewing composition, first-screen comprehension, photograph-hidden identity, and editing flow. Layout smoke checks passed; native zoom, screen reader, physical device, and participant review remain open. Artifact Desk and Paper stay selected; no owner approval is inferred.
