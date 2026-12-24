@@ -162,7 +162,9 @@ function App() {
     );
   }
 
-  if (showLoginWhileDevSignsIn && !skipsDevLoginScreen(location.pathname)) {
+  // At /login the router renders the same page itself. Showing a separate one here would replace it when the background
+  // sign-in fails, and lose whatever was already typed.
+  if (showLoginWhileDevSignsIn && location.pathname !== '/login' && !skipsDevLoginScreen(location.pathname)) {
     return <LoginPage />;
   }
 

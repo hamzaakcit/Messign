@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · The engage browser tests pass again
+- **Why:** `e2e-engage/journey-builder.spec.ts` ("send an email to a segment now") failed on every run since WP-40b (2026-11-23) and was noted as a flake. The campaign wizard was right: WP-40b put "Email: " or "WhatsApp: " before each template name, and the test still looked for the name without it.
+- **Done:** the test uses the current label, and a client unit test (which CI runs) now checks it. Also fixed a second, occasional failure: in local development only, the background demo sign-in could replace the sign-in page and clear what was typed. The suite now builds the website SDK itself, so it runs from a clean checkout.
+- **Open:** CI does not run `e2e-engage`, which is why this went unnoticed for a month.
+
 ## 2026-12-24 · WP 8D.11 · Test mode is enforced, and a website that is off holds its pushes
 - **Done:** a website in test mode serves pop-ups, takes form answers and accepts push subscriptions only from an enrolled test browser (`siteAudience.ts`, one decision in `audience.ts`). Push campaigns wait while their website is off, unverified or in test mode (`pushHold.ts`, ADR-004). Setup has a Test/Live step with a confirmation, and creates test-browser links. The preview link works in both modes.
 - **Decided by Hamza:** websites that work today are set to live (migration 168), and test mode holds push campaigns.

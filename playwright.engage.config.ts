@@ -67,7 +67,8 @@ export default defineConfig({
       },
     },
     {
-      command: 'npx vite --port 3200 --strictPort',
+      // The shop-page test serves the built SDK files (git-ignored), so build them from this checkout first.
+      command: 'node ./scripts/build-sdk.mjs && npx vite --port 3200 --strictPort',
       cwd: 'client',
       url: 'http://localhost:3200',
       timeout: 120_000,
