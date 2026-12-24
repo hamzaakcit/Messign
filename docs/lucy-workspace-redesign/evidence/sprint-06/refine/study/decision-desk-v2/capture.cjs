@@ -30,6 +30,20 @@ const fs=require('fs');
         if(!focus.visible||focus.current>height||focus.proposal>height) throw Error(`${name}: selected artifact or exact suggestion outside first viewport: ${JSON.stringify(focus)}`);
       }
       results.push({name,...m});
+      if(mode==='dossier'&&state==='review'){
+        await page.goto(`${root}?mode=dossier&lang=${lang}&state=home`);
+        await page.evaluate(()=>document.fonts.ready);
+        const savedTitle=lang==='en'?'Draft v2 is ready for review':'Taslak sürüm 2 incelemeye hazır';
+        if(!(await page.locator('.home-grid>.lucy').innerText()).includes(savedTitle)) throw Error(`${lang}-${label}: home kept stale Lucy suggestion`);
+        if(!(await page.locator('.mobile-focus').innerText()).includes(savedTitle)) throw Error(`${lang}-${label}: mobile focus kept stale suggestion`);
+        if(!(await page.locator('.mobile-focus .focus-current').innerText()).includes(lang==='en'?'Your saved pieces':'Kaydettiğiniz parçalar')) throw Error(`${lang}-${label}: saved line missing`);
+        if(await page.locator('.home-grid>.lucy .lucy-proposal').count()) throw Error(`${lang}-${label}: proposed line still offered after save`);
+        if(width<=390){
+          const bounds=await page.locator('.mobile-focus .focus-decision a').boundingBox();
+          if(!bounds||bounds.y+bounds.height>height) throw Error(`${lang}-${label}: saved-review action outside first viewport`);
+        }
+        await page.screenshot({path:path.join(out,`dossier-${lang}-saved-home-${label}.png`),fullPage:label!=='desktop'});
+      }
     }
     await page.close();
   }

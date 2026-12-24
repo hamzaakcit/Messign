@@ -1,0 +1,27 @@
+name: Lucy Sprint 06 Dossier continuity capture
+on:
+  push:
+    branches:
+      - review/lucy-sprint06-continuity-20261220
+    paths:
+      - docs/lucy-workspace-redesign/evidence/sprint-06/refine/study/decision-desk-v2/**
+      - .github/workflows/lucy-decision-v2-capture.yml
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node docs/lucy-workspace-redesign/evidence/sprint-06/refine/study/decision-desk-v2/capture.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lucy-sprint06-dossier-continuity
+          path: docs/lucy-workspace-redesign/evidence/sprint-06/refine/study/decision-desk-v2/captures/
+          retention-days: 7
