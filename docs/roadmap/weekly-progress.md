@@ -1725,6 +1725,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done (explicitly out of scope — later WPs):** the `messign_engage` non-bypass role + pool itself (WP-04); the full send gate with `send_decisions`/consent/suppression (WP-11); `db:diagnose-rls` left as-is (diagnostic tool, not a pass/fail check).
 - **Next:** WP-02 (repo cleanup + `PRODUCT_SURFACE` flag + CLAUDE.md refresh + README).
 
+
 ## 2026-11-07 · Founder decisions recorded
 - **Approved:** D-01, D-02, D-09, D-10, D-11 (10%), D-12. **Pending:** D-03 (entity), D-04 (hosting). D-05 = sandbox testing only. D-08 = default pilot design added to the roadmap. Kitapyurdu/Lilyana are prospects only.
 - **D-07 finding:** the production app connects as `postgres` SUPERUSER/BYPASSRLS, so RLS is ignored at runtime (R1 confirmed). `reimbursement_requests` RLS was enabled on Railway (no runtime effect under superuser). ADR-002 amended: engage gets a dedicated non-bypass role and its own pool. ADRs 001–009 accepted.
