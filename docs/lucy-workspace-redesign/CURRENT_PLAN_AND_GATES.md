@@ -21,6 +21,8 @@ Sprint **07 has not started**. PR [#162](https://github.com/hamzaakcit/Messign/p
 | **06 · Creative directions** | **Artifact Desk + Paper selected; final visual baseline open** | Product-grounded, coherent EN/TR evidence and owner visual acceptance |
 | 07–14 | Not started | Their individual gates below |
 
+**Decision Desk checkpoint:** [Source-matched internal review](./evidence/sprint-06/refine/study/decision-desk/DECISION_DESK_REVIEW.md) retained Dossier as a working study candidate and rejected Sequence. The final visual baseline is still open; a finished asset and credible record inspection are the next design work. This is not Sprint 07 authorization.
+
 ## Immediate Sprint 06 work
 
 The [product-grounded visual brief](./evidence/sprint-06/refine/PRODUCT_GROUNDED_NEXT_PASS.md) uses three audited tenant surfaces: Email Studio's empty start, customer consent/message trail, and an opened cart journey version. A new email draft and a proposed journey version are **prototype concepts**; the screenshots do not establish that Lucy generates, persists, or activates them.

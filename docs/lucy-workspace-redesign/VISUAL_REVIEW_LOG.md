@@ -6,6 +6,10 @@
 
 The [Ledger, Stage, and Folio study](./evidence/sprint-06/refine/study/product-grounded/PRODUCT_GROUNDED_REVIEW.md) was captured from source `88be573640639daa72ef0635c01db17548e9e94b` in EN/TR at desktop and mobile sizes. The representative originals and CI run are linked there. All three were rejected internally as final visual baselines after reviewing composition, first-screen comprehension, photograph-hidden identity, and editing flow. Layout smoke checks passed; native zoom, screen reader, physical device, and participant review remain open. Artifact Desk and Paper stay selected; no owner approval is inferred.
 
+## Sprint 06 Decision Desk study
+
+Source `eab082a0077fc3c89686a8ce68d8b4eeeb79a62d`; [review and original captures](./evidence/sprint-06/refine/study/decision-desk/DECISION_DESK_REVIEW.md). Dossier is a working study candidate, not a final visual baseline; Sequence is rejected. EN/TR desktop, 390 and 320 Home/edit/review plus artwork/wordmark-hidden Home were captured. Layout and simulated draft flow passed in Chromium. Native zoom, screen reader, physical device and participant review remain open. Owner direction Artifact Desk + Paper unchanged.
+
 ## Sprint 00B
 
 Evidence directory: [evidence/sprint-00b/](./evidence/sprint-00b/)

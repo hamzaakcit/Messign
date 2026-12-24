@@ -12,6 +12,10 @@ Artifact Desk is the founder-selected direction. Final visual baseline approval 
 
 The isolated Ledger / Stage / Folio study was captured in EN/TR and reviewed. **All three were rejected internally as final visual baselines.** The [candid review](./evidence/sprint-06/refine/study/product-grounded/PRODUCT_GROUNDED_REVIEW.md) records the source, captures, mobile bounds, product truth, and next substantial creative pass. Artifact Desk + Paper remain selected; Sprint 07 and production implementation remain paused.
 
+## Decision Desk working study · source eab082a0
+
+Dossier and Sequence were captured in EN/TR. [The internal review](./evidence/sprint-06/refine/study/decision-desk/DECISION_DESK_REVIEW.md) retains Dossier as a **working study candidate** and rejects Sequence. Dossier has not met the final visual bar: the CSS campaign asset, record-inspection prototype, mobile density and accessibility evidence remain open. Sprint 07, production implementation and PR merge remain paused. The temporary capture workflow was removed after the source-matched originals were archived.
+
 ## Live roadmap tracker
 
 The detailed [current plan and decision gates](./CURRENT_PLAN_AND_GATES.md) records Sprint 06 status, Sprints 07–14, technical critical path, and reporting rules. It is a status companion to the authoritative master specification and roadmap. The immediate deliverable remains product-grounded Sprint 06 visual evidence, followed by owner review. No final visual baseline is approved.
