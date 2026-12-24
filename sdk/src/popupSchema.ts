@@ -15,6 +15,12 @@ export interface PopupNode {
   props: Record<string, unknown>;
   responsive?: { tablet?: Record<string, unknown>; mobile?: Record<string, unknown> };
   children?: PopupNode[];
+  /** Editor-only custom layer name (Phase 8D.4A, mirrors the server's `editorName`). The public popup
+   * endpoint (`popupPublic.ts`) always strips this before a document reaches here in production, so the
+   * renderer never reads it — accepted here only so this parser's verdict still matches the server's zod
+   * schema on the same input (the schema-parity tests this file's own header mentions), not because
+   * anything downstream of `parsePopupDesignDocument` has a use for it. */
+  name?: string;
 }
 export interface PopupDesignDocument { schemaVersion: string; root: PopupNode }
 
@@ -75,15 +81,29 @@ function isValidNode(value: unknown, depth: number, counter: { n: number }): val
   counter.n += 1;
   if (depth > MAX_DEPTH || counter.n > MAX_NODES) return false;
   if (!isPlainObject(value)) return false;
-  const { id, type, props, children, responsive } = value;
+  const { id, type, props, children, responsive, name } = value;
   if (typeof id !== 'string' || id.length < 1 || id.length > 64) return false;
   if (typeof type !== 'string' || type.length < 1 || type.length > 64) return false;
   if (!isPlainObject(props)) return false;
   if (hasUnsafeUrl(props)) return false;
   if (responsive !== undefined && !isPlainObject(responsive)) return false;
+  // Editor-only custom layer name (Phase 8D.4A) — see the `PopupNode.name` doc comment above.
+  if (name !== undefined && (typeof name !== 'string' || name.length > 80)) return false;
   if (children === undefined) return true;
   if (!Array.isArray(children) || children.length > 30) return false;
   return children.every((child) => isValidNode(child, depth + 1, counter));
+}
+
+/** Mirrors the server's `stripEditorOnlyFields` (Phase 8D.4A): drops the editor-only `name` field from a
+ * node tree. The public popup endpoint already strips this server-side before the SDK ever receives a
+ * document, so in normal operation this is a no-op here — kept as the SDK's own defense-in-depth layer
+ * (the same "two independent checks" posture `isSafeHttpUrl` already has) rather than trusting the server
+ * to have gotten it right on every code path, forever. */
+export function stripEditorOnlyFields(node: PopupNode): PopupNode {
+  const { name: _name, children, ...rest } = node;
+  const stripped: PopupNode = { ...rest };
+  if (children) stripped.children = children.map(stripEditorOnlyFields);
+  return stripped;
 }
 
 /** Returns the document when its shape and size are sound (leaving the exact per-type allow-list check

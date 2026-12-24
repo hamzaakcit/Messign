@@ -7,6 +7,21 @@ import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
 import { allowPopupFetchInstall, allowPopupFetchIp, clientIp, noteKeyFailure } from './limits.js';
 import { setWebsiteCors } from './publicCors.js';
+import { stripEditorOnlyFields, type PopupNode } from './popupSchema.js';
+
+/** `row.design_document` is the whole `{schemaVersion, root}` document (what `publishPopupDraft` writes
+ * and what `parsePopupDesignDocument` on the SDK side expects), never a bare `PopupNode` — this just
+ * applies `stripEditorOnlyFields` to its `root`. Defensive about shape (this is the one place a stored
+ * document crosses the trust boundary to the public internet): an unrecognized shape is passed through
+ * unchanged rather than thrown on, since a thrown error here would be a 500 for every visitor of an
+ * otherwise-valid campaign, which is worse than occasionally failing to strip a field no renderer reads.
+ */
+function stripDesignDocumentNames(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || !('root' in value)) return value;
+  const doc = value as { root: unknown };
+  if (!doc.root || typeof doc.root !== 'object') return value;
+  return { ...value, root: stripEditorOnlyFields(doc.root as PopupNode) };
+}
 
 /**
  * GET /api/engage/website/v1/popup-campaigns (Phase 8C). The only new public endpoint this subphase
@@ -99,7 +114,11 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
       versionId: row.version_id,
       format: row.format,
       trigger: row.trigger,
-      designDocument: row.design_document,
+      // Defense-in-depth (Phase 8D.4A): `publishPopupDraft` already strips the editor-only layer `name`
+      // before writing a published row, so this is normally a no-op — but this handler is the one place
+      // that actually crosses the trust boundary to a visitor's browser, so it strips again rather than
+      // assuming every past or future write path to a published row got that right.
+      designDocument: stripDesignDocumentNames(row.design_document),
     }));
     send(res, { status: 200, body: { campaigns } });
   } catch (err) {

@@ -44,6 +44,7 @@
     "engage:iys-mock": "tsx src/scripts/engageIysMock.ts",
     "engage:whatsapp-check": "tsx src/scripts/engageWhatsappCheck.ts",
     "engage:ops-report": "tsx src/scripts/engageOpsReport.ts",
+    "engage:consent-audit": "tsx src/scripts/engageConsentStateAudit.ts",
     "engage:ops-drill": "tsx src/scripts/engageOpsDrill.ts",
     "security:secrets": "tsx src/scripts/engageSecretScan.ts",
     "security:audit": "tsx src/scripts/dependencyAuditGate.ts",
