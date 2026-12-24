@@ -560,6 +560,12 @@ function EditorInner({
   // actually fires it already sees whatever `saveState` was current as of the last render before then.
   const triggerAutosave = useDebouncedCallback(() => {
     if (saveState === 'saving' || saveState === 'conflict') return;
+    // Nothing left to save: a manual Save already stored the edit, or it was undone. Saving again would only move the
+    // draft's revision, and another tab that had just opened the draft would get a conflict nobody caused.
+    if (!dirty) {
+      clearRecoverySnapshot(recoveryKey); // an undone edit must not be offered back the next time the editor opens
+      return;
+    }
     save.mutate();
   }, AUTOSAVE_DEBOUNCE_MS);
 

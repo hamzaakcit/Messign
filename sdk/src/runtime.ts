@@ -89,6 +89,12 @@ const popupPreviewPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH
  * an authenticated admin could have minted. */
 const POPUP_PREVIEW_CAMPAIGN_PARAM = 'messign_popup_preview';
 const POPUP_PREVIEW_TOKEN_PARAM = 'messign_popup_preview_token';
+/**
+ * An enrollment link ("Test browsers" on the Setup screen) carries the browser id after the `#`, so the id never
+ * reaches the shop's own server or its logs. Read once at boot and then taken off the address, before any page URL is
+ * reported. The id is one an admin created: a made-up one is stored but the server gives it nothing.
+ */
+const TEST_BROWSER_LINK_RE = /(^#|&)messign_test_browser=(mbt_[A-Za-z0-9_-]{43})(?=&|$)/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Loose shape check only (6 dot-separated parts: campaignId.organizationId.installationId.expiresAt.
  * keyId.sig) — the server is the one that actually verifies the signature and expiry; this just avoids a
@@ -112,7 +118,8 @@ interface MessignFn {
 interface Host {
   Messign?: MessignFn;
   __messignRuntimeV1?: boolean;
-  location?: { origin?: string; href?: string };
+  location?: { origin?: string; href?: string; hash?: string };
+  history?: { state?: unknown; replaceState?: (state: unknown, title: string, url: string) => void };
   document?: { referrer?: string; title?: string; visibilityState?: string; addEventListener?: (type: string, listener: () => void) => void };
   localStorage?: Storage;
   sessionStorage?: Storage;
@@ -145,6 +152,7 @@ function boot(): void {
     host.__messignRuntimeV1 = true;
     watchStorage();
     watchUnload();
+    readTestBrowserLink(host);
     const queued = queueOf(host.Messign);
     const live: MessignFn = (...args: unknown[]) => {
       dispatch(args);
@@ -153,6 +161,20 @@ function boot(): void {
     host.Messign = live;
     for (const item of queued) dispatch(argsOf(item));
     maybeStartPopupPreview();
+  } catch {
+    /* The host page must not see an SDK exception. */
+  }
+}
+
+function readTestBrowserLink(host: Host): void {
+  try {
+    const hash = host.location?.hash ?? '';
+    const found = TEST_BROWSER_LINK_RE.exec(hash);
+    if (!found) return;
+    pendingBrowserId = found[2] ?? null; // `init` stores it once the site key is known
+    const rest = hash.replace(TEST_BROWSER_LINK_RE, '').replace(/^[#&]+/, '');
+    const href = host.location?.href ?? '';
+    host.history?.replaceState?.(host.history.state, '', `${href.slice(0, href.length - hash.length)}${rest ? `#${rest}` : ''}`);
   } catch {
     /* The host page must not see an SDK exception. */
   }
@@ -274,7 +296,8 @@ async function runResolve(siteKey: string, origin: string | null, prefix: string
 /**
  * Keeps the four response fields in memory and stops. `audience: none` is a
  * successful stop. No further request is made. The cached audience is not
- * an authorization decision for any later operation.
+ * an authorization decision for any later operation: the server decides again
+ * on each one, from the id `siteHeaders` sends.
  */
 function hold(body: ResolveBody): void {
   memory.current = body;
@@ -399,6 +422,11 @@ function redact(value: string): string {
     .replace(/msk_[A-Za-z0-9_-]+/g, 'msk_redacted')
     .replace(/mbt_[A-Za-z0-9_-]+/g, 'mbt_redacted')
     .replace(/mke_[A-Za-z0-9_-]+/g, 'mke_redacted');
+}
+
+/** A test browser also says which one it is, so the server can serve it a site that is still in test mode. */
+function siteHeaders(siteKey: string): Record<string, string> {
+  return pendingBrowserId ? { 'X-Site-Key': siteKey, 'X-Test-Browser': pendingBrowserId } : { 'X-Site-Key': siteKey };
 }
 
 function readSiteKey(payload: unknown): string | null {
@@ -1401,7 +1429,7 @@ async function submitPopupLead(siteKey: string, campaignId: string, versionId: s
   try {
     const response = await host.fetch(`${API_ORIGIN}${popupLeadsPath(campaignId)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      headers: { 'Content-Type': 'application/json', ...siteHeaders(siteKey) },
       credentials: 'omit',
       mode: 'cors',
       cache: 'no-store',
@@ -1443,7 +1471,7 @@ async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutco
     if (visitorToken) params.push(`visitorToken=${encodeURIComponent(visitorToken)}`);
     const query = params.length > 0 ? `?${params.join('&')}` : '';
     const response = await host.fetch(`${API_ORIGIN}${POPUP_CAMPAIGNS_PATH}${query}`, {
-      method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+      method: 'GET', headers: siteHeaders(siteKey), credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
     });
     if (response.status !== 200) {
       release(response);
@@ -2173,7 +2201,7 @@ async function postEvents(
 
 type PushSubscribeOutcome =
   | 'subscribed' | 'unsupported' | 'needs_home_screen_install'
-  | 'permission_denied' | 'consent_required' | 'visitor_required' | 'error';
+  | 'permission_denied' | 'consent_required' | 'visitor_required' | 'test_mode' | 'error';
 type PushUnsubscribeOutcome = 'unsubscribed' | 'not_subscribed' | 'unsupported' | 'error';
 interface PushStatusResult {
   supported: 'supported' | 'needs_home_screen_install' | 'unsupported';
@@ -2255,6 +2283,8 @@ async function pushSubscribeTurn(siteKey: string, prefix: string, onResult: ((re
 async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSubscribeOutcome> {
   const support = detectPushSupport();
   if (support !== 'supported') return support;
+  // The server refuses this browser too. Stopping here keeps the one permission prompt for when the site is live.
+  if (memory.current?.audience === 'none') return 'test_mode';
 
   const origin = pageOrigin();
   if (!origin) return 'error';
@@ -2443,7 +2473,7 @@ async function fetchPushConfig(siteKey: string): Promise<PushConfigFetch> {
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await host.fetch(`${API_ORIGIN}${PUSH_CONFIG_PATH}`, {
-      method: 'GET', headers: { 'X-Site-Key': siteKey }, credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
+      method: 'GET', headers: siteHeaders(siteKey), credentials: 'omit', mode: 'cors', cache: 'no-store', signal: controller.signal,
     });
     const parsed = await readJson(response);
     if (response.status !== 200) return { type: 'http', status: response.status, code: errorCode(parsed) };
@@ -2470,7 +2500,7 @@ async function postPushSubscribe(siteKey: string, body: {
   try {
     const response = await host.fetch(`${API_ORIGIN}${PUSH_SUBSCRIBE_PATH}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Site-Key': siteKey },
+      headers: { 'Content-Type': 'application/json', ...siteHeaders(siteKey) },
       credentials: 'omit',
       mode: 'cors',
       cache: 'no-store',

@@ -1,9 +1,9 @@
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
-import { webPushHold, WEB_PUSH_HOLD_MESSAGE, type WebPushHold } from '../messaging/gate.js';
 import { WebsiteError } from './errors.js';
 import { verificationOpen } from './audience.js';
+import { pushCampaignHold, PUSH_CAMPAIGN_HOLD_MESSAGE, type PushCampaignHold } from './pushHold.js';
 import { ensureVapidKeysOn } from './pushVapid.js';
 import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pushAudience.js';
 
@@ -23,7 +23,8 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  * at send time, not skipped at queue time; an optimization for later, not a correctness gap).
  *
  * Send switches (ADR-004): as with the one-off campaign, a campaign cannot be created while sending is held
- * (webPushHold). One queued before the switch went off waits, and says why in `heldReason`.
+ * (pushCampaignHold, which also covers a website that is off, unverified or in test mode). One queued before that waits,
+ * and says why in `heldReason`.
  */
 
 const NAME_MAX = 200;
@@ -102,7 +103,7 @@ export interface PushCampaignView {
   sendCounts: SendCounts;
   clicks: ClickMetrics;
   /** Why the queued sends are not going out right now; null when nothing is queued or nothing holds them. */
-  heldReason: WebPushHold | null;
+  heldReason: PushCampaignHold | null;
   /** Failed sends that were never attempted because they were more than 24 hours overdue. */
   expiredSends: number;
 }
@@ -221,8 +222,8 @@ export async function createPushCampaign(
       }
     }
 
-    const hold = await webPushHold(c, orgId, 'campaign');
-    if (hold) throw new WebsiteError(409, WEB_PUSH_HOLD_MESSAGE[hold], hold);
+    const hold = await pushCampaignHold(c, orgId, installationId);
+    if (hold) throw new WebsiteError(409, PUSH_CAMPAIGN_HOLD_MESSAGE[hold], hold);
     await assertReady(c, orgId, installationId);
 
     const inserted = await c.query<{ id: string }>(
@@ -395,11 +396,11 @@ function totalSends(counts: SendCounts): number {
 
 async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string): Promise<PushCampaignView> {
   const row = await c.query<{
-    id: string; name: string; title: string; body: string | null; icon_url: string | null; image_url: string | null;
+    id: string; installation_id: string; name: string; title: string; body: string | null; icon_url: string | null; image_url: string | null;
     destination_url: string | null; actions: PushAction[]; audience_rule: AudienceRule; status: string;
     scheduled_at: Date; timezone: string; created_at: Date;
   }>(
-    `SELECT id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, created_at
+    `SELECT id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, created_at
        FROM engage.website_push_campaigns WHERE organization_id = $1 AND id = $2`,
     [orgId, campaignId],
   );
@@ -433,7 +434,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   };
 
   const waiting = (campaign.status === 'scheduled' || campaign.status === 'sending') && sendCounts.queued > 0;
-  const heldReason = waiting ? await webPushHold(c, orgId, 'campaign') : null;
+  const heldReason = waiting ? await pushCampaignHold(c, orgId, campaign.installation_id) : null;
   const expired = await c.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 AND error_code = 'expired'`,
     [orgId, campaignId],

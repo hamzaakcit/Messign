@@ -1,17 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WebsiteSection } from '@/engage/WebsiteView';
-import { originFrom, siteSnippet } from '@/engage/WebsiteSetup';
+import { originFrom, siteSnippet, testBrowserLink } from '@/engage/WebsiteSetup';
 
 /** Adding a website and taking it live. The API is a small in-memory stand-in for the admin routes. */
 
 const ID = '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f';
 const KEY = `msk_abcd1234_${'k'.repeat(43)}`;
+const BROWSER = `mbt_${'b'.repeat(43)}`;
 const CODE = `msv_${'c'.repeat(43)}`;
 const future = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
 const original = globalThis.fetch;
 
-interface Site { [k: string]: unknown; status: string; verificationExpiresAt: string | null; challengeExpiresAt: string | null; keys: unknown[] }
+interface Site { [k: string]: unknown; status: string; mode: string; browsers: Array<{ id: string; label: string | null; createdAt: string; revokedAt: string | null }>; verificationExpiresAt: string | null; challengeExpiresAt: string | null; keys: unknown[] }
 interface Call { path: string; method: string; body: unknown }
 let site: Site | null;
 let environment: string | null | undefined;
@@ -22,7 +23,7 @@ const json = (body: unknown, status = 200): Response => new Response(JSON.string
 function siteOf(over: Partial<Site> = {}): Site {
   return {
     id: ID, label: 'Shop', origin: 'https://www.shop.com', environment: 'production', mode: 'test', status: 'pending',
-    verificationStatus: 'unverified', verificationExpiresAt: null, challengeExpiresAt: null, keys: [], ...over,
+    verificationStatus: 'unverified', verificationExpiresAt: null, challengeExpiresAt: null, keys: [], browsers: [], ...over,
   };
 }
 const activeKey = (over: Record<string, unknown> = {}) => ({ id: 'k1', prefix: 'msk_abcd1234', createdAt: future(-1), revokedAt: null, lastUsedAt: null, ...over });
@@ -47,7 +48,15 @@ beforeEach(() => {
     if (path.endsWith('/verification/check')) { site.verificationExpiresAt = future(30); return json({ passed: true, code: 'match' }); }
     if (path.endsWith('/keys/rotate')) { site.keys = [activeKey()]; return json({ siteKey: KEY }, 201); }
     if (path.endsWith('/activate')) { site.status = 'active'; return json(site); }
-    if (path.endsWith('/disable')) { site.status = 'disabled'; return json(site); }
+    if (path.endsWith('/disable')) { site.status = 'disabled'; site.mode = 'test'; return json(site); }
+    if (path.endsWith('/mode')) { site.mode = (JSON.parse(String(init!.body)) as { mode: string }).mode; return json(site); }
+    if (path.endsWith('/enrollments') && method === 'GET') return json({ enrollments: site.browsers });
+    if (path.endsWith('/enrollments')) {
+      const label = (JSON.parse(String(init!.body)) as { label?: string }).label ?? null;
+      site.browsers = [...site.browsers, { id: `e${site.browsers.length + 1}`, label, createdAt: future(0), revokedAt: null }];
+      return json({ ...site.browsers.at(-1), browserId: BROWSER }, 201);
+    }
+    if (path.endsWith('/revoke')) { site.browsers = site.browsers.map((b) => (path.includes(`/${b.id}/`) ? { ...b, revokedAt: future(0) } : b)); return json({ ok: true }); }
     return json({}, 404);
   }) as typeof fetch;
 });
@@ -117,6 +126,8 @@ describe('adding a website', () => {
 
     fireEvent.click(screen.getByTestId('setup-turn-on'));
     expect(await screen.findByTestId('setup-turn-off')).toBeInTheDocument();
+    expect(screen.getByTestId('setup-go-live')).toBeEnabled();
+    expect(screen.getByTestId('setup-mode')).toHaveTextContent('only your test browsers see the pop-ups');
   });
 
   it('refuses something that is not a web address without calling the server', async () => {
@@ -211,5 +222,54 @@ describe('website setup', () => {
     expect(posts('/disable')).toHaveLength(0);
     fireEvent.click(screen.getByTestId('setup-off-confirm'));
     await waitFor(() => expect(screen.getByTestId('setup-turn-on')).toBeEnabled());
+  });
+
+  const modeCalls = (): Call[] => calls.filter((c) => c.method === 'PUT' && c.path.endsWith('/mode'));
+
+  it('goes live only after a warning that names the site, and back to test only after another', async () => {
+    await openSetup({ status: 'active', verificationExpiresAt: future(20) });
+    fireEvent.click(screen.getByTestId('setup-go-live'));
+    expect(screen.getByRole('group', { name: 'Go live' })).toHaveTextContent('Every visitor of https://www.shop.com will see the pop-ups that are active now');
+    expect(modeCalls()).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('setup-live-confirm'));
+    fireEvent.click(await screen.findByTestId('setup-go-test'));
+    expect(modeCalls().map((c) => c.body)).toEqual([{ mode: 'live' }]);
+    expect(screen.queryByTestId('setup-test-browsers')).toBeNull();
+    fireEvent.click(screen.getByTestId('setup-test-confirm'));
+    expect(await screen.findByTestId('setup-go-live')).toBeEnabled();
+    expect(modeCalls().map((c) => c.body)).toEqual([{ mode: 'live' }, { mode: 'test' }]);
+  });
+
+  it.each([
+    ['off', { status: 'pending', verificationExpiresAt: future(20) }],
+    ['on with a lapsed proof', { status: 'active', verificationExpiresAt: future(-1) }],
+  ])('cannot go live while it is %s', async (_label, over) => {
+    await openSetup(over);
+    expect(screen.getByTestId('setup-go-live')).toBeDisabled();
+    expect(screen.getByText('Finish steps 1 and 3 to go live.')).toBeInTheDocument();
+  });
+
+  it('enrolls a test browser with a link that is shown once, and can remove it', async () => {
+    await openSetup({ status: 'active', verificationExpiresAt: future(20) });
+    fireEvent.change(screen.getByTestId('setup-browser-name'), { target: { value: ' My phone ' } });
+    fireEvent.click(screen.getByTestId('setup-browser-add'));
+    expect(await screen.findByTestId('setup-browser-link')).toHaveTextContent(`https://www.shop.com/#messign_test_browser=${BROWSER}`);
+    expect(testBrowserLink('https://www.shop.com', BROWSER)).toBe(`https://www.shop.com/#messign_test_browser=${BROWSER}`);
+    expect(posts('/enrollments')[0]!.body).toEqual({ label: 'My phone' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove My phone' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove My phone' })).toBeNull());
+    expect(screen.queryByTestId('setup-browser-link')).toBeNull();
+  });
+
+  it('says in Pop-ups that the website is in test mode, and not once it is live', async () => {
+    await openSetup({ status: 'active', verificationExpiresAt: future(20) });
+    fireEvent.click(screen.getByTestId('website-area-popups'));
+    expect(await screen.findByTestId('popups-test-mode')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('website-area-setup'));
+    fireEvent.click(await screen.findByTestId('setup-go-live'));
+    fireEvent.click(screen.getByTestId('setup-live-confirm'));
+    await screen.findByTestId('setup-go-test');
+    fireEvent.click(screen.getByTestId('website-area-popups'));
+    await waitFor(() => expect(screen.queryByTestId('popups-test-mode')).toBeNull());
   });
 });

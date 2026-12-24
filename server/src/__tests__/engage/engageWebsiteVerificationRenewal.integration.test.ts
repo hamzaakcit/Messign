@@ -103,6 +103,15 @@ describe.skipIf(!adminUrl)('website verification renewal (real Postgres, HTTP)',
   });
 
   describe('a proof that is still there', () => {
+    it('keeps a live website live, and still reports it as verified', async () => {
+      const s = await verified();
+      expect((await app.http(path(s, '/mode'), { method: 'PUT', token: s.admin, body: { mode: 'live' } })).status).toBe(200);
+      await closesIn(s, 3);
+      expect(await renew(s)).toBe('renewed');
+      expect(await daysLeft(s)).toBeGreaterThan(29.9);
+      expect((await app.http(path(s), { method: 'GET', token: s.admin })).json).toMatchObject({ mode: 'live', status: 'active', verificationStatus: 'verified', verificationMethod: 'dns' });
+    });
+
     it.each(['dns', 'file'] as const)('moves the window 30 days ahead after the code itself expired (%s)', async (method) => {
       const s = await verified(method);
       await closesIn(s, 3);

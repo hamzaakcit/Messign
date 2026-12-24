@@ -1,5 +1,5 @@
 import type { Express, RequestHandler } from 'express';
-import { handleWebsitePreflight, isWebsitePublicPath } from '../engage/website/publicCors.js';
+import { handleWebsitePreflight, isWebsiteCorsPath } from '../engage/website/publicCors.js';
 
 /**
  * Global CORS stays credentials-capable and origin-allowlisted.
@@ -7,11 +7,11 @@ import { handleWebsitePreflight, isWebsitePublicPath } from '../engage/website/p
  */
 export function mountHttpCors(app: Express, globalCors: RequestHandler): void {
   app.use((req, res, next) => {
-    if (!isWebsitePublicPath(req.originalUrl ?? req.url) || req.method !== 'OPTIONS') return next();
+    if (!isWebsiteCorsPath(req.originalUrl ?? req.url) || req.method !== 'OPTIONS') return next();
     void handleWebsitePreflight(req, res);
   });
   const skipResolve: RequestHandler = (req, res, next) => {
-    if (isWebsitePublicPath(req.originalUrl ?? req.url)) return next();
+    if (isWebsiteCorsPath(req.originalUrl ?? req.url)) return next();
     return globalCors(req, res, next);
   };
   app.use(skipResolve);

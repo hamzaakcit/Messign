@@ -41,6 +41,7 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
           SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+    expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);
     const key = await app.http(`/website/installations/${id}/keys`, { token: t.admin, body: {} });
     expect(key.status).toBe(201);
     const draft = await app.http(`/website/installations/${id}/consent-policy`, {

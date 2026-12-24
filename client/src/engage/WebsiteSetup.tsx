@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  activateWebsite, checkWebsiteVerification, createWebsiteInstallation, disableWebsite, getWebsiteSetup, issueWebsiteChallenge,
-  issueWebsiteSiteKey, type WebsiteChallenge, type WebsiteEnvironment, type WebsiteInstallation, type WebsiteSetupDetail,
+  activateWebsite, addTestBrowser, checkWebsiteVerification, createWebsiteInstallation, disableWebsite, getWebsiteSetup, issueWebsiteChallenge,
+  issueWebsiteSiteKey, listTestBrowsers, removeTestBrowser, setWebsiteMode, type WebsiteChallenge, type WebsiteEnvironment, type WebsiteInstallation, type WebsiteSetupDetail,
 } from './websiteApi';
 import { Button, Card, ErrorLine, Field, Select, TextInput, formatTime } from './ui';
 
-/** Adding a website and taking it live: address, proof of ownership, site code, on/off. */
+/** Adding a website and taking it live: address, proof of ownership, site code, on/off, test or live. */
 
 const RENEW_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -43,6 +43,11 @@ export function siteSnippet(siteKey: string, environment: WebsiteEnvironment): s
 <script async src="${loader}"></script>`;
 }
 
+/** Opening this once makes that browser a test browser. The id sits after the #, so it is not sent to the shop's server. */
+export function testBrowserLink(origin: string, browserId: string): string {
+  return `${origin}/#messign_test_browser=${browserId}`;
+}
+
 const CHECK_MESSAGE: Record<string, string> = {
   absent: 'The record was not found yet. DNS changes can take a while to spread. Check the name and value, then try again later.',
   ambiguous: 'More than one Messign record was found. Remove the old ones and keep only the value shown here.',
@@ -69,6 +74,8 @@ const ERROR_MESSAGE: Record<string, string> = {
   challenge_missing: 'Create a code first.',
   challenge_expired: 'That code has expired. Create a new one.',
   verification_required: 'Prove you own the domain first.',
+  not_active: 'Turn the website on first.',
+  disabled: 'Turn the website on first.',
   origin_active_elsewhere: 'This website is already turned on in another Messign account.',
 };
 function SetupError({ error }: { error: unknown }): JSX.Element | null {
@@ -93,14 +100,14 @@ function CopyBlock({ label, value, testId }: { label: string; value: string; tes
   );
 }
 
-function Confirm({ text, action, onConfirm, onCancel, pending, testId }: {
-  text: string; action: string; onConfirm: () => void; onCancel: () => void; pending: boolean; testId: string;
+function Confirm({ text, action, onConfirm, onCancel, pending, testId, kind = 'danger' }: {
+  text: string; action: string; onConfirm: () => void; onCancel: () => void; pending: boolean; testId: string; kind?: 'danger' | 'primary';
 }): JSX.Element {
   return (
     <div role="group" aria-label={action} className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
       <p className="text-sm text-app-text">{text}</p>
       <div className="flex flex-wrap gap-2">
-        <Button kind="danger" onClick={onConfirm} disabled={pending} testId={testId}>{action}</Button>
+        <Button kind={kind} onClick={onConfirm} disabled={pending} testId={testId}>{action}</Button>
         <Button onClick={onCancel} disabled={pending}>Cancel</Button>
       </div>
     </div>
@@ -177,7 +184,7 @@ const isAfter = (value: string | null, now: number): boolean => value !== null &
 const PROOF: Record<'dns' | 'file', string> = { dns: 'DNS record', file: 'file on the site' };
 /** What keeps a verified website verified. Renewal starts 14 days before the end, so inside the last 7 it has not worked for a week. */
 function renewalText(site: WebsiteSetupDetail, soon: boolean): string {
-  const lapse = 'or pop-ups stop showing and you cannot create push campaigns';
+  const lapse = 'or pop-ups stop showing and push campaigns wait';
   if (!site.verificationMethod) return `Verify again before then, ${lapse}.`;
   if (site.status === 'disabled') return 'Messign does not renew this while the website is off.';
   const proof = PROOF[site.verificationMethod];
@@ -311,13 +318,13 @@ function SwitchStep({ site, verified }: { site: WebsiteSetupDetail; verified: bo
     <Card title="3. Turn the website on" actions={<StepState done={on && verified}>{on ? (verified ? 'On' : 'Paused until verified') : 'Off'}</StepState>}>
       <div className="space-y-3" data-testid="setup-switch">
         <p className="text-sm text-app-text">
-          {on ? 'Pop-ups you activate can now show to every visitor of this site.'
-            : 'While it is off, no pop-ups show on the site. Once it is on, pop-ups you activate can show to every visitor.'}
+          {on ? 'Messign is working on this site. Step 4 decides who sees the pop-ups you activate.'
+            : 'While it is off, no pop-ups show on the site and push campaigns wait. It starts in test mode, so visitors see nothing until you go live.'}
         </p>
         {!on && !verified && <p className="text-sm text-app-muted">Finish step 1 to turn it on.</p>}
         <SetupError error={change.error} />
         {confirming ? (
-          <Confirm text="Pop-ups stop on this site, and you cannot create push campaigns, until you turn it on again. Push messages already queued still go out, so pause those campaigns in Push first." action="Turn off" testId="setup-off-confirm"
+          <Confirm text="Pop-ups stop on this site and push campaigns wait, including messages already queued, until you turn it on again. It then starts in test mode, so you will need to go live again." action="Turn off" testId="setup-off-confirm"
             onConfirm={() => change.mutate()} onCancel={() => setConfirming(false)} pending={change.isPending} />
         ) : (
           <Button kind={on ? 'secondary' : 'primary'} disabled={change.isPending || (!on && !verified)} testId={on ? 'setup-turn-off' : 'setup-turn-on'}
@@ -325,6 +332,86 @@ function SwitchStep({ site, verified }: { site: WebsiteSetupDetail; verified: bo
             {on ? 'Turn off' : 'Turn on'}
           </Button>
         )}
+      </div>
+    </Card>
+  );
+}
+
+function TestBrowsers({ site }: { site: WebsiteSetupDetail }): JSX.Element {
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [link, setLink] = useState<string | null>(null);
+  const queryKey = ['engage', 'website', 'test-browsers', site.id];
+  const list = useQuery({ queryKey, queryFn: () => listTestBrowsers(site.id) });
+  const refresh = (): Promise<void> => qc.invalidateQueries({ queryKey });
+  const add = useMutation({
+    mutationFn: () => addTestBrowser(site.id, name.trim()),
+    onSuccess: async (browserId) => { setLink(testBrowserLink(site.origin, browserId)); setName(''); await refresh(); },
+  });
+  const remove = useMutation({ mutationFn: (enrollmentId: string) => removeTestBrowser(site.id, enrollmentId), onSuccess: async () => { setLink(null); await refresh(); } });
+  const browsers = (list.data ?? []).filter((b) => b.revokedAt === null);
+  const submit = (e: FormEvent): void => { e.preventDefault(); if (!add.isPending) add.mutate(); };
+  return (
+    <section aria-labelledby="setup-browsers-title" className="space-y-3 border-t border-app-border pt-3" data-testid="setup-test-browsers">
+      <h4 id="setup-browsers-title" className="text-sm font-medium text-app-text">Test browsers</h4>
+      <p className="text-sm text-app-muted">Create a link and open it in the browser you want to test with, on a computer or a phone. After that, that browser sees your active pop-ups on the site. What you type into a form there is saved like any other answer.</p>
+      {browsers.length > 0 && (
+        <ul className="divide-y divide-app-border rounded-md border border-app-border">
+          {browsers.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+              <span className="text-app-text">{b.label ?? 'Test browser'} <span className="text-xs text-app-muted">added {formatTime(b.createdAt)}</span></span>
+              <Button onClick={() => remove.mutate(b.id)} disabled={remove.isPending}>Remove{' '}<span className="sr-only">{b.label ?? 'test browser'}</span></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {link && (
+        <div className="space-y-1">
+          <CopyBlock label="Test browser link" value={link} testId="setup-browser-link" />
+          <p className="text-xs text-app-muted"><strong>Copy it now:</strong> it is shown only once. The site code from step 2 must be on the site. Any browser that opens this link becomes a test browser, so share it only with people who test.</p>
+        </div>
+      )}
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+        <Field label="Name" hint="Optional">
+          <TextInput value={name} onChange={setName} placeholder="My phone" testId="setup-browser-name" />
+        </Field>
+        <Button type="submit" disabled={add.isPending} testId="setup-browser-add">{add.isPending ? 'Creating…' : 'Create a link'}</Button>
+      </form>
+      <SetupError error={add.error ?? remove.error ?? list.error} />
+    </section>
+  );
+}
+
+function LiveStep({ site, verified }: { site: WebsiteSetupDetail; verified: boolean }): JSX.Element {
+  const qc = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const live = site.mode === 'live';
+  const ready = site.status === 'active' && verified;
+  const change = useMutation({
+    mutationFn: () => setWebsiteMode(site.id, live ? 'test' : 'live'),
+    onSuccess: async () => { setConfirming(false); await qc.invalidateQueries({ queryKey: ['engage', 'website'] }); },
+  });
+  return (
+    <Card title="4. Test, then go live" actions={<StepState done={live && ready}>{live ? (ready ? 'Live' : 'Paused until verified') : 'Test mode'}</StepState>}>
+      <div className="space-y-3" data-testid="setup-mode">
+        <p className="text-sm text-app-text">
+          {live ? 'Every visitor of this site can see the pop-ups you activate, and push campaigns go out to subscribers.'
+            : 'In test mode only your test browsers see the pop-ups you activate or can subscribe to push. Other visitors see nothing, and push campaigns wait.'}
+        </p>
+        {!live && !ready && <p className="text-sm text-app-muted">Finish steps 1 and 3 to go live.</p>}
+        <SetupError error={change.error} />
+        {confirming ? (live ? (
+          <Confirm text="Pop-ups disappear for visitors and show only in your test browsers. Push campaigns wait, and messages more than 24 hours overdue when you go live again are not sent." action="Back to test mode" testId="setup-test-confirm"
+            onConfirm={() => change.mutate()} onCancel={() => setConfirming(false)} pending={change.isPending} />
+        ) : (
+          <Confirm kind="primary" text={`Every visitor of ${site.origin} will see the pop-ups that are active now and any you activate later. Push campaigns that are waiting start to go out.`} action="Go live" testId="setup-live-confirm"
+            onConfirm={() => change.mutate()} onCancel={() => setConfirming(false)} pending={change.isPending} />
+        )) : (
+          <Button kind={live ? 'secondary' : 'primary'} disabled={change.isPending || (!live && !ready)} testId={live ? 'setup-go-test' : 'setup-go-live'} onClick={() => setConfirming(true)}>
+            {live ? 'Back to test mode' : 'Go live'}
+          </Button>
+        )}
+        {!live && <TestBrowsers site={site} />}
       </div>
     </Card>
   );
@@ -348,6 +435,7 @@ export function WebsiteSetup({ id }: { id: string }): JSX.Element {
       <OwnershipStep site={q.data} verified={verified} now={now} />
       <SiteCodeStep site={q.data} />
       <SwitchStep site={q.data} verified={verified} />
+      <LiveStep key={q.data.mode} site={q.data} verified={verified} />
     </div>
   );
 }
