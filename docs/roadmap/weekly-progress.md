@@ -4,8 +4,9 @@ Append one entry per session: date · session · WP · done · remaining · next
 
 ## 2026-12-24 · The engage browser tests run in CI
 - **Why:** nothing ran `e2e-engage` on a pull request, so a test broken by a label change stayed broken for a month (entry below).
-- **Done:** a CI job, "Engage browser tests (Playwright)", runs the whole suite on every pull request and on main, against its own throwaway Postgres. Locally: `npm run e2e:engage` with `ENGAGE_E2E_ADMIN_URL` set to a throwaway local database.
+- **Done:** a CI job, "Engage browser tests (Playwright)", runs the whole suite on every pull request and on main, against its own throwaway Postgres and Redis. Locally: `npm run e2e:engage` with `ENGAGE_E2E_ADMIN_URL` set to a throwaway local database, and Redis on `localhost:6379`.
 - **When it fails:** traces and screenshots are kept for 7 days as `engage-e2e-results`. They contain the test admin's password, which is generated per run and useless once the job's database is gone.
+- **Found, not fixed:** when Redis is unreachable, the server waits forever at startup instead of falling back or exiting, and `/api/health` hangs instead of reporting an error. The first CI run failed on this.
 - **Open:** a red job does not block the merge button, because GitHub's current plan has no required checks for this private repo; look at it before merging. The older `e2e/` specs still do not run in CI.
 
 ## 2026-12-24 · The engage browser tests pass again
