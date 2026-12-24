@@ -296,7 +296,7 @@ export interface PopupCampaignView {
 }
 
 export async function createPopupCampaign(
-  orgId: string, installationId: string, raw: CreatePopupCampaignInput,
+  orgId: string, installationId: string, raw: CreatePopupCampaignInput, createdVia: 'manual' | 'ai_draft' = 'manual',
 ): Promise<PopupCampaignView> {
   return withEngageTenant(orgId, async (c) => {
     await loadInstallationOrigin(c, orgId, installationId);
@@ -321,9 +321,9 @@ export async function createPopupCampaign(
     );
     const variantId = variant.rows[0]!.id;
     await c.query(
-      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, variant_id, version, format, design_document)
-       VALUES ($1, $2, $3, 1, $4, $5::jsonb)`,
-      [orgId, campaignId, variantId, format, JSON.stringify(designDocument)],
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, variant_id, version, format, design_document, created_via)
+       VALUES ($1, $2, $3, 1, $4, $5::jsonb, $6)`,
+      [orgId, campaignId, variantId, format, JSON.stringify(designDocument), createdVia],
     );
     logInfo('website popup campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created' });
     return loadCampaignView(c, orgId, campaignId);

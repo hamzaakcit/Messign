@@ -223,4 +223,13 @@ test('a new website can be added and turned on, tested in one browser, and then 
   if (process.env.SETUP_SHOT) await page.getByTestId('popup-results').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-rules.png') });
   await page.getByTestId('popup-display-save').click();
   await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · times per visit: 1');
+
+  // "Write with AI" reaches the server, which refuses a description with contact details before any model is asked.
+  await openSetup(page);
+  await page.getByTestId('website-area-popups').click();
+  await page.getByTestId('popup-ai').click();
+  await page.getByTestId('popup-ai-brief').fill('A discount for ayse@example.com on the first order');
+  await page.getByTestId('popup-ai-create').click();
+  await expect(page.getByTestId('popup-ai-form').getByRole('alert')).toContainText('personal data');
+  if (process.env.SETUP_SHOT) await page.getByTestId('popup-ai-form').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-ai.png') });
 });
