@@ -22,7 +22,7 @@ export const NAVIGATION = {
     overview: 'engage',
     groups: [
       { id: 'communication', items: [item('email', 'email'), item('whatsapp', 'whatsapp'), item('sms', 'sms'), item('push', 'webPush')] },
-      { id: 'onSite', items: [item('popups', 'smartPopups'), item('spin', 'spinToWin'), item('recommendations', 'recommendations'),
+      { id: 'onSite', items: [item('onSiteMarketing', 'onSiteMarketing'), item('popups', 'smartPopups'), item('spin', 'spinToWin'), item('recommendations', 'recommendations'),
         item('aiSearch', 'aiSearch'), item('socialProof', 'socialProof'), item('personalization', 'personalization')] },
       { id: 'automation', items: [item('journeys', 'journeys'), item('triggers', 'behavioralTriggers'),
         item('campaignAutomation', 'campaignAutomation'), item('abTesting', 'abTesting')] },

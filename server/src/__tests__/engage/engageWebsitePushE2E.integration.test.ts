@@ -47,6 +47,9 @@ const TEXT = 'Subscribe to notifications from this shop.';
  * (bundle, iife, browser, es2018), except `__MESSIGN_API_ORIGIN__` points at this test's own ephemeral
  * server rather than the baked-in production/dev origin a real build would choose — there is no other way
  * to make the built artifact talk to a port that is only known once the test server has already started.
+ * `__MESSIGN_POPUP_CHUNK__` (Phase 8C) must also be defined, as the real build does, or the bundle throws
+ * a ReferenceError on evaluation; this test never calls the `popups` command, so a stable placeholder
+ * filename (not a real, fetchable chunk) is enough.
  */
 function buildRuntime(apiOrigin: string): string {
   return execFileSync('npx', [
@@ -54,6 +57,7 @@ function buildRuntime(apiOrigin: string): string {
     '--bundle', '--format=iife', '--platform=browser', '--target=es2018',
     `--define:__MESSIGN_API_ORIGIN__=${JSON.stringify(apiOrigin)}`,
     `--define:__MESSIGN_SDK_MAJOR__=${JSON.stringify('v1')}`,
+    `--define:__MESSIGN_POPUP_CHUNK__=${JSON.stringify('messign-popups.test.js')}`,
   ], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 
@@ -194,6 +198,7 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
 
   async function tenant(): Promise<Tn> {
     const t = await f.provisionTenant(`E2E ${u()}`);
+    await f.admin.query('UPDATE engage.tenant_settings SET send_enabled = true WHERE organization_id = $1', [t.organization.id]);
     return { org: t.organization.id, admin: token(t.admin.authUserId, t.organization.id) };
   }
 
@@ -259,6 +264,7 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
   }
 
   beforeAll(async () => {
+    process.env.SEND_MODE = 'live';
     process.env.ENGAGE_WEBSITE_ENVIRONMENT = 'production';
     process.env.WEBSITE_VISITOR_ISSUANCE = 'on';
     process.env.ENGAGE_MASTER_KEY = master;
@@ -270,6 +276,7 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
     runtime = buildRuntime(new URL(app.baseUrl).origin);
   }, 120_000);
   afterAll(async () => {
+    delete process.env.SEND_MODE;
     delete process.env.ENGAGE_WEBSITE_ENVIRONMENT;
     delete process.env.WEBSITE_VISITOR_ISSUANCE;
     delete process.env.ENGAGE_MASTER_KEY;

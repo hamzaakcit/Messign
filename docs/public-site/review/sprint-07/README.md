@@ -6,6 +6,8 @@ and `main` are unchanged. Nothing was deployed to production.
 
 **Approved:** the owner approved this page on 2026-12-22 as the model for the other product pages. The WhatsApp
 Business, SMS Marketing and Web Push pages built on it are described in [`channel-pages.md`](channel-pages.md).
+The On-site Marketing, Customer Journeys and Customer Intelligence pages are described in
+[`engage-pages.md`](engage-pages.md). With them, all seven Sprint 07 product pages exist.
 
 ## Changes
 
