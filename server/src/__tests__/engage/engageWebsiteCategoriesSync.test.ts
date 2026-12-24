@@ -53,10 +53,7 @@ describe('website consent category lists stay in sync across the SDK and the ser
 
   it('sdk/src/banner.ts display category ids match, in the order they render', () => {
     const source = fs.readFileSync(path.join(sdkSrc, 'banner.ts'), 'utf8');
-    const block = /const CATEGORIES: readonly Category\[\] = \[([\s\S]+?)\n\];/.exec(source);
-    if (!block) throw new Error('banner.ts CATEGORIES block not found');
-    const ids = [...block[1]!.matchAll(/id: '([a-z_]+)'/g)].map((m) => m[1]!);
-    expect(ids).toEqual([...CONSENT_CATEGORIES]);
+    expect(quotedList(source, /const CATEGORIES = \[([^\]]+)\]/)).toEqual([...CONSENT_CATEGORIES]);
   });
 
   it('the event name pattern matches between sdk/src/schema.ts and server/src/engage/website/events.ts', () => {

@@ -59,7 +59,7 @@ A second `init`, and a second copy of the script tag, do not send another reques
 
 ## Commands
 
-Two commands exist. Anything else is ignored.
+These two commands start the SDK. The consent banner has its own section below. A command the SDK does not know is ignored.
 
 | Command | What it does |
 | --- | --- |
@@ -68,7 +68,7 @@ Two commands exist. Anything else is ignored.
 
 The external script already calls `init` from `data-site-key`. Call `enroll` from the browser console after the script has loaded, then reload the page. That path still needs no inline script.
 
-If a page must enroll before the loader runs, it can define the queue first. This is optional, and it is the only case that uses inline JavaScript:
+If a page must enroll before the loader runs, it can define the queue first. This is optional, and like the pop-up and consent banner snippets it uses inline JavaScript:
 
 ```html
 <script>
@@ -85,6 +85,40 @@ If a page must enroll before the loader runs, it can define the queue first. Thi
 ```
 
 The loader leaves an existing `Messign` function in place and appends its own `init`. The runtime runs the queued calls in order, so an `enroll` before `init` is included in that resolve. An `enroll` after resolve has started is stored for the following one.
+
+## Consent banner
+
+`Messign('consentBanner', options)` shows the consent bar and the preferences center for the installation's published policy. Nothing is shown when no policy is published. The page has to ask for it: the loader and `init` never do. A call before `init` is ignored, and so is a second call.
+
+This snippet shows the bar in Turkish. The queue comes first, so the order of `init` and `consentBanner` does not depend on when the loader arrives. It replaces the plain install snippet, and it uses inline JavaScript. A site that already has the code from **Website → Setup** only adds the `consentBanner` line, anywhere after `init`.
+
+```html
+<script>
+  window.Messign = window.Messign || function () {
+    (Messign.q = Messign.q || []).push(arguments);
+  };
+  Messign('init', { siteKey: 'msk_...' });
+  Messign('consentBanner', { locale: 'tr' });
+</script>
+<script async src="https://www.messign.com/sdk/v1/loader.js"></script>
+```
+
+Every option can be left out. A value that is not listed is ignored and the default is used.
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `locale` | `'en'`, `'tr'` | `'en'` |
+| `placement` | `'bottom'`, `'bottom-left'`, `'bottom-right'`, `'top'` | `'bottom'` |
+| `theme` | `'light'`, `'dark'` | `'light'` |
+| `accent` | A hex color: `#rgb`, `#rrggbb`, or `#rrggbbaa` | `'#1d4ed8'` |
+| `compact` | `true`, `false` | `false` |
+| `persistentControl` | `true`, `false`. Keeps a small button on the page after a choice, so a visitor can change it. | `true` |
+
+`locale` sets the language of the bar's own words: the buttons, the category names and purposes, the messages, and the names a screen reader announces. It does not translate the policy text, which is shown as the tenant wrote it, and it does not change what is sent or stored. The match is exact, so `'TR'` and `'tr-TR'` show English.
+
+The bar does not follow `<html lang>`. A site that is marked as Turkish and does not pass `locale` keeps the English bar. A shop with pages in both languages can pass its own page language, for example `locale: document.documentElement.lang` where that is exactly `tr` or `en`.
+
+The words are in `sdk/src/bannerCopy.ts`. The Turkish text was reviewed by a native speaker on 2026-12-24.
 
 ## Test-browser enrollment
 

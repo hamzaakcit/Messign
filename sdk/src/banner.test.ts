@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM, type DOMWindow } from 'jsdom';
+import { parseBannerOptions } from './banner.js';
+import { BANNER_COPY, BANNER_LOCALES } from './bannerCopy.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const sdkDir = path.join(repo, 'client', 'public', 'sdk', 'v1');
@@ -75,14 +77,27 @@ function stored(page: Page, key: string): Record<string, unknown> | null {
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
 }
 
-function open(handler: (call: Call) => Response | Promise<Response>): Page {
+interface OpenOptions {
+  /** `<html lang>` of the shop's page. */
+  lang?: string;
+  /** An inline script that runs before the loader, as a page would write it. */
+  before?: string;
+  storageBlocked?: boolean;
+}
+
+function open(handler: (call: Call) => Response | Promise<Response>, options: OpenOptions = {}): Page {
   const { loader, runtime } = built();
   const calls: Call[] = [];
-  const html = '<!DOCTYPE html><body><script>__LOADER__</script></body>'.split('__LOADER__').join(loader);
+  const lang = options.lang === undefined ? '' : ` lang="${options.lang}"`;
+  const before = options.before ? `<script>${options.before}</script>` : '';
+  const html = `<!DOCTYPE html><html${lang}><body>${before}<script>__LOADER__</script></body></html>`.split('__LOADER__').join(loader);
   const dom = new JSDOM(html, {
     url: `${ORIGIN}/products`,
     runScripts: 'dangerously',
     beforeParse(window) {
+      if (options.storageBlocked) {
+        Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
+      }
       window.setTimeout = globalThis.setTimeout.bind(globalThis);
       window.clearTimeout = globalThis.clearTimeout.bind(globalThis);
       const cryptoHost = window as unknown as { crypto?: { randomUUID?: () => string } };
@@ -396,5 +411,186 @@ describe('public consent banner', () => {
     click(byTestId(page, 'ms-accept-all'));
     await until(() => stored(page, CONSENT_KEY)?.receiptId === RECEIPT);
     expect(page.calls.some((call) => call.url.includes('/visitors'))).toBe(false);
+  });
+});
+
+/** A shop with a published policy whose consent submissions succeed. */
+function shop(call: Call): Response {
+  if (pathOf(call) === RESOLVE) return json(200, NONE);
+  if (pathOf(call) === POLICY) return json(200, policy());
+  return json(200, { receiptId: RECEIPT, recordedAt: EXPIRES });
+}
+
+async function openBanner(payload?: unknown, options: OpenOptions = {}, handler = shop): Promise<Page> {
+  const page = open(handler, options);
+  init(page);
+  await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+  if (payload === undefined) messign(page.window)('consentBanner');
+  else messign(page.window)('consentBanner', payload);
+  await until(() => (liveRoot(page)?.children.length ?? 0) > 0);
+  return page;
+}
+
+function hostOf(page: Page): HTMLElement {
+  return page.window.document.querySelector('[data-messign-consent]') as HTMLElement;
+}
+
+/** Every label a visitor can see or hear in `scope`, in order: button and dialog names, then text. */
+function spoken(scope: Element): string[] {
+  const names = [scope, ...scope.querySelectorAll('[aria-label]')]
+    .map((el) => el.getAttribute('aria-label'))
+    .filter((name): name is string => name !== null);
+  const text: string[] = [];
+  const walk = (node: Node): void => {
+    if (node.nodeType === 3 && node.textContent?.trim()) text.push(node.textContent.trim());
+    node.childNodes.forEach(walk);
+  };
+  walk(scope);
+  return [...names, ...text];
+}
+
+async function openDialog(page: Page): Promise<Element> {
+  click(byTestId(page, 'ms-open-preferences'));
+  await until(() => byTestId(page, 'ms-prefs-save') !== null);
+  return hostOf(page).shadowRoot!.querySelector('[role="dialog"]')!;
+}
+
+const ENGLISH_BAR = ['Privacy choices', TEXT, 'Accept all', 'Reject non-essential', 'Preferences', 'Consent management by', 'Messign'];
+const ENGLISH_DIALOG = [
+  'Close preferences', '×', 'Privacy preferences', 'Published policy, version 1.', TEXT,
+  'Essential', '(currently unset)', 'Required to remember your choice on this site and, if you are recognized as a visitor, to keep that identifier in this browser.',
+  'Analytics', '(currently unset)', 'Measures how this website is used.',
+  'Personalization', '(currently unset)', 'Remembers on-site preferences that are not required to store a visitor identifier.',
+  'Website marketing', '(currently unset)', 'Allows marketing on this website for this browser. Separate from consent to be contacted by email, SMS, calls, or WhatsApp.',
+  'Saving any choice requires Essential, so your browser has somewhere to remember it. Unchecking Essential means nothing here can be remembered, and you will be asked again.',
+  'Close without saving', 'Save preferences',
+];
+
+describe('consent banner language', () => {
+  it('stays in English without the option, even on a page marked as Turkish', async () => {
+    const page = await openBanner(undefined, { lang: 'tr' });
+    expect(spoken(liveRoot(page)!.firstElementChild!)).toEqual(ENGLISH_BAR);
+    expect(spoken(await openDialog(page))).toEqual(ENGLISH_DIALOG);
+    expect(hostOf(page).shadowRoot!.querySelector<HTMLElement>('.ms-root')!.lang).toBe('en');
+  });
+
+  it.each([['de'], ['TR'], ['tr-TR'], [''], [null], [7], [['tr']], ['constructor'], ['__proto__']])('shows English for the unknown language %j', async (locale) => {
+    const page = await openBanner({ locale });
+    expect(spoken(liveRoot(page)!.firstElementChild!)).toEqual(ENGLISH_BAR);
+  });
+
+  it('shows the bar and the preferences dialog in Turkish', async () => {
+    const page = await openBanner({ locale: 'tr' });
+    const tr = BANNER_COPY.tr;
+    expect(spoken(liveRoot(page)!.firstElementChild!)).toEqual([
+      'Gizlilik seçimleri', TEXT, 'Tümünü kabul et', 'Gerekli olmayanları reddet', 'Tercihler', 'İzin yönetimi:', 'Messign',
+    ]);
+    expect(spoken(await openDialog(page))).toEqual([
+      'Tercihleri kapat', '×', 'Gizlilik tercihleri', 'Yayımlanan politika, sürüm 1.', TEXT,
+      'Gerekli', '(şu anda seçilmedi)', tr.categories.essential.purpose,
+      'Analitik', '(şu anda seçilmedi)', tr.categories.analytics.purpose,
+      'Kişiselleştirme', '(şu anda seçilmedi)', tr.categories.personalization.purpose,
+      'Web sitesi pazarlaması', '(şu anda seçilmedi)', tr.categories.website_marketing.purpose,
+      tr.essentialNote, 'Kaydetmeden kapat', 'Tercihleri kaydet',
+    ]);
+  });
+
+  it('marks its own language, and leaves the policy text in the language of the page', async () => {
+    const page = await openBanner({ locale: 'tr' }, { lang: 'de' });
+    // Not on the host: its `all: initial` would keep the language from the text inside.
+    expect(hostOf(page).shadowRoot!.querySelector<HTMLElement>('.ms-root')!.lang).toBe('tr');
+    expect(liveRoot(page)!.querySelector<HTMLElement>('.ms-text')!.lang).toBe('de');
+    const dialog = await openDialog(page);
+    expect(dialog.closest<HTMLElement>('.ms-overlay')!.lang).toBe('tr');
+    expect(dialog.querySelector<HTMLElement>('.ms-policy')!.lang).toBe('de');
+    // Uppercased by the stylesheet: under Turkish rules the name would read MESSİGN.
+    expect(liveRoot(page)!.querySelector<HTMLElement>('.ms-badge span')!.lang).toBe('en');
+  });
+
+  it('reports saving, withdrawal, and the persistent control in Turkish', async () => {
+    const page = await openBanner({ locale: 'tr' });
+    await openDialog(page);
+    (byTestId(page, 'ms-category-essential') as HTMLInputElement).click();
+    click(byTestId(page, 'ms-prefs-save'));
+    expect(byTestId(page, 'ms-prefs-status')?.textContent).toBe('Kaydediliyor…');
+    await until(() => byTestId(page, 'ms-prefs-status')?.textContent === 'Tercihler kaydedildi.');
+    click(byTestId(page, 'ms-prefs-cancel'));
+    const control = liveRoot(page)!.querySelector('.ms-fab') as HTMLElement;
+    expect(control.getAttribute('aria-label')).toBe('Gizlilik tercihleri');
+    click(control);
+    await until(() => byTestId(page, 'ms-withdraw-essential') !== null);
+    const section = byTestId(page, 'ms-withdraw-essential')!.parentElement!;
+    expect(spoken(section)).toEqual(['Depolamayı yönet', BANNER_COPY.tr.withdrawExplain, 'Gerekli depolama iznini geri al']);
+    expect(hostOf(page).shadowRoot!.querySelector('.ms-cat-state')?.textContent).toBe('(şu anda izin verildi)');
+    click(byTestId(page, 'ms-withdraw-essential'));
+    expect(byTestId(page, 'ms-withdraw-status')?.textContent).toBe('İzin geri alınıyor…');
+    await until(() => byTestId(page, 'ms-withdraw-status')?.textContent === 'İzin geri alındı. Yeniden sorulacak.');
+  });
+
+  it('reports a failed save and a declined Essential in Turkish', async () => {
+    const page = await openBanner({ locale: 'tr' }, {}, (call) => (pathOf(call) === CONSENT ? json(500, { error: 'boom', code: 'error' }) : shop(call)));
+    click(byTestId(page, 'ms-accept-all'));
+    await until(() => liveRoot(page)!.querySelector('#ms-bar-status')?.textContent === 'Bu henüz kaydedilemedi. Yeniden deneyebilirsiniz.');
+
+    const declined = await openBanner({ locale: 'tr' });
+    await openDialog(declined);
+    click(byTestId(declined, 'ms-prefs-save'));
+    await until(() => byTestId(declined, 'ms-prefs-status')?.textContent === 'Hiçbir şey kaydedilmedi. Bir sonraki sefer yeniden sorulacak.');
+  });
+
+  it.each(BANNER_LOCALES)('explains blocked browser storage in %s', async (locale) => {
+    const page = await openBanner({ locale }, { storageBlocked: true });
+    expect(spoken(liveRoot(page)!.firstElementChild!)).toEqual([BANNER_COPY[locale].storageBlocked, BANNER_COPY[locale].dismiss]);
+  });
+
+  it('sends and stores the same decision in both languages', async () => {
+    const results = [];
+    for (const locale of BANNER_LOCALES) {
+      const page = await openBanner({ locale });
+      click(byTestId(page, 'ms-reject-optional'));
+      await until(() => stored(page, CONSENT_KEY)?.receiptId === RECEIPT);
+      const sent = bodyOf(page.calls.find((call) => pathOf(call) === CONSENT)!);
+      const kept = stored(page, CONSENT_KEY)!;
+      results.push({
+        sentKeys: Object.keys(sent).sort(), choices: sent.choices, policyVersion: sent.policyVersion,
+        keptKeys: Object.keys(kept).sort(), decisions: kept.decisions, keptVersion: kept.policyVersion,
+      });
+    }
+    expect(results[1]).toEqual(results[0]);
+  });
+
+  it('works from the documented snippet, queued before the loader runs', async () => {
+    const docs = fs.readFileSync(path.join(repo, 'docs', 'engagement-platform', 'SDK.md'), 'utf8');
+    const section = docs.slice(docs.indexOf('## Consent banner'));
+    const before = /<script>\n([\s\S]+?)<\/script>/.exec(section)![1]!.replace('msk_...', SITE);
+    const page = open(shop, { before });
+    await until(() => byTestId(page, 'ms-accept-all') !== null);
+    expect(byTestId(page, 'ms-accept-all')?.textContent).toBe('Tümünü kabul et');
+  });
+});
+
+describe('banner options and copy', () => {
+  it('accepts only the listed languages and keeps the other options as they were', () => {
+    const defaults = { placement: 'bottom', theme: 'light', accent: '#1d4ed8', compact: false, persistentControl: true, locale: 'en' };
+    expect(parseBannerOptions(undefined)).toEqual(defaults);
+    expect(parseBannerOptions({})).toEqual(defaults);
+    expect(parseBannerOptions({ locale: 'fr' })).toEqual(defaults);
+    expect(parseBannerOptions({ locale: 'tr' })).toEqual({ ...defaults, locale: 'tr' });
+    expect(parseBannerOptions({ locale: 'fr', theme: 'dark' })).toEqual({ ...defaults, theme: 'dark' });
+  });
+
+  it('translates every English string, with nothing empty or left in English', () => {
+    const flat = (value: unknown, at = ''): Array<[string, string]> => {
+      if (typeof value === 'function') return [[at, String((value as (n: number) => string)(3))]];
+      if (typeof value === 'string') return [[at, value]];
+      return Object.entries(value as Record<string, unknown>).flatMap(([key, inner]) => flat(inner, `${at}.${key}`));
+    };
+    const english = new Map(flat(BANNER_COPY.en));
+    const turkish = flat(BANNER_COPY.tr);
+    expect(turkish.map(([key]) => key)).toEqual([...english.keys()]);
+    for (const [key, text] of turkish) {
+      expect(text.trim(), key).not.toBe('');
+      expect(text, key).not.toBe(english.get(key));
+    }
   });
 });
