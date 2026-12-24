@@ -7,6 +7,7 @@ import {
 import { ConsentPolicies } from './ConsentPolicyView';
 import { WebsiteAnalytics } from './WebsiteAnalytics';
 import { WebsitePush } from './WebsitePush';
+import { WebsitePopups } from './popupEditor/WebsitePopups';
 import { setEngageLeaveGuard, type EngageLeaveTab } from './leaveGuard';
 import { Button, Empty, ErrorLine, Select, formatTime } from './ui';
 
@@ -134,7 +135,7 @@ export function VisitorDetail({ id }: { id: string }): JSX.Element {
   );
 }
 
-type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push';
+type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push' | 'popups';
 type PendingMove =
   | { kind: 'section'; area: WebsiteArea; installationId: string }
   | { kind: 'hub'; tab: EngageLeaveTab };
@@ -144,6 +145,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
   const [installationId, setInstallationId] = useState('');
   const [area, setArea] = useState<WebsiteArea>('visitors');
   const [consentDirty, setConsentDirty] = useState(false);
+  const [popupsDirty, setPopupsDirty] = useState(false);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [environment, setEnvironment] = useState<'' | WebsiteEnvironment>('');
   const [status, setStatus] = useState<'' | VisitorStatus>('');
@@ -176,9 +178,14 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
     getNextPageParam: (last) => last.nextCursor,
   });
 
+  // Both the consent editor and the pop-up campaign editor track their own dirty state and report it here
+  // (ConsentPolicies' `onDirtyChange`, PopupEditorShell's via WebsitePopups) — whichever one is the active
+  // area is the one that can block a move away from it.
+  const areaDirty = (area === 'consent' && consentDirty) || (area === 'popups' && popupsDirty);
+
   function requestMove(next: { area: WebsiteArea; installationId: string }): void {
     if (pendingMove) return;
-    const leaving = area === 'consent' && consentDirty && (next.area !== 'consent' || next.installationId !== installationId);
+    const leaving = areaDirty && (next.area !== area || next.installationId !== installationId);
     if (leaving) {
       setPendingMove({ kind: 'section', ...next });
       return;
@@ -193,6 +200,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       const next = pendingMove.tab;
       setPendingMove(null);
       setConsentDirty(false);
+      setPopupsDirty(false);
       setEngageLeaveGuard(null);
       onHubLeave?.(next);
       return;
@@ -203,7 +211,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
   }
 
   useEffect(() => {
-    if (area !== 'consent' || !consentDirty) {
+    if (!areaDirty) {
       setEngageLeaveGuard(null);
       return undefined;
     }
@@ -213,7 +221,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       return false;
     });
     return () => setEngageLeaveGuard(null);
-  }, [area, consentDirty]);
+  }, [areaDirty]);
 
   if (statusOf(installations.error) === 403 || statusOf(visitors.error) === 403) {
     return <p role="alert" data-testid="website-unauthorized" className="text-sm text-app-muted">Only a tenant admin can view website visitors and consent policies.</p>;
@@ -231,6 +239,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
         <button type="button" role="tab" aria-selected={area === 'consent'} data-testid="website-area-consent" onClick={() => requestMove({ area: 'consent', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'consent' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Consent policies</button>
         <button type="button" role="tab" aria-selected={area === 'analytics'} data-testid="website-area-analytics" onClick={() => requestMove({ area: 'analytics', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'analytics' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Analytics</button>
         <button type="button" role="tab" aria-selected={area === 'push'} data-testid="website-area-push" onClick={() => requestMove({ area: 'push', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'push' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Push</button>
+        <button type="button" role="tab" aria-selected={area === 'popups'} data-testid="website-area-popups" onClick={() => requestMove({ area: 'popups', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'popups' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Pop-ups</button>
       </div>
 
       {installations.isPending && <SkeletonRows testId="installations-loading" label="Loading installations" />}
@@ -271,8 +280,10 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       )}
       {pendingMove && (
         <div role="group" aria-labelledby="consent-discard-title" data-testid="consent-discard-guard" className="mt-4 space-y-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
-          <p id="consent-discard-title" className="text-sm font-medium text-app-text">Discard unsaved consent changes?</p>
-          <p className="text-sm text-app-text">This draft has edits that are not saved. Leaving this installation discards them.</p>
+          <p id="consent-discard-title" className="text-sm font-medium text-app-text">Discard unsaved changes?</p>
+          <p className="text-sm text-app-text">
+            {area === 'popups' ? 'This pop-up campaign has' : 'This draft has'} edits that are not saved. Leaving this {area === 'popups' ? 'campaign' : 'installation'} discards them.
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button kind="danger" onClick={confirmMove} testId="consent-discard">Discard changes</Button>
             <Button onClick={() => setPendingMove(null)} testId="consent-keep">Keep editing</Button>
@@ -298,6 +309,13 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       )}
       {area === 'push' && selectedSite && (
         <div className="mt-4"><WebsitePush key={selectedSite.id} installation={selectedSite} /></div>
+      )}
+
+      {area === 'popups' && sites.length > 0 && !selectedSite && (
+        <p className="mt-4 text-sm text-app-muted" data-testid="popups-choose-installation">Select an installation to manage its pop-up campaigns.</p>
+      )}
+      {area === 'popups' && selectedSite && (
+        <div className="mt-4"><WebsitePopups key={selectedSite.id} installation={selectedSite} onDirtyChange={setPopupsDirty} /></div>
       )}
 
       {area === 'visitors' && <>

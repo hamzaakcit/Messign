@@ -1,4 +1,5 @@
 import { fetchAPI } from '@/lib/apiCore';
+import type { PopupDesignDocument } from '../../../sdk/src/popupSchema';
 
 /** Tenant-admin website visitors. Mirrors the admin routes on /engage/website. */
 
@@ -259,6 +260,10 @@ export interface PushCampaign {
   actions: PushAction[];
   audienceRule: AudienceRule;
   status: PushCampaignStatus;
+  /** Why the queued sends are not going out right now (the server's send switches); null when nothing holds them. */
+  heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | null;
+  /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
+  expiredSends: number;
   scheduledAt: string;
   timezone: string;
   createdAt: string;
@@ -298,6 +303,16 @@ export async function createPushCampaign(installationId: string, input: CreatePu
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** How many active subscriptions a rule currently matches — a live count, not a snapshot, meant to be
+ * shown before creating (and, for an unscheduled campaign, immediately sending) it. */
+export async function estimatePushAudience(installationId: string, audienceRule?: AudienceRule): Promise<number> {
+  const body = await fetchAPI<{ estimate: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
+    method: 'POST',
+    body: JSON.stringify({ audienceRule }),
+  });
+  return body.estimate;
 }
 
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
@@ -352,6 +367,120 @@ export async function sendTestPushNotification(installationId: string, input: Se
   return fetchAPI<TestSendResult>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-test-send`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pop-up campaigns (Phase 8B lifecycle API, 8D editor)
+// ---------------------------------------------------------------------------------------------------------------
+
+export type PopupCampaignStatus = 'draft' | 'scheduled' | 'active' | 'paused' | 'archived';
+export type PopupFormat =
+  | 'centered_modal' | 'slide_in' | 'floating_notification' | 'top_announcement_bar' | 'bottom_announcement_bar'
+  | 'fullscreen_overlay' | 'embedded_form' | 'floating_button' | 'multi_step';
+
+export interface PopupVersion {
+  id: string;
+  version: number;
+  /** Optimistic-concurrency token (migration 163) — a plain counter the server increments by 1 on every
+   * accepted save, never a timestamp. Pass the value last read back as `expectedRevision` on the next save. */
+  revision: number;
+  format: PopupFormat;
+  designDocument: PopupDesignDocument;
+  createdVia: 'manual' | 'ai_draft';
+  createdAt: string;
+  /** Display/audit only — not part of the concurrency contract (see `revision`). */
+  updatedAt: string;
+  publishedAt: string | null;
+  isDraft: boolean;
+  isCurrent: boolean;
+}
+export interface PopupCampaign {
+  id: string;
+  name: string;
+  status: PopupCampaignStatus;
+  audienceRule: AudienceRule;
+  trigger: { type: string };
+  frequencyCaps: Record<string, unknown>;
+  scheduledAt: string | null;
+  endsAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  draft: PopupVersion;
+  current: PopupVersion | null;
+}
+export interface CreatePopupCampaignInput {
+  name: string;
+  format: PopupFormat;
+  designDocument?: PopupDesignDocument;
+}
+
+export async function listPopupCampaigns(installationId: string): Promise<PopupCampaign[]> {
+  const body = await fetchAPI<{ campaigns: PopupCampaign[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns`);
+  return body.campaigns;
+}
+export async function getPopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}`);
+}
+export async function createPopupCampaign(installationId: string, input: CreatePopupCampaignInput): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+export async function listPopupCampaignVersions(installationId: string, campaignId: string): Promise<PopupVersion[]> {
+  const body = await fetchAPI<{ versions: PopupVersion[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/versions`);
+  return body.versions;
+}
+/** Autosave/explicit-save both call this — it only ever touches the campaign's one open draft (ADR-027);
+ * the published, live version never changes until an explicit `publishPopupDraft` call. `expectedRevision`
+ * is the optimistic-concurrency token (migration 163): pass the draft's own `revision` as last read, and
+ * the server refuses (409 `draft_conflict`) rather than overwrites if someone else has saved since. A
+ * timestamp is deliberately not used here — two distinct accepted saves could share one. `expectedDraftId`
+ * must be passed together with it — the draft's own `id` as last read — since `revision` resets to 1 on
+ * every new draft row (after a publish rotation) and is not by itself unique across rows. */
+export async function savePopupDraft(
+  installationId: string, campaignId: string,
+  input: { format?: PopupFormat; designDocument?: PopupDesignDocument; expectedRevision?: number; expectedDraftId?: string },
+): Promise<PopupVersion> {
+  return fetchAPI<PopupVersion>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/draft`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+export async function publishPopupDraft(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/publish`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+export async function archivePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/archive`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+/** Phase 8D.6C: images reusable across a popup/campaign's Image component, scoped to one installation
+ * (not one campaign — the whole point is reuse across campaigns). `uploadWebsiteAsset` sends a `FormData`
+ * body; `fetchAPI` (apiCore.ts) already skips setting `Content-Type` for one, so the browser supplies its
+ * own multipart boundary. */
+export interface WebsiteAsset {
+  url: string;
+  name: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+export async function listWebsiteAssets(installationId: string): Promise<WebsiteAsset[]> {
+  const body = await fetchAPI<{ assets: WebsiteAsset[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/assets`);
+  return body.assets;
+}
+export async function uploadWebsiteAsset(installationId: string, file: File): Promise<WebsiteAsset> {
+  const form = new FormData();
+  form.append('file', file);
+  return fetchAPI<WebsiteAsset>(`/engage/website/installations/${encodeURIComponent(installationId)}/assets`, {
+    method: 'POST',
+    body: form,
   });
 }
 

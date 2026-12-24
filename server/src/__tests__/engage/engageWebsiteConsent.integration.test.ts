@@ -144,7 +144,7 @@ describe.skipIf(!adminUrl)('website consent foundation (real Postgres, non-bypas
     await expect(draft(B, installationId)).rejects.toThrow(/row-level security|foreign key/i);
   });
 
-  it('lets only the trigger write current state, ordered by time and then sequence', async () => {
+  it('lets only the trigger write current state, ordered by sequence (migration 162)', async () => {
     const installationId = await installation(A);
     const version = await publish(A, await draft(A, installationId));
     const clientId = randomUUID();
@@ -203,6 +203,14 @@ describe.skipIf(!adminUrl)('website consent foundation (real Postgres, non-bypas
         WHERE client_consent_id = $1 AND decision = 'withdrawn'`,
       [clientId],
     );
+    // Migration 162: apply_website_consent() orders by event_seq alone, not (recorded_at, event_seq).
+    // recorded_at is frozen at transaction *start*, so it can be earlier than an event that both
+    // started later and committed first - the real bug this migration fixes. seq is assigned when
+    // the INSERT actually runs, and every writer of this table is serialized by the installation-row
+    // FOR UPDATE lock in recordSubmission(), so seq order always matches real commit order for this
+    // table. This insert below (bypassing the stamp trigger to force an old recorded_at, something
+    // the messign_engage app role can never do) now correctly wins: it is the latest row by seq,
+    // which is what the ordering contract is keyed on, regardless of what recorded_at claims.
     await f.admin.query('ALTER TABLE engage.website_consent_events DISABLE TRIGGER website_consent_events_stamp');
     try {
       await f.admin.query(
@@ -220,7 +228,7 @@ describe.skipIf(!adminUrl)('website consent foundation (real Postgres, non-bypas
       `SELECT decision, event_seq FROM engage.website_consent_state WHERE client_consent_id = $1 AND category = 'essential'`,
       [clientId],
     );
-    expect(kept.rows[0].decision).toBe('withdrawn');
+    expect(kept.rows[0].decision).toBe('granted');
     const forged = await event(A, installationId, version, { clientId, decision: 'denied', recordedAt: '2000-01-01T00:00:00Z' });
     const stored = await sql(A, `SELECT recorded_at FROM engage.website_consent_events WHERE id = $1`, [forged]);
     expect(new Date(stored.rows[0].recorded_at).getFullYear()).toBeGreaterThan(2000);

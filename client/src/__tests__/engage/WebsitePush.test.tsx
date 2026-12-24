@@ -43,11 +43,13 @@ function campaign(over: Record<string, unknown> = {}) {
     status: 'scheduled', scheduledAt: '2026-01-01T00:00:00.000Z', timezone: 'UTC', createdAt: '2026-01-01T00:00:00.000Z',
     sendCounts: { queued: 3, sending: 0, accepted: 0, failed: 0, clicked: 0 },
     clicks: { totalClicks: 0, uniqueClickedSends: 0, clickThroughRate: null, byAction: {} },
+    heldReason: null, expiredSends: 0,
     ...over,
   };
 }
 
 function lists(url: string, method: string): Response | null {
+  if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3 });
   if (method !== 'GET') return null;
   if (url.includes('/engage/profiles')) return json({ profiles: [], nextCursor: null });
   if (url.endsWith('/engage/templates')) return json({ templates: [] });
@@ -151,6 +153,33 @@ describe('website push campaigns', () => {
     expect(posted!.audienceRule).toEqual({ performed_event: { name: 'add_to_cart', withinDays: 5 } });
   });
 
+  it('shows a live audience estimate that updates as the audience selection changes', async () => {
+    const estimateCalls: unknown[] = [];
+    mockApi((url, method, body) => {
+      if (url.includes('/push-audience-estimate') && method === 'POST') {
+        estimateCalls.push(body);
+        return json({ estimate: estimateCalls.length === 1 ? 7 : 1 });
+      }
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    fireEvent.click(screen.getByTestId('push-new'));
+    await screen.findByTestId('push-name');
+    expect(await screen.findByTestId('push-audience-estimate')).toHaveTextContent('7 eligible subscribers');
+
+    fireEvent.click(screen.getByTestId('audience-custom'));
+    fireEvent.click(screen.getByTestId('audience-add-condition'));
+    const row = screen.getByTestId('audience-condition');
+    fireEvent.change(within(row).getByLabelText('Condition type'), { target: { value: 'performed_event' } });
+    fireEvent.change(within(row).getByLabelText('Event name'), { target: { value: 'add_to_cart' } });
+
+    await waitFor(() => expect(screen.getByTestId('push-audience-estimate')).toHaveTextContent('1 eligible subscriber'), { timeout: 2000 });
+    const lastBody = estimateCalls[estimateCalls.length - 1] as Record<string, unknown>;
+    expect(lastBody.audienceRule).toEqual({ performed_event: { name: 'add_to_cart', withinDays: 7 } });
+  });
+
   it('refuses to submit without a name or title, and never calls the server', async () => {
     mockApi((url, method) => {
       if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
@@ -208,5 +237,22 @@ describe('website push campaigns', () => {
     fireEvent.click(await screen.findByTestId('push-cancel'));
     fireEvent.click(await screen.findByTestId('push-cancel-confirm'));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.includes('/cancel'))).toBe(true));
+  });
+
+  it('says that a campaign is on hold and why, and how many sends expired', async () => {
+    const held = campaign({ heldReason: 'tenant_send_disabled', expiredSends: 2 });
+    mockApi((url, method) => {
+      if (url.includes(`/push-campaigns/${held.id}`) && method === 'GET') return json(held);
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [held] });
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    const row = await screen.findByTestId(`push-campaign-${held.id}`);
+    expect(row).toHaveTextContent('On hold');
+    fireEvent.click(within(row).getByRole('button'));
+
+    expect(await screen.findByTestId('push-held')).toHaveTextContent('Sending is off for your organization');
+    expect(screen.getByTestId('push-expired')).toHaveTextContent('2 not sent');
   });
 });

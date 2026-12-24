@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { decryptPushSubscription, type PushSubscriptionSecrets } from '../crypto.js';
 import { logInfo } from '../log.js';
+import { webPushHold, WEB_PUSH_HOLD_MESSAGE } from '../messaging/gate.js';
 import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { WebsiteError } from './errors.js';
 import { allowPushTestSendInstall } from './limits.js';
@@ -18,7 +19,8 @@ import { loadVapidKeys } from './pushVapid.js';
  * dashboard's click metrics, and it goes out through web-push directly rather than the dispatch queue, so
  * there is no retry: a transient failure here is reported once, not requeued. The one thing it reuses from
  * the real path is sendOne (pushDispatch.ts) — the exact same network call and error classification, so
- * "accepted"/"failed" means the same thing it means for a real send.
+ * "accepted"/"failed" means the same thing it means for a real send. It obeys the send switches (webPushHold):
+ * refused with SEND_MODE off or the tenant's sending off; allowed in sandbox, unlike a campaign.
  *
  * Only ever targets a subscriptionId already on file for this installation — never a client-supplied raw
  * endpoint — so the SSRF allowlist in push.ts (checked once, at subscribe time, for every subscription that
@@ -83,6 +85,8 @@ export async function sendTestPushNotification(orgId: string, installationId: st
   const content = validateContent(raw);
 
   return withEngageTenant(orgId, async (c) => {
+    const hold = await webPushHold(c, orgId, 'test');
+    if (hold) throw new WebsiteError(409, WEB_PUSH_HOLD_MESSAGE[hold], hold);
     const origin = await loadInstallationOrigin(c, orgId, installationId);
     if (content.destinationUrl && !isSameOrigin(content.destinationUrl, origin)) {
       throw new WebsiteError(400, "destinationUrl must be on the installation's own origin", 'cross_origin_destination');
