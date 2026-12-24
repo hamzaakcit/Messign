@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload the report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: marketing-smoke-results
           path: test-results/
@@ -208,7 +208,7 @@ jobs:
       # against the database above, which is gone when the job ends. Keep real secrets out of this job's env.
       - name: Upload traces and screenshots on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: engage-e2e-results
           path: test-results/
