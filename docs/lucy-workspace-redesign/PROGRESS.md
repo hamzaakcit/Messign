@@ -10,7 +10,7 @@ Artifact Desk is the founder-selected direction. Final visual baseline approval 
 
 ## Private repository review · 2026-12-24
 
-The repository is private. Connected GitHub access to PRs, source and existing Actions evidence was verified. The [local-only review workflow](./evidence/sprint-06/refine/study/decision-desk/PRIVATE_REPO_REVIEW.md) replaces third-party HTML proxy preview. Existing screenshot links require repository access. The final visual baseline and Sprint 07 gate are unchanged; future CodeQL and deployment preview behavior must be checked on their next runs.
+The repository is private. Connected GitHub access to PRs, source and existing Actions evidence was verified. The [local-only review workflow](./evidence/sprint-06/refine/study/decision-desk/PRIVATE_REPO_REVIEW.md) replaces third-party HTML proxy preview. Existing screenshot links require repository access. The final visual baseline and Sprint 07 gate are unchanged; CodeQL on the first private-repo commit failed at results upload with `Resource not accessible by integration`; the dependency audit found three new unaccepted high advisories plus two expired `xlsx` reviews. These are tracked separately from visual approval. Deployment preview behavior remains unverified.
 
 ## Product-grounded composition checkpoint · 2026-12-21
 
