@@ -22,12 +22,24 @@
 
 /* Keep the work action in front of supporting records. The evidence remains inspectable. */
 @media(min-width:701px){
+  .mode-dossier .home-grid .lucy{grid-column:2;grid-row:1;align-self:start}
+  .mode-dossier .home-grid .signals{grid-column:2;grid-row:2;border-top:0;border-bottom:0}
+  .mode-dossier .home-grid .journey-wrap{grid-column:2;grid-row:3;border-bottom:1px solid var(--line)}
+  .mode-dossier .home-grid .preview-wrap{grid-row:1/4}
+  .mode-dossier .home-grid .lucy:before{display:none}
   .flow-left,.flow-right{display:flex;flex-direction:column}
   .flow-left .editor-panel{order:0;margin-top:0}
   .flow-left>.journey{order:1;margin-top:24px}
   .flow-left .edit-context{order:2}
   .flow-right .lucy-edit{order:0;margin:0 0 20px}
   .flow-right>.email{order:1}
+}
+@media (min-width:701px) and (max-width:1000px){
+  .mode-dossier .home-grid .task{grid-column:1;grid-row:1}
+  .mode-dossier .home-grid .lucy{grid-column:2;grid-row:1}
+  .mode-dossier .home-grid .preview-wrap{grid-column:1;grid-row:2/4}
+  .mode-dossier .home-grid .signals{grid-column:2;grid-row:2}
+  .mode-dossier .home-grid .journey-wrap{grid-column:2;grid-row:3}
 }
 @media(max-width:700px){
   .home-grid .preview-wrap{order:2}
