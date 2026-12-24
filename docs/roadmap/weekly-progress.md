@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · The engage browser tests run in CI
+- **Why:** nothing ran `e2e-engage` on a pull request, so a test broken by a label change stayed broken for a month (entry below).
+- **Done:** a CI job, "Engage browser tests (Playwright)", runs the whole suite on every pull request and on main, against its own throwaway Postgres. Locally: `npm run e2e:engage` with `ENGAGE_E2E_ADMIN_URL` set to a throwaway local database.
+- **When it fails:** traces and screenshots are kept for 7 days as `engage-e2e-results`. They contain the test admin's password, which is generated per run and useless once the job's database is gone.
+- **Open:** a red job does not block the merge button, because GitHub's current plan has no required checks for this private repo; look at it before merging. The older `e2e/` specs still do not run in CI.
+
 ## 2026-12-24 · The engage browser tests pass again
 - **Why:** `e2e-engage/journey-builder.spec.ts` ("send an email to a segment now") failed on every run since WP-40b (2026-11-23) and was noted as a flake. The campaign wizard was right: WP-40b put "Email: " or "WhatsApp: " before each template name, and the test still looked for the name without it.
 - **Done:** the test uses the current label, and a client unit test (which CI runs) now checks it. Also fixed a second, occasional failure: in local development only, the background demo sign-in could replace the sign-in page and clear what was typed. The suite now builds the website SDK itself, so it runs from a clean checkout.
