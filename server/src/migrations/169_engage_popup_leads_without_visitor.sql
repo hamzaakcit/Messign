@@ -10,3 +10,11 @@
 -- Additive: the server deployed before this one always sends a visitor. Apply this before the new server is deployed,
 -- which cannot save an answer without a visitor until then.
 ALTER TABLE engage.website_popup_leads ALTER COLUMN visitor_id DROP NOT NULL;
+
+-- Old visitors are deleted 30 days after they expire, are revoked or withdraw. 165 linked an answer to its visitor
+-- without saying what happens then, so one visitor who had sent a form stopped the deletion of every visitor of that
+-- organization. Now the visitor goes and the answers stay, without the link, as 144 does for consent records.
+ALTER TABLE engage.website_popup_leads
+  DROP CONSTRAINT website_popup_leads_visitor_id_organization_id_fkey,
+  ADD CONSTRAINT website_popup_leads_visitor_id_organization_id_fkey
+    FOREIGN KEY (visitor_id, organization_id) REFERENCES engage.website_visitors (id, organization_id) ON DELETE SET NULL (visitor_id);

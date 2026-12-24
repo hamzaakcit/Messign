@@ -5,8 +5,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 ## 2026-12-24 · Pop-up form answers are no longer lost (WP-8H follow-up)
 - **Why:** visitors saw "thank you" while nothing was saved. Four causes: (1) the submit button, which every ready-made form template uses, sent an empty form (only the Enter key sent the answers); (2) a page without a visitor token sent nothing, and the code from Setup never asks for one; (3) an answer the server refused, or a lost connection, was ignored; (4) a multi-step pop-up sent only its last step.
 - **Done:** the button sends the filled-in form after checking it. Answers are saved without a visitor token, once per submission (migration 169 makes the visitor optional). The visitor is thanked only after the save; otherwise the form stays, says so, and can be sent again. Multi-step pop-ups keep and send every step. The form's thank-you message can be edited in the pop-up editor.
+- **Also fixed, in the same migration:** one visitor who had sent a form stopped the nightly deletion of every old visitor of that organization, also of those who withdrew their consent. Now the visitor is deleted and the answers stay without the link.
 - **Verified:** `e2e-engage/website-setup.spec.ts` fills in the newsletter template on a shop page with the exact code from Setup, fails once, tries again, and finds the answers in the results.
 - **Owner steps, in this order:** apply migration 169, then deploy. The other way round, answers without a visitor are refused until the migration runs (the visitor is told, nothing is lost silently).
+
+## 2026-12-24 · Consent bar in the site code of Website → Setup
+- **Why:** the consent bar had no place in the app. Its code was only in the SDK docs, so a tenant admin could publish a consent policy that no visitor ever saw.
+- **Done:** step 2 of Setup has a Consent bar choice: not shown (default), English or Turkish. It adds the `consentBanner` line after `init` in the code on screen, and asks the server for nothing, so the site key stays. A site that already has the code gets the one line to add, without a new key. The screen says that the bar shows nothing until a policy is published, and that it then shows to every visitor, in test mode too. Two sentences in steps 3 and 4 said visitors see "nothing" in test mode; they now speak of pop-ups. No migration, no server change.
+- **Remaining:** the screen offers the language only. Placement, theme and accent are still added by hand (`SDK.md`).
 
 ## 2026-12-24 · The engage browser tests pass again
 - **Why:** `e2e-engage/journey-builder.spec.ts` ("send an email to a segment now") failed on every run since WP-40b (2026-11-23) and was noted as a flake. The campaign wizard was right: WP-40b put "Email: " or "WhatsApp: " before each template name, and the test still looked for the name without it.
