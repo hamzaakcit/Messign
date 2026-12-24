@@ -24,9 +24,14 @@ import { WebsiteError } from './errors.js';
  *    many times a pop-up was shown", not "how many people saw it".
  *  - `uniqueImpressions` = count of *distinct visitors* with at least one `popup_impression` row — "how
  *    many people saw it", the number to trust for reach. Always <= impressions.
- *  - `conversionRate` = leads / impressions (raw, not unique) for that same scope (campaign, variant,
- *    trigger-type bucket, audience-kind bucket, or day) — 0 when impressions is 0, never leads / clicks or
- *    leads / uniqueImpressions.
+ *  - `clicks` = count of `popup_click` rows: a press on a button or a form submit. Closing is `dismissals`.
+ *  - `dismissals` = count of `popup_dismiss` rows: closed with the ×, a close button or Escape.
+ *  - `leads` = saved forms, from every visitor.
+ *  - `conversionRate` = conversions / impressions (raw, not unique) for that same scope (campaign, variant,
+ *    trigger-type bucket, audience-kind bucket, or day) — 0 when impressions is 0. `conversions` = count of
+ *    `popup_convert` rows, which the SDK reports when the server has saved a form. It is an event like the
+ *    impression, so both count the same visitors: those who accepted analytics. Leads / impressions would not:
+ *    a form is also saved for visitors who are not counted in impressions, and the rate could pass 100%.
  *  - `assistedLeadCount` / `assistedByOtherCampaigns`: see getPopupCampaignStats's own comment below.
  *  No attributed-revenue metric exists anywhere here, on purpose: no reliable purchase event exists yet for
  *  a real tenant, so nothing here invents one (§3.9's explicit instruction).
@@ -44,7 +49,9 @@ export interface PopupVariantStatsView {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  conversions: number;
   conversionRate: number;
 }
 export interface PopupCampaignAssistView { campaignId: string; campaignName: string; assistCount: number }
@@ -53,7 +60,9 @@ export interface PopupCampaignStatsView {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  conversions: number;
   conversionRate: number;
   variants: PopupVariantStatsView[];
   /** Out of this campaign's own `leads` leads, how many were submitted by a visitor who had also seen (an
@@ -71,7 +80,9 @@ export interface PopupStatsDayView {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  conversions: number;
   conversionRate: number;
 }
 
@@ -81,7 +92,9 @@ export interface PopupTriggerTypeStatsView {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  conversions: number;
   conversionRate: number;
 }
 export interface PopupAudienceKindStatsView {
@@ -90,7 +103,9 @@ export interface PopupAudienceKindStatsView {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  conversions: number;
   conversionRate: number;
 }
 export interface PopupAnalyticsSummaryView {
@@ -98,8 +113,27 @@ export interface PopupAnalyticsSummaryView {
   byAudienceKind: PopupAudienceKindStatsView[];
 }
 
-function conversionRateOf(impressions: number, leads: number): number {
-  return impressions > 0 ? leads / impressions : 0;
+function conversionRateOf(b: Pick<Bucket, 'impressions' | 'conversions'>): number {
+  return b.impressions > 0 ? b.conversions / b.impressions : 0;
+}
+
+interface Bucket { impressions: number; uniqueImpressions: number; clicks: number; dismissals: number; leads: number; conversions: number }
+const emptyBucket = (): Bucket => ({ impressions: 0, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0 });
+
+const EVENT_NAMES = `('popup_impression', 'popup_click', 'popup_dismiss', 'popup_convert')`;
+/** The counted columns of every query below, over `engage.website_events e`. */
+const EVENT_COUNTS = `count(*) FILTER (WHERE e.name = 'popup_impression') AS impressions,
+              count(DISTINCT e.visitor_id) FILTER (WHERE e.name = 'popup_impression') AS unique_impressions,
+              count(*) FILTER (WHERE e.name = 'popup_click') AS clicks,
+              count(*) FILTER (WHERE e.name = 'popup_dismiss') AS dismissals,
+              count(*) FILTER (WHERE e.name = 'popup_convert') AS conversions`;
+interface EventCounts { impressions: string; unique_impressions: string; clicks: string; dismissals: string; conversions: string }
+function addEvents(b: Bucket, row: EventCounts): void {
+  b.impressions += Number(row.impressions);
+  b.uniqueImpressions += Number(row.unique_impressions);
+  b.clicks += Number(row.clicks);
+  b.dismissals += Number(row.dismissals);
+  b.conversions += Number(row.conversions);
 }
 
 export async function getPopupCampaignStats(orgId: string, installationId: string, campaignId: string): Promise<PopupCampaignStatsView> {
@@ -114,18 +148,16 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
 
     // A NULL/unmatched `variantId` (an event from before Phase 8J, or a stray value that is not one of
     // this campaign's own variant ids) is folded into the primary variant — see the header comment above.
-    const events = await c.query<{ variant_id: string | null; impressions: string; unique_impressions: string; clicks: string }>(
+    const events = await c.query<{ variant_id: string | null } & EventCounts>(
       `SELECT variants.id AS variant_id,
-              count(*) FILTER (WHERE e.name = 'popup_impression') AS impressions,
-              count(DISTINCT e.visitor_id) FILTER (WHERE e.name = 'popup_impression') AS unique_impressions,
-              count(*) FILTER (WHERE e.name = 'popup_click') AS clicks
+              ${EVENT_COUNTS}
          FROM engage.website_events e
          LEFT JOIN engage.website_popup_campaign_variants variants
            ON variants.organization_id = e.organization_id
           AND variants.campaign_id = $3::uuid
           AND variants.id::text = (e.properties ->> 'variantId')
         WHERE e.organization_id = $1 AND e.installation_id = $2
-          AND e.name IN ('popup_impression', 'popup_click')
+          AND e.name IN ${EVENT_NAMES}
           AND e.properties ->> 'campaignId' = $3::text
         GROUP BY variant_id`,
       [orgId, installationId, campaignId],
@@ -140,13 +172,13 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
       [orgId, installationId, campaignId],
     );
 
-    const perVariant = new Map<string, { impressions: number; uniqueImpressions: number; clicks: number; leads: number }>();
-    const bucketFor = (variantId: string | null): { impressions: number; uniqueImpressions: number; clicks: number; leads: number } | null => {
+    const perVariant = new Map<string, Bucket>();
+    const bucketFor = (variantId: string | null): Bucket | null => {
       const key = variantId ?? primaryVariantId;
       if (!key) return null;
       let bucket = perVariant.get(key);
       if (!bucket) {
-        bucket = { impressions: 0, uniqueImpressions: 0, clicks: 0, leads: 0 };
+        bucket = emptyBucket();
         perVariant.set(key, bucket);
       }
       return bucket;
@@ -154,9 +186,7 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
     for (const row of events.rows) {
       const bucket = bucketFor(row.variant_id);
       if (!bucket) continue;
-      bucket.impressions += Number(row.impressions);
-      bucket.uniqueImpressions += Number(row.unique_impressions);
-      bucket.clicks += Number(row.clicks);
+      addEvents(bucket, row);
     }
     for (const row of leadsByVariant.rows) {
       const bucket = bucketFor(row.variant_id);
@@ -164,8 +194,8 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
     }
 
     const variants: PopupVariantStatsView[] = variantRows.rows.map((v) => {
-      const bucket = perVariant.get(v.id) ?? { impressions: 0, uniqueImpressions: 0, clicks: 0, leads: 0 };
-      return { variantId: v.id, name: v.name, ...bucket, conversionRate: conversionRateOf(bucket.impressions, bucket.leads) };
+      const bucket = perVariant.get(v.id) ?? emptyBucket();
+      return { variantId: v.id, name: v.name, ...bucket, conversionRate: conversionRateOf(bucket) };
     });
 
     const impressions = variants.reduce((sum, v) => sum + v.impressions, 0);
@@ -174,8 +204,8 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
     // variant is safe here because a visitor is assigned to exactly one variant for this campaign
     // (sdk's pickVariant, stable per visitor), so no double-counting is possible across variant buckets.
     const uniqueImpressions = variants.reduce((sum, v) => sum + v.uniqueImpressions, 0);
-    const clicks = variants.reduce((sum, v) => sum + v.clicks, 0);
-    const leadCount = variants.reduce((sum, v) => sum + v.leads, 0);
+    const sum = (key: keyof Bucket): number => variants.reduce((total, v) => total + v[key], 0);
+    const conversions = sum('conversions');
 
     // Basic attribution (8J): for each of this campaign's own leads, did the same visitor see a *different*
     // campaign's impression first? One row per (lead, other campaign) pair they saw before converting here.
@@ -209,7 +239,8 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
       .sort((a, b) => b.assistCount - a.assistCount);
 
     return {
-      campaignId, impressions, uniqueImpressions, clicks, leads: leadCount, conversionRate: conversionRateOf(impressions, leadCount), variants,
+      campaignId, impressions, uniqueImpressions, clicks: sum('clicks'), dismissals: sum('dismissals'), leads: sum('leads'),
+      conversions, conversionRate: conversionRateOf({ impressions, conversions }), variants,
       assistedLeadCount: assistedLeadIds.size, assistedByOtherCampaigns,
     };
   });
@@ -253,14 +284,12 @@ export async function getPopupCampaignTimeseries(
       if (!owned.rows[0]) throw new WebsiteError(404, 'Variant not found', 'not_found');
     }
 
-    const events = await c.query<{ day: string; impressions: string; unique_impressions: string; clicks: string }>(
-      `SELECT to_char(date_trunc('day', e.occurred_at), 'YYYY-MM-DD') AS day,
-              count(*) FILTER (WHERE e.name = 'popup_impression') AS impressions,
-              count(DISTINCT e.visitor_id) FILTER (WHERE e.name = 'popup_impression') AS unique_impressions,
-              count(*) FILTER (WHERE e.name = 'popup_click') AS clicks
+    const events = await c.query<{ day: string } & EventCounts>(
+      `SELECT to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              ${EVENT_COUNTS}
          FROM engage.website_events e
         WHERE e.organization_id = $1 AND e.installation_id = $2
-          AND e.name IN ('popup_impression', 'popup_click')
+          AND e.name IN ${EVENT_NAMES}
           AND e.properties ->> 'campaignId' = $3::text
           AND e.occurred_at >= now() - ($4 || ' days')::interval
           ${variantId !== undefined ? "AND e.properties ->> 'variantId' = $5::text" : ''}
@@ -268,7 +297,7 @@ export async function getPopupCampaignTimeseries(
       variantId !== undefined ? [orgId, installationId, campaignId, days, variantId] : [orgId, installationId, campaignId, days],
     );
     const leads = await c.query<{ day: string; count: string }>(
-      `SELECT to_char(date_trunc('day', leads.created_at), 'YYYY-MM-DD') AS day, count(*) AS count
+      `SELECT to_char(leads.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*) AS count
          FROM engage.website_popup_leads leads
          ${variantId !== undefined ? 'JOIN engage.website_popup_campaign_versions versions ON versions.organization_id = leads.organization_id AND versions.id = leads.version_id' : ''}
         WHERE leads.organization_id = $1 AND leads.installation_id = $2 AND leads.campaign_id = $3
@@ -278,20 +307,18 @@ export async function getPopupCampaignTimeseries(
       variantId !== undefined ? [orgId, installationId, campaignId, days, variantId] : [orgId, installationId, campaignId, days],
     );
 
-    const byDay = new Map<string, { impressions: number; uniqueImpressions: number; clicks: number; leads: number }>();
+    const byDay = new Map<string, Bucket>();
     const dayKey = (d: Date): string => d.toISOString().slice(0, 10);
     const today = new Date();
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setUTCDate(d.getUTCDate() - i);
-      byDay.set(dayKey(d), { impressions: 0, uniqueImpressions: 0, clicks: 0, leads: 0 });
+      byDay.set(dayKey(d), emptyBucket());
     }
     for (const row of events.rows) {
       const bucket = byDay.get(row.day);
       if (!bucket) continue;
-      bucket.impressions += Number(row.impressions);
-      bucket.uniqueImpressions += Number(row.unique_impressions);
-      bucket.clicks += Number(row.clicks);
+      addEvents(bucket, row);
     }
     for (const row of leads.rows) {
       const bucket = byDay.get(row.day);
@@ -300,7 +327,7 @@ export async function getPopupCampaignTimeseries(
 
     return [...byDay.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([date, bucket]) => ({ date, ...bucket, conversionRate: conversionRateOf(bucket.impressions, bucket.leads) }));
+      .map(([date, bucket]) => ({ date, ...bucket, conversionRate: conversionRateOf(bucket) }));
   });
 }
 
@@ -321,14 +348,12 @@ export async function getPopupAnalyticsSummary(orgId: string, installationId: st
     );
     if (campaigns.rows.length === 0) return { byTriggerType: [], byAudienceKind: [] };
 
-    const perCampaignEvents = await c.query<{ campaign_id: string; impressions: string; unique_impressions: string; clicks: string }>(
+    const perCampaignEvents = await c.query<{ campaign_id: string } & EventCounts>(
       `SELECT e.properties ->> 'campaignId' AS campaign_id,
-              count(*) FILTER (WHERE e.name = 'popup_impression') AS impressions,
-              count(DISTINCT e.visitor_id) FILTER (WHERE e.name = 'popup_impression') AS unique_impressions,
-              count(*) FILTER (WHERE e.name = 'popup_click') AS clicks
+              ${EVENT_COUNTS}
          FROM engage.website_events e
         WHERE e.organization_id = $1 AND e.installation_id = $2
-          AND e.name IN ('popup_impression', 'popup_click')
+          AND e.name IN ${EVENT_NAMES}
           AND e.properties ->> 'campaignId' IS NOT NULL
         GROUP BY campaign_id`,
       [orgId, installationId],
@@ -339,18 +364,14 @@ export async function getPopupAnalyticsSummary(orgId: string, installationId: st
       [orgId, installationId],
     );
 
-    type Bucket = { impressions: number; uniqueImpressions: number; clicks: number; leads: number };
     const statsByCampaign = new Map<string, Bucket>();
     const bucketFor = (id: string): Bucket => {
       let b = statsByCampaign.get(id);
-      if (!b) { b = { impressions: 0, uniqueImpressions: 0, clicks: 0, leads: 0 }; statsByCampaign.set(id, b); }
+      if (!b) { b = emptyBucket(); statsByCampaign.set(id, b); }
       return b;
     };
     for (const row of perCampaignEvents.rows) {
-      const b = bucketFor(row.campaign_id);
-      b.impressions += Number(row.impressions);
-      b.uniqueImpressions += Number(row.unique_impressions);
-      b.clicks += Number(row.clicks);
+      addEvents(bucketFor(row.campaign_id), row);
     }
     for (const row of perCampaignLeads.rows) bucketFor(row.campaign_id).leads += Number(row.count);
 
@@ -358,15 +379,12 @@ export async function getPopupAnalyticsSummary(orgId: string, installationId: st
     const byAudience = new Map<string, { campaignCount: number } & Bucket>();
     const addTo = (map: Map<string, { campaignCount: number } & Bucket>, key: string, b: Bucket): void => {
       let entry = map.get(key);
-      if (!entry) { entry = { campaignCount: 0, impressions: 0, uniqueImpressions: 0, clicks: 0, leads: 0 }; map.set(key, entry); }
+      if (!entry) { entry = { campaignCount: 0, ...emptyBucket() }; map.set(key, entry); }
       entry.campaignCount += 1;
-      entry.impressions += b.impressions;
-      entry.uniqueImpressions += b.uniqueImpressions;
-      entry.clicks += b.clicks;
-      entry.leads += b.leads;
+      for (const key of Object.keys(b) as Array<keyof Bucket>) entry[key] += b[key];
     };
     for (const row of campaigns.rows) {
-      const b = statsByCampaign.get(row.id) ?? { impressions: 0, uniqueImpressions: 0, clicks: 0, leads: 0 };
+      const b = statsByCampaign.get(row.id) ?? emptyBucket();
       const triggerType = row.trigger?.type ?? 'page_load';
       const audienceKind = Object.keys(row.audience_rule ?? {})[0] ?? 'all';
       addTo(byTrigger, triggerType, b);
@@ -375,10 +393,10 @@ export async function getPopupAnalyticsSummary(orgId: string, installationId: st
 
     const byImpressionsDesc = <T extends { impressions: number }>(a: T, b: T): number => b.impressions - a.impressions;
     const byTriggerType: PopupTriggerTypeStatsView[] = [...byTrigger.entries()]
-      .map(([triggerType, v]) => ({ triggerType, campaignCount: v.campaignCount, impressions: v.impressions, uniqueImpressions: v.uniqueImpressions, clicks: v.clicks, leads: v.leads, conversionRate: conversionRateOf(v.impressions, v.leads) }))
+      .map(([triggerType, v]) => ({ triggerType, ...v, conversionRate: conversionRateOf(v) }))
       .sort(byImpressionsDesc);
     const byAudienceKind: PopupAudienceKindStatsView[] = [...byAudience.entries()]
-      .map(([audienceKind, v]) => ({ audienceKind, campaignCount: v.campaignCount, impressions: v.impressions, uniqueImpressions: v.uniqueImpressions, clicks: v.clicks, leads: v.leads, conversionRate: conversionRateOf(v.impressions, v.leads) }))
+      .map(([audienceKind, v]) => ({ audienceKind, ...v, conversionRate: conversionRateOf(v) }))
       .sort(byImpressionsDesc);
 
     return { byTriggerType, byAudienceKind };

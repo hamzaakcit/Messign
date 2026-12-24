@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-24 · Pop-up analytics count the right things (WP 8J)
+- **Fixed:** closing a pop-up with the × counted as a click. The conversion rate divided saved forms from everyone by impressions from visitors who accepted analytics, so it could pass 100%; it now compares the same visitors, with a `popup_convert` event the SDK reports after the save. A floating button never counted an impression. Days are UTC days whatever the database's time zone.
+- **Added:** closed pop-ups as a figure, and one line in Results that says what each figure counts.
+- **Good to know:** forms saved before this have no `popup_convert` event, so they stay in Leads and drop out of the conversion rate.
+- **Not built, as planned:** attributed revenue. It needs a purchase event a real shop sends reliably.
+
 ## 2026-12-24 · The engage browser tests run in CI
 - **Why:** nothing ran `e2e-engage` on a pull request, so a test broken by a label change stayed broken for a month (entry below).
 - **Done:** a CI job, "Engage browser tests (Playwright)", runs the whole suite on every pull request and on main, against its own throwaway Postgres and Redis. Locally: `npm run e2e:engage` with `ENGAGE_E2E_ADMIN_URL` set to a throwaway local database, and Redis on `localhost:6379`.

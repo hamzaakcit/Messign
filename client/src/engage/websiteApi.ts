@@ -677,7 +677,10 @@ export interface PopupVariantStats {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  /** Shown pop-ups that ended in a saved form, among visitors who accepted analytics. */
+  conversions: number;
   conversionRate: number;
 }
 export interface PopupCampaignAssist { campaignId: string; campaignName: string; assistCount: number }
@@ -686,7 +689,10 @@ export interface PopupCampaignStats {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  /** Shown pop-ups that ended in a saved form, among visitors who accepted analytics. */
+  conversions: number;
   conversionRate: number;
   variants: PopupVariantStats[];
   /** How many of this campaign's own leads were submitted by a visitor who saw a different campaign's
@@ -707,7 +713,10 @@ export interface PopupStatsDay {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  /** Shown pop-ups that ended in a saved form, among visitors who accepted analytics. */
+  conversions: number;
   conversionRate: number;
 }
 
@@ -717,7 +726,10 @@ export interface PopupTriggerTypeStats {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  /** Shown pop-ups that ended in a saved form, among visitors who accepted analytics. */
+  conversions: number;
   conversionRate: number;
 }
 export interface PopupAudienceKindStats {
@@ -726,7 +738,10 @@ export interface PopupAudienceKindStats {
   impressions: number;
   uniqueImpressions: number;
   clicks: number;
+  dismissals: number;
   leads: number;
+  /** Shown pop-ups that ended in a saved form, among visitors who accepted analytics. */
+  conversions: number;
   conversionRate: number;
 }
 export interface PopupAnalyticsSummary {

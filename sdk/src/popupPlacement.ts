@@ -368,6 +368,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       fab.setAttribute('aria-label', 'Open');
       fab.textContent = '★';
       let expanded: HTMLElement | null = null;
+      let seen = false;
       fab.addEventListener('click', () => {
         if (expanded) { expanded.remove(); expanded = null; return; }
         lastFocus = targetDoc.activeElement;
@@ -377,6 +378,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
         keyHandler = trapFocus(expanded, dismiss);
         targetDoc.addEventListener('keydown', keyHandler, true);
         focusableIn(expanded)[0]?.focus();
+        if (!seen) events.onImpression(); // opening is the first time the visitor sees what it says
+        seen = true;
         events.onOpen();
       });
       root.append(fab);
