@@ -221,7 +221,7 @@ describe.skipIf(!adminUrl)('website test mode (real Postgres, HTTP)', () => {
       fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/engage/website/v1${path}`, { method: 'OPTIONS', headers: { origin } });
     try {
       for (const [path, method] of [
-        ['/popup-campaigns', 'GET'], [`/popup-campaigns/${randomUUID()}/preview?token=x`, 'GET'], [`/popup-campaigns/${randomUUID()}/leads`, 'POST'],
+        ['/popup-campaigns', 'GET, POST'], [`/popup-campaigns/${randomUUID()}/preview?token=x`, 'GET'], [`/popup-campaigns/${randomUUID()}/leads`, 'POST'],
         ['/push/config', 'GET'], ['/push/subscribe', 'POST'],
       ] as const) {
         const r = await preflight(path);

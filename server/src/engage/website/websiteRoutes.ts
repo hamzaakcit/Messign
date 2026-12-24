@@ -113,7 +113,8 @@ websitePublicRouter.post('/push/subscribe', handlePushSubscribe);
 websitePublicRouter.post('/push/unsubscribe', handlePushUnsubscribe);
 websitePublicRouter.post('/push/status', handlePushStatus);
 websitePublicRouter.post('/push/click', handlePushClick);
-websitePublicRouter.get('/popup-campaigns', handleFetchPopupCampaigns);
+websitePublicRouter.post('/popup-campaigns', handleFetchPopupCampaigns);
+websitePublicRouter.get('/popup-campaigns', handleFetchPopupCampaigns); // copies of the script from before the POST
 websitePublicRouter.post('/popup-campaigns/:campaignId/leads', handleSubmitPopupLead);
 websitePublicRouter.get('/popup-campaigns/:campaignId/preview', handleFetchPopupPreview);
 

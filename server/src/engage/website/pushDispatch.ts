@@ -71,6 +71,10 @@ interface ClaimedSend {
   expired: boolean;
 }
 
+/** A push service that never answers must not hold up every other website's notifications. Tried again like any other
+ * network error. */
+const PUSH_TIMEOUT_MS = 10_000;
+
 export type SendOutcome =
   | { kind: 'accepted'; statusCode: number }
   | { kind: 'retry'; code: string; retryAfterMs: number | null }
@@ -275,7 +279,7 @@ export async function sendOne(secrets: PushSubscriptionSecrets, payload: string,
     const result = await pushDispatchDeps.sendWebPush(
       { endpoint: secrets.endpoint, keys: { p256dh: secrets.p256dh, auth: secrets.auth } },
       payload,
-      { vapidDetails: { subject: vapidSubject(), publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: PUSH_TTL_SECONDS },
+      { vapidDetails: { subject: vapidSubject(), publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: PUSH_TTL_SECONDS, timeout: PUSH_TIMEOUT_MS },
     );
     return { kind: 'accepted', statusCode: result.statusCode };
   } catch (err) {

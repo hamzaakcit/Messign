@@ -187,6 +187,17 @@ describe('specific_url', () => {
   });
 });
 
+describe('specific_url with several *s', () => {
+  it('answers at once on a long address', () => {
+    const host = fakeHost({ currentUrl: () => `https://shop.example.com/${'a'.repeat(3000)}` });
+    const fire = vi.fn();
+    const started = performance.now();
+    createTriggerWatcher({ type: 'specific_url', pattern: `${'*a'.repeat(50)}*b` }, host)!.start(fire);
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(fire).not.toHaveBeenCalled();
+  });
+});
+
 describe('custom_event and its fixed-name sugar', () => {
   it('custom_event fires when the matching track event is reported', () => {
     const host = fakeHost();

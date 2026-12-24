@@ -253,7 +253,7 @@ export function parsePushStatusBody(value: unknown): PushStatusBody | null {
 }
 
 /**
- * `GET /popup-campaigns` response (Phase 8C, extended Phase 8J for A/B testing). Shallow only — this
+ * `POST /popup-campaigns` response (Phase 8C, extended Phase 8J for A/B testing). Shallow only — this
  * checks the wire envelope, not whether `designDocument` is a safe component tree; that's
  * `popupSchema.ts`'s job, called separately so a malformed document in one variant never discards the
  * whole response.

@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
-import { publishedConsentVersion } from './consent.js';
+import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { allowPushClickIp, clientIp } from './limits.js';
 import { verifyClickToken } from './pushClickToken.js';
 
@@ -95,10 +95,12 @@ async function actionBelongsToCampaign(c: PoolClient, orgId: string, sendId: str
 }
 
 /** Same shape and dedup convention as pushDispatch.ts's recordDeliveredEvent — best-effort: a missing
- * published policy (narrowed since the send went out) skips the event, never the click itself. */
+ * published policy (narrowed since the send went out) skips the event, never the click itself. So does a consent
+ * withdrawn since: the notification can still be on the screen, but nothing more is recorded about this visitor. */
 async function recordClickedEvent(c: PoolClient, orgId: string, row: ClickedRow): Promise<void> {
   const published = await publishedConsentVersion(c, orgId, row.installation_id);
-  if (published == null) return;
+  if (published == null || row.client_consent_id == null) return;
+  if (!(await categoryGranted(c, orgId, row.installation_id, row.client_consent_id, 'website_marketing', published))) return;
   await c.query('SELECT engage.ensure_website_event_partition(now())');
   const clientEventId = `push-clicked-${row.id}`;
   await c.query('SAVEPOINT push_clicked_event');

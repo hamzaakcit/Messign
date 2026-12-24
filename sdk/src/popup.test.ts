@@ -404,16 +404,17 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     await until(() => popupHost(page) !== null, 'mounted after the named track event fired');
   });
 
-  it('Phase 8G: sends the current page URL and referrer as query params on the campaigns request', async () => {
+  it('Phase 8G: sends the current page URL and the visitor token in the body of the campaigns request, never in its address', async () => {
     const page = open(baseHandler([campaignWire()]));
     page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VISITOR_KEY, JSON.stringify({ v: 1, state: 'stored', creationId: CLIENT, visitorToken: VISITOR_TOKEN, expiresAt: '2099-01-01T00:00:00.000Z' }));
     init(page);
     await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
     messign(page.window)('popups');
     await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
     const call = page.calls.find((c) => pathOf(c) === POPUP_CAMPAIGNS)!;
-    const url = new URL(call.url);
-    expect(url.searchParams.get('url')).toBe(`${ORIGIN}/products`);
+    expect(new URL(call.url).search).toBe('');
+    expect(bodyOf(call)).toMatchObject({ url: `${ORIGIN}/products`, visitorToken: VISITOR_TOKEN });
   });
 
   it('Phase 8G arbitration: only the first (highest-priority) of two simultaneously eligible page_load campaigns mounts', async () => {
