@@ -304,7 +304,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       const { handleWebsiteEvents } = await import('../../engage/website/events.js');
       const { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
       const { handlePushClick } = await import('../../engage/website/pushClick.js');
-      const { handleFetchPopupCampaigns } = await import('../../engage/website/popupPublic.js');
+      const { handleFetchPopupCampaigns, handleFetchPopupPreview, handleSubmitPopupLead } = await import('../../engage/website/popupPublic.js');
       for (const r of found) {
         const ok = guards.includes(r.first as never)
           || (r.first === requireWebhookAccount && r.path === '(nested)/:accountId')
@@ -323,7 +323,14 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           || (r.first === handlePushClick && r.path === '(nested)/push/click')
           // Pop-up campaign eligibility (Phase 8C) authenticates with the site key + registered origin,
           // the same way push/config does.
-          || (r.first === handleFetchPopupCampaigns && r.path === '(nested)/popup-campaigns');
+          || (r.first === handleFetchPopupCampaigns && r.path === '(nested)/popup-campaigns')
+          // Pop-up lead submission (Phase 8H) authenticates the same way: site key + registered origin,
+          // checked inside the handler itself.
+          || (r.first === handleSubmitPopupLead && r.path === '(nested)/popup-campaigns/:campaignId/leads')
+          // Pop-up preview-on-site (admin "test before publish") authenticates the same way: site key +
+          // registered origin, plus a signed, short-lived, single-campaign-scoped token checked inside the
+          // handler itself — the installed SDK calling this has no admin session, only that token.
+          || (r.first === handleFetchPopupPreview && r.path === '(nested)/popup-campaigns/:campaignId/preview');
         expect(ok, `${r.path} must start with an auth middleware`).toBe(true);
       }
       expect(found.filter((r) => r.first === requireWebhookAccount)).toHaveLength(2); // POST (signed delivery) and GET (handshake)

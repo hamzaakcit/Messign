@@ -395,6 +395,20 @@ export interface PopupVersion {
   isDraft: boolean;
   isCurrent: boolean;
 }
+/** Phase 8J: one arm of a campaign's A/B experiment. `trafficWeight` is a RELATIVE share among the
+ * campaign's currently `running` variants — it need not sum to 100 across them. */
+export interface PopupVariant {
+  id: string;
+  name: string;
+  trafficWeight: number;
+  status: 'running' | 'paused' | 'completed';
+  isWinner: boolean;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+  draft: PopupVersion;
+  current: PopupVersion | null;
+}
 export interface PopupCampaign {
   id: string;
   name: string;
@@ -406,14 +420,19 @@ export interface PopupCampaign {
   endsAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The campaign's primary ("Control") variant's draft/current — kept for every caller that predates
+   * variants and never passes a variantId. */
   draft: PopupVersion;
   current: PopupVersion | null;
+  variants: PopupVariant[];
 }
 export interface CreatePopupCampaignInput {
   name: string;
   format: PopupFormat;
   designDocument?: PopupDesignDocument;
 }
+export interface CreatePopupVariantInput { name: string }
+export interface UpdatePopupVariantInput { name?: string; trafficWeight?: number }
 
 export async function listPopupCampaigns(installationId: string): Promise<PopupCampaign[]> {
   const body = await fetchAPI<{ campaigns: PopupCampaign[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns`);
@@ -441,17 +460,17 @@ export async function listPopupCampaignVersions(installationId: string, campaign
  * every new draft row (after a publish rotation) and is not by itself unique across rows. */
 export async function savePopupDraft(
   installationId: string, campaignId: string,
-  input: { format?: PopupFormat; designDocument?: PopupDesignDocument; expectedRevision?: number; expectedDraftId?: string },
+  input: { format?: PopupFormat; designDocument?: PopupDesignDocument; expectedRevision?: number; expectedDraftId?: string; variantId?: string },
 ): Promise<PopupVersion> {
   return fetchAPI<PopupVersion>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/draft`, {
     method: 'PUT',
     body: JSON.stringify(input),
   });
 }
-export async function publishPopupDraft(installationId: string, campaignId: string): Promise<PopupCampaign> {
+export async function publishPopupDraft(installationId: string, campaignId: string, variantId?: string): Promise<PopupCampaign> {
   return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/publish`, {
     method: 'POST',
-    body: JSON.stringify({}),
+    body: JSON.stringify(variantId ? { variantId } : {}),
   });
 }
 export async function archivePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
@@ -459,6 +478,194 @@ export async function archivePopupCampaign(installationId: string, campaignId: s
     method: 'POST',
     body: JSON.stringify({}),
   });
+}
+export async function schedulePopupCampaign(installationId: string, campaignId: string, input: { scheduledAt: string; endsAt?: string }): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/schedule`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+export async function unschedulePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/unschedule`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+export async function activatePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/activate`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+export async function pausePopupCampaign(installationId: string, campaignId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/pause`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+/** "Preview on site" (pre-publish test/preview): a signed, short-lived link to the installation's own real
+ * origin that shows this campaign's current draft exactly as the SDK renders it, bypassing publish status,
+ * schedule, trigger and audience. */
+export async function createPopupPreviewLink(installationId: string, campaignId: string, variantId?: string): Promise<{ url: string; expiresInSeconds: number }> {
+  return fetchAPI<{ url: string; expiresInSeconds: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/preview-link`, {
+    method: 'POST',
+    body: JSON.stringify(variantId ? { variantId } : {}),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pop-up A/B testing variants (Phase 8J) — every arm of a campaign's experiment. Each call returns the whole
+// campaign (with its full `variants[]`), same as the lifecycle calls above, so the caller can just replace its
+// cached campaign with the response.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Creates a new variant, seeded from the campaign's primary variant's current content. */
+export async function createPopupVariant(installationId: string, campaignId: string, input: CreatePopupVariantInput): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/variants`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+/** Renames a variant and/or changes its relative traffic weight. Never touches status/isWinner. */
+export async function updatePopupVariant(installationId: string, campaignId: string, variantId: string, input: UpdatePopupVariantInput): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/variants/${encodeURIComponent(variantId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+/** Stops serving this variant to new visitors (its traffic is redistributed among the rest). */
+export async function pausePopupVariant(installationId: string, campaignId: string, variantId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/variants/${encodeURIComponent(variantId)}/pause`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+/** Resumes serving a paused variant. */
+export async function resumePopupVariant(installationId: string, campaignId: string, variantId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/variants/${encodeURIComponent(variantId)}/resume`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+/** Ends the experiment: promotes one variant to sole, full-traffic survivor and marks every other variant
+ * of this campaign completed (weight 0, excluded from serving, kept for its own historical stats). */
+export async function selectPopupVariantWinner(installationId: string, campaignId: string, variantId: string): Promise<PopupCampaign> {
+  return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/variants/${encodeURIComponent(variantId)}/select-winner`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pop-up results (Phase 8I, extended Phase 8J) — campaign analytics + captured leads. The campaign-level stats
+// are lifetime totals, not a time series ("basic" MVP analytics is a dashboard number, not a chart) — the
+// separate timeseries call below is the chart-ready daily breakdown added in 8J. No attributed-revenue number
+// exists anywhere here, on purpose: no reliable purchase event exists yet for a real tenant.
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface PopupVariantStats {
+  variantId: string;
+  name: string;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+export interface PopupCampaignAssist { campaignId: string; campaignName: string; assistCount: number }
+export interface PopupCampaignStats {
+  campaignId: string;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+  variants: PopupVariantStats[];
+  /** How many of this campaign's own leads were submitted by a visitor who saw a different campaign's
+   * pop-up first (a raw touch count, not a revenue or weighted-credit model — see the file header). */
+  assistedLeadCount: number;
+  assistedByOtherCampaigns: PopupCampaignAssist[];
+}
+export interface PopupLead {
+  id: string;
+  versionId: string;
+  profileId: string;
+  fields: Record<string, string | boolean>;
+  createdAt: string;
+}
+
+export interface PopupStatsDay {
+  date: string;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+
+export interface PopupTriggerTypeStats {
+  triggerType: string;
+  campaignCount: number;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+export interface PopupAudienceKindStats {
+  audienceKind: string;
+  campaignCount: number;
+  impressions: number;
+  uniqueImpressions: number;
+  clicks: number;
+  leads: number;
+  conversionRate: number;
+}
+export interface PopupAnalyticsSummary {
+  byTriggerType: PopupTriggerTypeStats[];
+  byAudienceKind: PopupAudienceKindStats[];
+}
+
+export async function getPopupCampaignStats(installationId: string, campaignId: string): Promise<PopupCampaignStats> {
+  return fetchAPI<PopupCampaignStats>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/stats`);
+}
+export async function listPopupLeads(installationId: string, campaignId: string): Promise<PopupLead[]> {
+  const body = await fetchAPI<{ leads: PopupLead[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/leads`);
+  return body.leads;
+}
+export async function getPopupCampaignTimeseries(installationId: string, campaignId: string, opts: { days?: number; variantId?: string } = {}): Promise<PopupStatsDay[]> {
+  const params = new URLSearchParams();
+  if (opts.days !== undefined) params.set('days', String(opts.days));
+  if (opts.variantId !== undefined) params.set('variantId', opts.variantId);
+  const qs = params.toString();
+  const body = await fetchAPI<{ days: PopupStatsDay[] }>(
+    `/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/stats/timeseries${qs ? `?${qs}` : ''}`,
+  );
+  return body.days;
+}
+export async function getPopupAnalyticsSummary(installationId: string): Promise<PopupAnalyticsSummary> {
+  return fetchAPI<PopupAnalyticsSummary>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/analytics-summary`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pop-up templates (Phase 8E) — not installation-scoped: a fixed library of starting points, same design
+// document shape a hand-built campaign's draft has.
+// ---------------------------------------------------------------------------------------------------------------
+
+export type PopupTemplateCategory = 'acquisition' | 'conversion' | 'engagement' | 'retention';
+
+export interface PopupTemplate {
+  id: string;
+  category: PopupTemplateCategory;
+  name: string;
+  description: string;
+  format: PopupFormat;
+  document: PopupDesignDocument;
+}
+
+export async function listPopupTemplates(): Promise<PopupTemplate[]> {
+  const body = await fetchAPI<{ templates: PopupTemplate[] }>('/engage/website/popup-templates');
+  return body.templates;
 }
 
 /** Phase 8D.6C: images reusable across a popup/campaign's Image component, scoped to one installation

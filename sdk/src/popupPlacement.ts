@@ -26,7 +26,7 @@ export interface PlacementEvents {
   onImpression: () => void;
   onOpen: () => void;
   onDismiss: () => void;
-  onAction: (action: Record<string, unknown>, node: PopupNode) => void;
+  onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => void;
 }
 
 export interface CampaignInstance {
@@ -175,8 +175,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   };
 
   const ctx: RenderContext = {
-    onAction: (action, node) => {
-      events.onAction(action, node);
+    onAction: (action, node, fields) => {
+      events.onAction(action, node, fields);
       const type = action.type;
       if (type === 'close') dismiss();
       else if (type === 'next_step' || type === 'previous_step') advanceStep(type === 'next_step' ? 1 : -1);
@@ -188,10 +188,25 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
             else window.location.assign(url.toString());
           }
         } catch { /* a malformed URL is simply not navigated */ }
+      } else if (type === 'submit_form') {
+        // Optimistic: the visitor sees their own successMessage the instant they submit, regardless of
+        // network — the actual lead submission (popup.ts → runtime.ts's host.submitLead) is fire-and-
+        // forget and never blocks or reverses this. The real server-side acceptance/validation happens
+        // there; this is purely "did the browser accept this click", which it always does.
+        const successMessage = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
+        if (successMessage) showFormSuccess(node.id, successMessage);
       }
-      // submit_form intentionally does nothing yet — the lead-capture backend is Phase 8H.
     },
   };
+
+  function showFormSuccess(formNodeId: string, message: string): void {
+    const formEl = root.querySelector(`#ms-n-${cssEscape(formNodeId)}`);
+    if (!formEl) return;
+    const msg = document.createElement('p');
+    msg.className = 'ms-c-form-success';
+    msg.textContent = message;
+    formEl.replaceWith(msg);
+  }
 
   let stepIndex = 0;
   const steps = campaign.format === 'multi_step' ? (campaign.designDocument.root.children ?? []).filter((c) => c.type === 'step') : [];

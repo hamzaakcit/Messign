@@ -99,3 +99,26 @@ export async function consumePushSubscribeQuotaOn(c: PoolClient, orgId: string, 
   );
   return (r.rowCount ?? 0) > 0;
 }
+
+/**
+ * Consume one pop-up lead submission against the daily cap, on the caller's transaction (Phase 8H).
+ * Only a genuinely new lead counts — the dedup path (ON CONFLICT DO NOTHING on the unique visitor+campaign
+ * row in website_popup_leads) must not call this for a resubmission that resolves to the existing row.
+ */
+export async function consumePopupLeadQuotaOn(c: PoolClient, orgId: string, installationId: string, day: string, limit: number): Promise<boolean> {
+  if (!Number.isInteger(limit) || limit < 1) return false;
+  await c.query(
+    `INSERT INTO engage.website_quota_buckets (organization_id, installation_id, day, resolve_count, event_count, popup_lead_count)
+     VALUES ($1, $2, $3::date, 0, 0, 0)
+     ON CONFLICT (installation_id, day) DO NOTHING`,
+    [orgId, installationId, day],
+  );
+  const r = await c.query(
+    `UPDATE engage.website_quota_buckets
+        SET popup_lead_count = popup_lead_count + 1
+      WHERE organization_id = $1 AND installation_id = $2 AND day = $3::date AND popup_lead_count < $4
+      RETURNING popup_lead_count`,
+    [orgId, installationId, day, limit],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
