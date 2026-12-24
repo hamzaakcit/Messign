@@ -20,11 +20,14 @@ import { Experience } from './Experience';
 import { Global } from './Global';
 import { Lucy } from './Lucy';
 import { LucyStudio } from './LucyStudio';
+import { CustomerIntelligence } from './product/CustomerIntelligence';
+import { CustomerJourneys } from './product/CustomerJourneys';
 import { EmailMarketing } from './product/EmailMarketing';
+import { OnSiteMarketing } from './product/OnSiteMarketing';
 import { SmsMarketing } from './product/SmsMarketing';
 import { WebPush } from './product/WebPush';
 import { WhatsappMarketing } from './product/WhatsappMarketing';
-import { productPages } from '../../growth/previewLinks';
+import { productPages, type ProductSlug } from '../../growth/previewLinks';
 import { Solutions } from './Solutions';
 import { growthCopy } from './copy';
 import { refinementCopy } from './refinementCopy';
@@ -33,8 +36,11 @@ import { runner } from './media';
 const PublicPages = lazy(() => import('../../release/PublicReleaseRoutes').then((pages) => ({ default: pages.PublicReleaseRoutes })));
 
 // The release registry has no pages for these products yet, so the gallery matches and links their review pages itself.
-const productViews: Record<string, () => JSX.Element> = { email: EmailMarketing, whatsapp: WhatsappMarketing, sms: SmsMarketing, 'web-push': WebPush };
-const productPath = /^\/(en|tr)\/products\/(email|whatsapp|sms|web-push)$/;
+const productViews: Record<ProductSlug, () => JSX.Element> = {
+  email: EmailMarketing, whatsapp: WhatsappMarketing, sms: SmsMarketing, 'web-push': WebPush, 'on-site-marketing': OnSiteMarketing,
+  'customer-journeys': CustomerJourneys, 'customer-intelligence': CustomerIntelligence,
+};
+const productPath = new RegExp(`^/(en|tr)/products/(${Object.keys(productViews).join('|')})$`);
 const reviewHref: LinkResolver = (route, locale, anchor) => route && productPages[route] && ['en', 'tr'].includes(locale.id)
   ? `/${locale.segment}/products/${productPages[route]}${anchor ? `#${anchor}` : ''}` : navigationHref(route, locale, anchor);
 
@@ -83,7 +89,7 @@ function ReviewRoutes() {
   const isLucy = page.kind === 'page' && page.id === 'lucy' && ['en', 'tr'].includes(page.locale.id);
   const [, productSegment, productName] = productPath.exec(pathname) ?? [];
   const productLocale = RELEASE_LOCALES.find((entry) => entry.segment === productSegment);
-  const Product = productLocale && productViews[productName!];
+  const Product = productLocale && productViews[productName as ProductSlug];
   const shown = productLocale ?? (page.kind === 'page' ? page.locale : undefined);
   const auth = pathname === '/login' || pathname === '/signup';
   useEffect(() => {

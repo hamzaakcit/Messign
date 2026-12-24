@@ -10,7 +10,7 @@ import { LinkResolverContext } from '../navigation/linkResolver';
 import { navigationHref } from '../navigation/registry';
 import { RELEASE_ENABLED } from '../release/request';
 import { GROWTH_LOCALES } from './locales';
-import { previewHref } from './previewLinks';
+import { previewHref, type ProductSlug } from './previewLinks';
 import '../design-gallery/growth-canvas/base.css';
 import '../design-gallery/growth-canvas/growth.css';
 import '../design-gallery/growth-canvas/night.css';
@@ -24,7 +24,7 @@ const linkResolver = RELEASE_ENABLED ? navigationHref : previewHref;
  * /en and /tr addresses). They are not linked from the live site and are marked noindex. They are written in English and Turkish, so
  * only those two are offered.
  */
-export function PreviewPage({ name, children }: { name: 'growth' | 'lucy-studio' | 'products/email' | 'products/whatsapp' | 'products/sms' | 'products/web-push'; children: ReactNode }): JSX.Element {
+export function PreviewPage({ name, children }: { name: 'growth' | 'lucy-studio' | `products/${ProductSlug}`; children: ReactNode }): JSX.Element {
   const { pathname, search, hash } = useLocation();
   const segment = pathname.split('/')[1];
   const entry = GROWTH_LOCALES.find((item) => item.segment === segment) ?? GROWTH_LOCALES[0]!;

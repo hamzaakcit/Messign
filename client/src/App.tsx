@@ -35,6 +35,9 @@ const EmailMarketingPage = lazy(() => import('@/site/growth/EmailMarketingPage')
 const WhatsappPage = lazy(() => import('@/site/growth/WhatsappPage').then((m) => ({ default: m.WhatsappPage })));
 const SmsPage = lazy(() => import('@/site/growth/SmsPage').then((m) => ({ default: m.SmsPage })));
 const WebPushPage = lazy(() => import('@/site/growth/WebPushPage').then((m) => ({ default: m.WebPushPage })));
+const OnSitePage = lazy(() => import('@/site/growth/OnSitePage').then((m) => ({ default: m.OnSitePage })));
+const JourneysPage = lazy(() => import('@/site/growth/JourneysPage').then((m) => ({ default: m.JourneysPage })));
+const IntelligencePage = lazy(() => import('@/site/growth/IntelligencePage').then((m) => ({ default: m.IntelligencePage })));
 
 const AdminLayout = lazy(() => import('@/admin/layouts/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const AdminDashboard = lazy(() => import('@/admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -218,6 +221,12 @@ function App() {
           <Route key={path} path={path} element={<Suspense fallback={null}><SmsPage /></Suspense>} />)}
         {['/products/web-push', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/web-push`)].map((path) =>
           <Route key={path} path={path} element={<Suspense fallback={null}><WebPushPage /></Suspense>} />)}
+        {['/products/on-site-marketing', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/on-site-marketing`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><OnSitePage /></Suspense>} />)}
+        {['/products/customer-journeys', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-journeys`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><JourneysPage /></Suspense>} />)}
+        {['/products/customer-intelligence', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-intelligence`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><IntelligencePage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />

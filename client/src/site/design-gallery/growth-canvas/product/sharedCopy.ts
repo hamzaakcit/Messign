@@ -10,7 +10,7 @@ type Shared = {
   faqTitle: string;
   accessQuestion: Question;
   relatedTitle: string;
-  related: Record<'email' | 'whatsapp' | 'lucy' | 'developers', Related>;
+  related: Record<'email' | 'whatsapp' | 'webPush' | 'onSite' | 'journeys' | 'intelligence' | 'lucy' | 'developers', Related>;
   close: ProductPageContent['close'];
 };
 
@@ -29,6 +29,10 @@ export const sharedCopy: Record<'en' | 'tr', Shared> = {
     related: {
       email: card('email', 'Email Marketing', 'Write with Lucy and send one email to a segment that agreed to hear from you.', 'Explore Email Marketing'),
       whatsapp: card('whatsapp', 'WhatsApp Business', 'Templates Meta has approved, with a button back to your store.', 'Explore WhatsApp Business'),
+      webPush: card('webPush', 'Web Push', 'Browser notifications for visitors who said yes on your site.', 'Explore Web Push'),
+      onSite: card('onSiteMarketing', 'On-site Marketing', 'Ask for consent and see what visitors do on your store.', 'Explore On-site Marketing'),
+      journeys: card('journeys', 'Customer Journeys', 'Start from an event, wait, branch, and stop when the customer orders.', 'Explore Customer Journeys'),
+      intelligence: card('customerIntelligence', 'Customer Intelligence', 'One record per customer, and segments built from it.', 'Explore Customer Intelligence'),
       lucy: card('lucy', 'Lucy Studio', 'Content creation: the same campaign as email, social and message formats.', 'Explore Lucy Studio'),
       developers: card('developers', 'Developers', 'Send profiles and events from your store or application.', 'View the developer pages'),
     },
@@ -52,6 +56,10 @@ export const sharedCopy: Record<'en' | 'tr', Shared> = {
     related: {
       email: card('email', 'E-posta Pazarlaması', 'Lucy ile yazın, sizden haber almayı kabul eden segmente tek bir e-posta gönderin.', 'E-posta Pazarlamasını inceleyin'),
       whatsapp: card('whatsapp', 'WhatsApp Business', 'Meta onaylı şablonlar ve mağazanıza dönen bir düğme.', 'WhatsApp Business’ı inceleyin'),
+      webPush: card('webPush', 'Web Push', 'Sitenizde evet diyen ziyaretçilere tarayıcı bildirimleri.', 'Web Push’u inceleyin'),
+      onSite: card('onSiteMarketing', 'Site İçi Pazarlama', 'İzin isteyin ve ziyaretçilerin mağazanızda ne yaptığını görün.', 'Site İçi Pazarlamayı inceleyin'),
+      journeys: card('journeys', 'Müşteri Yolculukları', 'Bir olayla başlayın, bekleyin, dallanın ve müşteri sipariş verince durun.', 'Müşteri Yolculuklarını inceleyin'),
+      intelligence: card('customerIntelligence', 'Müşteri Analizi', 'Her müşteri için tek kayıt ve bu kayıtlardan kurulan segmentler.', 'Müşteri Analizini inceleyin'),
       lucy: card('lucy', 'Lucy Studio', 'İçerik üretimi: aynı kampanya e-posta, sosyal medya ve mesaj biçimlerinde.', 'Lucy Studio’yu inceleyin'),
       developers: card('developers', 'Geliştiriciler', 'Mağazanızdan veya uygulamanızdan profil ve olay gönderin.', 'Geliştirici sayfalarına bakın'),
     },

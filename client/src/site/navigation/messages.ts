@@ -61,7 +61,7 @@ export const enNavigation = {
   },
   items: {
     email: 'Email Marketing', whatsapp: 'WhatsApp Business', sms: 'SMS Marketing', push: 'Web Push',
-    popups: 'Smart Pop-ups', spin: 'Spin to Win', recommendations: 'Product Recommendations', aiSearch: 'AI Search',
+    onSiteMarketing: 'On-site Marketing', popups: 'Smart Pop-ups', spin: 'Spin to Win', recommendations: 'Product Recommendations', aiSearch: 'AI Search',
     socialProof: 'Social Proof', personalization: 'Personalization', journeys: 'Customer Journeys',
     triggers: 'Behavioral Triggers', campaignAutomation: 'Campaign Automation', abTesting: 'A/B Testing',
     segmentation: 'Segmentation', profiles: 'Customer Profiles', analytics: 'Analytics', attribution: 'Revenue Attribution',
@@ -131,7 +131,7 @@ export const trNavigation: Catalog = {
   },
   items: {
     email: 'E-posta pazarlaması', whatsapp: 'WhatsApp Business', sms: 'SMS pazarlaması', push: 'Web push bildirimleri',
-    popups: 'Akıllı açılır pencereler', spin: 'Çevir ve kazan', recommendations: 'Ürün önerileri', aiSearch: 'Yapay zekâ ile arama',
+    onSiteMarketing: 'Site içi pazarlama', popups: 'Akıllı açılır pencereler', spin: 'Çevir ve kazan', recommendations: 'Ürün önerileri', aiSearch: 'Yapay zekâ ile arama',
     socialProof: 'Sosyal kanıt', personalization: 'Kişiselleştirme', journeys: 'Müşteri yolculukları',
     triggers: 'Davranış tetikleyicileri', campaignAutomation: 'Kampanya otomasyonu', abTesting: 'A/B testleri',
     segmentation: 'Segmentasyon', profiles: 'Müşteri profilleri', analytics: 'Analiz', attribution: 'Gelir ilişkilendirme',

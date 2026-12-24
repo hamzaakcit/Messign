@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '@/App';
+import { decide, inSegment, sampleCustomers } from '@/site/design-gallery/growth-canvas/product/customerExample';
+import { journeyLog, journeySamples, orderRateDifference } from '@/site/design-gallery/growth-canvas/product/journeyExample';
 import { pushOutcome, pushQueued } from '@/site/design-gallery/growth-canvas/product/pushExample';
 import { plainTurkish, smsCount } from '@/site/design-gallery/growth-canvas/product/smsExample';
 import { whatsappAudience, whatsappOutcome } from '@/site/design-gallery/growth-canvas/product/whatsappExample';
@@ -46,6 +48,9 @@ const pages = [
   { path: 'whatsapp', demo: 'cart-to-order', steps: { en: ['Template', 'Conversation', 'Results'], tr: ['Şablon', 'Sohbet', 'Sonuçlar'] } },
   { path: 'sms', demo: 'brief-to-phone', steps: { en: ['Write', 'Length', 'On a phone'], tr: ['Yazın', 'Uzunluk', 'Telefonda'] } },
   { path: 'web-push', demo: 'yes-to-click', steps: { en: ['Opt in', 'Notification', 'Results'], tr: ['İzin', 'Bildirim', 'Sonuçlar'] } },
+  { path: 'on-site-marketing', demo: 'store-to-signal', steps: { en: ['Consent', 'The visit', 'Pop-up draft'], tr: ['İzin', 'Ziyaret', 'Pop-up taslağı'] } },
+  { path: 'customer-journeys', demo: 'seven-days', steps: { en: ['Set up', 'Seven days', 'Results'], tr: ['Kurulum', 'Yedi gün', 'Sonuçlar'] } },
+  { path: 'customer-intelligence', demo: 'one-customer', steps: { en: ['Customer', 'Segment', 'Message'], tr: ['Müşteri', 'Segment', 'Mesaj'] } },
 ] as const;
 
 describe.each(pages.flatMap((page) => (['en', 'tr'] as const).map((lang) => ({ ...page, lang }))))('/$lang/products/$path', ({ path, demo, steps, lang }) => {
@@ -111,8 +116,8 @@ describe.each(pages.flatMap((page) => (['en', 'tr'] as const).map((lang) => ({ .
     const hrefs = [...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!))]
       .filter((href) => href.startsWith('/'));
     page.unmount();
-    // The header's product menu leads to the other channel pages in the same language.
-    for (const product of ['email', 'whatsapp', 'sms', 'web-push']) expect(hrefs).toContain(`/${lang}/products/${product}`);
+    // The header's product menu leads to the other product pages in the same language.
+    for (const product of ['email', ...pages.map((entry) => entry.path)]) expect(hrefs).toContain(`/${lang}/products/${product}`);
     for (const href of hrefs) {
       const view = open(href);
       await waitFor(() => expect(view.container.querySelector('h1, [data-testid="login-email"]')).not.toBeNull(), { timeout: 5000 });
@@ -305,5 +310,137 @@ describe('Web Push example', () => {
     fireEvent.click(stepTab(container, 2));
     expect(results(container)).toEqual([pushOutcome.accepted, pushOutcome.clicked, pushOutcome.failed]);
     expect(results(container).reduce((sum, value) => sum + value, 0)).toBe(pushQueued);
+  });
+});
+
+describe('On-site example', () => {
+  const text = {
+    en: { reject: 'Reject non-essential', accept: 'Accept all', view: 'View the cream', cart: 'Add to cart', order: 'Place the order', all: 'Accepted all', top: 'Top', coupon: 'Coupon code', bar: 'Top bar', question: 'Can we publish a pop-up from Messign?', no: /^Not today\./ },
+    tr: { reject: 'Zorunlu olmayanları reddet', accept: 'Tümünü kabul et', view: 'Kremi inceleyin', cart: 'Sepete ekleyin', order: 'Siparişi verin', all: 'Tümünü kabul etti', top: 'Üstte', coupon: 'Kupon kodu', bar: 'Üst çubuk', question: 'Messign’den pop-up yayımlayabilir miyiz?', no: /^Bugün hayır\./ },
+  };
+  const press = (container: HTMLElement, name: string) => fireEvent.click(within(panel(container)).getByRole('button', { name }));
+  const recorded = (container: HTMLElement) => [...panel(container).querySelectorAll('.gc-site-log li')].map((li) => li.getAttribute('data-recorded'));
+
+  it.each(['en', 'tr'] as const)('records only what the visitor has agreed to (%s)', async (lang) => {
+    const t = text[lang];
+    const { container } = await openPage(`/${lang}/products/on-site-marketing`);
+    press(container, t.top);
+    expect(one(container, '.gc-site-stack').dataset.place).toBe('top');
+    press(container, t.reject);
+    await waitFor(() => expect(one(container, '#gc-site-saved')).toHaveFocus());
+
+    fireEvent.click(stepTab(container, 1));
+    press(container, t.view);
+    expect(recorded(container)).toEqual(['false', 'false']);
+    // A yes counts from then on; it does not bring back what came before it.
+    press(container, t.all);
+    press(container, t.cart);
+    press(container, t.order);
+    expect(recorded(container)).toEqual(['false', 'false', 'true', 'true']);
+    await waitFor(() => expect(one(container, '#gc-site-done')).toHaveFocus());
+  });
+
+  it.each(['en', 'tr'] as const)('lays out a pop-up that stays a draft (%s)', async (lang) => {
+    const t = text[lang];
+    const { container } = await openPage(`/${lang}/products/on-site-marketing`);
+    fireEvent.click(stepTab(container, 2));
+    expect(one(container, '.gc-site-popup').textContent).toContain('NIGHT10');
+    fireEvent.click(within(panel(container)).getByRole('checkbox', { name: t.coupon }));
+    expect(one(container, '.gc-site-popup').textContent).not.toContain('NIGHT10');
+    press(container, t.bar);
+    expect(one(container, '.gc-site-popup').dataset.format).toBe('bar');
+    expect(screen.getByText(t.question).closest('details')!.querySelector('p')!.textContent).toMatch(t.no);
+  });
+});
+
+describe('Customer Journeys example', () => {
+  const ids = (run: Parameters<typeof journeyLog>[0]) => journeyLog(run).map(({ id, day }) => `${id}@${day}`);
+
+  it('stops for an order only when it comes before the second message', () => {
+    expect(ids({ wait: 3, stopOnOrder: true, day: 2, orderedOn: null })).toEqual(['start@0', 'first@0']);
+    expect(ids({ wait: 3, stopOnOrder: true, day: 7, orderedOn: 2 })).toEqual(['start@0', 'first@0', 'order@2', 'stopped@2']);
+    expect(ids({ wait: 3, stopOnOrder: false, day: 7, orderedOn: 2 })).toEqual(['start@0', 'first@0', 'order@2', 'second@3', 'end@3']);
+    expect(ids({ wait: 3, stopOnOrder: true, day: 5, orderedOn: 5 })).toEqual(['start@0', 'first@0', 'second@3', 'end@3', 'order@5']);
+    // On the day of the second message, the message has already gone out.
+    expect(ids({ wait: 1, stopOnOrder: true, day: 1, orderedOn: 1 })).toEqual(['start@0', 'first@0', 'second@1', 'end@1', 'order@1']);
+  });
+
+  it('calls a difference clear only when its interval leaves out zero', () => {
+    const small = orderRateDifference(journeySamples.small);
+    const large = orderRateDifference(journeySamples.large);
+    expect(small.difference).toBeCloseTo(large.difference, 10);
+    expect(small).toMatchObject({ clear: false });
+    expect(small.low).toBeLessThan(0);
+    expect(large).toMatchObject({ clear: true });
+    expect(large.low).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { lang: 'en', approve: 'Approve', activate: 'Activate', wait: '1 day', next: 'Next day', order: 'Alex orders', reset: 'Back to day 0', email: 'Email only', unclear: 'No clear difference yet', clear: 'A clear difference', large: '10,000' },
+    { lang: 'tr', approve: 'Onayla', activate: 'Yayına al', wait: '1 gün', next: 'Sonraki gün', order: 'Deniz sipariş verir', reset: '0. güne dönün', email: 'Yalnızca e-posta', unclear: 'Henüz belirgin bir fark yok', clear: 'Belirgin bir fark var', large: '10.000' },
+  ])('goes from a draft through the week to the result ($lang)', async (t) => {
+    const { container } = await openPage(`/${t.lang}/products/customer-journeys`);
+    const press = (name: string) => fireEvent.click(within(panel(container)).getByRole('button', { name }));
+    const state = () => one(container, '#gc-jr-state').dataset.state;
+    const kinds = () => [...panel(container).querySelectorAll('.gc-jr-log li')].map((li) => li.getAttribute('data-kind'));
+    press(t.approve);
+    press(t.activate);
+    expect(state()).toBe('active');
+    await waitFor(() => expect(one(container, '#gc-jr-state')).toHaveFocus());
+    press(t.wait);
+    expect(state()).toBe('draft');
+
+    fireEvent.click(stepTab(container, 1));
+    press(t.order);
+    expect(kinds()).toEqual(['start', 'first', 'order', 'stopped']);
+    await waitFor(() => expect(one(container, '#gc-jr-status')).toHaveFocus());
+    press(t.reset);
+    for (let day = 0; day < 7; day += 1) press(t.next);
+    expect(within(panel(container)).getByRole('button', { name: t.next })).toBeDisabled();
+    expect(kinds()).toEqual(['start', 'first', 'second', 'end']);
+    expect(one(container, '[data-kind=second]').textContent).toContain('WhatsApp');
+    press(t.email);
+    expect(one(container, '[data-kind=second]').textContent).not.toContain('WhatsApp');
+
+    fireEvent.click(stepTab(container, 2));
+    expect(one(container, '.gc-jr-verdict').textContent).toContain(t.unclear);
+    press(t.large);
+    expect(one(container, '.gc-jr-verdict').textContent).toContain(t.clear);
+  });
+});
+
+describe('Customer Intelligence example', () => {
+  it('delays for quiet hours alone and blocks for anything else', () => {
+    expect(decide(true, 'day')).toEqual({ decision: 'sent', reasons: [] });
+    expect(decide(true, 'night')).toEqual({ decision: 'later', reasons: ['quiet_hours'] });
+    expect(decide(true, 'third').decision).toBe('blocked');
+    expect(decide(false, 'night')).toEqual({ decision: 'blocked', reasons: ['suppressed', 'no_consent', 'quiet_hours'] });
+  });
+
+  it('combines conditions with all or any, and needs at least one', () => {
+    const count = (...rule: [Parameters<typeof inSegment>[1], 'all' | 'any']) => sampleCustomers(0, true).filter((customer) => inSegment(customer, ...rule)).length;
+    expect(count(['spent', 'consent'], 'all')).toBe(3);
+    expect(count(['spent', 'consent'], 'any')).toBe(7);
+    expect(count([], 'all')).toBe(0);
+    expect(count([], 'any')).toBe(0);
+  });
+
+  it.each([
+    { lang: 'en', order: 'Order a jar', leave: 'Unsubscribe from email', before: '4 of 8 sample customers', after: '3 of 8 sample customers', blocked: 'Blocked' },
+    { lang: 'tr', order: 'Bir kavanoz sipariş et', leave: 'E-posta aboneliğinden çık', before: '8 örnek müşteriden 4 kişi', after: '8 örnek müşteriden 3 kişi', blocked: 'Engellendi' },
+  ])('carries a change in the record into the segment and the message ($lang)', async (t) => {
+    const { container } = await openPage(`/${t.lang}/products/customer-intelligence`);
+    const press = (name: string) => fireEvent.click(within(panel(container)).getByRole('button', { name }));
+    press(t.order);
+    fireEvent.click(stepTab(container, 1));
+    expect(one(container, '.gc-cu-count').textContent).toBe(t.before);
+    fireEvent.click(stepTab(container, 0));
+    press(t.leave);
+    await waitFor(() => expect(one(container, '#gc-cu-newest')).toHaveFocus());
+    fireEvent.click(stepTab(container, 1));
+    expect(one(container, '.gc-cu-count').textContent).toBe(t.after);
+    fireEvent.click(stepTab(container, 2));
+    expect(one(container, '.gc-cu-decision').dataset.decision).toBe('blocked');
+    expect(one(container, '.gc-cu-decision').textContent).toContain(t.blocked);
   });
 });
