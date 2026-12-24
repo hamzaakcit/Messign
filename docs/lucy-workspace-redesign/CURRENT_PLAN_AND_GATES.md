@@ -1,8 +1,10 @@
 # Current plan and decision gates
 
-**As of:** 2026-12-21 (Europe/Istanbul)  
+**As of:** 2026-12-24 (Europe/Istanbul)  
 **Project:** Messign Engage · Lucy Workspace Redesign  
 **Authority:** [MASTER_SPEC.md](./MASTER_SPEC.md), [MASTER_ROADMAP.md](./MASTER_ROADMAP.md), [OWNER_DECISIONS.md](./OWNER_DECISIONS.md), and [sprint contracts](./planning/SPRINT_DELIVERY_CONTRACTS.md). This is a living status companion, not a change to those decisions.
+
+**Repository access:** The repository is private. [Private review workflow](./evidence/sprint-06/refine/study/decision-desk/PRIVATE_REPO_REVIEW.md) documents authenticated evidence and local prototype preview. This changes access, not product scope or the visual gate.
 
 ## Exact position
 

@@ -1,12 +1,16 @@
 # Progress
 
-**Updated:** 2026-12-21
+**Updated:** 2026-12-24
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
 **Sprint status:** ARTIFACT DESK SELECTED — FINAL VISUAL BASELINE OPEN
 **Next sprint:** Sprint 07 has not started.
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
+
+## Private repository review · 2026-12-24
+
+The repository is private. Connected GitHub access to PRs, source and existing Actions evidence was verified. The [local-only review workflow](./evidence/sprint-06/refine/study/decision-desk/PRIVATE_REPO_REVIEW.md) replaces third-party HTML proxy preview. Existing screenshot links require repository access. The final visual baseline and Sprint 07 gate are unchanged; future CodeQL and deployment preview behavior must be checked on their next runs.
 
 ## Product-grounded composition checkpoint · 2026-12-21
 
