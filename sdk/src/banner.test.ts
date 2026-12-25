@@ -438,7 +438,7 @@ function shop(call: Call): Response {
   return json(200, { receiptId: RECEIPT, recordedAt: EXPIRES });
 }
 
-async function openBanner(payload?: unknown, options: OpenOptions = {}, handler = shop): Promise<Page> {
+async function openBanner(payload?: unknown, options: OpenOptions = {}, handler: (call: Call) => Response | Promise<Response> = shop): Promise<Page> {
   const page = open(handler, options);
   init(page);
   await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
@@ -522,6 +522,59 @@ describe('consent banner language', () => {
     expect(dialog.querySelector<HTMLElement>('.ms-policy')!.lang).toBe('de');
     // Uppercased by the stylesheet: under Turkish rules the name would read MESSİGN.
     expect(liveRoot(page)!.querySelector<HTMLElement>('.ms-badge span')!.lang).toBe('en');
+  });
+
+  const TR = 'Seçiminizi bu tarayıcıda saklarız.';
+  const EN = 'We keep your choice in this browser.';
+  const bilingual = (call: Call): Response => (pathOf(call) === POLICY ? json(200, policy({ policyText: `[tr]\n${TR}\n\n[en]\n${EN}` })) : shop(call));
+
+  it.each([['en', EN], ['tr', TR]])('shows the %s policy text in the bar and in the preferences', async (locale, text) => {
+    const page = await openBanner({ locale }, { lang: 'de' }, bilingual);
+    const shown = liveRoot(page)!.querySelector<HTMLElement>('.ms-text')!;
+    expect(shown.textContent).toBe(text);
+    expect(shown.lang).toBe(locale);
+    const full = (await openDialog(page)).querySelector<HTMLElement>('.ms-policy')!;
+    expect(full.textContent).toBe(text);
+    expect(full.lang).toBe(locale);
+  });
+
+  it('cuts a text over 300 characters in the bar and keeps all of it in the preferences', async () => {
+    const long = `${'a'.repeat(299)}bcd`;
+    const page = await openBanner({}, {}, (call) => (pathOf(call) === POLICY ? json(200, policy({ policyText: long })) : shop(call)));
+    expect(liveRoot(page)!.querySelector('.ms-text')!.textContent).toBe(`${'a'.repeat(299)}b…`);
+    expect((await openDialog(page)).querySelector('.ms-policy')!.textContent).toBe(long);
+  });
+
+  it('follows a page that changes its language without reloading, with one bar and one policy request', async () => {
+    const page = await openBanner({ locale: 'tr' }, {}, bilingual);
+    messign(page.window)('consentBanner', { locale: 'en' });
+    await until(() => byTestId(page, 'ms-accept-all')?.textContent === 'Accept all');
+    expect(liveRoot(page)!.querySelector('.ms-text')!.textContent).toBe(EN);
+    expect(hostOf(page).shadowRoot!.querySelector<HTMLElement>('.ms-root')!.lang).toBe('en');
+    expect(page.window.document.querySelectorAll('[data-messign-consent]')).toHaveLength(1);
+    expect(page.calls.filter((call) => pathOf(call) === POLICY)).toHaveLength(1);
+  });
+
+  it.each([[undefined], [{}], [{ locale: 'de' }]])('keeps the language on a second call with %j', async (payload) => {
+    const page = await openBanner({ locale: 'tr' }, {}, bilingual);
+    messign(page.window)('consentBanner', payload);
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(byTestId(page, 'ms-accept-all')?.textContent).toBe('Tümünü kabul et');
+  });
+
+  it('closes the redrawn bar when a choice was still being saved as the language changed', async () => {
+    let answer: (response: Response) => void = () => {};
+    const page = await openBanner({ locale: 'tr' }, {}, (call) => {
+      if (call.init.method === 'POST' && pathOf(call) !== RESOLVE) return new Promise<Response>((resolve) => { answer = resolve; });
+      return bilingual(call);
+    });
+    click(byTestId(page, 'ms-accept-all'));
+    await until(() => page.calls.some((call) => call.init.method === 'POST' && pathOf(call) !== RESOLVE));
+    messign(page.window)('consentBanner', { locale: 'en' });
+    await until(() => byTestId(page, 'ms-accept-all')?.textContent === 'Accept all');
+    answer(json(200, { receiptId: RECEIPT, recordedAt: EXPIRES }));
+    await until(() => liveRoot(page)!.querySelector('.ms-fab') !== null);
+    expect(liveRoot(page)!.querySelector('.ms-fab')!.getAttribute('aria-label')).toBe('Privacy preferences');
   });
 
   it('reports saving, withdrawal, and the persistent control in Turkish', async () => {

@@ -46,7 +46,7 @@ import {
   type TrackCommand,
   type VisitorIssued,
 } from './schema.js';
-import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
+import { bannerLocaleOf, mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
 import type { LeadOutcome, PushOptInOutcome } from './popupPlacement.js';
 import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
@@ -1206,12 +1206,13 @@ function bannerContext(): { siteKey: string; origin: string; prefix: string } | 
   return { siteKey, origin, prefix };
 }
 
-let bannerMounted = false;
+let mountedBanner: ReturnType<typeof mountConsentBanner> | null = null;
 let bannerStorageRefresh: (() => void) | null = null;
 
 /**
  * Explicit integration point, same convention as `visitor`: the loader, `init`,
- * and `enroll` never call it. A second call is ignored, like a second `init`.
+ * and `enroll` never call it. A second call never mounts a second bar; all it can
+ * do is change the language, for a page that switches language without reloading.
  * All reads and writes go through the existing policy fetch and consent command;
  * this only adds presentation on top.
  */
@@ -1221,11 +1222,12 @@ function onConsentBanner(payload: unknown): void {
     debug('ignored consentBanner');
     return;
   }
-  if (bannerMounted) {
-    debug('ignored duplicate consentBanner');
+  if (mountedBanner) {
+    const locale = bannerLocaleOf(payload);
+    if (locale) void mountedBanner.then((setLocale) => setLocale?.(locale));
+    else debug('ignored duplicate consentBanner');
     return;
   }
-  bannerMounted = true;
   const options = parseBannerOptions(payload);
   const key = consentStorageKey(SDK_MAJOR, ctx.origin, ctx.prefix);
   const host: BannerHost = {
@@ -1243,7 +1245,7 @@ function onConsentBanner(payload: unknown): void {
     },
     debug,
   };
-  void mountConsentBanner(host, options);
+  mountedBanner = mountConsentBanner(host, options);
 }
 
 /**

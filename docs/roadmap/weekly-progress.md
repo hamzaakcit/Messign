@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Consent bar in the visitor's language
+- **Why:** on the English pages of messign.com the consent bar showed only Turkish text, and it stayed Turkish when a visitor changed the language from the menu.
+- **Done:** a consent policy can hold a Turkish and an English text, published as one version (ADR-036). The bar shows the one in its language and follows the language menu. It cuts at 300 characters instead of 240, so neither messign.com text is cut.
+- **Owner step, after the deploy:** on the Messign website, publish the policy again with one text per language. Until then the bar shows the old text. Every visitor is asked to choose again, notification subscribers too. No migration and no server change.
+
 ## 2026-12-25 · messign.com live; the pop-up faults found on the way (WP 8N)
 - **Live:** messign.com runs Messign: consent bar, a Turkish and an English push opt-in pop-up, and a real push received in Chrome. Set up by hand in the app; nothing in the repo.
 - **Fixed, all found by using it:**
