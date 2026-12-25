@@ -261,7 +261,7 @@ export function createSesAdapter(deps: Partial<SesDeps> = {}): ChannelAdapter {
     },
 
     normalizeError(err: unknown): NormalizedError {
-      if (err instanceof AdapterError) return { kind: err.kind, code: err.code };
+      if (err instanceof AdapterError) return { kind: err.kind, code: err.code, ...(err.code === 'ses_throttled' ? { throttled: true } : {}) };
       return { kind: 'transient', code: 'unknown_error' };
     },
   };

@@ -33,6 +33,8 @@ export interface CreateMessageInput {
   /** Already rendered (WP-14). Email: {subject, html?, text?}. SMS and WhatsApp: {text} or {template, variables}. */
   content: Record<string, unknown>;
   maxAttempts?: number;
+  /** One of many made for a whole audience (a campaign, a scheduled segment): it goes after what single customers wait for. */
+  bulk?: boolean;
   /** The gate refuses to send after this many seconds (default 24 h, 60 s to 30 days). A message held by a kill switch
    *  is therefore not sent days later. */
   ttlSeconds?: number;
@@ -126,11 +128,11 @@ export async function createMessageOn(c: Tx, orgId: string, input: CreateMessage
       [orgId, input.channelAccountId, input.channel]);
     if (!acct.rows[0]) throw new MessageInputError('No active account of that channel for this tenant');
     const ins = await c.query(
-      `INSERT INTO engage.messages (organization_id, profile_id, channel, purpose, channel_account_id, provider, idempotency_key, request_hash, content, max_attempts, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, COALESCE($10, 5), now() + make_interval(secs => COALESCE($11, 86400)))
+      `INSERT INTO engage.messages (organization_id, profile_id, channel, purpose, channel_account_id, provider, idempotency_key, request_hash, content, max_attempts, expires_at, send_priority)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, COALESCE($10, 5), now() + make_interval(secs => COALESCE($11, 86400)), $12)
        ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING ${COLS}`,
       [orgId, input.profileId, input.channel, input.purpose, input.channelAccountId, acct.rows[0].provider, input.idempotencyKey, hash,
-        JSON.stringify(input.content), input.maxAttempts ?? null, input.ttlSeconds ?? null]);
+        JSON.stringify(input.content), input.maxAttempts ?? null, input.ttlSeconds ?? null, input.bulk ? 2 : input.purpose === 'transactional' ? 0 : 1]);
     if (ins.rows[0]) return { message: toRow(ins.rows[0]), created: true };
     const existing = await c.query(
       `SELECT ${COLS}, request_hash FROM engage.messages WHERE organization_id = $1 AND idempotency_key = $2`, [orgId, input.idempotencyKey]);

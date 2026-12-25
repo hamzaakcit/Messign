@@ -12,6 +12,8 @@ type Tx = Parameters<Parameters<typeof withEngageTenant>[1]>[0];
 export interface EnrollInput {
   journeyId: string; versionId: string; profileId: string; kind: 'event' | 'api' | 'segment' | 'date'; key: string;
   requestHash: string | null; payload: Record<string, unknown>; enteredAt: Date; definition: JourneyDefinition; now: Date;
+  /** One of a whole audience (a campaign, a scheduled segment): it waits behind what single customers started. */
+  bulk?: boolean;
 }
 export type EnrollOutcome = { id: string } | { refused: 'already_in_journey' | 're_entry_not_allowed' };
 
@@ -34,11 +36,11 @@ export async function enroll(c: Tx, orgId: string, e: EnrollInput): Promise<Enro
   const cohort = drawCohort(e.definition.holdout_percent ?? DEFAULT_HOLDOUT_PERCENT);
   const r = await c.query<{ id: string }>(
     `INSERT INTO engage.enrollments (organization_id, journey_id, journey_version_id, profile_id, trigger_kind, trigger_key,
-       request_hash, payload, entered_at, current_step, next_run_at, cohort)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12)
+       request_hash, payload, entered_at, current_step, next_run_at, cohort, is_bulk)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13)
      ON CONFLICT DO NOTHING RETURNING id`,
     [orgId, e.journeyId, e.versionId, e.profileId, e.kind, e.key, e.requestHash, JSON.stringify(e.payload), e.enteredAt,
-      e.definition.steps[0]!.id, e.now, cohort]);
+      e.definition.steps[0]!.id, e.now, cohort, e.bulk === true]);
   return r.rows[0] ? { id: r.rows[0].id } : { refused: 'already_in_journey' };
 }
 

@@ -82,6 +82,20 @@ export const SEEDERS: Record<string, Seeder> = {
       [org, `seed-${org}-${Math.random()}`, DUMMY]);
   },
   messages: async (c, org) => { await seedMessage(c, org); },
+  // Written only by the trigger on messages: an allowed message with a cost makes its row.
+  spend_buckets: async (c, org) => {
+    const p = await seedProfile(c, org);
+    await c.query(
+      `INSERT INTO engage.messages (organization_id, profile_id, channel, purpose, channel_account_id, provider, idempotency_key, request_hash, content, gate_allowed_at, cost_estimate_minor, currency)
+       SELECT $1, $2, a.channel, 'marketing', a.id, 'mock', $3, repeat('0', 64), '{}'::jsonb, now(), 1, 'TRY'
+         FROM engage.channel_accounts a WHERE a.organization_id = $1 AND a.channel = 'email' LIMIT 1`, [org, p, `seed-${Math.random()}`]);
+  },
+  account_pace: async (c, org) => {
+    const a = await c.query<{ id: string }>(
+      `INSERT INTO engage.channel_accounts (organization_id, channel, provider, mode, label, secret_ciphertext, wrapped_data_key, key_id, secret_fingerprint)
+       VALUES ($1, 'email', 'mock', 'test', $2, $3, $3, 'k1', 'seed') RETURNING id`, [org, `pace-${org}-${Math.random()}`, DUMMY]);
+    await c.query('INSERT INTO engage.account_pace (organization_id, channel_account_id) VALUES ($1, $2)', [org, a.rows[0]!.id]);
+  },
   message_events: async (c, org) => {
     const m = await seedMessage(c, org);
     // The event trigger insists on a tenant context (the other seeders are only checked by RLS, which the admin bypasses).
