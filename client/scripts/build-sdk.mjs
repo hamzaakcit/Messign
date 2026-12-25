@@ -77,6 +77,8 @@ const runtimeName = `messign.${hash}.js`;
 const loader = loaderSource(runtimeName);
 fs.writeFileSync(path.join(outDir, runtimeName), js);
 fs.writeFileSync(path.join(outDir, popupChunkName), popupChunkJs);
+// The same file under a fixed name, for a runtime whose own chunk a newer deploy has removed.
+fs.writeFileSync(path.join(outDir, 'messign-popups.js'), popupChunkJs);
 fs.writeFileSync(path.join(outDir, 'loader.js'), loader);
 
 // The service worker (Phase 7b) is not loaded by the loader above — the tenant copies it to their own

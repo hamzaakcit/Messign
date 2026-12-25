@@ -9,11 +9,17 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Before a large shop goes live:** set the limits per website from measured traffic, the daily resolve limit too.
 - No migration, no new setting.
 
+## 2026-12-25 · Pop-ups keep working right after a site update (WP 8P)
+- **Why:** after a deploy that changed the pop-up code, a visitor who had been on the site in the last five minutes saw no pop-ups: the browser still had the old Messign file, which asked for a pop-up file that was gone. Every shop with Messign was affected.
+- **Done:** browsers keep the pop-up file as they keep the main one, and the site code falls back to the current pop-up file under a fixed name (ADR-028, point 7).
+- **Good to know:** the deploy that brings this fix can still have the gap once, because the files browsers hold now do not know the fallback.
+- No server change, no migration, no new setting.
+
 ## 2026-12-25 · AI chooses the look of a pop-up too (WP 8O)
 - **Why:** "Write with AI" ignored "Porsche design": every draft was the same white window with a black button.
 - **Done:** the AI picks colours and corners when the description mentions a look, a style or a brand (ADR-037). Text that could not be read becomes black or white. Without such a wish the pop-up stays plain.
 - **By hand too:** a button has a colour, text colour and corner radius in the editor. A background on the root component now fills the whole pop-up instead of a box inside a white frame.
-- **Not tried yet:** the new instructions with the real model. Try it on messign.com after the deploy.
+- **Tried on messign.com with the real model:** "Porsche design" gave a black pop-up with white text, a red button and square corners.
 - No migration, no new setting.
 
 ## 2026-12-25 · Consent bar in the visitor's language

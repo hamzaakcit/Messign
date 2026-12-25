@@ -58,6 +58,12 @@ declare const __MESSIGN_POPUP_CHUNK__: string;
 const API_ORIGIN: string = __MESSIGN_API_ORIGIN__;
 const SDK_MAJOR: string = __MESSIGN_SDK_MAJOR__;
 const POPUP_CHUNK: string = __MESSIGN_POPUP_CHUNK__;
+/**
+ * The newest pop-up chunk, under a name that never changes. A deploy removes the file `POPUP_CHUNK` names, while a browser
+ * can keep this runtime for as long as it keeps the loader (five minutes), and an open page for longer. So the global in
+ * popup-entry.ts must keep working with the runtime of the release before.
+ */
+const POPUP_CHUNK_CURRENT = 'messign-popups.js';
 /** Resolved from the loader's own `<script data-messign-runtime="1" src="...">` tag, which stays in the
  * DOM after it runs — so the lazily-loaded popup chunk can be resolved relative to wherever *this*
  * runtime file was actually served from, not a hardcoded host. Reading the tagged element rather than
@@ -1348,25 +1354,33 @@ function ensurePopupChunk(onReady: () => void): void {
   }
   popupChunkState = 'loading';
   pendingPopupChunkCallbacks.push(onReady);
+  loadPopupFile(POPUP_CHUNK, () => {
+    debug('popups chunk gone, loading the current one');
+    loadPopupFile(POPUP_CHUNK_CURRENT, popupChunkFailed);
+  });
+}
+
+function popupChunkFailed(): void {
+  popupChunkState = 'failed';
+  pendingPopupChunkCallbacks.length = 0;
+  debug('popups chunk failed to load');
+}
+
+function loadPopupFile(file: string, onFail: () => void): void {
   try {
     const el = document.createElement('script');
     el.async = true;
-    el.src = new URL(POPUP_CHUNK, RUNTIME_BASE).href;
+    el.src = new URL(file, RUNTIME_BASE ?? undefined).href;
     el.setAttribute('data-messign-popup-chunk', '1');
     el.onload = () => {
       popupChunkState = 'ready';
       const callbacks = pendingPopupChunkCallbacks.splice(0);
       callbacks.forEach((cb) => cb());
     };
-    el.onerror = () => {
-      popupChunkState = 'failed';
-      pendingPopupChunkCallbacks.length = 0;
-      debug('popups chunk failed to load');
-    };
+    el.onerror = onFail;
     (document.head || document.documentElement).appendChild(el);
   } catch {
-    popupChunkState = 'failed';
-    pendingPopupChunkCallbacks.length = 0;
+    popupChunkFailed();
   }
 }
 const pendingPopupChunkCallbacks: Array<() => void> = [];
