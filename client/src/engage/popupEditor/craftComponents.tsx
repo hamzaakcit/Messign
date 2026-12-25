@@ -1,7 +1,9 @@
 import React from 'react';
 import { useNode, type UserComponent } from '@craftjs/core';
+import { popupNodeStyle } from '../../../../sdk/src/popupLook.js';
 import { UNKNOWN_RESOLVED_NAME } from './craftSchema.js';
 import { rulesForComponentType } from './structuralRules.js';
+import { useCanvasIsPhone } from './FormatCanvas.js';
 import { useStepIsolation } from './stepIsolation.js';
 
 /**
@@ -18,39 +20,32 @@ function connectRef<T extends HTMLElement>(connect: (el: T) => T, drag: (el: T) 
   return (el: T | null) => { if (el) connect(drag(el)); };
 }
 
-/** The same align/color/background/borderRadius/padding map `popupRender.ts`'s `applyBaseStyle` applies in
- * production — kept here as an approximation for canvas feedback (spec §15), never as a second rendering
- * engine: pixel-accurate parity against the real renderer is 8D.7's job, not this file's. */
-function baseStyle(props: { align?: unknown; color?: unknown; background?: unknown; borderRadius?: unknown; padding?: unknown }): React.CSSProperties {
-  const style: React.CSSProperties = {};
-  if (typeof props.align === 'string' && ['left', 'center', 'right'].includes(props.align)) style.textAlign = props.align as 'left' | 'center' | 'right';
-  if (typeof props.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(props.color)) style.color = props.color;
-  if (typeof props.background === 'string' && /^#[0-9a-fA-F]{6}$/.test(props.background)) style.backgroundColor = props.background;
-  if (typeof props.borderRadius === 'number') style.borderRadius = `${Math.max(0, Math.min(64, props.borderRadius))}px`;
-  if (typeof props.padding === 'number') style.padding = `${Math.max(0, Math.min(200, props.padding))}px`;
-  return style;
-}
+/** The website's own style for a component (sdk/src/popupLook.ts), so a size or colour looks the same here as there. */
+const baseStyle = (type: string, props: object): React.CSSProperties => popupNodeStyle(type, props as Record<string, unknown>) as React.CSSProperties;
+/** What a browser gives a heading without a size of its own; the app's own stylesheet takes that away. */
+const HEADING_SIZE = ['2em', '1.5em', '1.17em', '1em', '0.83em', '0.67em'];
 
 const Heading: UserComponent<{ text?: string; level?: number; align?: string; color?: string }> = (props) => {
   const { text = 'Heading', level = 2 } = props;
   const { connectors: { connect, drag } } = useNode();
   const Tag = (`h${Math.min(6, Math.max(1, level))}` as unknown) as 'h1';
-  return <Tag ref={connectRef(connect, drag)} style={baseStyle(props)}>{text}</Tag>;
+  return <Tag ref={connectRef(connect, drag)} style={{ fontSize: HEADING_SIZE[Math.min(6, Math.max(1, level)) - 1], fontWeight: 700, ...baseStyle('heading', props) }}>{text}</Tag>;
 };
 Heading.craft = { displayName: 'Heading', props: { text: 'Heading', level: 2 }, rules: rulesForComponentType() };
 
 const Text: UserComponent<{ text?: string; align?: string; color?: string }> = (props) => {
   const { text = 'Text' } = props;
   const { connectors: { connect, drag } } = useNode();
-  return <p ref={connectRef(connect, drag)} style={baseStyle(props)}>{text}</p>;
+  return <p ref={connectRef(connect, drag)} style={baseStyle('text', props)}>{text}</p>;
 };
 Text.craft = { displayName: 'Text', props: { text: 'Text' }, rules: rulesForComponentType() };
 
-const ImageComponent: UserComponent<{ src?: string; alt?: string; objectFit?: string }> = ({ src, alt = '', objectFit }) => {
+const ImageComponent: UserComponent<{ src?: string; alt?: string; objectFit?: string }> = (props) => {
+  const { src, alt = '', objectFit } = props;
   const { connectors: { connect, drag } } = useNode();
   const fit = objectFit === 'cover' || objectFit === 'contain' ? objectFit : undefined;
   return src
-    ? <img ref={connectRef(connect, drag)} src={src} alt={alt} style={{ maxWidth: '100%', objectFit: fit }} />
+    ? <img ref={connectRef(connect, drag)} src={src} alt={alt} style={{ maxWidth: '100%', objectFit: fit, ...baseStyle('image', props) }} />
     : <div ref={connectRef(connect, drag)} style={{ padding: 24, textAlign: 'center', border: '1px dashed #ccc', color: '#888' }}>Image</div>;
 };
 ImageComponent.craft = { displayName: 'Image', props: { src: '', alt: '' }, rules: rulesForComponentType() };
@@ -63,7 +58,7 @@ const BUTTON_STYLE: Record<string, React.CSSProperties> = {
 const ButtonComponent: UserComponent<{ label?: string; action?: unknown; style?: string; background?: string; color?: string; borderRadius?: number }> = (props) => {
   const { label = 'Button', style } = props;
   const { connectors: { connect, drag } } = useNode();
-  return <button type="button" ref={connectRef(connect, drag)} style={{ ...(BUTTON_STYLE[style ?? 'primary'] ?? BUTTON_STYLE.primary), ...baseStyle(props) }}>{label}</button>;
+  return <button type="button" ref={connectRef(connect, drag)} style={{ ...(BUTTON_STYLE[style ?? 'primary'] ?? BUTTON_STYLE.primary), ...baseStyle('button', props) }}>{label}</button>;
 };
 ButtonComponent.craft = { displayName: 'Button', props: { label: 'Button', action: { type: 'close' } }, rules: rulesForComponentType() };
 
@@ -123,10 +118,12 @@ ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'w
 
 const Container: UserComponent<{ children?: React.ReactNode; background?: string; color?: string; borderRadius?: number; padding?: number }> = (props) => {
   const { children } = props;
-  const { connectors: { connect, drag } } = useNode();
+  const { id, connectors: { connect, drag } } = useNode();
+  // The frame around the root has the gradient (FormatCanvas.tsx), as the panel does on the website.
+  const plain = id === 'ROOT' && (props as { backgroundEnd?: string }).backgroundEnd ? { background: 'transparent' } : {};
   const empty = React.Children.count(children) === 0;
   return (
-    <div ref={connectRef(connect, drag)} style={{ minHeight: 24, ...baseStyle(props) }}>
+    <div ref={connectRef(connect, drag)} style={{ minHeight: 24, ...baseStyle('container', props), ...plain }}>
       {empty
         ? <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13, border: '1px dashed #ddd', borderRadius: 6 }}>Drag or click a component to add it here</div>
         : children}
@@ -135,9 +132,10 @@ const Container: UserComponent<{ children?: React.ReactNode; background?: string
 };
 Container.craft = { displayName: 'Container', isCanvas: true, props: {}, rules: rulesForComponentType() };
 
-const Columns: UserComponent<{ count?: number; children?: React.ReactNode }> = ({ count = 2, children }) => {
+const Columns: UserComponent<{ count?: number; children?: React.ReactNode }> = (props) => {
   const { connectors: { connect, drag } } = useNode();
-  return <div ref={connectRef(connect, drag)} style={{ display: 'grid', gridTemplateColumns: `repeat(${count}, 1fr)`, gap: 12 }}>{children}</div>;
+  const stack = useCanvasIsPhone() && (props as { stackOnPhone?: boolean }).stackOnPhone === true;
+  return <div ref={connectRef(connect, drag)} style={{ ...baseStyle('columns', { count: 2, ...props }), ...(stack ? { gridTemplateColumns: '1fr' } : {}) }}>{props.children}</div>;
 };
 Columns.craft = { displayName: 'Columns', isCanvas: true, props: { count: 2 }, rules: rulesForComponentType() };
 

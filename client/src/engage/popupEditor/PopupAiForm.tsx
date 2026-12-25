@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { draftPopupWithAi, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { briefProblem, reasonText } from '../copyDraftText';
+import { ImagePropertyField } from './propertyControls';
 import { Button, ErrorLine, Field, Select, inputClass } from '../ui';
 
 /**
@@ -25,8 +26,9 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   const [brief, setBrief] = useState('');
   const [language, setLanguage] = useState<'tr' | 'en'>('tr');
   const [link, setLink] = useState('');
+  const [picture, setPicture] = useState('');
   const draft = useMutation({
-    mutationFn: () => draftPopupWithAi(installation.id, { brief: brief.trim(), language, ...(link.trim() ? { link: link.trim() } : {}) }),
+    mutationFn: () => draftPopupWithAi(installation.id, { brief: brief.trim(), language, ...(link.trim() ? { link: link.trim() } : {}), ...(picture ? { imageUrl: picture } : {}) }),
     onSuccess: onCreated,
   });
   const problem = brief.trim() ? briefProblem(brief) : null;
@@ -34,7 +36,7 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   return (
     <div className="space-y-3 rounded-lg border border-app-border bg-app-card p-4" data-testid="popup-ai-form">
       <p className="text-sm text-app-muted">
-        Describe the pop-up and, if you like, how it should look: colors, a style or a mood. You get a draft to edit, and visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
+        Describe the offer and, if you like, how it should look: colors, a style or a mood. The AI writes the text and chooses a layout, colors and a font. You get a draft to edit, and visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
       </p>
       <Field label="What should the pop-up say and do?">
         <textarea
@@ -52,6 +54,10 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
           <input className={inputClass} type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://shop.example/sale" data-testid="popup-ai-link" />
         </Field>
       </div>
+      <ImagePropertyField
+        label="Picture (optional). It goes into the design and is not sent to the AI model." value={picture} installationId={installation.id}
+        onCommit={setPicture} onReset={picture ? () => setPicture('') : undefined} testId="popup-ai-picture"
+      />
       <p className="text-xs text-app-muted">Without a page, the button closes the pop-up. In a pop-up with a form, the button sends the form.</p>
       <ErrorLine error={draft.error} />
       {Array.isArray(reasons) && (

@@ -549,7 +549,7 @@ export async function createPopupCampaign(installationId: string, input: CreateP
   });
 }
 /** A new draft campaign that AI writes from a description (WP 8K). */
-export async function draftPopupWithAi(installationId: string, input: { brief: string; language: 'tr' | 'en'; link?: string }): Promise<PopupCampaign> {
+export async function draftPopupWithAi(installationId: string, input: { brief: string; language: 'tr' | 'en'; link?: string; imageUrl?: string }): Promise<PopupCampaign> {
   return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/ai-draft`, {
     method: 'POST',
     body: JSON.stringify(input),
