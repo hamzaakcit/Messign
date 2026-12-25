@@ -774,5 +774,36 @@ test.describe('pop-up editor: writing text', () => {
     const [tab] = await Promise.all([context.waitForEvent('page'), page.getByTestId('popup-preview-on-site').click()]);
     await expect(tab.getByRole('heading', { name: 'The shop' })).toBeVisible();
     expect(await tab.evaluate(() => window.opener)).toBeNull();
+
+    // A design with a coloured side (ADR-038), as "Write with AI" makes it: the server keeps it, and the canvas and the
+    // preview both put the side next to the words on a computer and above them on a phone.
+    const id = await page.evaluate(async (name) => {
+      const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string, o?: RequestInit) => Promise<Record<string, unknown>> };
+      const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string }> };
+      const base = (i: { id: string }) => `/engage/website/installations/${i.id}/popup-campaigns`;
+      const lists = await Promise.all(installations.map(async (i) => ({ i, list: (await fetchAPI(base(i))).campaigns as Array<{ name: string }> })));
+      const text = (textId: string, type: string, props: object) => ({ id: textId, type, props });
+      const side = { id: 'side', type: 'container', props: { background: '#d5001c', backgroundEnd: '#7a0010', color: '#ffffff', padding: 28, align: 'center', vertical: 'center' }, children: [text('offer', 'heading', { text: '%10', level: 3, fontSize: 72, weight: 'heavy' })] };
+      const words = { id: 'words', type: 'container', props: { padding: 32 }, children: [text('title', 'heading', { text: 'First order', level: 2, fontSize: 32, weight: 'bold' }), text('go', 'button', { label: 'Shop now', action: { type: 'close' }, fullWidth: true, size: 'large' })] };
+      const root = { id: 'root', type: 'container', props: { background: '#0e0e10', color: '#f5f5f5', font: 'condensed', width: 'wide', edgeToEdge: true }, children: [{ id: 'cols', type: 'columns', props: { count: 2, gap: 0, ratio: 'narrow_first', stackOnPhone: true }, children: [side, words] }] };
+      return (await fetchAPI(base(lists.find((l) => l.list.some((c) => c.name === name))!.i), { method: 'POST', body: JSON.stringify({ name: `${name} designed`, format: 'centered_modal', designDocument: { schemaVersion: 'popup-v1', root } }) })).id as string;
+    }, `Preview ${suffix}`);
+    await page.goto('/marketing');
+    await openPopupList(page);
+    await page.getByTestId(`popup-row-${id}`).click();
+    const frame = page.frameLocator('[data-testid="preview-frame"]');
+    const sideBySide = async (scope: { getByRole: Page['getByRole'] }): Promise<boolean> => {
+      const [offer, title] = await Promise.all(['%10', 'First order'].map((name) => scope.getByRole('heading', { name }).boundingBox()));
+      return offer!.x + offer!.width <= title!.x;
+    };
+    await expect(panel.getByRole('heading', { name: '%10' })).toHaveCSS('font-size', '72px');
+    expect(await sideBySide(panel)).toBe(true);
+    if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-designed.png') });
+    await page.getByTestId('toolbar-preview').click();
+    await expect(frame.getByRole('heading', { name: '%10' })).toHaveCSS('font-size', '72px');
+    expect(await sideBySide(frame)).toBe(true);
+    await page.getByTestId('preview-viewport-mobile').click();
+    await expect.poll(() => sideBySide(frame)).toBe(false);
+    if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-designed-phone.png') });
   });
 });

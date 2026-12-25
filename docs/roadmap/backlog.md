@@ -79,6 +79,27 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 | 8O | AI chooses the look of a pop-up; colours for buttons and the whole pop-up in the editor | P1 | done (2026-12-25, ADR-037; tried on messign.com with the real model) | A described style gives a matching, readable draft that a person can change |
 | 8P | Pop-ups missing for up to five minutes after a site update | P0 | done (2026-12-25, ADR-028 point 7) | A browser with the previous Messign files still shows pop-ups after a deploy |
 
+### Pop-ups and push, second round (PX)
+
+Detail: `popup-push-journey-roadmap.md`. Next: PX-02.
+
+| WP | Title | Pri | Status | Acceptance (short) |
+|---|---|---|---|---|
+| PX-01 | AI pop-ups that look designed | P0 | done (2026-12-25, ADR-038; to be tried with the real model once live) | Layouts, pictures, fonts and sizes; readable on phone and computer |
+| PX-02 | Push: seen, not just accepted; help when a test is not visible | P0 | todo | A push hidden by the computer is explained on the screen |
+| PX-03 | Brand look per website | P1 | todo | A new pop-up carries the brand without being asked |
+| PX-04 | AI: three versions, then changes in words | P1 | todo | From description to a pop-up they like, without the properties panel |
+| PX-05 | Templates you can see, redrawn, TR and EN | P1 | todo | Every card shows what the visitor will see |
+| PX-06 | Push composer: AI, picture picker, previews, drafts | P1 | todo | Nobody types an image address or an action id |
+| PX-07 | Quiet hours, weekly limit per person, time zone | P1 | todo | A campaign cannot pass the limit |
+| PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | todo | The screen shows where people drop out |
+| PX-09 | Push as a journey step; welcome push | P1 | todo | A new subscriber gets the welcome push by itself |
+| PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |
+| PX-11 | A pop-up answer starts a journey; one code per person | P2 | todo | Subscribe, get the code, get a reminder |
+| PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |
+| PX-13 | A/B test for push | P2 | todo | No winner is named on chance |
+| PX-14 | Real-device checks | P1 | todo | Every supported browser has a date and a device |
+
 ## Public Experiment Center
 
 Design, scope and acceptance are in [the Experiment Center roadmap](../public-site/experiment-center-roadmap.md). Each package is scoped to a session.

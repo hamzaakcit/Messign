@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Plan for pop-ups and push, and AI pop-ups that look designed (PX-01)
+- **Plan:** `popup-push-journey-roadmap.md`, 14 packages from making a pop-up to measuring an order.
+- **"The push is not received":** it was. Google accepted it and Chrome on the Mac held it as shown; the Mac most likely hides Chrome's notifications. Our screen gives no hint of that: PX-02.
+- **Done, PX-01 (ADR-038):** pop-ups can have a coloured side or band, a picture, gradients, four fonts, text sizes and full-width buttons, all changeable in the editor. "Write with AI" chooses a layout, a large offer line, a font and colours, and takes a picture from the library. Text that could not be read is corrected.
+- **Also changes published pop-ups:** announcement bars use one line where there is room, and a window has no blue focus line around it.
+- **Checked:** ten sample designs in a real browser at computer and phone size. Not yet with the real AI model: that needs the live site.
+- No migration, no new setting. Next: PX-02 (needs a migration).
+
 ## 2026-12-25 · Pop-ups keep working right after a site update (WP 8P)
 - **Why:** after a deploy that changed the pop-up code, a visitor who had been on the site in the last five minutes saw no pop-ups: the browser still had the old Messign file, which asked for a pop-up file that was gone. Every shop with Messign was affected.
 - **Done:** browsers keep the pop-up file as they keep the main one, and the site code falls back to the current pop-up file under a fixed name (ADR-028, point 7).

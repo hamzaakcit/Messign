@@ -1,5 +1,5 @@
 import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, type RenderContext } from './popupRender.js';
-import { popupLook } from './popupLook.js';
+import { POPUP_WIDTHS, popupLook } from './popupLook.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -87,9 +87,11 @@ const Z = 2147482000;
 
 const CSS = `
 :host { all: initial; }
-* { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+* { box-sizing: border-box; font-family: var(--ms-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); }
 .ms-overlay { position: fixed; inset: 0; z-index: ${Z}; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); }
 .ms-panel { background: #fff; color: #111; border-radius: 12px; padding: 24px; max-width: 480px; width: calc(100% - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; }
+/* The window takes the focus so that the keyboard and a screen reader start in it. It is not a control, so no line around it. */
+.ms-panel:focus { outline: none; }
 .ms-panel.ms-fullscreen { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
 .ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
@@ -97,12 +99,15 @@ const CSS = `
 /* 72px: the consent control (banner.ts) keeps the bottom left corner. */
 .ms-anchored.ms-floating-notification { left: 16px; bottom: 72px; max-width: 320px; padding: 12px; }
 .ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 44px 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+/* The words, the code and the button next to each other: a bar is one line where there is room for one. */
+.ms-bar > [data-ms-body] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; }
+.ms-bar > [data-ms-body] > * { margin-top: 4px !important; margin-bottom: 4px !important; }
 .ms-bar.ms-top { top: 0; }
 .ms-bar.ms-bottom { bottom: 0; }
 .ms-embedded { position: static; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
 .ms-fab { position: fixed; right: 16px; bottom: 16px; z-index: ${Z}; width: 56px; height: 56px; border-radius: 50%; background: #111; color: #fff; border: none; font-size: 20px; cursor: pointer; }
 .ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; color: inherit; }
-.ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
+.ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 14px; line-height: 1.4; }
 .ms-coupon { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #999; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .ms-coupon code { font-weight: 700; letter-spacing: 1px; }
 button { cursor: pointer; }
@@ -121,7 +126,10 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 .ms-dark .ms-form-error { color: #ffb4ab; }
 .ms-light .ms-form-error { color: #b00020; }
 .ms-c-email_field, .ms-c-phone_field, .ms-c-input_field { display: block; margin: 8px 0; font-size: 14px; }
-.ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 8px; background: #fff; color: #111; font-size: 16px; }
+.ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: var(--ms-field-radius, 8px); background: #fff; color: #111; font-size: 16px; }
+.ms-edge { padding: 0; overflow: hidden auto; }
+/* Over a picture or a coloured side the cross needs a ground of its own. */
+.ms-edge .ms-close { z-index: 1; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: rgba(255,255,255,0.9); color: #111; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }
@@ -130,6 +138,8 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 @media (max-width: 480px) {
   .ms-anchored { left: 12px; right: 12px; max-width: none; }
   .ms-panel { width: calc(100% - 16px); }
+  .ms-stack { grid-template-columns: 1fr !important; }
+  .ms-stack .ms-fill { height: 160px !important; min-height: 0 !important; }
 }
 `;
 
@@ -361,11 +371,17 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     const look = popupLook(campaign.designDocument.root.props);
     if (look.tone) panel.classList.add(`ms-${look.tone}`);
     if (look.background) panel.style.backgroundColor = look.background;
+    if (look.background && look.backgroundEnd) panel.style.backgroundImage = `linear-gradient(135deg, ${look.background}, ${look.backgroundEnd})`;
+    for (const [name, value] of Object.entries(look.vars)) panel.style.setProperty(name, value);
+    if (look.width && /ms-panel(?! ms-fullscreen)|ms-anchored/.test(extraClass)) panel.style.maxWidth = `${POPUP_WIDTHS[look.width]}px`;
+    if (look.edgeToEdge) panel.classList.add('ms-edge');
     if (look.color) panel.style.color = look.color;
     // A bar and a full-screen pop-up reach the edges of the window, so they have no corners to round.
     if (look.borderRadius !== undefined && !/ms-bar|ms-fullscreen/.test(extraClass)) panel.style.borderRadius = `${look.borderRadius}px`;
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
+    // The panel has the gradient. The root's own would be a second one, in a smaller box.
+    if (look.backgroundEnd) body.style.background = 'transparent';
     panel.append(body);
     return panel;
   }

@@ -1,3 +1,4 @@
+import { popupNodeStyle } from './popupLook.js';
 import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 
 /**
@@ -102,12 +103,10 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
  * spacing, backgrounds, borders and alignment") — a plain, bounded style map, never a raw CSS string from
  * the document, so there is no CSS-injection surface here. */
 function applyBaseStyle(el: HTMLElement, node: PopupNode): void {
-  const p = node.props;
-  if (typeof p.align === 'string' && ['left', 'center', 'right'].includes(p.align)) el.style.textAlign = p.align;
-  if (typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color)) el.style.color = p.color;
-  if (typeof p.background === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.background)) el.style.backgroundColor = p.background;
-  if (typeof p.borderRadius === 'number') el.style.borderRadius = `${clampPx(p.borderRadius, 64)}px`;
-  if (typeof p.padding === 'number') el.style.padding = `${clampPx(p.padding, 200)}px`;
+  for (const [name, value] of Object.entries(popupNodeStyle(node.type, node.props))) {
+    if (name.startsWith('--')) el.style.setProperty(name, value);
+    else (el.style as unknown as Record<string, string>)[name] = value;
+  }
 }
 function clampPx(value: number, max: number): number {
   return Math.max(0, Math.min(max, value));
@@ -133,6 +132,7 @@ function renderImage(node: PopupNode): HTMLElement {
   img.decoding = 'async';
   if (node.props.objectFit === 'cover' || node.props.objectFit === 'contain') img.style.objectFit = node.props.objectFit;
   img.style.maxWidth = '100%';
+  if (node.props.fill === true) img.classList.add('ms-fill');
   return img;
 }
 function renderButton(node: PopupNode, ctx: RenderContext): HTMLElement {
@@ -265,12 +265,7 @@ function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
       }
     });
   }
-  if (node.type === 'columns') {
-    const count = num(node.props.count, 2);
-    el.style.display = 'grid';
-    el.style.gridTemplateColumns = `repeat(${Math.min(3, Math.max(2, Math.round(count)))}, 1fr)`;
-    el.style.gap = '12px';
-  }
+  if (node.props.stackOnPhone === true && node.type === 'columns') el.classList.add('ms-stack');
   if (node.type === 'step') el.setAttribute('data-ms-step', '1');
   for (const child of node.children ?? []) el.append(renderNode(child, ctx));
   return el;
