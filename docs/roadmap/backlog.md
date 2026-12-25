@@ -74,6 +74,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 | 8J | Analytics + conversion attribution | P0 | done (`popupStats.ts`: uniqueImpressions, 30/90-day time-series, trigger-type/audience-kind rollup, basic cross-campaign lead "assists" — no attributed-revenue number, `popup_convert` for the conversion rate; revenue waits for a reliable purchase event) | Every metric has a written denominator |
 | 8K | AI campaign creation | P1 | done (ADR-033; "Write with AI" in Pop-ups; not yet tried with the real model) | Drafts only; schema-validated output |
 | 8L | Security hardening, browser testing, performance, docs | P0 | in-progress (review and fixes done 2026-12-24, `docs/quality/popup-push-security-review.md`; its four owner decisions are open) | Dedicated security review closed |
+| 8M | Push opt-in from a pop-up button; Messign on messign.com | P0 | done (2026-12-25, ADR-035; live after the owner steps in `SDK.md` "Push notifications") | A visitor subscribes from a pop-up and gets a real push, without programming |
 
 ## Public Experiment Center
 

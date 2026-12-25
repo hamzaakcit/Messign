@@ -48,7 +48,7 @@ import {
 } from './schema.js';
 import { mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
-import type { LeadOutcome } from './popupPlacement.js';
+import type { LeadOutcome, PushOptInOutcome } from './popupPlacement.js';
 import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
 
 declare const __MESSIGN_API_ORIGIN__: string;
@@ -1232,7 +1232,11 @@ function onConsentBanner(payload: unknown): void {
     fetchPolicy: () => fetchPolicy(ctx.siteKey),
     readConsentSlot: () => readConsentSlot(key),
     alignConsent,
-    runCommand: (command) => runConsentCommand(command),
+    runCommand: async (command) => {
+      await runConsentCommand(command);
+      // A pop-up that offers notifications can only show once the visitor has allowed marketing, so look again now.
+      if (popupsRequested) void canOfferPush(ctx.siteKey).then((ok) => { if (ok) refreshPopupsNow(); });
+    },
     essentialDeniedInMemory: () => essentialDenied,
     onStorageChange: (cb) => {
       bannerStorageRefresh = cb;
@@ -1277,6 +1281,11 @@ function maybeRefreshPopups(): void {
   const now = Date.now();
   if (now - popupsRefreshAt < POPUPS_REFRESH_MIN_MS) return;
   popupsRefreshAt = now;
+  refreshPopupsNow();
+}
+
+function refreshPopupsNow(): void {
+  if (!popupsRequested || !activeSiteKey) return;
   const chunk = (globalThis as unknown as { __messignPopupsV1?: PopupChunkGlobal }).__messignPopupsV1;
   if (chunk) void chunk.refresh(buildPopupHost(activeSiteKey));
 }
@@ -1379,7 +1388,36 @@ function buildPopupHost(siteKey: string): PopupHost {
     getVariantAssignment: (campaignId) => readPopupVariantAssignment(siteKey, campaignId),
     submitLead: (campaignId, versionId, fields, submissionId) => submitPopupLead(siteKey, campaignId, versionId, fields, submissionId),
     newSubmissionId: () => newCreationId() ?? '',
+    canOfferPush: () => canOfferPush(siteKey),
+    enablePush: () => enablePushFromPopup(siteKey),
   };
+}
+
+/**
+ * Whether a pop-up that offers notifications makes sense for this browser: they are supported and not refused, this
+ * browser is not subscribed yet, and the visitor has allowed marketing. Without that last choice the click could only
+ * fail, and asking for it is the consent bar's work. Reads only; never asks for permission.
+ */
+async function canOfferPush(siteKey: string): Promise<boolean> {
+  try {
+    const host = pushHost();
+    if (detectPushSupport() !== 'supported' || (host.Notification?.permission ?? 'denied') === 'denied') return false;
+    const origin = pageOrigin();
+    if (!origin || !activePrefix) return false;
+    if (!(await marketingConsent(siteKey, origin, activePrefix))) return false;
+    const registration = await host.navigator?.serviceWorker?.getRegistration(PUSH_SW_PATH);
+    return !(registration && await registration.pushManager.getSubscription());
+  } catch {
+    return false;
+  }
+}
+
+async function enablePushFromPopup(siteKey: string): Promise<PushOptInOutcome> {
+  const prefix = activePrefix;
+  const result = prefix ? await runPushSubscribe(siteKey, prefix).catch((): PushSubscribeOutcome => 'error') : 'error';
+  debug('popup push', { result });
+  if (result === 'subscribed') return 'subscribed';
+  return result === 'permission_denied' ? 'denied' : 'failed';
 }
 
 /** Preview-on-site host: just the one network call, plus `debug` — no storage read/write of any kind,
@@ -2283,6 +2321,16 @@ async function pushSubscribeTurn(siteKey: string, prefix: string, onResult: ((re
   reportPush(onResult, result);
 }
 
+/** The browser's current choice, when it allows both the visitor id and marketing under the published policy. */
+async function marketingConsent(siteKey: string, origin: string, prefix: string): Promise<{ clientConsentId: string; policyVersion: number } | null> {
+  const policy = await loadEventsPolicy(siteKey);
+  if (policy.kind !== 'published') return null;
+  const slot = readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix));
+  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
+  if (record?.decisions.essential !== 'granted' || record.decisions.website_marketing !== 'granted') return null;
+  return { clientConsentId: record.clientConsentId, policyVersion: policy.policy.version };
+}
+
 async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSubscribeOutcome> {
   const support = detectPushSupport();
   if (support !== 'supported') return support;
@@ -2292,17 +2340,16 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSu
   const origin = pageOrigin();
   if (!origin) return 'error';
 
-  const policy = await loadEventsPolicy(siteKey);
-  if (policy.kind !== 'published') return 'consent_required';
+  const consent = await marketingConsent(siteKey, origin, prefix);
+  if (!consent) return 'consent_required';
 
-  const consentKey = consentStorageKey(SDK_MAJOR, origin, prefix);
-  const slot = readConsentSlot(consentKey);
-  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
-  const essentialOk = record?.decisions.essential === 'granted';
-  const marketingOk = record ? record.decisions.website_marketing === 'granted' : false;
-  if (!essentialOk || !marketingOk) return 'consent_required';
-
-  const visitorToken = currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, prefix));
+  // A subscription belongs to a visitor. The visitor has allowed that storage and asked for this, so create one if the
+  // page never did. This comes before the permission prompt: a prompt that cannot lead to a subscription is wasted.
+  const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  if (!currentVisitorToken(visitorKey)) {
+    await withConsentLock(consentStorageKey(SDK_MAJOR, origin, prefix), () => withVisitorLock(visitorKey, () => visitorTurn(siteKey, visitorKey, origin, prefix)));
+  }
+  const visitorToken = currentVisitorToken(visitorKey);
   if (!visitorToken) return 'visitor_required';
 
   const host = pushHost();
@@ -2347,8 +2394,8 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSu
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return 'error';
 
   const outcome = await postPushSubscribe(siteKey, {
-    clientConsentId: record!.clientConsentId,
-    policyVersion: policy.policy.version,
+    clientConsentId: consent.clientConsentId,
+    policyVersion: consent.policyVersion,
     visitorToken,
     subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
   });

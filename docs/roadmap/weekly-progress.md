@@ -8,6 +8,13 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Remaining:** retail, electronics, home, travel; acquisition, conversion, loyalty, social growth. They need pictures first (listed in the notes).
 - **Needs a person:** native read of the Turkish text; screen reader, real phone and Safari.
 
+## 2026-12-25 · Pop-ups and push, ready to run on messign.com (WP 8M)
+- **Why:** no shop could collect push subscribers without programming: the "Push opt-in prompt" template had no button that did anything, and no screen said what push needs.
+- **Done:** a pop-up button "Turn on notifications" (ADR-035), a real button in that template, and the push steps with the file to download in Website → Setup. messign.com can run Messign on its own public pages: it loads once the Vercel build has `VITE_MESSIGN_SITE_KEY`, and never in the signed-in app.
+- **Walked with real Chrome and a real push** on a local server: add the website, publish the consent policy, go live, accept in the bar, subscribe from the pop-up; the test notification and the campaign both arrived. The domain proof was set in the database; clicking the notification, Safari, Firefox and phones are not tried.
+- **Fixed, found on the walk:** the consent bar stayed open over the page after "Accept all"; its round button covered pop-ups in the bottom left corner; a push campaign said "Scheduled" for ever, now "Completed" when nothing is left to send.
+- **Owner steps:** four server variables and one Vercel variable (`server/.env.example`, `docs/engagement-platform/SDK.md`), the domain proof and the consent text. No migration.
+
 ## 2026-12-24 · Deleting and downloading one customer's data (WP-35)
 - **Done:** on a customer's page, an admin can download everything stored about them as one file, or delete it. Deleting takes typing the customer ID (ADR-034, migration 170).
 - **After a deletion:** no engage table holds anything that says who it was. A test searches every table for the person's addresses, name, IP address, page views and form answers. Consent and message records stay without the person.

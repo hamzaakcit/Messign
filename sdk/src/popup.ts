@@ -1,6 +1,7 @@
-import { mountCampaign, type CampaignFormat, type CampaignInstance, type LeadOutcome } from './popupPlacement.js';
+import { mountCampaign, type CampaignFormat, type CampaignInstance, type LeadOutcome, type PushOptInOutcome } from './popupPlacement.js';
 import { parsePopupDesignDocument } from './popupSchema.js';
 import { AUTO_TRIGGER_TYPES, createTriggerWatcher, NEVER_AUTO_TRIGGER_TYPES, type TriggerHost } from './popupTriggers.js';
+import type { PopupNode } from './popupSchema.js';
 import type { PopupPreviewWire } from './schema.js';
 
 /**
@@ -85,6 +86,15 @@ export interface PopupHost extends TriggerHost {
    * every try from one shown pop-up, so a retry after a lost reply cannot save the answers twice. */
   submitLead(campaignId: string, versionId: string, fields: Record<string, string | boolean>, submissionId: string): Promise<LeadOutcome>;
   newSubmissionId(): string;
+  /** Whether a pop-up with an `enable_push` button can lead anywhere for this browser now. Never asks for permission. */
+  canOfferPush(): Promise<boolean>;
+  /** The visitor pressed that button. Never rejects. */
+  enablePush(): Promise<PushOptInOutcome>;
+}
+
+function offersPush(node: PopupNode): boolean {
+  const action = node.props.action as { type?: unknown } | undefined;
+  return action?.type === 'enable_push' || (node.children ?? []).some(offersPush);
 }
 
 /** True when `state` still satisfies every cap `caps` configures. An unconfigured cap (key absent, or not
@@ -161,6 +171,10 @@ async function refresh(host: PopupHost): Promise<void> {
     }
   }
 
+  // Asked once per pass and before the loop, so that the loop itself stays free of waiting (two passes can overlap).
+  const pushWanted = JSON.stringify(outcome.campaigns.map((c) => c.variants)).includes('"enable_push"');
+  const pushOffered = pushWanted && await host.canOfferPush();
+
   for (const wire of outcome.campaigns) {
     if (mounted.has(wire.campaignId) || pending.has(wire.campaignId)) continue;
     if (!isWithinFrequencyCaps(wire.frequencyCaps, host.getFrequencyState(wire.campaignId))) continue;
@@ -178,6 +192,10 @@ async function refresh(host: PopupHost): Promise<void> {
     const doc = parsePopupDesignDocument(variant.designDocument);
     if (!doc) {
       host.debug('popups invalid document', { campaignId: wire.campaignId });
+      continue;
+    }
+    if (!pushOffered && offersPush(doc.root)) {
+      host.debug('popups push not available', { campaignId: wire.campaignId });
       continue;
     }
 
@@ -223,6 +241,13 @@ async function refresh(host: PopupHost): Promise<void> {
               return outcome;
             });
           },
+          onEnablePush: () => host.enablePush().then((outcome) => {
+            if (outcome === 'subscribed') {
+              host.reportEvent('popup_convert', 'analytics', attribution);
+              if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
+            }
+            return outcome;
+          }),
         },
       );
       mounted.set(wire.campaignId, instance);

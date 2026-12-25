@@ -9,6 +9,7 @@ import { ReimbursementProvider } from '@/contexts/ReimbursementContext';
 import { LoginPage } from '@/pages/LoginPage';
 import { SignUpPage } from '@/pages/SignUpPage';
 import { UnsubscribePage } from '@/engage/UnsubscribePage';
+import { MessignOnSite } from '@/site/MessignOnSite';
 import { SiteShell } from '@/site/SiteShell';
 import { EngagePage } from '@/site/EngagePage';
 import { InfrastructurePage } from '@/site/InfrastructurePage';
@@ -192,6 +193,7 @@ function App() {
   return (
     <>
       {user && <NotificationSocketSubscriber />}
+      <MessignOnSite />
       <Routes>
         <Route element={<SiteShell isAuthenticated={isAuthenticated} />}>
           <Route path="/engage" element={<EngagePage />} />

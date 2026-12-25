@@ -295,6 +295,8 @@ type View =
   | { kind: 'bar' }
   | { kind: 'storage-unavailable' };
 
+const SAVED_MS = 1500;
+
 class BannerUI {
   private root: HTMLElement | null = null;
   private shadow: ShadowRoot | null = null;
@@ -488,10 +490,10 @@ class BannerUI {
     const record = this.currentRecord();
     const essential = this.host.essentialDeniedInMemory() ? 'denied' : decisionOf(record, 'essential');
     if (essential === 'granted' && !record?.pending) {
-      // Saved. The bar stays until the next render (a reload, or another
-      // tab's storage event) so the confirmation is readable, then this
-      // installation's `view()` collapses it to the persistent control.
+      // Saved. The bar stays long enough to read the confirmation, then `view()` collapses it to the persistent
+      // control, so it does not keep covering the page or a pop-up.
       this.setStatus(bar, this.copy.saved, 'ok');
+      setTimeout(() => this.collapse(bar), SAVED_MS);
       return;
     }
     if (this.host.essentialDeniedInMemory() && !record) {
@@ -499,6 +501,14 @@ class BannerUI {
       return;
     }
     this.setStatus(bar, this.copy.notSaved, 'error');
+  }
+
+  private collapse(bar: HTMLElement): void {
+    // Already replaced, or the preference center is open: closing that renders again by itself.
+    if (!bar.isConnected || this.shadow?.querySelector('.ms-overlay')) return;
+    const hadFocus = bar.contains(this.shadow?.activeElement ?? null);
+    this.render();
+    if (hadFocus) this.shadow?.querySelector<HTMLElement>('.ms-fab')?.focus();
   }
 
   private async acceptAll(bar: HTMLElement): Promise<void> {

@@ -28,6 +28,8 @@ export interface PlacementEvents {
   onDismiss: () => void;
   /** For `submit_form`, the outcome of sending the answers, or nothing when they are not sent (the previews). */
   onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => Promise<LeadOutcome> | undefined | void;
+  /** For `enable_push`: asks the browser for notifications. Absent in the previews, which show the success message. */
+  onEnablePush?: () => Promise<PushOptInOutcome>;
 }
 
 export interface CampaignInstance {
@@ -65,6 +67,14 @@ export interface MountOptions {
 /** What became of a submitted form: `saved` is the server's own answer, `invalid` means it refused the values. */
 export type LeadOutcome = 'saved' | 'invalid' | 'failed';
 
+/** What became of a click on "Turn on notifications". `denied`: the visitor or the browser said no. */
+export type PushOptInOutcome = 'subscribed' | 'denied' | 'failed';
+
+const PUSH_COPY = {
+  en: { subscribed: 'Notifications are on.', denied: "Notifications were not turned on. You can allow them for this site in your browser's settings.", failed: 'Notifications could not be turned on. Please try again.' },
+  tr: { subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
+};
+
 /** The renderer's own words for a form, in the language of the page (`<html lang>`): Turkish or English. */
 const FORM_COPY = {
   en: { saved: 'Thank you. We received your answers.', invalid: 'Please check your answers and try again.', failed: 'Your answers could not be sent. Please try again.' },
@@ -82,7 +92,9 @@ const CSS = `
 .ms-panel.ms-fullscreen { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
 .ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
-.ms-anchored.ms-floating-notification { left: 16px; bottom: 16px; max-width: 320px; padding: 12px; }
+@media (max-width: 520px) { .ms-anchored.ms-slide-in { bottom: 72px; } }
+/* 72px: the consent control (banner.ts) keeps the bottom left corner. */
+.ms-anchored.ms-floating-notification { left: 16px; bottom: 72px; max-width: 320px; padding: 12px; }
 .ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 44px 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .ms-bar.ms-top { top: 0; }
 .ms-bar.ms-bottom { bottom: 0; }
@@ -93,6 +105,7 @@ const CSS = `
 .ms-coupon { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #999; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .ms-coupon code { font-weight: 700; letter-spacing: 1px; }
 button { cursor: pointer; }
+button[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
 button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #111; }
 button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
@@ -200,7 +213,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
         return;
       }
       void events.onAction(action, node, fields);
-      if (type === 'close') dismiss();
+      if (type === 'enable_push') enablePush(node);
+      else if (type === 'close') dismiss();
       else if (type === 'next_step' || type === 'previous_step') advanceStep(type === 'next_step' ? 1 : -1);
       else if (type === 'open_url' && typeof action.url === 'string' && !options.previewMode) {
         try {
@@ -217,7 +231,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   /** What was typed in the steps already left, so the last one sends it and going back shows it again. */
   let answers: Record<string, string | boolean> = {};
   let submitting = false;
-  const copy = FORM_COPY[/^tr\b/i.test(targetDoc.documentElement.lang) ? 'tr' : 'en'];
+  const lang = /^tr\b/i.test(targetDoc.documentElement.lang) ? 'tr' : 'en';
+  const copy = FORM_COPY[lang];
 
   /**
    * Says "thank you" only once the answers are saved. When they are not, the form stays as the visitor filled it in,
@@ -240,23 +255,51 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       el?.removeAttribute('aria-busy');
       if (destroyed) return;
       if (result === 'saved') { showSuccess(el, node); return; }
-      const error = document.createElement('p');
-      error.className = 'ms-form-error';
-      error.setAttribute('role', 'alert');
-      error.textContent = copy[result];
-      if (el?.tagName === 'FORM') el.append(error);
-      else el?.after(error);
+      showError(el, copy[result]);
     });
+  }
+
+  /** The button gives way to "Notifications are on" once this browser is subscribed; otherwise it stays, with a reason. */
+  function enablePush(node: PopupNode): void {
+    if (submitting) return;
+    const el = root.querySelector<HTMLElement>(`#ms-n-${cssEscape(node.id)}`);
+    if (!events.onEnablePush) {
+      showStatus(el, PUSH_COPY[lang].subscribed);
+      return;
+    }
+    submitting = true;
+    root.querySelector('.ms-form-error')?.remove();
+    el?.setAttribute('aria-busy', 'true');
+    void events.onEnablePush().catch((): PushOptInOutcome => 'failed').then((result) => {
+      submitting = false;
+      el?.removeAttribute('aria-busy');
+      if (destroyed) return;
+      if (result === 'subscribed') showStatus(el, PUSH_COPY[lang].subscribed);
+      else showError(el, PUSH_COPY[lang][result]);
+    });
+  }
+
+  function showError(el: HTMLElement | null, message: string): void {
+    const error = document.createElement('p');
+    error.className = 'ms-form-error';
+    error.setAttribute('role', 'alert');
+    error.textContent = message;
+    if (el?.tagName === 'FORM') el.append(error);
+    else el?.after(error);
   }
 
   /** Replaces the form or, in a design without one, the button that sent the answers. */
   function showSuccess(el: HTMLElement | null, node: PopupNode): void {
-    if (!el) return;
     const own = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
+    showStatus(el, own || copy.saved);
+  }
+
+  function showStatus(el: HTMLElement | null, message: string): void {
+    if (!el) return;
     const msg = document.createElement('p');
     msg.className = 'ms-c-form-success';
     msg.setAttribute('role', 'status');
-    msg.textContent = own || copy.saved;
+    msg.textContent = message;
     el.replaceWith(msg);
   }
 

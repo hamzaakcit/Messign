@@ -21,7 +21,8 @@ export type ButtonAction =
   | { type: 'close' }
   | { type: 'next_step' }
   | { type: 'previous_step' }
-  | { type: 'submit_form' };
+  | { type: 'submit_form' }
+  | { type: 'enable_push' };
 
 export function heading(id: string, headingText: string, level: 1 | 2 | 3 | 4 | 5 | 6 = 2, opts: { align?: 'left' | 'center' | 'right'; color?: string } = {}): PopupNode {
   return { id, type: 'heading', props: { text: headingText, level, ...opts } };
@@ -37,6 +38,7 @@ export function openUrlAction(url: string, newTab = false): { type: 'open_url'; 
 }
 export const closeAction = { type: 'close' as const };
 export const submitFormAction = { type: 'submit_form' as const };
+export const enablePushAction = { type: 'enable_push' as const };
 export const nextStepAction = { type: 'next_step' as const };
 export const previousStepAction = { type: 'previous_step' as const };
 

@@ -27,6 +27,10 @@ browser family before trusting it with a live tenant's traffic.
       Otherwise campaigns are refused or held (in `sandbox` only the test send works).
 - [ ] The installation is `active`, domain-verified, and has a **published** consent policy that includes
       `website_marketing`.
+- [ ] `WEBSITE_VISITOR_ISSUANCE=on` and `ENGAGE_VAPID_SUBJECT` are set on the server. Without the first nobody can subscribe;
+      without the second nothing is sent.
+- [ ] `https://<shop>/messign-push-sw.js` opens the worker file, not the shop's own page (Website → Setup, step 2).
+- [ ] A pop-up from the template "Push opt-in prompt" is active.
 - [ ] `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` is set in this environment — without it, pushes still deliver but
       carry no click tracking at all (a silent, by-design degradation; confirm it's actually set if you want
       to test clicks).

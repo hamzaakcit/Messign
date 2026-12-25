@@ -1,6 +1,6 @@
 # Sprint 09: Solutions, first slice
 
-On `feat/sprint-09-solutions`, based on `main` at `97a0c943`. Six noindex pages in English and Turkish. Scope: section 8 of the
+On `feat/sprint-09-solutions`, based on `main` at `97a0c943`, with `1714e5b5` merged in. Six noindex pages in English and Turkish. Scope: section 8 of the
 master spec, which is not on this branch; it was read from the owner's checkout. Nothing was merged or deployed to production.
 
 ## Pages
@@ -36,7 +36,7 @@ to open. It works in all formats and with the brand form.
 
 ## Claims
 
-Checked in the code of `origin/main` at `97a0c943`, again just before finishing. None was checked against a live account.
+Checked in the code of `origin/main` at `97a0c943`; the changes up to `1714e5b5` (pull request 203) were read as well and change none of them. None was checked against a live account.
 
 | Shown | Evidence |
 | --- | --- |
@@ -67,11 +67,15 @@ A web search found no clothing brand called Maison Velin and no shoe brand calle
 
 ## Verification
 
-- Type check and production build passed. Client tests: 194 files, 1,881 tests passed; 75 of them are new, in
+- Type check and production build passed. Client tests with `main` merged in: 195 files, 1,894 tests passed; 75 of them are new, in
   `client/src/__tests__/site/solutionPages.test.tsx`. No server files changed, so server tests were not run.
 - The six pages, built, in Chromium, Firefox and WebKit, English and Turkish, at 320, 390, 768, 1280 and 1440, with every industry and
   every automation open (450 states in each browser): no horizontal overflow, no clipped text, no missing picture, no target under
   24 px. No `/api` or socket request. The only outside requests are the Google Fonts that `index.html` already loads.
+- Those checks were made on a build without `VITE_MESSIGN_SITE_KEY`. The production build has it since pull request 203, so on the live
+  site Messign's own consent bar loads on every public page, these six included (`client/src/site/MessignOnSite.tsx`). It records page
+  views only after the visitor agrees, and its pop-ups can offer notifications. The Solutions pages add nothing to that. How they look with
+  the bar open was not checked.
 - axe (WCAG 2.0 to 2.2 A and AA, and best practice), 156 states at 390 and 1440 in Chromium: no violations.
 - Keyboard, forwards and backwards, Chromium and Firefox: every control is reached, has a visible ring, and is not under the header.
   The switch keeps its focus; the tabs work with the arrow keys; "Next" moves to the next tab.
