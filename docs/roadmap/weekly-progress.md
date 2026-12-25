@@ -13,12 +13,28 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Owner steps:** time the kill switch on Railway; a real domain and email account; the push checklist on real devices.
 - No migration, no new setting.
 
+## 2026-12-25 · New pop-ups start in the shop's own look (PX-03)
+- **Why:** every new pop-up started plain, and "Write with AI" had to be told the brand each time.
+- **Done (ADR-041):** Website → Setup has "Your look". It reads the home page and proposes colours, font, corners, logo and icon; a person checks and saves them. Blank pop-ups, templates and "Write with AI" start with it, new push campaigns with the icon. A brief that describes another look still wins. Pop-ups that exist do not change.
+- **Found and fixed:** proving a domain with the file could not work on Node 20 or newer, for any website. The DNS way was not affected. Nobody had reported it.
+- **Owner step, before the merge:** migration 172. It adds one empty column; the live server runs unchanged on it.
+- **Tried on real home pages:** Kitapyurdu, D&R, Idefix, Trendyol, Madame Coco, Penti and messign.com gave usable colours. Lilyana's page gave none, and logos are often missing: both can be filled in by hand.
+- **Not done:** templates only take the colours, font and corners; their layouts are PX-05. The AI's choices with a saved look are not tried with the real model yet.
+
+## 2026-12-25 · Push says what reached the browser, and helps when nobody saw it (PX-02)
+- **Why:** "Accepted 100%" read as "seen" while the Mac hid the notification.
+- **Done (ADR-040):** the notification file reports "received" and "closed". A campaign shows Sent, Reached the browser, Clicked, Closed without a click. After a test the screen follows the browser, asks "Did you see it?", and explains what to switch on for Mac, Windows, Android and iPhone.
+- **Not claimed:** that a person saw it. No browser can report that.
+- **Owner step, before the merge:** migration 171. It adds two small tables; the live server runs unchanged on it.
+- **Shops** that host the notification file must replace it to get the new figures. messign.com gets it with the deploy.
+- **Checked:** the notification file in real Chromium: silent without permission and with an older server, one report with the new one. Not on Safari, Firefox or real phones (PX-14).
+
 ## 2026-12-25 · Plan for pop-ups and push, and AI pop-ups that look designed (PX-01)
 - **Plan:** `popup-push-journey-roadmap.md`, 14 packages from making a pop-up to measuring an order.
 - **"The push is not received":** it was. Google accepted it and Chrome on the Mac held it as shown; the Mac most likely hides Chrome's notifications. Our screen gives no hint of that: PX-02.
 - **Done, PX-01 (ADR-039):** pop-ups can have a coloured side or band, a picture, gradients, four fonts, text sizes and full-width buttons, all changeable in the editor. "Write with AI" chooses a layout, a large offer line, a font and colours, and takes a picture from the library. Text that could not be read is corrected.
 - **Also changes published pop-ups:** announcement bars use one line where there is room, and a window has no blue focus line around it.
-- **Checked:** ten sample designs in a real browser at computer and phone size. Not yet with the real AI model: that needs the live site.
+- **Checked:** ten sample designs in a real browser at computer and phone size. Then on messign.com with the real AI model: two descriptions gave two different designs, readable on computer and phone.
 - No migration, no new setting. Next: PX-02 (needs a migration).
 
 ## 2026-12-25 · Request limits count each visitor, and the consent bar tries again

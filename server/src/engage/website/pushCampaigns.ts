@@ -86,6 +86,13 @@ export interface ClickMetrics {
   byAction: Record<string, number>;
 }
 
+/**
+ * What browsers reported about the sends the push service accepted (ADR-040). `received`: the browser got it and was
+ * told to show it, which is not proof that anyone saw it. A click counts as received. Zero can also mean that the shop
+ * still hosts a worker file from before these reports.
+ */
+export interface ReceiptMetrics { received: number; closed: number }
+
 export interface PushCampaignView {
   id: string;
   name: string;
@@ -102,6 +109,7 @@ export interface PushCampaignView {
   createdAt: string;
   sendCounts: SendCounts;
   clicks: ClickMetrics;
+  receipts: ReceiptMetrics;
   /** Why the queued sends are not going out right now; null when nothing is queued or nothing holds them. */
   heldReason: PushCampaignHold | null;
   /** Failed sends that were never attempted because they were more than 24 hours overdue. */
@@ -433,6 +441,14 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     byAction,
   };
 
+  const receipts = await c.query<ReceiptMetrics>(
+    `SELECT (count(*) FILTER (WHERE s.status = 'clicked' OR r.send_id IS NOT NULL))::int AS received,
+            (count(*) FILTER (WHERE s.status = 'accepted' AND r.closed_at IS NOT NULL))::int AS closed
+       FROM engage.website_push_sends s LEFT JOIN engage.website_push_receipts r ON r.send_id = s.id
+      WHERE s.organization_id = $1 AND s.campaign_id = $2 AND s.status IN ('accepted', 'clicked')`,
+    [orgId, campaignId],
+  );
+
   const live = campaign.status === 'scheduled' || campaign.status === 'sending';
   const waiting = live && sendCounts.queued > 0;
   // Worked out here instead of stored: every recipient is queued when the campaign is made, so it is finished once its
@@ -449,6 +465,6 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
     actions: campaign.actions, audienceRule: campaign.audience_rule, status: finished ? 'completed' : campaign.status,
     scheduledAt: campaign.scheduled_at.toISOString(), timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
-    sendCounts, clicks, heldReason, expiredSends: expired.rows[0]!.n,
+    sendCounts, clicks, receipts: receipts.rows[0]!, heldReason, expiredSends: expired.rows[0]!.n,
   };
 }

@@ -50,7 +50,7 @@ export function TemplateGallery({ installation, onCreated, onCancel }: {
   const create = useMutation({
     mutationFn: (template: PopupTemplate) => {
       setPendingId(template.id);
-      return createPopupCampaign(installation.id, { name: template.name, format: template.format, designDocument: template.document, frequencyCaps: startingFrequency(template.format), ...(template.trigger ? { trigger: template.trigger } : {}) });
+      return createPopupCampaign(installation.id, { name: template.name, format: template.format, designDocument: template.document, useBrandLook: true, frequencyCaps: startingFrequency(template.format), ...(template.trigger ? { trigger: template.trigger } : {}) });
     },
     onSuccess: onCreated,
     onSettled: () => setPendingId(null),

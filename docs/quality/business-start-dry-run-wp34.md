@@ -87,7 +87,7 @@ English pop-up templates are already planned as PX-05.
 
 | Not shown | Why | Who, when |
 |---|---|---|
-| Domain proof of a website | Messign refuses local addresses on purpose. For this run it was set in the local database | Operator, with the first real site. It worked on messign.com on 2026-12-25 |
+| Domain proof of a website | Messign refuses local addresses on purpose. For this run it was set in the local database. So this run did not notice that the proof by **file** could not work on Node 20 or newer; that was found and fixed the same day in PX-03 | Operator, with the first real site. It worked on messign.com on 2026-12-25 |
 | Email domain check, real delivery, bounces | No domain and no email account | Shop and operator |
 | WhatsApp | No account for this shop | When used |
 | SMS | Not built (WP-28 waits for documents) | – |

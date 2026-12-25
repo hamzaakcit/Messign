@@ -53,6 +53,9 @@ export function pushStatusInstallMinuteLimit(): number { return cap(process.env.
 // bound how many click requests one IP can throw at the public, site-key-free endpoint, not to bound clicks
 // by a real subscriber.
 export function pushClickIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_CLICK_PER_IP, 120); }
+// "Received" and "closed" come by themselves, for every push, so they have a counter of their own: many browsers behind
+// one address must not use up the room for clicks.
+export function pushReceiptIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_RECEIPT_PER_IP, 300); }
 // Test sends are admin-authenticated, so the per-install cap (not per-IP) is what actually bounds them —
 // generous enough for an admin iterating on a draft, far below anything that could look like real delivery.
 export function pushTestSendInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_TEST_SEND_PER_INSTALL_MIN, 10); }
@@ -173,6 +176,15 @@ export function allowPushStatusInstall(installationId: string): boolean {
 
 export function allowPushClickIp(ip: string): boolean {
   return allow(`push-click:${ip}`, pushClickIpLimit());
+}
+
+export function allowPushReceiptIp(ip: string): boolean {
+  return allow(`push-receipt:${ip}`, pushReceiptIpLimit());
+}
+
+/** Reading a website's look makes this server ask that website for a few files. */
+export function allowBrandRead(installationId: string): boolean {
+  return allow(`brand-read-inst:${installationId}`, cap(process.env.ENGAGE_WEBSITE_BRAND_READ_PER_INSTALL_MIN, 5));
 }
 
 export function allowPushTestSendInstall(installationId: string): boolean {

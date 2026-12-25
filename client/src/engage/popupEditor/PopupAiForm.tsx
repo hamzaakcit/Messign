@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { draftPopupWithAi, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { draftPopupWithAi, getBrandLook, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
 import { briefProblem, reasonText } from '../copyDraftText';
 import { ImagePropertyField } from './propertyControls';
+import { brandLookKey } from '../WebsiteLook';
 import { Button, ErrorLine, Field, Select, inputClass } from '../ui';
 
 /**
@@ -27,6 +28,7 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   const [language, setLanguage] = useState<'tr' | 'en'>('tr');
   const [link, setLink] = useState('');
   const [picture, setPicture] = useState('');
+  const brand = useQuery({ queryKey: brandLookKey(installation.id), queryFn: () => getBrandLook(installation.id) });
   const draft = useMutation({
     mutationFn: () => draftPopupWithAi(installation.id, { brief: brief.trim(), language, ...(link.trim() ? { link: link.trim() } : {}), ...(picture ? { imageUrl: picture } : {}) }),
     onSuccess: onCreated,
@@ -38,6 +40,12 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
       <p className="text-sm text-app-muted">
         Describe the offer and, if you like, how it should look: colors, a style or a mood. The AI writes the text and chooses a layout, colors and a font. You get a draft to edit, and visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
       </p>
+      {brand.isSuccess && (
+        <p className="text-sm text-app-text" data-testid="popup-ai-look">
+          {brand.data ? 'It uses the look you saved for this website, unless you describe another one here.'
+            : 'To start every pop-up in the look of your website, save it once in Setup, under Your look.'}
+        </p>
+      )}
       <Field label="What should the pop-up say and do?">
         <textarea
           className={inputClass} rows={4} value={brief} onChange={(e) => setBrief(e.target.value)} data-testid="popup-ai-brief"

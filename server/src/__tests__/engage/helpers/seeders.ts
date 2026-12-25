@@ -398,6 +398,18 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, $3)`,
       [org, campaign.rows[0]!.id, sub.rows[0]!.id]);
   },
+  website_push_receipts: async (c, org) => {
+    await SEEDERS.website_push_sends!(c, org);
+    await c.query(
+      `INSERT INTO engage.website_push_receipts (send_id, organization_id)
+       SELECT id, organization_id FROM engage.website_push_sends WHERE organization_id = $1 LIMIT 1`, [org]);
+  },
+  website_push_tests: async (c, org) => {
+    await SEEDERS.website_push_subscriptions!(c, org);
+    await c.query(
+      `INSERT INTO engage.website_push_tests (organization_id, subscription_id)
+       SELECT organization_id, id FROM engage.website_push_subscriptions WHERE organization_id = $1 LIMIT 1`, [org]);
+  },
   website_popup_campaigns: async (c, org) => {
     const id = await seedWebsiteInstallation(c, org);
     await c.query(

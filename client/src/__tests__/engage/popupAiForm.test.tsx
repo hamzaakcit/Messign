@@ -12,9 +12,10 @@ const installation: WebsiteInstallation = {
   id: '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f', label: 'Shop', origin: 'https://shop.example', environment: 'production', status: 'active', verificationStatus: 'verified',
 };
 
-function show(answer: Response) {
+function show(answer: Response, look: unknown = null) {
   const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => answer);
-  globalThis.fetch = fetchMock as typeof fetch;
+  // The website's saved look is read when the form opens, and is not part of what these tests count.
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => (String(input).endsWith('/brand-look') ? json({ look }) : fetchMock(input, init))) as typeof fetch;
   const onCreated = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
@@ -49,6 +50,16 @@ describe('PopupAiForm', () => {
     fireEvent.click(screen.getByTestId('popup-ai-create'));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(JSON.parse(String(fetchMock.mock.calls.at(-1)![1]?.body))).toEqual({ brief: 'Summer sale on linen dresses', language: 'tr', imageUrl: asset.url });
+  });
+
+  it('says whether the website has a look of its own', async () => {
+    show(json({}), { background: '#ffffff' });
+    expect(await screen.findByTestId('popup-ai-look')).toHaveTextContent('It uses the look you saved');
+  });
+
+  it('points to Setup when there is no look yet', async () => {
+    show(json({}));
+    expect(await screen.findByTestId('popup-ai-look')).toHaveTextContent('save it once in Setup');
   });
 
   it('a description that is too short cannot be sent', () => {

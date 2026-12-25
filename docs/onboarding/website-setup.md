@@ -23,6 +23,7 @@ Before a large shop goes live, set the request limits from its real traffic: `do
 | 3 | **Consent**: write the text visitors see. Switch on one text per language if the site has Turkish and English pages, then publish | Both texts show as published |
 | 4 | **Add Messign to the site**: choose the consent bar language, create the code, paste it before `</head>` on every page. A site with two languages needs the code twice, once with `tr` and once with `en`, each on its own pages | The bar shows in the right language on each |
 | 5 | **Turn the website on**. It starts in **test mode**: only browsers opened with a test browser link see pop-ups | A test browser sees the pop-up, an ordinary one does not |
+| 5a | **Your look** (in Setup): let Messign read the home page, check the colours, font and logo it proposes, and save | New pop-ups start in the shop's colours |
 | 6 | **Pop-ups**: take a template, change the text, publish it, make it active. **The ready-made texts are English: translate every one of them for a Turkish shop**, the button, the checkbox and the thank-you message too | The pop-up shows in the test browser |
 | 7 | **Go live** | An ordinary browser sees it; the first answer shows under the pop-up's **Results** |
 

@@ -355,6 +355,8 @@ export interface PushCampaign {
   createdAt: string;
   sendCounts: PushSendCounts;
   clicks: PushClickMetrics;
+  /** What browsers reported: `received` means the browser got it and was told to show it, not that anyone saw it. */
+  receipts: { received: number; closed: number };
 }
 
 export interface CreatePushCampaignInput {
@@ -445,7 +447,15 @@ export interface SendTestPushInput {
   actions?: PushAction[];
 }
 
-export interface TestSendResult { status: 'accepted' | 'failed'; code?: string }
+/** `testId` follows the test with getTestPushProgress; null when this server cannot follow it. */
+export interface TestSendResult { status: 'accepted' | 'failed'; code?: string; testId: string | null }
+
+export interface TestPushProgress { receivedAt: string | null; clickedAt: string | null; closedAt: string | null }
+
+/** What the browser has reported about one test so far. */
+export async function getTestPushProgress(installationId: string, testId: string): Promise<TestPushProgress> {
+  return fetchAPI<TestPushProgress>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-tests/${encodeURIComponent(testId)}`);
+}
 
 /** Sends once, directly, to one chosen subscription — never queued, never counted in a real campaign's
  * sendCounts or click metrics. */
@@ -525,12 +535,35 @@ export interface PopupCampaign {
   current: PopupVersion | null;
   variants: PopupVariant[];
 }
+/** The look of one website (PX-03): what a person saved, or what was read from the site as a proposal. */
+export interface BrandLook {
+  background: string; text: string; accent: string; button: string; buttonText: string;
+  corners: 'square' | 'soft' | 'round';
+  font: 'modern' | 'elegant' | 'friendly' | 'condensed';
+  logoUrl: string | null;
+  iconUrl: string | null;
+}
+export interface BrandProposal { look: BrandLook; found: { colors: boolean; font: boolean; logo: boolean } }
+
+export async function getBrandLook(installationId: string): Promise<BrandLook | null> {
+  return (await fetchAPI<{ look: BrandLook | null }>(installationPath(installationId, '/brand-look'))).look;
+}
+export async function saveBrandLook(installationId: string, look: BrandLook | null): Promise<BrandLook | null> {
+  return (await fetchAPI<{ look: BrandLook | null }>(installationPath(installationId, '/brand-look'), { method: 'PUT', body: JSON.stringify({ look }) })).look;
+}
+/** Reads the website's home page. Saves nothing. */
+export async function readBrandLook(installationId: string): Promise<BrandProposal> {
+  return post<BrandProposal>(installationPath(installationId, '/brand-look/read'));
+}
+
 export interface CreatePopupCampaignInput {
   name: string;
   format: PopupFormat;
   designDocument?: PopupDesignDocument;
   trigger?: PopupTrigger;
   frequencyCaps?: PopupFrequencyCaps;
+  /** Start with the website's saved look, if there is one. */
+  useBrandLook?: boolean;
 }
 export interface CreatePopupVariantInput { name: string }
 export interface UpdatePopupVariantInput { name?: string; trafficWeight?: number }

@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bell, ChevronDown, Pause, Play, Plus, Send } from 'lucide-react';
 import {
-  cancelPushCampaign, createPushCampaign, estimatePushAudience, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
+  cancelPushCampaign, createPushCampaign, getBrandLook, estimatePushAudience, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
   pausePushCampaign, resumePushCampaign, sendTestPushNotification,
   type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus,
   type SendTestPushInput, type WebsiteInstallation,
 } from './websiteApi';
 import { AudienceBuilder, audienceRuleFrom, conditionIssue, type Condition } from './audienceBuilder';
+import { brandLookKey } from './WebsiteLook';
+import { PushVisibilityHelp, TestFollowUp } from './pushVisibility';
 import { Button, Empty, ErrorLine, Field, inputClass } from './ui';
 
 /** Phase 7e: the campaign builder and reporting view for one installation's push notifications. Reuses
@@ -26,10 +28,6 @@ const STATUS_STYLE: Record<PushCampaignStatus, string> = {
   completed: 'bg-emerald-500/15 text-emerald-700',
   canceled: 'bg-app-muted/15 text-app-muted line-through',
 };
-const SEND_COLOR: Record<keyof PushCampaign['sendCounts'], string> = {
-  queued: '#94a3b8', sending: '#3b82f6', accepted: '#10b981', failed: '#f43f5e', clicked: '#8b5cf6',
-};
-
 function StatusChip({ status }: { status: PushCampaignStatus }): JSX.Element {
   return <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_LABEL[status]}</span>;
 }
@@ -163,10 +161,11 @@ function TestSendPanel({ installation, buildTestInput }: { installation: Website
         </Field>
       )}
       <ErrorLine error={send.error} />
-      {send.data && (
-        <p role="status" className={`text-sm ${send.data.status === 'accepted' ? 'text-emerald-700' : 'text-red-600'}`} data-testid="push-test-result">
-          {send.data.status === 'accepted' ? 'Sent — check the subscribed browser.' : `Not delivered (${send.data.code ?? 'error'}).`}
-        </p>
+      {send.data && send.data.status === 'failed' && (
+        <p role="status" className="text-sm text-red-600" data-testid="push-test-result">Not delivered ({send.data.code ?? 'error'}).</p>
+      )}
+      {send.data && send.data.status === 'accepted' && (
+        <TestFollowUp key={send.submittedAt} installation={installation} testId={send.data.testId} />
       )}
       <div className="flex flex-wrap gap-2">
         <Button kind="primary" onClick={() => send.mutate()} disabled={!subscriptionId || send.isPending} testId="push-test-send">
@@ -188,7 +187,10 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [iconUrl, setIconUrl] = useState('');
+  // Until someone types here, the website's own icon.
+  const [typedIcon, setIconUrl] = useState<string | null>(null);
+  const brand = useQuery({ queryKey: brandLookKey(installation.id), queryFn: () => getBrandLook(installation.id) });
+  const iconUrl = typedIcon ?? brand.data?.iconUrl ?? '';
   const [imageUrl, setImageUrl] = useState('');
   const [destinationUrl, setDestinationUrl] = useState('');
   const [actions, setActions] = useState([{ action: '', title: '' }, { action: '', title: '' }]);
@@ -298,27 +300,54 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
   );
 }
 
-function SendBreakdown({ counts }: { counts: PushCampaign['sendCounts'] }): JSX.Element {
+/** One line per step a notification takes. "Sent" is all that the push service confirms; the rest is what browsers report
+ * back (ADR-040), as a share of what was sent. None of it says that a person saw the notification, and the text says so. */
+function Delivery({ counts, receipts }: { counts: PushCampaign['sendCounts']; receipts: PushCampaign['receipts'] }): JSX.Element {
   const reduce = useReducedMotion();
+  const [help, setHelp] = useState(false);
   const total = totalSends(counts);
-  const rows = (Object.keys(counts) as Array<keyof PushCampaign['sendCounts']>).filter((key) => counts[key] > 0);
   if (total === 0) return <p className="text-sm text-app-muted">No recipients were eligible when this was created.</p>;
+  const sent = counts.accepted + counts.clicked;
+  const waiting = counts.queued + counts.sending;
+  const rows = [
+    ...(waiting > 0 ? [{ label: 'Waiting', n: waiting, of: total, color: '#94a3b8' }] : []),
+    ...(counts.failed > 0 ? [{ label: 'Not sent', n: counts.failed, of: total, color: '#f43f5e' }] : []),
+    ...(sent > 0 ? [
+      { label: 'Sent', n: sent, of: total, color: '#3b82f6' },
+      { label: 'Reached the browser', n: receipts.received, of: sent, color: '#10b981' },
+      { label: 'Clicked', n: counts.clicked, of: sent, color: '#8b5cf6' },
+      { label: 'Closed without a click', n: receipts.closed, of: sent, color: '#94a3b8' },
+    ] : []),
+  ];
   return (
     <div className="space-y-2">
-      {rows.map((key) => {
-        const pct = Math.round((counts[key] / total) * 100);
+      {rows.map((row) => {
+        const pct = Math.round((row.n / row.of) * 100);
         return (
-          <div key={key}>
+          <div key={row.label}>
             <div className="mb-1 flex items-center justify-between text-xs">
-              <span className="capitalize text-app-text">{key}</span>
-              <span className="text-app-muted">{counts[key]} · {pct}%</span>
+              <span className="text-app-text">{row.label}</span>
+              <span className="text-app-muted">{row.n} · {pct}%</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-app-muted/15">
-              <motion.div initial={reduce ? { width: `${pct}%` } : { width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.5, ease: 'easeOut' }} className="h-full rounded-full" style={{ background: SEND_COLOR[key] }} />
+              <motion.div initial={reduce ? { width: `${pct}%` } : { width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.5, ease: 'easeOut' }} className="h-full rounded-full" style={{ background: row.color }} />
             </div>
           </div>
         );
       })}
+      {sent > 0 && (
+        <div className="space-y-2 pt-1">
+          <p className="text-xs text-app-muted" data-testid="push-delivery-note">
+            {receipts.received === 0
+              ? 'No browser has confirmed it yet: it may be closed or offline, or the site may still have an older notification file, which does not report back.'
+              : 'A device can still hide a notification that reached its browser.'}
+          </p>
+          <button type="button" onClick={() => setHelp(!help)} aria-expanded={help} className="text-xs font-medium text-app-text underline" data-testid="push-help-toggle">
+            Not seeing it?
+          </button>
+          {help && <PushVisibilityHelp />}
+        </div>
+      )}
     </div>
   );
 }
@@ -374,25 +403,14 @@ function LifecycleControls({ installation, campaign }: { installation: WebsiteIn
   );
 }
 
-/** Clicks, CTR (over sends the push service accepted — see websiteApi.ts's PushClickMetrics), and which
- * action button (if any) each click went through. Hidden entirely once nothing has been accepted yet. */
-function ClickMetricsPanel({ clicks, accepted }: { clicks: PushCampaign['clicks']; accepted: number }): JSX.Element | null {
-  if (accepted + clicks.totalClicks === 0) return null;
-  const actionRows = Object.entries(clicks.byAction).sort(([, a], [, b]) => b - a);
+/** Which of the notification's own buttons the clicks went through. */
+function ActionClicks({ clicks }: { clicks: PushCampaign['clicks'] }): JSX.Element | null {
+  const rows = Object.entries(clicks.byAction).sort(([, a], [, b]) => b - a);
+  if (rows.length === 0) return null;
   return (
-    <div className="space-y-1.5" data-testid="push-click-metrics">
-      <div className="flex items-center gap-3 text-sm">
-        <span className="text-app-text">{clicks.totalClicks} click{clicks.totalClicks === 1 ? '' : 's'}</span>
-        <span className="text-app-muted">
-          {clicks.clickThroughRate == null ? 'CTR —' : `CTR ${Math.round(clicks.clickThroughRate * 1000) / 10}%`}
-        </span>
-      </div>
-      {actionRows.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-app-muted">
-          {actionRows.map(([action, n]) => <li key={action}>{action}: {n} click{n === 1 ? '' : 's'}</li>)}
-        </ul>
-      )}
-    </div>
+    <ul className="space-y-0.5 text-xs text-app-muted" data-testid="push-click-metrics">
+      {rows.map(([action, n]) => <li key={action}>Button &ldquo;{action}&rdquo;: {n} click{n === 1 ? '' : 's'}</li>)}
+    </ul>
   );
 }
 
@@ -400,7 +418,7 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
   const q = useQuery({
     queryKey: ['engage', 'website', 'push-campaigns', installation.id, campaignId],
     queryFn: () => getPushCampaign(installation.id, campaignId),
-    refetchInterval: (query) => (query.state.data && (query.state.data.status === 'scheduled' || query.state.data.status === 'sending') ? 4000 : false),
+    refetchInterval: (query) => (query.state.data && (query.state.data.status === 'scheduled' || query.state.data.status === 'sending') ? 4000 : 15_000),
   });
   if (q.isPending) return <div className="h-24 animate-pulse rounded-md bg-app-muted/15" />;
   if (q.isError || !q.data) return <ErrorLine error={q.error ?? new Error('Not found')} />;
@@ -420,14 +438,14 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
               <span className="font-medium">On hold.</span> {HELD_NOTE[campaign.heldReason]} Notifications more than 24 hours overdue when sending resumes are not sent.
             </p>
           )}
-          <SendBreakdown counts={campaign.sendCounts} />
+          <Delivery counts={campaign.sendCounts} receipts={campaign.receipts} />
           {campaign.expiredSends > 0 && (
             <p className="mt-2 text-xs text-app-muted" data-testid="push-expired">
               {campaign.expiredSends} not sent: more than 24 hours overdue.
             </p>
           )}
           <div className="mt-3">
-            <ClickMetricsPanel clicks={campaign.clicks} accepted={campaign.sendCounts.accepted} />
+            <ActionClicks clicks={campaign.clicks} />
           </div>
         </div>
       </div>
