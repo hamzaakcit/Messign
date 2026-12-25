@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Sprint 06 Dossier interaction quality · 2026-12-25
+
+Source `045afcae`; [review and original captures](./evidence/sprint-06/refine/study/decision-desk-v2/INTERACTION_QUALITY_REVIEW.md). Unsaved exit is now explicit and keyboard contained. A 720 × 450 viewport equivalence reflows to the single-column artifact and keeps the selected line visible; this is not native 200% zoom. Headless checks passed, while physical-device, screen-reader, user research, real persistence and external-action gates remain unverified. The final visual baseline stays open.
+
 ## Sprint 06 Dossier continuity · 2026-12-24
 
 The [Dossier continuity review](./evidence/sprint-06/refine/study/decision-desk-v2/CONTINUITY_REVIEW.md) records source `34d3bb3c`, the headless EN/TR first-screen and save-return checks, and original captures. The selected email line and exact suggestion fit at 320/390; the simulated saved home changes to a review state instead of repeating Lucy's old suggestion. This is a working study, not a founder-approved final baseline. Native zoom, screen reader, device touch/keyboard, participant comprehension and real persistence remain unverified.

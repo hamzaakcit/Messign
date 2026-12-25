@@ -1,12 +1,16 @@
 # Progress
 
-**Updated:** 2026-12-24
+**Updated:** 2026-12-25
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
 **Sprint status:** ARTIFACT DESK SELECTED — FINAL VISUAL BASELINE OPEN
 **Next sprint:** Sprint 07 has not started.
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
+
+## Interaction quality checkpoint · 2026-12-25
+
+The [source-matched quality review](./evidence/sprint-06/refine/study/decision-desk-v2/INTERACTION_QUALITY_REVIEW.md) records the explicit unsaved-exit decision, EN/TR keyboard/focus checks and a 720 × 450 reflow-equivalent view with the selected line visible. Native browser zoom, physical devices, screen reader and participant comprehension remain open. This is an isolated prototype, not final visual approval. Sprint 07 and production implementation remain paused.
 
 ## Dossier continuity checkpoint · 2026-12-24
 

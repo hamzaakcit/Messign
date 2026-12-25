@@ -9,3 +9,5 @@ The asset, brand, customer and email copy, Lucy response, proposed journey v2 an
 Fresh source-matched evidence and candid visual assessment: [DOSSIER_V2_REVIEW.md](./DOSSIER_V2_REVIEW.md). The full capture is in [Actions run 51592024632](https://github.com/hamzaakcit/Messign/actions/runs/51592024632); representative originals are retained in `captures/`. Sprint 07 and production work remain paused.
 
 Latest focused pass: [CONTINUITY_REVIEW.md](./CONTINUITY_REVIEW.md) and [source-matched captures](./captures/continuity/). It keeps the final visual baseline and Sprint 07 gate open.
+
+Interaction quality pass: [INTERACTION_QUALITY_REVIEW.md](./INTERACTION_QUALITY_REVIEW.md) with [EN/TR evidence](./captures/quality/). This remains an isolated working candidate.
