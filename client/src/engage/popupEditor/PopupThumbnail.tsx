@@ -9,8 +9,14 @@ import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
 
 const SIZE = { desktop: { width: 780, height: 600 }, mobile: { width: 375, height: 640 } } as const;
 
-export function PopupThumbnail({ format, designDocument, device }: {
+/** A page with nothing to read behind the pop-up. An embedded form gets a place in it, as on a real page. */
+const bar = (width: string, height: number): string => `<div style="width:${width};height:${height}px;margin-bottom:16px;border-radius:6px;background:#e7e9ee"></div>`;
+const PAGE = `<div style="padding:28px 24px">${bar('38%', 26)}${bar('92%', 12)}${bar('84%', 12)}<div data-messign-popup-embed="thumbnail" style="margin:24px 0"></div>${bar('100%', 150)}${bar('88%', 12)}${bar('62%', 12)}</div>`;
+
+export function PopupThumbnail({ format, designDocument, device, language = 'en' }: {
   format: CampaignFormat; designDocument: PopupDesignDocument; device: keyof typeof SIZE;
+  /** Of the page it would open on: the website adds a few words of its own, such as "gün" in a countdown. */
+  language?: 'tr' | 'en';
 }): JSX.Element {
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -42,14 +48,15 @@ export function PopupThumbnail({ format, designDocument, device }: {
     if (loaded && loaded.URL === 'about:srcdoc' && loaded.readyState === 'complete') mount();
     else frame.addEventListener('load', mount, { once: true });
     return () => { frame.removeEventListener('load', mount); dismiss?.(); };
-  }, [format, designDocument]);
+  }, [format, designDocument, language]);
 
   return (
     <div ref={boxRef} aria-hidden="true" className="flex justify-center overflow-hidden rounded-md bg-app-muted/15">
       <div className="shrink-0 overflow-hidden rounded-md" style={{ width: width * scale, height: height * scale }}>
+        {/* Another language is another page: without the key it would load over the pop-up that was just put in. */}
         <iframe
-          ref={frameRef} title="" tabIndex={-1} data-testid="popup-thumbnail"
-          srcDoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>'
+          key={language} ref={frameRef} title="" tabIndex={-1} data-testid="popup-thumbnail"
+          srcDoc={`<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8"></head><body style="margin:0;overflow:hidden">${PAGE}</body></html>`}
           style={{ width, height, maxWidth: 'none', transform: `scale(${scale})`, transformOrigin: '0 0', pointerEvents: 'none', border: 0, background: '#ffffff' }}
         />
       </div>

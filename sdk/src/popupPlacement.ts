@@ -1,4 +1,4 @@
-import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, type RenderContext } from './popupRender.js';
+import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, stepCount, type RenderContext } from './popupRender.js';
 import { panelDress } from './popupLook.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
@@ -96,8 +96,10 @@ export const POPUP_CSS = `
 /* The window takes the focus so that the keyboard and a screen reader start in it. It is not a control, so no line around it. */
 .ms-panel:focus { outline: none; }
 .ms-panel.ms-fullscreen { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.ms-panel.ms-fullscreen:not(.ms-edge) { display: flex; }
+.ms-panel.ms-fullscreen:not(.ms-edge) > [data-ms-body] { width: 100%; max-width: 560px; margin: auto; }
 .ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
-.ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
+.ms-anchored.ms-slide-in { right: 16px; bottom: 16px; min-width: min(300px, calc(100vw - 32px)); }
 @media (max-width: 520px) { .ms-anchored.ms-slide-in { bottom: 72px; } }
 /* 72px: the consent control (banner.ts) keeps the bottom left corner. */
 .ms-anchored.ms-floating-notification { left: 16px; bottom: 72px; max-width: 320px; padding: 12px; }
@@ -228,6 +230,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   };
 
   const ctx: RenderContext = {
+    language: targetDoc.documentElement.lang,
     onAction: (action, node, fields) => {
       const type = action.type;
       // Moving on needs this step's fields to be right, as submitting does: the last step sends all of them.
@@ -362,7 +365,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     // matter how far the visitor actually navigated, a real pre-existing defect this checkpoint's own
     // boundary-clamp regression test surfaced (not assumed, caught by the test actually asserting on it).
     const nav = panelEl.querySelector('.ms-step-nav');
-    if (nav) nav.textContent = `Step ${stepIndex + 1} of ${steps.length}`;
+    if (nav) nav.textContent = stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
   }
 
   function buildPanel(extraClass: string, roleDialog: boolean): HTMLElement {
@@ -405,7 +408,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       if (steps.length > 1) {
         const nav = document.createElement('div');
         nav.className = 'ms-step-nav';
-        nav.textContent = `Step ${stepIndex + 1} of ${steps.length}`;
+        nav.textContent = stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
         panelEl.append(nav);
       }
       overlay.append(panelEl);
@@ -431,8 +434,9 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     case 'embedded_form': {
       const anchor = embeddedAnchor(targetDoc, campaign.campaignId);
       panelEl = buildPanel('ms-embedded', false);
+      root.append(panelEl);
+      // Without its place on this page it goes to the end of the page, like the others.
       if (anchor) { anchor.append(host); embedded = true; }
-      else root.append(panelEl); // documented fallback: no matching slot on this page (8E picks placement)
       break;
     }
     case 'floating_button': {

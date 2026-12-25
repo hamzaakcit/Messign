@@ -31,13 +31,15 @@ interface Notice { id: number; text: string; }
 const VIEWPORT_ICON: Record<EditorViewport, typeof Monitor> = { desktop: Monitor, tablet: Tablet, mobile: Smartphone };
 
 export function PopupPreview({
-  format, designDocument, viewport, onViewportChange, onClose,
+  format, designDocument, viewport, onViewportChange, onClose, language = 'en',
 }: {
   format: CampaignFormat;
   designDocument: PopupDesignDocument;
   viewport: EditorViewport;
   onViewportChange: (v: EditorViewport) => void;
   onClose: () => void;
+  /** Of the page it would open on (PopupThumbnail.tsx). */
+  language?: 'tr' | 'en';
 }): JSX.Element {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const instanceRef = useRef<CampaignInstance | null>(null);
@@ -133,7 +135,7 @@ export function PopupPreview({
           ref={iframeRef}
           title="Campaign preview"
           data-testid="preview-frame"
-          srcDoc="<!DOCTYPE html><html><head><meta charset=&quot;utf-8&quot;></head><body style=&quot;margin:0&quot;></body></html>"
+          srcDoc={`<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8"></head><body style="margin:0"></body></html>`}
           style={{ width: VIEWPORT_WIDTH[viewport], height: 'min(720px, calc(100vh - 7.5rem))', maxWidth: '100%', boxSizing: 'content-box' }}
           className="rounded-lg border border-app-border bg-white shadow-xl"
         />

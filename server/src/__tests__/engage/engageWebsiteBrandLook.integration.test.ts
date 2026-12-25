@@ -126,4 +126,34 @@ describe.skipIf(!adminUrl)('website look (real Postgres, HTTP)', () => {
     const again = await app.http(`/website/installations/${own.inst}/popup-campaigns/${String(plain.json.id)}`, { token: own.admin });
     expect(JSON.stringify(again.json)).not.toContain('#fff8f0');
   });
+
+  it('templates come in the look and with the address of the shop, and become the campaign as shown', async () => {
+    const own = await tenant();
+    interface Template { id: string; name: string; format: string; document: unknown; trigger: object; audienceRule: object; frequencyCaps: object }
+    const list = async (query: string, who = own.admin) => {
+      const r = await app.http(`/website/popup-templates${query}`, { token: who });
+      return { status: r.status, ...(r.json as { templates: Template[]; hasLook: boolean }) };
+    };
+    const plain = await list(`?installation=${own.inst}&language=tr`);
+    expect(plain.hasLook).toBe(false);
+    expect(JSON.stringify(plain.templates)).toContain(`${own.origin}/`);
+    expect(JSON.stringify(plain.templates)).not.toContain('//example.com');
+    await save(own, LOOK);
+    const dressed = await list(`?installation=${own.inst}&language=tr`);
+    expect(dressed.hasLook).toBe(true);
+    const first = dressed.templates.find((x) => x.id === 'first-order-discount')!;
+    expect(JSON.stringify(first.document)).toContain('#fff8f0');
+    expect(JSON.stringify((await list(`?installation=${own.inst}&colours=template`)).templates)).not.toContain('#fff8f0');
+
+    const { name, format, trigger, audienceRule, frequencyCaps } = first;
+    const made = await create(own, { name, format, trigger, audienceRule, frequencyCaps, designDocument: first.document, useBrandLook: true });
+    expect(made.json).toMatchObject({ trigger, audienceRule, frequencyCaps, draft: { format, designDocument: first.document } });
+
+    // Pages from before this change ask without a website. Another tenant's website stays unknown.
+    expect((await list('')).templates).toHaveLength(30);
+    expect((await list(`?installation=${t.inst}`)).status).toBe(404);
+    expect((await list('?installation=nonsense')).status).toBe(404);
+    expect((await list('?language=de')).status).toBe(400);
+    expect((await list('', own.member)).status).toBe(403);
+  });
 });

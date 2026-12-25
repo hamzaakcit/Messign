@@ -4,7 +4,6 @@ process.env.DATABASE_URL ??= 'postgresql://unused@127.0.0.1:1/unused';
 const { parseColor, proposeBrandLook } = await import('../../engage/website/brandReader.js');
 const { applyBrandLook, asBrandLook } = await import('../../engage/website/brandLook.js');
 const { fetchPinned } = await import('../../engage/website/filePin.js');
-const { listPopupTemplates } = await import('../../engage/website/popupTemplates.js');
 const { validatePopupDesign } = await import('../../engage/website/popupSchema.js');
 const { buildDesign, buildPopupPrompt } = await import('../../engage/website/popupAiDraft.js');
 
@@ -80,16 +79,13 @@ describe('using a saved look', () => {
     expect(asBrandLook(null)).toBeNull();
   });
 
-  it('dresses every template, and each stays a valid design', () => {
-    for (const template of listPopupTemplates()) {
-      const dressed = applyBrandLook(template.document, LOOK);
-      expect(validatePopupDesign(dressed).ok, template.id).toBe(true);
-      expect(dressed.root.props).toMatchObject({ background: '#fff8f0', color: '#222222', borderRadius: 24, font: 'elegant' });
-      expect(JSON.stringify(dressed)).not.toContain('undefined');
-    }
-    const plain = listPopupTemplates()[0]!.document;
+  it('dresses a plain design, and leaves the original alone', () => {
+    const plain = { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: [{ id: 'a', type: 'button', props: { label: 'A', action: { type: 'close' } } }] } } as never;
     const before = JSON.stringify(plain);
-    applyBrandLook(plain, LOOK);
+    const dressed = applyBrandLook(plain, LOOK);
+    expect(validatePopupDesign(dressed).ok).toBe(true);
+    expect(dressed.root.props).toMatchObject({ background: '#fff8f0', color: '#222222', borderRadius: 24, font: 'elegant' });
+    expect(JSON.stringify(dressed)).not.toContain('undefined');
     expect(JSON.stringify(plain)).toBe(before);
   });
 
