@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Push says what reached the browser, and helps when nobody saw it (PX-02)
+- **Why:** "Accepted 100%" read as "seen" while the Mac hid the notification.
+- **Done (ADR-040):** the notification file reports "received" and "closed". A campaign shows Sent, Reached the browser, Clicked, Closed without a click. After a test the screen follows the browser, asks "Did you see it?", and explains what to switch on for Mac, Windows, Android and iPhone.
+- **Not claimed:** that a person saw it. No browser can report that.
+- **Owner step, before the merge:** migration 171. It adds two small tables; the live server runs unchanged on it.
+- **Shops** that host the notification file must replace it to get the new figures. messign.com gets it with the deploy.
+- **Checked:** the notification file in real Chromium: silent without permission and with an older server, one report with the new one. Not on Safari, Firefox or real phones (PX-14).
+
 ## 2026-12-25 · Plan for pop-ups and push, and AI pop-ups that look designed (PX-01)
 - **Plan:** `popup-push-journey-roadmap.md`, 14 packages from making a pop-up to measuring an order.
 - **"The push is not received":** it was. Google accepted it and Chrome on the Mac held it as shown; the Mac most likely hides Chrome's notifications. Our screen gives no hint of that: PX-02.

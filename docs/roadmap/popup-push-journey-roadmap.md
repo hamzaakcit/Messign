@@ -22,7 +22,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | 6. Write a push | A form with "Icon URL", "Image URL" and "Action id" | AI writing, picture picker, real previews, drafts, a question before sending to everyone | PX-06 |
 | 7. Send | At once or at a set time | Quiet hours; a limit per person per week; the visitor's own time zone | PX-07 |
 | 8. Follow up | Nothing: a journey sends only email and WhatsApp | Welcome push, cart reminder, a form answer that starts a journey | PX-09, 10, 11 |
-| 9. Measure | Accepted, clicks | Shown and closed; one line from pop-up to order | PX-02, 12 |
+| 9. Measure | Accepted, clicks | Received and closed; one line from pop-up to order | PX-02, 12 |
 | 10. Improve | A/B test for pop-ups, winner picked by hand | A/B test for push; advice that says when a result means something | PX-13 |
 | 11. Every device | Tested in Chrome on a Mac | Safari, Firefox, Android, iPhone, Windows on real devices | PX-14 |
 
@@ -32,7 +32,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
 | PX-01 | AI pop-ups that look designed | Layouts with a coloured offer panel or a picture, big offer text, a small line above the title, fonts, sizes, gradients. All of it can be changed in the editor. ADR-039 | Drafts from ten different descriptions are readable on phone and computer, and none is the old plain column | no |
-| PX-02 | Push: seen, not just accepted | The visitor's browser reports "shown", "closed" and "clicked". The screen says "Sent", "Shown", "Clicked". After a test: "Did you see it?" with steps for Mac, Windows, Android and iPhone | A push hidden by the computer is explained on the screen in under a minute | yes |
+| PX-02 | Push: seen, not just accepted | The visitor's browser reports "received", "closed" and "clicked". The screen says "Sent", "Reached the browser", "Clicked": no browser can report that a person saw it (ADR-040). After a test: "Did you see it?" with steps for Mac, Windows, Android and iPhone | A push hidden by the computer is explained on the screen in under a minute | yes |
 | PX-03 | Brand look per website | Logo, colours, font and corners, read from the site as a proposal and confirmed by a person. Used by AI, templates and the push icon | A new pop-up carries the brand without being asked | yes |
 | PX-04 | AI: three versions, then talk to it | Three different drafts side by side; "make it darker", "shorter", "add a countdown"; pictures from the library, or made by AI within the monthly budget | A person gets from description to a pop-up they like without opening the properties panel | no |
 | PX-05 | Templates you can see | Real previews in the gallery, all 20 redrawn with the new building blocks, Turkish and English texts, Turkish shopping days, and a trigger, audience and limit that fit each goal | Every card shows what the visitor will see | no |

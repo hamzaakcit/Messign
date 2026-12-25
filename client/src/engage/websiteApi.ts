@@ -355,6 +355,8 @@ export interface PushCampaign {
   createdAt: string;
   sendCounts: PushSendCounts;
   clicks: PushClickMetrics;
+  /** What browsers reported: `received` means the browser got it and was told to show it, not that anyone saw it. */
+  receipts: { received: number; closed: number };
 }
 
 export interface CreatePushCampaignInput {
@@ -445,7 +447,15 @@ export interface SendTestPushInput {
   actions?: PushAction[];
 }
 
-export interface TestSendResult { status: 'accepted' | 'failed'; code?: string }
+/** `testId` follows the test with getTestPushProgress; null when this server cannot follow it. */
+export interface TestSendResult { status: 'accepted' | 'failed'; code?: string; testId: string | null }
+
+export interface TestPushProgress { receivedAt: string | null; clickedAt: string | null; closedAt: string | null }
+
+/** What the browser has reported about one test so far. */
+export async function getTestPushProgress(installationId: string, testId: string): Promise<TestPushProgress> {
+  return fetchAPI<TestPushProgress>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-tests/${encodeURIComponent(testId)}`);
+}
 
 /** Sends once, directly, to one chosen subscription — never queued, never counted in a real campaign's
  * sendCounts or click metrics. */
