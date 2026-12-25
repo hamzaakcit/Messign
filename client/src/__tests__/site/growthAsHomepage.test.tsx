@@ -44,10 +44,11 @@ describe('the Growth Canvas design is the English and Turkish homepage', () => {
     ['/tr/', 'tr', '/tr/'],
   ])('%s shows it, open to search engines', async (path, lang, canonicalPath) => {
     const { container } = await openNewHome(path);
+    // The page writes its head in an effect, so on a slow machine that is a moment after its sections are there.
+    await waitFor(() => expect(canonical()).toBe(`https://www.messign.com${canonicalPath}`));
     expect(document.documentElement.lang).toBe(lang);
     expect(container.querySelector('[data-testid="site-home"]')).toBeNull();
     expect(robots()).not.toContain('noindex');
-    expect(canonical()).toBe(`https://www.messign.com${canonicalPath}`);
     expect(document.title).not.toMatch(/Growth Canvas/);
   });
 
