@@ -104,16 +104,19 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
   });
   // Opens a blank tab synchronously, in the same click handler tick, so the browser's popup blocker sees a
   // direct user gesture rather than a tab opened after an awaited fetch resolves; the link URL is filled in
-  // once the mutation returns.
+  // once the mutation returns. Not with 'noopener': the browser then returns null, and the tab stays blank for ever.
+  // The link back to this page is cut by hand instead.
   const preview = useMutation({
     mutationFn: async () => {
-      const tab = window.open('', '_blank', 'noopener,noreferrer');
+      const tab = window.open('', '_blank');
+      if (!tab) throw new Error('Your browser blocked the new tab. Allow pop-ups for this page, then try again.');
       try {
+        tab.opener = null;
         const { url } = await createPopupPreviewLink(installation.id, campaign.id);
-        if (tab) tab.location.href = url;
+        tab.location.href = url;
         return url;
       } catch (err) {
-        tab?.close();
+        tab.close();
         throw err;
       }
     },

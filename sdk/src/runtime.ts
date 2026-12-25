@@ -97,10 +97,10 @@ const POPUP_PREVIEW_TOKEN_PARAM = 'messign_popup_preview_token';
  */
 const TEST_BROWSER_LINK_RE = /(^#|&)messign_test_browser=(mbt_[A-Za-z0-9_-]{43})(?=&|$)/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Loose shape check only (6 dot-separated parts: campaignId.organizationId.installationId.expiresAt.
- * keyId.sig) — the server is the one that actually verifies the signature and expiry; this just avoids a
+/** Loose shape check only (7 dot-separated parts: campaignId.organizationId.installationId.variantId.expiresAt.
+ * keyId.sig, as popupPreviewToken.ts on the server issues it; popupPreviewToken.test.ts holds the two together) — the server is the one that actually verifies the signature and expiry; this just avoids a
  * wasted network round trip for an obviously-garbage query string. */
-const PREVIEW_TOKEN_SHAPE_RE = /^[0-9a-f-]{36}\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[0-9]{1,20}\.[a-z0-9_-]{1,16}\.[A-Za-z0-9_-]{16,64}$/i;
+const PREVIEW_TOKEN_SHAPE_RE = /^(?:[0-9a-f-]{36}\.){4}[0-9]{1,20}\.[a-z0-9_-]{1,16}\.[A-Za-z0-9_-]{16,64}$/i;
 /** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
  * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
 const PUSH_SW_PATH = '/messign-push-sw.js';

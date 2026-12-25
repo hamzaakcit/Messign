@@ -715,3 +715,44 @@ test.describe('pop-up editor: history and dirty-check integration for responsive
     await expect(page.getByTestId('popup-conflict-banner')).toHaveCount(0);
   });
 });
+
+test.describe('pop-up editor: writing text', () => {
+  test('text typed just before another layer is clicked is kept, and the canvas can be read on a dark theme', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await signIn(page);
+    await openPopupList(page);
+    await page.getByTestId('popup-browse-templates').click();
+    await page.getByTestId('template-use-push-optin').click();
+    await expect(page.getByTestId('editor-toolbar')).toBeVisible();
+    await page.getByTestId('tab-layers').click();
+    const layers = page.getByTestId('layers-panel');
+
+    await layers.getByText(/^Heading/).click();
+    await page.getByTestId('prop-heading-text').fill('Stay up to date');
+    await layers.getByText(/^Text/).click(); // straight on, without leaving the field first
+    await expect(page.getByTestId('prop-text-text')).toBeVisible();
+
+    const canvas = page.getByTestId('format-canvas');
+    await expect(canvas.getByRole('heading', { name: 'Stay up to date' })).toHaveCSS('color', 'rgb(17, 17, 17)');
+    await expect(canvas.locator('p').first()).toHaveCSS('color', 'rgb(17, 17, 17)');
+    await expect(canvas.getByRole('button', { name: 'Turn on notifications' })).toHaveCSS('margin-right', '12px');
+
+    // A pop-up at the bottom of the page is in sight as soon as the preview opens.
+    await page.getByTestId('toolbar-preview').click();
+    await expect(page.getByTestId('preview-frame')).toBeInViewport({ ratio: 1 });
+    await expect(page.frameLocator('[data-testid="preview-frame"]').getByRole('heading', { name: 'Stay up to date' })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('"Preview on site" opens the website itself, not a blank tab', async ({ page, context }) => {
+    await context.route(/messign_popup_preview=/, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The shop</h1>' }));
+    await signIn(page);
+    await openPopupList(page);
+    await createCampaign(page, `Preview ${suffix}`);
+    await page.getByTestId('toolbar-exit').click();
+    await page.getByTestId(/^popup-results-open-/).first().click();
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.getByTestId('popup-preview-on-site').click()]);
+    await expect(tab.getByRole('heading', { name: 'The shop' })).toBeVisible();
+    expect(await tab.evaluate(() => window.opener)).toBeNull();
+  });
+});
