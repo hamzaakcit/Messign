@@ -581,7 +581,7 @@ describe('Phase 8J: A/B testing variant assignment (real built runtime + popup c
 // (popupPreviewToken.ts); here the mock server accepts whatever shape-valid token the client sends, since
 // this suite is testing the SDK's own behavior around the preview, not the token scheme itself.
 const PREVIEW_CAMPAIGN = '33333333-3333-4333-8333-333333333333';
-const PREVIEW_TOKEN = `${PREVIEW_CAMPAIGN}.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.9999999999999.k1.${'a'.repeat(32)}`;
+const PREVIEW_TOKEN = `${PREVIEW_CAMPAIGN}.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.44444444-4444-4444-8444-444444444444.9999999999999.k1.${'a'.repeat(32)}`;
 const previewPath = (campaignId: string): string => `/api/engage/website/v1/popup-campaigns/${campaignId}/preview`;
 function previewUrl(campaignId = PREVIEW_CAMPAIGN, token = PREVIEW_TOKEN): string {
   return `${ORIGIN}/products?messign_popup_preview=${campaignId}&messign_popup_preview_token=${encodeURIComponent(token)}`;

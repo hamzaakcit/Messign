@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
@@ -316,7 +316,25 @@ function ResponsiveSection({
   );
 }
 
+/**
+ * The fields save when they lose focus, but a press on something draggable (a layer, a component on the canvas) leaves
+ * the focus where it is in Chrome. The click then selects the other component, and what was typed is gone. So the field
+ * is left here first: in the capture phase, before Craft and the layers panel handle the press.
+ */
+function useCommitBeforeLeaving(): void {
+  useEffect(() => {
+    const leaveField = (e: MouseEvent): void => {
+      const field = document.activeElement;
+      const panel = field?.closest('[data-testid="properties-panel"]');
+      if (panel && !panel.contains(e.target as Node | null)) (field as HTMLElement).blur();
+    };
+    document.addEventListener('mousedown', leaveField, true);
+    return () => document.removeEventListener('mousedown', leaveField, true);
+  }, []);
+}
+
 export function PropertiesPanel({ installationId }: { installationId: string }): JSX.Element {
+  useCommitBeforeLeaving();
   const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
   const { selected, actions, query } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);

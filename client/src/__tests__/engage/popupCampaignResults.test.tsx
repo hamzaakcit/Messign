@@ -286,9 +286,10 @@ describe('CampaignResults', () => {
     mockApi((url, method) => statsAndLeadsOk(url, method)
       ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/preview-link`) ? json({ url: 'https://shop.example/?messign_popup_preview=x&messign_popup_preview_token=y', expiresInSeconds: 900 }) : undefined)
       ?? json({}, 404));
-    const openedTabs: Array<{ location: { href: string }; close: () => void }> = [];
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {
-      const tab = { location: { href: '' }, close: vi.fn() };
+    const openedTabs: Array<{ location: { href: string }; opener: unknown; close: () => void }> = [];
+    const openSpy = vi.spyOn(window, 'open').mockImplementation((_url, _target, features) => {
+      if (/noopener|noreferrer/.test(features ?? '')) return null; // as browsers do: such a tab could never be pointed anywhere
+      const tab = { location: { href: '' }, opener: window, close: vi.fn() };
       openedTabs.push(tab);
       return tab as unknown as Window;
     });
@@ -296,6 +297,16 @@ describe('CampaignResults', () => {
     fireEvent.click(await screen.findByTestId('popup-preview-on-site'));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/preview-link'))).toBe(true));
     await waitFor(() => expect(openedTabs[0]?.location.href).toBe('https://shop.example/?messign_popup_preview=x&messign_popup_preview_token=y'));
+    expect(openedTabs[0]!.opener).toBeNull();
+    openSpy.mockRestore();
+  });
+
+  it('"Preview on site" says so when the browser blocks the new tab', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    render_(campaignWith({ status: 'draft' }));
+    fireEvent.click(await screen.findByTestId('popup-preview-on-site'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your browser blocked the new tab');
     openSpy.mockRestore();
   });
 

@@ -68,7 +68,8 @@ export function PopupPreview({
       instanceRef.current = mountCampaign(campaign, {
         onImpression: () => {},
         onOpen: () => {},
-        onDismiss: () => onCloseRef.current(),
+        // Only the visitor's own close closes the preview, not the cleanup below (React's StrictMode runs it once on opening).
+        onDismiss: () => { if (!cancelled) onCloseRef.current(); },
         onAction: (action) => {
           if (action.type === 'open_url' && typeof action.url === 'string') {
             notify(`Would open ${action.url} (preview — navigation is disabled)`);
@@ -80,7 +81,10 @@ export function PopupPreview({
         },
       }, { previewMode: true, targetDocument: doc });
     }
-    if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') mount();
+    // Until the frame's own page has loaded it holds an empty about:blank, which also says 'complete': a pop-up put there
+    // is thrown away with it a moment later.
+    const loaded = iframe.contentDocument;
+    if (loaded && loaded.URL === 'about:srcdoc' && loaded.readyState === 'complete') mount();
     else iframe.addEventListener('load', mount, { once: true });
     return () => {
       cancelled = true;
@@ -130,7 +134,7 @@ export function PopupPreview({
           title="Campaign preview"
           data-testid="preview-frame"
           srcDoc="<!DOCTYPE html><html><head><meta charset=&quot;utf-8&quot;></head><body style=&quot;margin:0&quot;></body></html>"
-          style={{ width: VIEWPORT_WIDTH[viewport], height: 720, maxWidth: '100%' }}
+          style={{ width: VIEWPORT_WIDTH[viewport], height: 'min(720px, calc(100vh - 7.5rem))', maxWidth: '100%' }}
           className="rounded-lg border border-app-border bg-white shadow-xl"
         />
       </div>

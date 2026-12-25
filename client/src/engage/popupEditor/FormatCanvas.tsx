@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { PopupFormat } from '../websiteApi';
 
 /**
@@ -59,8 +59,8 @@ export function FormatCanvas({ format, viewport, children }: { format: PopupForm
       <div
         data-testid="simulated-page"
         data-viewport={viewport}
-        style={{ width, maxWidth: width }}
-        className="relative mx-auto min-h-[600px] shrink-0 rounded-md border border-app-border bg-white shadow-sm"
+        style={{ width, maxWidth: width, color: '#111' }}
+        className="relative mx-auto min-h-[600px] shrink-0 rounded-md border border-app-border bg-white shadow-sm [&_button:has(+button)]:mr-3"
       >
         <PageChrome />
         <FormatFrame format={format}>{children}</FormatFrame>
@@ -79,6 +79,9 @@ function PageChrome(): JSX.Element {
     </div>
   );
 }
+
+/** Bars are dark, so their buttons are light, as on the website (`.ms-bar` in popupPlacement.ts). */
+const BAR_COLORS = { color: '#fff', '--popup-button-bg': '#fff', '--popup-button-text': '#111', '--popup-link-text': '#fff' } as CSSProperties;
 
 function FormatFrame({ format, children }: { format: PopupFormat; children: ReactNode }): JSX.Element {
   switch (format) {
@@ -104,13 +107,13 @@ function FormatFrame({ format, children }: { format: PopupFormat; children: Reac
       );
     case 'top_announcement_bar':
       return (
-        <div data-testid="format-frame-top_announcement_bar" className="absolute inset-x-0 top-0 bg-gray-900 p-3 text-white">
+        <div data-testid="format-frame-top_announcement_bar" className="absolute inset-x-0 top-0 bg-[#111] p-3" style={BAR_COLORS}>
           {children}
         </div>
       );
     case 'bottom_announcement_bar':
       return (
-        <div data-testid="format-frame-bottom_announcement_bar" className="absolute inset-x-0 bottom-0 bg-gray-900 p-3 text-white">
+        <div data-testid="format-frame-bottom_announcement_bar" className="absolute inset-x-0 bottom-0 bg-[#111] p-3" style={BAR_COLORS}>
           {children}
         </div>
       );
