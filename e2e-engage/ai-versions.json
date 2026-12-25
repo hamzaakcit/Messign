@@ -1,0 +1,504 @@
+[
+ {
+  "name": "Yeni üye indirimi, doğrudan",
+  "format": "centered_modal",
+  "document": {
+   "schemaVersion": "popup-v1",
+   "root": {
+    "id": "root",
+    "type": "container",
+    "props": {
+     "background": "#fffaf3",
+     "color": "#2b1b12",
+     "borderRadius": 12,
+     "font": "elegant",
+     "width": "wide",
+     "edgeToEdge": true
+    },
+    "children": [
+     {
+      "id": "ai-13",
+      "type": "columns",
+      "props": {
+       "count": 2,
+       "gap": 0,
+       "ratio": "narrow_first",
+       "stackOnPhone": true
+      },
+      "children": [
+       {
+        "id": "ai-11",
+        "type": "container",
+        "props": {
+         "background": "#0f5132",
+         "backgroundEnd": "#0b3d2e",
+         "color": "#ffffff",
+         "padding": 28,
+         "align": "center",
+         "vertical": "center"
+        },
+        "children": [
+         {
+          "id": "ai-12",
+          "type": "heading",
+          "props": {
+           "text": "%10",
+           "level": 3,
+           "fontSize": 72,
+           "weight": "heavy"
+          }
+         }
+        ]
+       },
+       {
+        "id": "ai-10",
+        "type": "container",
+        "props": {
+         "padding": 32,
+         "align": "left",
+         "vertical": "center"
+        },
+        "children": [
+         {
+          "id": "ai-1",
+          "type": "text",
+          "props": {
+           "text": "Yeni üyelere özel",
+           "variant": "eyebrow",
+           "color": "#0f5132"
+          }
+         },
+         {
+          "id": "ai-2",
+          "type": "heading",
+          "props": {
+           "text": "İlk siparişinize özel indirim",
+           "level": 2,
+           "fontSize": 27,
+           "weight": "bold"
+          }
+         },
+         {
+          "id": "ai-3",
+          "type": "text",
+          "props": {
+           "text": "E-posta adresinizi bırakın, kodunuz hemen gelsin.",
+           "fontSize": 16
+          }
+         },
+         {
+          "id": "ai-6",
+          "type": "container",
+          "props": {
+           "align": "left"
+          },
+          "children": [
+           {
+            "id": "ai-7",
+            "type": "form",
+            "props": {
+             "submitAction": {
+              "type": "submit_form"
+             },
+             "successMessage": "Teşekkürler."
+            },
+            "children": [
+             {
+              "id": "ai-4",
+              "type": "email_field",
+              "props": {
+               "name": "email",
+               "label": "E-posta adresi",
+               "required": true
+              }
+             },
+             {
+              "id": "ai-5",
+              "type": "consent_checkbox",
+              "props": {
+               "category": "website_marketing",
+               "label": "Pazarlama e-postaları almak istiyorum",
+               "required": true
+              }
+             },
+             {
+              "id": "ai-8",
+              "type": "button",
+              "props": {
+               "label": "Kodumu al",
+               "action": {
+                "type": "submit_form"
+               },
+               "style": "primary",
+               "background": "#b3261e",
+               "color": "#ffffff",
+               "borderRadius": 8,
+               "fullWidth": true,
+               "size": "large"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ai-9",
+      "type": "close_button",
+      "props": {
+       "ariaLabel": "Kapat"
+      }
+     }
+    ]
+   }
+  },
+  "trigger": {
+   "type": "exit_intent"
+  },
+  "endsAt": null,
+  "idea": {
+   "name": "Yeni üye indirimi, doğrudan",
+   "format": "centered_modal",
+   "trigger": "exit_intent",
+   "layout": "side_panel",
+   "eyebrow": "Yeni üyelere özel",
+   "highlight": "%10",
+   "heading": "İlk siparişinize özel indirim",
+   "text": "E-posta adresinizi bırakın, kodunuz hemen gelsin.",
+   "button": "Kodumu al",
+   "fields": [
+    "email"
+   ],
+   "coupon": null,
+   "note": "",
+   "success": "Teşekkürler.",
+   "ends_at": null,
+   "look": {
+    "background": "#fffaf3",
+    "text": "#2b1b12",
+    "accent": "#0f5132",
+    "accent_end": "#0b3d2e",
+    "button": "#b3261e",
+    "button_text": "#ffffff",
+    "corners": "soft",
+    "font": "elegant"
+   }
+  },
+  "changes": []
+ },
+ {
+  "name": "Yeni üye indirimi, sıcak",
+  "format": "centered_modal",
+  "document": {
+   "schemaVersion": "popup-v1",
+   "root": {
+    "id": "root",
+    "type": "container",
+    "props": {
+     "background": "#0f5132",
+     "color": "#ffffff",
+     "borderRadius": 12,
+     "font": "elegant",
+     "backgroundEnd": "#0b3d2e",
+     "align": "center"
+    },
+    "children": [
+     {
+      "id": "ai-1",
+      "type": "text",
+      "props": {
+       "text": "Yeni üyelere özel",
+       "variant": "eyebrow",
+       "color": "#ffffff"
+      }
+     },
+     {
+      "id": "ai-2",
+      "type": "heading",
+      "props": {
+       "text": "%10",
+       "level": 3,
+       "fontSize": 64,
+       "weight": "heavy",
+       "color": "#ffffff"
+      }
+     },
+     {
+      "id": "ai-3",
+      "type": "heading",
+      "props": {
+       "text": "Aramıza hoş geldiniz",
+       "level": 2,
+       "fontSize": 32,
+       "weight": "bold"
+      }
+     },
+     {
+      "id": "ai-4",
+      "type": "text",
+      "props": {
+       "text": "E-posta adresinizi bırakın, kodunuz hemen gelsin.",
+       "fontSize": 16
+      }
+     },
+     {
+      "id": "ai-7",
+      "type": "container",
+      "props": {
+       "align": "left"
+      },
+      "children": [
+       {
+        "id": "ai-8",
+        "type": "form",
+        "props": {
+         "submitAction": {
+          "type": "submit_form"
+         },
+         "successMessage": "Teşekkürler."
+        },
+        "children": [
+         {
+          "id": "ai-5",
+          "type": "email_field",
+          "props": {
+           "name": "email",
+           "label": "E-posta adresi",
+           "required": true
+          }
+         },
+         {
+          "id": "ai-6",
+          "type": "consent_checkbox",
+          "props": {
+           "category": "website_marketing",
+           "label": "Pazarlama e-postaları almak istiyorum",
+           "required": true
+          }
+         },
+         {
+          "id": "ai-9",
+          "type": "button",
+          "props": {
+           "label": "Kodumu al",
+           "action": {
+            "type": "submit_form"
+           },
+           "style": "primary",
+           "background": "#fffaf3",
+           "color": "#0f5132",
+           "borderRadius": 8,
+           "fullWidth": true,
+           "size": "large"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ai-10",
+      "type": "close_button",
+      "props": {
+       "ariaLabel": "Kapat"
+      }
+     }
+    ]
+   }
+  },
+  "trigger": {
+   "type": "exit_intent"
+  },
+  "endsAt": null,
+  "idea": {
+   "name": "Yeni üye indirimi, sıcak",
+   "format": "centered_modal",
+   "trigger": "exit_intent",
+   "layout": "solid",
+   "eyebrow": "Yeni üyelere özel",
+   "highlight": "%10",
+   "heading": "Aramıza hoş geldiniz",
+   "text": "E-posta adresinizi bırakın, kodunuz hemen gelsin.",
+   "button": "Kodumu al",
+   "fields": [
+    "email"
+   ],
+   "coupon": null,
+   "note": "",
+   "success": "Teşekkürler.",
+   "ends_at": null,
+   "look": {
+    "background": "#fffaf3",
+    "text": "#2b1b12",
+    "accent": "#0f5132",
+    "accent_end": "#0b3d2e",
+    "button": "#b3261e",
+    "button_text": "#ffffff",
+    "corners": "soft",
+    "font": "elegant"
+   }
+  },
+  "changes": []
+ },
+ {
+  "name": "Yeni üye indirimi, kısa",
+  "format": "centered_modal",
+  "document": {
+   "schemaVersion": "popup-v1",
+   "root": {
+    "id": "root",
+    "type": "container",
+    "props": {
+     "background": "#14110f",
+     "color": "#ffffff",
+     "borderRadius": 12,
+     "font": "elegant",
+     "edgeToEdge": true
+    },
+    "children": [
+     {
+      "id": "ai-9",
+      "type": "container",
+      "props": {
+       "background": "#f2b84b",
+       "color": "#000000",
+       "padding": 28,
+       "align": "center"
+      },
+      "children": [
+       {
+        "id": "ai-10",
+        "type": "heading",
+        "props": {
+         "text": "%10",
+         "level": 3,
+         "fontSize": 72,
+         "weight": "heavy"
+        }
+       }
+      ]
+     },
+     {
+      "id": "ai-8",
+      "type": "container",
+      "props": {
+       "padding": 32,
+       "align": "center"
+      },
+      "children": [
+       {
+        "id": "ai-1",
+        "type": "heading",
+        "props": {
+         "text": "İlk siparişte indirim",
+         "level": 2,
+         "fontSize": 32,
+         "weight": "bold"
+        }
+       },
+       {
+        "id": "ai-4",
+        "type": "container",
+        "props": {
+         "align": "left"
+        },
+        "children": [
+         {
+          "id": "ai-5",
+          "type": "form",
+          "props": {
+           "submitAction": {
+            "type": "submit_form"
+           },
+           "successMessage": "Teşekkürler."
+          },
+          "children": [
+           {
+            "id": "ai-2",
+            "type": "email_field",
+            "props": {
+             "name": "email",
+             "label": "E-posta adresi",
+             "required": true
+            }
+           },
+           {
+            "id": "ai-3",
+            "type": "consent_checkbox",
+            "props": {
+             "category": "website_marketing",
+             "label": "Pazarlama e-postaları almak istiyorum",
+             "required": true
+            }
+           },
+           {
+            "id": "ai-6",
+            "type": "button",
+            "props": {
+             "label": "Kodumu al",
+             "action": {
+              "type": "submit_form"
+             },
+             "style": "primary",
+             "background": "#f2b84b",
+             "color": "#14110f",
+             "borderRadius": 8,
+             "fullWidth": true,
+             "size": "large"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ai-7",
+      "type": "close_button",
+      "props": {
+       "ariaLabel": "Kapat"
+      }
+     }
+    ]
+   }
+  },
+  "trigger": {
+   "type": "delay",
+   "afterSeconds": 10
+  },
+  "endsAt": null,
+  "idea": {
+   "name": "Yeni üye indirimi, kısa",
+   "format": "centered_modal",
+   "trigger": "delay",
+   "layout": "top_band",
+   "eyebrow": "",
+   "highlight": "%10",
+   "heading": "İlk siparişte indirim",
+   "text": "",
+   "button": "Kodumu al",
+   "fields": [
+    "email"
+   ],
+   "coupon": null,
+   "note": "",
+   "success": "Teşekkürler.",
+   "ends_at": null,
+   "look": {
+    "background": "#14110f",
+    "text": "#ffffff",
+    "accent": "#f2b84b",
+    "accent_end": null,
+    "button": "#f2b84b",
+    "button_text": "#14110f",
+    "corners": "soft",
+    "font": "elegant"
+   }
+  },
+  "changes": []
+ }
+]

@@ -139,4 +139,101 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
     expect(JSON.stringify(down.json)).not.toContain('provider said');
     expect(await campaigns(t)).toBe(before);
   });
+
+  describe('three versions, and changes in words (PX-04)', () => {
+    const post = (t: Tn, what: 'versions' | 'change' | 'draft', body: object, over: { token?: string; inst?: string } = {}) =>
+      app.http(`/website/installations/${over.inst ?? t.inst}/${what === 'draft' ? 'popup-campaigns/ai-draft' : `popup-ai/${what}`}`, { token: over.token ?? t.admin, body: { brief: BRIEF, language: 'tr', ...body } });
+    interface Version { name: string; format: string; document: { root: { props: Record<string, unknown> } }; idea: Record<string, unknown>; changes: string[]; endsAt: string | null }
+    /** Answers with the layout each request asks for, as the model does. */
+    const obedient = (over: object = {}) => generate.mockImplementation(async ({ prompt }: { prompt: string }) => (
+      JSON.stringify({ ...ANSWER, format: 'centered_modal', layout: /use the layout "(\w+)"/.exec(prompt)?.[1] ?? 'centered', ...over })));
+    const versionsOf = (r: { json: unknown }) => (r.json as { versions: Version[] }).versions;
+
+    it('gives three that look different, and saves nothing', async () => {
+      obedient();
+      const before = await campaigns(t);
+      const r = await post(t, 'versions', {});
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ leftOut: 0 });
+      expect(new Set(versionsOf(r).map((v) => JSON.stringify(v.document.root)))).toHaveProperty('size', 3);
+      expect(versionsOf(r).map((v) => v.idea.layout)).toEqual(['side_panel', 'solid', 'top_band']);
+      expect(generate).toHaveBeenCalledTimes(3);
+      expect(await campaigns(t)).toBe(before);
+    });
+
+    it('tries another layout where a small format makes two the same, but keeps one that the brief asked for', async () => {
+      obedient({ format: 'slide_in' });
+      expect(versionsOf(await post(t, 'versions', {})).map((v) => v.idea.layout)).toEqual(['side_panel', 'solid', 'centered']);
+      obedient({ layout: 'side_panel' });
+      expect(versionsOf(await post(t, 'versions', {})).map((v) => v.idea.layout)).toEqual(['side_panel', 'side_panel', 'side_panel']);
+    });
+
+    it('leaves out a version that fails the checks, and refuses only when none is left', async () => {
+      obedient();
+      generate.mockResolvedValueOnce(JSON.stringify({ ...ANSWER, heading: '%70 indirim' }));
+      const two = await post(t, 'versions', {});
+      expect(two.json).toMatchObject({ leftOut: 1 });
+      expect(versionsOf(two)).toHaveLength(2);
+      generate.mockReset().mockResolvedValue(JSON.stringify({ ...ANSWER, heading: '%70 indirim' }));
+      expect((await post(t, 'versions', {})).json).toMatchObject({ code: 'ai_rejected', reasons: ['number_not_in_brief'] });
+      generate.mockReset().mockRejectedValue(new AiBudgetExceededError(t.org));
+      expect((await post(t, 'versions', {})).status).toBe(402);
+    });
+
+    it('changes one version, and the change counts for the checks from then on', async () => {
+      obedient();
+      const first = versionsOf(await post(t, 'versions', {}))[0]!;
+      generate.mockReset().mockResolvedValue(JSON.stringify({ ...first.idea, heading: 'Şimdi %20 indirim', look: null }));
+      const r = await post(t, 'change', { idea: first.idea, changes: first.changes, change: 'indirim %20 olsun' });
+      expect(r.status).toBe(200);
+      const { version, unchanged } = r.json as unknown as { version: Version; unchanged: boolean };
+      expect(unchanged).toBe(false);
+      expect(version.changes).toEqual(['indirim %20 olsun']);
+      expect(generate.mock.calls[0]![0].prompt).toContain('indirim %20 olsun');
+
+      // Saving asks the model nothing, and needs the changes: without them, 20 is a number nobody wrote.
+      generate.mockReset();
+      expect((await post(t, 'draft', { idea: version.idea })).json).toMatchObject({ reasons: ['number_not_in_brief'] });
+      const saved = await post(t, 'draft', { idea: version.idea, changes: version.changes });
+      expect(saved.status).toBe(201);
+      expect(saved.json).toMatchObject({ status: 'draft', current: null, draft: { createdVia: 'ai_draft', designDocument: version.document } });
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('says when nothing changed, and keeps the look of the shop with its logo when only words change', async () => {
+      const own = await tenant();
+      const look = { background: '#fff8f0', text: '#222222', accent: '#ff8000', button: '#c8102e', buttonText: '#ffffff', corners: 'round', font: 'elegant', logoUrl: 'https://cdn.shop.com/logo.png', iconUrl: null };
+      expect((await app.http(`/website/installations/${own.inst}/brand-look`, { method: 'PUT', token: own.admin, body: { look } })).status).toBe(200);
+      const idea = { ...ANSWER, format: 'centered_modal', layout: 'centered', look: null };
+      const seen = { background: '#FFF8F0', text: '#222222', accent: '#ff8000', accent_end: null, button: '#c8102e', button_text: '#ffffff', corners: 'round', font: 'elegant' };
+      generate.mockResolvedValue(JSON.stringify({ ...idea, look: seen }));
+      const same = await post(own, 'change', { idea, change: 'geri sayım ekle' });
+      expect(same.json).toMatchObject({ unchanged: true, version: { idea: { look: null } } });
+      expect(generate.mock.calls[0]![0].prompt).toContain('#fff8f0');
+      generate.mockResolvedValue(JSON.stringify({ ...idea, heading: 'Merhaba', look: seen }));
+      expect(JSON.stringify((await post(own, 'change', { idea, change: 'başlık kısa olsun' })).json)).toContain('logo.png');
+      generate.mockResolvedValue(JSON.stringify({ ...idea, look: { ...seen, background: '#000000', text: '#ffffff' } }));
+      const dark = await post(own, 'change', { idea, change: 'daha koyu' });
+      expect(dark.json).toMatchObject({ unchanged: false, version: { document: { root: { props: { background: '#000000' } } } } });
+      expect(JSON.stringify(dark.json)).not.toContain('logo.png');
+    });
+
+    it.each([
+      ['personal data in a change', { change: 'ayse@example.com yaz' }], ['personal data in an earlier change', { changes: ['ara 0532 123 45 67'] }],
+      ['an empty change', { change: ' ' }], ['a change that is too long', { change: 'a'.repeat(301) }], ['too many changes', { changes: Array(31).fill('daha koyu') }],
+      ['an idea that is none', { idea: { heading: 'x' } }], ['an idea with an invented offer', { idea: { ...ANSWER, heading: '%90' } }],
+    ])('refuses %s before the model is asked', async (_what, body) => {
+      expect([400, 422]).toContain((await post(t, 'change', { idea: ANSWER, change: 'daha koyu', ...body })).status);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('is for admins, and only for their own website', async () => {
+      const other = await tenant();
+      for (const what of ['versions', 'change', 'draft'] as const) {
+        expect((await post(t, what, { idea: ANSWER, change: 'daha koyu' }, { token: t.member })).status).toBe(403);
+        expect((await post(t, what, { idea: ANSWER, change: 'daha koyu' }, { inst: other.inst })).status).toBe(404);
+      }
+      expect(generate).not.toHaveBeenCalled();
+    });
+  });
 });

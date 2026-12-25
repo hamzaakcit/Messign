@@ -9,6 +9,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done, on purpose:** a Settings screen. A shop's admin still asks the operator for a key.
 - No migration, no new setting. Needs the WP-34 branch, which is not merged yet.
 
+## 2026-12-26 · AI makes three pop-ups to choose from, and changes them in words (PX-04)
+- **Why:** "Write with AI" gave one design, take it or start again. Without an offer in the description it was plain text on one colour.
+- **Done (ADR-042):** one description gives three different designs next to each other, for computer and phone. A person picks one and says what to change ("make it darker", "add a countdown until 31 December"), can undo each change, and only "Use this design" saves it as a draft.
+- **Designs:** a new layout where the main colour fills the pop-up; without an offer the title stands on the coloured part; a running countdown in the language of the page.
+- **Also fixed on shop sites:** in the small corner box the close cross lay on top of the title.
+- **Not done:** pictures made by AI, which wait for the owner's budget decision. The three versions and the changes are not tried with the real AI model yet: that is the first thing to do after the deploy.
+- No migration, no new setting. Next: PX-05 (templates).
+
 ## 2026-12-25 · Business-start dry run: is the kit enough? (WP-34)
 - **Why:** before a real shop starts, somebody who has never seen the code must be able to set one up with the kit alone.
 - **Done:** a new synthetic shop was set up from zero on a local database, up to a campaign, an unsubscribe, a consent bar in two languages and a pop-up. Nothing was sent to anyone. Times, evidence for pilot gates 4 to 8 and what is left: `docs/quality/business-start-dry-run-wp34.md`.

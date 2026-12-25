@@ -34,7 +34,7 @@ import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './conse
 import { getBrandLook, saveBrandLook } from './brandLook.js';
 import { readBrandLook } from './brandReader.js';
 import { listPopupTemplates } from './popupTemplates.js';
-import { createPopupFromBrief, type PopupAiDraftInput } from './popupAiDraft.js';
+import { changePopup, createPopupFromBrief, proposePopups, type PopupAiInput } from './popupAiDraft.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
 import { checkVerification, issueChallenge, listChecks } from './verification.js';
@@ -403,11 +403,27 @@ websiteAdminRouter.post('/installations/:id/popup-campaigns', requireEngageUser,
   });
 });
 
-/** A new draft campaign written by AI from a description (WP 8K). */
+/** Three AI versions of one description, or one of them with a change (PX-04). Neither saves anything. */
+websiteAdminRouter.post('/installations/:id/popup-ai/versions', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await proposePopups(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupAiInput));
+  });
+});
+websiteAdminRouter.post('/installations/:id/popup-ai/change', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await changePopup(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupAiInput));
+  });
+});
+
+/** A new draft campaign from the AI version a person chose, or written from a description (WP 8K). */
 websiteAdminRouter.post('/installations/:id/popup-campaigns/ai-draft', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
-    const campaign = await createPopupFromBrief(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupAiDraftInput);
+    const campaign = await createPopupFromBrief(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupAiInput);
     res.setHeader('Cache-Control', 'no-store');
     res.status(201).json(campaign);
   });
