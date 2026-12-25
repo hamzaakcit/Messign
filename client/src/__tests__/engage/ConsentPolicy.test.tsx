@@ -231,6 +231,37 @@ describe('consent policy editor', () => {
     expect(JSON.parse(puts()[0]!.body).policyText).toBe('Updated policy');
   });
 
+  it('writes one text per language and saves both as one policy', async () => {
+    shopPolicy = {
+      ...emptyPolicy(),
+      draft: version({
+        id: DRAFT_ID, status: 'draft', version: null, policyText: 'We keep your choice.', textHash: null,
+        categories: ['essential'], publishedAt: null, retiredAt: null,
+      }),
+    };
+    mockApi(route);
+    renderHub();
+    await openConsent(SHOP);
+    await screen.findByDisplayValue('We keep your choice.');
+    fireEvent.click(screen.getByTestId('consent-per-language'));
+    expect(screen.queryByTestId('consent-text')).toBeNull();
+    expect(screen.getByLabelText('English text')).toHaveValue('We keep your choice.');
+    fireEvent.click(screen.getByTestId('consent-save'));
+    await screen.findByTestId('consent-saved');
+    expect(screen.getByLabelText('English text')).toHaveValue('We keep your choice.');
+    expect(screen.getByTestId('consent-publish')).toBeDisabled();
+    expect(screen.getByTestId('consent-publish-reason')).toHaveTextContent('Add the Turkish text before publishing.');
+
+    fireEvent.change(screen.getByLabelText('Turkish text'), { target: { value: 'Seçiminizi saklarız.' } });
+    fireEvent.click(screen.getByTestId('consent-save'));
+    await waitFor(() => expect(screen.getByTestId('consent-publish')).toBeEnabled());
+    expect(JSON.parse(puts().at(-1)!.body).policyText).toBe('[tr]\nSeçiminizi saklarız.\n\n[en]\nWe keep your choice.');
+    expect(screen.getByTestId('consent-preview')).toHaveTextContent('Turkish textSeçiminizi saklarız.English textWe keep your choice.');
+
+    fireEvent.click(screen.getByTestId('consent-per-language'));
+    expect(screen.getByTestId('consent-text')).toHaveValue('Seçiminizi saklarız.\n\nWe keep your choice.');
+  });
+
   it('keeps the editor unchanged when saving fails', async () => {
     putStatus = 500;
     mockApi(route);

@@ -2,6 +2,11 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Consent bar in the visitor's language
+- **Why:** on the English pages of messign.com the consent bar showed only Turkish text, and it stayed Turkish when a visitor changed the language from the menu.
+- **Done:** a consent policy can hold a Turkish and an English text, published as one version (ADR-036). The bar shows the one in its language and follows the language menu. It cuts at 300 characters instead of 240, so neither messign.com text is cut.
+- **Owner step, after the deploy:** on the Messign website, publish the policy again with one text per language. Until then the bar shows the old text. Every visitor is asked to choose again, notification subscribers too. No migration and no server change.
+
 ## 2026-12-25 · Public site · Sprint 09, Solutions (first slice)
 - **Done:** a Solutions overview, three industry pages (e-commerce, fashion, beauty) and two goal pages (cart recovery, retention), in English and Turkish, noindex. One switch changes brand, picture, messages and automations together. The Experience Center has a fourth sample, a fictional knitwear brand.
 - **No server change and no migration.** Notes, claims and evidence: `docs/public-site/review/sprint-09/README.md`.
