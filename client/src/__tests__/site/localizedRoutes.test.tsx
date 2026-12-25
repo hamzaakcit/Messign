@@ -135,8 +135,8 @@ describe('addresses that must not show a public page', () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
   });
 
-  it('renders not-found for the bare solutions address, localised or not', async () => {
-    renderAt('/en/solutions');
+  it('renders not-found for a solutions address that has no page, localised or not', async () => {
+    renderAt('/en/solutions/industries/no-such-industry');
     expect(await screen.findByRole('heading', { level: 1, name: NOT_FOUND_HEADING })).toBeInTheDocument();
   });
 

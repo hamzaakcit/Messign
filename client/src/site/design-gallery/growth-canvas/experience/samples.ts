@@ -1,6 +1,6 @@
 import type { PublicRouteId } from '../../../release/registry';
 import { campaignArt } from '../CampaignArt';
-import { runner } from '../media';
+import { knit, knitDetail, knitWide, runner } from '../media';
 import { journeyKinds, waits, firstPlan, type JourneyKind } from '../product/journeyExample';
 
 /** The six formats a visitor can try, by the last part of their /experience address. */
@@ -12,10 +12,10 @@ export const formatRoute: Record<Format, PublicRouteId> = {
 };
 
 /** The prepared ideas. Brands, products, codes and addresses are fictional. */
-export const sampleIds = ['ritual', 'night', 'runner'] as const;
+export const sampleIds = ['ritual', 'night', 'runner', 'knit'] as const;
 export type SampleId = typeof sampleIds[number];
 
-const art = { ...campaignArt, runner };
+const art = { ...campaignArt, runner, knit, knitWide, knitDetail };
 export type ArtId = keyof typeof art;
 /** One frame of a storyboard: a picture, the part of it that has to stay in view and, for a close-up, how far to zoom in on it. */
 export type Frame = { art: ArtId; zoom?: number; at?: string };
@@ -38,6 +38,10 @@ export const sampleArt: Record<SampleId, {
   runner: {
     brand: 'Safari Athletics', site: 'safari.example', code: 'RUN10', wide: 'runner', square: 'runner', tall: 'runner', whole: true,
     frames: [{ art: 'runner', zoom: 1.25, at: '20% 78%' }, { art: 'runner', zoom: 1.25, at: '62% 22%' }, { art: 'runner' }],
+  },
+  knit: {
+    brand: 'Maison Velin', site: 'velin.example', code: 'VELIN10', wide: 'knitWide', square: 'knit', tall: 'knit',
+    frames: [{ art: 'knitDetail', at: '30% 50%' }, { art: 'knit' }, { art: 'knit', zoom: 1.5, at: '30% 90%' }],
   },
 };
 export const artSource = (id: ArtId) => art[id];

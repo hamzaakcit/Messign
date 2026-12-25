@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Public site · Sprint 09, Solutions (first slice)
+- **Done:** a Solutions overview, three industry pages (e-commerce, fashion, beauty) and two goal pages (cart recovery, retention), in English and Turkish, noindex. One switch changes brand, picture, messages and automations together. The Experience Center has a fourth sample, a fictional knitwear brand.
+- **No server change and no migration.** Notes, claims and evidence: `docs/public-site/review/sprint-09/README.md`.
+- **Remaining:** retail, electronics, home, travel; acquisition, conversion, loyalty, social growth. They need pictures first (listed in the notes).
+- **Needs a person:** native read of the Turkish text; screen reader, real phone and Safari.
+
 ## 2026-12-25 · Pop-ups and push, ready to run on messign.com (WP 8M)
 - **Why:** no shop could collect push subscribers without programming: the "Push opt-in prompt" template had no button that did anything, and no screen said what push needs.
 - **Done:** a pop-up button "Turn on notifications" (ADR-035), a real button in that template, and the push steps with the file to download in Website → Setup. messign.com can run Messign on its own public pages: it loads once the Vercel build has `VITE_MESSIGN_SITE_KEY`, and never in the signed-in app.
