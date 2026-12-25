@@ -15,7 +15,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **"The push is not received":** it was. Google accepted it and Chrome on the Mac held it as shown; the Mac most likely hides Chrome's notifications. Our screen gives no hint of that: PX-02.
 - **Done, PX-01 (ADR-039):** pop-ups can have a coloured side or band, a picture, gradients, four fonts, text sizes and full-width buttons, all changeable in the editor. "Write with AI" chooses a layout, a large offer line, a font and colours, and takes a picture from the library. Text that could not be read is corrected.
 - **Also changes published pop-ups:** announcement bars use one line where there is room, and a window has no blue focus line around it.
-- **Checked:** ten sample designs in a real browser at computer and phone size. Not yet with the real AI model: that needs the live site.
+- **Checked:** ten sample designs in a real browser at computer and phone size. Then on messign.com with the real AI model: two descriptions gave two different designs, readable on computer and phone.
 - No migration, no new setting. Next: PX-02 (needs a migration).
 
 ## 2026-12-25 · Request limits count each visitor, and the consent bar tries again
