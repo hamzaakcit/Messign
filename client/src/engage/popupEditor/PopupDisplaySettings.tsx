@@ -60,7 +60,6 @@ function wholeNumber(text: string, min: number, max: number): number | null {
   return text.trim() !== '' && Number.isInteger(n) && n >= min && n <= max ? n : null;
 }
 
-/** One line for the closed panel: what a visitor will notice. */
 /** When it opens, in words. */
 export function triggerLabel(trigger: PopupTrigger): string {
   const option = TRIGGERS.find((t) => t.value === trigger.type);
@@ -68,6 +67,23 @@ export function triggerLabel(trigger: PopupTrigger): string {
   return `${option?.label ?? 'Never by itself'}${value}`;
 }
 
+/** What the website has to do before this moment can happen, or where it does not. */
+export const triggerNote = (trigger: PopupTrigger): string | undefined => TRIGGERS.find((t) => t.value === trigger.type)?.note;
+
+/** How often one visitor sees it, in a sentence of its own. */
+export function frequencyLabel(caps: PopupFrequencyCaps): string {
+  const times = (n: number): string => (n === 1 ? 'once' : `${n} times`);
+  const { maxImpressionsPerSession: visit, maxImpressionsPerDay: daily, maxImpressionsPerVisitor: all, cooldownMinutes: pause } = caps;
+  const parts = [
+    ...(visit ? [`${times(visit)} per visit`] : []), ...(daily ? [`${times(daily)} a day`] : []), ...(all ? [`${times(all)} in total`] : []),
+    ...(pause ? [pause % 1440 === 0 ? `not again for ${pause === 1440 ? 'a day' : `${pause / 1440} days`}` : `${pause} minutes apart`] : []),
+    ...(caps.suppressAfterDismiss ? ['until it is closed'] : []),
+  ];
+  const line = parts.join(', ') || (caps.suppressAfterConversion ? 'until the form is sent' : 'every time');
+  return line[0]!.toUpperCase() + line.slice(1);
+}
+
+/** One line for the closed panel: what a visitor will notice. */
 export function displaySummary(campaign: Pick<PopupCampaign, 'trigger' | 'audienceRule' | 'frequencyCaps'>): string {
   const { trigger, audienceRule, frequencyCaps: caps } = campaign;
   const limits = [

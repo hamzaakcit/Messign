@@ -424,3 +424,40 @@ describe('mountCampaign preview options (Phase 8D.7)', () => {
     expect(shadow.textContent).toContain('Step two');
   });
 });
+
+describe('the step counter', () => {
+  it('speaks the language of the page, on every step', () => {
+    const next: PopupNode = { id: 'b', type: 'button', props: { label: 'Go', action: { type: 'next_step' } }, children: [] };
+    const root = { id: 'root', type: 'container', props: {}, children: [{ id: 's1', type: 'step', props: {}, children: [next] }, { id: 's2', type: 'step', props: {}, children: [] }] };
+    const counts = (lang: string): Array<string | null | undefined> => {
+      document.documentElement.lang = lang;
+      const shown = mountCampaign({ campaignId: 'c', versionId: 'v', format: 'multi_step', designDocument: { root } as unknown as MountableCampaign['designDocument'] }, events());
+      const shadow = document.querySelector('[data-messign-popup="c"]')!.shadowRoot!;
+      const first = shadow.querySelector('.ms-step-nav')?.textContent;
+      shadow.querySelector<HTMLElement>('button.ms-c-button')!.click();
+      const second = shadow.querySelector('.ms-step-nav')?.textContent;
+      shown.dismiss();
+      return [first, second];
+    };
+    expect(counts('tr-TR')).toEqual(['Adım 1 / 2', 'Adım 2 / 2']);
+    expect(counts('en')).toEqual(['Step 1 of 2', 'Step 2 of 2']);
+    document.documentElement.lang = '';
+  });
+});
+
+describe('an embedded form', () => {
+  it('is drawn in the place the shop made for it, and at the end of the page without one', () => {
+    const form = campaignWithForm({ type: 'submit_form' });
+    const embedded: MountableCampaign = { ...form, format: 'embedded_form' };
+    const place = document.createElement('div');
+    place.setAttribute('data-messign-popup-embed', form.campaignId);
+    document.body.append(place);
+    const shown = mountCampaign(embedded, events());
+    expect(place.querySelector('[data-messign-popup]')?.shadowRoot?.querySelector('.ms-embedded input')).not.toBeNull();
+    shown.dismiss();
+    place.remove();
+    mountCampaign(embedded, events());
+    expect(document.body.lastElementChild?.shadowRoot?.querySelector('.ms-embedded input')).not.toBeNull();
+    document.body.lastElementChild?.remove();
+  });
+});

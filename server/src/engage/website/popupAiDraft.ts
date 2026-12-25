@@ -4,22 +4,21 @@ import { COPY_LANGUAGES, hasLinkOtherThanUnsubscribe, type CopyLanguage } from '
 import { containsPersonalData, personalDataKinds } from '../copy/personalData.js';
 import { withEngageTenant } from '../db.js';
 import { logError, logInfo } from '../log.js';
-import { loadBrandLook, paletteOf, type BrandLook } from './brandLook.js';
+import { loadBrandLook, type BrandLook } from './brandLook.js';
 import { WebsiteError } from './errors.js';
 import { createPopupCampaign, type PopupCampaignView, type PopupTrigger } from './popupCampaigns.js';
-import { DEFAULT_LOOK, dress, type PopupPalette } from './popupDress.js';
+import { DESIGN_LAYOUTS, designPopup, paletteFor } from './popupDesign.js';
+import type { PopupPalette } from './popupDress.js';
 import { loadInstallationOrigin } from './pushCampaigns.js';
-import { POPUP_FONT_NAMES, POPUP_SCHEMA_VERSION, validatePopupDesign, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
-import {
-  button, closeAction, closeButton, columns, consentCheckbox, container, countdown, couponCode, emailField, form, heading, idGen, image, inputField, openUrlAction, phoneField, rootContainer, spacer, text,
-} from './popupTemplateBuilders.js';
+import { POPUP_FONT_NAMES, validatePopupDesign, type PopupDesignDocument } from './popupSchema.js';
+import { closeAction, openUrlAction } from './popupTemplateBuilders.js';
 
 /**
  * AI campaign creation (WP 8K), on the rules of ADR-019: no customer data is read, the brief is screened before the
  * model is called and the answer after it, and what comes out is a draft that a person edits and publishes.
  *
  * The model writes the words and picks a layout, a font, colours and corners (ADR-039). It never writes the design:
- * `buildDesign` does, from the same builders as the ready-made templates, so there is always a close button, text can be
+ * `designPopup` does, as for the ready-made templates, so there is always a close button, text can be
  * read on its ground, the consent checkbox has our words and not the model's, and a link or a picture is only ever the
  * one the marketer chose (neither address is sent to the model). A website's own saved look (brandLook.ts) is used when
  * the brief says nothing about the look.
@@ -32,24 +31,12 @@ import {
 const MIN_BRIEF = 10;
 const MAX_BRIEF = 1000;
 const FORMATS = ['centered_modal', 'slide_in', 'floating_notification', 'top_announcement_bar', 'bottom_announcement_bar'] as const;
-const LAYOUTS = ['centered', 'side_panel', 'top_band', 'solid'] as const;
-const BARS: readonly string[] = ['top_announcement_bar', 'bottom_announcement_bar'];
 const TRIGGERS = {
   page_load: { type: 'page_load' }, delay: { type: 'delay', afterSeconds: 10 },
   scroll_percentage: { type: 'scroll_percentage', percent: 50 }, exit_intent: { type: 'exit_intent' },
 } as const satisfies Record<string, PopupTrigger>;
 
-/** What the form around the model's words says, in the language of the pop-up. The consent text is never the model's. */
-const FIXED = {
-  tr: {
-    language: 'Turkish', close: 'Kapat', email: 'E-posta adresi', phone: 'Telefon numarası', first_name: 'Ad',
-    consent: { email: 'Pazarlama e-postaları almak istiyorum', other: 'Pazarlama mesajları almak istiyorum' }, code: 'Kodunuz',
-  },
-  en: {
-    language: 'English', close: 'Close', email: 'Email address', phone: 'Phone number', first_name: 'First name',
-    consent: { email: 'I want to receive marketing emails', other: 'I want to receive marketing messages' }, code: 'Your code',
-  },
-} satisfies Record<CopyLanguage, unknown>;
+const LANGUAGE_NAME = { tr: 'Turkish', en: 'English' } satisfies Record<CopyLanguage, string>;
 
 export const POPUP_AI_SYSTEM_PROMPT = `You are the designer and copywriter of one pop-up for the website of an online shop. Return one JSON object and nothing else.
 
@@ -89,7 +76,7 @@ const DIRECTIONS = [
   { layout: 'side_panel', words: 'Say the offer or the reason directly and concretely.', look: 'a light background with one strong accent' },
   { layout: 'solid', words: 'Sound warm and personal, like a good shop assistant.', look: 'one strong accent colour, because it fills the whole pop-up' },
   { layout: 'top_band', words: 'Be as short as possible: a heading of at most five words and at most one short sentence.', look: 'a dark background with a bright accent' },
-] as const satisfies ReadonlyArray<{ layout: (typeof LAYOUTS)[number]; words: string; look: string }>;
+] as const satisfies ReadonlyArray<{ layout: (typeof DESIGN_LAYOUTS)[number]; words: string; look: string }>;
 export const VERSION_COUNT = DIRECTIONS.length;
 
 /** The model does not know the date, and "until Sunday" needs one. Written out: digits in a row could read as a phone number. */
@@ -100,7 +87,7 @@ export function buildPopupPrompt(input: { language: CopyLanguage; brief: string;
   return {
     system: input.hasBrandLook ? POPUP_AI_SYSTEM_PROMPT.replace(CHOOSE_A_LOOK, KEEP_THE_SHOPS_LOOK) : POPUP_AI_SYSTEM_PROMPT,
     user: [
-      `Language: write every text in ${FIXED[input.language].language}, with correct characters for that language.`,
+      `Language: write every text in ${LANGUAGE_NAME[input.language]}, with correct characters for that language.`,
       `Today: ${today(input.now ?? new Date())}.`,
       ...(direction ? [`This is one of three versions that the marketer compares. Unless the brief asks for something else: use the layout "${direction.layout}". ${direction.words}${input.hasBrandLook ? '' : ` When the brief says nothing about colours, use ${direction.look}.`}`] : []),
       `Brief:\n${input.brief}`,
@@ -113,7 +100,7 @@ export function buildChangePrompt(input: { language: CopyLanguage; brief: string
   return {
     system: POPUP_AI_SYSTEM_PROMPT,
     user: [
-      `Language: write every text in ${FIXED[input.language].language}, with correct characters for that language.`,
+      `Language: write every text in ${LANGUAGE_NAME[input.language]}, with correct characters for that language.`,
       `Today: ${today(input.now ?? new Date())}.`,
       `Brief, with the changes asked for so far:\n${input.brief}`,
       `The pop-up now:\n${JSON.stringify({ ...input.idea, look: input.palette })}`,
@@ -130,7 +117,7 @@ const modelOutput = z.object({
   format: z.enum(FORMATS),
   trigger: z.enum(Object.keys(TRIGGERS) as [keyof typeof TRIGGERS, ...Array<keyof typeof TRIGGERS>]),
   // Without a layout or one of the small texts there is still a good pop-up, so those never throw the answer away.
-  layout: z.enum(LAYOUTS).catch('centered'),
+  layout: z.enum(DESIGN_LAYOUTS).catch('centered'),
   eyebrow: line(60).catch(''),
   highlight: line(16).catch(''),
   note: line(200).catch(''),
@@ -181,97 +168,9 @@ export function popupIdeaProblems(idea: PopupIdea, brief: string): string[] {
   return reasons;
 }
 
-/** Long words get smaller type, so a title stays at two or three lines. */
-const fit = (value: string, sizes: Array<[number, number]>, smallest: number): number => sizes.find(([length]) => value.length <= length)?.[1] ?? smallest;
-
-const paletteFor = (idea: PopupIdea, brand: BrandLook | null): PopupPalette => idea.look ?? (brand ? paletteOf(brand) : DEFAULT_LOOK);
-
-/** The accent as the ground of the whole pop-up, and the ground's colour for the button. */
-function turnedAround(palette: PopupPalette): ReturnType<typeof dress> {
-  const { accent } = dress(palette);
-  const look = dress({ ...palette, background: accent.background, text: accent.color, accent: palette.background, accent_end: null, button: palette.background, button_text: accent.background });
-  if (!accent.backgroundEnd) return look;
-  // One text colour was checked against both ends of the gradient. The small line has to use that one too.
-  return { ...look, root: { ...look.root, backgroundEnd: accent.backgroundEnd }, accentText: look.root.color };
-}
-
-/** The design, from the words. A form never goes into a bar: it becomes a window. */
+/** The design, from the words (popupDesign.ts). */
 export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null, picture: string | null = null, brand: BrandLook | null = null): { format: PopupIdea['format']; document: PopupDesignDocument } {
-  const id = idGen('ai');
-  const fixed = FIXED[language];
-  const fields = [...new Set(idea.fields)];
-  const format = fields.length > 0 && BARS.includes(idea.format) ? 'centered_modal' : idea.format;
-  const solid = idea.layout === 'solid';
-  const palette = paletteFor(idea, brand);
-  const look = solid ? turnedAround(palette) : dress(palette);
-  // The shop's logo was chosen for the shop's own ground, so it stays away from any other.
-  const logo = !idea.look && !solid && brand?.logoUrl ? brand.logoUrl : null;
-  const end = endOf(idea);
-  const done = (nodes: PopupNode[], root: Parameters<typeof rootContainer>[1] = {}) => (
-    { format, document: { schemaVersion: POPUP_SCHEMA_VERSION, root: rootContainer(nodes, { ...look.root, ...root }) } });
-  const goOn = link ? openUrlAction(link) : closeAction;
-
-  if (BARS.includes(format)) {
-    const words = [idea.highlight && !idea.heading.includes(idea.highlight) ? idea.highlight : '', idea.heading, idea.text].filter(Boolean).join(' ');
-    return done([
-      text(id(), words, { weight: 'medium' }), ...(end ? [countdown(id(), end)] : []), ...(idea.coupon ? [couponCode(id(), idea.coupon)] : []),
-      button(id(), idea.button, goOn, 'primary', look.button), closeButton(id(), fixed.close),
-    ], { align: 'center' });
-  }
-
-  const window = format === 'centered_modal';
-  const small = format === 'floating_notification';
-  // A picture always gets a place of its own, and a side needs the width of a window.
-  const wanted = idea.layout === 'solid' ? 'centered' : idea.layout;
-  const layout = small ? 'centered' : picture && wanted === 'centered' ? 'top_band' : wanted === 'side_panel' && !window ? 'top_band' : wanted;
-  // Without a picture or an offer, the title is what the coloured part is for.
-  const titled = layout !== 'centered' && !picture && !idea.highlight;
-  const align = small || layout === 'side_panel' ? 'left' as const : 'center' as const;
-  const highlight = (sizes: Array<[number, number]>, smallest: number, color?: string): PopupNode => (
-    heading(id(), idea.highlight, 3, { fontSize: fit(idea.highlight, sizes, smallest), weight: 'heavy', ...(color ? { color } : {}) }));
-
-  const words: PopupNode[] = logo && align === 'center' && !picture ? [image(id(), logo, { objectFit: 'contain', height: 40 }), spacer(id(), 14)] : [];
-  // With a picture, or in the small format, the offer is a label. In a plain column it is the largest line.
-  if (idea.highlight && (picture || small)) words.push(text(id(), idea.highlight, { variant: 'badge', align, background: look.accent.background, color: look.accent.color }));
-  const title = (color?: string): PopupNode[] => [
-    ...(idea.eyebrow ? [text(id(), idea.eyebrow, { variant: 'eyebrow', color: color ?? look.accentText })] : []),
-    ...(!titled && idea.highlight && layout === 'centered' && !small ? [highlight([[4, 64], [8, 48]], 36, look.accentText)] : []),
-    heading(id(), idea.heading, 2, {
-      fontSize: small ? 18 : !window ? 22 : titled && layout === 'side_panel' ? fit(idea.heading, [[24, 29], [44, 25]], 21) : fit(idea.heading, [[24, 32], [44, 27]], 23),
-      weight: 'bold', ...(color ? { color } : {}),
-    }),
-  ];
-  if (!titled) words.push(...title());
-  if (idea.text) words.push(text(id(), idea.text, { fontSize: window ? 16 : 15 }));
-  if (end) words.push(countdown(id(), end));
-  const buttonLook = { ...look.button, ...(small ? {} : { fullWidth: true, size: 'large' as const }) };
-  if (fields.length > 0) {
-    const inputs = fields.map((field) => (field === 'email' ? emailField(id(), 'email', fixed.email)
-      : field === 'phone' ? phoneField(id(), 'phone', fixed.phone) : inputField(id(), 'first_name', fixed.first_name)));
-    if (fields.some((field) => field !== 'first_name')) {
-      inputs.push(consentCheckbox(id(), 'website_marketing', fields.includes('phone') ? fixed.consent.other : fixed.consent.email));
-    }
-    // The code is what the visitor gets for answering, so it comes after the form.
-    const success = idea.coupon && !idea.success.includes(idea.coupon) ? `${idea.success} ${fixed.code}: ${idea.coupon}`.trim() : idea.success;
-    // A label is read from the left, also in a centred pop-up.
-    words.push(container(id(), [form(id(), [...inputs, button(id(), idea.button, { type: 'submit_form' }, 'primary', buttonLook)], undefined, success || undefined)], { align: 'left' }));
-  } else {
-    if (idea.coupon) words.push(couponCode(id(), idea.coupon));
-    words.push(button(id(), idea.button, goOn, 'primary', buttonLook));
-  }
-  if (idea.note) words.push(text(id(), idea.note, { variant: 'small' }));
-
-  const close = closeButton(id(), fixed.close);
-  if (layout === 'centered') return done([...words, close], { align });
-  const inner = container(id(), words, { padding: window ? 32 : 22, align, ...(layout === 'side_panel' ? { vertical: 'center' as const } : {}) });
-  if (layout === 'side_panel') {
-    const side = picture ? image(id(), picture, { objectFit: 'cover', fill: true })
-      : container(id(), titled ? title(look.accent.color) : [highlight([[4, 72], [7, 48]], 32)], { ...look.accent, padding: 28, align: 'center', vertical: 'center' });
-    return done([columns(id(), 2, [side, inner], { gap: 0, ratio: 'narrow_first', stackOnPhone: true }), close], { width: 'wide', edgeToEdge: true });
-  }
-  const band = picture ? image(id(), picture, { objectFit: 'cover', height: window ? 220 : 150 })
-    : container(id(), titled ? title(look.accent.color) : [highlight([[4, window ? 72 : 52], [8, window ? 52 : 38]], window ? 38 : 28)], { ...look.accent, padding: window ? 28 : 20, align: 'center' });
-  return done([band, inner, close], { edgeToEdge: true });
+  return designPopup(idea, { language, brand, picture, endsAt: endOf(idea), action: link ? openUrlAction(link) : closeAction });
 }
 
 function parseAddress(value: unknown, what: string): string | null {
@@ -401,7 +300,7 @@ export async function changePopup(orgId: string, installationId: string, raw: Po
   refusePersonalData(change);
   const task = await readTask(orgId, installationId, raw);
   const before = toVersion(idea, task);
-  const palette = paletteFor(idea, task.brand);
+  const palette = paletteFor(idea.look, task.brand);
   const answer = parsePopupIdea(await askModel(orgId, buildChangePrompt({ language: task.language, brief: briefOf(task), idea, palette, change }), 0.3));
   // The model saw the real colours. When it leaves them alone the pop-up keeps the shop's own look, with its logo.
   const next = answer && { ...answer, look: !answer.look || sameLook(answer.look, palette) ? idea.look : answer.look };
@@ -424,7 +323,7 @@ export async function createPopupFromBrief(orgId: string, installationId: string
   const campaign = await createPopupCampaign(orgId, installationId, {
     name: version.name, format: version.format, designDocument: version.document, trigger: version.trigger,
     // The same start as any new campaign in the app (`startingFrequency`): a window once per visit, a bar until it is closed.
-    frequencyCaps: BARS.includes(version.format) ? { suppressAfterConversion: true, suppressAfterDismiss: true } : { maxImpressionsPerSession: 1, suppressAfterConversion: true },
+    frequencyCaps: version.format.endsWith('_bar') ? { suppressAfterConversion: true, suppressAfterDismiss: true } : { maxImpressionsPerSession: 1, suppressAfterConversion: true },
   }, 'ai_draft');
   logInfo('website popup ai draft', { organizationId: orgId, installationId, campaignId: campaign.id, language: task.language });
   return campaign;

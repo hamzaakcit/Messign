@@ -167,7 +167,7 @@ test('a new website can be added and turned on, tested in one browser, and then 
     if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop-failed.png') });
     await visitorContext.unroute('**/leads');
     await subscribe.click();
-    await expect(form.getByRole('status')).toHaveText('Thanks — you are on the list.');
+    await expect(form.getByRole('status')).toHaveText('Thank you, you are on the list.');
     if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-shop-saved.png') });
 
     // Somebody who answered is not asked again: a new campaign starts with that setting.
@@ -236,6 +236,26 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await expect(page.getByTestId('look-state')).toHaveText('Saved');
   await page.getByTestId('website-area-popups').click();
   await page.getByTestId('popup-browse-templates').click();
+  // Every card draws the pop-up itself, in the look that was just saved.
+  const red = (scope: ReturnType<Page['getByTestId']>, name: string) => expect(scope.getByTestId('popup-thumbnail').contentFrame().getByText(name, { exact: true })).toHaveCSS('background-color', 'rgb(200, 16, 46)');
+  await red(page.getByTestId('template-card-newsletter-signup'), 'Abone ol');
+  await page.getByTestId('template-language-en').click();
+  await red(page.getByTestId('template-card-newsletter-signup'), 'Subscribe');
+  if (process.env.SETUP_SHOT) {
+    const window = page.viewportSize()!;
+    await page.setViewportSize({ width: 1720, height: 8000 });
+    await page.getByTestId('template-language-tr').click();
+    for (const colours of ['shop', 'template'] as const) {
+      await page.getByTestId(`template-colours-${colours}`).click();
+      await expect(page.getByTestId('popup-thumbnail')).toHaveCount(30);
+      await page.waitForTimeout(1_000);
+      await page.getByTestId('popup-template-gallery').screenshot({ path: process.env.SETUP_SHOT.replace('.png', `-gallery-${colours}.png`) });
+    }
+    await page.setViewportSize(window);
+    await page.getByTestId('template-colours-shop').click();
+    await page.getByTestId('template-language-en').click();
+    await expect(page.getByTestId('template-use-newsletter-signup')).toBeEnabled();
+  }
   await page.getByTestId('template-use-newsletter-signup').click();
   await page.getByTestId('toolbar-preview').click();
   await expect(page.getByTestId('preview-frame').contentFrame().getByRole('button', { name: 'Subscribe' })).toHaveCSS('background-color', 'rgb(200, 16, 46)');
