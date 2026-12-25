@@ -70,8 +70,9 @@ function grantedConsentRecord(): Record<string, unknown> {
  * inserted, so by the time `boot()` flushes the queue (and so by the time `maybeStartPopupPreview` runs
  * right after it), `started`/`activeSiteKey` are already set. Every other test calls `init(page)` itself,
  * later, by design (it wants to control exactly when `init` fires), so this stays opt-in.
+ * `missing`: pop-up files the server no longer has.
  */
-function open(handler: (call: Call) => Response | Promise<Response>, url = `${ORIGIN}/products`, autoInit = false): Page {
+function open(handler: (call: Call) => Response | Promise<Response>, url = `${ORIGIN}/products`, autoInit = false, missing: RegExp | null = null): Page {
   const { loader, runtime, popupChunk } = built();
   const calls: Call[] = [];
   const tag = autoInit ? `<script data-site-key="${SITE}">__LOADER__</script>` : '<script>__LOADER__</script>';
@@ -108,8 +109,13 @@ function open(handler: (call: Call) => Response | Promise<Response>, url = `${OR
         }
         if (isElement(node) && node.getAttribute('data-messign-popup-chunk') === '1') {
           const result = original.call(this, node) as T;
+          const name = new URL((node as unknown as HTMLScriptElement).src).pathname.split('/').pop()!;
+          if (missing?.test(name)) {
+            globalThis.setTimeout(() => (node as unknown as HTMLScriptElement).onerror?.(new window.Event('error')), 0);
+            return result;
+          }
           const inline = window.document.createElement('script');
-          inline.textContent = popupChunk;
+          inline.textContent = name === 'messign-popups.js' ? fs.readFileSync(path.join(sdkDir, name), 'utf8') : popupChunk;
           original.call(window.document.body, inline);
           (node as unknown as HTMLScriptElement).onload?.(new window.Event('load'));
           return result;
@@ -198,6 +204,38 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     expect(shadow?.querySelector('[role="dialog"]')).not.toBeNull();
     expect(shadow?.textContent).toContain('Get 15% off');
     await until(() => page.calls.some((c) => pathOf(c) === EVENTS && bodyOf(c).events && JSON.stringify(bodyOf(c)).includes('popup_impression')), 'impression reported');
+  });
+
+  const chunkNames = (page: Page): string[] =>
+    [...page.window.document.querySelectorAll<HTMLScriptElement>('[data-messign-popup-chunk]')].map((el) => el.src.split('/').pop()!);
+
+  it('loads only its own chunk while that is there', async () => {
+    const page = open(baseHandler([campaignWire()]));
+    init(page);
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'popup host mounted');
+    expect(chunkNames(page)).toEqual([expect.stringMatching(/^messign-popups\.[a-f0-9]{10}\.js$/)]);
+  });
+
+  it('still shows a pop-up when a newer deploy has removed its chunk, with the current one', async () => {
+    const page = open(baseHandler([campaignWire()]), undefined, false, /^messign-popups\.[a-f0-9]+\.js$/);
+    init(page);
+    messign(page.window)('popups');
+    messign(page.window)('popups'); // asked again while the first file is still on its way
+    await until(() => popupHost(page) !== null, 'popup host mounted');
+    expect(chunkNames(page)).toEqual([expect.stringMatching(/^messign-popups\.[a-f0-9]{10}\.js$/), 'messign-popups.js']);
+    expect(page.window.document.querySelectorAll('[data-messign-popup]')).toHaveLength(1);
+  });
+
+  it('gives up quietly when neither chunk can be loaded', async () => {
+    const page = open(baseHandler([campaignWire()]), undefined, false, /./);
+    init(page);
+    messign(page.window)('popups');
+    await until(() => chunkNames(page).length === 2, 'both files tried');
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    messign(page.window)('popups');
+    expect(chunkNames(page)).toHaveLength(2);
+    expect(popupHost(page)).toBeNull();
   });
 
   it('does not report analytics when no consent decision has been made, but still renders the campaign', async () => {

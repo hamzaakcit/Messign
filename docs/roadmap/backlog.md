@@ -76,7 +76,8 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 | 8L | Security hardening, browser testing, performance, docs | P0 | in-progress (review and fixes done 2026-12-24, `docs/quality/popup-push-security-review.md`; its four owner decisions are open) | Dedicated security review closed |
 | 8M | Push opt-in from a pop-up button; Messign on messign.com | P0 | done (2026-12-25, ADR-035; live after the owner steps in `SDK.md` "Push notifications") | A visitor subscribes from a pop-up and gets a real push, without programming |
 | 8N | Pop-up faults found while setting up messign.com: AI draft, preview on site, lost text, canvas colours, button spacing | P0 | done (2026-12-25) | A pop-up can be written with AI, edited and previewed on the site without a workaround |
-| 8O | AI chooses the look of a pop-up; colours for buttons and the whole pop-up in the editor | P1 | done (2026-12-25, ADR-037; new instructions not yet tried with the real model) | A described style gives a matching, readable draft that a person can change |
+| 8O | AI chooses the look of a pop-up; colours for buttons and the whole pop-up in the editor | P1 | done (2026-12-25, ADR-037; tried on messign.com with the real model) | A described style gives a matching, readable draft that a person can change |
+| 8P | Pop-ups missing for up to five minutes after a site update | P0 | done (2026-12-25, ADR-028 point 7) | A browser with the previous Messign files still shows pop-ups after a deploy |
 
 ## Public Experiment Center
 
