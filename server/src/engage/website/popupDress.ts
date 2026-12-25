@@ -43,8 +43,9 @@ export function dress(look: PopupPalette) {
   // One text colour has to do for the whole gradient. Where it cannot, the colour stays flat.
   const accentEnd = look.accent_end && look.accent_end !== accent && accent === look.accent && contrast(onAccent, look.accent_end) >= 4.5 ? look.accent_end : undefined;
   const corners = CORNERS[look.corners];
+  const root: { background: string; backgroundEnd?: string; color: string; borderRadius: number; font: PopupPalette['font'] } = { background, color, borderRadius: corners.panel, font: look.font };
   return {
-    root: { background, color, borderRadius: corners.panel, font: look.font },
+    root,
     accent: { background: accent, ...(accentEnd ? { backgroundEnd: accentEnd } : {}), color: onAccent },
     /** The accent as a text colour on the pop-up's own ground, where it can be read there. */
     accentText: contrast(accent, background) >= 4.5 ? accent : color,

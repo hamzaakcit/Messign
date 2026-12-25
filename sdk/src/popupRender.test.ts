@@ -178,3 +178,16 @@ describe('collectResponsiveCss (Phase 8D.5B: production rendering of responsive 
     expect(css).toContain('#ms-n-ok-id');
   });
 });
+
+describe('countdown', () => {
+  it('counts days in the language of the page', () => {
+    const endsAt = new Date(Date.now() + 3 * 86_400_000 + 60_000).toISOString();
+    const words = (lang: string): string | null => {
+      document.documentElement.lang = lang;
+      return renderNode(node({ type: 'countdown', props: { endsAt, expiredBehavior: 'hide' } }), ctx).textContent;
+    };
+    expect(words('tr-TR')).toMatch(/^3 gün 00:0\d:\d\d$/);
+    expect(words('en')).toMatch(/^3d 00:0\d:\d\d$/);
+    document.documentElement.lang = '';
+  });
+});

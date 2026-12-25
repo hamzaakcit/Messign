@@ -61,16 +61,21 @@ function wholeNumber(text: string, min: number, max: number): number | null {
 }
 
 /** One line for the closed panel: what a visitor will notice. */
-export function displaySummary(campaign: Pick<PopupCampaign, 'trigger' | 'audienceRule' | 'frequencyCaps'>): string {
-  const { trigger, audienceRule, frequencyCaps: caps } = campaign;
+/** When it opens, in words. */
+export function triggerLabel(trigger: PopupTrigger): string {
   const option = TRIGGERS.find((t) => t.value === trigger.type);
   const value = option?.number ? ` (${option.number.label.toLowerCase()}: ${trigger[option.number.key]})` : option?.text ? ` (${trigger[option.text.key]})` : '';
+  return `${option?.label ?? 'Never by itself'}${value}`;
+}
+
+export function displaySummary(campaign: Pick<PopupCampaign, 'trigger' | 'audienceRule' | 'frequencyCaps'>): string {
+  const { trigger, audienceRule, frequencyCaps: caps } = campaign;
   const limits = [
     ...CAPS.flatMap(({ key, label }) => (caps[key] === undefined ? [] : [`${label.toLowerCase()}: ${caps[key]}`])),
     ...(caps.cooldownMinutes ? [`${caps.cooldownMinutes} minutes apart`] : []),
   ];
   return [
-    `${option?.label ?? 'Never by itself'}${value}`,
+    triggerLabel(trigger),
     'all' in audienceRule ? 'everyone' : 'a chosen audience',
     limits.length > 0 ? limits.join(', ') : 'every time, without a limit',
   ].join(' · ');
