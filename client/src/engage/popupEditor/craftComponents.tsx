@@ -94,7 +94,7 @@ Spacer.craft = { displayName: 'Spacer', props: { height: 16 }, rules: rulesForCo
 
 const Countdown: UserComponent<{ endsAt?: string; expiredBehavior?: string }> = () => {
   const { connectors: { connect, drag } } = useNode();
-  return <div ref={connectRef(connect, drag)} role="timer">00:00:00</div>;
+  return <div ref={connectRef(connect, drag)} role="timer" className="mb-3.5 mt-1 text-2xl font-bold tabular-nums">00:00:00</div>;
 };
 Countdown.craft = { displayName: 'Countdown', props: { endsAt: new Date(Date.now() + 3600_000).toISOString(), expiredBehavior: 'hide' }, rules: rulesForComponentType() };
 

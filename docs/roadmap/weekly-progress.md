@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · AI makes three pop-ups to choose from, and changes them in words (PX-04)
+- **Why:** "Write with AI" gave one design, take it or start again. Without an offer in the description it was plain text on one colour.
+- **Done (ADR-042):** one description gives three different designs next to each other, for computer and phone. A person picks one and says what to change ("make it darker", "add a countdown until 31 December"), can undo each change, and only "Use this design" saves it as a draft.
+- **Designs:** a new layout where the main colour fills the pop-up; without an offer the title stands on the coloured part; a running countdown in the language of the page.
+- **Also fixed on shop sites:** in the small corner box the close cross lay on top of the title.
+- **Not done:** pictures made by AI, which wait for the owner's budget decision. The three versions and the changes are not tried with the real AI model yet: that is the first thing to do after the deploy.
+- No migration, no new setting. Next: PX-05 (templates).
+
 ## 2026-12-25 · New pop-ups start in the shop's own look (PX-03)
 - **Why:** every new pop-up started plain, and "Write with AI" had to be told the brand each time.
 - **Done (ADR-041):** Website → Setup has "Your look". It reads the home page and proposes colours, font, corners, logo and icon; a person checks and saves them. Blank pop-ups, templates and "Write with AI" start with it, new push campaigns with the icon. A brief that describes another look still wins. Pop-ups that exist do not change.
