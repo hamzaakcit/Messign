@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · API keys for a shop without hand-made HTTP (WP-41)
+- **Why:** a shop needs a key to send cart and order events. Making one was the only step of the onboarding kit that needed a hand-made HTTP call.
+- **Done:** `npm run engage:api-key -- create|list|revoke --org <uuid>`, from the operator's terminal. A new key is shown once; the list never shows a key; a revoked key is refused from its next request on. The audit log names the script. The HTTP call still works and uses the same code.
+- **Kit:** `shop-events.md` section 1 and checklist step 9c use the script, and say how to change a key.
+- **Not done, on purpose:** a Settings screen. A shop's admin still asks the operator for a key.
+- No migration, no new setting. Needs the WP-34 branch, which is not merged yet.
+
 ## 2026-12-25 · Business-start dry run: is the kit enough? (WP-34)
 - **Why:** before a real shop starts, somebody who has never seen the code must be able to set one up with the kit alone.
 - **Done:** a new synthetic shop was set up from zero on a local database, up to a campaign, an unsubscribe, a consent bar in two languages and a pop-up. Nothing was sent to anyone. Times, evidence for pilot gates 4 to 8 and what is left: `docs/quality/business-start-dry-run-wp34.md`.
