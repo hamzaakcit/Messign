@@ -1,6 +1,4 @@
-const previewHost = location.host === 'htmlpreview.github.io';
-const previewBase = previewHost ? location.href.split('index.html?')[0] + 'index.html?' : '';
-const params = new URLSearchParams(previewHost ? location.search.split('index.html?')[1]?.replaceAll('%26','&') : location.search);
+const params = new URLSearchParams(location.search);
 const lang = params.get('lang') === 'tr' ? 'tr' : 'en';
 const mode = params.get('mode') === 'sequence' ? 'sequence' : 'dossier';
 let state = ['home','edit','review'].includes(params.get('state')) ? params.get('state') : 'home';
@@ -29,10 +27,19 @@ const recordText = lang === 'tr' ? {
   journeyNote:'The active version stays untouched. Lucy may prepare a proposal; approval and activation do not occur here.',
   provenance:'SOURCE / SPRINT 00B.1 ISOLATED TENANT AUDIT', simulated:'This is a prototype reconstruction, not a live customer record.'
 };
+const leaveText = lang === 'tr' ? {
+  title:'Kaydedilmemiş düzenleme var',
+  detail:'Seçili satırda yaptığınız değişiklik yalnızca bu editörde. Lucy’ye dönerseniz bu değişiklik atılır; son kaydedilmiş taslak korunur.',
+  stay:'Düzenlemeye devam et', discard:'Değişikliği at ve Lucy’ye dön'
+} : {
+  title:'You have an unsaved edit',
+  detail:'The selected-line change exists only in this editor. Returning to Lucy will discard it; the last saved draft stays intact.',
+  stay:'Continue editing', discard:'Discard edit and return to Lucy'
+};
 document.documentElement.lang = lang;
 document.body.className = `mode-${mode} state-${state}${plain?' plain':''}`;
 const h = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const url = s => previewHost ? `${previewBase}mode=${mode}%26lang=${lang}%26state=${s}${plain?'%26plain=1':''}` : `?mode=${mode}&lang=${lang}&state=${s}${plain?'&plain=1':''}`;
+const url = s => `?mode=${mode}&lang=${lang}&state=${s}${plain?'&plain=1':''}`;
 const line = () => customLine || (choice === 'suggested' ? x.line : x.original);
 const savedCopy = lang==='tr' ? {
   title:'Taslak sürüm 2 incelemeye hazır',
@@ -59,7 +66,8 @@ let content='';
 if(state==='home') content=`<main class="home-grid">${task}${mode==='dossier'?mobileFocus:''}${lucy}<div class="preview-wrap"><div class="preview-label"><span>${x.preview}</span><span>${x.permission}</span></div>${email(true)}</div><div class="signals">${signal}</div><div class="journey-wrap">${journey}</div>${next}</main>`;
 if(state==='edit') content=`<main class="flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${saved?x.saved:x.unsaved}</span><h1>${x.editor}</h1><p>${x.editorSub}</p></div><div class="flow-grid"><div class="flow-left"><div class="editor-panel"><div class="editor-top"><span class="label">EM-204 / LINE 01</span><span>${x.draft}</span></div><label for="edit-line">${x.current}</label><div class="old-line">${x.original}</div><div class="editor-suggestion"><span class="label">${x.proposal}</span><strong>${x.line}</strong></div><label for="edit-line">${x.proposed}</label><textarea id="edit-line" rows="3">${h(line())}</textarea><div class="editor-actions"><button id="use" class="secondary-button">${x.use}</button><button id="save" class="primary" disabled>${x.save}<b>↗</b></button><button id="keep" class="text-button">${x.keep}</button></div><p class="simulation">${x.fiction}</p></div>${journey}<div class="edit-context">${signal}</div></div><div class="flow-right"><div class="lucy-edit">${lucy}</div>${email()}</div></div></main>`;
 if(state==='review') content=`<main class="flow review-flow"><div class="flow-head"><a href="${url('edit')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${x.saved}</span><h1>${x.review}</h1><p>${x.reviewSub}</p></div><div class="review-grid"><div class="review-main">${journey}<div class="diff"><div><span class="label">${x.before}</span><p>${x.original}</p></div><div><span class="label">${x.after}</span><p>${h(line())}</p></div></div><div class="unchanged">${x.unchanged}</div><div class="approval"><span class="label">${x.permission}</span><div><button disabled>${x.approve}</button><p>${x.blocked}</p></div><div><button disabled>${x.schedule}</button><p>${x.blocked}</p></div><div><button disabled>${x.send}</button><p>${x.blocked}</p></div></div></div><aside class="review-side">${email(true)}${next}</aside></div></main>`;
-document.getElementById('app').innerHTML=nav+content+`<footer id="sources">${source}<p>${x.fiction}</p></footer><div class="inspector-scrim" hidden></div><aside class="inspector" role="dialog" aria-modal="true" aria-labelledby="inspector-title" hidden><div class="inspector-head"><span class="label">${recordText.provenance}</span><button type="button" class="inspector-close">← ${recordText.close}</button></div><div class="inspector-body"><span class="inspector-number">01 / 02</span><h2 id="inspector-title"></h2><p class="inspector-fixture">${recordText.fixture}</p><dl class="inspector-rows"></dl><div class="inspector-conclusion"><span class="label">LUCY / ${x.decision}</span><p class="inspector-note"></p></div><p class="inspector-disclaimer">${recordText.simulated}</p></div></aside>`;
+const leaveMarkup=state==='edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">EM-204 / ${x.unsaved}</span><h2 id="leave-title">${leaveText.title}</h2><p id="leave-detail">${leaveText.detail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${leaveText.stay}</button><button type="button" class="text-button" id="leave-discard">${leaveText.discard}</button></div></section>` : '';
+document.getElementById('app').innerHTML=nav+content+`<footer id="sources">${source}<p>${x.fiction}</p></footer>${leaveMarkup}<div class="inspector-scrim" hidden></div><aside class="inspector" role="dialog" aria-modal="true" aria-labelledby="inspector-title" hidden><div class="inspector-head"><span class="label">${recordText.provenance}</span><button type="button" class="inspector-close">← ${recordText.close}</button></div><div class="inspector-body"><span class="inspector-number">01 / 02</span><h2 id="inspector-title"></h2><p class="inspector-fixture">${recordText.fixture}</p><dl class="inspector-rows"></dl><div class="inspector-conclusion"><span class="label">LUCY / ${x.decision}</span><p class="inspector-note"></p></div><p class="inspector-disclaimer">${recordText.simulated}</p></div></aside>`;
 let lastInspectorTrigger;
 const inspector=document.querySelector('.inspector'),scrim=document.querySelector('.inspector-scrim');
 function closeInspector(){inspector.hidden=true;scrim.hidden=true;document.body.classList.remove('inspector-open');lastInspectorTrigger?.focus()}
@@ -74,7 +82,38 @@ document.querySelectorAll('[data-inspect]').forEach(button=>button.addEventListe
 inspector.querySelector('.inspector-close').addEventListener('click',closeInspector);
 scrim.addEventListener('click',closeInspector);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!inspector.hidden)closeInspector();if(event.key==='Tab'&&!inspector.hidden){const focusable=[...inspector.querySelectorAll('button:not([disabled])')];if(event.shiftKey&&document.activeElement===focusable[0]){event.preventDefault();focusable.at(-1).focus()}else if(!event.shiftKey&&document.activeElement===focusable.at(-1)){event.preventDefault();focusable[0].focus()}}});
-document.querySelector('#use')?.addEventListener('click',()=>{choice='suggested';customLine=x.line;saved=false;document.querySelector('#edit-line').value=x.line;document.querySelector('.email-selected').textContent=x.line;document.querySelector('#save').disabled=false;document.querySelector('.flow-head .label').textContent='EM-204 / '+x.unsaved;});
-document.querySelector('#edit-line')?.addEventListener('input',e=>{customLine=e.target.value;document.querySelector('.email-selected').textContent=customLine;document.querySelector('#save').disabled=false;document.querySelector('.flow-head .label').textContent='EM-204 / '+x.unsaved;});
-document.querySelector('#keep')?.addEventListener('click',()=>{choice='original';customLine=null;saved=false;document.querySelector('#edit-line').value=x.original;document.querySelector('.email-selected').textContent=x.original;document.querySelector('#save').disabled=true;});
-document.querySelector('#save')?.addEventListener('click',()=>{sessionStorage.setItem('lucy-study-choice',choice);sessionStorage.setItem('lucy-study-line',document.querySelector('#edit-line').value);sessionStorage.setItem('lucy-study-saved','yes');location.href=url('review');});
+const editField=document.querySelector('#edit-line');
+if(editField){
+  const persistedLine=line();
+  const persistedSaved=saved;
+  const back=document.querySelector('.flow-head .back');
+  const leave=document.querySelector('.leave-dialog');
+  const leaveScrim=document.querySelector('.leave-scrim');
+  const app=document.getElementById('app');
+  const background=[...app.children].filter(el=>el!==leave&&el!==leaveScrim);
+  let dirty=false;
+  const updateEdit=()=>{
+    customLine=editField.value;
+    dirty=editField.value!==persistedLine;
+    document.querySelector('.email-selected').textContent=editField.value;
+    document.querySelector('#save').disabled=!dirty;
+    document.querySelector('.flow-head .label').textContent='EM-204 / '+(dirty?x.unsaved:(persistedSaved?x.saved:x.draft));
+  };
+  const closeLeave=()=>{leave.hidden=true;leaveScrim.hidden=true;background.forEach(el=>el.inert=false);document.body.classList.remove('leave-open');back.focus()};
+  back.addEventListener('click',event=>{if(!dirty)return;event.preventDefault();leave.hidden=false;leaveScrim.hidden=false;background.forEach(el=>el.inert=true);document.body.classList.add('leave-open');document.querySelector('#leave-stay').focus()});
+  document.querySelector('#leave-stay').addEventListener('click',closeLeave);
+  document.querySelector('#leave-discard').addEventListener('click',()=>{location.href=url('home')});
+  document.addEventListener('keydown',event=>{
+    if(leave.hidden)return;
+    if(event.key==='Escape'){event.preventDefault();closeLeave()}
+    if(event.key==='Tab'){
+      const first=document.querySelector('#leave-stay'),last=document.querySelector('#leave-discard');
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+    }
+  });
+  document.querySelector('#use').addEventListener('click',()=>{choice='suggested';editField.value=x.line;updateEdit()});
+  editField.addEventListener('input',updateEdit);
+  document.querySelector('#keep').addEventListener('click',()=>{choice='original';editField.value=x.original;updateEdit()});
+  document.querySelector('#save').addEventListener('click',()=>{if(!dirty)return;sessionStorage.setItem('lucy-study-choice',choice);sessionStorage.setItem('lucy-study-line',editField.value);sessionStorage.setItem('lucy-study-saved','yes');location.href=url('review')});
+}

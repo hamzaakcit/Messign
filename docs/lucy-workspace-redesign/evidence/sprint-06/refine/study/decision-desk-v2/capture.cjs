@@ -72,6 +72,42 @@ const fs=require('fs');
     }
     await page.close();
   }
+  for(const lang of ['en','tr']) for(const [width,height,label] of [[1440,900,'desktop'],[390,844,'mobile'],[320,844,'narrow']]){
+    const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'});
+    const root='file://'+path.join(__dirname,'index.html');
+    await page.goto(`${root}?mode=dossier&lang=${lang}&state=edit`);
+    await page.locator('#use').click();
+    if(await page.locator('#save').isDisabled()) throw Error(`${lang}-${label}: changed line cannot be saved`);
+    await page.locator('.flow-head .back').click();
+    if(!(await page.locator('.leave-dialog').isVisible())) throw Error(`${lang}-${label}: no unsaved exit decision`);
+    if(!(await page.locator('#leave-stay').evaluate(el=>document.activeElement===el))) throw Error(`${lang}-${label}: dialog focus missing`);
+    await page.keyboard.press('Tab');
+    if(!(await page.locator('#leave-discard').evaluate(el=>document.activeElement===el))) throw Error(`${lang}-${label}: dialog focus not contained`);
+    await page.screenshot({path:path.join(out,`dossier-${lang}-unsaved-exit-${label}.png`)});
+    await page.keyboard.press('Escape');
+    if(await page.locator('.leave-dialog').isVisible()) throw Error(`${lang}-${label}: Escape did not close exit decision`);
+    if(!(await page.locator('.flow-head .back').evaluate(el=>document.activeElement===el))) throw Error(`${lang}-${label}: focus not restored to Back`);
+    await page.locator('.flow-head .back').click();
+    await page.locator('#leave-discard').click();
+    await page.waitForURL(/state=home/);
+    if(!(await page.locator('.mobile-focus .focus-current').innerText()).includes(lang==='en'?'Take another look':'Kaydettiğiniz parçalara')) throw Error(`${lang}-${label}: discarded edit reached home`);
+    await page.close();
+  }
+  for(const lang of ['en','tr']){
+    const page=await browser.newPage({viewport:{width:720,height:450},deviceScaleFactor:1,reducedMotion:'reduce'});
+    const root='file://'+path.join(__dirname,'index.html');
+    for(const state of ['home','edit']){
+      await page.goto(`${root}?mode=dossier&lang=${lang}&state=${state}`);
+      await page.evaluate(()=>document.fonts.ready);
+      if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error(`${lang}-${state}: overflow at 720 × 450`);
+      await page.screenshot({path:path.join(out,`dossier-${lang}-${state}-720x450.png`)});
+      if(state==='edit'){
+        await page.locator('#edit-line').focus();
+        if(!(await page.locator('#edit-line').evaluate(el=>el===document.activeElement))) throw Error(`${lang}: editor not keyboard reachable at 720 × 450`);
+      }
+    }
+    await page.close();
+  }
   fs.writeFileSync(path.join(out,'metrics.json'),JSON.stringify(results,null,2));
   await browser.close();
   console.log(`Captured ${results.length} states, no horizontal overflow`);
