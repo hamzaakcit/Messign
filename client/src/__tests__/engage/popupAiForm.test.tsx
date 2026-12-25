@@ -39,6 +39,18 @@ describe('PopupAiForm', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ brief: 'Free shipping this week', language: 'tr', link: 'https://shop.example/sale' });
   });
 
+  it('a chosen picture goes along, as its address only', async () => {
+    const asset = { url: 'https://cdn.example/summer.jpg', name: 'summer.jpg' };
+    const { fetchMock, onCreated } = show(json({ id: 'new', status: 'draft' }, 201));
+    fetchMock.mockImplementation(async (url) => (String(url).endsWith('/assets') ? json({ assets: [asset] }) : json({ id: 'new', status: 'draft' }, 201)));
+    describeIt('Summer sale on linen dresses');
+    fireEvent.click(screen.getByTestId('popup-ai-picture'));
+    fireEvent.click(await screen.findByTestId('popup-ai-picture-asset-summer.jpg'));
+    fireEvent.click(screen.getByTestId('popup-ai-create'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)![1]?.body))).toEqual({ brief: 'Summer sale on linen dresses', language: 'tr', imageUrl: asset.url });
+  });
+
   it('a description that is too short cannot be sent', () => {
     show(json({}));
     describeIt('short');

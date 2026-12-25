@@ -85,22 +85,41 @@ const buttonAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('enable_push') }).strict(),
 ]);
 
+/** How a design looks (ADR-039). Every one is optional and drawn by sdk/src/popupLook.ts; a browser with older Messign
+ * files ignores what it does not know. Names, not CSS: a font is one of four that devices already have. */
+export const POPUP_FONT_NAMES = ['modern', 'elegant', 'friendly', 'condensed'] as const;
+const typography = { fontSize: z.number().min(8).max(96).optional(), weight: z.enum(['normal', 'medium', 'bold', 'heavy']).optional() };
+
 const headingProps = z.object({
   text: safeText(300), level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
-  align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(),
+  align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(), ...typography,
 }).strict();
-const textProps = z.object({ text: safeText(2000), align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional() }).strict();
-const imageProps = z.object({ src: imageSrc, alt: safeText(300), objectFit: z.enum(['cover', 'contain']).optional() }).strict();
+const textProps = z.object({
+  text: safeText(2000), align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(), ...typography,
+  variant: z.enum(['normal', 'eyebrow', 'badge', 'small']).optional(), background: hexColor.optional(),
+}).strict();
+const imageProps = z.object({ src: imageSrc, alt: safeText(300), objectFit: z.enum(['cover', 'contain']).optional(),
+  height: z.number().min(40).max(600).optional(), borderRadius: z.number().min(0).max(64).optional(), fill: z.boolean().optional() }).strict();
 const buttonProps = z.object({
   label: safeText(100), action: buttonAction, style: z.enum(['primary', 'secondary', 'link']).optional(),
   background: hexColor.optional(), color: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(),
+  fullWidth: z.boolean().optional(), size: z.enum(['normal', 'large']).optional(),
 }).strict();
 const fieldProps = z.object({ name: fieldName, label: safeText(150), placeholder: safeText(150).optional(), required: z.boolean().optional() }).strict();
 const dividerProps = z.object({}).strict();
 const spacerProps = z.object({ height: z.number().min(0).max(400) }).strict();
-/** On the root, background, color and borderRadius dress the whole pop-up (sdk/src/popupLook.ts). */
-const containerProps = z.object({ background: hexColor.optional(), color: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional() }).strict();
-const columnsProps = z.object({ count: z.union([z.literal(2), z.literal(3)]) }).strict();
+/** On the root, background, backgroundEnd, color, borderRadius and font dress the whole pop-up (sdk/src/popupLook.ts), and
+ * only there width and edgeToEdge do something. */
+const containerProps = z.object({
+  background: hexColor.optional(), backgroundEnd: hexColor.optional(), color: hexColor.optional(),
+  borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional(),
+  align: z.enum(['left', 'center', 'right']).optional(), vertical: z.enum(['start', 'center', 'end']).optional(), font: z.enum(POPUP_FONT_NAMES).optional(),
+  width: z.enum(['narrow', 'normal', 'wide']).optional(), edgeToEdge: z.boolean().optional(),
+}).strict();
+const columnsProps = z.object({
+  count: z.union([z.literal(2), z.literal(3)]), gap: z.number().min(0).max(64).optional(),
+  ratio: z.enum(['equal', 'narrow_first', 'wide_first']).optional(), stackOnPhone: z.boolean().optional(),
+}).strict();
 const countdownProps = z.object({ endsAt: z.string().datetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
 const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'), revealLabel: safeText(100).optional() }).strict();
 const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional() }).strict();

@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { popupLook, type PopupLook } from '../../../../sdk/src/popupLook.js';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
+import { POPUP_WIDTHS, popupLook, type PopupLook } from '../../../../sdk/src/popupLook.js';
 import type { PopupFormat } from '../websiteApi';
 
 /**
@@ -30,6 +30,9 @@ import type { PopupFormat } from '../websiteApi';
  */
 
 export type EditorViewport = 'desktop' | 'tablet' | 'mobile';
+/** True while the canvas shows a phone: the canvas is not a window of its own, so `@media` cannot tell it. */
+const PhoneCanvas = createContext(false);
+export const useCanvasIsPhone = (): boolean => useContext(PhoneCanvas);
 export const VIEWPORT_WIDTH: Record<EditorViewport, number> = { desktop: 1100, tablet: 768, mobile: 375 };
 
 /** Phase 8D.4C: auto-scroll this scroll container — never the window — while a native Craft.js drag's
@@ -66,7 +69,9 @@ export function FormatCanvas({ format, viewport, rootProps = {}, children }: {
         className="relative mx-auto min-h-[600px] shrink-0 rounded-md border border-app-border bg-white shadow-sm [&_button:has(+button)]:mr-3"
       >
         <PageChrome />
-        <FormatFrame format={format} look={popupLook(rootProps)}>{children}</FormatFrame>
+        <PhoneCanvas.Provider value={viewport === 'mobile'}>
+          <FormatFrame format={format} look={popupLook(rootProps)}>{children}</FormatFrame>
+        </PhoneCanvas.Provider>
       </div>
     </div>
   );
@@ -93,15 +98,21 @@ function frameStyle(format: PopupFormat, look: PopupLook): CSSProperties {
     ...(bar ? { color: '#fff' } : {}),
     ...(look.color ? { color: look.color } : {}),
     ...(look.background ? { backgroundColor: look.background } : {}),
+    ...(look.background && look.backgroundEnd ? { backgroundImage: `linear-gradient(135deg, ${look.background}, ${look.backgroundEnd})` } : {}),
+    ...look.vars,
+    ...(look.vars['--ms-font'] ? { fontFamily: look.vars['--ms-font'] } : {}),
+    ...(look.width && !bar && format !== 'fullscreen_overlay' ? { maxWidth: POPUP_WIDTHS[look.width], width: `min(${POPUP_WIDTHS[look.width]}px, calc(100% - 16px))` } : {}),
+    ...(look.edgeToEdge ? { padding: 0, overflow: 'hidden' } : {}),
     ...(look.borderRadius !== undefined && !bar && format !== 'fullscreen_overlay' ? { borderRadius: look.borderRadius } : {}),
   } as CSSProperties;
 }
 
+const BAR_ROW = '[&>*]:flex [&>*]:flex-wrap [&>*]:items-center [&>*]:justify-center [&>*]:gap-x-4';
 const FRAME_CLASS: Partial<Record<PopupFormat, string>> = {
   slide_in: 'absolute bottom-4 right-4 max-w-xs rounded-lg bg-white p-4 shadow-xl ring-1 ring-app-border',
   floating_notification: 'absolute bottom-4 left-4 max-w-[260px] rounded-lg bg-white p-3 shadow-xl ring-1 ring-app-border',
-  top_announcement_bar: 'absolute inset-x-0 top-0 bg-[#111] p-3',
-  bottom_announcement_bar: 'absolute inset-x-0 bottom-0 bg-[#111] p-3',
+  top_announcement_bar: `absolute inset-x-0 top-0 bg-[#111] p-3 ${BAR_ROW}`,
+  bottom_announcement_bar: `absolute inset-x-0 bottom-0 bg-[#111] p-3 ${BAR_ROW}`,
   embedded_form: 'relative mx-6 my-10 rounded-lg border border-dashed border-app-border p-4',
   floating_button: 'absolute bottom-4 right-4 rounded-full bg-white p-3 shadow-xl ring-1 ring-app-border',
 };

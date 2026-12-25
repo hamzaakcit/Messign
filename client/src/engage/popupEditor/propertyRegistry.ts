@@ -60,9 +60,18 @@ export interface PropertyFieldDef {
    * value — e.g. `countdown.expiredMessage` only makes sense once `expiredBehavior` is `show_message`.
    * Purely a display filter; never affects what is read, written or validated. */
   visibleWhen?: { key: string; equals: unknown };
+  /** Only the outermost container does something with it. */
+  rootOnly?: boolean;
 }
 
 const ALIGN_OPTIONS = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }] as const;
+const typography = (size: number): PropertyFieldDef[] => [
+  { key: 'fontSize', label: 'Text size (px)', group: 'style', optional: true, control: { kind: 'number', min: 8, max: 96 }, default: size },
+  {
+    key: 'weight', label: 'Weight', group: 'style', optional: true, default: undefined,
+    control: { kind: 'segmented', options: [{ value: 'normal', label: 'Normal' }, { value: 'medium', label: 'Medium' }, { value: 'bold', label: 'Bold' }, { value: 'heavy', label: 'Heavy' }] },
+  },
+];
 const FIELD_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const FIELD_NAME_HINT = 'Lowercase letters, numbers and underscores only, starting with a letter.';
 
@@ -87,11 +96,18 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    ...typography(24),
   ],
   text: [
     { key: 'text', label: 'Text', group: 'content', optional: false, control: { kind: 'multiline', maxLength: 2000 }, default: 'Text' },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    ...typography(16),
+    {
+      key: 'variant', label: 'Kind of text', group: 'style', optional: true, default: 'normal',
+      control: { kind: 'select', options: [{ value: 'normal', label: 'Normal' }, { value: 'eyebrow', label: 'Small line above a title' }, { value: 'badge', label: 'Label' }, { value: 'small', label: 'Small print' }] },
+    },
+    { key: 'background', label: 'Label color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined, visibleWhen: { key: 'variant', equals: 'badge' } },
   ],
   image: [
     { key: 'src', label: 'Image', group: 'content', optional: false, control: { kind: 'image' }, default: '' },
@@ -100,6 +116,9 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'objectFit', label: 'Fit', group: 'style', optional: true, default: 'cover',
       control: { kind: 'select', options: [{ value: 'cover', label: 'Cover (crop to fill)' }, { value: 'contain', label: 'Contain (show whole image)' }] },
     },
+    { key: 'fill', label: 'Fill its side of the pop-up', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
+    { key: 'height', label: 'Height (px)', group: 'layout', optional: true, control: { kind: 'number', min: 40, max: 600 }, default: 200 },
+    { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
   ],
   button: [
     { key: 'label', label: 'Label', group: 'content', optional: false, control: { kind: 'text', maxLength: 100 }, default: 'Button' },
@@ -111,14 +130,31 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     { key: 'background', label: 'Button color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
     { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 8 },
+    { key: 'size', label: 'Size', group: 'style', optional: true, default: 'normal', control: { kind: 'segmented', options: [{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }] } },
+    { key: 'fullWidth', label: 'Full width', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
   ],
   spacer: [
     { key: 'height', label: 'Height (px)', group: 'layout', optional: false, control: { kind: 'number', min: 0, max: 400 }, default: 16 },
   ],
   container: [
     { key: 'background', label: 'Background color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'backgroundEnd', label: 'Second background color (gradient)', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    {
+      key: 'font', label: 'Font', group: 'style', optional: true, default: 'modern',
+      control: { kind: 'select', options: [{ value: 'modern', label: 'Modern' }, { value: 'elegant', label: 'Elegant' }, { value: 'friendly', label: 'Friendly' }, { value: 'condensed', label: 'Condensed' }] },
+    },
+    { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
+    {
+      key: 'width', label: 'Pop-up width', group: 'layout', optional: true, default: 'normal', rootOnly: true,
+      control: { kind: 'segmented', options: [{ value: 'narrow', label: 'Narrow' }, { value: 'normal', label: 'Normal' }, { value: 'wide', label: 'Wide' }] },
+    },
+    { key: 'edgeToEdge', label: 'Content reaches the edge', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false, rootOnly: true },
+    {
+      key: 'vertical', label: 'Vertical position', group: 'layout', optional: true, default: 'start',
+      control: { kind: 'segmented', options: [{ value: 'start', label: 'Top' }, { value: 'center', label: 'Middle' }, { value: 'end', label: 'Bottom' }] },
+    },
     { key: 'padding', label: 'Padding (px)', group: 'layout', optional: true, control: { kind: 'number', min: 0, max: 200 }, default: 0 },
   ],
 
@@ -172,6 +208,12 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'count', label: 'Columns', group: 'layout', optional: false, default: 2,
       control: { kind: 'select', numeric: true, options: [{ value: '2', label: '2 columns' }, { value: '3', label: '3 columns' }] },
     },
+    {
+      key: 'ratio', label: 'Sizes', group: 'layout', optional: true, default: 'equal', visibleWhen: { key: 'count', equals: 2 },
+      control: { kind: 'select', options: [{ value: 'equal', label: 'Equal' }, { value: 'narrow_first', label: 'First narrow, second wide' }, { value: 'wide_first', label: 'First wide, second narrow' }] },
+    },
+    { key: 'gap', label: 'Space between (px)', group: 'layout', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 12 },
+    { key: 'stackOnPhone', label: 'Below each other on a phone', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
   ],
   form: [
     { key: 'submitAction', label: 'On submit', group: 'content', optional: false, control: { kind: 'action' }, default: { type: 'submit_form' } },

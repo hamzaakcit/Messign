@@ -70,6 +70,17 @@ describe('the root dresses the whole pop-up', () => {
     expect(el.style.borderRadius).toBe('0px');
     expect(el.classList.contains('ms-dark')).toBe(true);
   });
+  it('takes the gradient, font, width and edges, and draws the gradient once', () => {
+    const el = panel('centered_modal', { background: '#112233', backgroundEnd: '#445566', font: 'elegant', width: 'wide', edgeToEdge: true });
+    expect(el.style.backgroundImage).toContain('linear-gradient');
+    expect(el.querySelector<HTMLElement>('[data-ms-body]')!.style.background).toBe('transparent');
+    expect(el.style.getPropertyValue('--ms-font')).toContain('Georgia');
+    expect(el.style.maxWidth).toBe('720px');
+    expect(el.classList.contains('ms-edge')).toBe(true);
+  });
+  it('a bar and a full-screen pop-up keep their width', () => {
+    for (const format of ['top_announcement_bar', 'fullscreen_overlay'] as const) expect(panel(format, { width: 'narrow' }).style.maxWidth).toBe('');
+  });
   it('chooses a text colour that can be read when only a background is set', () => {
     expect(panel('slide_in', { background: '#101820' }).style.color).toBe('rgb(255, 255, 255)');
     document.body.innerHTML = '';

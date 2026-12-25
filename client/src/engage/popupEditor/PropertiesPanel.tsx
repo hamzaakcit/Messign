@@ -159,9 +159,9 @@ function GenericField({
 }
 
 function RegistryFields({
-  type, props, setProp, setPropThrottled, installationId,
+  type, isRoot, props, setProp, setPropThrottled, installationId,
 }: {
-  type: string; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
+  type: string; isRoot: boolean; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
   setPropThrottled: (key: string, value: unknown) => void; installationId: string;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
@@ -176,7 +176,7 @@ function RegistryFields({
         // is left out entirely, not shown disabled — e.g. `countdown.expiredMessage` only appears once
         // `expiredBehavior` is actually `show_message`. The sibling being checked is always a required
         // field (present on every node of this type), so reading it directly off `props` is exact.
-        const groupFields = fields.filter((f) => f.group === group && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
+        const groupFields = fields.filter((f) => f.group === group && (isRoot || !f.rootOnly) && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
         if (groupFields.length === 0) return null;
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
@@ -421,7 +421,7 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
 
       {hasRegistryEntry ? (
         <RegistryFields
-          type={selected.type} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
+          type={selected.type} isRoot={isRoot} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
           installationId={installationId}
         />
       ) : (
