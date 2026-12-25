@@ -108,12 +108,16 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'style', label: 'Style', group: 'style', optional: true, default: 'primary',
       control: { kind: 'segmented', options: [{ value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'link', label: 'Link' }] },
     },
+    { key: 'background', label: 'Button color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 8 },
   ],
   spacer: [
     { key: 'height', label: 'Height (px)', group: 'layout', optional: false, control: { kind: 'number', min: 0, max: 400 }, default: 16 },
   ],
   container: [
     { key: 'background', label: 'Background color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
     { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
     { key: 'padding', label: 'Padding (px)', group: 'layout', optional: true, control: { kind: 'number', min: 0, max: 200 }, default: 0 },
   ],

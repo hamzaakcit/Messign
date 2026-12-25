@@ -16,7 +16,8 @@ import {
  * AI campaign creation (WP 8K), on the rules of ADR-019: no customer data is read, the brief is screened before the
  * model is called and the answer after it, and what comes out is a draft that a person edits and publishes.
  *
- * The model writes the words and picks from short lists. It never writes the design: `buildDesign` does, from the same
+ * The model writes the words, picks from short lists and, when the brief describes a look, picks colours and corners. It
+ * never writes the design: `buildDesign` does, from the same
  * builders as the ready-made templates, so there is always a close button, the consent checkbox has our words and not
  * the model's, and a link is only ever the address the marketer typed (which is not sent to the model).
  */
@@ -45,7 +46,7 @@ const FIXED = {
 export const POPUP_AI_SYSTEM_PROMPT = `You write the words of one pop-up for the website of an online shop. Return one JSON object and nothing else.
 
 Output shape:
-{"name": string, "format": string, "trigger": string, "heading": string, "text": string, "button": string, "fields": string[], "coupon": string | null, "success": string}
+{"name": string, "format": string, "trigger": string, "heading": string, "text": string, "button": string, "fields": string[], "coupon": string | null, "success": string, "look": object | null}
 - name: a short internal name for the campaign, at most 80 characters.
 - format: one of "centered_modal", "slide_in", "floating_notification", "top_announcement_bar", "bottom_announcement_bar". A bar is one short line without a form.
 - trigger: one of "page_load", "delay", "scroll_percentage", "exit_intent".
@@ -55,8 +56,10 @@ Output shape:
 - fields: what the visitor fills in, from "email", "phone", "first_name". Use [] when the brief does not ask the visitor for anything. Ask for as little as possible.
 - coupon: the discount code, copied exactly from the brief. null when the brief gives none.
 - success: what the visitor reads after sending the form, at most 150 characters. Empty when fields is [].
+- look: how the pop-up looks. null when the brief says nothing about colours, a style, a mood or a brand to resemble. Otherwise {"background": string, "text": string, "button": string, "button_text": string, "corners": string}. The first four are colours written as #rrggbb: the pop-up's background, its text, the button and the text on the button. corners is "square", "soft" or "round". Use the colours the brief names. When it names only a style, a mood or a brand, choose colours and corners that give that impression. Text must be easy to read on its background.
 
 Rules.
+What the brief says about the look goes only into look. Do not write about it in the texts, and do not name a brand that is mentioned only as an example of a look.
 Say only what the brief says about the offer, stock, delivery, prices, dates and conditions. Never write a number, percentage, price, date or code that is not in the brief. Do not create urgency the brief does not mention.
 Do not write any web address, name of a person, email address or phone number. Do not write the shop's name unless the brief gives it.
 Do not write consent, privacy or legal text: the shop adds its own next to the form. Do not claim that anything complies with a law, regulation or standard.
@@ -71,6 +74,7 @@ export function buildPopupPrompt(input: { language: CopyLanguage; brief: string 
   };
 }
 
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const line = (max: number) => z.string().trim().max(max);
 const modelOutput = z.object({
   name: line(100).min(1),
@@ -82,6 +86,8 @@ const modelOutput = z.object({
   fields: z.array(z.enum(['email', 'phone', 'first_name'])).max(3).default([]),
   coupon: z.string().trim().regex(/^[A-Za-z0-9_-]{1,64}$/).nullish(),
   success: line(250).default(''),
+  // A look that cannot be used leaves the pop-up plain. It is no reason to throw good words away.
+  look: z.object({ background: hexColor, text: hexColor, button: hexColor, button_text: hexColor, corners: z.enum(['square', 'soft', 'round']) }).nullish().catch(null),
 });
 export type PopupIdea = z.infer<typeof modelOutput>;
 
@@ -110,12 +116,47 @@ export function popupIdeaProblems(idea: PopupIdea, brief: string): string[] {
   return reasons;
 }
 
+const CORNERS = { square: { panel: 0, button: 0 }, soft: { panel: 12, button: 8 }, round: { panel: 24, button: 24 } } as const;
+
+/** WCAG contrast between two colours, 1 (the same) to 21 (black and white). */
+export function contrast(a: string, b: string): number {
+  const luminance = (color: string): number => {
+    const [r, g, bl] = [1, 3, 5].map((at) => {
+      const c = parseInt(color.slice(at, at + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** The colour the model chose, or black or white where it cannot be read (WCAG AA asks for 4.5). */
+function readable(color: string, background: string): string {
+  if (contrast(color, background) >= 4.5) return color;
+  return contrast('#000000', background) >= contrast('#ffffff', background) ? '#000000' : '#ffffff';
+}
+
+/** What the pop-up and its button get. The consent text is on the same background, so it can always be read too. */
+function dress(look: NonNullable<PopupIdea['look']>) {
+  const { background } = look;
+  const color = readable(look.text, background);
+  // A button in almost the colour of the pop-up does not look like one: it takes the text colour instead.
+  const button = contrast(look.button, background) >= 1.3 ? look.button : color;
+  const corners = CORNERS[look.corners];
+  return {
+    root: { background, color, borderRadius: corners.panel },
+    button: { background: button, color: readable(button === look.button ? look.button_text : background, button), borderRadius: corners.button },
+  };
+}
+
 /** The design, from the words. A form never goes into a bar: it becomes a window. */
 export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null): { format: PopupIdea['format']; document: PopupDesignDocument } {
   const id = idGen('ai');
   const fixed = FIXED[language];
   const fields = [...new Set(idea.fields)];
   const format = fields.length > 0 && BARS.includes(idea.format) ? 'centered_modal' : idea.format;
+  const look = idea.look ? dress(idea.look) : undefined;
   const nodes: PopupNode[] = [];
   if (BARS.includes(format)) nodes.push(text(id(), idea.text ? `${idea.heading} ${idea.text}` : idea.heading));
   else {
@@ -130,13 +171,13 @@ export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: strin
     }
     // The code is what the visitor gets for answering, so it comes after the form.
     const success = idea.coupon && !idea.success.includes(idea.coupon) ? `${idea.success} ${fixed.code}: ${idea.coupon}`.trim() : idea.success;
-    nodes.push(form(id(), [...inputs, button(id(), idea.button, { type: 'submit_form' })], undefined, success || undefined));
+    nodes.push(form(id(), [...inputs, button(id(), idea.button, { type: 'submit_form' }, 'primary', look?.button)], undefined, success || undefined));
   } else {
     if (idea.coupon) nodes.push(couponCode(id(), idea.coupon));
-    nodes.push(button(id(), idea.button, link ? openUrlAction(link) : closeAction));
+    nodes.push(button(id(), idea.button, link ? openUrlAction(link) : closeAction, 'primary', look?.button));
   }
   nodes.push(closeButton(id(), fixed.close));
-  return { format, document: { schemaVersion: POPUP_SCHEMA_VERSION, root: rootContainer(nodes) } };
+  return { format, document: { schemaVersion: POPUP_SCHEMA_VERSION, root: rootContainer(nodes, look?.root) } };
 }
 
 function parseLink(value: unknown): string | null {

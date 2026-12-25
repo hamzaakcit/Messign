@@ -60,9 +60,10 @@ const BUTTON_STYLE: Record<string, React.CSSProperties> = {
   secondary: { background: '#fff', color: '#111', border: '1px solid #111', borderRadius: 8, padding: '10px 18px' },
   link: { background: 'transparent', color: 'var(--popup-link-text, #111)', border: 'none', padding: '10px 0', textDecoration: 'underline' },
 };
-const ButtonComponent: UserComponent<{ label?: string; action?: unknown; style?: string }> = ({ label = 'Button', style }) => {
+const ButtonComponent: UserComponent<{ label?: string; action?: unknown; style?: string; background?: string; color?: string; borderRadius?: number }> = (props) => {
+  const { label = 'Button', style } = props;
   const { connectors: { connect, drag } } = useNode();
-  return <button type="button" ref={connectRef(connect, drag)} style={BUTTON_STYLE[style ?? 'primary'] ?? BUTTON_STYLE.primary}>{label}</button>;
+  return <button type="button" ref={connectRef(connect, drag)} style={{ ...(BUTTON_STYLE[style ?? 'primary'] ?? BUTTON_STYLE.primary), ...baseStyle(props) }}>{label}</button>;
 };
 ButtonComponent.craft = { displayName: 'Button', props: { label: 'Button', action: { type: 'close' } }, rules: rulesForComponentType() };
 
@@ -120,7 +121,7 @@ const ConsentCheckbox: UserComponent<{ label?: string; category?: string }> = ({
 };
 ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'website_marketing', label: 'I agree to receive marketing messages' }, rules: rulesForComponentType() };
 
-const Container: UserComponent<{ children?: React.ReactNode; background?: string; borderRadius?: number; padding?: number }> = (props) => {
+const Container: UserComponent<{ children?: React.ReactNode; background?: string; color?: string; borderRadius?: number; padding?: number }> = (props) => {
   const { children } = props;
   const { connectors: { connect, drag } } = useNode();
   const empty = React.Children.count(children) === 0;

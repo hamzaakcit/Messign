@@ -641,7 +641,7 @@ function EditorInner({
         <div className="flex min-h-0 flex-1">
           <LeftSidebar targetContainerId={targetContainerId} />
           <div className="min-w-0 flex-1" data-testid="editor-canvas">
-            <FormatCanvas format={draft.format} viewport={viewport}>
+            <FormatCanvas format={draft.format} viewport={viewport} rootProps={nodes.ROOT?.data.props}>
               <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
             </FormatCanvas>
           </div>

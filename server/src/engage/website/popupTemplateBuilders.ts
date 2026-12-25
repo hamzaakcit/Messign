@@ -30,8 +30,10 @@ export function heading(id: string, headingText: string, level: 1 | 2 | 3 | 4 | 
 export function text(id: string, value: string, opts: { align?: 'left' | 'center' | 'right'; color?: string } = {}): PopupNode {
   return { id, type: 'text', props: { text: value, ...opts } };
 }
-export function button(id: string, label: string, action: ButtonAction, style: 'primary' | 'secondary' | 'link' = 'primary'): PopupNode {
-  return { id, type: 'button', props: { label, action, style } };
+export function button(
+  id: string, label: string, action: ButtonAction, style: 'primary' | 'secondary' | 'link' = 'primary', opts: { background?: string; color?: string; borderRadius?: number } = {},
+): PopupNode {
+  return { id, type: 'button', props: { label, action, style, ...opts } };
 }
 export function openUrlAction(url: string, newTab = false): { type: 'open_url'; url: string; newTab?: boolean } {
   return { type: 'open_url', url, newTab };
@@ -90,8 +92,8 @@ export function step(id: string, title: string | undefined, children: PopupNode[
 }
 
 /** Every template's document root — a container is required at the root (`validatePopupDesign`). */
-export function rootContainer(children: PopupNode[]): PopupNode {
-  return { id: 'root', type: 'container', props: {}, children: children.length > 0 ? children : undefined };
+export function rootContainer(children: PopupNode[], opts: { background?: string; color?: string; borderRadius?: number } = {}): PopupNode {
+  return { id: 'root', type: 'container', props: opts, children: children.length > 0 ? children : undefined };
 }
 
 /** A near-future ISO instant for a template's default countdown — computed at call time (never a module-

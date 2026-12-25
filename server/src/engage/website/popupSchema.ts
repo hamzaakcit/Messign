@@ -91,11 +91,15 @@ const headingProps = z.object({
 }).strict();
 const textProps = z.object({ text: safeText(2000), align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional() }).strict();
 const imageProps = z.object({ src: imageSrc, alt: safeText(300), objectFit: z.enum(['cover', 'contain']).optional() }).strict();
-const buttonProps = z.object({ label: safeText(100), action: buttonAction, style: z.enum(['primary', 'secondary', 'link']).optional() }).strict();
+const buttonProps = z.object({
+  label: safeText(100), action: buttonAction, style: z.enum(['primary', 'secondary', 'link']).optional(),
+  background: hexColor.optional(), color: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(),
+}).strict();
 const fieldProps = z.object({ name: fieldName, label: safeText(150), placeholder: safeText(150).optional(), required: z.boolean().optional() }).strict();
 const dividerProps = z.object({}).strict();
 const spacerProps = z.object({ height: z.number().min(0).max(400) }).strict();
-const containerProps = z.object({ background: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional() }).strict();
+/** On the root, background, color and borderRadius dress the whole pop-up (sdk/src/popupLook.ts). */
+const containerProps = z.object({ background: hexColor.optional(), color: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional() }).strict();
 const columnsProps = z.object({ count: z.union([z.literal(2), z.literal(3)]) }).strict();
 const countdownProps = z.object({ endsAt: z.string().datetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
 const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'), revealLabel: safeText(100).optional() }).strict();

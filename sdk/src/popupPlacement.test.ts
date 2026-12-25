@@ -55,6 +55,44 @@ function spyOnAssign(): ReturnType<typeof vi.fn> {
   return assign;
 }
 
+describe('the root dresses the whole pop-up', () => {
+  const panel = (format: MountableCampaign['format'], rootProps: Record<string, unknown>): HTMLElement => {
+    const campaign = campaignWithButtonAction({ type: 'close' });
+    campaign.designDocument.root.props = rootProps;
+    mountCampaign({ ...campaign, format }, events());
+    return mountedHost('c1').querySelector<HTMLElement>('.ms-panel, .ms-anchored, .ms-bar, .ms-embedded')!;
+  };
+
+  it('puts the background, text colour and corners on the panel, not on a box inside it', () => {
+    const el = panel('centered_modal', { background: '#0b0b0b', color: '#f5f5f5', borderRadius: 0 });
+    expect(el.style.backgroundColor).toBe('rgb(11, 11, 11)');
+    expect(el.style.color).toBe('rgb(245, 245, 245)');
+    expect(el.style.borderRadius).toBe('0px');
+    expect(el.classList.contains('ms-dark')).toBe(true);
+  });
+  it('chooses a text colour that can be read when only a background is set', () => {
+    expect(panel('slide_in', { background: '#101820' }).style.color).toBe('rgb(255, 255, 255)');
+    document.body.innerHTML = '';
+    const light = panel('top_announcement_bar', { background: '#ffe066' });
+    expect(light.style.color).toBe('rgb(17, 17, 17)');
+    expect(light.classList.contains('ms-light')).toBe(true);
+  });
+  it('rounds no corners where the pop-up reaches the edges of the window', () => {
+    for (const format of ['fullscreen_overlay', 'bottom_announcement_bar'] as const) {
+      expect(panel(format, { borderRadius: 24 }).style.borderRadius).toBe('');
+      document.body.innerHTML = '';
+    }
+  });
+  it('changes nothing for a design without a look, or with something that is not a colour', () => {
+    for (const props of [{}, { background: 'url(https://evil.example)', color: 'red' }]) {
+      const el = panel('centered_modal', props);
+      expect(el.getAttribute('style')).toBeNull();
+      expect(el.className).toBe('ms-panel');
+      document.body.innerHTML = '';
+    }
+  });
+});
+
 afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
