@@ -56,6 +56,14 @@ export function conditionIssue(c: Condition): string | null {
   return null;
 }
 
+/** Who a rule is for, in a few words. */
+export function audienceLabel(rule: AudienceRule): string {
+  if ('all' in rule) return 'Everyone';
+  if ('new_visitors' in rule) return 'New visitors';
+  if ('returning_visitors' in rule) return 'Returning visitors your website recognises';
+  return 'A chosen audience';
+}
+
 /** `undefined` means "all eligible subscribers" — the same meaning `buildInput` gives the server. */
 export function audienceRuleFrom(allEligible: boolean, combinator: 'and' | 'or', conditions: Condition[]): AudienceRule | undefined {
   const rules = conditions.map(conditionToRule);

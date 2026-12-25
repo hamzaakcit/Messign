@@ -561,6 +561,7 @@ export interface CreatePopupCampaignInput {
   format: PopupFormat;
   designDocument?: PopupDesignDocument;
   trigger?: PopupTrigger;
+  audienceRule?: AudienceRule;
   frequencyCaps?: PopupFrequencyCaps;
   /** Start with the website's saved look, if there is one. */
   useBrandLook?: boolean;
@@ -824,26 +825,31 @@ export async function getPopupAnalyticsSummary(installationId: string): Promise<
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Pop-up templates (Phase 8E) — not installation-scoped: a fixed library of starting points, same design
-// document shape a hand-built campaign's draft has.
+// Pop-up templates (Phase 8E, PX-05): a fixed library, in the look and with the address of one website.
 // ---------------------------------------------------------------------------------------------------------------
 
-export type PopupTemplateCategory = 'acquisition' | 'conversion' | 'engagement' | 'retention';
+export type PopupTemplateCategory = 'acquisition' | 'conversion' | 'engagement' | 'retention' | 'occasions';
 
 export interface PopupTemplate {
   id: string;
   category: PopupTemplateCategory;
   name: string;
   description: string;
+  language?: 'tr' | 'en';
   format: PopupFormat;
   document: PopupDesignDocument;
-  /** When it opens, for a template that is about a moment (exit intent). Page load otherwise. */
   trigger?: PopupTrigger;
+  audienceRule?: AudienceRule;
+  frequencyCaps?: PopupFrequencyCaps;
+  /** What is only an example in it and has to be replaced. */
+  check?: string;
+  /** The day it is for, for a shopping day. */
+  when?: string;
 }
 
-export async function listPopupTemplates(): Promise<PopupTemplate[]> {
-  const body = await fetchAPI<{ templates: PopupTemplate[] }>('/engage/website/popup-templates');
-  return body.templates;
+/** `colours`: the shop's saved look, or the colours each template was made with. `hasLook`: there is a saved look. */
+export async function listPopupTemplates(installationId: string, options: { language: 'tr' | 'en'; colours: 'shop' | 'template' }): Promise<{ templates: PopupTemplate[]; hasLook?: boolean }> {
+  return fetchAPI(`/engage/website/popup-templates?${new URLSearchParams({ installation: installationId, ...options }).toString()}`);
 }
 
 /** Phase 8D.6C: images reusable across a popup/campaign's Image component, scoped to one installation

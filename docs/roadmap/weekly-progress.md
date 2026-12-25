@@ -2,13 +2,21 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · Templates you can see, in Turkish and English (PX-05)
+- **Why:** the gallery was a list of texts. The templates behind it were plain, English only, opened for everyone on every page, and their buttons led to example.com.
+- **Done (ADR-043):** every card draws the real pop-up in the shop's own look, on a computer or a phone. All 20 are redrawn, and 10 are new for shopping days in Türkiye, the next one first. Each brings a moment, an audience and limits that fit its goal, in words on the card, and says what is only an example.
+- **Fixed on shop sites:** an embedded form in the place the shop made for it stayed empty, since the first version. "Step 1 of 2" is now "Adım 1 / 2" on Turkish pages. A full-screen pop-up has a readable column instead of fields as wide as the screen. A small corner box is at least 300 pixels wide, so its title stays clear of the close cross.
+- **Checked:** all 30 in both languages at three screen widths in a real browser: nothing cut off, nothing under the close cross.
+- **Not done:** photographs in templates (needs a licence decision).
+- No migration, no new setting. Next: PX-06 (push composer).
+
 ## 2026-12-26 · The editor shows the pop-up as visitors see it
 - **Why:** after "Use this design" the editor cut the pop-up off at the right, showed 00:00:00 for the countdown, put form fields on one line and the close cross at the bottom. Only the preview was right.
 - **Done:** the editor's canvas uses the website's own style sheet for pop-ups, so the two cannot drift apart. The page is drawn smaller when the window is narrow, so nothing is cut off. A selected part has a blue frame. Settings for phone and tablet show in those views; a part hidden there stays faintly visible.
 - **Checked:** a browser test compares every part of a pop-up with all components, in five formats, on computer and phone, between the editor and the preview: the same place and size within 1.5 pixels.
 - **Also:** the phone in the preview was 2 pixels too narrow. The close cross of an embedded form now stays in the form on shop sites.
 - **PX-04 tried live with the real AI:** three different designs in under three seconds, and three changes in words did what they asked for.
-- No migration, no new setting. Next: PX-05 (templates).
+- No migration, no new setting.
 
 ## 2026-12-26 · AI makes three pop-ups to choose from, and changes them in words (PX-04)
 - **Why:** "Write with AI" gave one design, take it or start again. Without an offer in the description it was plain text on one colour.

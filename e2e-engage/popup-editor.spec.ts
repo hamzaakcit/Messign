@@ -733,10 +733,11 @@ test.describe('pop-up editor: writing text', () => {
     await layers.getByText(/^Text/).click(); // straight on, without leaving the field first
     await expect(page.getByTestId('prop-text-text')).toBeVisible();
 
+    // The colour of the template, not of the app around it.
     const canvas = page.getByTestId('format-canvas');
-    await expect(canvas.getByRole('heading', { name: 'Stay up to date' })).toHaveCSS('color', 'rgb(17, 17, 17)');
-    await expect(canvas.locator('p').first()).toHaveCSS('color', 'rgb(17, 17, 17)');
-    await expect(canvas.getByRole('button', { name: 'Turn on notifications' })).toHaveCSS('margin-right', '12px');
+    await expect(canvas.getByRole('heading', { name: 'Stay up to date' })).toHaveCSS('color', 'rgb(28, 25, 23)');
+    await expect(canvas.locator('p').first()).toHaveCSS('color', 'rgb(28, 25, 23)');
+    await expect(canvas.getByRole('button', { name: 'Bildirimleri aç' })).toHaveCSS('margin-right', '12px');
 
     // A pop-up at the bottom of the page is in sight as soon as the preview opens.
     await page.getByTestId('toolbar-preview').click();
