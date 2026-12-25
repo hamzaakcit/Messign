@@ -29,6 +29,8 @@ These are in-process times on a local database. They show the mechanism is a per
 
 **Does the drill have teeth?** Run against broken code: (1) the gate no longer reads the tenant switch: the drill FAILED at "tenant switch: the next message after the write is held" and its batch check; (2) both global-switch checks removed (the dispatcher's and the gate's): FAILED at the global step (a third layer still held the message with `gate_unavailable`, a different code, so the drill reports the difference); restored: PASS.
 
+**Again on 2026-12-25 (WP-34, local):** 5 of 5 passed, and both switches were also timed on a running local server: `business-start-dry-run-wp34.md`, gate 6.
+
 ## The real environment (for Hamza; not run here)
 
 Fill in one row per run. Run it in your own terminal, against the environment you are proving, on a drill tenant (never a customer's).
