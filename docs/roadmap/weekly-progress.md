@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · New pop-ups start in the shop's own look (PX-03)
+- **Why:** every new pop-up started plain, and "Write with AI" had to be told the brand each time.
+- **Done (ADR-041):** Website → Setup has "Your look". It reads the home page and proposes colours, font, corners, logo and icon; a person checks and saves them. Blank pop-ups, templates and "Write with AI" start with it, new push campaigns with the icon. A brief that describes another look still wins. Pop-ups that exist do not change.
+- **Found and fixed:** proving a domain with the file could not work on Node 20 or newer, for any website. The DNS way was not affected. Nobody had reported it.
+- **Owner step, before the merge:** migration 172. It adds one empty column; the live server runs unchanged on it.
+- **Tried on real home pages:** Kitapyurdu, D&R, Idefix, Trendyol, Madame Coco, Penti and messign.com gave usable colours. Lilyana's page gave none, and logos are often missing: both can be filled in by hand.
+- **Not done:** templates only take the colours, font and corners; their layouts are PX-05. The AI's choices with a saved look are not tried with the real model yet.
+
 ## 2026-12-25 · Push says what reached the browser, and helps when nobody saw it (PX-02)
 - **Why:** "Accepted 100%" read as "seen" while the Mac hid the notification.
 - **Done (ADR-040):** the notification file reports "received" and "closed". A campaign shows Sent, Reached the browser, Clicked, Closed without a click. After a test the screen follows the browser, asks "Did you see it?", and explains what to switch on for Mac, Windows, Android and iPhone.

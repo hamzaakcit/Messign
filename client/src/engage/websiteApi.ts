@@ -535,12 +535,35 @@ export interface PopupCampaign {
   current: PopupVersion | null;
   variants: PopupVariant[];
 }
+/** The look of one website (PX-03): what a person saved, or what was read from the site as a proposal. */
+export interface BrandLook {
+  background: string; text: string; accent: string; button: string; buttonText: string;
+  corners: 'square' | 'soft' | 'round';
+  font: 'modern' | 'elegant' | 'friendly' | 'condensed';
+  logoUrl: string | null;
+  iconUrl: string | null;
+}
+export interface BrandProposal { look: BrandLook; found: { colors: boolean; font: boolean; logo: boolean } }
+
+export async function getBrandLook(installationId: string): Promise<BrandLook | null> {
+  return (await fetchAPI<{ look: BrandLook | null }>(installationPath(installationId, '/brand-look'))).look;
+}
+export async function saveBrandLook(installationId: string, look: BrandLook | null): Promise<BrandLook | null> {
+  return (await fetchAPI<{ look: BrandLook | null }>(installationPath(installationId, '/brand-look'), { method: 'PUT', body: JSON.stringify({ look }) })).look;
+}
+/** Reads the website's home page. Saves nothing. */
+export async function readBrandLook(installationId: string): Promise<BrandProposal> {
+  return post<BrandProposal>(installationPath(installationId, '/brand-look/read'));
+}
+
 export interface CreatePopupCampaignInput {
   name: string;
   format: PopupFormat;
   designDocument?: PopupDesignDocument;
   trigger?: PopupTrigger;
   frequencyCaps?: PopupFrequencyCaps;
+  /** Start with the website's saved look, if there is one. */
+  useBrandLook?: boolean;
 }
 export interface CreatePopupVariantInput { name: string }
 export interface UpdatePopupVariantInput { name?: string; trafficWeight?: number }

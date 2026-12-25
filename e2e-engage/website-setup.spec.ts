@@ -224,6 +224,23 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId('popup-display-save').click();
   await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · times per visit: 1');
 
+  // The look of the website: saved by hand here (the test site is not on the internet), then a new pop-up starts with it.
+  await openSetup(page);
+  await page.getByTestId('look-manual').click();
+  await page.getByTestId('look-background').fill('#fff8f0');
+  await page.getByTestId('look-button').fill('#c8102e');
+  await page.getByTestId('look-font').selectOption('elegant');
+  await page.getByTestId('look-corners').selectOption('round');
+  if (process.env.SETUP_SHOT) await page.getByTestId('setup-look').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-look.png') });
+  await page.getByTestId('look-save').click();
+  await expect(page.getByTestId('look-state')).toHaveText('Saved');
+  await page.getByTestId('website-area-popups').click();
+  await page.getByTestId('popup-browse-templates').click();
+  await page.getByTestId('template-use-newsletter-signup').click();
+  await page.getByTestId('toolbar-preview').click();
+  await expect(page.getByTestId('preview-frame').contentFrame().getByRole('button', { name: 'Subscribe' })).toHaveCSS('background-color', 'rgb(200, 16, 46)');
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-dressed.png') });
+
   // "Write with AI" reaches the server, which refuses a description with contact details before any model is asked.
   await openSetup(page);
   await page.getByTestId('website-area-popups').click();

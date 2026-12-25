@@ -182,6 +182,11 @@ export function allowPushReceiptIp(ip: string): boolean {
   return allow(`push-receipt:${ip}`, pushReceiptIpLimit());
 }
 
+/** Reading a website's look makes this server ask that website for a few files. */
+export function allowBrandRead(installationId: string): boolean {
+  return allow(`brand-read-inst:${installationId}`, cap(process.env.ENGAGE_WEBSITE_BRAND_READ_PER_INSTALL_MIN, 5));
+}
+
 export function allowPushTestSendInstall(installationId: string): boolean {
   return allow(`push-test-send-inst:${installationId}`, pushTestSendInstallMinuteLimit());
 }

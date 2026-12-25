@@ -127,6 +127,26 @@ describe('website push campaigns', () => {
     expect(await screen.findByText('Autumn sale')).toBeInTheDocument();
   });
 
+  it.each([['is left alone', undefined], ['is cleared', '']])("starts with the website's own icon, which %s", async (_what, typed) => {
+    mockApi((url, method) => {
+      if (url.endsWith('/brand-look')) return json({ look: { iconUrl: 'https://cdn.shop.com/icon.png' } });
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
+      if (url.includes('/push-campaigns') && method === 'POST') return json({ campaign: campaign(), recipientsQueued: 1 }, 201);
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    fireEvent.click(screen.getByTestId('push-new'));
+    fireEvent.change(await screen.findByTestId('push-name'), { target: { value: 'Sale' } });
+    fireEvent.change(screen.getByTestId('push-title'), { target: { value: 'Sale' } });
+    const icon = await screen.findByDisplayValue('https://cdn.shop.com/icon.png');
+    if (typed !== undefined) fireEvent.change(icon, { target: { value: typed } });
+    fireEvent.click(screen.getByTestId('push-submit'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))).toBe(true));
+    const body = calls.find((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))!.body as { iconUrl?: string };
+    expect(body.iconUrl).toBe(typed === undefined ? 'https://cdn.shop.com/icon.png' : undefined);
+  });
+
   it('builds a custom audience rule from the condition editor', async () => {
     let posted: Record<string, unknown> | null = null;
     mockApi((url, method, body) => {

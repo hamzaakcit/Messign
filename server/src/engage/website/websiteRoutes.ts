@@ -31,6 +31,8 @@ import {
 } from './popupCampaigns.js';
 import { allowPopupPreviewLinkInstall } from './limits.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
+import { getBrandLook, saveBrandLook } from './brandLook.js';
+import { readBrandLook } from './brandReader.js';
 import { listPopupTemplates } from './popupTemplates.js';
 import { createPopupFromBrief, type PopupAiDraftInput } from './popupAiDraft.js';
 import { handleWebsiteVisitor } from './visitors.js';
@@ -357,6 +359,31 @@ websiteAdminRouter.get('/installations/:id/push-tests/:testId', requireEngageUse
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.testId ?? '')) throw new WebsiteError(400, 'Invalid test', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await getTestSendProgress(req.engageUser!.organizationId, req.params.id!, req.params.testId!));
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/brand-look', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ look: await getBrandLook(req.engageUser!.organizationId, req.params.id!) });
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/brand-look', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ look: await saveBrandLook(req.engageUser!.organizationId, req.params.id!, (req.body as { look?: unknown } | undefined)?.look) });
+  });
+});
+
+/** Reads the website and proposes a look. Saves nothing. */
+websiteAdminRouter.post('/installations/:id/brand-look/read', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await readBrandLook(req.engageUser!.organizationId, req.params.id!));
   });
 });
 

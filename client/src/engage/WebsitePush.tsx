@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bell, ChevronDown, Pause, Play, Plus, Send } from 'lucide-react';
 import {
-  cancelPushCampaign, createPushCampaign, estimatePushAudience, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
+  cancelPushCampaign, createPushCampaign, getBrandLook, estimatePushAudience, getPushCampaign, listPushCampaigns, listPushTestSendCandidates,
   pausePushCampaign, resumePushCampaign, sendTestPushNotification,
   type CreatePushCampaignInput, type PushAction, type PushCampaign, type PushCampaignStatus,
   type SendTestPushInput, type WebsiteInstallation,
 } from './websiteApi';
 import { AudienceBuilder, audienceRuleFrom, conditionIssue, type Condition } from './audienceBuilder';
+import { brandLookKey } from './WebsiteLook';
 import { PushVisibilityHelp, TestFollowUp } from './pushVisibility';
 import { Button, Empty, ErrorLine, Field, inputClass } from './ui';
 
@@ -186,7 +187,10 @@ function NewCampaignForm({ installation, onCreated, onCancel }: NewCampaignFormP
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [iconUrl, setIconUrl] = useState('');
+  // Until someone types here, the website's own icon.
+  const [typedIcon, setIconUrl] = useState<string | null>(null);
+  const brand = useQuery({ queryKey: brandLookKey(installation.id), queryFn: () => getBrandLook(installation.id) });
+  const iconUrl = typedIcon ?? brand.data?.iconUrl ?? '';
   const [imageUrl, setImageUrl] = useState('');
   const [destinationUrl, setDestinationUrl] = useState('');
   const [actions, setActions] = useState([{ action: '', title: '' }, { action: '', title: '' }]);
