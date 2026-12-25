@@ -2,12 +2,20 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · The editor shows the pop-up as visitors see it
+- **Why:** after "Use this design" the editor cut the pop-up off at the right, showed 00:00:00 for the countdown, put form fields on one line and the close cross at the bottom. Only the preview was right.
+- **Done:** the editor's canvas uses the website's own style sheet for pop-ups, so the two cannot drift apart. The page is drawn smaller when the window is narrow, so nothing is cut off. A selected part has a blue frame. Settings for phone and tablet show in those views; a part hidden there stays faintly visible.
+- **Checked:** a browser test compares every part of a pop-up with all components, in five formats, on computer and phone, between the editor and the preview: the same place and size within 1.5 pixels.
+- **Also:** the phone in the preview was 2 pixels too narrow. The close cross of an embedded form now stays in the form on shop sites.
+- **PX-04 tried live with the real AI:** three different designs in under three seconds, and three changes in words did what they asked for.
+- No migration, no new setting. Next: PX-05 (templates).
+
 ## 2026-12-26 · AI makes three pop-ups to choose from, and changes them in words (PX-04)
 - **Why:** "Write with AI" gave one design, take it or start again. Without an offer in the description it was plain text on one colour.
 - **Done (ADR-042):** one description gives three different designs next to each other, for computer and phone. A person picks one and says what to change ("make it darker", "add a countdown until 31 December"), can undo each change, and only "Use this design" saves it as a draft.
 - **Designs:** a new layout where the main colour fills the pop-up; without an offer the title stands on the coloured part; a running countdown in the language of the page.
 - **Also fixed on shop sites:** in the small corner box the close cross lay on top of the title.
-- **Not done:** pictures made by AI, which wait for the owner's budget decision. The three versions and the changes are not tried with the real AI model yet: that is the first thing to do after the deploy.
+- **Not done:** pictures made by AI, which wait for the owner's budget decision.
 - No migration, no new setting. Next: PX-05 (templates).
 
 ## 2026-12-25 · Business-start dry run: is the kit enough? (WP-34)

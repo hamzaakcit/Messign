@@ -134,7 +134,7 @@ export function PopupPreview({
           title="Campaign preview"
           data-testid="preview-frame"
           srcDoc="<!DOCTYPE html><html><head><meta charset=&quot;utf-8&quot;></head><body style=&quot;margin:0&quot;></body></html>"
-          style={{ width: VIEWPORT_WIDTH[viewport], height: 'min(720px, calc(100vh - 7.5rem))', maxWidth: '100%' }}
+          style={{ width: VIEWPORT_WIDTH[viewport], height: 'min(720px, calc(100vh - 7.5rem))', maxWidth: '100%', boxSizing: 'content-box' }}
           className="rounded-lg border border-app-border bg-white shadow-xl"
         />
       </div>

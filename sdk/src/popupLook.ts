@@ -62,6 +62,19 @@ export function popupLook(rootProps: Record<string, unknown>): PopupLook {
   return look;
 }
 
+/** The classes and the style of the box around the whole pop-up. `panelClass` is the class of its format. */
+export function panelDress(rootProps: Record<string, unknown>, panelClass: string): { className: string; style: Record<string, string> } {
+  const look = popupLook(rootProps);
+  const style: Record<string, string> = { ...look.vars };
+  if (look.background) style.backgroundColor = look.background;
+  if (look.background && look.backgroundEnd) style.backgroundImage = `linear-gradient(135deg, ${look.background}, ${look.backgroundEnd})`;
+  if (look.width && /ms-panel(?! ms-fullscreen)|ms-anchored/.test(panelClass)) style.maxWidth = `${POPUP_WIDTHS[look.width]}px`;
+  if (look.color) style.color = look.color;
+  // A bar and a full-screen pop-up reach the edges of the window, so they have no corners to round.
+  if (look.borderRadius !== undefined && !/ms-bar|ms-fullscreen/.test(panelClass)) style.borderRadius = `${look.borderRadius}px`;
+  return { className: [panelClass, ...(look.tone ? [`ms-${look.tone}`] : []), ...(look.edgeToEdge ? ['ms-edge'] : [])].join(' '), style };
+}
+
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 const size = (value: unknown, min: number, max: number): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : undefined);
 function own<T extends object>(table: T, key: unknown): T[keyof T] | undefined {
