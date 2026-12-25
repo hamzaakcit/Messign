@@ -31,13 +31,13 @@ export async function runImport(
   orgId: string,
   kind: ImportKind,
   csv: string,
-  opts: { dryRun?: boolean; onChunk?: (c: PoolClient, processed: number) => Promise<void> } = {},
+  opts: { dryRun?: boolean; maxReportedErrors?: number; onChunk?: (c: PoolClient, processed: number) => Promise<void> } = {},
 ): Promise<ImportReport> {
   const table = parseCsv(csv);
-  const sink = new ErrorSink();
+  const sink = new ErrorSink(opts.maxReportedErrors);
   const counts = emptyCounts();
   counts.rows = table.rows.length;
-  const profileRows = kind === 'profiles' ? parseProfileRows(table, sink) : [];
+  const profileRows = kind === 'profiles' ? parseProfileRows(table, sink, counts) : [];
   const orderRows = kind === 'orders' ? parseOrderRows(table, sink) : [];
   counts.rows_rejected += table.rows.length - (kind === 'profiles' ? profileRows.length : orderRows.length);
   const items = kind === 'profiles' ? profileRows : orderRows;

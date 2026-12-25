@@ -2,7 +2,8 @@
 
 What a tenant hands over at business start. Upload as `POST /api/engage/imports?kind=profiles|orders` (tenant admin,
 `Content-Type: text/csv`, up to 25 MB, add `&dry_run=1` to check a file without writing anything), or an operator runs
-`npm run engage:import -- --org <uuid> --kind profiles --file profiles.csv [--dry-run]`.
+`npm run engage:import -- --org <uuid> --kind profiles --file profiles.csv [--dry-run] [--all-problems]`
+(it lists the first 20 problems; `--all-problems` lists all of them).
 Poll `GET /api/engage/imports/:id` for the outcome. Send profiles before orders.
 
 General: UTF-8, first row is the header (column names are case-insensitive), `,` or `;` as separator, quotes for values
@@ -39,6 +40,12 @@ Imported consent is recorded with source `import`; it is not İYS consent.
 | `product_ids` | no | Separated by `\|`, up to 50. |
 
 Orders are stored as `order_completed` events with `source: import`. Back-filled history never starts a journey.
+
+## Files saved from Excel
+
+A Turkish Excel saves with `;` between the columns and `evet`/`hayır` in the cells: both are accepted. **Dates are not**: `25.12.2025` is refused, and a
+consent with such a date is skipped (`consent_evidence_missing`). Format the date columns as `YYYY-MM-DD` before saving, choose "CSV UTF-8", and look at
+`consents_skipped` in the dry run: it must be 0, or you must know why it is not.
 
 ## Templates (WP-33)
 

@@ -49,24 +49,43 @@ column is the exact problem code (`readinessOn` in `server/src/engage/campaigns/
 
 ## C. The sequence
 
+**For the operator's commands:** run them in a terminal in the `server/` folder of the repository, after `npm install`. Each one needs the address of the
+database it works on:
+
+| Command | Variables it reads |
+|---|---|
+| `engage:provision` | `DATABASE_ADMIN_URL` |
+| `engage:add-account`, `engage:kill-switch-drill`, `engage:simulate-carts -- --dispatch` | `ENGAGE_DATABASE_URL`, and the server's own `ENGAGE_MASTER_KEY` and `ENGAGE_MASTER_KEY_ID`. The first two commands can ask for the key at a hidden prompt (`--ask-master-key`): wait for each question before you type or paste. The last two also need `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PUBLIC_API_URL` |
+| `engage:import`, `engage:allowlist`, `engage:simulate-carts -- --install` | `ENGAGE_DATABASE_URL` |
+
+A remote database is refused unless the operator allows it for that one command: `docs/runbooks/release-and-rollback.md`, "Credential isolation". Coding
+agents never do this.
+
 Use this order; each step names the screen or command and what "done" looks like. Items that wait for the tenant's paperwork are the ones that set the
 date; the rest is the same day.
 
 | # | Step | Done when |
 |---|---|---|
 | 1 | Processor agreement signed (kit part 1) **[LC]**; hosting and transfer position confirmed **[LC]** (pilot gates 1 and 2) | Signed copy stored; `dpa_signed` recorded for each channel to be used |
-| 2 | Create the tenant: `npm run engage:provision` (operator terminal). The admin changes the one-time password at first login | The admin can sign in to the Lucy page and sees Settings |
+| 2 | Create the tenant: `npm run engage:provision` (operator terminal). The admin changes the one-time password at first login | The admin signs in at `https://<app host>/login`, opens **Marketing** and sees the **Settings** tab |
 | 3 | Settings > Sender name: the name customers know the shop by | Saved; the card no longer says "Not set" |
 | 4 | Email: DNS records on the sending subdomain, ESP account, `engage:add-account` with `from_name` **equal to the sender name** | Settings > Channel accounts shows one active email account in the right mode |
 | 5 | Settings > Email domain: name the DKIM selectors, run the check | The item `email_domain_authenticated` shows "Checked" |
-| 6 | Settings > Budget caps and rates: a marketing and a transactional rate card and a monthly cap for each channel | The Sending card no longer lists them |
-| 7 | CSV exports: customers, consents with evidence, orders (`csv-templates/`); import with the dry run first | Dry run says 0 rejected rows you care about; the real import ends with the same counts |
+| 6 | Settings > Budget caps and rates: a marketing and a transactional rate card and a monthly cap for each channel | The Sending card no longer lists them. The amount is the cost of **one** message in the currency you choose, at least 0.01. An email can cost less than that: enter 0.01, and set the cap knowing that the counted cost is then too high |
+| 7 | CSV exports: customers, consents with evidence, orders (`csv-templates/`); import with the dry run first | Order of files: customers, consents, orders. A dry run of the orders is only meaningful after the customers are really imported (before that, every order is rejected as an unknown customer). Dry run says 0 rejected rows you care about, and `consents_skipped` is 0 or explained; the real import ends with the same counts (`identifiers_skipped` can differ by a few) |
 | 8 | İYS (if the tenant uses it): connect, check, first sandbox verification (`docs/runbooks/iys-sync.md`) | Settings > İYS says ok |
 | 9 | WhatsApp (if used): `whatsapp-waba.md` | Settings > WhatsApp checklist green; `waba_verified` recorded |
-| 10 | Rehearsal in `SEND_MODE=sandbox` to the staff allow-list (Phase A of the pilot design): one campaign, one unsubscribe, one STOP. The operator puts the staff addresses on the sandbox allow-list: `npm run engage:allowlist -- add --org <uuid> --channel email --value <address> --label staff` (a terminal script; there is no Settings screen for it) | Messages arrive only to allow-listed inboxes; the unsubscribe blocks the next send |
+| 9a | Operator sets `SEND_MODE=sandbox`, `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PUBLIC_API_URL` on the server. The tenant presses **Turn sending on**: a rehearsal needs the switch on as well, and in sandbox only allow-listed addresses receive anything | The Sending card says "Server mode: sandbox" and "Sending is on" |
+| 9b | Content (tenant admin): **Templates** (name, key, subject, text; the unsubscribe link must stay in, and the starter text is English), **Segments** (for example "has email consent"). A key is typed by hand: lower-case letters, digits and hyphens | One template and one segment saved; the segment's count looks right |
+| 9c | Cart reminder, if used: the operator runs `npm run engage:simulate-carts -- --org <uuid> --install`, which adds two templates and a **draft** journey; the tenant reads and edits the texts, then presses **Approve** and **Activate** on the **Journeys** tab. The shop's events: `shop-events.md` | The journey is active and names its approver; a test event starts it |
+| 9d | Website, if used: `website-setup.md` | The consent bar and one pop-up show on the shop's site |
+| 10 | Rehearsal in `SEND_MODE=sandbox` to the staff allow-list (Phase A of the pilot design): one campaign, one unsubscribe, one STOP. The operator puts the staff addresses on the sandbox allow-list: `npm run engage:allowlist -- add --org <uuid> --channel email --value <address> --label staff` (a terminal script; there is no Settings screen for it) | Messages arrive only to allow-listed inboxes; the unsubscribe blocks the next send. Customers who are not on the list show as blocked (`not_allowlisted`), and the ops check warns `gate_denials_spike` for the same reason: both are expected in a rehearsal |
 | 11 | Pilot success criteria and holdout agreed (B7, D-08, D-11) | Written down and signed off by both sides |
 | 12 | Kill-switch drill on the pilot environment with a timer (`docs/runbooks/pilot-runbook.md`) | Both switches timed; result recorded |
-| 13 | Operator sets `SEND_MODE=live` in the pilot environment; the tenant presses **Turn sending on** | The Sending card says on; the first message is a staff member's |
+| 13 | The tenant presses **Turn sending off** (it was on for the rehearsal). Operator stores the `live` account, disables the `test` one and sets `SEND_MODE=live` in the pilot environment; the readiness items of section A are recorded; the tenant presses **Turn sending on** | The Sending card says on; the first message is a staff member's |
 
 Gate 3 of the pilot gate list ("`send_enabled` set through readiness checks; `SEND_MODE=live` only in the pilot environment") is step 13. Gates 4 to 8
-are evidenced on the synthetic tenant (`docs/quality/e2e-report-wp30.md`) and are re-run, not re-argued, per tenant.
+are evidenced on synthetic tenants (`docs/quality/e2e-report-wp30.md`, `docs/quality/business-start-dry-run-wp34.md`) and are re-run, not re-argued, per tenant.
+
+**How long a campaign takes.** The server hands out at most 200 messages a minute, for all tenants together: 5,000 customers take about 25 minutes, 100,000
+more than 8 hours. A message waits at most 24 hours. Plan the first large campaign with this, and tell the operator before sending it.

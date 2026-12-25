@@ -10,6 +10,17 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done:** pictures made by AI, which wait for the owner's budget decision. The three versions and the changes are not tried with the real AI model yet: that is the first thing to do after the deploy.
 - No migration, no new setting. Next: PX-05 (templates).
 
+## 2026-12-25 · Business-start dry run: is the kit enough? (WP-34)
+- **Why:** before a real shop starts, somebody who has never seen the code must be able to set one up with the kit alone.
+- **Done:** a new synthetic shop was set up from zero on a local database, up to a campaign, an unsubscribe, a consent bar in two languages and a pop-up. Nothing was sent to anyone. Times, evidence for pilot gates 4 to 8 and what is left: `docs/quality/business-start-dry-run-wp34.md`.
+- **The kit was not enough; now it is, for email.** New parts for shop events and for the website; order of steps, variables and limits corrected.
+- **Fixed, found on the way:** "Turn sending on" could never be pressed, so no shop could start; the cart simulator failed every message; the import did not count skipped consents.
+- **Good to know:** all shops together send at most 200 messages a minute, and a pop-up sign-up gives no permission to send email.
+- **Proposed:** WP-41 (API keys without hand-made HTTP), WP-42 (sending pace), WP-43 (from sign-up to email permission).
+- **Also:** WP-31b (xlsx to ExcelJS) was already done; the backlog says so now.
+- **Owner steps:** time the kill switch on Railway; a real domain and email account; the push checklist on real devices.
+- No migration, no new setting.
+
 ## 2026-12-25 · New pop-ups start in the shop's own look (PX-03)
 - **Why:** every new pop-up started plain, and "Write with AI" had to be told the brand each time.
 - **Done (ADR-041):** Website → Setup has "Your look". It reads the home page and proposes colours, font, corners, logo and icon; a person checks and saves them. Blank pop-ups, templates and "Write with AI" start with it, new push campaigns with the icon. A brief that describes another look still wins. Pop-ups that exist do not change.

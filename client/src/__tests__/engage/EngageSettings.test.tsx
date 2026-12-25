@@ -53,9 +53,10 @@ const SETTINGS_NOT_READY = {
   rateCards: [],
   channelAccounts: [],
 };
+/** Everything is set up and only the switch itself is off: the server still lists that as a problem (readinessOn). */
 const READY = {
   ...SETTINGS_NOT_READY,
-  readiness: { sendMode: 'sandbox', ready: true, problems: [] },
+  readiness: { sendMode: 'sandbox', ready: false, problems: [{ code: 'tenant_send_disabled', message: 'Sending is not enabled for this organization yet.' }] },
   channelAccounts: [{ id: 'a1', channel: 'email', provider: 'ses', mode: 'test', label: 'SES sandbox', hint: 'AKIA…1234', status: 'active', createdAt: '2026-11-10T10:00:00Z', disabledAt: null }],
   budgetCaps: [{ channel: 'email', monthlyCapMinor: 500000, currency: 'TRY', updatedAt: '2026-11-10T10:00:00Z' }],
   rateCards: [{ channel: 'email', category: 'marketing', route: 'default', unitCostMinor: 12, currency: 'TRY', effectiveFrom: '2026-11-10T10:00:00Z' }],
@@ -142,6 +143,7 @@ describe('engage settings (WP-22)', () => {
     });
     renderHub();
     await openSettings();
+    expect(screen.queryByText('Sending cannot be turned on yet:')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('settings-send-on'));
     await waitFor(() => expect(screen.getByTestId('settings-send-state')).toHaveTextContent('Sending is on'));
     expect(sent('PUT', '/engage/settings/send-enabled')).toEqual([expect.objectContaining({ body: { enabled: true } })]);
@@ -151,7 +153,7 @@ describe('engage settings (WP-22)', () => {
     mockApi((url, method) => {
       const l = lists(url, method);
       if (l) return l;
-      if (url.endsWith('/engage/settings') && method === 'GET') return json({ ...READY, readiness: { sendMode: 'sandbox', ready: true, problems: [] } });
+      if (url.endsWith('/engage/settings') && method === 'GET') return json(READY);
       if (url.endsWith('/engage/settings/send-enabled')) return json({
         error: 'Sending cannot be turned on until these are fixed',
         problems: [{ code: 'readiness_missing', message: 'Readiness items not recorded yet: dpa_signed.' }],

@@ -76,7 +76,7 @@ describe.skipIf(!adminUrl)('csv import (real Postgres, non-bypass role)', () => 
       const x = u();
       const csv = `${H}ok-${x},,,Izmir,,,,\n,secret1@example.com,,,,,,\nbad-${x},not-an-email-zzz,12345,Ankara,granted,,,\ng-${x},g@example.com,,,granted,,${day(5)},\n`;
       const r = await run.runImport(A, 'profiles', csv);
-      expect(r.counts).toMatchObject({ rows: 4, created: 3, rows_rejected: 1, consents_skipped: 0 });
+      expect(r.counts).toMatchObject({ rows: 4, created: 3, rows_rejected: 1, consents_skipped: 2 });
       expect(r.errors.map((e) => [e.line, e.field, e.code])).toEqual([
         [3, 'external_id', 'invalid_external_id'],
         [4, 'email', 'invalid_email'],
@@ -88,6 +88,18 @@ describe.skipIf(!adminUrl)('csv import (real Postgres, non-bypass role)', () => 
       for (const v of ['secret1', 'not-an-email-zzz', '12345']) expect(text).not.toContain(v);
       expect(await prof(A, `bad-${x}`)).toBeTruthy();
       expect((await sql(A, `SELECT 1 FROM engage.consent_state cs JOIN engage.profiles p ON p.id = cs.profile_id WHERE p.external_id = $1`, [`bad-${x}`])).rowCount, 'no consent without evidence').toBe(0);
+    });
+
+    it('lists as many problems as the caller asks for; the total always counts all of them', async () => {
+      const x = u();
+      const csv = `${H}${Array.from({ length: 5 }, (_, i) => `n-${x}-${i},,,,granted,,,`).join('\n')}\n`;
+      const few = await run.runImport(A, 'profiles', csv, { dryRun: true, maxReportedErrors: 2 });
+      expect(few).toMatchObject({ errorsTotal: 5, errorsTruncated: true });
+      expect(few.errors).toHaveLength(2);
+      expect(few.counts.consents_skipped).toBe(5);
+      const all = await run.runImport(A, 'profiles', csv, { dryRun: true, maxReportedErrors: 1000 });
+      expect(all.errorsTruncated).toBe(false);
+      expect(all.errors).toHaveLength(5);
     });
 
     it('re-running the same file changes nothing: no new identifiers, no new ledger rows', async () => {
