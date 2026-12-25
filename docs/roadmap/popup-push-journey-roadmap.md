@@ -31,7 +31,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 ### Stage A: looks good and tells the truth
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
-| PX-01 | AI pop-ups that look designed | Layouts with a coloured offer panel or a picture, big offer text, a small line above the title, fonts, sizes, gradients. All of it can be changed in the editor. ADR-038 | Drafts from ten different descriptions are readable on phone and computer, and none is the old plain column | no |
+| PX-01 | AI pop-ups that look designed | Layouts with a coloured offer panel or a picture, big offer text, a small line above the title, fonts, sizes, gradients. All of it can be changed in the editor. ADR-039 | Drafts from ten different descriptions are readable on phone and computer, and none is the old plain column | no |
 | PX-02 | Push: seen, not just accepted | The visitor's browser reports "shown", "closed" and "clicked". The screen says "Sent", "Shown", "Clicked". After a test: "Did you see it?" with steps for Mac, Windows, Android and iPhone | A push hidden by the computer is explained on the screen in under a minute | yes |
 | PX-03 | Brand look per website | Logo, colours, font and corners, read from the site as a proposal and confirmed by a person. Used by AI, templates and the push icon | A new pop-up carries the brand without being asked | yes |
 | PX-04 | AI: three versions, then talk to it | Three different drafts side by side; "make it darker", "shorter", "add a countdown"; pictures from the library, or made by AI within the monthly budget | A person gets from description to a pop-up they like without opening the properties panel | no |

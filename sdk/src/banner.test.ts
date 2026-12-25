@@ -83,6 +83,8 @@ interface OpenOptions {
   /** An inline script that runs before the loader, as a page would write it. */
   before?: string;
   storageBlocked?: boolean;
+  /** Waits run a hundred times faster. */
+  fast?: boolean;
 }
 
 function open(handler: (call: Call) => Response | Promise<Response>, options: OpenOptions = {}): Page {
@@ -98,7 +100,9 @@ function open(handler: (call: Call) => Response | Promise<Response>, options: Op
       if (options.storageBlocked) {
         Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
       }
-      window.setTimeout = globalThis.setTimeout.bind(globalThis);
+      window.setTimeout = (options.fast
+        ? (fn: () => void, ms = 0) => globalThis.setTimeout(fn, ms / 100)
+        : globalThis.setTimeout.bind(globalThis)) as typeof window.setTimeout;
       window.clearTimeout = globalThis.clearTimeout.bind(globalThis);
       const cryptoHost = window as unknown as { crypto?: { randomUUID?: () => string } };
       if (typeof cryptoHost.crypto?.randomUUID !== 'function') {
@@ -199,6 +203,46 @@ describe('public consent banner', () => {
     expect(() => messign(page.window)('consentBanner')).not.toThrow();
     await new Promise((resolve) => { setTimeout(resolve, 60); });
     expect(liveRoot(page)?.children.length ?? 0).toBe(0);
+  });
+
+  it('asks for the policy again after a refusal, and then shows the bar in the language last asked for', async () => {
+    const refusals: Array<() => Response> = [
+      () => { throw new TypeError('Failed to fetch'); }, // a refused preflight, as the page sees it
+      () => json(429, { error: 'Rate limit exceeded', code: 'rate_limited' }),
+      () => json(503, {}),
+    ];
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === POLICY) return refusals.shift()?.() ?? json(200, policy());
+      throw new Error(`unexpected ${call.url}`);
+    }, { fast: true });
+    init(page);
+    messign(page.window)('consentBanner', { locale: 'en' });
+    messign(page.window)('consentBanner', { locale: 'tr' });
+    await until(() => byTestId(page, 'ms-accept-all') !== null);
+    expect(refusals).toHaveLength(0);
+    await until(() => byTestId(page, 'ms-accept-all')?.textContent === BANNER_COPY.tr.acceptAll);
+    expect(page.window.document.querySelectorAll('[data-messign-consent]')).toHaveLength(1);
+  });
+
+  it('gives up after four tries, and does not repeat an answer that will not change', async () => {
+    for (const [status, body, tries] of [
+      [429, { code: 'rate_limited' }, 4],
+      [401, { code: 'invalid_site_key' }, 1],
+      [404, { code: 'policy_unpublished' }, 1],
+      [200, { version: 'x' }, 1],
+    ] as const) {
+      const page = open((call) => {
+        if (pathOf(call) === RESOLVE) return json(200, NONE);
+        if (pathOf(call) === POLICY) return json(status, body);
+        throw new Error(`unexpected ${call.url}`);
+      }, { fast: true });
+      init(page);
+      messign(page.window)('consentBanner');
+      await new Promise((resolve) => { setTimeout(resolve, 1_300); });
+      expect(page.calls.filter((call) => pathOf(call) === POLICY), String(status)).toHaveLength(tries);
+      expect(byTestId(page, 'ms-accept-all')).toBeNull();
+    }
   });
 
   it('shows only the persistent control when a current-version decision already exists', async () => {

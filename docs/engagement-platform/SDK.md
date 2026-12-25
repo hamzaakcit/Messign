@@ -112,7 +112,7 @@ The loader leaves an existing `Messign` function in place and appends its own `i
 
 ## Consent banner
 
-`Messign('consentBanner', options)` shows the consent bar and the preferences center for the installation's published policy. Nothing is shown when no policy is published. The page has to ask for it: the loader and `init` never do. A call before `init` is ignored. A second call never adds a second bar; with a `locale` it changes the language of the bar that is there, for a site that switches language without reloading the page.
+`Messign('consentBanner', options)` shows the consent bar and the preferences center for the installation's published policy. Nothing is shown when no policy is published. The page has to ask for it: the loader and `init` never do. A call before `init` is ignored. A second call never adds a second bar; with a `locale` it changes the language of the bar that is there, for a site that switches language without reloading the page. When the policy was refused for now (429, a server error) or not reached, the bar asks again after about 2, 15 and 60 seconds.
 
 This snippet shows the bar in Turkish. The queue comes first, so the order of `init` and `consentBanner` does not depend on when the loader arrives. It replaces the plain install snippet, and it uses inline JavaScript.
 

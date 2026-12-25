@@ -1,8 +1,13 @@
-import type { Request } from 'express';
+export { clientAddress as clientIp } from '../clientAddress.js';
 
 /**
  * In-process counters, same shape as the ingestion limiter: N replicas each allow N times the limit.
  * Explicit environment overrides are the actual cap. Development multiplies only the defaults.
+ *
+ * The four kinds of read every page view makes (preflight, resolve, consent policy, pop-up fetch) have room for many
+ * visitors behind one address, because offices and mobile networks share addresses, and a refused read means no consent
+ * bar or no pop-up on that page (ADR-038). A page view makes up to two policy reads, and a new visitor's browser up to
+ * seven preflights, which it then keeps for ten minutes.
  */
 
 interface Bucket { start: number; count: number }
@@ -18,18 +23,18 @@ function cap(raw: string | undefined, productionDefault: number): number {
   return process.env.NODE_ENV === 'production' ? productionDefault : productionDefault * 10;
 }
 
-export function resolveIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_IP, 60); }
-export function optionsIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_OPTIONS_PER_IP, 30); }
+export function resolveIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_IP, 300); }
+export function optionsIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_OPTIONS_PER_IP, 600); }
 export function failureIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_FAIL_PER_IP, 30); }
-export function resolveInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_MIN, 120); }
+export function resolveInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_MIN, 600); }
 export function resolveInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_DAY, 20_000); }
 export function visitorCreateIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_IP, 30); }
 export function visitorCreateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_INSTALL_MIN, 60); }
 export function visitorInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_PER_INSTALL_DAY, 5_000); }
 export function visitorValidateIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_VALIDATE_PER_IP, 60); }
 export function visitorValidateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_VALIDATE_PER_INSTALL_MIN, 120); }
-export function consentReadIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_IP, 60); }
-export function consentReadInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_INSTALL_MIN, 120); }
+export function consentReadIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_IP, 600); }
+export function consentReadInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_INSTALL_MIN, 1200); }
 export function consentWriteIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_WRITE_PER_IP, 30); }
 export function consentWriteInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_WRITE_PER_INSTALL_MIN, 60); }
 export function eventsWriteIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_EVENTS_PER_IP, 60); }
@@ -51,8 +56,8 @@ export function pushClickIpLimit(): number { return cap(process.env.ENGAGE_WEBSI
 // Test sends are admin-authenticated, so the per-install cap (not per-IP) is what actually bounds them —
 // generous enough for an admin iterating on a draft, far below anything that could look like real delivery.
 export function pushTestSendInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_TEST_SEND_PER_INSTALL_MIN, 10); }
-export function popupFetchIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_IP, 60); }
-export function popupFetchInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_INSTALL_MIN, 240); }
+export function popupFetchIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_IP, 300); }
+export function popupFetchInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_FETCH_PER_INSTALL_MIN, 600); }
 // Lower than the fetch limits on purpose — a real visitor submits a given lead form at most a handful of
 // times per minute (typos, retries), nothing like the rate a fetch (page load) can happen at.
 export function popupLeadIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_POPUP_LEAD_PER_IP, 10); }
@@ -75,11 +80,6 @@ function allow(key: string, limit: number, now = Date.now()): boolean {
   }
   cur.count += 1;
   return cur.count <= limit;
-}
-
-export function clientIp(req: Pick<Request, 'ip' | 'socket'>): string {
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-  return ip.replace(/^::ffff:/, '');
 }
 
 export function allowResolveIp(ip: string): boolean {

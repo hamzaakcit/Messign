@@ -16,7 +16,7 @@ import {
  * AI campaign creation (WP 8K), on the rules of ADR-019: no customer data is read, the brief is screened before the
  * model is called and the answer after it, and what comes out is a draft that a person edits and publishes.
  *
- * The model writes the words and picks a layout, a font, colours and corners (ADR-038). It never writes the design:
+ * The model writes the words and picks a layout, a font, colours and corners (ADR-039). It never writes the design:
  * `buildDesign` does, from the same builders as the ready-made templates, so there is always a close button, text can be
  * read on its ground, the consent checkbox has our words and not the model's, and a link or a picture is only ever the
  * one the marketer chose (neither address is sent to the model).

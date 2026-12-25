@@ -775,7 +775,7 @@ test.describe('pop-up editor: writing text', () => {
     await expect(tab.getByRole('heading', { name: 'The shop' })).toBeVisible();
     expect(await tab.evaluate(() => window.opener)).toBeNull();
 
-    // A design with a coloured side (ADR-038), as "Write with AI" makes it: the server keeps it, and the canvas and the
+    // A design with a coloured side (ADR-039), as "Write with AI" makes it: the server keeps it, and the canvas and the
     // preview both put the side next to the words on a computer and above them on a phone.
     const id = await page.evaluate(async (name) => {
       const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string, o?: RequestInit) => Promise<Record<string, unknown>> };

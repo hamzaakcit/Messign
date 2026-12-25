@@ -1,4 +1,4 @@
-# ADR-038: Pop-ups with a layout, and an AI that chooses one
+# ADR-039: Pop-ups with a layout, and an AI that chooses one
 
 **Status:** accepted 2026-12-25 (PX-01). Builds on ADR-027 (design as data), ADR-028 (renderer), ADR-037 (AI look).
 

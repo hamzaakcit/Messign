@@ -85,7 +85,7 @@ const buttonAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('enable_push') }).strict(),
 ]);
 
-/** How a design looks (ADR-038). Every one is optional and drawn by sdk/src/popupLook.ts; a browser with older Messign
+/** How a design looks (ADR-039). Every one is optional and drawn by sdk/src/popupLook.ts; a browser with older Messign
  * files ignores what it does not know. Names, not CSS: a font is one of four that devices already have. */
 export const POPUP_FONT_NAMES = ['modern', 'elegant', 'friendly', 'condensed'] as const;
 const typography = { fontSize: z.number().min(8).max(96).optional(), weight: z.enum(['normal', 'medium', 'bold', 'heavy']).optional() };

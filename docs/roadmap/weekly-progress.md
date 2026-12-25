@@ -5,10 +5,17 @@ Append one entry per session: date · session · WP · done · remaining · next
 ## 2026-12-25 · Plan for pop-ups and push, and AI pop-ups that look designed (PX-01)
 - **Plan:** `popup-push-journey-roadmap.md`, 14 packages from making a pop-up to measuring an order.
 - **"The push is not received":** it was. Google accepted it and Chrome on the Mac held it as shown; the Mac most likely hides Chrome's notifications. Our screen gives no hint of that: PX-02.
-- **Done, PX-01 (ADR-038):** pop-ups can have a coloured side or band, a picture, gradients, four fonts, text sizes and full-width buttons, all changeable in the editor. "Write with AI" chooses a layout, a large offer line, a font and colours, and takes a picture from the library. Text that could not be read is corrected.
+- **Done, PX-01 (ADR-039):** pop-ups can have a coloured side or band, a picture, gradients, four fonts, text sizes and full-width buttons, all changeable in the editor. "Write with AI" chooses a layout, a large offer line, a font and colours, and takes a picture from the library. Text that could not be read is corrected.
 - **Also changes published pop-ups:** announcement bars use one line where there is room, and a window has no blue focus line around it.
 - **Checked:** ten sample designs in a real browser at computer and phone size. Not yet with the real AI model: that needs the live site.
 - No migration, no new setting. Next: PX-02 (needs a migration).
+
+## 2026-12-25 · Request limits count each visitor, and the consent bar tries again
+- **Why:** on messign.com the consent bar and the pop-ups went missing after about twenty quick page views. All visitors shared the same few counters, because the server counted Railway's address instead of theirs. Sign-in tries were shared the same way.
+- **Done:** every limit per address uses the visitor's own address (ADR-038). The reads each page view makes have more room. The bar asks again after a refusal instead of staying away for that page.
+- **Check after the deploy:** one computer uses one counter, and a made-up `X-Real-IP` does not change it.
+- **Before a large shop goes live:** set the limits per website from measured traffic, the daily resolve limit too.
+- No migration, no new setting.
 
 ## 2026-12-25 · Pop-ups keep working right after a site update (WP 8P)
 - **Why:** after a deploy that changed the pop-up code, a visitor who had been on the site in the last five minutes saw no pop-ups: the browser still had the old Messign file, which asked for a pop-up file that was gone. Every shop with Messign was affected.
@@ -1819,7 +1826,6 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Verified:** server `tsc --noEmit` clean; server tests 933 passed / 9 skipped; client tests 556 passed, run with Postgres and Redis unreachable to match CI. `sendModeGate.test.ts` covers all 5 adapters. CI went red on the first push (3 tests needed a live Postgres/Redis, the A1 env-dependent failures); those tests now mock the dependency. The first local "green" only held because local Postgres and Redis were running.
 - **Not done (explicitly out of scope — later WPs):** the `messign_engage` non-bypass role + pool itself (WP-04); the full send gate with `send_decisions`/consent/suppression (WP-11); `db:diagnose-rls` left as-is (diagnostic tool, not a pass/fail check).
 - **Next:** WP-02 (repo cleanup + `PRODUCT_SURFACE` flag + CLAUDE.md refresh + README).
-
 
 ## 2026-11-07 · Founder decisions recorded
 - **Approved:** D-01, D-02, D-09, D-10, D-11 (10%), D-12. **Pending:** D-03 (entity), D-04 (hosting). D-05 = sandbox testing only. D-08 = default pilot design added to the roadmap. Kitapyurdu/Lilyana are prospects only.
