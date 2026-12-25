@@ -100,6 +100,10 @@ const fs=require('fs');
       await page.goto(`${root}?mode=dossier&lang=${lang}&state=${state}`);
       await page.evaluate(()=>document.fonts.ready);
       if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error(`${lang}-${state}: overflow at 720 × 450`);
+      if(state==='home'){
+        const bounds=await page.locator('.focus-current p').boundingBox();
+        if(!bounds||bounds.y+bounds.height>450) throw Error(`${lang}: selected line not visible at 720 × 450`);
+      }
       await page.screenshot({path:path.join(out,`dossier-${lang}-${state}-720x450.png`)});
       if(state==='edit'){
         await page.locator('#edit-line').focus();
