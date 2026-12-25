@@ -213,7 +213,8 @@ function formatCountdown(ms: number): string {
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return days > 0 ? `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  const day = /^tr\b/i.test(document.documentElement.lang) ? ' gün' : 'd';
+  return days > 0 ? `${days}${day} ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 function renderCoupon(node: PopupNode): HTMLElement {
   const el = document.createElement('div');

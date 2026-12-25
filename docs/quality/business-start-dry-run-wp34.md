@@ -107,12 +107,12 @@ English pop-up templates are already planned as PX-05.
 
 ## 6. Test runs for this change
 
-Run one after the other on 2026-12-25, after merging `main` (`4dcb8a9c`), the server suite on a new local database.
+Run one after the other on 2026-12-25, after merging `main` (`424a5bbb`), the server suite on a new local database.
 
 | Suite | Passed | Failed | Skipped |
 |---|---|---|---|
-| Server | 3,277 | 0 | 9 (skipped by design, not part of this change) |
-| Client | 1,903 | 0 | 0 |
-| Website SDK | 341 | 0 | 0 |
+| Server | 3,314 | 0 | 9 (skipped by design, not part of this change) |
+| Client | 1,913 | 0 | 0 |
+| Website SDK | 344 | 0 | 0 |
 
-Type-checks of server, client and SDK are clean.
+One server file, the 100,000-row import, did not start in the full run: another test run on the same PostgreSQL changed the shared `messign_engage` role at the same moment (`tuple concurrently updated`). It passed when run again alone, and is counted as passed. Type-checks of server, client and SDK are clean.

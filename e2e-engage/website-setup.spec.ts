@@ -249,4 +249,37 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId('popup-ai-create').click();
   await expect(page.getByTestId('popup-ai-form').getByRole('alert')).toContainText('personal data');
   if (process.env.SETUP_SHOT) await page.getByTestId('popup-ai-form').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-ai.png') });
+
+  // Three versions, a change in words, and the chosen one saved. Only the two answers of the AI are made up here
+  // (ai-versions.json); saving goes through the real server, which builds the design from the idea again.
+  interface Version { document: object; idea: { heading: string }; changes: string[] }
+  const versions = JSON.parse(readFileSync('e2e-engage/ai-versions.json', 'utf8')) as Version[];
+  await page.route('**/popup-ai/versions', (route) => route.fulfill({ json: { versions, leftOut: 0 } }));
+  await page.route('**/popup-ai/change', (route) => {
+    const { idea, changes, change } = route.request().postDataJSON() as { idea: Version['idea']; changes: string[]; change: string };
+    const text = JSON.stringify({ ...versions[1], idea, changes: [...changes, change] }).replaceAll(idea.heading, 'Hoş geldiniz');
+    return route.fulfill({ json: { version: JSON.parse(text) as Version, unchanged: false } });
+  });
+  await page.getByTestId('popup-ai-brief').fill('Yeni üyelere ilk siparişte %10 indirim, e-posta adresi karşılığında');
+  await page.getByTestId('popup-ai-create').click();
+  const picture = (n: number) => page.getByTestId('popup-thumbnail').nth(n - 1).contentFrame();
+  await expect(picture(1).getByText('İlk siparişinize özel indirim')).toBeVisible();
+  await expect(picture(3).getByText('İlk siparişte indirim')).toBeVisible();
+  // The pictures leave the keyboard alone, and the whole card can be clicked, the picture too.
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME');
+  const second = await page.getByTestId('popup-thumbnail').nth(1).boundingBox();
+  await page.mouse.click(second!.x + second!.width / 2, second!.y + second!.height / 2);
+  await expect(page.getByTestId('popup-ai-version-2')).toHaveAttribute('aria-pressed', 'true');
+  if (process.env.SETUP_SHOT) await page.getByTestId('popup-ai-versions').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-versions.png') });
+  await page.getByTestId('popup-ai-mobile').click();
+  await expect(picture(2).getByText('Aramıza hoş geldiniz')).toBeVisible();
+  if (process.env.SETUP_SHOT) await page.getByTestId('popup-ai-versions').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-versions-phone.png') });
+  await page.getByTestId('popup-ai-change').fill('başlık daha kısa olsun');
+  await page.getByTestId('popup-ai-change').press('Enter');
+  await expect(picture(2).getByText('Hoş geldiniz')).toBeVisible();
+  await page.getByTestId('popup-ai-preview').click();
+  await expect(page.getByTestId('preview-frame').contentFrame().getByText('Hoş geldiniz')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('popup-ai-use').click();
+  await expect(page.getByTestId('popup-editor-shell').getByText('Hoş geldiniz').first()).toBeVisible();
 });

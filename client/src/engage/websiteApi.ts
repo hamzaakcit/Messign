@@ -581,8 +581,21 @@ export async function createPopupCampaign(installationId: string, input: CreateP
     body: JSON.stringify(input),
   });
 }
-/** A new draft campaign that AI writes from a description (WP 8K). */
-export async function draftPopupWithAi(installationId: string, input: { brief: string; language: 'tr' | 'en'; link?: string; imageUrl?: string }): Promise<PopupCampaign> {
+/** What the marketer asked for. */
+export interface AiPopupRequest { brief: string; language: 'tr' | 'en'; link?: string; imageUrl?: string }
+/** One version that AI made (PX-04). Not saved anywhere: `idea` and `changes` go back to the server as they came. */
+export interface AiPopupVersion {
+  name: string; format: PopupFormat; document: PopupDesignDocument; trigger: PopupTrigger; endsAt: string | null;
+  idea: Record<string, unknown>; changes: string[];
+}
+export async function proposePopupsWithAi(installationId: string, input: AiPopupRequest): Promise<{ versions: AiPopupVersion[]; leftOut: number }> {
+  return post(installationPath(installationId, '/popup-ai/versions'), input);
+}
+export async function changePopupWithAi(installationId: string, input: AiPopupRequest & Pick<AiPopupVersion, 'idea' | 'changes'> & { change: string }): Promise<{ version: AiPopupVersion; unchanged: boolean }> {
+  return post(installationPath(installationId, '/popup-ai/change'), input);
+}
+/** Saves the chosen version as a new draft campaign. */
+export async function draftPopupWithAi(installationId: string, input: AiPopupRequest & Pick<AiPopupVersion, 'idea' | 'changes'>): Promise<PopupCampaign> {
   return fetchAPI<PopupCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/ai-draft`, {
     method: 'POST',
     body: JSON.stringify(input),

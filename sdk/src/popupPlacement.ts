@@ -63,6 +63,8 @@ export interface CampaignInstance {
 export interface MountOptions {
   targetDocument?: Document;
   previewMode?: boolean;
+  /** A small picture of a pop-up on an admin screen: it must not take the keyboard away from that screen. */
+  leaveFocus?: boolean;
 }
 
 /** What became of a submitted form: `saved` is the server's own answer, `invalid` means it refused the values. */
@@ -98,6 +100,8 @@ const CSS = `
 @media (max-width: 520px) { .ms-anchored.ms-slide-in { bottom: 72px; } }
 /* 72px: the consent control (banner.ts) keeps the bottom left corner. */
 .ms-anchored.ms-floating-notification { left: 16px; bottom: 72px; max-width: 320px; padding: 12px; }
+/* The cross has its own room: this box is only as wide as its words. */
+.ms-anchored.ms-floating-notification > [data-ms-body] { padding-right: 26px !important; }
 .ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 44px 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 /* The words, the code and the button next to each other: a bar is one line where there is room for one. */
 .ms-bar > [data-ms-body] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; }
@@ -125,6 +129,8 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 .ms-dark button.ms-style-link, .ms-light button.ms-c-button.ms-style-link { background: transparent; color: inherit; }
 .ms-dark .ms-form-error { color: #ffb4ab; }
 .ms-light .ms-form-error { color: #b00020; }
+.ms-c-countdown { margin: 4px 0 14px; font-size: 24px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ms-bar .ms-c-countdown { font-size: 16px; }
 .ms-c-email_field, .ms-c-phone_field, .ms-c-input_field { display: block; margin: 8px 0; font-size: 14px; }
 .ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: var(--ms-field-radius, 8px); background: #fff; color: #111; font-size: 16px; }
 .ms-edge { padding: 0; overflow: hidden auto; }
@@ -468,7 +474,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     lastFocus = targetDoc.activeElement;
     keyHandler = trapFocus(panelEl, dismiss);
     targetDoc.addEventListener('keydown', keyHandler, true);
-    panelEl.focus();
+    if (!options.leaveFocus) panelEl.focus();
   }
   // Floating button starts collapsed: no impression until it's actually opened by the visitor.
   if (campaign.format !== 'floating_button') events.onImpression();

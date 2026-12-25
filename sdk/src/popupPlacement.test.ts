@@ -392,6 +392,14 @@ describe('mountCampaign preview options (Phase 8D.7)', () => {
     expect(e.actions).toEqual([]); // Escape dismisses directly, it is not itself a design-document action
   });
 
+  it('leaveFocus: a picture of a pop-up does not take the keyboard, a real one does', () => {
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), events(), { previewMode: true, leaveFocus: true });
+    expect(document.activeElement).toBe(document.body);
+    document.querySelector('[data-messign-popup="c1"]')!.remove();
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), events());
+    expect(document.activeElement).toBe(document.querySelector('[data-messign-popup="c1"]'));
+  });
+
   it('with targetDocument, dispatching Escape on the ambient document does nothing (listener is correctly scoped)', () => {
     const doc = freshIframeDocument();
     mountCampaign(campaignWithButtonAction({ type: 'close' }), events(), { targetDocument: doc });

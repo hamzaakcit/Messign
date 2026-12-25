@@ -132,7 +132,8 @@ describe('addresses that must not show a public page', () => {
   it('renders not-found for an unknown page under the English address space', async () => {
     renderAt('/en/no-such-page');
     expect(await screen.findByRole('heading', { level: 1, name: NOT_FOUND_HEADING })).toBeInTheDocument();
-    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    // The tag is set just after the heading is drawn.
+    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
   });
 
   it('renders not-found for a solutions address that has no page, localised or not', async () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../services/ai/gateway.js', () => ({ generateText: vi.fn(), AiBudgetExceededError: class extends Error {} }));
-const { buildDesign, buildPopupPrompt, parsePopupIdea, popupIdeaProblems } = await import('../../engage/website/popupAiDraft.js');
+const { buildChangePrompt, buildDesign, buildPopupPrompt, endOf, parsePopupIdea, popupIdeaProblems, VERSION_COUNT } = await import('../../engage/website/popupAiDraft.js');
 const { contrast } = await import('../../engage/website/popupDress.js');
 const { containsPersonalData } = await import('../../engage/copy/personalData.js');
 const { validatePopupDesign } = await import('../../engage/website/popupSchema.js');
@@ -13,8 +13,10 @@ const BRIEF = 'İlk siparişe %10 indirim, kod HOSGELDIN10. 1.000 TL üzeri ücr
 const idea = (over: Partial<Idea> = {}): Idea => ({
   name: 'Hoş geldin', format: 'centered_modal', trigger: 'delay', heading: 'İlk siparişinize %10 indirim', text: '1000 TL üzeri kargo ücretsiz.',
   button: 'Kodu al', fields: ['email'], coupon: 'HOSGELDIN10', success: 'Teşekkürler!',
-  layout: 'side_panel', eyebrow: 'Yeni üyelere özel', highlight: '%10', note: '', ...over,
+  layout: 'side_panel', eyebrow: 'Yeni üyelere özel', highlight: '%10', note: '', ends_at: null, ...over,
 });
+/** Two days from now, as the model writes a date. */
+const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const PICTURE = 'https://cdn.example/summer.jpg';
 const all = (node: Node): Node[] => [node, ...(node.children ?? []).flatMap(all)];
 const types = (node: Node) => all(node).map((n) => n.type);
@@ -57,8 +59,8 @@ describe('building the design', () => {
     for (const format of formats) {
       for (const fields of [[], ['email'], ['phone', 'first_name'], ['email', 'phone', 'first_name']] as Idea['fields'][]) {
         for (const coupon of ['KOD1', null]) for (const link of ['https://shop.example/a', null]) for (const picture of [PICTURE, null]) {
-          for (const layout of ['centered', 'side_panel', 'top_band'] as const) for (const highlight of ['%10', '']) {
-            const design = buildDesign(idea({ format, fields, coupon, layout, highlight, note: highlight && 'Son gün 31 Ocak' }), 'tr', link, picture);
+          for (const layout of ['centered', 'side_panel', 'top_band', 'solid'] as const) for (const highlight of ['%10', '']) {
+            const design = buildDesign(idea({ ends_at: highlight ? soon : null, format, fields, coupon, layout, highlight, note: highlight && 'Son gün 31 Ocak' }), 'tr', link, picture);
             expect(validatePopupDesign(design.document)).toMatchObject({ ok: true });
             expect(types(design.document.root).filter((t) => t === 'close_button')).toHaveLength(1);
           }
@@ -107,11 +109,27 @@ describe('the layout', () => {
     expect(all(side).find((n) => n.props.variant === 'badge')?.props.text).toBe('%10');
     expect(root({ layout: 'centered' }, PICTURE).children![0]).toMatchObject({ type: 'image', props: { src: PICTURE, height: 220 } });
   });
-  it('has no empty coloured part when there is nothing to put in it', () => {
-    for (const layout of ['side_panel', 'top_band'] as const) {
-      expect(root({ layout, highlight: '' }).props.edgeToEdge).toBeUndefined();
-      expect(find(root({ layout, highlight: '' }), 'columns')).toBeUndefined();
+  it('puts the title on the coloured part when there is no offer, and says it only once', () => {
+    const band = root({ layout: 'top_band', highlight: '' }).children![0]!;
+    const side = find(root({ layout: 'side_panel', highlight: '' }), 'columns')!.children![0]!;
+    for (const part of [band, side]) {
+      expect(part.props.background).toBe('#312e81');
+      expect(all(part).map((n) => n.props.text).filter(Boolean)).toEqual(['Yeni üyelere özel', 'İlk siparişinize %10 indirim']);
     }
+    for (const layout of ['centered', 'solid', 'side_panel', 'top_band'] as const) for (const highlight of ['', '%10']) {
+      expect(all(root({ layout, highlight })).filter((n) => n.props.text === 'İlk siparişinize %10 indirim')).toHaveLength(1);
+    }
+  });
+  it('fills the whole pop-up with the main colour, and turns the button around', () => {
+    const design = root({ layout: 'solid' });
+    expect(design.props).toMatchObject({ background: '#312e81', backgroundEnd: '#6d28d9', color: '#ffffff' });
+    expect(all(design).find((n) => n.type === 'button')!.props).toMatchObject({ background: '#ffffff', color: '#312e81' });
+  });
+  it('shows a countdown to the end of the day the brief names, in Turkish time, and none to a moment that is over', () => {
+    expect(find(root({ ends_at: soon }), 'countdown')?.props).toEqual({ endsAt: `${soon}T20:59:00.000Z`, expiredBehavior: 'hide' });
+    expect(endOf(idea({ ends_at: `${soon}T18:30` }))).toBe(`${soon}T15:30:00.000Z`);
+    for (const ends_at of ['2020-01-01', '2999-01-01', '2026-99-99', null]) expect(find(root({ ends_at }), 'countdown')).toBeUndefined();
+    expect(parsePopupIdea(JSON.stringify({ ...idea(), ends_at: 'Sunday' }))?.ends_at).toBeNull();
   });
   it('gives the narrow formats a layout that fits them', () => {
     expect(find(root({ format: 'slide_in' }), 'columns')).toBeUndefined();
@@ -152,15 +170,16 @@ describe('the look', () => {
       expect(contrast(design.root.color!, design.root.background!)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(design.button.color!, design.button.background!)).toBeGreaterThanOrEqual(4.5);
     }
-    for (const background of shades) for (const accent of shades) for (const accent_end of shades) for (const layout of ['centered', 'side_panel'] as const) {
-      const root = buildDesign(idea({ layout, look: { ...look, background, accent, accent_end } }), 'tr', null).document.root;
-      for (const node of all(root)) {
-        const p = node.props as Record<string, string>;
-        const ground = node.type === 'container' || p.variant === 'badge' ? p.background : root.props.background as string;
-        if (!p.color || !ground || node.type === 'button') continue;
-        expect(contrast(p.color, ground)).toBeGreaterThanOrEqual(4.5);
-        if (p.backgroundEnd) expect(contrast(p.color, p.backgroundEnd)).toBeGreaterThanOrEqual(4.5);
-      }
+    for (const background of shades) for (const accent of shades) for (const accent_end of shades) for (const layout of ['centered', 'side_panel', 'solid'] as const) for (const highlight of ['%10', '']) {
+      const root = buildDesign(idea({ layout, highlight, look: { ...look, background, accent, accent_end } }), 'tr', null).document.root;
+      // Every text against the ground it is really on: its own, or that of the nearest part around it, at both ends of a gradient.
+      const check = (node: Node, around: string[]): void => {
+        const p = node.props as Record<string, string | undefined>;
+        const grounds = p.background ? [p.background, p.backgroundEnd ?? p.background] : around;
+        if (p.color) for (const ground of grounds) expect(contrast(p.color, ground)).toBeGreaterThanOrEqual(4.5);
+        for (const child of node.children ?? []) check(child, grounds);
+      };
+      check(root, []);
     }
     for (const corners of ['square', 'soft', 'round'] as const) {
       expect(validatePopupDesign(buildDesign(idea({ look: { ...look, corners } }), 'tr', null).document)).toMatchObject({ ok: true });
@@ -178,6 +197,23 @@ describe('the look', () => {
   });
 });
 
-it('the prompt holds the brief and the language, nothing else about the shop', () => {
-  expect(buildPopupPrompt({ language: 'tr', brief: 'Kargo bedava' }).user).toBe('Language: write every text in Turkish, with correct characters for that language.\nBrief:\nKargo bedava');
+describe('the prompts', () => {
+  const now = new Date('2026-12-25T21:30:00Z');
+  it('hold the brief, the language and the day in Türkiye, nothing else about the shop', () => {
+    expect(buildPopupPrompt({ language: 'tr', brief: 'Kargo bedava', now }).user)
+      .toMatch(/^Language: write every text in Turkish, with correct characters for that language\.\nToday: Saturday,? 26 December 2026\.\nBrief:\nKargo bedava$/);
+  });
+  it('ask for three different layouts, and leave the look to the shop when it has one', () => {
+    const users = (hasBrandLook: boolean) => Array.from({ length: VERSION_COUNT }, (_, version) => buildPopupPrompt({ language: 'tr', brief: 'Kargo bedava', now, version, hasBrandLook }).user);
+    expect(users(false).map((u) => /use the layout "(\w+)"/.exec(u)?.[1])).toEqual(['side_panel', 'solid', 'top_band']);
+    expect(users(false).every((u) => u.includes('says nothing about colours'))).toBe(true);
+    expect(users(true).some((u) => u.includes('says nothing about colours'))).toBe(false);
+  });
+  it('a change comes with the pop-up as it is and its real colours, and is no personal data by itself', () => {
+    const palette = { background: '#101010', text: '#ffffff', accent: '#05321234'.slice(0, 7), accent_end: null, button: '#111111', button_text: '#222222', corners: 'soft', font: 'modern' } as const;
+    const { user } = buildChangePrompt({ language: 'en', brief: 'Free shipping', idea: idea({ look: null, ends_at: '2026-12-31' }), palette, change: 'make it darker', now });
+    expect(user).toContain(`"look":${JSON.stringify(palette)}`);
+    expect(user).toContain('What the marketer wants to change now:\nmake it darker');
+    expect(containsPersonalData(user)).toBe(false);
+  });
 });
