@@ -5,7 +5,7 @@ import { containsPersonalData, personalDataKinds } from '../copy/personalData.js
 import { withEngageTenant } from '../db.js';
 import { logError, logInfo } from '../log.js';
 import { WebsiteError } from './errors.js';
-import { createPopupCampaign, type PopupCampaignView } from './popupCampaigns.js';
+import { createPopupCampaign, type PopupCampaignView, type PopupTrigger } from './popupCampaigns.js';
 import { loadInstallationOrigin } from './pushCampaigns.js';
 import { POPUP_SCHEMA_VERSION, validatePopupDesign, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 import {
@@ -26,9 +26,9 @@ const MAX_BRIEF = 1000;
 const FORMATS = ['centered_modal', 'slide_in', 'floating_notification', 'top_announcement_bar', 'bottom_announcement_bar'] as const;
 const BARS: readonly string[] = ['top_announcement_bar', 'bottom_announcement_bar'];
 const TRIGGERS = {
-  page_load: { type: 'page_load' }, delay: { type: 'delay', seconds: 10 },
+  page_load: { type: 'page_load' }, delay: { type: 'delay', afterSeconds: 10 },
   scroll_percentage: { type: 'scroll_percentage', percent: 50 }, exit_intent: { type: 'exit_intent' },
-} as const;
+} as const satisfies Record<string, PopupTrigger>;
 
 /** What the form around the model's words says, in the language of the pop-up. The consent text is never the model's. */
 const FIXED = {

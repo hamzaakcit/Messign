@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { issuePreviewToken, PREVIEW_TOKEN_TTL_MS, verifyPreviewToken } from '../../engage/website/popupPreviewToken.js';
 
@@ -15,6 +16,12 @@ describe('popup preview token', () => {
   it('round-trips: a freshly issued token verifies back to the same claims', () => {
     const token = issuePreviewToken(CAMPAIGN, ORG, INSTALLATION, VARIANT, Date.now, keyring);
     expect(verifyPreviewToken(token, keyring)).toEqual({ campaignId: CAMPAIGN, organizationId: ORG, installationId: INSTALLATION, variantId: VARIANT });
+  });
+
+  it('has the shape the site code accepts (it ignores any other link without a word)', () => {
+    const runtime = readFileSync(new URL('../../../../sdk/src/runtime.ts', import.meta.url), 'utf8');
+    const shape = /const PREVIEW_TOKEN_SHAPE_RE = \/(.+)\/i;/.exec(runtime)![1]!;
+    expect(issuePreviewToken(CAMPAIGN, ORG, INSTALLATION, VARIANT, Date.now, keyring)).toMatch(new RegExp(shape, 'i'));
   });
 
   it('rejects an expired token', () => {

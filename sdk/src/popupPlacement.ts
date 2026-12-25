@@ -107,6 +107,7 @@ const CSS = `
 button { cursor: pointer; }
 button[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
+button.ms-c-button:has(+ button.ms-c-button) { margin-right: 12px; }
 button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #111; }
 button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
 .ms-form-error { color: #b00020; font-size: 14px; margin: 8px 0; }

@@ -65,6 +65,16 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
     expect(generate).toHaveBeenCalledWith(expect.objectContaining({ tenantId: t.org, prompt: expect.stringContaining(BRIEF) }));
   });
 
+  it.each([
+    ['page_load', { type: 'page_load' }], ['delay', { type: 'delay', afterSeconds: 10 }],
+    ['scroll_percentage', { type: 'scroll_percentage', percent: 50 }], ['exit_intent', { type: 'exit_intent' }],
+  ])('saves a draft for every moment the AI can choose: %s', async (trigger, saved) => {
+    generate.mockResolvedValue(JSON.stringify({ ...ANSWER, trigger }));
+    const r = await ask(t);
+    expect(r.status).toBe(201);
+    expect(r.json.trigger).toEqual(saved);
+  });
+
   it('does not send the link to the model, and uses it for the button', async () => {
     generate.mockResolvedValue(JSON.stringify({ ...ANSWER, fields: [], success: '' }));
     const r = await ask(t, { link: 'https://shop.example.com/firsat' });

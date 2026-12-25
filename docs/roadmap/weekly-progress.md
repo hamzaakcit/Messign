@@ -2,6 +2,17 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · messign.com live; the pop-up faults found on the way (WP 8N)
+- **Live:** messign.com runs Messign: consent bar, a Turkish and an English push opt-in pop-up, and a real push received in Chrome. Set up by hand in the app; nothing in the repo.
+- **Fixed, all found by using it:**
+  - "Write with AI" failed whenever the model chose "after some time" (`trigger.afterSeconds is required`). The moments the AI can choose are now checked by the compiler against what a campaign accepts, and each one has a test.
+  - "Preview on site" never worked: the tab stayed blank (`noopener` makes `window.open` return null), and the site code ignored the link since A/B variants added a part to its token. A test now holds the server's token against the site code's check.
+  - Text typed in the editor was lost when a layer or the canvas was clicked straight after: Chrome leaves the focus in the field when something draggable is pressed.
+  - The editor's canvas showed white text on white in the dark theme, and dark buttons on a dark bar.
+  - The editor's preview was taller than the window, so a pop-up at the bottom was out of sight. It could also open empty: the pop-up was put into the frame before the frame's page had loaded.
+  - Two buttons next to each other touched, on the website too.
+- No migration, no new setting.
+
 ## 2026-12-25 · Public site · Sprint 09, Solutions (first slice)
 - **Done:** a Solutions overview, three industry pages (e-commerce, fashion, beauty) and two goal pages (cart recovery, retention), in English and Turkish, noindex. One switch changes brand, picture, messages and automations together. The Experience Center has a fourth sample, a fictional knitwear brand.
 - **No server change and no migration.** Notes, claims and evidence: `docs/public-site/review/sprint-09/README.md`.

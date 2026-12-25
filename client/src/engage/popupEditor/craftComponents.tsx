@@ -56,9 +56,9 @@ const ImageComponent: UserComponent<{ src?: string; alt?: string; objectFit?: st
 ImageComponent.craft = { displayName: 'Image', props: { src: '', alt: '' }, rules: rulesForComponentType() };
 
 const BUTTON_STYLE: Record<string, React.CSSProperties> = {
-  primary: { background: '#111', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px' },
+  primary: { background: 'var(--popup-button-bg, #111)', color: 'var(--popup-button-text, #fff)', border: 'none', borderRadius: 8, padding: '10px 18px' },
   secondary: { background: '#fff', color: '#111', border: '1px solid #111', borderRadius: 8, padding: '10px 18px' },
-  link: { background: 'transparent', color: '#111', border: 'none', padding: '10px 0', textDecoration: 'underline' },
+  link: { background: 'transparent', color: 'var(--popup-link-text, #111)', border: 'none', padding: '10px 0', textDecoration: 'underline' },
 };
 const ButtonComponent: UserComponent<{ label?: string; action?: unknown; style?: string }> = ({ label = 'Button', style }) => {
   const { connectors: { connect, drag } } = useNode();
