@@ -206,7 +206,7 @@ function renderCountdown(node: PopupNode): HTMLElement {
   (el as HTMLElement & { __msCleanup?: () => void }).__msCleanup = () => window.clearInterval(timer);
   return el;
 }
-function formatCountdown(ms: number): string {
+export function formatCountdown(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);

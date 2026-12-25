@@ -1,5 +1,5 @@
 import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, type RenderContext } from './popupRender.js';
-import { POPUP_WIDTHS, popupLook } from './popupLook.js';
+import { panelDress } from './popupLook.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -87,7 +87,8 @@ const FORM_COPY = {
 const MODAL_FORMATS = new Set<CampaignFormat>(['centered_modal', 'fullscreen_overlay', 'multi_step']);
 const Z = 2147482000;
 
-const CSS = `
+/** Also the style sheet of the editor's canvas (canvasCss.ts), so the editor and the website cannot drift apart. */
+export const POPUP_CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; font-family: var(--ms-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); }
 .ms-overlay { position: fixed; inset: 0; z-index: ${Z}; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); }
@@ -108,7 +109,7 @@ const CSS = `
 .ms-bar > [data-ms-body] > * { margin-top: 4px !important; margin-bottom: 4px !important; }
 .ms-bar.ms-top { top: 0; }
 .ms-bar.ms-bottom { bottom: 0; }
-.ms-embedded { position: static; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
+.ms-embedded { position: relative; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
 .ms-fab { position: fixed; right: 16px; bottom: 16px; z-index: ${Z}; width: 56px; height: 56px; border-radius: 50%; background: #111; color: #fff; border: none; font-size: 20px; cursor: pointer; }
 .ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; color: inherit; }
 .ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 14px; line-height: 1.4; }
@@ -206,7 +207,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   // The whole document's responsive-override CSS is computed once here, not per render: advanceStep
   // below only swaps the mounted step's body, never touches this <style> tag, so rules for steps not yet
   // visible must already be in place (Phase 8D.5B, popupRender.ts's collectResponsiveCss).
-  style.textContent = CSS + collectResponsiveCss(campaign.designDocument.root);
+  style.textContent = POPUP_CSS + collectResponsiveCss(campaign.designDocument.root);
   const root = shadow ?? (host as unknown as ShadowRoot);
   if (shadow) shadow.append(style);
   else host.append(style);
@@ -366,7 +367,12 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
 
   function buildPanel(extraClass: string, roleDialog: boolean): HTMLElement {
     const panel = document.createElement('div');
-    panel.className = extraClass;
+    const dress = panelDress(campaign.designDocument.root.props, extraClass);
+    panel.className = dress.className;
+    for (const [name, value] of Object.entries(dress.style)) {
+      if (name.startsWith('--')) panel.style.setProperty(name, value);
+      else (panel.style as unknown as Record<string, string>)[name] = value;
+    }
     if (roleDialog) {
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-modal', 'true');
@@ -374,20 +380,10 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     } else {
       panel.setAttribute('role', 'region');
     }
-    const look = popupLook(campaign.designDocument.root.props);
-    if (look.tone) panel.classList.add(`ms-${look.tone}`);
-    if (look.background) panel.style.backgroundColor = look.background;
-    if (look.background && look.backgroundEnd) panel.style.backgroundImage = `linear-gradient(135deg, ${look.background}, ${look.backgroundEnd})`;
-    for (const [name, value] of Object.entries(look.vars)) panel.style.setProperty(name, value);
-    if (look.width && /ms-panel(?! ms-fullscreen)|ms-anchored/.test(extraClass)) panel.style.maxWidth = `${POPUP_WIDTHS[look.width]}px`;
-    if (look.edgeToEdge) panel.classList.add('ms-edge');
-    if (look.color) panel.style.color = look.color;
-    // A bar and a full-screen pop-up reach the edges of the window, so they have no corners to round.
-    if (look.borderRadius !== undefined && !/ms-bar|ms-fullscreen/.test(extraClass)) panel.style.borderRadius = `${look.borderRadius}px`;
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
     // The panel has the gradient. The root's own would be a second one, in a smaller box.
-    if (look.backgroundEnd) body.style.background = 'transparent';
+    if (dress.style.backgroundImage) body.style.background = 'transparent';
     panel.append(body);
     return panel;
   }
