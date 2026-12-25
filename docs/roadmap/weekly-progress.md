@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · AI chooses the look of a pop-up too (WP 8O)
+- **Why:** "Write with AI" ignored "Porsche design": every draft was the same white window with a black button.
+- **Done:** the AI picks colours and corners when the description mentions a look, a style or a brand (ADR-037). Text that could not be read becomes black or white. Without such a wish the pop-up stays plain.
+- **By hand too:** a button has a colour, text colour and corner radius in the editor. A background on the root component now fills the whole pop-up instead of a box inside a white frame.
+- **Not tried yet:** the new instructions with the real model. Try it on messign.com after the deploy.
+- No migration, no new setting.
+
 ## 2026-12-25 · Consent bar in the visitor's language
 - **Why:** on the English pages of messign.com the consent bar showed only Turkish text, and it stayed Turkish when a visitor changed the language from the menu.
 - **Done:** a consent policy can hold a Turkish and an English text, published as one version (ADR-036). The bar shows the one in its language and follows the language menu. It cuts at 300 characters instead of 240, so neither messign.com text is cut.

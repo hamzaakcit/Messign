@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../services/ai/gateway.js', () => ({ generateText: vi.fn(), AiBudgetExceededError: class extends Error {} }));
-const { buildDesign, buildPopupPrompt, parsePopupIdea, popupIdeaProblems } = await import('../../engage/website/popupAiDraft.js');
+const { buildDesign, buildPopupPrompt, contrast, parsePopupIdea, popupIdeaProblems } = await import('../../engage/website/popupAiDraft.js');
+const { containsPersonalData } = await import('../../engage/copy/personalData.js');
 const { validatePopupDesign } = await import('../../engage/website/popupSchema.js');
 type Idea = import('../../engage/website/popupAiDraft.js').PopupIdea;
 type Node = import('../../engage/website/popupSchema.js').PopupNode;
@@ -74,6 +75,54 @@ describe('building the design', () => {
     const action = (link: string | null) => all(buildDesign(idea({ fields: [] }), 'en', link).document.root).find((n) => n.type === 'button')?.props.action;
     expect(action('https://shop.example/sale')).toEqual({ type: 'open_url', url: 'https://shop.example/sale', newTab: false });
     expect(action(null)).toEqual({ type: 'close' });
+  });
+});
+
+describe('the look', () => {
+  const look = { background: '#0b0b0b', text: '#f5f5f5', button: '#d5001c', button_text: '#ffffff', corners: 'square' as const };
+  const dressed = (over: Partial<typeof look> | null, ideaOver: Partial<Idea> = {}) => {
+    const root = buildDesign(idea({ look: over && { ...look, ...over }, ...ideaOver }), 'tr', null).document.root;
+    return { root: root.props as Record<string, string>, button: all(root).find((n) => n.type === 'button')!.props as Record<string, string> };
+  };
+
+  it('dresses the pop-up and its button, with and without a form', () => {
+    for (const fields of [['email'], []] as Idea['fields'][]) {
+      const { root, button } = dressed({}, { fields });
+      expect(root).toEqual({ background: '#0b0b0b', color: '#f5f5f5', borderRadius: 0 });
+      expect(button).toMatchObject({ background: '#d5001c', color: '#ffffff', borderRadius: 0 });
+    }
+  });
+  it('leaves a pop-up plain when the brief describes no look', () => {
+    const { root, button } = dressed(null);
+    expect(root).toEqual({});
+    expect(Object.keys(button).sort()).toEqual(['action', 'label', 'style']);
+  });
+  it('replaces colours nobody could read or see', () => {
+    expect(dressed({ text: '#1a1a1a' }).root.color).toBe('#ffffff');
+    expect(dressed({ background: '#fafafa', text: '#eeeeee' }).root.color).toBe('#000000');
+    expect(dressed({ button: '#ffd400', button_text: '#ffffff' }).button.color).toBe('#000000');
+    expect(dressed({ button: '#0c0c0c' }).button).toMatchObject({ background: '#f5f5f5', color: '#0b0b0b' });
+  });
+  it('can always be read and passes the design rules, whatever the colours', () => {
+    const shades = ['#000000', '#ffffff', '#767676', '#777777', '#d5001c', '#ffd400', '#0044ff'];
+    for (const background of shades) for (const text of shades) for (const button of shades) for (const button_text of shades) {
+      const design = dressed({ background, text, button, button_text });
+      expect(contrast(design.root.color!, design.root.background!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(design.button.color!, design.button.background!)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const corners of ['square', 'soft', 'round'] as const) {
+      expect(validatePopupDesign(buildDesign(idea({ look: { ...look, corners } }), 'tr', null).document)).toMatchObject({ ok: true });
+    }
+  });
+  it('keeps the words when the look cannot be used', () => {
+    for (const bad of [{ ...look, background: 'red' }, { ...look, button: 'url(https://evil.example)' }, { background: '#000000' }, 'dark', 7]) {
+      const parsed = parsePopupIdea(JSON.stringify({ ...idea(), look: bad }));
+      expect(parsed).toMatchObject({ heading: idea().heading, look: null });
+    }
+    expect(parsePopupIdea(JSON.stringify({ ...idea(), look }))?.look).toEqual(look);
+  });
+  it('colours written in the brief are not mistaken for personal data', () => {
+    for (const color of ['#101010', '#05321234', '#d5001c, #ffffff']) expect(containsPersonalData(`Yeni üyelere indirim, zemin ${color}`)).toBe(false);
   });
 });
 

@@ -75,6 +75,15 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
     expect(r.json.trigger).toEqual(saved);
   });
 
+  it('saves the look the AI chose', async () => {
+    const look = { background: '#0b0b0b', text: '#ffffff', button: '#d5001c', button_text: '#ffffff', corners: 'square' };
+    generate.mockResolvedValue(JSON.stringify({ ...ANSWER, look }));
+    const r = await ask(t, { brief: `${BRIEF} Porsche design` });
+    expect(r.status).toBe(201);
+    expect(r.json.draft).toMatchObject({ designDocument: { root: { props: { background: '#0b0b0b', color: '#ffffff', borderRadius: 0 } } } });
+    expect(JSON.stringify(r.json.draft)).toContain('"background":"#d5001c"');
+  });
+
   it('does not send the link to the model, and uses it for the button', async () => {
     generate.mockResolvedValue(JSON.stringify({ ...ANSWER, fields: [], success: '' }));
     const r = await ask(t, { link: 'https://shop.example.com/firsat' });

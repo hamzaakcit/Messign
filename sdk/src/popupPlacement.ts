@@ -1,4 +1,5 @@
 import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, type RenderContext } from './popupRender.js';
+import { popupLook } from './popupLook.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -107,13 +108,18 @@ const CSS = `
 button { cursor: pointer; }
 button[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
-button.ms-c-button:has(+ button.ms-c-button) { margin-right: 12px; }
+button.ms-c-button:has(+ button.ms-c-button), .ms-coupon:has(+ button.ms-c-button) { margin-right: 12px; }
 button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #111; }
 button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
 .ms-form-error { color: #b00020; font-size: 14px; margin: 8px 0; }
 .ms-bar .ms-form-error { color: #ffb4ab; }
 .ms-bar button.ms-c-button { background: #fff; color: #111; }
 .ms-bar button.ms-style-link { background: transparent; color: inherit; }
+.ms-dark button.ms-c-button, .ms-light button.ms-style-secondary { background: #fff; color: #111; }
+.ms-light button.ms-c-button:not(.ms-style-secondary) { background: #111; color: #fff; }
+.ms-dark button.ms-style-link, .ms-light button.ms-c-button.ms-style-link { background: transparent; color: inherit; }
+.ms-dark .ms-form-error { color: #ffb4ab; }
+.ms-light .ms-form-error { color: #b00020; }
 .ms-c-email_field, .ms-c-phone_field, .ms-c-input_field { display: block; margin: 8px 0; font-size: 14px; }
 .ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 8px; background: #fff; color: #111; font-size: 16px; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
@@ -352,6 +358,12 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     } else {
       panel.setAttribute('role', 'region');
     }
+    const look = popupLook(campaign.designDocument.root.props);
+    if (look.tone) panel.classList.add(`ms-${look.tone}`);
+    if (look.background) panel.style.backgroundColor = look.background;
+    if (look.color) panel.style.color = look.color;
+    // A bar and a full-screen pop-up reach the edges of the window, so they have no corners to round.
+    if (look.borderRadius !== undefined && !/ms-bar|ms-fullscreen/.test(extraClass)) panel.style.borderRadius = `${look.borderRadius}px`;
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
     panel.append(body);

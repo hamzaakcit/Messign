@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { popupLook, type PopupLook } from '../../../../sdk/src/popupLook.js';
 import type { PopupFormat } from '../websiteApi';
 
 /**
@@ -48,7 +49,9 @@ function autoScrollOnDragOver(e: React.DragEvent<HTMLDivElement>): void {
   else if (rect.right - e.clientX < AUTO_SCROLL_EDGE_PX) el.scrollLeft += AUTO_SCROLL_STEP_PX;
 }
 
-export function FormatCanvas({ format, viewport, children }: { format: PopupFormat; viewport: EditorViewport; children: ReactNode }): JSX.Element {
+export function FormatCanvas({ format, viewport, rootProps = {}, children }: {
+  format: PopupFormat; viewport: EditorViewport; rootProps?: Record<string, unknown>; children: ReactNode;
+}): JSX.Element {
   const width = VIEWPORT_WIDTH[viewport];
   return (
     <div
@@ -63,7 +66,7 @@ export function FormatCanvas({ format, viewport, children }: { format: PopupForm
         className="relative mx-auto min-h-[600px] shrink-0 rounded-md border border-app-border bg-white shadow-sm [&_button:has(+button)]:mr-3"
       >
         <PageChrome />
-        <FormatFrame format={format}>{children}</FormatFrame>
+        <FormatFrame format={format} look={popupLook(rootProps)}>{children}</FormatFrame>
       </div>
     </div>
   );
@@ -80,58 +83,41 @@ function PageChrome(): JSX.Element {
   );
 }
 
-/** Bars are dark, so their buttons are light, as on the website (`.ms-bar` in popupPlacement.ts). */
-const BAR_COLORS = { color: '#fff', '--popup-button-bg': '#fff', '--popup-button-text': '#111', '--popup-link-text': '#fff' } as CSSProperties;
+/** The website's colours (popupPlacement.ts): bars are dark until the marketer chooses a background, and buttons follow it. */
+function frameStyle(format: PopupFormat, look: PopupLook): CSSProperties {
+  const bar = format === 'top_announcement_bar' || format === 'bottom_announcement_bar';
+  const dark = look.tone ? look.tone === 'dark' : bar;
+  return {
+    ...(dark ? { '--popup-button-bg': '#fff', '--popup-button-text': '#111' } : {}),
+    ...(look.tone || bar ? { '--popup-link-text': 'inherit' } : {}),
+    ...(bar ? { color: '#fff' } : {}),
+    ...(look.color ? { color: look.color } : {}),
+    ...(look.background ? { backgroundColor: look.background } : {}),
+    ...(look.borderRadius !== undefined && !bar && format !== 'fullscreen_overlay' ? { borderRadius: look.borderRadius } : {}),
+  } as CSSProperties;
+}
 
-function FormatFrame({ format, children }: { format: PopupFormat; children: ReactNode }): JSX.Element {
-  switch (format) {
-    case 'centered_modal':
-    case 'fullscreen_overlay':
-    case 'multi_step':
-      return (
-        <div data-testid={`format-frame-${format}`} className="absolute inset-0 flex items-center justify-center rounded-md bg-black/30">
-          <div className={format === 'fullscreen_overlay' ? 'h-full w-full bg-white' : 'max-w-sm rounded-lg bg-white p-4 shadow-xl'}>{children}</div>
-        </div>
-      );
-    case 'slide_in':
-      return (
-        <div data-testid="format-frame-slide_in" className="absolute bottom-4 right-4 max-w-xs rounded-lg bg-white p-4 shadow-xl ring-1 ring-app-border">
-          {children}
-        </div>
-      );
-    case 'floating_notification':
-      return (
-        <div data-testid="format-frame-floating_notification" className="absolute bottom-4 left-4 max-w-[260px] rounded-lg bg-white p-3 shadow-xl ring-1 ring-app-border">
-          {children}
-        </div>
-      );
-    case 'top_announcement_bar':
-      return (
-        <div data-testid="format-frame-top_announcement_bar" className="absolute inset-x-0 top-0 bg-[#111] p-3" style={BAR_COLORS}>
-          {children}
-        </div>
-      );
-    case 'bottom_announcement_bar':
-      return (
-        <div data-testid="format-frame-bottom_announcement_bar" className="absolute inset-x-0 bottom-0 bg-[#111] p-3" style={BAR_COLORS}>
-          {children}
-        </div>
-      );
-    case 'embedded_form':
-      return (
-        <div data-testid="format-frame-embedded_form" className="relative mx-6 my-10 rounded-lg border border-dashed border-app-border p-4">
-          {children}
-        </div>
-      );
-    case 'floating_button':
-      return (
-        <div data-testid="format-frame-floating_button" className="absolute bottom-4 right-4 rounded-full bg-white p-3 shadow-xl ring-1 ring-app-border">
-          {children}
-        </div>
-      );
-    default:
-      return <div data-testid="format-frame-unknown">{children}</div>;
+const FRAME_CLASS: Partial<Record<PopupFormat, string>> = {
+  slide_in: 'absolute bottom-4 right-4 max-w-xs rounded-lg bg-white p-4 shadow-xl ring-1 ring-app-border',
+  floating_notification: 'absolute bottom-4 left-4 max-w-[260px] rounded-lg bg-white p-3 shadow-xl ring-1 ring-app-border',
+  top_announcement_bar: 'absolute inset-x-0 top-0 bg-[#111] p-3',
+  bottom_announcement_bar: 'absolute inset-x-0 bottom-0 bg-[#111] p-3',
+  embedded_form: 'relative mx-6 my-10 rounded-lg border border-dashed border-app-border p-4',
+  floating_button: 'absolute bottom-4 right-4 rounded-full bg-white p-3 shadow-xl ring-1 ring-app-border',
+};
+
+function FormatFrame({ format, look, children }: { format: PopupFormat; look: PopupLook; children: ReactNode }): JSX.Element {
+  const style = frameStyle(format, look);
+  if (format === 'centered_modal' || format === 'fullscreen_overlay' || format === 'multi_step') {
+    return (
+      <div data-testid={`format-frame-${format}`} className="absolute inset-0 flex items-center justify-center rounded-md bg-black/30">
+        <div data-testid="format-panel" className={format === 'fullscreen_overlay' ? 'h-full w-full bg-white' : 'max-w-sm rounded-lg bg-white p-4 shadow-xl'} style={style}>{children}</div>
+      </div>
+    );
   }
+  const className = FRAME_CLASS[format];
+  if (!className) return <div data-testid="format-frame-unknown">{children}</div>;
+  return <div data-testid={`format-frame-${format}`} className={className} style={style}>{children}</div>;
 }
 
 export const CAMPAIGN_FORMAT_LABELS: Record<PopupFormat, string> = {

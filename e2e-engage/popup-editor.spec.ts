@@ -744,11 +744,31 @@ test.describe('pop-up editor: writing text', () => {
     await expect(page.frameLocator('[data-testid="preview-frame"]').getByRole('heading', { name: 'Stay up to date' })).toBeInViewport({ ratio: 1 });
   });
 
-  test('"Preview on site" opens the website itself, not a blank tab', async ({ page, context }) => {
+  // One test for two things: the server refuses the 31st sign-in of a run ("Too many login attempts").
+  test('a background dresses the whole pop-up, and "Preview on site" opens the website itself, not a blank tab', async ({ page, context }) => {
     await context.route(/messign_popup_preview=/, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>The shop</h1>' }));
     await signIn(page);
     await openPopupList(page);
     await createCampaign(page, `Preview ${suffix}`);
+    await heading(page).click();
+    await page.getByTestId('library-item-button').click();
+    await page.getByTestId('tab-layers').click();
+    await page.getByTestId('layer-label-ROOT').click();
+    await setColorInputValue(page, 'prop-container-background', '#101820');
+
+    const panel = page.getByTestId('format-panel');
+    await expect(panel).toHaveCSS('background-color', 'rgb(16, 24, 32)');
+    await expect(panel.getByRole('heading')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(panel.getByRole('button')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+
+    await page.getByTestId('toolbar-preview').click();
+    const popup = page.frameLocator('[data-testid="preview-frame"]').locator('.ms-panel');
+    await expect(popup).toHaveCSS('background-color', 'rgb(16, 24, 32)');
+    await expect(popup.getByRole('heading')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(popup.getByRole('button')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
     await page.getByTestId('toolbar-exit').click();
     await page.getByTestId(/^popup-results-open-/).first().click();
     const [tab] = await Promise.all([context.waitForEvent('page'), page.getByTestId('popup-preview-on-site').click()]);

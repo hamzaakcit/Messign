@@ -34,12 +34,12 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   return (
     <div className="space-y-3 rounded-lg border border-app-border bg-app-card p-4" data-testid="popup-ai-form">
       <p className="text-sm text-app-muted">
-        Describe the pop-up. You get a draft to edit, and visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
+        Describe the pop-up and, if you like, how it should look: colors, a style or a mood. You get a draft to edit, and visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
       </p>
       <Field label="What should the pop-up say and do?">
         <textarea
           className={inputClass} rows={4} value={brief} onChange={(e) => setBrief(e.target.value)} data-testid="popup-ai-brief"
-          placeholder="10% off the first order with the code WELCOME10. Ask for the email address."
+          placeholder="10% off the first order with the code WELCOME10. Ask for the email address. Dark and elegant, with a gold button."
         />
       </Field>
       {problem && <p className="text-xs text-app-muted" data-testid="popup-ai-problem">{problem}</p>}
