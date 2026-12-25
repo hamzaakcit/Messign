@@ -1137,7 +1137,8 @@ function debug(message: string, fields?: Record<string, string | number | null>)
 
 export type PolicyFetch =
   | { kind: 'absent' }
-  | { kind: 'unavailable' }
+  /** `passing`: refused for now, or not reached. The same request may work a little later. */
+  | { kind: 'unavailable'; passing: boolean }
   | { kind: 'published'; policy: ConsentPolicyBody };
 
 export type ConsentSlot =
@@ -1904,7 +1905,7 @@ async function postConsent(siteKey: string, body: {
 
 async function fetchPolicy(siteKey: string): Promise<PolicyFetch> {
   const host = globalThis as Host;
-  if (typeof host.fetch !== 'function') return { kind: 'unavailable' };
+  if (typeof host.fetch !== 'function') return { kind: 'unavailable', passing: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -1918,11 +1919,12 @@ async function fetchPolicy(siteKey: string): Promise<PolicyFetch> {
     });
     const parsed = await readJson(response);
     if (response.status === 404 && errorCode(parsed) === 'policy_unpublished') return { kind: 'absent' };
-    if (response.status !== 200) return { kind: 'unavailable' };
+    if (response.status !== 200) return { kind: 'unavailable', passing: response.status === 429 || response.status >= 500 };
     const policy = parseConsentPolicy(parsed);
-    return policy ? { kind: 'published', policy } : { kind: 'unavailable' };
+    return policy ? { kind: 'published', policy } : { kind: 'unavailable', passing: false };
   } catch {
-    return { kind: 'unavailable' };
+    // A refused preflight ends up here too: the browser reports it as a network error, without the 429.
+    return { kind: 'unavailable', passing: true };
   } finally {
     clearTimeout(timer);
   }

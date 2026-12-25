@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Request limits count each visitor, and the consent bar tries again
+- **Why:** on messign.com the consent bar and the pop-ups went missing after about twenty quick page views. All visitors shared the same few counters, because the server counted Railway's address instead of theirs. Sign-in tries were shared the same way.
+- **Done:** every limit per address uses the visitor's own address (ADR-038). The reads each page view makes have more room. The bar asks again after a refusal instead of staying away for that page.
+- **Check after the deploy:** one computer uses one counter, and a made-up `X-Real-IP` does not change it.
+- **Before a large shop goes live:** set the limits per website from measured traffic, the daily resolve limit too.
+- No migration, no new setting.
+
 ## 2026-12-25 · AI chooses the look of a pop-up too (WP 8O)
 - **Why:** "Write with AI" ignored "Porsche design": every draft was the same white window with a black button.
 - **Done:** the AI picks colours and corners when the description mentions a look, a style or a brand (ADR-037). Text that could not be read becomes black or white. Without such a wish the pop-up stays plain.

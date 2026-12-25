@@ -77,7 +77,7 @@ describe('rateLimitKey', () => {
   it('is the person when verified, otherwise the address', () => {
     expect(rateLimitKey({ userId: 'u1', ip: '1.2.3.4' })).toBe('user:u1');
     expect(rateLimitKey({ userId: undefined, ip: '1.2.3.4' })).toBe('ip:1.2.3.4');
-    expect(rateLimitKey({ userId: undefined, ip: undefined })).toBe('ip:');
+    expect(rateLimitKey({ userId: undefined, ip: undefined })).toBe('ip:unknown');
   });
 });
 
