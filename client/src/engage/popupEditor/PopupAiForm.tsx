@@ -1,25 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { draftPopupWithAi, getBrandLook, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
-import { briefProblem, reasonText } from '../copyDraftText';
+import { getBrandLook, proposePopupsWithAi, type AiPopupRequest, type PopupCampaign, type WebsiteInstallation } from '../websiteApi';
+import { briefProblem } from '../copyDraftText';
+import { AiProblem } from './AiProblem';
+import { PopupAiVersions } from './PopupAiVersions';
 import { ImagePropertyField } from './propertyControls';
 import { brandLookKey } from '../WebsiteLook';
-import { Button, ErrorLine, Field, Select, inputClass } from '../ui';
+import { Button, Field, Select, inputClass } from '../ui';
 
 /**
- * "Write with AI" (WP 8K): a description becomes a draft campaign that opens in the editor. Nothing goes live from here.
+ * "Write with AI" (WP 8K, PX-04): a description becomes three versions to compare (PopupAiVersions.tsx), and the chosen one a
+ * draft campaign that opens in the editor. Nothing goes live from here.
  */
-
-/** Why the server refused what the AI wrote, in words. */
-export function aiProblemText(code: string): string {
-  switch (code) {
-    case 'number_not_in_brief': return 'The AI wrote a number that is not in your description. Write discounts, prices and dates in digits, then try again.';
-    case 'coupon_not_in_brief': return 'The AI made up a discount code. Put the code in your description, or say that there is none.';
-    case 'link_not_allowed': return 'The AI wrote a web address in the text. Put the address in the link field instead, then try again.';
-    case 'markup_not_allowed': return 'The AI wrote code instead of plain text. Try again.';
-    default: return reasonText(code);
-  }
-}
 
 export function PopupAiForm({ installation, onCreated, onCancel }: {
   installation: WebsiteInstallation; onCreated: (campaign: PopupCampaign) => void; onCancel: () => void;
@@ -29,16 +21,16 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   const [link, setLink] = useState('');
   const [picture, setPicture] = useState('');
   const brand = useQuery({ queryKey: brandLookKey(installation.id), queryFn: () => getBrandLook(installation.id) });
-  const draft = useMutation({
-    mutationFn: () => draftPopupWithAi(installation.id, { brief: brief.trim(), language, ...(link.trim() ? { link: link.trim() } : {}), ...(picture ? { imageUrl: picture } : {}) }),
-    onSuccess: onCreated,
-  });
+  const versions = useMutation({ mutationFn: (request: AiPopupRequest) => proposePopupsWithAi(installation.id, request) });
   const problem = brief.trim() ? briefProblem(brief) : null;
-  const reasons = (draft.error as { body?: { reasons?: unknown } } | null)?.body?.reasons;
+  const ask = (): void => versions.mutate({ brief: brief.trim(), language, ...(link.trim() ? { link: link.trim() } : {}), ...(picture ? { imageUrl: picture } : {}) });
+  if (versions.data) {
+    return <PopupAiVersions installation={installation} request={versions.variables!} {...versions.data} onCreated={onCreated} onBack={() => versions.reset()} />;
+  }
   return (
     <div className="space-y-3 rounded-lg border border-app-border bg-app-card p-4" data-testid="popup-ai-form">
       <p className="text-sm text-app-muted">
-        Describe the offer and, if you like, how it should look: colors, a style or a mood. The AI writes the text and chooses a layout, colors and a font. You get a draft to edit, and visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
+        Describe the offer and, if you like, how it should look: colors, a style or a mood. The AI makes three versions, and you choose one and change it in your own words. Visitors see nothing until you publish and activate it. The description goes to the AI model, so leave out customer names and contact details.
       </p>
       {brand.isSuccess && (
         <p className="text-sm text-app-text" data-testid="popup-ai-look">
@@ -67,17 +59,12 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
         onCommit={setPicture} onReset={picture ? () => setPicture('') : undefined} testId="popup-ai-picture"
       />
       <p className="text-xs text-app-muted">Without a page, the button closes the pop-up. In a pop-up with a form, the button sends the form.</p>
-      <ErrorLine error={draft.error} />
-      {Array.isArray(reasons) && (
-        <ul className="list-disc space-y-1 pl-5 text-sm text-app-text" data-testid="popup-ai-reasons">
-          {reasons.map((code) => <li key={String(code)}>{aiProblemText(String(code))}</li>)}
-        </ul>
-      )}
+      <AiProblem error={versions.error} />
       <div className="flex gap-2">
-        <Button kind="primary" onClick={() => draft.mutate()} disabled={!brief.trim() || problem !== null || draft.isPending} testId="popup-ai-create">
-          {draft.isPending ? 'Writing…' : 'Write a draft'}
+        <Button kind="primary" onClick={() => ask()} disabled={!brief.trim() || problem !== null || versions.isPending} testId="popup-ai-create">
+          {versions.isPending ? 'Making three versions…' : 'Make three versions'}
         </Button>
-        <Button onClick={onCancel} disabled={draft.isPending}>Cancel</Button>
+        <Button onClick={onCancel} disabled={versions.isPending}>Cancel</Button>
       </div>
     </div>
   );
