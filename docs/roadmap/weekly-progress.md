@@ -10,6 +10,13 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done:** photographs in templates (needs a licence decision).
 - No migration, no new setting. Next: PX-06 (push composer).
 
+## 2026-12-26 · API keys for a shop without hand-made HTTP (WP-41)
+- **Why:** a shop needs a key to send cart and order events. Making one was the only step of the onboarding kit that needed a hand-made HTTP call.
+- **Done:** `npm run engage:api-key -- create|list|revoke --org <uuid>`, from the operator's terminal. A new key is shown once; the list never shows a key; a revoked key is refused from its next request on. The audit log names the script. The HTTP call still works and uses the same code.
+- **Kit:** `shop-events.md` section 1 and checklist step 9c use the script, and say how to change a key.
+- **Not done, on purpose:** a Settings screen. A shop's admin still asks the operator for a key.
+- No migration, no new setting.
+
 ## 2026-12-26 · The editor shows the pop-up as visitors see it
 - **Why:** after "Use this design" the editor cut the pop-up off at the right, showed 00:00:00 for the countdown, put form fields on one line and the close cross at the bottom. Only the preview was right.
 - **Done:** the editor's canvas uses the website's own style sheet for pop-ups, so the two cannot drift apart. The page is drawn smaller when the window is narrow, so nothing is cut off. A selected part has a blue frame. Settings for phone and tablet show in those views; a part hidden there stays faintly visible.

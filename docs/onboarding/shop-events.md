@@ -5,15 +5,29 @@ Without this part, email campaigns and the unsubscribe link still work; cart rem
 
 ## 1. The key (Messign operator)
 
-There is no screen and no script for this yet. A Messign platform admin asks for the key over HTTP, with the token of their own signed-in session:
+In a terminal in the `server/` folder, with `ENGAGE_DATABASE_URL` set (see section C of `onboarding-checklist.md`):
 
 ```bash
-curl -X POST "https://<api host>/api/engage/admin/organizations/<org uuid>/api-keys" \
-  -H "Authorization: Bearer <platform admin token>" -H "Content-Type: application/json" \
-  -d '{"name":"Shop backend","scopes":["ingest"]}'
+npm run engage:api-key -- create --org <org uuid> --name "Shop backend"
 ```
 
-The answer holds `apiKey` once; it cannot be shown again. Hand it to the shop through a password manager, never by email or chat. A tenant admin cannot create a key.
+The key is printed **once**; it cannot be shown again. Hand it to the shop through a password manager, never by email or chat, and clear the terminal.
+It may send customers and events (`ingest`). Only add `--scope ingest --scope journeys:trigger` if the shop's server also starts journeys itself.
+
+```bash
+npm run engage:api-key -- list --org <org uuid>
+```
+
+The list shows name, prefix, scopes, dates and whether a key is revoked, never the key.
+
+```bash
+npm run engage:api-key -- revoke --org <org uuid> --id <key uuid>
+```
+
+A revoked key is refused from its next request on, and there is no way back. **To change a key:** create a new one, let the shop put it in, check in the
+list that the new one has a "last used" date, then revoke the old one. If a key was seen by someone who should not have it, revoke it first.
+
+A tenant admin cannot create a key. There is no Settings screen for this.
 
 ## 2. The calls (the shop's developer, from the shop's server)
 
