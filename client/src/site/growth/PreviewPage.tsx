@@ -13,6 +13,7 @@ import { RELEASE_ENABLED } from '../release/request';
 import type { ExperiencePath } from './experiencePaths';
 import { GROWTH_LOCALES } from './locales';
 import { previewHref, type ProductSlug } from './previewLinks';
+import type { SolutionPath } from './solutionPaths';
 import '../design-gallery/growth-canvas/base.css';
 import '../design-gallery/growth-canvas/growth.css';
 import '../design-gallery/growth-canvas/night.css';
@@ -23,12 +24,12 @@ const linkResolver = RELEASE_ENABLED ? navigationHref : previewHref;
 
 /**
  * The frame of the Growth Canvas pages: the homepage in English and Turkish (/, /en/, /tr/), /lucy-studio, the product
- * pages under /products and the Experience Center under /experience. All but the homepage are marked noindex. They are
+ * pages under /products, the Experience Center under /experience and the Solutions pages under /solutions. All but the homepage are marked noindex. They are
  * written in English and Turkish, so only those two are offered, except on the homepage: it is the site's front door, so
  * its language menu offers every published language and each of the others opens that language's homepage.
  */
 export function PreviewPage({ name, isAuthenticated = false, children }: {
-  name: 'home' | 'lucy-studio' | `products/${ProductSlug}` | ExperiencePath; isAuthenticated?: boolean; children: ReactNode;
+  name: 'home' | 'lucy-studio' | `products/${ProductSlug}` | ExperiencePath | SolutionPath; isAuthenticated?: boolean; children: ReactNode;
 }): JSX.Element {
   const home = name === 'home';
   const { pathname, search, hash } = useLocation();

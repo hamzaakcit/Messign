@@ -9,6 +9,8 @@
 .gc-goals b { font-size: 17px; letter-spacing: -.02em; }
 .gc-goals span { grid-column: 1; color: var(--gc-muted); font-size: 13px; line-height: 1.45; }
 .gc-goals svg { grid-column: 2; grid-row: 1; align-self: center; color: var(--gc-blue); }
+.gc-industries { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 26px; margin-block: -10px 20px; }
+.gc-industries .gc-link { min-block-size: 44px; }
 .gc-solutions .gc-actions { justify-content: center; }
 @media (max-width: 899px) { .gc-goals { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 @media (max-width: 599px) { .gc-goals a { padding: 14px 16px; } }

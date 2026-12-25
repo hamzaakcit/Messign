@@ -1,6 +1,9 @@
 import type { LinkResolver } from '../navigation/linkResolver';
 import { PUBLIC_CONTENT, type PublicRouteId } from '../release/registry';
 import { experiencePages } from './experiencePaths';
+import { solutionPages } from './solutionPaths';
+
+const reviewPages = { ...experiencePages, ...solutionPages };
 
 export type ProductSlug = 'email' | 'whatsapp' | 'sms' | 'web-push' | 'on-site-marketing' | 'customer-journeys' | 'customer-intelligence';
 
@@ -21,11 +24,11 @@ export const previewHref: LinkResolver = (route, locale, anchor) => {
   if (!route) return null;
   const entry = PUBLIC_CONTENT[route];
   const hash = anchor ? `#${anchor}` : '';
-  // The product pages and the Experience Center have review pages of their own; the release registry still lists them as sections
+  // The product pages, the Experience Center and the Solutions pages have review pages of their own; the release registry still lists them as sections
   // of the Engage page or as reserved.
   const product = productPages[route];
   if (product) return `/${locale.segment}/products/${product}${hash}`;
-  if (route in experiencePages) return `/${locale.segment}/${experiencePages[route as keyof typeof experiencePages]}${hash}`;
+  if (route in reviewPages) return `/${locale.segment}/${reviewPages[route as keyof typeof reviewPages]}${hash}`;
   if (entry.status === 'reserved') return null;
   if (entry.status === 'section') {
     const parent = previewHref(entry.parent as PublicRouteId, locale);
