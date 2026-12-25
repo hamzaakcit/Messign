@@ -29,6 +29,8 @@ Which to use: with one pilot tenant the per-tenant switch is the fast one; use i
 
 After stopping, verify, do not assume: Settings shows "Sending is off" (or "Server mode: off"), and `npm run engage:ops-report -- --org <uuid>` shows no messages leaving. To resume: reverse the switch, wait for the next tick, and check the held messages went out once each (the trail of a customer shows the decision).
 
+After a longer stop, the held messages do not all leave at once: the server hands out at most 200 messages a minute for all tenants together, and a message older than 24 hours expires instead. During a sandbox rehearsal the ops check warns `gate_denials_spike (not_allowlisted)`; that is expected, and in live mode it is not.
+
 Paused marketing messages are not a legal remedy by themselves; whether a message that went out must be corrected or reported is for the tenant and counsel **[LC]**.
 
 ## 3. Rollback
@@ -93,7 +95,7 @@ npm run engage:provision -- --name "Drill" --slug drill --admin-email you@exampl
 npm run engage:add-account -- --org <drill org uuid> --channel email --provider mock --mode test --label "Drill mock" --secret webhook_secret --ask-master-key
 ```
 
-Then in the app as the drill tenant's admin: rate cards (marketing and transactional, email) and a monthly budget cap; the Sending card should list nothing missing except the switch. Run the drill:
+Then in the app as the drill tenant's admin: rate cards (marketing and transactional, email) and a monthly budget cap; the Sending card should list nothing missing except the switch, and `SEND_MODE` on the server must not be `live` for this tenant's test account. Run the drill:
 
 ```bash
 npm run engage:kill-switch-drill -- --org <drill org uuid> --account <the mock account id> --ask-master-key

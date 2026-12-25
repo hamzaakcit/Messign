@@ -89,7 +89,9 @@ export function SettingsSection(): JSX.Element {
 
 function SendingCard({ s }: { s: TenantSettings }): JSX.Element {
   const save = useSettingsSave((enabled: boolean) => setSendEnabled(enabled));
-  const ready = s.readiness.ready;
+  // "Sending is not enabled for this organization yet" is what the button below changes, so it must not keep the button
+  // off. The server leaves it out of its own check in the same way (setSendEnabled).
+  const missing = s.readiness.problems.filter((p) => p.code !== 'tenant_send_disabled');
   return (
     <Card title="Sending" testId="settings-sending">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -97,11 +99,11 @@ function SendingCard({ s }: { s: TenantSettings }): JSX.Element {
         <span className="text-app-text" data-testid="settings-send-state">{s.sendEnabled ? 'Sending is on for this organization.' : 'Sending is off for this organization.'}</span>
         <span className="text-xs text-app-muted">Server mode: {s.readiness.sendMode}</span>
       </div>
-      {!ready && (
+      {missing.length > 0 && (
         <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-sm text-app-text">
           <p className="font-medium">Sending cannot be turned on yet:</p>
           <ul className="list-disc pl-5">
-            {s.readiness.problems.map((p) => <li key={p.code}>{p.message}</li>)}
+            {missing.map((p) => <li key={p.code}>{p.message}</li>)}
           </ul>
         </div>
       )}
@@ -109,7 +111,7 @@ function SendingCard({ s }: { s: TenantSettings }): JSX.Element {
         {s.sendEnabled ? (
           <Button kind="danger" onClick={() => save.mutate(false)} disabled={save.isPending} testId="settings-send-off">Turn sending off</Button>
         ) : (
-          <Button kind="primary" onClick={() => save.mutate(true)} disabled={!ready || save.isPending} testId="settings-send-on">Turn sending on</Button>
+          <Button kind="primary" onClick={() => save.mutate(true)} disabled={missing.length > 0 || save.isPending} testId="settings-send-on">Turn sending on</Button>
         )}
         <p className="text-xs text-app-muted">
           Turning sending on checks readiness first. While anything is missing the request is refused and sending stays off.

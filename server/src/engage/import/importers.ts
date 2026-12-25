@@ -38,9 +38,10 @@ export const emptyCounts = (): ImportCounts => ({
 export class ErrorSink {
   readonly errors: RowError[] = [];
   total = 0;
+  constructor(private readonly max: number = MAX_REPORTED_ERRORS) {}
   add(line: number, field: string, code: string, message: string): void {
     this.total++;
-    if (this.errors.length < MAX_REPORTED_ERRORS) this.errors.push({ line, field, code, message });
+    if (this.errors.length < this.max) this.errors.push({ line, field, code, message });
   }
   get truncated(): boolean { return this.total > this.errors.length; }
 }
@@ -82,7 +83,7 @@ function parseWhen(raw: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function parseProfileRows(table: CsvTable, sink: ErrorSink): ProfileRow[] {
+export function parseProfileRows(table: CsvTable, sink: ErrorSink, counts: ImportCounts = emptyCounts()): ProfileRow[] {
   requireColumns(table, ['external_id']);
   const col = indexOfColumns(table);
   const get = (cells: string[], name: string): string => (col.has(name) ? (cells[col.get(name)!] ?? '').trim() : '');
@@ -132,15 +133,17 @@ export function parseProfileRows(table: CsvTable, sink: ErrorSink): ProfileRow[]
         const when = recordedRaw ? parseWhen(recordedRaw) : null;
         if (!evidenceRef || !when) {
           sink.add(line, field, 'consent_evidence_missing', 'A grant needs consent_recorded_at (YYYY-MM-DD or ISO) and consent_evidence_ref; consent skipped');
+          counts.consents_skipped++;
           continue;
         }
-        if (when.getTime() > now + FUTURE_SKEW_MS) { sink.add(line, 'consent_recorded_at', 'consent_in_future', 'consent_recorded_at is in the future; consent skipped'); continue; }
+        if (when.getTime() > now + FUTURE_SKEW_MS) { sink.add(line, 'consent_recorded_at', 'consent_in_future', 'consent_recorded_at is in the future; consent skipped'); counts.consents_skipped++; continue; }
         row.consents.set(channel, { status: 'granted', recordedAt: when, evidence: { evidence_ref: evidenceRef.slice(0, 300), ...(ip ? { ip: ip.slice(0, 64) } : {}), recorded_at: when.toISOString() } });
       } else if (REVOKE.has(raw)) {
         const when = recordedRaw ? parseWhen(recordedRaw) : null;
         row.consents.set(channel, { status: 'revoked', recordedAt: when && when.getTime() <= now ? when : new Date(), evidence: evidenceRef ? { evidence_ref: evidenceRef.slice(0, 300) } : {} });
       } else {
         sink.add(line, field, 'invalid_consent_value', 'Use granted or revoked (also yes/no, evet/hayır, 1/0); consent skipped');
+        counts.consents_skipped++;
       }
     }
     out.push(row);

@@ -1,7 +1,7 @@
 import { withEngageTenant } from '../db.js';
 import { MAX_BATCH, trackEvents } from '../ingest.js';
 import { runTenantTick } from '../journeys/engine.js';
-import { dispatchDue } from '../messaging/dispatch.js';
+import { dispatchDue } from '../messaging/index.js';
 import type { CartObservation, CartSimPlan } from './cartSimulator.js';
 
 /**
