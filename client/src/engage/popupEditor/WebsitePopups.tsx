@@ -54,7 +54,7 @@ function NewCampaignForm({ installation, onCreated, onCancel }: {
   const [name, setName] = useState('');
   const [format, setFormat] = useState<PopupFormat>('centered_modal');
   const create = useMutation({
-    mutationFn: () => createPopupCampaign(installation.id, { name: name.trim(), format, frequencyCaps: startingFrequency(format) }),
+    mutationFn: () => createPopupCampaign(installation.id, { name: name.trim(), format, useBrandLook: true, frequencyCaps: startingFrequency(format) }),
     onSuccess: onCreated,
   });
   return (

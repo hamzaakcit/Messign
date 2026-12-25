@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WebsiteLook } from './WebsiteLook';
 import {
   activateWebsite, addTestBrowser, checkWebsiteVerification, createWebsiteInstallation, disableWebsite, getWebsiteSetup, issueWebsiteChallenge,
   issueWebsiteSiteKey, listTestBrowsers, removeTestBrowser, setWebsiteMode, type WebsiteChallenge, type WebsiteEnvironment, type WebsiteInstallation, type WebsiteSetupDetail,
@@ -491,6 +492,7 @@ export function WebsiteSetup({ id }: { id: string }): JSX.Element {
       <SiteCodeStep site={q.data} />
       <SwitchStep site={q.data} verified={verified} />
       <LiveStep key={q.data.mode} site={q.data} verified={verified} />
+      <WebsiteLook key={q.data.id} id={q.data.id} />
     </div>
   );
 }

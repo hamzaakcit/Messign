@@ -86,6 +86,7 @@ describe('TemplateGallery', () => {
         expect(input.name).toBe('Template a');
         expect(input.format).toBe('centered_modal');
         expect(input.designDocument).toEqual(template('a', 'acquisition').document);
+        expect(input).toMatchObject({ useBrandLook: true });
         expect(JSON.parse(body)).toMatchObject({ frequencyCaps: { maxImpressionsPerSession: 1, suppressAfterConversion: true }, trigger: { type: 'exit_intent' } });
         return json({ id: 'new-campaign', name: input.name, status: 'draft' });
       }

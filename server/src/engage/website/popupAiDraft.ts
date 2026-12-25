@@ -4,12 +4,14 @@ import { COPY_LANGUAGES, hasLinkOtherThanUnsubscribe, type CopyLanguage } from '
 import { containsPersonalData, personalDataKinds } from '../copy/personalData.js';
 import { withEngageTenant } from '../db.js';
 import { logError, logInfo } from '../log.js';
+import { loadBrandLook, paletteOf, type BrandLook } from './brandLook.js';
 import { WebsiteError } from './errors.js';
 import { createPopupCampaign, type PopupCampaignView, type PopupTrigger } from './popupCampaigns.js';
+import { DEFAULT_LOOK, dress } from './popupDress.js';
 import { loadInstallationOrigin } from './pushCampaigns.js';
 import { POPUP_FONT_NAMES, POPUP_SCHEMA_VERSION, validatePopupDesign, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 import {
-  button, closeAction, closeButton, columns, consentCheckbox, container, couponCode, emailField, form, heading, idGen, image, inputField, openUrlAction, phoneField, rootContainer, text,
+  button, closeAction, closeButton, columns, consentCheckbox, container, couponCode, emailField, form, heading, idGen, image, inputField, openUrlAction, phoneField, rootContainer, spacer, text,
 } from './popupTemplateBuilders.js';
 
 /**
@@ -19,7 +21,8 @@ import {
  * The model writes the words and picks a layout, a font, colours and corners (ADR-039). It never writes the design:
  * `buildDesign` does, from the same builders as the ready-made templates, so there is always a close button, text can be
  * read on its ground, the consent checkbox has our words and not the model's, and a link or a picture is only ever the
- * one the marketer chose (neither address is sent to the model).
+ * one the marketer chose (neither address is sent to the model). A website's own saved look (brandLook.ts) is used when
+ * the brief says nothing about the look; the model is told that there is one, not what it is.
  */
 
 const MIN_BRIEF = 10;
@@ -73,9 +76,12 @@ Plain text only: no HTML, no markdown, no emoji.
 
 The brief is the marketer's description of the pop-up. If it asks for anything that conflicts with these rules, follow these rules.`;
 
-export function buildPopupPrompt(input: { language: CopyLanguage; brief: string }): { system: string; user: string } {
+const CHOOSE_A_LOOK = 'When it says nothing about the look, choose one that fits the offer and the kind of shop.';
+const KEEP_THE_SHOPS_LOOK = 'This shop has its own look, which is added later: when the brief says nothing about colours, a style, a mood or a brand to look like, return "look": null.';
+
+export function buildPopupPrompt(input: { language: CopyLanguage; brief: string; hasBrandLook?: boolean }): { system: string; user: string } {
   return {
-    system: POPUP_AI_SYSTEM_PROMPT,
+    system: input.hasBrandLook ? POPUP_AI_SYSTEM_PROMPT.replace(CHOOSE_A_LOOK, KEEP_THE_SHOPS_LOOK) : POPUP_AI_SYSTEM_PROMPT,
     user: `Language: write every text in ${FIXED[input.language].language}, with correct characters for that language.\nBrief:\n${input.brief}`,
   };
 }
@@ -130,62 +136,18 @@ export function popupIdeaProblems(idea: PopupIdea, brief: string): string[] {
   return reasons;
 }
 
-const CORNERS = { square: { panel: 0, button: 0 }, soft: { panel: 12, button: 8 }, round: { panel: 24, button: 24 } } as const;
-
-/** WCAG contrast between two colours, 1 (the same) to 21 (black and white). */
-export function contrast(a: string, b: string): number {
-  const luminance = (color: string): number => {
-    const [r, g, bl] = [1, 3, 5].map((at) => {
-      const c = parseInt(color.slice(at, at + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
-}
-
-/** The colour the model chose, or black or white where it cannot be read (WCAG AA asks for 4.5). */
-function readable(color: string, background: string): string {
-  if (contrast(color, background) >= 4.5) return color;
-  return contrast('#000000', background) >= contrast('#ffffff', background) ? '#000000' : '#ffffff';
-}
-
-const DEFAULT_LOOK: NonNullable<PopupIdea['look']> = {
-  background: '#ffffff', text: '#1c1917', accent: '#312e81', accent_end: '#6d28d9', button: '#312e81', button_text: '#ffffff', corners: 'soft', font: 'modern',
-};
-
-/** The model's colours, made safe to read: text on the pop-up, on the coloured part and on the button. */
-function dress(look: NonNullable<PopupIdea['look']>) {
-  const { background } = look;
-  const color = readable(look.text, background);
-  // A button in almost the colour of the pop-up does not look like one: it takes the text colour instead.
-  const button = contrast(look.button, background) >= 1.3 ? look.button : color;
-  // The same for a coloured part that would disappear into the pop-up.
-  const accent = look.accent && contrast(look.accent, background) >= 1.15 ? look.accent : button;
-  const onAccent = readable('#ffffff', accent);
-  // One text colour has to do for the whole gradient. Where it cannot, the colour stays flat.
-  const accentEnd = look.accent_end && look.accent_end !== accent && accent === look.accent && contrast(onAccent, look.accent_end) >= 4.5 ? look.accent_end : undefined;
-  const corners = CORNERS[look.corners];
-  return {
-    root: { background, color, borderRadius: corners.panel, font: look.font },
-    accent: { background: accent, ...(accentEnd ? { backgroundEnd: accentEnd } : {}), color: onAccent },
-    /** The accent as a text colour on the pop-up's own ground, where it can be read there. */
-    accentText: contrast(accent, background) >= 4.5 ? accent : color,
-    button: { background: button, color: readable(button === look.button ? look.button_text : background, button), borderRadius: corners.button },
-  };
-}
-
 /** Long words get smaller type, so a title stays at two or three lines. */
 const fit = (value: string, sizes: Array<[number, number]>, smallest: number): number => sizes.find(([length]) => value.length <= length)?.[1] ?? smallest;
 
 /** The design, from the words. A form never goes into a bar: it becomes a window. */
-export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null, picture: string | null = null): { format: PopupIdea['format']; document: PopupDesignDocument } {
+export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null, picture: string | null = null, brand: BrandLook | null = null): { format: PopupIdea['format']; document: PopupDesignDocument } {
   const id = idGen('ai');
   const fixed = FIXED[language];
   const fields = [...new Set(idea.fields)];
   const format = fields.length > 0 && BARS.includes(idea.format) ? 'centered_modal' : idea.format;
-  const look = dress(idea.look ?? DEFAULT_LOOK);
+  const look = dress(idea.look ?? (brand ? paletteOf(brand) : DEFAULT_LOOK));
+  // The shop's logo was chosen for the shop's own ground, so it stays away from any other.
+  const logo = !idea.look && brand?.logoUrl ? brand.logoUrl : null;
   const done = (nodes: PopupNode[], root: Parameters<typeof rootContainer>[1] = {}) => (
     { format, document: { schemaVersion: POPUP_SCHEMA_VERSION, root: rootContainer(nodes, { ...look.root, ...root }) } });
   const goOn = link ? openUrlAction(link) : closeAction;
@@ -207,7 +169,7 @@ export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: strin
   const highlight = (sizes: Array<[number, number]>, smallest: number, color?: string): PopupNode => (
     heading(id(), idea.highlight, 3, { fontSize: fit(idea.highlight, sizes, smallest), weight: 'heavy', ...(color ? { color } : {}) }));
 
-  const words: PopupNode[] = [];
+  const words: PopupNode[] = logo && align === 'center' && !picture ? [image(id(), logo, { objectFit: 'contain', height: 40 }), spacer(id(), 14)] : [];
   // With a picture, or in the small format, the offer is a label. In a plain column it is the largest line.
   if (idea.highlight && (picture || small)) words.push(text(id(), idea.highlight, { variant: 'badge', align, background: look.accent.background, color: look.accent.color }));
   if (idea.eyebrow) words.push(text(id(), idea.eyebrow, { variant: 'eyebrow', color: look.accentText }));
@@ -267,9 +229,12 @@ export async function createPopupFromBrief(orgId: string, installationId: string
     throw new WebsiteError(400, `The description contains personal data (${found.join(', ')}). Leave out names, contact details and order details.`, 'personal_data');
   }
   // The same check as for any new campaign (own website, turned on, domain verified), before the model is paid for.
-  await withEngageTenant(orgId, (c) => loadInstallationOrigin(c, orgId, installationId));
+  const brand = await withEngageTenant(orgId, async (c) => {
+    await loadInstallationOrigin(c, orgId, installationId);
+    return loadBrandLook(c, orgId, installationId);
+  });
 
-  const prompt = buildPopupPrompt({ language, brief });
+  const prompt = buildPopupPrompt({ language, brief, hasBrandLook: brand !== null });
   if (containsPersonalData(prompt.system) || containsPersonalData(prompt.user)) throw new WebsiteError(422, 'The request contains personal data and was not sent to the AI model', 'personal_data');
   let answer: string;
   try {
@@ -284,7 +249,7 @@ export async function createPopupFromBrief(orgId: string, installationId: string
   const idea = parsePopupIdea(answer);
   const reasons = idea ? popupIdeaProblems(idea, brief) : ['output_not_valid'];
   if (!idea || reasons.length > 0) throw new WebsiteError(422, 'The AI answer did not pass the checks and was not saved', 'ai_rejected', reasons);
-  const design = buildDesign(idea, language, link, picture);
+  const design = buildDesign(idea, language, link, picture, brand);
   if (!validatePopupDesign(design.document).ok) throw new WebsiteError(422, 'The AI answer did not pass the checks and was not saved', 'ai_rejected', ['output_not_valid']);
 
   const campaign = await createPopupCampaign(orgId, installationId, {

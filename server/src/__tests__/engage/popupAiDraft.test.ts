@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../services/ai/gateway.js', () => ({ generateText: vi.fn(), AiBudgetExceededError: class extends Error {} }));
-const { buildDesign, buildPopupPrompt, contrast, parsePopupIdea, popupIdeaProblems } = await import('../../engage/website/popupAiDraft.js');
+const { buildDesign, buildPopupPrompt, parsePopupIdea, popupIdeaProblems } = await import('../../engage/website/popupAiDraft.js');
+const { contrast } = await import('../../engage/website/popupDress.js');
 const { containsPersonalData } = await import('../../engage/copy/personalData.js');
 const { validatePopupDesign } = await import('../../engage/website/popupSchema.js');
 type Idea = import('../../engage/website/popupAiDraft.js').PopupIdea;
