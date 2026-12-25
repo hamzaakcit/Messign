@@ -440,7 +440,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
       const calls = countCalls(q.endpoints);
       await site(q.inst, `mode = 'test'`);
       const r = await app.http(`/website/installations/${q.inst.id}/push-test-send`, { token: q.t.admin, body: { subscriptionId: q.subs[0]!.subscriptionId, title: 'Hi' } });
-      expect(r.json).toEqual({ status: 'accepted' });
+      expect(r.json).toMatchObject({ status: 'accepted' });
       expect(calls.n).toBe(1);
     });
 
@@ -464,7 +464,7 @@ describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () =>
       await sendingOn(t, true);
       process.env.SEND_MODE = 'sandbox';
       const sandbox = await testSend();
-      expect(sandbox.json).toEqual({ status: 'accepted' });
+      expect(sandbox.json).toMatchObject({ status: 'accepted' });
       expect(calls.n).toBe(1);
     });
 

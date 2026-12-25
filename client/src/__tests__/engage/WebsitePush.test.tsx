@@ -43,6 +43,7 @@ function campaign(over: Record<string, unknown> = {}) {
     status: 'scheduled', scheduledAt: '2026-01-01T00:00:00.000Z', timezone: 'UTC', createdAt: '2026-01-01T00:00:00.000Z',
     sendCounts: { queued: 3, sending: 0, accepted: 0, failed: 0, clicked: 0 },
     clicks: { totalClicks: 0, uniqueClickedSends: 0, clickThroughRate: null, byAction: {} },
+    receipts: { received: 0, closed: 0 },
     heldReason: null, expiredSends: 0,
     ...over,
   };
@@ -211,7 +212,7 @@ describe('website push campaigns', () => {
 
   it('expands a campaign to show its send breakdown', async () => {
     mockApi((url, method) => {
-      if (url.includes(`/push-campaigns/${campaign().id}`) && method === 'GET') return json(campaign({ sendCounts: { queued: 1, sending: 0, accepted: 2, failed: 0, clicked: 0 } }));
+      if (url.includes(`/push-campaigns/${campaign().id}`) && method === 'GET') return json(campaign({ sendCounts: { queued: 1, sending: 0, accepted: 2, failed: 0, clicked: 1 }, receipts: { received: 2, closed: 1 } }));
       if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [campaign()] });
       return lists(url, method) ?? json({}, 404);
     });
@@ -219,7 +220,15 @@ describe('website push campaigns', () => {
     await openPush();
     fireEvent.click(within(await screen.findByTestId(`push-campaign-${campaign().id}`)).getByRole('button'));
     const detail = await screen.findByTestId('push-detail');
-    expect(detail).toHaveTextContent('accepted');
+    expect(detail).toHaveTextContent('Waiting1 · 25%');
+    expect(detail).toHaveTextContent('Sent3 · 75%');
+    expect(detail).toHaveTextContent('Reached the browser2 · 67%');
+    expect(detail).toHaveTextContent('Clicked1 · 33%');
+    expect(detail).toHaveTextContent('Closed without a click1 · 33%');
+    expect(screen.getByTestId('push-delivery-note')).toHaveTextContent('can still hide');
+    fireEvent.click(screen.getByTestId('push-help-toggle'));
+    fireEvent.click(screen.getByTestId('push-help-windows'));
+    expect(screen.getByTestId('push-help')).toHaveTextContent('Do not disturb');
     expect(screen.getByTestId('push-cancel')).toBeInTheDocument();
   });
 
@@ -254,5 +263,67 @@ describe('website push campaigns', () => {
 
     expect(await screen.findByTestId('push-held')).toHaveTextContent('Sending is off for your organization');
     expect(screen.getByTestId('push-expired')).toHaveTextContent('2 not sent');
+  });
+
+  describe('after a test', () => {
+    const SUB = '22222222-2222-4222-8222-222222222222';
+    const TEST = '33333333-3333-4333-8333-333333333333';
+    type Progress = { receivedAt: string | null; clickedAt: string | null; closedAt: string | null };
+    const none: Progress = { receivedAt: null, clickedAt: null, closedAt: null };
+
+    async function sendTest(progress: () => Progress, testId: string | null = TEST): Promise<void> {
+      mockApi((url, method) => {
+        if (url.includes('/push-test-candidates')) return json({ candidates: [{ id: SUB, browserHint: 'chrome', createdAt: '2026-01-01T00:00:00.000Z', lastDeliveredAt: null }] });
+        if (url.includes('/push-test-send') && method === 'POST') return json({ status: 'accepted', testId });
+        if (url.includes(`/push-tests/${TEST}`)) return json(progress());
+        if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
+        return lists(url, method) ?? json({}, 404);
+      });
+      renderHub();
+      await openPush();
+      fireEvent.click(screen.getByTestId('push-new'));
+      fireEvent.click(await screen.findByTestId('push-test-open'));
+      fireEvent.change(await screen.findByTestId('push-test-subscription'), { target: { value: SUB } });
+      fireEvent.click(screen.getByTestId('push-test-send'));
+      await screen.findByTestId('push-test-result');
+    }
+
+    it('says when the browser received it, asks whether it was visible, and explains what hides it', async () => {
+      await sendTest(() => ({ ...none, receivedAt: '2026-01-01T00:00:00.000Z' }));
+      await waitFor(() => expect(screen.getByTestId('push-test-result')).toHaveTextContent('The browser received it'));
+      fireEvent.click(await screen.findByTestId('push-seen-no'));
+      fireEvent.click(screen.getByTestId('push-help-mac'));
+      expect(screen.getByTestId('push-help')).toHaveTextContent('System Settings');
+      expect(screen.queryByTestId('push-help-unconfirmed')).not.toBeInTheDocument(); // the browser did its part
+    });
+
+    it('needs no question when the notification was clicked', async () => {
+      await sendTest(() => ({ ...none, receivedAt: '2026-01-01T00:00:00.000Z', clickedAt: '2026-01-01T00:00:05.000Z' }));
+      await waitFor(() => expect(screen.getByTestId('push-test-result')).toHaveTextContent('It works'));
+      expect(screen.queryByTestId('push-seen-no')).not.toBeInTheDocument();
+    });
+
+    it('still asks when nothing can be followed', async () => {
+      await sendTest(() => none, null);
+      expect(screen.getByTestId('push-test-result')).toHaveTextContent('cannot follow');
+      fireEvent.click(screen.getByTestId('push-seen-yes'));
+      expect(screen.getByTestId('push-test-result')).toHaveTextContent('It works');
+      expect(calls.some((c) => c.url.includes('/push-tests/'))).toBe(false);
+    });
+
+    it('does not claim that a silent browser received it, and names the older file', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        await sendTest(() => none);
+        expect(screen.getByTestId('push-test-result')).toHaveTextContent('Waiting for the browser');
+        expect(screen.queryByTestId('push-seen-no')).not.toBeInTheDocument();
+        await vi.advanceTimersByTimeAsync(16_000);
+        await waitFor(() => expect(screen.getByTestId('push-test-result')).toHaveTextContent('has not confirmed'));
+        fireEvent.click(screen.getByTestId('push-seen-no'));
+        expect(screen.getByTestId('push-help-unconfirmed')).toHaveTextContent('current notification file');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

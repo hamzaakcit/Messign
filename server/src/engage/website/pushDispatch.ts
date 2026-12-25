@@ -25,6 +25,9 @@ import { loadVapidKeys, vapidSubject } from './pushVapid.js';
  * since the same consent/subscription revalidation below already runs fresh on every claim regardless of
  * how long a send sat paused.
  *
+ * `receipts` in the payload tells the worker that this server also takes "received" and "closed" (ADR-040). Without it
+ * the worker stays quiet: a server from before it would count them as clicks.
+ *
  * Send switches (ADR-004, `webPushHold` in messaging/gate.ts): campaigns go out only with SEND_MODE=live and the
  * tenant's send_enabled on. Otherwise nothing is claimed and the sends stay `queued`; the switches are read again
  * before every network call. As with a held message, a send more than 24 hours overdue when sending resumes is
@@ -161,12 +164,12 @@ async function dispatchOrganization(orgId: string): Promise<{ accepted: number; 
 
 /**
  * Claims up to SEND_BATCH_PER_ORG rows: due (`queued`, `next_attempt_at` past) or abandoned by a crashed
- * worker (`sending` past its lease). `FOR UPDATE SKIP LOCKED` lets concurrent workers split a batch without
+ * worker (`sending` past its lease). `SKIP LOCKED` lets concurrent workers split a batch without
  * blocking each other, the same concurrency shape dispatch.ts's claim_message already relies on.
  */
 async function claimDueSends(c: PoolClient, orgId: string, installationIds: string[]): Promise<ClaimedSend[]> {
   const ids = await c.query<{ id: string }>(
-    // `FOR UPDATE OF s` locks only website_push_sends rows, never the joined campaign row — an admin
+    // NO KEY, so that a browser's receipt can point at a send that is still in this batch (pushClick.ts). `OF s` locks only website_push_sends rows, never the joined campaign row — an admin
     // pausing or resuming a campaign (a plain UPDATE on website_push_campaigns) never blocks on, or is
     // blocked by, a dispatch tick claiming that campaign's sends, or the reverse.
     `WITH due AS (
@@ -179,7 +182,7 @@ async function claimDueSends(c: PoolClient, orgId: string, installationIds: stri
             OR (s.status = 'sending' AND s.claimed_at < now() - ($2::text || ' seconds')::interval))
         ORDER BY s.next_attempt_at
         LIMIT $3
-        FOR UPDATE OF s SKIP LOCKED
+        FOR NO KEY UPDATE OF s SKIP LOCKED
      )
      UPDATE engage.website_push_sends s
         SET status = 'sending', claimed_at = now(), updated_at = now()
@@ -251,6 +254,7 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     actions: row.actions.length > 0 ? row.actions : undefined,
     clickEndpoint: clickEndpoint ?? undefined,
     clickToken: clickEndpoint ? issueClickToken(row.id, orgId) : undefined,
+    receipts: clickEndpoint ? true : undefined,
   });
 
   if (await pushCampaignHold(c, orgId, row.installation_id)) {

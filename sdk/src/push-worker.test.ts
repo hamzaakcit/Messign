@@ -31,13 +31,13 @@ interface Scope {
   fetchCalls: Array<{ url: string; init: Record<string, unknown> }>;
 }
 
-function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[] } = {}): Scope {
+function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[]; showImpl?: () => Promise<void> } = {}): Scope {
   const scope: Scope = { listeners: new Map(), notifications: [], openedUrls: [], focused: [], fetchCalls: [] };
   const self: Record<string, unknown> = {
     addEventListener: (type: string, fn: (event: unknown) => unknown) => scope.listeners.set(type, fn),
     skipWaiting: async () => undefined,
     location: { origin: ORIGIN },
-    registration: { showNotification: async (title: string, options: Record<string, unknown>) => { scope.notifications.push({ title, options }); } },
+    registration: { showNotification: async (title: string, options: Record<string, unknown>) => { await opts.showImpl?.(); scope.notifications.push({ title, options }); } },
     clients: {
       claim: async () => undefined,
       matchAll: async () => opts.existingClients ?? [],
@@ -77,6 +77,7 @@ describe('push-worker.ts, bundled the same way as the real push-sw.js artifact',
     expect(scope.notifications).toHaveLength(1);
     expect(scope.notifications[0]!.title).toBe('Sale');
     expect(scope.notifications[0]!.options.data).toEqual({ url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123' });
+    expect(scope.fetchCalls).toHaveLength(0); // no `receipts`: an older server would count a report as a click
   });
 
   it('drops the click endpoint/token pair when only one of the two is present', async () => {
@@ -133,5 +134,30 @@ describe('push-worker.ts, bundled the same way as the real push-sw.js artifact',
     const scope = run(worker, { existingClients: [client] });
     await fire(scope, 'notificationclick', { action: '', notification: { close: () => undefined, data: { url: '/sale' } } });
     expect(scope.openedUrls).toEqual([]); // focused the existing client instead
+  });
+
+  const RECEIPTS = { url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123', receipts: true };
+
+  it('reports "received" once the browser took the notification, when the server asks for receipts', async () => {
+    const scope = run(worker);
+    await fire(scope, 'push', { data: { json: () => ({ title: 'Sale', ...RECEIPTS }) } });
+    expect(scope.notifications).toHaveLength(1);
+    expect(scope.fetchCalls.map((c) => JSON.parse(String(c.init.body)))).toEqual([{ token: 'tok123', event: 'received' }]);
+  });
+
+  it('does not report "received" when the browser refused to show it, and a failed report breaks nothing', async () => {
+    const refused = run(worker, { showImpl: async () => { throw new TypeError('no permission'); } });
+    await expect(fire(refused, 'push', { data: { json: () => ({ title: 'Sale', ...RECEIPTS }) } })).rejects.toThrow();
+    expect(refused.fetchCalls).toHaveLength(0);
+    const offline = run(worker, { fetchImpl: async () => { throw new Error('network down'); } });
+    await fire(offline, 'push', { data: { json: () => ({ title: 'Sale', ...RECEIPTS }) } });
+    expect(offline.notifications).toHaveLength(1);
+  });
+
+  it('reports a close, but only when the server asks for receipts', async () => {
+    const scope = run(worker);
+    await fire(scope, 'notificationclose', { notification: { data: RECEIPTS } });
+    await fire(scope, 'notificationclose', { notification: { data: { ...RECEIPTS, receipts: undefined } } });
+    expect(scope.fetchCalls.map((c) => JSON.parse(String(c.init.body)))).toEqual([{ token: 'tok123', event: 'closed' }]);
   });
 });

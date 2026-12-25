@@ -81,12 +81,12 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-02.
+Detail: `popup-push-journey-roadmap.md`. Next: PX-03.
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
-| PX-01 | AI pop-ups that look designed | P0 | done (2026-12-25, ADR-039; to be tried with the real model once live) | Layouts, pictures, fonts and sizes; readable on phone and computer |
-| PX-02 | Push: seen, not just accepted; help when a test is not visible | P0 | todo | A push hidden by the computer is explained on the screen |
+| PX-01 | AI pop-ups that look designed | P0 | done (2026-12-25, ADR-039; tried with the real model on messign.com) | Layouts, pictures, fonts and sizes; readable on phone and computer |
+| PX-02 | Push: seen, not just accepted; help when a test is not visible | P0 | done (2026-12-25, ADR-040; migration 171 before the merge) | A push hidden by the computer is explained on the screen |
 | PX-03 | Brand look per website | P1 | todo | A new pop-up carries the brand without being asked |
 | PX-04 | AI: three versions, then changes in words | P1 | todo | From description to a pop-up they like, without the properties panel |
 | PX-05 | Templates you can see, redrawn, TR and EN | P1 | todo | Every card shows what the visitor will see |

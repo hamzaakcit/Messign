@@ -21,7 +21,7 @@ import {
   cancelPushCampaign, createPushCampaign, estimatePushAudience, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type CreatePushCampaignInput,
 } from './pushCampaigns.js';
-import { listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
+import { getTestSendProgress, listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
   activatePopupCampaign, archivePopupCampaign, createPopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaign,
   listPopupCampaignVersions, listPopupCampaigns, pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant,
@@ -349,6 +349,14 @@ websiteAdminRouter.post('/installations/:id/push-test-send', requireEngageUser, 
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await sendTestPushNotification(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as SendTestPushInput));
+  });
+});
+
+websiteAdminRouter.get('/installations/:id/push-tests/:testId', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.testId ?? '')) throw new WebsiteError(400, 'Invalid test', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getTestSendProgress(req.engageUser!.organizationId, req.params.id!, req.params.testId!));
   });
 });
 
