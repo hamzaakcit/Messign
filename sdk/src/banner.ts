@@ -284,9 +284,25 @@ function escapeForLabel(value: string): string {
   return value;
 }
 
+/** Waits before asking for the policy again. Together they outlast the server's one-minute limits. */
+const POLICY_RETRY_MS = [2_000, 15_000, 60_000];
+
+/** Without the policy there is no bar, and the visitor is never asked. So a refusal that may pass is tried again. */
+async function policyWithRetry(host: BannerHost): Promise<PolicyFetch> {
+  let policy = await host.fetchPolicy();
+  for (const delay of POLICY_RETRY_MS) {
+    if (policy.kind !== 'unavailable' || !policy.passing) break;
+    host.debug('consentBanner', { result: 'retry' });
+    // Up to a quarter longer, so that visitors refused together do not all come back together.
+    await new Promise<void>((resolve) => { setTimeout(resolve, delay * (1 + Math.random() / 4)); });
+    policy = await host.fetchPolicy();
+  }
+  return policy;
+}
+
 /** Shows the bar and gives back the way to change its language, or null when there is nothing to show. */
 export async function mountConsentBanner(host: BannerHost, options: BannerOptions): Promise<((locale: BannerLocale) => void) | null> {
-  const policy = await host.fetchPolicy();
+  const policy = await policyWithRetry(host);
   if (policy.kind !== 'published') {
     host.debug('consentBanner', { result: policy.kind === 'absent' ? 'unpublished' : 'unavailable' });
     return null;

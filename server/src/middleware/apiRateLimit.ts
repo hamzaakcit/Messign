@@ -20,6 +20,7 @@
 import type { Request, RequestHandler } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { skipsGlobalApiLimit } from '../engage/rateLimit.js';
+import { clientAddress } from '../engage/clientAddress.js';
 
 export interface ApiLimits {
   /** Requests a minute per address, counted before any token is checked. */
@@ -43,8 +44,8 @@ export function limitsFor(isDev: boolean): ApiLimits {
 const MESSAGE = { error: 'Too many requests' };
 
 /** Whose bucket this request counts against: the verified person, otherwise the address. */
-export function rateLimitKey(req: Pick<Request, 'userId' | 'ip'>): string {
-  return req.userId ? `user:${req.userId}` : `ip:${ipKeyGenerator(req.ip ?? '')}`;
+export function rateLimitKey(req: Pick<Request, 'userId' | 'ip'> & Partial<Pick<Request, 'headers'>>): string {
+  return req.userId ? `user:${req.userId}` : `ip:${ipKeyGenerator(clientAddress(req))}`;
 }
 
 /** Mount first, before `optionalJwt`. */
@@ -52,8 +53,18 @@ export function createFloodLimiter(limits: ApiLimits): RequestHandler {
   return rateLimit({
     windowMs: 60_000,
     limit: limits.flood,
-    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+    keyGenerator: (req) => ipKeyGenerator(clientAddress(req)),
     message: MESSAGE,
+  });
+}
+
+/** For `/api/auth/login`: tries per address in a quarter of an hour. */
+export function createLoginLimiter(isDev: boolean): RequestHandler {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: isDev ? 100 : 10,
+    keyGenerator: (req) => ipKeyGenerator(clientAddress(req)),
+    message: { error: 'Too many login attempts' },
   });
 }
 

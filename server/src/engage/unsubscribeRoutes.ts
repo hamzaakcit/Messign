@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { clientAddress } from './clientAddress.js';
 import { createKeyRateLimiter } from './rateLimit.js';
 import { describeError, logError, logInfo } from './log.js';
 import { applyUnsubscribe, getUnsubscribeInfo, verifyUnsubscribeToken, type UnsubscribeContext, type UnsubscribeVia } from './unsubscribe.js';
@@ -23,7 +24,7 @@ export const unsubscribeRouter = Router();
 const perClient = createKeyRateLimiter({
   limit: Number(process.env.ENGAGE_UNSUBSCRIBE_RATE_LIMIT) > 0 ? Number(process.env.ENGAGE_UNSUBSCRIBE_RATE_LIMIT) : 60,
   windowMs: 60_000,
-  key: (req) => req.ip || req.socket.remoteAddress || 'unknown',
+  key: clientAddress,
 });
 
 /**

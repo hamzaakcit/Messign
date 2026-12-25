@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-25 · Request limits count each visitor, and the consent bar tries again
+- **Why:** on messign.com the consent bar and the pop-ups went missing after about twenty quick page views. All visitors shared the same few counters, because the server counted Railway's address instead of theirs. Sign-in tries were shared the same way.
+- **Done:** every limit per address uses the visitor's own address (ADR-038). The reads each page view makes have more room. The bar asks again after a refusal instead of staying away for that page.
+- **Check after the deploy:** one computer uses one counter, and a made-up `X-Real-IP` does not change it.
+- **Before a large shop goes live:** set the limits per website from measured traffic, the daily resolve limit too.
+- No migration, no new setting.
+
 ## 2026-12-25 · Pop-ups keep working right after a site update (WP 8P)
 - **Why:** after a deploy that changed the pop-up code, a visitor who had been on the site in the last five minutes saw no pop-ups: the browser still had the old Messign file, which asked for a pop-up file that was gone. Every shop with Messign was affected.
 - **Done:** browsers keep the pop-up file as they keep the main one, and the site code falls back to the current pop-up file under a fixed name (ADR-028, point 7).
