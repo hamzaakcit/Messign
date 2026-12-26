@@ -2,6 +2,7 @@
  * Ingestion API v1 (WP-08) on real Postgres, through the real HTTP stack and the non-bypass engage role.
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@localhost:5432/scratch npx vitest run src/__tests__/engage
  */
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, type TestApp } from './helpers/httpApp.js';
@@ -188,6 +189,34 @@ describe.skipIf(!adminUrl)('ingestion API v1 (real Postgres, non-bypass role)', 
       const r = await track(keyA, [e, e]);
       expect(r.json).toMatchObject({ accepted: 1, duplicates: 1 });
       expect(await eventCount(A, e.client_event_id)).toBe(1);
+    });
+
+    it('two batches with the same events at the same moment, in opposite order, both succeed and store each event once, in the order sent', async () => {
+      const ext = `p-${u()}`;
+      await upsert(keyA, { external_id: ext });
+      const batch = Array.from({ length: 200 }, () => ev(ext));
+      const answers = await Promise.all([track(keyA, batch), track(keyA, [...batch].reverse()), track(keyA, batch)]);
+      expect(answers.map((r) => r.status)).toEqual([200, 200, 200]);
+      expect(answers.reduce((n, r) => n + Number(r.json.accepted), 0)).toBe(200);
+      expect(answers.reduce((n, r) => n + Number(r.json.duplicates), 0)).toBe(400);
+      const more = Array.from({ length: 50 }, () => ev(ext));
+      expect((await track(keyA, [batch[0], ...more])).json).toMatchObject({ accepted: 50, duplicates: 1 });
+      const rows = await sql(A, `SELECT k.client_event_id FROM engage.trigger_outbox o JOIN engage.event_keys k ON k.event_id = o.event_id AND k.organization_id = o.organization_id
+                                  WHERE k.client_event_id = ANY($1) ORDER BY o.id`, [more.map((e) => e.client_event_id)]);
+      expect(rows.rows.map((r) => r.client_event_id)).toEqual(more.map((e) => e.client_event_id));
+    });
+
+    it('the work does not grow with the batch: 500 events need as few statements as one (WP-32)', async () => {
+      const ext = `p-${u()}`;
+      await upsert(keyA, { external_id: ext });
+      const { trackEvents } = await import('../../engage/ingest.js');
+      const query = vi.spyOn(pg.Client.prototype, 'query');
+      try {
+        const statements = async (n: number) => { query.mockClear(); await trackEvents(A, Array.from({ length: n }, () => ev(ext))); return query.mock.calls.length; };
+        const one = await statements(1);
+        expect(one).toBeLessThan(12);
+        expect(await statements(500)).toBe(one);
+      } finally { query.mockRestore(); }
     });
 
     it('rejects bad events individually and leaves no trace of them, keeping the good ones', async () => {

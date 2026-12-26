@@ -7,7 +7,7 @@ import type { SegmentCondition, SegmentDefinition } from './definition.js';
  * behaviour of the journey condition evaluator (journeys/conditions.ts); a test runs both on the same data.
  *
  * The statement works over p (engage.profiles), o (per-customer order totals, one scan of the tenant's order_completed
- * events up to the evaluation time $2), and the customer's marketing consent state per channel and active contact details, each
+ * events up to the evaluation time $2; left out when no condition reads orders), and the customer's marketing consent state per channel and active contact details, each
  * read by a subquery on its own primary-key or unique index.
  */
 
@@ -112,10 +112,8 @@ WITH o AS (
             FROM engage.events WHERE organization_id = $1 AND name = 'order_completed' AND occurred_at <= $2::timestamptz) e
    GROUP BY e.profile_id)`;
 
-const FROM = `
-  FROM engage.profiles p
-  LEFT JOIN o ON o.profile_id = p.id
- WHERE p.organization_id = $1 AND p.erased_at IS NULL`;
+const readsOrders = (c: SegmentCondition): boolean =>
+  ('all' in c ? c.all.some(readsOrders) : 'any' in c ? c.any.some(readsOrders) : 'not' in c ? readsOrders(c.not) : c.field.startsWith('orders.'));
 
 export type SegmentQueryMode = { mode: 'count' } | { mode: 'sample'; limit: number } | { mode: 'ids'; afterId: string | null; limit: number };
 
@@ -123,12 +121,18 @@ export type SegmentQueryMode = { mode: 'count' } | { mode: 'sample'; limit: numb
 export function buildSegmentQuery(definition: SegmentDefinition, orgId: string, at: Date, q: SegmentQueryMode): { text: string; params: unknown[] } {
   const c = compileCondition(definition.where, 3);
   const params: unknown[] = [orgId, at.toISOString(), ...c.params];
+  // Adding up a large shop's orders is most of the work, so only for a segment that asks about them.
+  const orders = readsOrders(definition.where);
+  const withOrders = orders ? `${ORDERS_CTE}\n` : '';
+  const from = `
+  FROM engage.profiles p${orders ? '\n  LEFT JOIN o ON o.profile_id = p.id' : ''}
+ WHERE p.organization_id = $1 AND p.erased_at IS NULL${orders ? '' : ' AND $2::timestamptz IS NOT NULL'}`;
   const cond = `AND (${c.where})`;
-  if (q.mode === 'count') return { text: `${ORDERS_CTE}\nSELECT count(*)::int AS n ${FROM} ${cond}`, params };
+  if (q.mode === 'count') return { text: `${withOrders}SELECT count(*)::int AS n ${from} ${cond}`, params };
   if (q.mode === 'sample') {
     params.push(Math.min(Math.max(Math.trunc(q.limit), 1), 100));
-    return { text: `${ORDERS_CTE}\nSELECT p.id, p.external_id ${FROM} ${cond} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`, params };
+    return { text: `${withOrders}SELECT p.id, p.external_id ${from} ${cond} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`, params };
   }
   params.push(q.afterId, Math.min(Math.max(Math.trunc(q.limit), 1), 5000));
-  return { text: `${ORDERS_CTE}\nSELECT p.id ${FROM} ${cond} AND ($${params.length - 1}::uuid IS NULL OR p.id > $${params.length - 1}::uuid) ORDER BY p.id LIMIT $${params.length}`, params };
+  return { text: `${withOrders}SELECT p.id ${from} ${cond} AND ($${params.length - 1}::uuid IS NULL OR p.id > $${params.length - 1}::uuid) ORDER BY p.id LIMIT $${params.length}`, params };
 }
