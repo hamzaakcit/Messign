@@ -23,3 +23,5 @@ Second work-object proof: [journey timing study](./journey.html?lang=en&state=ho
 Mobile journey review density follow-up: [source-matched EN/TR comparison and critical review](./JOURNEY_REVIEW_REFINEMENT.md). The complete route map is optional after the version difference and disabled execution reasons.
 
 Cross-work quality gate: [email and journey comparison, measured bounds and new EN/TR evidence](./QUALITY_GATE_REVIEW.md). The journey editor now distinguishes an unchanged draft from an unsaved local timing choice. Final visual baseline remains open.
+
+Temporal focus follow-up: [the selected wait now shows a clearly labeled possible draft alternative on desktop](./TEMPORAL_FOCUS_REVIEW.md), with before/after EN/TR captures. This remains an unapproved isolated candidate.

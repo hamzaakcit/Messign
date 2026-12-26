@@ -420,3 +420,7 @@ Two isolated Paper layouts, Decision Margin and Open Table, were rendered from s
 ## Sprint 06 cross-work quality gate · 2026-12-26
 
 Compared the photograph-hidden email Working Folio with the journey timing artifact as two manifestations of Artifact Desk / Paper. Both attach Lucy's bounded evidence to selected content, expose record identity and retain an explicit draft/review/execution boundary. The compact desktop journey Home now brings the supporting records into the first viewport; its route map still has broad unoccupied space and its visual character remains quieter than the email. The unchanged journey edit state no longer falsely claims an unsaved choice. See `evidence/sprint-06/refine/study/decision-desk-v2/QUALITY_GATE_REVIEW.md` for before/after EN/TR captures, measurements and limits. This is not owner approval of the final visual baseline; Sprint 07 remains paused.
+
+## Sprint 06 temporal focus · 2026-12-26
+
+A desktop-only marker places `POSSIBLE DRAFT WAIT · 48 hours` within the selected 24-hour journey step, using its previously empty area for the actual decision. The user still chooses and saves in the editor; active v1 stays unchanged. Mobile retains the lean first frame. The visual improves the relation between artifact and Lucy's question but risks suggesting that the blue alternative is already chosen. See `evidence/sprint-06/refine/study/decision-desk-v2/TEMPORAL_FOCUS_REVIEW.md`. This is a candidate, not final baseline approval.

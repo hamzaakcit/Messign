@@ -28,6 +28,7 @@ const fs = require('fs');
         metrics.push({name,...m});
       };
       await check('home');
+      if (viewport==='desktop' && (await page.locator('.journey-home .timing-possibility').innerText()).includes(lang==='tr'?'OLASI TASLAK BEKLEME':'POSSIBLE DRAFT WAIT') === false) throw Error(`${lang}: possible wait not explicitly labeled`);
       await page.locator('.journey-heading .primary').click();
       if (!page.url().includes('state=edit') || !await page.locator('#save-journey').isDisabled() || !(await page.locator('.journey-heading>.label').innerText()).includes(lang==='tr'?'AKTİF DEĞİL':'NOT ACTIVE')) throw Error(`${lang}-${viewport}: editor did not open as an unchanged draft`);
       await page.locator('input[value="48"]').check();
@@ -63,6 +64,7 @@ const fs = require('fs');
       }
       await page.locator('.journey-heading .back').click();
       if (!(await page.locator('.journey-lucy').innerText()).includes(lang==='tr'?'48 saat':'48 hours')) throw Error(`${lang}-${viewport}: saved Home did not resume draft`);
+      if (await page.locator('.journey-home .timing-possibility').count()) throw Error(`${lang}-${viewport}: saved draft still proposes its own wait as a possibility`);
       await check('saved-home');
       await page.goto(`${root}?lang=${lang}&state=edit`);
       if (!page.url().includes('state=review')) throw Error(`${lang}-${viewport}: saved v2 reopened as an unsaved editor`);
