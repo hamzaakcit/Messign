@@ -326,3 +326,7 @@ The selected journey wait now displays the possible 48-hour draft alternative be
 - The possible 48-hour journey wait moved out of the cobalt selected 24-hour node into a neutral, explicitly `NOT SELECTED` row on desktop. The edit choice now has a localized assistive-technology status announcement for unchanged, unsaved and reverted states. Active v1 remains unchanged.
 - The source-matched EN/TR email and journey Home, Edit and Review comparison is in `evidence/sprint-06/refine/study/decision-desk-v2/HOLISTIC_QUALITY_REVIEW.md`. Journey 32-state and email 24-state capture walkthroughs passed; 24 automated axe samples reported no WCAG A/AA violations.
 - Actual first-time comprehension, native zoom, screen reader and physical-device checks remain open. Artifact Desk / Paper is selected, not finally approved. Sprint 07, production UI, merge and deployment remain paused.
+
+## Sprint 06 comprehension gate prepared · 2026-12-26
+
+The isolated email and journey prototypes were checked at 720 × 450 equivalent reflow without horizontal overflow. CSS zoom alone did not reproduce browser zoom and is not counted as native zoom evidence. A task-based EN/TR first-view comprehension, native zoom, screen-reader and physical-device protocol is in `evidence/sprint-06/refine/study/decision-desk-v2/COMPREHENSION_GATE.md`. No participants were contacted or scores claimed. Final visual baseline and Sprint 07 remain open.
