@@ -29,6 +29,13 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     await seedPushSubscribers(f.admin, site, people, name);
     return site;
   }
+  /** With fresh statistics: when other test files have just removed all their shops, Postgres can hold these tables for empty,
+   * and looks up every handful by reading the whole audience, thousands of times slower. */
+  async function campaign(s: SeededSite, due?: string): Promise<string> {
+    const id = await seedPushCampaign(f.admin, s, due);
+    await f.admin.query('ANALYZE engage.website_push_sends, engage.website_push_subscriptions, engage.website_consent_state, engage.website_visitors');
+    return id;
+  }
   /** The push service: takes `ms`, and `answer` may refuse the nth call or do something in the middle of a run. */
   function service(ms: number, answer: (n: number, who: string) => unknown = () => undefined): { calls: number } {
     const seen = { calls: 0 };
@@ -64,7 +71,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
   describe('a big audience', () => {
     it('is finished in one run, also when it has only a minute left before it expires', async () => {
       const s = await shop('big', 3000); // at 50 a minute: an hour, and nearly all of them expired
-      const id = await seedPushCampaign(f.admin, s, `now() - interval '23 hours 59 minutes'`);
+      const id = await campaign(s, `now() - interval '23 hours 59 minutes'`);
       service(5);
       expect(await run(s)).toEqual({ organizations: 1, accepted: 3000, failed: 0 });
       expect(await result(id)).toEqual({ accepted: 3000 });
@@ -76,7 +83,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     }, 60_000);
     it('stops when the time is up, and the next run goes on', async () => {
       const s = await shop('long', 400);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       service(100);
       await runPushDispatch({ onlyOrganizations: [s.org], budgetMs: 700 });
       const first = await result(id);
@@ -89,7 +96,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('is moved to the morning at once when night has begun', async () => {
       const s = await shop('night', 1000);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       await f.admin.query(
         `UPDATE engage.website_installations SET push_quiet_start = (now() AT TIME ZONE 'Europe/Istanbul' - interval '1 hour')::time, push_quiet_end = (now() AT TIME ZONE 'Europe/Istanbul' + interval '1 hour')::time WHERE id = $1`, [s.installationId]);
       const seen = service(0);
@@ -102,7 +109,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
   describe('a fair share', () => {
     it('one notification of a small shop leaves while the campaign of a big one is running', async () => {
       const [big, small] = [await shop('big', 1500), await shop('small', 1)];
-      const id = await seedPushCampaign(f.admin, big);
+      const id = await campaign(big);
       service(100, async (n) => { if (n === 100) await seedPushCampaign(f.admin, small); });
       await run(big, small);
       expect(got).toHaveLength(1501);
@@ -112,7 +119,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('shops that send at the same time take turns', async () => {
       const sites = [await shop('a', 600), await shop('b', 600), await shop('c', 600)];
-      for (const s of sites) await seedPushCampaign(f.admin, s);
+      for (const s of sites) await campaign(s);
       service(20);
       await run(...sites);
       const half = got.slice(0, 900);
@@ -121,7 +128,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('a shop with three campaigns gets no more than a shop with one', async () => {
       const [three, one] = [await shop('three', 500), await shop('one', 600)];
-      for (const s of [three, three, three, one]) await seedPushCampaign(f.admin, s);
+      for (const s of [three, three, three, one]) await campaign(s);
       service(20);
       await run(three, one);
       expect(got.slice(0, 800).filter((x) => x.startsWith('one')).length).toBeGreaterThan(300); // a quarter would be 200
@@ -129,11 +136,11 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('a shop whose sending is off, and a paused campaign, take nobody\'s place', async () => {
       const [off, on] = [await shop('off', 300), await shop('on', 30)];
-      const held = await seedPushCampaign(f.admin, off);
+      const held = await campaign(off);
       await f.admin.query(`UPDATE engage.tenant_settings SET send_enabled = false WHERE organization_id = $1`, [off.org]);
-      const paused = await seedPushCampaign(f.admin, on);
+      const paused = await campaign(on);
       await pausePushCampaign(on.org, on.installationId, paused);
-      const id = await seedPushCampaign(f.admin, on);
+      const id = await campaign(on);
       service(0);
       expect(await run(off, on)).toEqual({ organizations: 1, accepted: 30, failed: 0 });
       expect([await result(held), await result(paused), await result(id)]).toEqual([{ queued: 300 }, { queued: 30 }, { accepted: 30 }]);
@@ -143,7 +150,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
   describe('in the middle of a campaign', () => {
     it('pausing stops it within a moment, and resuming sends the rest once', async () => {
       const s = await shop('p', 800);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       let at = 0;
       const seen = service(30, async (n) => { if (n === 200) { await pausePushCampaign(s.org, s.installationId, id); at = seen.calls; } });
       await run(s);
@@ -157,7 +164,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('cancelling stops it, and what was to be tried again is closed too', async () => {
       const s = await shop('c', 800);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       const seen = service(30, async (n) => {
         if (n === 200) await cancelPushCampaign(s.org, s.installationId, id);
         if (n > 200 && n % 2 === 0) { await new Promise((r) => { setTimeout(r, 200); }); refuse(503); }
@@ -172,7 +179,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('a switch turned off stops it: SEND_MODE at once, the shop\'s own within a moment', async () => {
       const s = await shop('w', 600);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       let at = 0;
       let seen = service(20, (n) => { if (n === 150) { process.env.SEND_MODE = 'sandbox'; at = n; } });
       await run(s);
@@ -189,7 +196,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('a server that shuts down records what is on its way and starts nothing new', async () => {
       const s = await shop('d', 500);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       const seen = service(50, (n) => { if (n === 100) stopDispatching(); });
       await run(s);
       expect(seen.calls).toBeLessThanOrEqual(100 + ON_THE_WAY);
@@ -200,7 +207,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
   describe('never twice', () => {
     it('when three servers send at the same moment', async () => {
       const s = await shop('t', 1200);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       service(10);
       const runs = await Promise.all([run(s), run(s), run(s)]);
       expect(runs.filter((r) => r.accepted > 0).length).toBeGreaterThan(1);
@@ -210,7 +217,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     });
     it('when a server stops in the middle: what it had handed over is closed, not sent again, and the rest goes out', async () => {
       const s = await shop('x', 40);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       // The hand-over is committed before the call: this is what a second server sees, and what is left after a crash.
       let during: Record<string, unknown> | null = null;
       service(0, async (n) => {
@@ -219,7 +226,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
       await run(s);
       expect(during).toEqual({ n: 1 });
 
-      const next = await seedPushCampaign(f.admin, s);
+      const next = await campaign(s);
       const left = (handedOver: string, n: number) => f.admin.query(
         `UPDATE engage.website_push_sends SET status = 'sending', claimed_at = now() - interval '3 minutes', handed_over_at = ${handedOver}
           WHERE id IN (SELECT id FROM engage.website_push_sends WHERE campaign_id = $1 AND status = 'queued' LIMIT ${n})`, [next]);
@@ -233,7 +240,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
     it('and a visitor gets no more than the weekly limit, but the place of a push that failed goes to the next one', async () => {
       const s = await shop('l', 60);
       await f.admin.query(`UPDATE engage.website_installations SET push_weekly_max = 1 WHERE id = $1`, [s.installationId]);
-      const ids = [await seedPushCampaign(f.admin, s), await seedPushCampaign(f.admin, s), await seedPushCampaign(f.admin, s)];
+      const ids = [await campaign(s), await campaign(s), await campaign(s)];
       const tried = new Set<string>();
       service(15, (_n, who) => { if (Number(who.split('-')[1]) < 10 && !tried.has(who)) { tried.add(who); refuse(503); } });
       await Promise.all([run(s), run(s)]);
@@ -248,7 +255,7 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
   describe('a push service in trouble', () => {
     it('does not cost the audience its notification: the campaign stops after a few and goes on later', async () => {
       const s = await shop('e', 500);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       const seen = service(0, () => refuse(503));
       await run(s);
       expect(seen.calls).toBe(10);
@@ -258,25 +265,28 @@ describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
       await run(s);
       expect(await result(id)).toEqual({ accepted: 500 });
     });
-    it('"too fast" slows the campaign down to one at a time, and then it speeds up again', async () => {
-      const s = await shop('f', 400);
-      await seedPushCampaign(f.admin, s);
-      let open = 0;
-      const most: number[] = [];
-      const seen = service(20, async (n) => {
-        most.push(++open);
-        setTimeout(() => { open--; }, 20);
+    it('"too fast" slows the campaign down to one at a time at once, and then it speeds up again', async () => {
+      const s = await shop('f', 412); // 1 + 2 + 4 + 8 + 16 twice, and 14 full handfuls
+      const id = await campaign(s);
+      service(20, async (n) => {
         if (n === 200) refuse(429);
+        // Its neighbours in the handful take their time: the campaign must not wait for them to hear it.
+        if (n === 199 || n === 201) await new Promise((r) => { setTimeout(r, 700); });
       });
       await run(s);
-      expect(seen.calls).toBe(400);
-      expect(Math.max(...most.slice(0, 200))).toBeGreaterThan(40);
-      // One went out, and the next only after its answer. At full pace that never happens.
-      expect(most.slice(200, 340).some((x, i, a) => x === 1 && a[i + 1] === 1)).toBe(true);
+      expect(await result(id)).toEqual({ accepted: 411, 'queued rate_limited': 1 });
+      // A handful is taken in one transaction, so its sends have the same time. Sizes, not a clock: how much overlaps depends on
+      // the speed of the machine. (The refused one went back to the queue, so its handful counts 24.)
+      const sizes = (await f.admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM engage.website_push_sends WHERE campaign_id = $1 AND handed_over_at IS NOT NULL GROUP BY handed_over_at ORDER BY handed_over_at`, [id])).rows.map((r) => r.n);
+      // Two handfuls side by side after "too fast" would show here as a size that comes twice.
+      expect(sizes.filter((n) => n < 24)).toEqual([1, 2, 4, 8, 16, 1, 2, 4, 8, 16]);
+      const before = sizes.slice(0, sizes.lastIndexOf(1)).reduce((sum, n) => sum + n, 0);
+      expect(before).toBeLessThan(200 + ON_THE_WAY); // nothing new at full pace after the answer
     });
     it('a missing key is this server\'s fault: nobody is sent to, and nobody loses the subscription', async () => {
       const s = await shop('k', 50);
-      const id = await seedPushCampaign(f.admin, s);
+      const id = await campaign(s);
       await f.admin.query(`UPDATE engage.website_push_subscriptions SET key_id = 'gone' WHERE installation_id = $1`, [s.installationId]);
       const seen = service(0);
       await run(s);
