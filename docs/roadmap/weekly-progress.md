@@ -11,6 +11,23 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Owner steps:** migration 176 (two indexes; before or after the deploy, both servers run with and without it). Before a large shop goes live: the website limits from the report, checked against the shop's analytics.
 - **Not done:** nothing measured on Railway or with a real provider.
 
+## 2026-12-26 · Push campaigns reach a big audience in minutes (after PX-07)
+- **Why:** push went out at 50 per shop per minute, one at a time. 1,240 subscribers took 25 minutes, and of an audience above about 72,000 the rest was dropped as a day late.
+- **Done (ADR-047):** the server now sends for 50 of every 60 seconds, up to 100 at a time, and shares its time between the shops. Consent, quiet hours and the weekly limit are still decided right before each send.
+- **Measured (local, stand-in for the push service):** 100,000 subscribers all got theirs in 157 seconds of sending, so a little over 3 minutes in real time. None was dropped, none went out twice. The old job sent 50 in a run. Numbers: `docs/quality/push-pace.md`.
+- **Found and fixed:** a server that stopped in the middle of a campaign made up to 50 people get it twice. Now nobody gets it twice; after a crash up to 100 may get nothing, and the campaign counts them under "Not sent".
+- **Changed:** after pausing, cancelling or switching off, up to 100 notifications that are already on their way still leave (before: up to 50 after a pause, 1 after a switch).
+- **Owner step:** migration 175 before the merge, after 174. The live server runs unchanged on it.
+- **Not done:** not tried on Railway or with real push services.
+
+## 2026-12-26 · Push leaves people in peace: quiet hours and a weekly limit (PX-07)
+- **Why:** a campaign went out at any hour, and nothing stopped ten in a week. People then block notifications for good.
+- **Done (ADR-046):** nothing arrives from 22:00 to 09:00 on the visitor's own clock, and one subscriber gets at most three campaigns in seven days. Both can be changed per website on the Push screen. Before sending, the screen says how many are left out and how many get it in the morning; the campaign shows both afterwards. A scheduled campaign can go out at the same hour on each visitor's own clock.
+- **Found and fixed, in a pull request of its own:** when several visitors arrived at the same moment and one turned notifications on, requests ended with a 500. Eight at once: most failed. Now none.
+- **Owner step:** migration 174 before the merge.
+- **Found, not fixed:** push goes out at 50 per shop per minute, and what is a day late is dropped. An audience above about 72,000 would not be reached in full.
+- **Not done:** subscribers from before today have no time zone of their own; for them the shop's counts.
+
 ## 2026-12-26 · A push composer instead of a form (PX-06)
 - **Why:** the form asked for picture addresses and an "action id", sent to everyone without a question, and could not keep an unfinished text.
 - **Done (ADR-045):** write with AI (three texts to choose from), icon and picture from the library, up to two buttons with a label and a page of their own, previews for Mac, Windows, Android and iPhone that leave out what the device leaves out, drafts, and "Send to 1,240 subscribers now?" before anything goes.

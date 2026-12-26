@@ -365,6 +365,10 @@ slices — order is a judgment call, not a dependency chain except where noted:
 
 ## 14b. 7c additions (2026-11-30)
 
+> **Since ADR-047 (2026-12-26)** the dispatcher works differently from what sections 14b, 14f and the reviews below say:
+> `takeHandful` and `recordResults` (`pushHandful.ts`) replace `claimDueSends` and `processSend`, `engage.due_push_lanes`
+> replaces `website_push_dispatch_work`, and a send that a crashed server had handed over is closed, not sent again.
+
 - **Delivery landed:** `server/src/engage/website/pushDispatch.ts`, a pg-boss job (every minute —
   `services/jobQueue.ts`'s `ENGAGE_WEBSITE_PUSH_DISPATCH`) that claims due rows from the new
   `engage.website_push_sends` table and sends them via `web-push`, using the `engage.website_push_dispatch_work`
@@ -456,7 +460,7 @@ slices — order is a judgment call, not a dependency chain except where noted:
   restore-check timeout, unrelated to anything this phase changed. Server typecheck clean.
 - **Not done:** `push_clicked` (§14b, still deferred), 7e (the campaign builder + reporting dashboard UI),
   pause/resume, and campaign scheduling in a tenant's own local time (`scheduledAt` is accepted as an
-  absolute timestamp; `timezone` is stored for display only, not used in any conversion math this phase).
+  absolute timestamp; `timezone` was stored for display only; since ADR-046 it is the zone of the hour when a campaign goes out on each visitor's own clock).
 
 ## 14d. 7e additions (2026-11-30)
 

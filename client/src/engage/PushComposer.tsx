@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Send, Sparkles, X } from 'lucide-react';
 import {
-  deletePushDraft, estimatePushAudience, getBrandLook, listPushTestSendCandidates, savePushDraft, sendPushDraft, sendTestPushNotification,
-  type PushText, type SendTestPushInput, type WebsiteInstallation,
+  deletePushDraft, estimatePushAudience, getBrandLook, getPushLimits, listPushTestSendCandidates, pushLimitsKey, savePushDraft, sendPushDraft, sendTestPushNotification,
+  type AudienceRule, type PushEstimate, type PushText, type SendTestPushInput, type WebsiteInstallation,
 } from './websiteApi';
 import { AudienceBuilder, audienceRuleFrom, conditionIssue } from './audienceBuilder';
 import { brandLookKey } from './WebsiteLook';
 import { ImagePropertyField } from './popupEditor/propertyControls';
-import { EMPTY_FORM, MAX_BUTTONS, pageAddress, pushContent, pushFormProblem, pushInput, type PushForm } from './pushForm';
+import { EMPTY_FORM, MAX_BUTTONS, myTimeZone, pageAddress, pushContent, pushFormProblem, pushInput, pushTarget, type PushForm } from './pushForm';
 import { PushAiTexts } from './PushAiTexts';
 import { PushPreview } from './PushPreview';
 import { TestFollowUp } from './pushVisibility';
@@ -39,7 +39,17 @@ function PushError({ error }: { error: unknown }): JSX.Element | null {
   return friendly ? <p role="alert" className="text-sm text-red-600">{friendly}</p> : <ErrorLine error={error} />;
 }
 
-const people = (n: number): string => `${n.toLocaleString('en')} subscriber${n === 1 ? '' : 's'}`;
+/** What went out, for the line above the list. */
+export interface SentPush {
+  /** Without those the weekly limit leaves out. */
+  recipients: number;
+  /** Of these, who gets it after quiet hours. */
+  quiet: number;
+  at: string | null;
+  visitorTime: boolean;
+}
+
+export const people = (n: number): string => `${n.toLocaleString('en')} subscriber${n === 1 ? '' : 's'}`;
 
 /** How many subscribers the chosen audience has now. Waits until the typing stops. */
 function AudienceEstimate({ installationId, form }: { installationId: string; form: PushForm }): JSX.Element {
@@ -52,14 +62,14 @@ function AudienceEstimate({ installationId, form }: { installationId: string; fo
   }, [key]);
   const q = useQuery({
     queryKey: ['engage', 'website', 'push-audience-estimate', installationId, settled],
-    queryFn: () => estimatePushAudience(installationId, JSON.parse(settled) as Parameters<typeof estimatePushAudience>[1]),
+    queryFn: () => estimatePushAudience(installationId, { audienceRule: JSON.parse(settled) as AudienceRule }),
     enabled: !invalid,
     staleTime: 10_000,
   });
   if (invalid) return <p className="text-xs text-app-muted">Fix the condition above to see an estimate.</p>;
   return (
     <p className="text-xs text-app-muted" data-testid="push-audience-estimate" aria-live="polite">
-      {q.isPending ? 'Counting…' : q.isError ? 'Could not count the audience.' : `${people(q.data)} right now`}
+      {q.isPending ? 'Counting…' : q.isError ? 'Could not count the audience.' : `${people(q.data.estimate)} right now`}
     </p>
   );
 }
@@ -114,14 +124,18 @@ function TestSendPanel({ installation, content }: { installation: WebsiteInstall
 
 /** The last step. The number is asked for again here, because the one in the form can be minutes old. */
 function ConfirmSend({ installation, form, onSend, onBack, sending }: {
-  installation: WebsiteInstallation; form: PushForm; onSend: () => void; onBack: () => void; sending: boolean;
+  installation: WebsiteInstallation; form: PushForm; onSend: (expected: PushEstimate) => void; onBack: () => void; sending: boolean;
 }): JSX.Element {
   const [askedAt] = useState(() => Date.now());
   const count = useQuery({
     queryKey: ['engage', 'website', 'push-send-count', installation.id, askedAt],
-    queryFn: () => estimatePushAudience(installation.id, audienceRuleFrom(form.allEligible, form.combinator, form.conditions)),
+    queryFn: () => estimatePushAudience(installation.id, pushTarget(form)),
     gcTime: 0,
   });
+  const limits = useQuery({ queryKey: pushLimitsKey(installation.id), queryFn: () => getPushLimits(installation.id) });
+  const { estimate = 0, atLimit = 0, quiet = 0 } = count.data ?? {};
+  const get = estimate - atLimit;
+  const week = limits.data?.weeklyMax ? `${limits.data.weeklyMax} notification${limits.data.weeklyMax === 1 ? '' : 's'}` : 'enough notifications';
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.focus(); }, []);
   const when = form.later ? new Date(form.at).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) : null;
@@ -130,20 +144,32 @@ function ConfirmSend({ installation, form, onSend, onBack, sending }: {
       <p id="push-confirm-title" className="text-sm font-medium text-app-text" aria-live="polite">
         {count.isPending ? 'Counting your subscribers…'
           : count.isError ? 'Could not count who would get it.'
-          : count.data === 0 ? 'Nobody would get this now.'
-          : when ? `Send to ${people(count.data)} on ${when}?` : `Send to ${people(count.data)} now?`}
+          : get === 0 ? 'Nobody would get this now.'
+          : when ? `Send to ${people(get)} on ${when}${form.visitorTime ? ', on their own clock' : ''}?` : `Send to ${people(get)} now?`}
       </p>
       {count.isError && <PushError error={count.error} />}
-      {count.data === 0 && <p className="text-sm text-app-text">{form.allEligible ? 'This website has no subscribers yet.' : 'No subscriber fits the audience you chose.'} You can keep it as a draft.</p>}
-      {Boolean(count.data) && (
+      {count.data && estimate > 0 && atLimit > 0 && (
+        <p className="text-sm text-app-text" data-testid="push-confirm-limit">
+          {get === 0 ? `Everyone who fits already got ${week} within a week. You can keep it as a draft and send it later.`
+            : `${people(atLimit)} more would fit, but already got ${week} within a week, so they are left out.`}
+        </p>
+      )}
+      {quiet > 0 && (
+        <p className="text-sm text-app-text" data-testid="push-confirm-quiet">
+          {quiet === get ? (get === 1 ? 'It is quiet time for this subscriber' : 'It is quiet time for all of them') : `It is quiet time for ${quiet.toLocaleString('en')} of them`}
+          {when ? ' then' : ' now'}{limits.data?.quietHours ? `. They get it at ${limits.data.quietHours.end}, on their own clock.` : '. They get it when their quiet hours end.'}
+        </p>
+      )}
+      {count.data && estimate === 0 && <p className="text-sm text-app-text">{form.allEligible ? 'This website has no subscribers yet.' : 'No subscriber fits the audience you chose.'} You can keep it as a draft.</p>}
+      {get > 0 && (
         <p className="text-sm text-app-text">
           {when ? 'You can still cancel it until then. Someone who subscribes after this moment does not get it.' : 'A notification that went out cannot be taken back.'} One person with two browsers counts twice.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         {count.isError ? <Button onClick={() => void count.refetch()}>Count again</Button>
-          : count.data !== 0 && (
-            <Button kind="primary" onClick={onSend} disabled={!count.data || sending} testId="push-confirm-send">
+          : (count.isPending || get > 0) && (
+            <Button kind="primary" onClick={() => onSend(count.data!)} disabled={!count.data || sending} testId="push-confirm-send">
               {sending ? 'Sending…' : when ? 'Yes, schedule it' : 'Yes, send it'}
             </Button>
           )}
@@ -179,7 +205,7 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
   start?: PushForm;
   draftId?: string;
   onClose: () => void;
-  onSent: (recipients: number, scheduledAt: string | null) => void;
+  onSent: (sent: SentPush) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }): JSX.Element {
   const { id, origin } = installation;
@@ -215,8 +241,11 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
   }
   const save = useMutation({ mutationFn: keep, onSuccess: refreshList });
   const send = useMutation({
-    mutationFn: async () => sendPushDraft(id, await keep()),
-    onSuccess: ({ campaign, recipientsQueued }) => { void refreshList(); onSent(recipientsQueued, form.later ? campaign.scheduledAt : null); },
+    mutationFn: async (_expected: PushEstimate) => sendPushDraft(id, await keep()),
+    onSuccess: ({ campaign, recipientsQueued }, { atLimit = 0, quiet = 0 }) => {
+      void refreshList();
+      onSent({ recipients: Math.max(0, recipientsQueued - atLimit), quiet, at: form.later ? new Date(form.at).toISOString() : null, visitorTime: campaign.visitorTime });
+    },
     // The draft was kept before the server refused to send it.
     onError: () => { setAsking(null); void refreshList(); },
   });
@@ -323,9 +352,17 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
                   {label}
                 </button>
               ))}
-              {form.later && <input type="datetime-local" value={form.at} onChange={(e) => change({ at: e.target.value })} aria-label="Date and time, on your clock" className={`${inputClass} !w-auto`} data-testid="push-scheduled-at" />}
+              {form.later && <input type="datetime-local" value={form.at} onChange={(e) => change({ at: e.target.value })} aria-label="Date and time" className={`${inputClass} !w-auto`} data-testid="push-scheduled-at" />}
             </div>
-            {form.later && <p className="text-xs text-app-muted">On your clock ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>}
+            {form.later && (
+              <>
+                <p className="text-xs text-app-muted" data-testid="push-clock">{form.visitorTime ? 'Someone whose clock is already past that hour gets it at once.' : `On your clock (${myTimeZone()}).`}</p>
+                <label className="flex items-center gap-2 text-sm text-app-text">
+                  <input type="checkbox" checked={form.visitorTime} onChange={(e) => change({ visitorTime: e.target.checked })} data-testid="push-visitor-time" />
+                  At this hour on each visitor&apos;s own clock
+                </label>
+              </>
+            )}
           </div>
 
           <Field label="Name in your list" hint="Optional. Visitors do not see it"><input value={form.name} onChange={(e) => change({ name: e.target.value })} maxLength={200} placeholder={form.title} className={inputClass} data-testid="push-name" /></Field>
@@ -343,7 +380,7 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
         {save.isSuccess && !dirty && <p role="status" className="text-sm text-emerald-700" data-testid="push-saved">Draft saved. Nobody gets it until you send it.</p>}
       </div>
 
-      {asking === 'send' && <ConfirmSend installation={installation} form={form} onSend={() => send.mutate()} onBack={() => setAsking(null)} sending={send.isPending} />}
+      {asking === 'send' && <ConfirmSend installation={installation} form={form} onSend={(expected) => send.mutate(expected)} onBack={() => setAsking(null)} sending={send.isPending} />}
       {asking === 'leave' && (
         <div role="group" aria-labelledby="push-leave-title" className="mt-4 space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3" data-testid="push-leave">
           <p id="push-leave-title" className="text-sm font-medium text-app-text">Close without saving your changes?</p>

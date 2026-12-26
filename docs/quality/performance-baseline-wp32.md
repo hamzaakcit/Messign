@@ -150,9 +150,9 @@ Set on the server **before a large shop goes live**, per website and minute unle
 - **Look again after the first week** with the shop's real traffic. More than about 2,700 page views a minute need more than one server process or fewer statements per request.
 - **Space:** 500,000 website events take 244 MB. A million a day would be about 15 GB in a month: agree on how long they are kept before setting the daily number that high.
 
-## Together with open pull requests
+## Beside the push work of the same day
 
-Pull request 221 changes the same website lock to end a deadlock. Both together pass its test and the event and consent tests. Whichever is merged second has a conflict on one line of `events.ts`: keep `FOR SHARE` there. Pull requests 222 and 223 use the migration numbers 174 and 175; 176 does not depend on them and may be applied before or after them.
+Pull requests 221 to 223 (the visitor deadlock, push limits, push pace) changed the same website lock. They were merged after these measurements, so push sending to a large audience is not part of the numbers here; `push-pace.md` has them. Storing an event keeps its shared lock (`FOR SHARE`); the steps that must run alone keep `FOR NO KEY UPDATE`. Migration 176 does not depend on 174 and 175.
 
 ## What a laptop cannot show
 

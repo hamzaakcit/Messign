@@ -252,6 +252,19 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     expect(post.init.headers).not.toHaveProperty('X-Test-Browser');
   });
 
+  it('tells the browser\'s time zone only to a server that takes one: an older server refuses the whole request', async () => {
+    const zones = await Promise.all([true, undefined].map(async (timeZone) => {
+      const page = open({ handler: (call) => (pathOf(call) === PUSH_CONFIG ? json(200, { publicKey: VAPID_KEY, timeZone }) : defaultHandler(call)) });
+      grantConsent(page);
+      storeVisitor(page);
+      await boot(page);
+      expect(await pushSubscribe(page)).toBe('subscribed');
+      return bodyOf(page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!);
+    }));
+    expect(zones[0]!.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(zones[1]).not.toHaveProperty('timeZone');
+  });
+
   it('on a site in test mode, stops before the permission prompt unless this is a test browser', async () => {
     const inTest = (audience: string) => (call: Call): Response =>
       (pathOf(call) === RESOLVE ? json(200, { ...LIVE, mode: 'test', audience }) : defaultHandler(call));

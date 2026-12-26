@@ -13,6 +13,7 @@ import {
   allowPushSubscribeInstall, allowPushSubscribeIp, allowPushUnsubscribeInstall, allowPushUnsubscribeIp,
   clientIp, noteKeyFailure, pushSubscribeInstallDayLimit,
 } from './limits.js';
+import { isTimeZone } from './pushLimits.js';
 import { getOrCreateVapidPublicKey } from './pushVapid.js';
 import { setWebsiteCors } from './publicCors.js';
 import { requestAudience } from './siteAudience.js';
@@ -103,16 +104,18 @@ interface SubscribePayload {
   endpoint: string;
   p256dh: string;
   auth: string;
+  /** The browser's own, for quiet hours and "at this hour for each visitor" (ADR-046). An unknown one is not kept. */
+  timeZone: string | null;
 }
 
 function parseSubscribePayload(body: unknown): SubscribePayload | null {
   if (!isPlainObject(body)) return null;
   const keys = Object.keys(body);
-  const allowed = new Set(['clientConsentId', 'policyVersion', 'visitorToken', 'subscription']);
+  const allowed = new Set(['clientConsentId', 'policyVersion', 'visitorToken', 'subscription', 'timeZone']);
   if (keys.some((key) => !allowed.has(key)) || !['clientConsentId', 'policyVersion', 'visitorToken', 'subscription'].every((key) => keys.includes(key))) {
     return null;
   }
-  const { clientConsentId, policyVersion, visitorToken, subscription } = body as Record<string, unknown>;
+  const { clientConsentId, policyVersion, visitorToken, subscription, timeZone } = body as Record<string, unknown>;
   if (typeof clientConsentId !== 'string' || !UUID_RE.test(clientConsentId.toLowerCase())) return null;
   if (typeof policyVersion !== 'number' || !Number.isInteger(policyVersion) || policyVersion < 1) return null;
   if (typeof visitorToken !== 'string' || !looksLikeVisitorToken(visitorToken)) return null;
@@ -132,6 +135,7 @@ function parseSubscribePayload(body: unknown): SubscribePayload | null {
     endpoint: subscription.endpoint,
     p256dh: subKeysObj.p256dh,
     auth: subKeysObj.auth,
+    timeZone: typeof timeZone === 'string' ? timeZone : null,
   };
 }
 
@@ -215,7 +219,7 @@ export async function handlePushConfig(req: Request, res: Response): Promise<voi
     if (!allowPushConfigInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     if (await requestAudience(site, req) === 'none') return void send(res, testModeReply());
     const publicKey = await getOrCreateVapidPublicKey(site.organizationId, site.installationId);
-    send(res, { status: 200, body: { publicKey } });
+    send(res, { status: 200, body: { publicKey, timeZone: true } }); // timeZone: this server takes one on subscribe; an older one refuses the request
   } catch (err) {
     logInfo('website push config', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
@@ -289,16 +293,17 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
   const secrets: PushSubscriptionSecrets = { endpoint: payload.endpoint, p256dh: payload.p256dh, auth: payload.auth };
   const sealed = encryptPushSubscription(secrets, { organizationId: site.organizationId, installationId: site.installationId, visitorId });
 
+  const timeZone = await isTimeZone(c, payload.timeZone) ? payload.timeZone : null;
   const row = await c.query<{ id: string }>(
     `INSERT INTO engage.website_push_subscriptions
-       (organization_id, installation_id, visitor_id, client_consent_id, endpoint_hash, secret_ciphertext, key_id, browser_hint, status, revoked_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', NULL)
+       (organization_id, installation_id, visitor_id, client_consent_id, endpoint_hash, secret_ciphertext, key_id, browser_hint, time_zone, status, revoked_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active', NULL)
      ON CONFLICT (installation_id, endpoint_hash) DO UPDATE SET
        visitor_id = EXCLUDED.visitor_id, client_consent_id = EXCLUDED.client_consent_id,
        secret_ciphertext = EXCLUDED.secret_ciphertext, key_id = EXCLUDED.key_id,
-       browser_hint = EXCLUDED.browser_hint, status = 'active', revoked_at = NULL, updated_at = now()
+       browser_hint = EXCLUDED.browser_hint, time_zone = COALESCE(EXCLUDED.time_zone, website_push_subscriptions.time_zone), status = 'active', revoked_at = NULL, updated_at = now()
      RETURNING id`,
-    [site.organizationId, site.installationId, visitorId, payload.clientConsentId, endpointHash, sealed.ciphertext, sealed.keyId, hint],
+    [site.organizationId, site.installationId, visitorId, payload.clientConsentId, endpointHash, sealed.ciphertext, sealed.keyId, hint, timeZone],
   );
 
   return { status: 200, body: { subscriptionId: row.rows[0]!.id, status: 'active' } };

@@ -15,13 +15,24 @@ export interface PushForm {
   later: boolean;
   /** For a date and time field: local time, without a zone. */
   at: string;
+  /** That time on each visitor's own clock. */
+  visitorTime: boolean;
 }
 
 export const MAX_BUTTONS = 2;
 const NO_AUDIENCE = { allEligible: true, combinator: 'and' as const, conditions: [] };
-export const EMPTY_FORM: PushForm = { name: '', title: '', body: '', icon: null, image: '', page: '', buttons: [], ...NO_AUDIENCE, later: false, at: '' };
+export const EMPTY_FORM: PushForm = { name: '', title: '', body: '', icon: null, image: '', page: '', buttons: [], ...NO_AUDIENCE, later: false, at: '', visitorTime: false };
+
+export const myTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
+/** "2026-12-31T10:00", on the clock of `zone`: the hour a person chose stays that hour when someone opens the draft elsewhere. */
+function timeIn(iso: string, zone: string): string {
+  const part = Object.fromEntries(new Intl.DateTimeFormat('en', {
+    timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`;
+}
 function localTime(iso: string): string {
   const d = new Date(iso);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -50,7 +61,8 @@ export function formFromDraft(draft: PushCampaign, origin: string): PushForm | n
     name: draft.name === draft.title ? '' : draft.name, title: draft.title, body: draft.body ?? '',
     icon: draft.iconUrl ?? '', image: draft.imageUrl ?? '', page: shortPage(draft.destinationUrl, origin),
     buttons: draft.actions.map((a) => ({ label: a.title, page: shortPage(a.url, origin) })),
-    ...audience, later: draft.scheduledAt !== null, at: draft.scheduledAt ? localTime(draft.scheduledAt) : '',
+    ...audience, later: draft.scheduledAt !== null, visitorTime: draft.visitorTime,
+    at: draft.scheduledAt ? (draft.visitorTime ? timeIn(draft.scheduledAt, draft.timezone) : localTime(draft.scheduledAt)) : '',
   };
 }
 
@@ -88,7 +100,14 @@ export function pushInput(form: PushForm, origin: string, ownIcon: string): Crea
   return {
     ...pushContent(form, origin, ownIcon),
     name: form.name.trim() || form.title.trim(),
+    ...pushTarget(form),
+  };
+}
+
+/** Who gets it and when. */
+export function pushTarget(form: PushForm): Pick<CreatePushCampaignInput, 'audienceRule' | 'scheduledAt' | 'timezone' | 'visitorTime'> {
+  return {
     audienceRule: audienceRuleFrom(form.allEligible, form.combinator, form.conditions),
-    scheduledAt: form.later && form.at ? new Date(form.at).toISOString() : undefined,
+    ...(form.later && form.at ? { scheduledAt: new Date(form.at).toISOString(), ...(form.visitorTime ? { visitorTime: true, timezone: myTimeZone() } : {}) } : {}),
   };
 }

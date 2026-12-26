@@ -79,19 +79,21 @@ export interface VapidKeyPair {
 
 /** The full pair for sending (Phase 7c). Never exposed to a dashboard API or the SDK. */
 export async function loadVapidKeys(organizationId: string, installationId: string): Promise<VapidKeyPair | null> {
-  return withEngageTenant(organizationId, async (c) => {
-    const r = await c.query<{ public_key: string; secret_ciphertext: Buffer; wrapped_data_key: Buffer; key_id: string }>(
-      `SELECT public_key, secret_ciphertext, wrapped_data_key, key_id
-         FROM engage.website_push_vapid_keys WHERE organization_id = $1 AND installation_id = $2`,
-      [organizationId, installationId],
-    );
-    const row = r.rows[0];
-    if (!row) return null;
-    const secrets = decryptSecrets(
-      { secretCiphertext: row.secret_ciphertext, wrappedDataKey: row.wrapped_data_key, keyId: row.key_id },
-      bindingFor(organizationId, installationId),
-      loadKeyring(),
-    );
-    return { publicKey: row.public_key, privateKey: secrets.privateKey! };
-  });
+  return withEngageTenant(organizationId, (c) => loadVapidKeysOn(c, organizationId, installationId));
+}
+
+export async function loadVapidKeysOn(c: PoolClient, organizationId: string, installationId: string): Promise<VapidKeyPair | null> {
+  const r = await c.query<{ public_key: string; secret_ciphertext: Buffer; wrapped_data_key: Buffer; key_id: string }>(
+    `SELECT public_key, secret_ciphertext, wrapped_data_key, key_id
+       FROM engage.website_push_vapid_keys WHERE organization_id = $1 AND installation_id = $2`,
+    [organizationId, installationId],
+  );
+  const row = r.rows[0];
+  if (!row) return null;
+  const secrets = decryptSecrets(
+    { secretCiphertext: row.secret_ciphertext, wrappedDataKey: row.wrapped_data_key, keyId: row.key_id },
+    bindingFor(organizationId, installationId),
+    loadKeyring(),
+  );
+  return { publicKey: row.public_key, privateKey: secrets.privateKey! };
 }

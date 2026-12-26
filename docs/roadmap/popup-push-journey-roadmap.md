@@ -64,6 +64,6 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 Every send passes the send gate, consent is read right before each send, no personal data goes to a model, AI makes drafts only, a design is data and never HTML or script, and nothing here is a statement about any law. A new design setting must be harmless for a browser that still has the previous Messign files (ADR-028, point 7).
 
 ## 5. Decisions for Hamza
-1. Quiet hours and the weekly limit (PX-07). Proposal: 22:00 to 09:00 and three pushes a week per person, changeable per website.
+1. Quiet hours and the weekly limit (PX-07): built as proposed, 22:00 to 09:00 and three pushes a week per subscriber, changeable per website (ADR-046).
 2. AI pictures (PX-04) cost money per picture. Proposal: within the existing monthly AI budget, off until a shop turns it on.
 3. The four open questions in `docs/quality/popup-push-security-review.md` are still open. Number 4, traffic limits, must be settled before a shop the size of Kitapyurdu goes live.
