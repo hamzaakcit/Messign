@@ -1,0 +1,882 @@
+[
+  {
+    "name": "journey-en-home-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 224,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 378,
+      "bottom": 563,
+      "left": 479,
+      "right": 666
+    },
+    "decision": {
+      "top": 374,
+      "bottom": 462,
+      "left": 879,
+      "right": 1329
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1197,
+      "right": 1395
+    },
+    "support": {
+      "top": 703,
+      "bottom": 839,
+      "left": 45,
+      "right": 1395
+    },
+    "bodyHeight": 932
+  },
+  {
+    "name": "journey-en-edit-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 261,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 403,
+      "bottom": 608,
+      "left": 1142,
+      "right": 1257
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1088
+  },
+  {
+    "name": "journey-en-review-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 261,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 904,
+      "bottom": 1077,
+      "left": 768,
+      "right": 1016
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1356
+  },
+  {
+    "name": "journey-en-saved-home-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 224,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 378,
+      "bottom": 563,
+      "left": 479,
+      "right": 666
+    },
+    "decision": {
+      "top": 374,
+      "bottom": 462,
+      "left": 879,
+      "right": 1329
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1167,
+      "right": 1395
+    },
+    "support": {
+      "top": 651,
+      "bottom": 787,
+      "left": 45,
+      "right": 1395
+    },
+    "bodyHeight": 880
+  },
+  {
+    "name": "journey-en-home-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 249,
+      "left": 24,
+      "right": 516
+    },
+    "selected": {
+      "top": 396,
+      "bottom": 719,
+      "left": 228,
+      "right": 314
+    },
+    "decision": {
+      "top": 416,
+      "bottom": 484,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 184,
+      "bottom": 239,
+      "left": 546,
+      "right": 744
+    },
+    "support": {
+      "top": 834,
+      "bottom": 998,
+      "left": 24,
+      "right": 744
+    },
+    "bodyHeight": 1090
+  },
+  {
+    "name": "journey-en-edit-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 245,
+      "left": 24,
+      "right": 744
+    },
+    "selected": {
+      "top": 387,
+      "bottom": 592,
+      "left": 607,
+      "right": 664
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1131
+  },
+  {
+    "name": "journey-en-review-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 245,
+      "left": 24,
+      "right": 744
+    },
+    "selected": {
+      "top": 873,
+      "bottom": 1046,
+      "left": 416,
+      "right": 583
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1352
+  },
+  {
+    "name": "journey-en-saved-home-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 249,
+      "left": 24,
+      "right": 486
+    },
+    "selected": {
+      "top": 396,
+      "bottom": 719,
+      "left": 228,
+      "right": 314
+    },
+    "decision": {
+      "top": 416,
+      "bottom": 484,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 184,
+      "bottom": 239,
+      "left": 516,
+      "right": 744
+    },
+    "support": {
+      "top": 789,
+      "bottom": 952,
+      "left": 24,
+      "right": 744
+    },
+    "bodyHeight": 1044
+  },
+  {
+    "name": "journey-en-home-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 145,
+      "bottom": 206,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 451,
+      "bottom": 537,
+      "left": 27,
+      "right": 251
+    },
+    "decision": {
+      "top": 634,
+      "bottom": 693,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 243,
+      "bottom": 298,
+      "left": 14,
+      "right": 212
+    },
+    "support": {
+      "top": 899,
+      "bottom": 1126,
+      "left": 14,
+      "right": 376
+    },
+    "bodyHeight": 1212
+  },
+  {
+    "name": "journey-en-edit-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 172,
+      "bottom": 203,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 904,
+      "bottom": 990,
+      "left": 32,
+      "right": 162
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1410
+  },
+  {
+    "name": "journey-en-review-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 188,
+      "bottom": 219,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 937,
+      "bottom": 1023,
+      "left": 28,
+      "right": 251
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1035
+  },
+  {
+    "name": "journey-en-saved-home-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 145,
+      "bottom": 206,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 451,
+      "bottom": 537,
+      "left": 27,
+      "right": 251
+    },
+    "decision": {
+      "top": 634,
+      "bottom": 693,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 243,
+      "bottom": 298,
+      "left": 14,
+      "right": 242
+    },
+    "support": {
+      "top": 846,
+      "bottom": 1073,
+      "left": 14,
+      "right": 376
+    },
+    "bodyHeight": 1159
+  },
+  {
+    "name": "journey-en-home-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 172,
+      "bottom": 234,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 479,
+      "bottom": 565,
+      "left": 27,
+      "right": 204
+    },
+    "decision": {
+      "top": 662,
+      "bottom": 717,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 271,
+      "bottom": 326,
+      "left": 14,
+      "right": 212
+    },
+    "support": {
+      "top": 955,
+      "bottom": 1212,
+      "left": 14,
+      "right": 306
+    },
+    "bodyHeight": 1312
+  },
+  {
+    "name": "journey-en-edit-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 177,
+      "bottom": 239,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 954,
+      "bottom": 1081,
+      "left": 32,
+      "right": 134
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1544
+  },
+  {
+    "name": "journey-en-review-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 207,
+      "bottom": 238,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 1031,
+      "bottom": 1117,
+      "left": 28,
+      "right": 204
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1173
+  },
+  {
+    "name": "journey-en-saved-home-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 172,
+      "bottom": 234,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 479,
+      "bottom": 565,
+      "left": 27,
+      "right": 204
+    },
+    "decision": {
+      "top": 662,
+      "bottom": 717,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 271,
+      "bottom": 326,
+      "left": 14,
+      "right": 242
+    },
+    "support": {
+      "top": 886,
+      "bottom": 1143,
+      "left": 14,
+      "right": 306
+    },
+    "bodyHeight": 1242
+  },
+  {
+    "name": "journey-tr-home-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 224,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 378,
+      "bottom": 563,
+      "left": 479,
+      "right": 666
+    },
+    "decision": {
+      "top": 374,
+      "bottom": 462,
+      "left": 879,
+      "right": 1329
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1192,
+      "right": 1395
+    },
+    "support": {
+      "top": 703,
+      "bottom": 839,
+      "left": 45,
+      "right": 1395
+    },
+    "bodyHeight": 932
+  },
+  {
+    "name": "journey-tr-edit-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 261,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 403,
+      "bottom": 608,
+      "left": 1142,
+      "right": 1257
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1116
+  },
+  {
+    "name": "journey-tr-review-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 261,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 904,
+      "bottom": 1077,
+      "left": 768,
+      "right": 1016
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1370
+  },
+  {
+    "name": "journey-tr-saved-home-desktop.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 224,
+      "left": 45,
+      "right": 995
+    },
+    "selected": {
+      "top": 378,
+      "bottom": 563,
+      "left": 479,
+      "right": 666
+    },
+    "decision": {
+      "top": 374,
+      "bottom": 462,
+      "left": 879,
+      "right": 1329
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1140,
+      "right": 1395
+    },
+    "support": {
+      "top": 629,
+      "bottom": 766,
+      "left": 45,
+      "right": 1395
+    },
+    "bodyHeight": 858
+  },
+  {
+    "name": "journey-tr-home-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 249,
+      "left": 24,
+      "right": 511
+    },
+    "selected": {
+      "top": 396,
+      "bottom": 719,
+      "left": 228,
+      "right": 314
+    },
+    "decision": {
+      "top": 416,
+      "bottom": 484,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 184,
+      "bottom": 239,
+      "left": 541,
+      "right": 744
+    },
+    "support": {
+      "top": 834,
+      "bottom": 998,
+      "left": 24,
+      "right": 744
+    },
+    "bodyHeight": 1090
+  },
+  {
+    "name": "journey-tr-edit-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 245,
+      "left": 24,
+      "right": 744
+    },
+    "selected": {
+      "top": 401,
+      "bottom": 606,
+      "left": 607,
+      "right": 664
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1144
+  },
+  {
+    "name": "journey-tr-review-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 205,
+      "bottom": 245,
+      "left": 24,
+      "right": 744
+    },
+    "selected": {
+      "top": 873,
+      "bottom": 1046,
+      "left": 416,
+      "right": 583
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1352
+  },
+  {
+    "name": "journey-tr-saved-home-tablet.png",
+    "overflow": false,
+    "heading": {
+      "top": 168,
+      "bottom": 249,
+      "left": 24,
+      "right": 459
+    },
+    "selected": {
+      "top": 396,
+      "bottom": 719,
+      "left": 228,
+      "right": 314
+    },
+    "decision": {
+      "top": 416,
+      "bottom": 484,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 184,
+      "bottom": 239,
+      "left": 489,
+      "right": 744
+    },
+    "support": {
+      "top": 789,
+      "bottom": 952,
+      "left": 24,
+      "right": 744
+    },
+    "bodyHeight": 1044
+  },
+  {
+    "name": "journey-tr-home-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 145,
+      "bottom": 206,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 451,
+      "bottom": 537,
+      "left": 27,
+      "right": 251
+    },
+    "decision": {
+      "top": 634,
+      "bottom": 693,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 243,
+      "bottom": 298,
+      "left": 14,
+      "right": 217
+    },
+    "support": {
+      "top": 899,
+      "bottom": 1126,
+      "left": 14,
+      "right": 376
+    },
+    "bodyHeight": 1212
+  },
+  {
+    "name": "journey-tr-edit-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 172,
+      "bottom": 203,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 918,
+      "bottom": 1016,
+      "left": 32,
+      "right": 162
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1436
+  },
+  {
+    "name": "journey-tr-review-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 188,
+      "bottom": 219,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 937,
+      "bottom": 1023,
+      "left": 28,
+      "right": 251
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1035
+  },
+  {
+    "name": "journey-tr-saved-home-mobile.png",
+    "overflow": false,
+    "heading": {
+      "top": 145,
+      "bottom": 206,
+      "left": 14,
+      "right": 376
+    },
+    "selected": {
+      "top": 451,
+      "bottom": 537,
+      "left": 27,
+      "right": 251
+    },
+    "decision": {
+      "top": 634,
+      "bottom": 693,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 243,
+      "bottom": 298,
+      "left": 14,
+      "right": 270
+    },
+    "support": {
+      "top": 846,
+      "bottom": 1073,
+      "left": 14,
+      "right": 376
+    },
+    "bodyHeight": 1159
+  },
+  {
+    "name": "journey-tr-home-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 172,
+      "bottom": 234,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 491,
+      "bottom": 578,
+      "left": 27,
+      "right": 204
+    },
+    "decision": {
+      "top": 675,
+      "bottom": 730,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 271,
+      "bottom": 326,
+      "left": 14,
+      "right": 217
+    },
+    "support": {
+      "top": 968,
+      "bottom": 1210,
+      "left": 14,
+      "right": 306
+    },
+    "bodyHeight": 1310
+  },
+  {
+    "name": "journey-tr-edit-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 191,
+      "bottom": 253,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 982,
+      "bottom": 1080,
+      "left": 32,
+      "right": 134
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1528
+  },
+  {
+    "name": "journey-tr-review-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 207,
+      "bottom": 269,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 1060,
+      "bottom": 1147,
+      "left": 28,
+      "right": 204
+    },
+    "decision": null,
+    "primary": null,
+    "support": null,
+    "bodyHeight": 1175
+  },
+  {
+    "name": "journey-tr-saved-home-narrow.png",
+    "overflow": false,
+    "heading": {
+      "top": 172,
+      "bottom": 234,
+      "left": 14,
+      "right": 306
+    },
+    "selected": {
+      "top": 491,
+      "bottom": 578,
+      "left": 27,
+      "right": 204
+    },
+    "decision": {
+      "top": 675,
+      "bottom": 730,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 271,
+      "bottom": 326,
+      "left": 14,
+      "right": 270
+    },
+    "support": {
+      "top": 898,
+      "bottom": 1140,
+      "left": 14,
+      "right": 306
+    },
+    "bodyHeight": 1240
+  }
+]

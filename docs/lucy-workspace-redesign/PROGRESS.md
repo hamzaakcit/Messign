@@ -320,3 +320,9 @@ Submit the `paper-recheck` captures from source `64d248e0` to the owner for fina
 ## Sprint 06 temporal focus study · 2026-12-26
 
 The selected journey wait now displays the possible 48-hour draft alternative beneath the current 24-hour value on wide desktop Home. Smaller screens keep the alternative in Lucy's explanation; saved Home does not repeat the proposal. EN/TR source-matched before/after images, 32-state walkthrough and 12 automated axe samples are in `evidence/sprint-06/refine/study/decision-desk-v2/TEMPORAL_FOCUS_REVIEW.md`. A blue alternate value may still be mistaken for a committed choice; independent comprehension is open. Final visual baseline, Sprint 07, production UI, merge and deployment remain paused.
+
+## Sprint 06 holistic Home–Edit–Review pass · 2026-12-26
+
+- The possible 48-hour journey wait moved out of the cobalt selected 24-hour node into a neutral, explicitly `NOT SELECTED` row on desktop. The edit choice now has a localized assistive-technology status announcement for unchanged, unsaved and reverted states. Active v1 remains unchanged.
+- The source-matched EN/TR email and journey Home, Edit and Review comparison is in `evidence/sprint-06/refine/study/decision-desk-v2/HOLISTIC_QUALITY_REVIEW.md`. Journey 32-state and email 24-state capture walkthroughs passed; 24 automated axe samples reported no WCAG A/AA violations.
+- Actual first-time comprehension, native zoom, screen reader and physical-device checks remain open. Artifact Desk / Paper is selected, not finally approved. Sprint 07, production UI, merge and deployment remain paused.

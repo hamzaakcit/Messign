@@ -424,3 +424,7 @@ Compared the photograph-hidden email Working Folio with the journey timing artif
 ## Sprint 06 temporal focus · 2026-12-26
 
 A desktop-only marker places `POSSIBLE DRAFT WAIT · 48 hours` within the selected 24-hour journey step, using its previously empty area for the actual decision. The user still chooses and saves in the editor; active v1 stays unchanged. Mobile retains the lean first frame. The visual improves the relation between artifact and Lucy's question but risks suggesting that the blue alternative is already chosen. See `evidence/sprint-06/refine/study/decision-desk-v2/TEMPORAL_FOCUS_REVIEW.md`. This is a candidate, not final baseline approval.
+
+## Sprint 06 holistic flow critique · 2026-12-26
+
+The Home, Edit and Review states of the email Working Folio and synthetic journey were re-rendered together. The separate neutral `NOT SELECTED` row addresses the misleading blue 48-hour possibility inside the selected 24-hour step. Journey edit announces unsaved/reverted state to assistive technology. Email retains the stronger expressive artifact; journey still risks looking like a polished schematic, and Messign recognition without photography/wordmark is not validated. See `evidence/sprint-06/refine/study/decision-desk-v2/HOLISTIC_QUALITY_REVIEW.md`. This is not final visual baseline approval.
