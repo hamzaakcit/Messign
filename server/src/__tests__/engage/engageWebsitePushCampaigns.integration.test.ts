@@ -5,11 +5,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { takePushDispatchTurn } from './helpers/pushDispatchTurn.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { pushDispatchDeps, runPushDispatch, sendOne } from '../../engage/website/pushDispatch.js';
 
 describe.skipIf(!adminUrl)('website push campaigns (real Postgres, HTTP)', () => {
+  takePushDispatchTurn();
   let f: TenancyFixture;
   let app: TestApp;
   const master = randomBytes(32).toString('hex');
