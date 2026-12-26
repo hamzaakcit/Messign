@@ -156,7 +156,11 @@ async function runHandful(run: Run, lane: Lane): Promise<boolean> {
     const open: Promise<void>[] = [];
     for (const send of handful.ready) {
       open.push(handOver(lane.org, handful, send).catch((err: unknown) => { stop('website push: send failed', err); return { send, outcome: null }; })
-        .then((r) => { answered.push(r); }));
+        .then((r) => {
+          answered.push(r);
+          // Heard at once, not when the handful is written down: until then the others would go on at full pace.
+          if (r.outcome?.kind === 'retry' && r.outcome.code === 'rate_limited') { lane.slowed += 1; lane.size = 1; }
+        }));
       await nextTurn(); // encrypting is work for the processor: requests to the server get their turn in between
     }
     await Promise.all(open);
@@ -172,7 +176,6 @@ async function runHandful(run: Run, lane: Lane): Promise<boolean> {
       if (outcome.kind === 'accepted') stats.accepted += 1; else if (outcome.kind === 'failed') stats.failed += 1;
       const taken = outcome.kind === 'accepted' || (outcome.kind === 'failed' && outcome.invalidateSubscription);
       lane.trouble = taken ? 0 : lane.trouble + 1;
-      if (outcome.kind === 'retry' && outcome.code === 'rate_limited') { lane.slowed += 1; lane.size = 1; }
     }
     await run.connections.run(lane.org, () => recordResults(lane.org, lane.campaign, handful, results))
       .catch((err: unknown) => stop('website push: results not recorded', err)); // the others are still on their way
