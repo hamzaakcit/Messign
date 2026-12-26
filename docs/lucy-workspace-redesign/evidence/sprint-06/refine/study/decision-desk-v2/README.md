@@ -29,3 +29,5 @@ Temporal focus follow-up: [the selected wait now shows a clearly labeled possibl
 Holistic Home–Edit–Review quality pass: [cross-work EN/TR review](./HOLISTIC_QUALITY_REVIEW.md) and [source-matched evidence](./captures/holistic/). The possible journey timing is visually separated from the selected value. This is still an unapproved Sprint 06 prototype.
 
 First-view understanding and real-device acceptance are defined in [COMPREHENSION_GATE.md](./COMPREHENSION_GATE.md). No participant sessions were conducted.
+
+Short viewport and accessibility-tree verification: [REFLOW_AX_REVIEW.md](./REFLOW_AX_REVIEW.md). Native zoom and human screen-reader checks remain open.

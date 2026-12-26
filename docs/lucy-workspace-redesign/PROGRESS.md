@@ -330,3 +330,7 @@ The selected journey wait now displays the possible 48-hour draft alternative be
 ## Sprint 06 comprehension gate prepared · 2026-12-26
 
 The isolated email and journey prototypes were checked at 720 × 450 equivalent reflow without horizontal overflow. CSS zoom alone did not reproduce browser zoom and is not counted as native zoom evidence. A task-based EN/TR first-view comprehension, native zoom, screen-reader and physical-device protocol is in `evidence/sprint-06/refine/study/decision-desk-v2/COMPREHENSION_GATE.md`. No participants were contacted or scores claimed. Final visual baseline and Sprint 07 remain open.
+
+## Sprint 06 short viewport and accessibility-tree review · 2026-12-27
+
+The EN/TR email and journey Home/Edit/Review prototypes were checked at a 720 × 450 responsive viewport: 12 states without horizontal overflow; journey Resume remained in the first frame. Six journey editor accessibility-tree states exposed named radio controls and localized polite status text across 24 → 48 → 24. Details and raw evidence: `evidence/sprint-06/refine/study/decision-desk-v2/REFLOW_AX_REVIEW.md`. Headless Ctrl+Plus did not perform native browser zoom. Real zoom, human screen reader and comprehension remain open. Final visual baseline and Sprint 07 remain paused.
