@@ -213,7 +213,7 @@ test('a new website can be added and turned on, tested in one browser, and then 
   // When it opens and how often can be changed on the live campaign, and the server keeps it.
   await page.getByTestId('website-area-popups').click();
   await page.getByTestId(/^popup-results-open-/).click();
-  await expect(page.getByTestId('popup-display-summary')).toHaveText('When the page opens · everyone · times per visit: 1');
+  await expect(page.getByTestId('popup-display-summary')).toHaveText('When the page opens · everyone · once per visit');
   await page.getByTestId('popup-display-edit').click();
   await page.getByTestId('popup-display-trigger').selectOption('delay');
   await page.getByTestId('popup-display-number').fill('5');
@@ -222,7 +222,29 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByLabel('Page address').fill(`https://${host}/*`);
   if (process.env.SETUP_SHOT) await page.getByTestId('popup-results').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-rules.png') });
   await page.getByTestId('popup-display-save').click();
-  await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · times per visit: 1');
+  await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · once per visit');
+
+  // A push notification is kept as a draft, opens again as it was, and is not offered to nobody (this site has no subscribers).
+  await page.getByTestId('website-area-push').click();
+  await page.getByTestId('push-new').click();
+  await page.getByTestId('push-title').fill('Yeni ürünler geldi');
+  await page.getByTestId('push-page').fill('yeni');
+  await expect(page.getByTestId('push-page-opens')).toHaveText(`Opens https://${host}/yeni`);
+  await page.getByTestId('push-add-button').click();
+  await page.getByTestId('push-button-label-0').fill('Ayakkabılar');
+  await page.getByTestId('push-button-page-0').fill('/ayakkabi');
+  await page.getByTestId('push-save-draft').click();
+  await expect(page.getByTestId('push-saved')).toBeVisible();
+  await page.getByTestId('push-submit').click();
+  await expect(page.getByTestId('push-confirm')).toContainText('Nobody would get this now.');
+  await page.getByTestId('push-confirm-back').click();
+  await page.getByTestId('push-close').click();
+  await page.getByTestId(/^push-campaign-/).getByRole('button').click();
+  await expect(page.getByTestId('push-title')).toHaveValue('Yeni ürünler geldi');
+  await expect(page.getByTestId('push-button-page-0')).toHaveValue('/ayakkabi');
+  await page.getByTestId('push-delete').click();
+  await page.getByTestId('push-delete-confirm').click();
+  await expect(page.getByText('No push campaigns yet.')).toBeVisible();
 
   // The look of the website: saved by hand here (the test site is not on the internet), then a new pop-up starts with it.
   await openSetup(page);

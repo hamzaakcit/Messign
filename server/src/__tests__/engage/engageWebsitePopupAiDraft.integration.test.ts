@@ -236,4 +236,37 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
       expect(generate).not.toHaveBeenCalled();
     });
   });
+
+  describe('texts for a push notification (PX-06)', () => {
+    const text = (over: object = {}) => ({ name: 'Hafta sonu', title: 'Hafta sonu fırsatı', body: 'Seçtiğimiz kitaplara göz atın.', buttons: [], ...over });
+    const answers = (...versions: object[]) => generate.mockResolvedValue(JSON.stringify({ versions }));
+    const texts = (who: Tn, body: object = {}, over: { token?: string; inst?: string } = {}) =>
+      app.http(`/website/installations/${over.inst ?? who.inst}/push-ai-texts`, { token: over.token ?? who.admin, body: { brief: BRIEF, language: 'tr', ...body } });
+
+    it('gives texts to choose from, counts them on the tenant, and saves nothing', async () => {
+      answers(text(), text({ title: 'Kitap zamanı' }), text({ title: '%70 indirim' }));
+      const r = await texts(t);
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ versions: [{ title: 'Hafta sonu fırsatı' }, { title: 'Kitap zamanı' }], leftOut: 1 });
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(generate.mock.calls[0]![0]).toMatchObject({ tenantId: t.org });
+      expect((await f.admin.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1`, [t.org])).rowCount).toBe(0);
+    });
+
+    it('says why when no text is usable', async () => {
+      answers(text({ title: '%70 indirim' }));
+      expect(await texts(t)).toMatchObject({ status: 422, json: { code: 'ai_rejected', reasons: ['number_not_in_brief'] } });
+    });
+
+    it('refuses personal data, another website, a member and a website that is off, before the model is asked', async () => {
+      const other = await tenant();
+      const off = await tenant(false);
+      expect((await texts(t, { brief: 'Ayşe için ayse@example.com adresine indirim' })).json).toMatchObject({ code: 'personal_data' });
+      expect((await texts(t, { language: 'de' })).status).toBe(400);
+      expect((await texts(t, {}, { inst: other.inst })).status).toBe(404);
+      expect((await texts(t, {}, { token: t.member })).status).toBe(403);
+      expect((await texts(off)).status).toBe(409);
+      expect(generate).not.toHaveBeenCalled();
+    });
+  });
 });

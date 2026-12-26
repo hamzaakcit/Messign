@@ -148,6 +148,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
   const [area, setArea] = useState<WebsiteArea>('visitors');
   const [consentDirty, setConsentDirty] = useState(false);
   const [popupsDirty, setPopupsDirty] = useState(false);
+  const [pushDirty, setPushDirty] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [environment, setEnvironment] = useState<'' | WebsiteEnvironment>('');
@@ -184,7 +185,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
   // Both the consent editor and the pop-up campaign editor track their own dirty state and report it here
   // (ConsentPolicies' `onDirtyChange`, PopupEditorShell's via WebsitePopups) — whichever one is the active
   // area is the one that can block a move away from it.
-  const areaDirty = (area === 'consent' && consentDirty) || (area === 'popups' && popupsDirty);
+  const areaDirty = (area === 'consent' && consentDirty) || (area === 'popups' && popupsDirty) || (area === 'push' && pushDirty);
 
   function requestMove(next: { area: WebsiteArea; installationId: string }): void {
     if (pendingMove) return;
@@ -204,6 +205,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       setPendingMove(null);
       setConsentDirty(false);
       setPopupsDirty(false);
+      setPushDirty(false);
       setEngageLeaveGuard(null);
       onHubLeave?.(next);
       return;
@@ -297,7 +299,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
         <div role="group" aria-labelledby="consent-discard-title" data-testid="consent-discard-guard" className="mt-4 space-y-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
           <p id="consent-discard-title" className="text-sm font-medium text-app-text">Discard unsaved changes?</p>
           <p className="text-sm text-app-text">
-            {area === 'popups' ? 'This pop-up campaign has' : 'This draft has'} edits that are not saved. Leaving this {area === 'popups' ? 'campaign' : 'installation'} discards them.
+            {area === 'popups' ? 'This pop-up campaign has' : area === 'push' ? 'This notification has' : 'This draft has'} edits that are not saved. Leaving this {area === 'popups' ? 'campaign' : area === 'push' ? 'notification' : 'installation'} discards them.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button kind="danger" onClick={confirmMove} testId="consent-discard">Discard changes</Button>
@@ -323,7 +325,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
         <p className="mt-4 text-sm text-app-muted" data-testid="push-choose-installation">Select an installation to manage its push campaigns.</p>
       )}
       {area === 'push' && selectedSite && (
-        <div className="mt-4"><WebsitePush key={selectedSite.id} installation={selectedSite} /></div>
+        <div className="mt-4"><WebsitePush key={selectedSite.id} installation={selectedSite} onDirtyChange={setPushDirty} /></div>
       )}
 
       {area === 'popups' && sites.length > 0 && !selectedSite && (

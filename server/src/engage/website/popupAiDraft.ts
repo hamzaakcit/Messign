@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { AiBudgetExceededError, generateText } from '../../services/ai/gateway.js';
-import { COPY_LANGUAGES, hasLinkOtherThanUnsubscribe, type CopyLanguage } from '../copy/copyDraft.js';
-import { containsPersonalData, personalDataKinds } from '../copy/personalData.js';
+import { COPY_LANGUAGES, type CopyLanguage } from '../copy/copyDraft.js';
 import { withEngageTenant } from '../db.js';
-import { logError, logInfo } from '../log.js';
+import { logInfo } from '../log.js';
+import { answerJson, askModel, LANGUAGE_NAME, refusePersonalData, today, wordProblems } from './aiWriting.js';
 import { loadBrandLook, type BrandLook } from './brandLook.js';
 import { WebsiteError } from './errors.js';
 import { createPopupCampaign, type PopupCampaignView, type PopupTrigger } from './popupCampaigns.js';
@@ -35,8 +34,6 @@ const TRIGGERS = {
   page_load: { type: 'page_load' }, delay: { type: 'delay', afterSeconds: 10 },
   scroll_percentage: { type: 'scroll_percentage', percent: 50 }, exit_intent: { type: 'exit_intent' },
 } as const satisfies Record<string, PopupTrigger>;
-
-const LANGUAGE_NAME = { tr: 'Turkish', en: 'English' } satisfies Record<CopyLanguage, string>;
 
 export const POPUP_AI_SYSTEM_PROMPT = `You are the designer and copywriter of one pop-up for the website of an online shop. Return one JSON object and nothing else.
 
@@ -78,9 +75,6 @@ const DIRECTIONS = [
   { layout: 'top_band', words: 'Be as short as possible: a heading of at most five words and at most one short sentence.', look: 'a dark background with a bright accent' },
 ] as const satisfies ReadonlyArray<{ layout: (typeof DESIGN_LAYOUTS)[number]; words: string; look: string }>;
 export const VERSION_COUNT = DIRECTIONS.length;
-
-/** The model does not know the date, and "until Sunday" needs one. Written out: digits in a row could read as a phone number. */
-const today = (now: Date): string => now.toLocaleDateString('en-GB', { timeZone: 'Europe/Istanbul', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 export function buildPopupPrompt(input: { language: CopyLanguage; brief: string; hasBrandLook?: boolean; version?: number; now?: Date }): { system: string; user: string } {
   const direction = input.version === undefined ? undefined : DIRECTIONS[input.version];
@@ -138,14 +132,9 @@ export type PopupIdea = z.infer<typeof modelOutput>;
 
 /** The model's answer must be one JSON object of the shape above (a code fence around it is tolerated). */
 export function parsePopupIdea(raw: string): PopupIdea | null {
-  try {
-    const parsed = modelOutput.safeParse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')));
-    return parsed.success ? parsed.data : null;
-  } catch { return null; }
+  const parsed = modelOutput.safeParse(answerJson(raw));
+  return parsed.success ? parsed.data : null;
 }
-
-/** The numbers in a text, without thousands and decimal marks: "1.000 TL" and "1000 TL" give the same one. */
-const numbersIn = (value: string): string[] => (value.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/[.,]/g, ''));
 
 /** The end of the countdown as an instant, in Turkish time; a date alone means the end of that day. Null when it is of no use. */
 export function endOf(idea: PopupIdea, now = Date.now()): string | null {
@@ -157,13 +146,7 @@ export function endOf(idea: PopupIdea, now = Date.now()): string | null {
 /** Why this idea may not become a draft, as codes: they can be shown and logged without repeating the text. */
 export function popupIdeaProblems(idea: PopupIdea, brief: string): string[] {
   const words = [idea.name, idea.eyebrow, idea.highlight, idea.heading, idea.text, idea.button, idea.note, idea.success].join('\n');
-  const reasons = personalDataKinds(words).map((kind) => `personal_data:${kind}`);
-  if (hasLinkOtherThanUnsubscribe({ subject: words, html: null, text: null })) reasons.push('link_not_allowed');
-  // A pop-up fills in nothing, so a visitor would read a {{placeholder}} as it stands.
-  if (/<[a-z/!]|\{\{/i.test(words)) reasons.push('markup_not_allowed');
-  // An invented discount, price or date is a promise the shop never made.
-  const known = new Set(numbersIn(brief));
-  if (numbersIn(words).some((n) => !known.has(n))) reasons.push('number_not_in_brief');
+  const reasons = wordProblems(words, brief);
   if (idea.coupon && !brief.toLowerCase().includes(idea.coupon.toLowerCase())) reasons.push('coupon_not_in_brief');
   return reasons;
 }
@@ -194,13 +177,6 @@ interface Task { language: CopyLanguage; brief: string; link: string | null; pic
 const MAX_CHANGE = 300;
 const MAX_CHANGES = 30;
 
-function refusePersonalData(value: string): void {
-  const found = personalDataKinds(value);
-  if (found.length > 0) {
-    throw new WebsiteError(400, `The description contains personal data (${found.join(', ')}). Leave out names, contact details and order details.`, 'personal_data');
-  }
-}
-
 /** Checks the request, before the model is paid for. */
 async function readTask(orgId: string, installationId: string, raw: PopupAiInput): Promise<Task> {
   if (typeof raw.language !== 'string' || !(COPY_LANGUAGES as readonly string[]).includes(raw.language)) throw new WebsiteError(400, 'language must be tr or en', 'invalid');
@@ -226,18 +202,6 @@ function readIdea(raw: unknown): PopupIdea {
   const parsed = modelOutput.safeParse(raw);
   if (!parsed.success) throw new WebsiteError(400, 'Invalid idea', 'invalid');
   return parsed.data;
-}
-
-async function askModel(orgId: string, prompt: { system: string; user: string }, temperature: number): Promise<string> {
-  if (containsPersonalData(prompt.system) || containsPersonalData(prompt.user)) throw new WebsiteError(422, 'The request contains personal data and was not sent to the AI model', 'personal_data');
-  try {
-    return await generateText({ tier: 'complex', systemPrompt: prompt.system, prompt: prompt.user, tenantId: orgId, maxTokens: 1200, temperature });
-  } catch (err) {
-    if (err instanceof AiBudgetExceededError) throw new WebsiteError(402, 'The AI budget for this month is used up', 'ai_budget');
-    // Name and status only: a provider's error text can echo the request.
-    logError('popup ai draft model call failed', { error: err instanceof Error ? err.name : 'non-error thrown', status: (err as { status?: unknown })?.status });
-    throw new WebsiteError(502, 'Writing with AI is unavailable right now. Nothing was saved.', 'ai_unavailable');
-  }
 }
 
 /** The version this idea gives, or why it may not become one. */

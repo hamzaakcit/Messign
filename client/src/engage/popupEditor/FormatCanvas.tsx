@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ROOT_NODE, useEditor } from '@craftjs/core';
 import { panelDress } from '../../../../sdk/src/popupLook.js';
+import { stepCount } from '../../../../sdk/src/popupRender.js';
 import type { PopupFormat } from '../websiteApi';
 import { CANVAS_CSS } from './canvasCss';
 import { useStepIsolation } from './stepIsolation';
@@ -16,8 +17,12 @@ import { useStepIsolation } from './stepIsolation';
 
 export type EditorViewport = 'desktop' | 'tablet' | 'mobile';
 /** What the components need to know of the canvas: it is not a window of its own, so `@media` cannot tell them. */
-const Canvas = createContext<{ viewport: EditorViewport; format?: PopupFormat }>({ viewport: 'desktop' });
-export const useCanvas = (): { viewport: EditorViewport; format?: PopupFormat } => useContext(Canvas);
+interface CanvasFacts { viewport: EditorViewport; format?: PopupFormat; language: 'tr' | 'en' }
+const Canvas = createContext<CanvasFacts>({ viewport: 'desktop', language: 'en' });
+export const useCanvas = (): CanvasFacts => useContext(Canvas);
+/** The website adds a few words of its own ("5 gün", "Adım 1 / 2") in the language of its page. The editor does not know
+ * that page, so it goes by the pop-up's own words. */
+export const languageOf = (design: unknown): 'tr' | 'en' => (/[ğışĞİŞ]/.test(JSON.stringify(design)) ? 'tr' : 'en');
 /** The window of the preview. */
 export const VIEWPORT_WIDTH: Record<EditorViewport, number> = { desktop: 1100, tablet: 768, mobile: 375 };
 /** The simulated page: "desktop" has the least width that is clearly a computer and holds the widest pop-up. */
@@ -63,8 +68,8 @@ function useSize<T extends HTMLElement>(): [React.RefObject<T>, { width: number;
   return [ref, size];
 }
 
-export function FormatCanvas({ format, viewport, rootProps = {}, children }: {
-  format: PopupFormat; viewport: EditorViewport; rootProps?: Record<string, unknown>; children: ReactNode;
+export function FormatCanvas({ format, viewport, language = 'en', rootProps = {}, children }: {
+  format: PopupFormat; viewport: EditorViewport; language?: 'tr' | 'en'; rootProps?: Record<string, unknown>; children: ReactNode;
 }): JSX.Element {
   const width = PAGE_WIDTH[viewport];
   const [canvasRef, canvas] = useSize<HTMLDivElement>();
@@ -91,7 +96,7 @@ export function FormatCanvas({ format, viewport, rootProps = {}, children }: {
           className={`ms-canvas relative rounded-md bg-white shadow-sm ring-1 ring-app-border ${viewport === 'mobile' ? 'ms-phone' : ''}`}
         >
           <PageChrome />
-          <Canvas.Provider value={{ viewport, format }}>
+          <Canvas.Provider value={{ viewport, format, language }}>
             <FormatFrame format={format} rootProps={rootProps}>{children}</FormatFrame>
           </Canvas.Provider>
         </div>
@@ -124,11 +129,12 @@ const FRAME_CLASS: Partial<Record<PopupFormat, string>> = {
 /** "Step 1 of 2", which the website puts under the steps. */
 function StepCount(): JSX.Element | null {
   const { activeStepId } = useStepIsolation();
+  const { language } = useCanvas();
   const { steps } = useEditor((state) => ({
     steps: (state.nodes[ROOT_NODE]?.data.nodes ?? []).filter((id) => (state.nodes[id]?.data.custom as { msType?: string } | undefined)?.msType === 'step').join(' '),
   }));
   const ids = steps.split(' ');
-  return ids.length > 1 ? <div className="ms-step-nav">{`Step ${Math.max(0, ids.indexOf(activeStepId ?? '')) + 1} of ${ids.length}`}</div> : null;
+  return ids.length > 1 ? <div className="ms-step-nav">{stepCount(Math.max(0, ids.indexOf(activeStepId ?? '')) + 1, ids.length, language)}</div> : null;
 }
 
 function FormatFrame({ format, rootProps, children }: { format: PopupFormat; rootProps: Record<string, unknown>; children: ReactNode }): JSX.Element {

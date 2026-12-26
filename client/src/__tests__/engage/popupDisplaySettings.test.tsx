@@ -36,10 +36,11 @@ async function save(): Promise<Record<string, unknown>> {
 
 describe('PopupDisplaySettings', () => {
   it('says in one line when, to whom and how often it shows', () => {
-    expect(displaySummary(base)).toBe('When the page opens · everyone · every time, without a limit');
+    expect(displaySummary(base)).toBe('When the page opens · everyone · every time');
     expect(displaySummary({
       trigger: { type: 'delay', afterSeconds: 10 }, audienceRule: { device: { type: 'mobile' } }, frequencyCaps: { maxImpressionsPerSession: 1, cooldownMinutes: 60 },
-    })).toBe('After some time on the page (seconds: 10) · a chosen audience · times per visit: 1, 60 minutes apart');
+    })).toBe('After some time on the page (seconds: 10) · a chosen audience · once per visit, 60 minutes apart');
+    expect(displaySummary({ ...base, frequencyCaps: { maxImpressionsPerSession: 1, maxImpressionsPerVisitor: 3, cooldownMinutes: 4320 } })).toContain('once per visit, 3 times in total, not again for 3 days');
   });
 
   it('saves the moment, the limits, the audience and the priority together', async () => {

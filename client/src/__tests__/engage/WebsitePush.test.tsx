@@ -102,132 +102,269 @@ describe('website push campaigns', () => {
     expect(await screen.findByText(/No push campaigns yet/)).toBeInTheDocument();
   });
 
-  it('creates a campaign with the default "all eligible" audience and no schedule', async () => {
-    let created: unknown = null;
+  // ---------------------------------------------------------------------------------------------------------------
+  // The composer (PX-06): everything is kept as a draft, and only a confirmed "send" lets it go.
+  // ---------------------------------------------------------------------------------------------------------------
+  const DRAFT = campaign().id;
+  const LOOK = { iconUrl: 'https://cdn.shop.com/icon.png' };
+  /** Answers like the server: the saved content comes back as a draft. */
+  function composerApi(over: { estimate?: number; send?: () => Response; look?: object | null; drafts?: object[]; texts?: () => Response } = {}): void {
+    let drafts = over.drafts ?? [];
     mockApi((url, method, body) => {
-      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: created ? [created] : [] });
-      if (url.includes('/push-campaigns') && method === 'POST') {
-        created = campaign({ name: (body as { name: string }).name, title: (body as { title: string }).title });
-        return json({ campaign: created, recipientsQueued: 3 }, 201);
+      if (url.includes('/push-audience-estimate')) return json({ estimate: over.estimate ?? 1240 });
+      if (url.endsWith('/brand-look')) return json({ look: over.look ?? null });
+      if (url.includes('/push-ai-texts')) return over.texts?.() ?? json({}, 404);
+      if (url.endsWith(`/push-campaigns/${DRAFT}/send`)) return over.send?.() ?? json({ campaign: campaign(), recipientsQueued: 1240 });
+      if (url.endsWith(`/push-campaigns/${DRAFT}`) && method === 'DELETE') { drafts = []; return json({ deleted: true }); }
+      if (url.includes('/push-campaigns') && (method === 'POST' || method === 'PUT')) {
+        const kept = campaign({ status: 'draft', scheduledAt: null, ...(body as object) });
+        drafts = [kept];
+        return method === 'PUT' ? json(kept) : json({ campaign: kept, recipientsQueued: 0 }, 201);
       }
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: drafts });
       return lists(url, method) ?? json({}, 404);
     });
+  }
+  const type = (id: string, value: string): void => { fireEvent.change(screen.getByTestId(id), { target: { value } }); };
+  const click = (id: string): void => { fireEvent.click(screen.getByTestId(id)); };
+  const posts = (part: string): Call[] => calls.filter((c) => (c.method === 'POST' || c.method === 'PUT') && c.url.endsWith(part));
+  async function compose(title?: string): Promise<void> {
     renderHub();
     await openPush();
-    fireEvent.click(screen.getByTestId('push-new'));
-    fireEvent.change(await screen.findByTestId('push-name'), { target: { value: 'Autumn sale' } });
-    fireEvent.change(screen.getByTestId('push-title'), { target: { value: 'Autumn sale is live' } });
-    fireEvent.click(screen.getByTestId('push-submit'));
+    click('push-new');
+    await screen.findByTestId('push-title');
+    if (title) type('push-title', title);
+  }
 
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))).toBe(true));
-    const post = calls.find((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))!;
-    expect(post.body).toMatchObject({ name: 'Autumn sale', title: 'Autumn sale is live', actions: [] });
-    expect((post.body as Record<string, unknown>).audienceRule).toBeUndefined(); // all-eligible omits the field entirely
-    expect((post.body as Record<string, unknown>).scheduledAt).toBeUndefined();
-    expect(await screen.findByText('Autumn sale')).toBeInTheDocument();
+  /** The button waits for the number. */
+  async function sendIt(): Promise<void> {
+    click('push-submit');
+    await screen.findByText(/^Send to/);
+    click('push-confirm-send');
+  }
+
+  it('asks before it sends, with the number of subscribers, and sends once', async () => {
+    composerApi();
+    await compose('Autumn sale is live');
+    click('push-submit');
+    expect(await screen.findByText('Send to 1,240 subscribers now?')).toBeInTheDocument();
+    expect(posts('/push-campaigns')).toHaveLength(0); // the question alone does nothing
+    click('push-confirm-send');
+    expect(await screen.findByTestId('push-note')).toHaveTextContent('On its way to 1,240 subscribers.');
+    expect(posts('/push-campaigns')[0]!.body).toEqual({
+      draft: true, name: 'Autumn sale is live', title: 'Autumn sale is live', destinationUrl: 'https://shop.example/', actions: [],
+    });
+    expect(posts('/send')).toHaveLength(1);
   });
 
-  it.each([['is left alone', undefined], ['is cleared', '']])("starts with the website's own icon, which %s", async (_what, typed) => {
-    mockApi((url, method) => {
-      if (url.endsWith('/brand-look')) return json({ look: { iconUrl: 'https://cdn.shop.com/icon.png' } });
-      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
-      if (url.includes('/push-campaigns') && method === 'POST') return json({ campaign: campaign(), recipientsQueued: 1 }, 201);
-      return lists(url, method) ?? json({}, 404);
-    });
-    renderHub();
-    await openPush();
-    fireEvent.click(screen.getByTestId('push-new'));
-    fireEvent.change(await screen.findByTestId('push-name'), { target: { value: 'Sale' } });
-    fireEvent.change(screen.getByTestId('push-title'), { target: { value: 'Sale' } });
-    const icon = await screen.findByDisplayValue('https://cdn.shop.com/icon.png');
-    if (typed !== undefined) fireEvent.change(icon, { target: { value: typed } });
-    fireEvent.click(screen.getByTestId('push-submit'));
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))).toBe(true));
-    const body = calls.find((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))!.body as { iconUrl?: string };
-    expect(body.iconUrl).toBe(typed === undefined ? 'https://cdn.shop.com/icon.png' : undefined);
+  it('takes the question back when the text changes', async () => {
+    composerApi();
+    await compose('Sale');
+    click('push-submit');
+    await screen.findByTestId('push-confirm-send');
+    type('push-title', 'Another text');
+    expect(screen.queryByTestId('push-confirm')).toBeNull();
   });
 
-  it('builds a custom audience rule from the condition editor', async () => {
-    let posted: Record<string, unknown> | null = null;
-    mockApi((url, method, body) => {
-      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: posted ? [campaign()] : [] });
-      if (url.includes('/push-campaigns') && method === 'POST') {
-        posted = body as Record<string, unknown>;
-        return json({ campaign: campaign(), recipientsQueued: 1 }, 201);
-      }
-      return lists(url, method) ?? json({}, 404);
+  it('does not offer to send to nobody', async () => {
+    composerApi({ estimate: 0 });
+    await compose('Sale');
+    click('push-submit');
+    expect(await screen.findByText('Nobody would get this now.')).toBeInTheDocument();
+    expect(screen.queryByTestId('push-confirm-send')).toBeNull();
+  });
+
+  it('schedules on the clock of the person, and refuses a time that has passed', async () => {
+    composerApi({ send: () => json({ campaign: campaign({ scheduledAt: '2031-05-04T07:30:00.000Z' }), recipientsQueued: 1 }) });
+    await compose('Sale');
+    click('push-later');
+    click('push-submit');
+    expect(screen.getByTestId('push-problem')).toHaveTextContent('Choose when it goes out.');
+    type('push-scheduled-at', '2020-01-01T10:00');
+    click('push-submit');
+    expect(screen.getByTestId('push-problem')).toHaveTextContent('That time has passed.');
+    type('push-scheduled-at', '2031-05-04T10:30');
+    click('push-submit');
+    expect(await screen.findByText(/^Send to 1,240 subscribers on .*2031/)).toBeInTheDocument();
+    click('push-confirm-send');
+    expect(await screen.findByTestId('push-note')).toHaveTextContent(/Scheduled for .*2031.*, to 1 subscriber\./);
+    expect((posts('/push-campaigns')[0]!.body as { scheduledAt: string }).scheduledAt).toBe(new Date('2031-05-04T10:30').toISOString());
+  });
+
+  it('writes pages the short way, for the notification and for each button', async () => {
+    composerApi();
+    await compose('Sale');
+    expect(screen.getByTestId('push-page-opens')).toHaveTextContent('Opens your home page.');
+    type('push-page', 'sale');
+    expect(screen.getByTestId('push-page-opens')).toHaveTextContent('Opens https://shop.example/sale');
+    click('push-add-button');
+    click('push-add-button');
+    expect(screen.queryByTestId('push-add-button')).toBeNull(); // no browser shows more than two
+    type('push-button-label-0', 'Shoes');
+    type('push-button-page-0', 'https://shop.example/shoes?a=1');
+    expect(screen.getByTestId('push-button-file')).toBeInTheDocument();
+    click('push-save-draft');
+    expect(screen.getByTestId('push-problem')).toHaveTextContent('Write what each button says, or remove it.');
+    type('push-button-label-1', 'Everything');
+    click('push-save-draft');
+    expect(await screen.findByTestId('push-saved')).toHaveTextContent('Nobody gets it until you send it.');
+    expect(posts('/push-campaigns')[0]!.body).toMatchObject({
+      destinationUrl: 'https://shop.example/sale',
+      actions: [{ action: 'button_1', title: 'Shoes', url: 'https://shop.example/shoes?a=1' }, { action: 'button_2', title: 'Everything' }],
     });
+    expect(posts('/send')).toHaveLength(0);
+  });
+
+  it.each(['https://other.example/sale', 'www.other.example', '//other.example/x y', 'javascript:alert(1)'])('refuses the page %s', async (page) => {
+    composerApi();
+    await compose('Sale');
+    type('push-page', page);
+    expect(screen.getByTestId('push-page-opens')).toHaveTextContent('This must be a page on https://shop.example.');
+    click('push-save-draft');
+    expect(screen.getByTestId('push-problem')).toBeInTheDocument();
+    expect(posts('/push-campaigns')).toHaveLength(0);
+  });
+
+  it("starts with the website's own icon, which can be left out", async () => {
+    composerApi({ look: LOOK });
+    await compose('Sale');
+    expect(await screen.findByText("Website icon")).toBeInTheDocument();
+    click('push-save-draft');
+    await screen.findByTestId('push-saved');
+    expect(posts('/push-campaigns')[0]!.body).toMatchObject(LOOK);
+    click('push-icon-none');
+    click('push-save-draft');
+    await waitFor(() => expect(posts(DRAFT)).toHaveLength(1)); // the same draft, not a second one
+    expect(posts(DRAFT)[0]!.body).not.toHaveProperty('iconUrl');
+    await screen.findByTestId('push-icon-own');
+  });
+
+  it('opens a draft where it was left, and deletes it only after asking', async () => {
+    composerApi({ drafts: [campaign({
+      status: 'draft', scheduledAt: '2031-05-04T07:30:00.000Z', name: 'My list name', body: 'Text', destinationUrl: 'https://shop.example/sale',
+      actions: [{ action: 'button_1', title: 'Shoes', url: 'https://shop.example/shoes' }, { action: 'button_2', title: 'All' }],
+      audienceRule: { performed_event: { name: 'add_to_cart', withinDays: 5 } },
+    })] });
     renderHub();
     await openPush();
-    fireEvent.click(screen.getByTestId('push-new'));
-    fireEvent.change(await screen.findByTestId('push-name'), { target: { value: 'Cart nudge' } });
-    fireEvent.change(screen.getByTestId('push-title'), { target: { value: 'Still thinking it over?' } });
-    fireEvent.click(screen.getByTestId('audience-custom'));
-    fireEvent.click(screen.getByTestId('audience-add-condition'));
+    const row = await screen.findByTestId(`push-campaign-${DRAFT}`);
+    expect(row).not.toHaveTextContent('recipient');
+    fireEvent.click(within(row).getByRole('button'));
+    expect(await screen.findByTestId('push-title')).toHaveValue('Big sale');
+    expect(screen.getByTestId('push-name')).toHaveValue('My list name');
+    expect(screen.getByTestId('push-page')).toHaveValue('/sale');
+    expect(screen.getByTestId('push-button-page-0')).toHaveValue('/shoes');
+    expect(screen.getByTestId('push-button-page-1')).toHaveValue('');
+    expect(screen.getByLabelText('Event name')).toHaveValue('add_to_cart');
+    expect(new Date((screen.getByTestId('push-scheduled-at') as HTMLInputElement).value).toISOString()).toBe('2031-05-04T07:30:00.000Z');
+    expect(screen.getByTestId('push-save-draft')).toBeDisabled(); // nothing changed yet
+    click('push-delete');
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    click('push-delete-confirm');
+    expect(await screen.findByText(/No push campaigns yet/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+  });
+
+  it('does not lose unsaved work by closing or by going to another area', async () => {
+    composerApi();
+    await compose('Sale');
+    click('push-close');
+    expect(screen.getByTestId('push-leave')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Keep writing'));
+    click('website-area-setup');
+    expect(await screen.findByTestId('consent-discard-guard')).toHaveTextContent('This notification has edits that are not saved.');
+    click('consent-keep');
+    expect(screen.getByTestId('push-title')).toHaveValue('Sale');
+  });
+
+  it('keeps the text as a draft when the server refuses to send, and says why', async () => {
+    composerApi({ send: () => json({ error: 'nope', code: 'category_not_published' }, 409) });
+    await compose('Sale');
+    await sendIt();
+    expect(await screen.findByText(/does not include website_marketing/)).toBeInTheDocument();
+    expect(screen.getByText('It was not sent. Your text is kept as a draft.')).toBeInTheDocument();
+    await sendIt();
+    await waitFor(() => expect(posts('/send')).toHaveLength(2));
+    expect(posts('/push-campaigns')).toHaveLength(1); // tried again with the same draft
+  });
+
+  it('puts the chosen AI text into the form, and keeps the pages', async () => {
+    composerApi({ texts: () => json({ leftOut: 1, versions: [
+      { name: 'Hafta sonu', title: 'Kitaplarda %20 indirim', body: 'Hafta sonu bütün kitaplar.', buttons: [] },
+      { name: 'Romanlar', title: 'Kitap zamanı', body: '', buttons: ['Romanlar', 'Çocuk'] },
+    ] }) });
+    await compose();
+    click('push-add-button');
+    type('push-button-page-0', '/romanlar');
+    click('push-ai-open');
+    type('push-ai-brief', 'Hafta sonu tüm kitaplarda %20 indirim');
+    click('push-ai-write');
+    expect(await screen.findByTestId('push-ai-versions')).toHaveTextContent('Buttons: Romanlar, Çocuk');
+    expect(screen.getByText(/One text was left out/)).toBeInTheDocument();
+    click('push-ai-use-1');
+    expect(screen.getByTestId('push-title')).toHaveValue('Kitap zamanı');
+    expect(screen.getByTestId('push-name')).toHaveValue('Romanlar');
+    expect(screen.getByTestId('push-button-label-1')).toHaveValue('Çocuk');
+    expect(screen.getByTestId('push-button-page-0')).toHaveValue('/romanlar');
+    expect(posts('/push-ai-texts')[0]!.body).toEqual({ brief: 'Hafta sonu tüm kitaplarda %20 indirim', language: 'tr' });
+    expect(posts('/push-campaigns')).toHaveLength(0);
+  });
+
+  it('shows on each device only what that device shows', async () => {
+    composerApi({ drafts: [campaign({ status: 'draft', imageUrl: 'https://cdn.shop.com/wide.png', actions: [{ action: 'button_1', title: 'Shoes' }] })] });
+    renderHub();
+    await openPush();
+    fireEvent.click(within(await screen.findByTestId(`push-campaign-${DRAFT}`)).getByRole('button'));
+    const seen = async (device: string): Promise<[boolean, boolean]> => {
+      fireEvent.click(await screen.findByTestId(`push-preview-${device}`));
+      const box = screen.getByTestId('push-preview');
+      expect(box).toHaveTextContent('Big sale');
+      return [box.querySelector('img[src*="wide"]') !== null, box.textContent!.includes('Shoes')];
+    };
+    expect(await seen('mac')).toEqual([false, true]);
+    expect(await seen('windows')).toEqual([true, true]);
+    expect(await seen('android')).toEqual([true, true]);
+    expect(await seen('iphone')).toEqual([false, false]);
+  });
+
+  it('builds a custom audience and counts it while it changes', async () => {
+    composerApi({ estimate: 7 });
+    await compose('Still thinking it over?');
+    expect(await screen.findByTestId('push-audience-estimate')).toHaveTextContent('7 subscribers right now');
+    click('audience-custom');
+    click('audience-add-condition');
     const row = screen.getByTestId('audience-condition');
     fireEvent.change(within(row).getByLabelText('Condition type'), { target: { value: 'performed_event' } });
+    click('push-save-draft');
+    expect(screen.getByTestId('push-problem')).toHaveTextContent('Fix the audience condition');
     fireEvent.change(within(row).getByLabelText('Event name'), { target: { value: 'add_to_cart' } });
     fireEvent.change(within(row).getByLabelText('Days'), { target: { value: '5' } });
-    fireEvent.click(screen.getByTestId('push-submit'));
-
-    await waitFor(() => expect(posted).not.toBeNull());
-    expect(posted!.audienceRule).toEqual({ performed_event: { name: 'add_to_cart', withinDays: 5 } });
+    const rule = { performed_event: { name: 'add_to_cart', withinDays: 5 } };
+    await waitFor(() => expect(posts('/push-audience-estimate').at(-1)!.body).toEqual({ audienceRule: rule }), { timeout: 2000 });
+    click('push-save-draft');
+    await screen.findByTestId('push-saved');
+    expect(posts('/push-campaigns')[0]!.body).toMatchObject({ audienceRule: rule });
   });
 
-  it('shows a live audience estimate that updates as the audience selection changes', async () => {
-    const estimateCalls: unknown[] = [];
-    mockApi((url, method, body) => {
-      if (url.includes('/push-audience-estimate') && method === 'POST') {
-        estimateCalls.push(body);
-        return json({ estimate: estimateCalls.length === 1 ? 7 : 1 });
-      }
-      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
-      return lists(url, method) ?? json({}, 404);
-    });
-    renderHub();
-    await openPush();
-    fireEvent.click(screen.getByTestId('push-new'));
-    await screen.findByTestId('push-name');
-    expect(await screen.findByTestId('push-audience-estimate')).toHaveTextContent('7 eligible subscribers');
-
-    fireEvent.click(screen.getByTestId('audience-custom'));
-    fireEvent.click(screen.getByTestId('audience-add-condition'));
-    const row = screen.getByTestId('audience-condition');
-    fireEvent.change(within(row).getByLabelText('Condition type'), { target: { value: 'performed_event' } });
-    fireEvent.change(within(row).getByLabelText('Event name'), { target: { value: 'add_to_cart' } });
-
-    await waitFor(() => expect(screen.getByTestId('push-audience-estimate')).toHaveTextContent('1 eligible subscriber'), { timeout: 2000 });
-    const lastBody = estimateCalls[estimateCalls.length - 1] as Record<string, unknown>;
-    expect(lastBody.audienceRule).toEqual({ performed_event: { name: 'add_to_cart', withinDays: 7 } });
+  it('needs a title', async () => {
+    composerApi();
+    await compose();
+    click('push-submit');
+    expect(screen.getByTestId('push-problem')).toHaveTextContent('Write a title first.');
+    expect(posts('/push-campaigns')).toHaveLength(0);
   });
 
-  it('refuses to submit without a name or title, and never calls the server', async () => {
+  it('names the buttons in the figures', async () => {
+    const done = campaign({ status: 'completed', actions: [{ action: 'button_1', title: 'Shoes' }], sendCounts: { queued: 0, sending: 0, accepted: 0, failed: 0, clicked: 2 }, clicks: { totalClicks: 2, uniqueClickedSends: 2, clickThroughRate: 1, byAction: { button_1: 2 } } });
     mockApi((url, method) => {
-      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
+      if (url.includes(`/push-campaigns/${done.id}`)) return json(done);
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [done] });
       return lists(url, method) ?? json({}, 404);
     });
     renderHub();
     await openPush();
-    fireEvent.click(screen.getByTestId('push-new'));
-    await screen.findByTestId('push-name');
-    fireEvent.click(screen.getByTestId('push-submit'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/required/);
-    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/push-campaigns'))).toBe(false);
-  });
-
-  it('shows a friendly message for a known server error code', async () => {
-    mockApi((url, method) => {
-      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [] });
-      if (url.includes('/push-campaigns') && method === 'POST') return json({ error: 'nope', code: 'category_not_published' }, 409);
-      return lists(url, method) ?? json({}, 404);
-    });
-    renderHub();
-    await openPush();
-    fireEvent.click(screen.getByTestId('push-new'));
-    fireEvent.change(await screen.findByTestId('push-name'), { target: { value: 'X' } });
-    fireEvent.change(screen.getByTestId('push-title'), { target: { value: 'Y' } });
-    fireEvent.click(screen.getByTestId('push-submit'));
-    expect(await screen.findByText(/does not include website_marketing/)).toBeInTheDocument();
+    fireEvent.click(within(await screen.findByTestId(`push-campaign-${done.id}`)).getByRole('button'));
+    expect(await screen.findByTestId('push-click-metrics')).toHaveTextContent('Button “Shoes”: 2 clicks');
   });
 
   it('expands a campaign to show its send breakdown', async () => {
@@ -302,7 +439,8 @@ describe('website push campaigns', () => {
       renderHub();
       await openPush();
       fireEvent.click(screen.getByTestId('push-new'));
-      fireEvent.click(await screen.findByTestId('push-test-open'));
+      fireEvent.change(await screen.findByTestId('push-title'), { target: { value: 'Sale' } });
+      fireEvent.click(screen.getByTestId('push-test-open'));
       fireEvent.change(await screen.findByTestId('push-test-subscription'), { target: { value: SUB } });
       fireEvent.click(screen.getByTestId('push-test-send'));
       await screen.findByTestId('push-test-result');
