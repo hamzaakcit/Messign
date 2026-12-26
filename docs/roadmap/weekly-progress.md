@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · How a shop with 100,000 customers behaves, and what breaks first (WP-32)
+- **Why:** the likely first shop is large, and nothing had been tried at that size.
+- **Done:** two scripts fill and measure a throwaway local database (`npm run engage:load-fill`, `engage:load-bench`): 100,000 customers, a million events, 50,000 of them in a journey, two small shops beside it. Report: `docs/quality/performance-baseline-wp32.md`.
+- **Fixed on the way:** starting a campaign to 83,000 customers takes 8 seconds (was 78). The customer list opens in 5 ms (was 275). 500 events are stored in one statement. One website carries about twice as many page views. A product view no longer wakes every journey its customer is in.
+- **What breaks first:** the journey tick. A campaign to a whole large shop keeps it busy for about an hour (calculated), and other shops' cart reminders wait behind it. Proposed as WP-45, before the first large shop. WP-44, 46 and 47 are smaller.
+- **Correct:** in everything that was run, nobody was written to twice and nobody without consent was.
+- **Owner steps:** migration 176 (two indexes; before or after the deploy, both servers run with and without it). Before a large shop goes live: the website limits from the report, checked against the shop's analytics.
+- **Not done:** nothing measured on Railway or with a real provider.
+
 ## 2026-12-26 · A push composer instead of a form (PX-06)
 - **Why:** the form asked for picture addresses and an "action id", sent to everyone without a question, and could not keep an unfinished text.
 - **Done (ADR-045):** write with AI (three texts to choose from), icon and picture from the library, up to two buttons with a label and a page of their own, previews for Mac, Windows, Android and iPhone that leave out what the device leaves out, drafts, and "Send to 1,240 subscribers now?" before anything goes.

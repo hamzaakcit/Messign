@@ -18,8 +18,7 @@
  */
 import { randomUUID } from 'crypto';
 import { performance } from 'perf_hooks';
-import pg from 'pg';
-import { allowEngageLogin, loadAdminUrl, newMasterKey, saveState, useLoadDatabase, type LoadShop, type LoadVisitor } from './engageLoadShared.js';
+import { allowEngageLogin, loadAdminUrl, loadPool, newMasterKey, saveState, useLoadDatabase, type LoadShop, type LoadVisitor } from './engageLoadShared.js';
 
 const argv = process.argv.slice(2);
 const num = (name: string, fallback: number): number => {
@@ -42,10 +41,10 @@ const SQL_CHUNK = 100_000;
 const log = (m: string): void => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 
 async function main(): Promise<void> {
-  const admin = new pg.Pool({ connectionString: adminUrl, max: 2 });
-  const migrated = await admin.query(`SELECT to_regclass('engage.account_pace') AS t, to_regclass('public.load_baseline') AS filled`);
+  const admin = loadPool(adminUrl);
+  const migrated = await admin.query(`SELECT to_regclass('engage.account_pace') AS t`);
   if (!migrated.rows[0].t) throw new Error('Migrate this database first (npm run db:migrate:local).');
-  if (migrated.rows[0].filled) throw new Error('This database is already filled. Drop it and create a new one.');
+  if ((await admin.query('SELECT 1 FROM engage.profiles LIMIT 1')).rowCount) throw new Error('This database is already filled. Drop it and create a new one.');
   await allowEngageLogin(admin);
 
   const { provisionOrganization } = await import('../engage/bootstrap/provisionOrganization.js');
@@ -105,9 +104,8 @@ async function main(): Promise<void> {
     await sql.query(`INSERT INTO engage.send_allowlist (organization_id, channel, value_normalized)
                      SELECT DISTINCT $1::uuid, 'email', value_normalized FROM engage.identifiers WHERE organization_id = $1 AND type = 'email' AND is_active`, [org]);
     await sql.query('COMMIT');
-    await sql.query('DROP TABLE IF EXISTS load_people');
+    await sql.query('DISCARD TEMP'); // the work tables of the shop before
     await sql.query(`CREATE TEMP TABLE load_people AS SELECT id, row_number() OVER (ORDER BY random())::int AS n FROM engage.profiles WHERE organization_id = $1`, [org]);
-    await sql.query('ALTER TABLE load_people ADD PRIMARY KEY (n)');
     await sql.query('ANALYZE load_people');
     const people = Number((await sql.query('SELECT count(*) AS n FROM load_people')).rows[0].n);
 
@@ -138,7 +136,6 @@ async function main(): Promise<void> {
     await J.approveJourneyVersion(org, userId, cart.journeyId, cart.version);
     const active = await J.activateJourneyVersion(org, userId, cart.journeyId, cart.version);
     await sql.query('BEGIN');
-    await sql.query('DROP TABLE IF EXISTS load_carts');
     await sql.query(
       `CREATE TEMP TABLE load_carts AS
          SELECT gen_random_uuid() AS enrollment_id, gen_random_uuid() AS event_id, gen_random_uuid() AS message_1, gen_random_uuid() AS message_2, p.id AS profile_id, p.n,
@@ -219,9 +216,8 @@ async function main(): Promise<void> {
         [org, inst.id, policyVersion, rows.map((r) => r.consent)]);
       visitors.push(...rows.map((r) => ({ token: r.plaintext, visitorId: r.id, consentId: r.consent })));
     }
-    await sql.query('DROP TABLE IF EXISTS load_visitors');
     await sql.query('CREATE TEMP TABLE load_visitors AS SELECT v, c, n::int FROM unnest($1::uuid[], $2::uuid[]) WITH ORDINALITY u(v, c, n)', [visitors.map((v) => v.visitorId), visitors.map((v) => v.consentId)]);
-    await sql.query('ALTER TABLE load_visitors ADD PRIMARY KEY (n)');
+    await sql.query('ANALYZE load_visitors');
     for (let done = 0; done < size.websiteEvents; done += SQL_CHUNK) {
       await sql.query(
         `WITH raw AS MATERIALIZED (SELECT g, 1 + floor(power(random(), 2) * $5::int)::int AS n, random() AS kind, now() - random() * interval '29 days' AS at FROM generate_series($6::int, $7::int) g),
@@ -249,7 +245,7 @@ async function main(): Promise<void> {
   ];
   // The clock the journey was filled for: the bench starts from it, so waiting longer in between changes nothing.
   const filledAt = (await sql.query<{ at: Date }>('SELECT now() AS at')).rows[0]!.at.toISOString();
-  await saveState(admin, { filledAt, masterKey, shops });
+  saveState({ filledAt, masterKey, shops });
   log('vacuum and statistics');
   await sql.query('VACUUM ANALYZE');
   for (const s of shops) {

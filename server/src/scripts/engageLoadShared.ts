@@ -1,5 +1,8 @@
 /** Shared by `engage:load-fill` and `engage:load-bench` (WP-32): the local-only guard and what one script tells the other. */
 import { randomBytes } from 'crypto';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import pg from 'pg';
 import { stripAmbientProductionCredentials } from '../db/prodCredentialGuard.js';
 
@@ -31,6 +34,12 @@ export function loadAdminUrl(): string {
   return raw;
 }
 
+/** The one place these scripts open a connection with the database owner's rights. It checks the address again. */
+export function loadPool(adminUrl: string): pg.Pool {
+  if (!isLoadDatabase(adminUrl)) throw new Error('Not a local load database.');
+  return new pg.Pool({ connectionString: adminUrl, max: 2 });
+}
+
 /** Points this process, and only this process, at the throwaway database. Call before importing engage code. */
 export function useLoadDatabase(adminUrl: string, masterKey: string): void {
   const u = new URL(adminUrl);
@@ -49,14 +58,17 @@ export async function allowEngageLogin(admin: pg.Pool): Promise<void> {
 
 export const newMasterKey = (): string => randomBytes(32).toString('hex');
 
-export async function saveState(admin: pg.Pool, state: LoadState): Promise<void> {
-  await admin.query('CREATE TABLE IF NOT EXISTS public.load_baseline (id int PRIMARY KEY, state jsonb NOT NULL)');
-  await admin.query('INSERT INTO public.load_baseline (id, state) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state', [JSON.stringify(state)]);
+// What the fill script tells the bench (ids and the keys of invented shops) goes into a file, not a table: the database keeps
+// exactly the schema of the migrations. A copy of the filled database works with the same file.
+const STATE_FILE = join(tmpdir(), 'messign-load-state.json');
+
+export function saveState(state: LoadState): void {
+  writeFileSync(STATE_FILE, JSON.stringify(state), { mode: 0o600 });
 }
 
 export async function readState(admin: pg.Pool): Promise<LoadState> {
-  const there = await admin.query(`SELECT to_regclass('public.load_baseline') AS t`);
-  const row = there.rows[0]?.t ? (await admin.query<{ state: LoadState }>('SELECT state FROM public.load_baseline WHERE id = 1')).rows[0] : undefined;
-  if (!row) throw new Error('This database was not filled by npm run engage:load-fill.');
-  return row.state;
+  const state = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf-8')) as LoadState : null;
+  const known = state && (await admin.query('SELECT 1 FROM public.organizations WHERE id = $1', [state.shops[0]!.org])).rowCount;
+  if (!state || !known) throw new Error('This database is not the one npm run engage:load-fill filled last, or a copy of it. Fill a new one.');
+  return state;
 }

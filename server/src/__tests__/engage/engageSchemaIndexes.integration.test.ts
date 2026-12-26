@@ -22,7 +22,7 @@ describe.skipIf(!adminUrl)('engage foreign-key indexes (real Postgres)', () => {
     expect(r.rows.map((x) => `${x.child} -> ${x.parent}: ${x.def}`)).toEqual([]);
   });
 
-  it('the customer list and the check for open events have an index that fits them (WP-32, migration 175)', async () => {
+  it('the customer list and the check for open events have an index that fits them (WP-32, migration 176)', async () => {
     const plan = async (text: string) => f.engage.withEngageTenant(f.A.organization.id, async (c) => {
       await c.query('SET LOCAL enable_seqscan = off'); await c.query('SET LOCAL enable_bitmapscan = off'); await c.query('SET LOCAL enable_sort = off');
       return (await c.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${text}`, [f.A.organization.id])).rows.map((r) => r['QUERY PLAN']).join('\n');

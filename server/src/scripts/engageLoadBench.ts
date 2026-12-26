@@ -7,6 +7,7 @@
  *   --db-ms N         extra delay per database round trip, to stand in for a network    (0)
  *   --provider-ms N   how long the mock provider takes to answer                        (100)
  *   --users N         page views in flight at the same time (website)                   (20)
+ *   --tick-s N        the longest a journey tick may take, in seconds                  (45)
  *   --slow N          also print the N statements that took the most time in each part  (0)
  *   --out FILE        also write the rows as JSON
  *
@@ -25,7 +26,7 @@ import type { AddressInfo } from 'net';
 import { monitorEventLoopDelay, performance } from 'perf_hooks';
 import { fileURLToPath } from 'url';
 import pg from 'pg';
-import { allowEngageLogin, loadAdminUrl, readState, useLoadDatabase, type LoadShop, type LoadState } from './engageLoadShared.js';
+import { allowEngageLogin, loadAdminUrl, loadPool, readState, useLoadDatabase, type LoadShop, type LoadState } from './engageLoadShared.js';
 
 const argv = process.argv.slice(2);
 const text = (name: string): string | undefined => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined; };
@@ -34,7 +35,7 @@ const num = (name: string, fallback: number): number => {
   if (!Number.isFinite(v) || v < 0) { console.error(`--${name} needs a number`); process.exit(2); }
   return v;
 };
-const O = { dbMs: num('db-ms', 0), providerMs: num('provider-ms', 100), users: num('users', 20), slow: num('slow', 0) };
+const O = { dbMs: num('db-ms', 0), providerMs: num('provider-ms', 100), users: num('users', 20), slow: num('slow', 0), tickMs: num('tick-s', 45) * 1000 };
 const PARTS = ['api', 'screens', 'website', 'browsing', 'jobs', 'campaign', 'neighbours'] as const;
 type Part = (typeof PARTS)[number];
 const only = (text('only')?.split(',') ?? [...PARTS]) as Part[];
@@ -172,7 +173,7 @@ class Server {
 }
 
 async function main(): Promise<void> {
-  const admin = new pg.Pool({ connectionString: adminUrl, max: 2 });
+  const admin = loadPool(adminUrl);
   const state = await readState(admin);
   await allowEngageLogin(admin);
   useLoadDatabase(adminUrl, state.masterKey);
@@ -313,15 +314,16 @@ async function main(): Promise<void> {
       await settle();
       for (let i = 0; i < 6; i++) await track(large, 500, 'product_viewed');
       // Two days back: nobody's wait is over then, so the time below is the events' alone.
-      const t = await server.run({ job: 'tick', clock: clock(-2 * 24 * 60), budgetMs: 45_000 });
+      const t = await server.run({ job: 'tick', clock: clock(-2 * 24 * 60), budgetMs: O.tickMs });
       job('journey tick: 3,000 products looked at', t, `${t.result.triggers} events handled: ${Math.round(t.result.triggers / (t.ms / 1000))} a second; ${t.result.runs} customers moved on; ${t.result.errors} errors`);
     },
     async jobs() {
       await settle();
       for (let i = 0; i < 10; i++) await track(large, 500, 'cart_updated');
-      const events = await server.run({ job: 'tick', clock: clock(0), budgetMs: 45_000 });
-      job('journey tick: 5,000 new cart events', events, `${events.result.triggers} events handled, ${events.result.enrolled} enrolled, ${events.result.runs} customers moved on; ${events.result.errors} errors`);
-      const t = await server.run({ job: 'tick', clock: clock(150), budgetMs: 30_000 });
+      const events = await server.run({ job: 'tick', clock: clock(0), budgetMs: O.tickMs });
+      job('journey tick: 5,000 new cart events', events, `${events.result.triggers} events handled, ${events.result.enrolled} enrolled, ${events.result.runs} customers moved on: together ${Math.round((events.result.triggers + events.result.runs) / (events.ms / 1000))} a second; ${events.result.errors} errors`);
+      await settle(); // events left over would share the next tick, and its number would be about both
+      const t = await server.run({ job: 'tick', clock: clock(150), budgetMs: Math.min(30_000, O.tickMs) });
       job('journey tick: customers whose wait is over', t, `${t.result.runs} customers moved on: ${Math.round(t.result.runs / (t.ms / 1000))} a second; ${t.result.errors} errors`);
       const o = await server.run({ job: 'ops' });
       job('ops check, all shops', o, `${o.result.tenants} shops`);

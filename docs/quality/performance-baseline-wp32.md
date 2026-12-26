@@ -2,7 +2,7 @@
 
 Measured on 2026-12-26. Question: does Messign Engage stay fast and correct for a shop with about 100,000 customers, and what breaks first?
 
-**Answer.** Correct: yes. Nobody was enrolled or written to twice, and nobody without consent was. Fast: the screens and the shop's own calls, yes, after the fixes below. **What breaks first is the journey tick:** it handles customers one by one, for all shops together, so a campaign to a whole large shop takes hours to leave. Second are the website request limits, which today stop a large shop long before the server is busy.
+**Answer.** Correct: yes, in everything that was run. Nobody was written to twice, and nobody without consent was. Fast: the screens and the shop's own calls, yes, after the fixes below. **What breaks first is the journey tick:** it handles customers one by one, for all shops together. A campaign to a whole large shop keeps it busy for about an hour, and every other shop's cart reminders wait behind it. Second are the website request limits, which today stop a large shop long before the server is busy.
 
 ## How it was measured
 
@@ -15,7 +15,7 @@ Measured on 2026-12-26. Question: does Messign Engage stay fast and correct for 
 | Before | commit `ed41827e`. After: this branch, on a new copy of the same data |
 | "Network" columns | every database round trip is made about 1.7 ms longer, to stand in for a database on another machine. The hosted database's real distance was not measured |
 
-All data is invented, everything ran on 127.0.0.1, and nothing was sent to anyone. The Mac was in use, so the same run can differ by a quarter or more: read small differences as none.
+All data is invented, everything ran on 127.0.0.1, and nothing was sent to anyone. The Mac was in use and partly on battery, so the same run can differ a lot; the journey tick differed by up to three times. Read only large differences as real. Another program ran its tests during some of the "after, network" measurements (the shop's calls, the website, the campaign with its tick and sending), so those are more likely too slow than too fast. Job runs that overlapped with it were repeated on a quiet machine.
 
 Times are **median / 95th percentile** in milliseconds, unless a unit is given.
 
@@ -25,10 +25,10 @@ Times are **median / 95th percentile** in milliseconds, unless a unit is given.
 
 | | Before | After | Before, network | After, network |
 |---|---|---|---|---|
-| One event | 4.9 / 8.4 | 5.4 / 9.7 | 30 / 36 | @@ev1 |
-| 500 events in one request | 254 / 535 | **74 / 432** | 6,259 / 6,412 | **@@ev500** |
-| Change a customer | 4.8 / 6.3 | 5.3 / 9.0 | 43 / 53 | @@upd |
-| New customer | 3.8 / 5.0 | 3.6 / 4.9 | 49 / 52 | @@new |
+| One event | 4.9 / 8.4 | 5.4 / 9.7 | 30 / 36 | 19 / 23 |
+| 500 events in one request | 254 / 535 | **74 / 432** | 6,259 / 6,412 | **82 / 251** |
+| Change a customer | 4.8 / 6.3 | 5.3 / 9.0 | 43 / 53 | 48 / 233 |
+| New customer | 3.8 / 5.0 | 3.6 / 4.9 | 49 / 52 | 51 / 192 |
 | CSV import, customers | 4,564 rows a second (103,046 rows in 23 s) | not changed | | |
 | CSV import, orders | 8,982 rows a second (211,869 rows in 24 s) | not changed | | |
 
@@ -55,34 +55,35 @@ When the data is not in memory yet, the first look is slower: before the fixes t
 
 | | Before | After | Before, network | After, network |
 |---|---|---|---|---|
-| Site check | 1.2 / 1.8 | 1.4 / 4.3 | 30 / 32 | @@res |
-| Cookie policy | 0.9 / 1.6 | 1.0 / 1.5 | 27 / 29 | @@pol |
-| Pop-up fetch | 1.4 / 2.7 | 1.4 / 1.7 | 32 / 35 | @@pop |
-| One website event | 2.7 / 3.4 | 2.4 / 2.9 | 49 / 52 | @@wev |
-| Form answer | 6.8 / 16 | 5.3 / 6.8 | 44 / 58 | @@ans |
-| A whole page view, 20 at a time | 34 / 84 | 21 / 47 | 408 / 596 | @@pv |
-| Page views a minute, 20 at a time | 28,472 | **46,723** | 2,679 | **@@pvm** |
+| Site check | 1.2 / 1.8 | 1.4 / 4.3 | 30 / 32 | 19 / 22 |
+| Cookie policy | 0.9 / 1.6 | 1.0 / 1.5 | 27 / 29 | 17 / 18 |
+| Pop-up fetch | 1.4 / 2.7 | 1.4 / 1.7 | 32 / 35 | 20 / 37 |
+| One website event | 2.7 / 3.4 | 2.4 / 2.9 | 49 / 52 | 35 / 57 |
+| Form answer | 6.8 / 16 | 5.3 / 6.8 | 44 / 58 | 67 / 108 (not comparable: 36 statements here, 24 before) |
+| A whole page view, 20 at a time | 34 / 84 | 21 / 47 | 408 / 596 | 212 / 257 |
+| Page views a minute, 20 at a time | 28,472 | **46,723** | 2,679 | **5,488** |
 
 ### Campaigns, journeys and sending
 
 | | Before | After |
 |---|---|---|
 | Start a campaign to everyone (82,900 customers) | 78 s, 250,375 statements | **8 s**, 2,032 statements |
-| The same with the network delay | not run; about 7 minutes calculated from the statements | **@@campnet** |
-| Tick, events no journey looks at (products viewed) | 108 a second | **1,403 to 9,079 a second** |
+| The same with the network delay | not run; about 7 minutes calculated from the statements | **12 s** |
+| Tick, events no journey looks at (products viewed), 3,000 of them | 108 a second | **1,403 to 9,079 a second** |
 | The same with the network delay | 52 a second | **1,634 to 7,595 a second** |
-| Tick, customers whose turn it is | 256 a second | @@due |
-| The same with the network delay | about 37 a second, calculated | @@duenet |
-| Dispatcher, provider answers in 100 ms | 50.3 a second | 50.0 a second |
+| Tick, customers whose turn it is (code not changed) | 256 a second; in short runs side by side: 116 | side by side: 129 and 162 |
+| The same with the network delay, side by side | 60 a second | 49 a second (same code: chance) |
+| Tick, customers of a campaign, with the network delay | not run | 28 a second |
+| Dispatcher, provider answers in 100 ms | 50.3 a second | 50.0 a second; 25.4 with the network delay |
 | Check of all shops every five minutes; hourly website numbers | 0.3 s; 1.5 s | 0.2 s; 2.5 s |
 
-**Correct?** Every campaign created exactly one message for each customer it reached: 5,736 messages for 5,736 customers before, 4,477 for 4,477 after, none without consent. No job reported an error.
+**Correct?** In the part of the campaign that was run (20 seconds of the tick), each customer reached had exactly one message: 5,736 for 5,736 before, 4,477 for 4,477 after, none without consent. No job reported an error.
 
 ### Do the small shops feel the large one?
 
 No. The small shop's customer list, event call and pop-up fetch took 2 to 4 ms alone (95th percentile up to 5). Beside the large shop's event batches, its journeys and sending, or four people counting segments, they took 2 to 3 ms (up to 7). Beside 20 page views at a time on the large shop's website they took 9 to 11 ms (up to 28), because all shops share one server process.
 
-One thing is shared unfairly: the journey tick. It takes the oldest work first, whoever it belongs to. See WP-45.
+The journey tick is the exception: it takes the oldest work first, whoever it belongs to (WP-45).
 
 ## What was slow, and what was fixed here
 
@@ -91,18 +92,18 @@ One thing is shared unfairly: the journey tick. It takes the oldest work first, 
 | Each event of a batch was written with seven statements of its own | One statement for the whole batch: 11 statements for 1 event and for 500 (before 3,509) | `engageIngest`: the count of statements, and three equal batches at once in opposite order |
 | Starting a campaign or a segment run asked and wrote customer by customer | Three statements for each 500 customers, same rules (`enrollMany`) | `engageJourneyEngine`: re-entry, two runs at once, holdout |
 | Every segment added up all orders of the shop, also when it did not ask about orders | Only when a condition reads orders | `engageSegmentsUnit` |
-| The customer list read and sorted all customers for each page | Index, migration 175 | `engageSchemaIndexes` |
-| The check for stuck events read the shop's whole event history | Index, migration 175 | `engageSchemaIndexes` |
+| The customer list read and sorted all customers for each page | Index, migration 176 | `engageSchemaIndexes` |
+| The check for stuck events read the shop's whole event history | Index, migration 176 | `engageSchemaIndexes` |
 | All visitors of one website waited for each other when an event was stored | A shared lock; a consent change or a new policy still keeps events out | `engageWebsiteEvents` |
 | Every public website request opened three transactions to check the key | Two, and the "last used" time once a minute | `engageWebsiteEvents` |
 | **Any event woke every journey its customer was in**, also journeys that never look at such an event. After a campaign to everyone, each product viewed cost a full journey step | Events no journey looks at are closed together, in one statement | `engageJourneyEngine` |
 | Many events could use the tick's whole time, so waits that were over were not handled | Events get half of the time first; what is left goes back to them | `engageJourneyEngine` |
 
-The new tests fail on the old code, except those for the bulk enrollment and the key's "last used" time, which pin down rules that must not change.
+Tried against the old code, the tests for event batches, order totals, the website lock, the closing of events and the half of the tick fail, as they should. The tests for bulk enrollment, the key's "last used" time and the time given back to events pin down rules, and the index test needs the migration; these were not tried against the old code.
 
 ## What breaks first
 
-1. **The journey tick.** One customer after another, for all shops together, 45 seconds of each minute. @@tickpara
+1. **The journey tick.** One customer after another, for all shops together, 45 seconds of each minute. With the network delay it made 28 campaign customers a second, about 1,260 a minute, so 82,900 customers need about **66 minutes** (calculated). WP-42 measured 29 a second. It takes the oldest work first: a cart reminder that becomes due after such a campaign has started waits until the campaign is through. An event that a journey does listen for also still costs one step for itself.
 2. **The website limits**, see below.
 3. **Sending.** 50 a second here; a real SES account at 14 a second needs about 2.5 hours for 100,000 messages (`sending-pace-wp42.md`).
 4. **A campaign to more than 100,000 customers is cut off** at `MAX_SEGMENT_RUN`. The screen says so, but there is no way to reach the rest.
@@ -122,7 +123,7 @@ WP-45 matters most and should come before the first large shop.
 
 ## Website request limits: recommendation
 
-One page view makes one site check (kept for 30 seconds in the browser tab), up to two reads of the cookie policy, one pop-up fetch and one event call. For a visitor who accepted cookies it also checks the visitor. With today's numbers a website is limited to **600 page views a minute, 120 from known visitors, and 20,000 site checks a day**. The server can carry far more: @@capacity
+One page view makes one site check (kept for 30 seconds in the browser tab), up to two reads of the cookie policy, one pop-up fetch and one event call. For a visitor who accepted cookies it also checks the visitor. With today's numbers a website is limited to **600 page views a minute, 120 from known visitors, and 20,000 site checks a day**. The server can carry far more: with the network delay one process served **5,488 page views a minute** with nothing else to do (2,679 before the fixes), and 46,723 with the database beside it. Half of the first number, about 2,700, leaves room for everything else.
 
 **How much a large shop needs is not known; ask the shop for its analytics.** The proposal is for 2,400 page views a minute. That is, for example, a shop with 300,000 page views a day, a tenth of them in the busiest hour, and moments five times as busy as that hour's average.
 
@@ -146,8 +147,12 @@ Set on the server **before a large shop goes live**, per website and minute unle
 
 - **Per address:** many phones share one address of their mobile network, so events must have the same room as pop-ups (300). `POPUP_LEAD_PER_IP` stays at 10: it is the brake against scripts that fill in forms.
 - **The numbers hold for every shop on the server**, small ones too (WP-47), and are counted per server process.
-- **Look again after the first week** with the shop's real traffic. More than about @@safe page views a minute need more than one server process or fewer statements per request.
+- **Look again after the first week** with the shop's real traffic. More than about 2,700 page views a minute need more than one server process or fewer statements per request.
 - **Space:** 500,000 website events take 244 MB. A million a day would be about 15 GB in a month: agree on how long they are kept before setting the daily number that high.
+
+## Together with open pull requests
+
+Pull request 221 changes the same website lock to end a deadlock. Both together pass its test and the event and consent tests. Whichever is merged second has a conflict on one line of `events.ts`: keep `FOR SHARE` there. Pull requests 222 and 223 use the migration numbers 174 and 175; 176 does not depend on them and may be applied before or after them.
 
 ## What a laptop cannot show
 
@@ -175,4 +180,4 @@ LOAD_ADMIN_URL="postgresql://$(whoami)@127.0.0.1:5432/messign_load" npm run enga
 dropdb -h 127.0.0.1 messign_load
 ```
 
-From the `server` folder. Filling takes about 7 minutes and 1.8 GB of disk; all parts take about 6 minutes. `--only api,screens` runs some of them, `--db-ms 1` adds the network delay, `--slow 5` prints the slowest statements. The parts change the data, so copy the database before measuring (`createdb -T messign_load messign_load_2`). After a campaign to everyone nearly every customer is in a journey, which changes the tick's numbers. Both scripts refuse every database that is not on 127.0.0.1 or whose name does not contain `load` or `bench`.
+From the `server` folder. Filling takes about 7 minutes and 1.8 GB of disk; all parts take about 6 minutes. `--only api,screens` runs some of them, `--db-ms 1` adds the network delay, `--slow 5` prints the slowest statements, `--tick-s 12` shortens the journey ticks. Close other programs and plug the computer in. The parts change the data, so copy the database before measuring (`createdb -T messign_load messign_load_2`). After a campaign to everyone nearly every customer is in a journey, which changes the tick's numbers. Both scripts refuse every database that is not on 127.0.0.1 or whose name does not contain `load` or `bench`.
