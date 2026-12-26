@@ -17,7 +17,7 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  *
  * Pause/resume (Phase 7.1): a campaign's `status` column already allowed 'paused' (migration 150) with no
  * code ever setting it. Pausing needs no send-row state machine of its own — it only ever flips the
- * campaign row, and pushDispatch.ts's claimDueSends reads that same row fresh on every claim (never a
+ * campaign row, and pushHandful.ts's takeHandful reads that same row fresh for every handful (never a
  * snapshot), so a paused campaign's still-`queued` sends are simply skipped until resumed, not touched or
  * requeued. No consent pre-filter when the audience is built (dispatch's own revalidation already refuses an
  * ineligible send — this only means a since-withdrawn subscriber's send is queued and then correctly refused
@@ -475,7 +475,7 @@ export async function cancelPushCampaign(orgId: string, installationId: string, 
   });
 }
 
-/** Stops pushDispatch.ts's claimDueSends from ever claiming this campaign's still-queued sends — nothing
+/** Stops pushHandful.ts's takeHandful from ever taking this campaign's still-queued sends — nothing
  * already claimed, accepted, failed, or clicked is touched. Only from 'scheduled' or 'sending' (the two
  * live states); pausing an already-paused, canceled, or completed campaign is refused, not a silent no-op,
  * so the dashboard's pause button can't be double-clicked into masking a real state the admin didn't expect. */
@@ -496,7 +496,7 @@ export async function pausePushCampaign(orgId: string, installationId: string, c
  * Resumes into 'scheduled' — pushDispatch.ts's claim query treats 'scheduled' and 'sending' identically (it
  * only ever reads website_push_sends/website_push_campaigns.status, never a campaign's own status to pick a
  * strategy), so there is no distinct "sending" transition for this to restore. Nothing here re-validates
- * consent or subscription status itself: processSend in pushDispatch.ts already re-reads both, fresh, for
+ * consent or subscription status itself: takeHandful in pushHandful.ts already re-reads both, fresh, for
  * every send it claims, paused-and-resumed or not — resuming just lets the next dispatch tick claim this
  * campaign's still-queued sends again, and that revalidation is what actually runs at that point.
  */

@@ -365,6 +365,10 @@ slices — order is a judgment call, not a dependency chain except where noted:
 
 ## 14b. 7c additions (2026-11-30)
 
+> **Since ADR-047 (2026-12-26)** the dispatcher works differently from what sections 14b, 14f and the reviews below say:
+> `takeHandful` and `recordResults` (`pushHandful.ts`) replace `claimDueSends` and `processSend`, `engage.due_push_lanes`
+> replaces `website_push_dispatch_work`, and a send that a crashed server had handed over is closed, not sent again.
+
 - **Delivery landed:** `server/src/engage/website/pushDispatch.ts`, a pg-boss job (every minute —
   `services/jobQueue.ts`'s `ENGAGE_WEBSITE_PUSH_DISPATCH`) that claims due rows from the new
   `engage.website_push_sends` table and sends them via `web-push`, using the `engage.website_push_dispatch_work`
