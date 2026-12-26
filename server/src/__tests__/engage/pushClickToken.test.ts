@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { issueClickToken, verifyClickToken } from '../../engage/website/pushClickToken.js';
+import { issueClickToken, issueRenewToken, verifyClickToken, verifyRenewToken } from '../../engage/website/pushClickToken.js';
 
 /** Pure unit coverage for the click endpoint's entire authentication — no database needed. The integration
  * test (engageWebsitePush71.integration.test.ts) covers what happens once a token verifies. */
@@ -60,5 +60,11 @@ describe('push click token', () => {
     const token = issueClickToken(SEND, ORG, oldKeyring);
     const rotated = { currentId: 'k2', keys: new Map([['k2', Buffer.from('2'.repeat(64), 'hex')], ['k1', oldKeyring.keys.get('k1')!]]) };
     expect(verifyClickToken(token, rotated)).toEqual({ sendId: SEND, organizationId: ORG });
+  });
+
+  it('is not a token for renewing a subscription, nor the other way round', () => {
+    expect(verifyRenewToken(issueRenewToken(SEND, ORG, keyring), keyring)).toEqual({ subscriptionId: SEND, organizationId: ORG });
+    expect(verifyRenewToken(issueClickToken(SEND, ORG, keyring), keyring)).toBeNull();
+    expect(verifyClickToken(issueRenewToken(SEND, ORG, keyring), keyring)).toBeNull();
   });
 });

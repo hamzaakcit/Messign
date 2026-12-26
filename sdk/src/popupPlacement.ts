@@ -70,12 +70,18 @@ export interface MountOptions {
 /** What became of a submitted form: `saved` is the server's own answer, `invalid` means it refused the values. */
 export type LeadOutcome = 'saved' | 'invalid' | 'failed';
 
-/** What became of a click on "Turn on notifications". `denied`: the visitor or the browser said no. */
-export type PushOptInOutcome = 'subscribed' | 'denied' | 'failed';
+/** What became of a click on "Turn on notifications". `denied`: the visitor or the browser said no. `unanswered`: the
+ * browser's question was closed. `home_screen`: an iPhone or iPad, where the site must first be on the Home Screen. */
+export type PushOptInOutcome = 'subscribed' | 'denied' | 'unanswered' | 'home_screen' | 'failed';
 
 const PUSH_COPY = {
-  en: { subscribed: 'Notifications are on.', denied: "Notifications were not turned on. You can allow them for this site in your browser's settings.", failed: 'Notifications could not be turned on. Please try again.' },
-  tr: { subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
+  en: { subscribed: 'Notifications are on.', denied: "Notifications were not turned on. You can allow them for this site in your browser's settings.", unanswered: "Your browser's question was closed. Press the button to see it again.", failed: 'Notifications could not be turned on. Please try again.' },
+  tr: { subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', unanswered: 'Tarayıcınızın sorusu kapandı. Tekrar görmek için düğmeye basın.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
+};
+
+const HOME_SCREEN_COPY = {
+  en: ['On an iPhone or iPad this takes three steps:', 'Tap Share in Safari. If you do not see it, tap ••• first.', 'Choose “Add to Home Screen”.', 'Open the site from its new icon, and turn on notifications there.'],
+  tr: ['iPhone ve iPad’de bunun için üç adım gerekir:', 'Safari’de Paylaş düğmesine dokunun. Görünmüyorsa önce ••• düğmesine dokunun.', '“Ana Ekrana Ekle”yi seçin.', 'Siteyi yeni simgesinden açın ve bildirimleri orada açın.'],
 };
 
 /** The renderer's own words for a form, in the language of the page (`<html lang>`): Turkish or English. */
@@ -139,6 +145,9 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 .ms-edge { padding: 0; overflow: hidden auto; }
 /* Over a picture or a coloured side the cross needs a ground of its own. */
 .ms-edge .ms-close { z-index: 1; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: rgba(255,255,255,0.9); color: #111; }
+.ms-c-home-screen { font-size: 14px; line-height: 1.45; text-align: left; margin: 8px 0; }
+.ms-c-home-screen p { margin: 0 0 6px; }
+.ms-c-home-screen ol { margin: 0; padding-left: 20px; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }
@@ -302,6 +311,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       el?.removeAttribute('aria-busy');
       if (destroyed) return;
       if (result === 'subscribed') showStatus(el, PUSH_COPY[lang].subscribed);
+      else if (result === 'home_screen') showHomeScreenSteps(el);
       else showError(el, PUSH_COPY[lang][result]);
     });
   }
@@ -319,6 +329,23 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   function showSuccess(el: HTMLElement | null, node: PopupNode): void {
     const own = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
     showStatus(el, own || copy.saved);
+  }
+
+  function showHomeScreenSteps(el: HTMLElement | null): void {
+    const [intro, ...steps] = HOME_SCREEN_COPY[lang];
+    const box = document.createElement('div');
+    box.className = 'ms-c-home-screen';
+    box.setAttribute('role', 'status');
+    const first = document.createElement('p');
+    first.textContent = intro!;
+    const list = document.createElement('ol');
+    for (const step of steps) {
+      const item = document.createElement('li');
+      item.textContent = step;
+      list.append(item);
+    }
+    box.append(first, list);
+    el?.replaceWith(box);
   }
 
   function showStatus(el: HTMLElement | null, message: string): void {

@@ -8,6 +8,7 @@ import {
 } from './websiteApi';
 import { people, PushComposer, type SentPush } from './PushComposer';
 import { PushLimits } from './PushLimits';
+import { PushOptIn } from './PushOptIn';
 import { formFromDraft, type PushForm } from './pushForm';
 import { PushPreview } from './PushPreview';
 import { PushVisibilityHelp } from './pushVisibility';
@@ -282,6 +283,7 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
       </div>
       {note && <p role="status" className="rounded-md border border-app-border bg-app-card p-3 text-sm text-app-text" data-testid="push-note">{note}</p>}
 
+      <PushOptIn installation={installation} />
       <PushLimits installation={installation} />
 
       {q.isPending && (

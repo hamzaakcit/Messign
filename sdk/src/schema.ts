@@ -231,6 +231,13 @@ export function parsePushConfigBody(value: unknown): PushConfigBody | null {
 /** `POST /push/subscribe` response. */
 export interface PushSubscribeBody {
   subscriptionId: string;
+  /** For pushRecord.ts. Absent from a server before PX-08. */
+  renewToken?: string;
+}
+
+/** Opaque here; the server checks it. */
+function renewTokenOf(body: Record<string, unknown>): { renewToken?: string } {
+  return typeof body.renewToken === 'string' && body.renewToken.length > 0 && body.renewToken.length <= 300 ? { renewToken: body.renewToken } : {};
 }
 
 export function parsePushSubscribeBody(value: unknown): PushSubscribeBody | null {
@@ -238,20 +245,22 @@ export function parsePushSubscribeBody(value: unknown): PushSubscribeBody | null
   const body = value as Record<string, unknown>;
   if (typeof body.subscriptionId !== 'string' || body.subscriptionId.length < 1) return null;
   if (body.status !== 'active') return null;
-  return { subscriptionId: body.subscriptionId };
+  return { subscriptionId: body.subscriptionId, ...renewTokenOf(body) };
 }
 
 /** `POST /push/status` response. */
 export interface PushStatusBody {
   eligible: boolean;
   subscribed: boolean;
+  /** For pushRecord.ts. With `subscribed: false`: the push service has ended this address, and a new one can take its place. */
+  renewToken?: string;
 }
 
 export function parsePushStatusBody(value: unknown): PushStatusBody | null {
   if (!value || typeof value !== 'object') return null;
   const body = value as Record<string, unknown>;
   if (typeof body.eligible !== 'boolean' || typeof body.subscribed !== 'boolean') return null;
-  return { eligible: body.eligible, subscribed: body.subscribed };
+  return { eligible: body.eligible, subscribed: body.subscribed, ...renewTokenOf(body) };
 }
 
 /**
@@ -292,7 +301,11 @@ export interface PopupCampaignWire {
 }
 export interface PopupCampaignsBody {
   campaigns: PopupCampaignWire[];
+  /** How long nobody is offered notifications again after closing such an offer (PX-08). */
+  pushAskAgainDays: number;
 }
+
+const ASK_AGAIN_DAYS = 14;
 
 function parsePopupVariantWire(item: unknown): PopupVariantWire | null {
   if (!item || typeof item !== 'object') return null;
@@ -332,7 +345,8 @@ export function parsePopupCampaignsBody(value: unknown): PopupCampaignsBody | nu
     const priority = typeof c.priority === 'number' && Number.isFinite(c.priority) ? c.priority : 0;
     campaigns.push({ campaignId: c.campaignId, trigger, frequencyCaps, priority, variants });
   }
-  return { campaigns };
+  const days = body.pushAskAgainDays;
+  return { campaigns, pushAskAgainDays: typeof days === 'number' && days >= 1 && days <= 365 ? days : ASK_AGAIN_DAYS };
 }
 
 /**
