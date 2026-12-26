@@ -28,6 +28,8 @@ export function templateLister(provider: string): ((account: AdapterAccount) => 
 export * from './adapter.js';
 export * from './messages.js';
 export * from './dispatch.js';
+export { dispatchDueAcrossTenants, dispatcherRunning, stopDispatching, allowDispatching, FairPermits, CONCURRENCY, type DispatcherOptions } from './dispatcher.js';
+export { accountRate, THROTTLE_PAUSE_SECONDS } from './pace.js';
 export { evaluateGate, checkContent, REQUIRED_READINESS, type GateResult, type GateReason } from './gate.js';
 export * from './gateConfig.js';
 export * from './dlrSimulator.js';

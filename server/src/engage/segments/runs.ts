@@ -102,7 +102,7 @@ export async function runSegmentSchedule(orgId: string, journeyId: string, now: 
       for (const profileId of ids) {
         const out = await enroll(c, orgId, {
           journeyId, versionId: run.journey_version_id, profileId, kind: 'segment', key: keyOf(profileId), requestHash: null,
-          payload: { segment: claimed.segmentKey, segment_version: claimed.segmentVersion }, enteredAt: claimed.slot, definition: claimed.journeyDef, now,
+          payload: { segment: claimed.segmentKey, segment_version: claimed.segmentVersion }, enteredAt: claimed.slot, definition: claimed.journeyDef, now, bulk: true,
         });
         if ('id' in out) enrolled++; else skipped++;
       }

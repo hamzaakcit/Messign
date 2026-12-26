@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · Sending is faster and shared fairly between shops (WP-42)
+- **Why:** all shops together sent at most 200 messages a minute, so 100,000 took over 8 hours and one shop's campaign delayed another shop's cart reminder.
+- **Done (ADR-044):** the server now sends for 50 of every 60 seconds and shares its time between the shops. Transactional messages go first, then journeys, then campaigns. Each account has its own speed limit. Numbers: `docs/quality/sending-pace-wp42.md`.
+- **Measured:** a cart reminder behind 2,000 campaign messages leaves after 0.03 seconds instead of about 10 minutes. At SES's 14 a second, 100,000 messages need about 2.5 hours (calculated).
+- **Found and fixed:** a shop with sending off and 200 or more waiting messages stopped sending for every other shop. A message could go out twice when writing down its result failed.
+- **Changed:** when a kill switch is pressed, up to 6 messages already being handed over still leave (before: 1).
+- **Owner steps:** migration 173 before the merge; the live server runs unchanged on it. Then `max_per_second` on every real SES account: without it, it sends 1 a second.
+- **Not done:** no test on Railway or with a real provider; WP-32 (performance baseline) is still to do.
+
 ## 2026-12-26 · Templates you can see, in Turkish and English (PX-05)
 - **Why:** the gallery was a list of texts. The templates behind it were plain, English only, opened for everyone on every page, and their buttons led to example.com.
 - **Done (ADR-043):** every card draws the real pop-up in the shop's own look, on a computer or a phone. All 20 are redrawn, and 10 are new for shopping days in Türkiye, the next one first. Each brings a moment, an audience and limits that fit its goal, in words on the card, and says what is only an example.

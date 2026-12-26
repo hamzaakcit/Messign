@@ -554,6 +554,8 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       const { quitSocketIoRedisClients } = await import('./services/socketIoRedisAdapter.js');
       await quitSocketIoRedisClients();
     } catch { /* best-effort */ }
+    // Messages being handed to a provider finish and are recorded; no new one is started (WP-42).
+    try { (await import('./engage/messaging/dispatcher.js')).stopDispatching(); } catch { /* best-effort */ }
     try { await stopJobQueue(); } catch { /* best-effort */ }
 
     try {

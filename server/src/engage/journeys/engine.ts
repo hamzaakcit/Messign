@@ -181,7 +181,7 @@ export type RunResult =
 
 interface EnrollmentRow {
   id: string; journey_id: string; profile_id: string; trigger_kind: 'event' | 'api' | 'segment' | 'date'; trigger_key: string;
-  payload: Record<string, unknown>; entered_at: Date; current_step: string; cohort: 'treatment' | 'holdout';
+  payload: Record<string, unknown>; entered_at: Date; current_step: string; cohort: 'treatment' | 'holdout'; is_bulk: boolean;
   definition: JourneyDefinition; attributes: Record<string, unknown>; erased_at: Date | null; journey_running: boolean;
 }
 
@@ -190,7 +190,7 @@ interface StepRow { status: 'started' | 'done'; started_at: Date; wake_at: Date 
 export async function runEnrollment(orgId: string, enrollmentId: string, now: Date = new Date()): Promise<RunResult> {
   return withEngageTenant(orgId, async (c) => {
     const e = (await c.query<EnrollmentRow>(
-      `SELECT e.id, e.journey_id, e.profile_id, e.trigger_kind, e.trigger_key, e.payload, e.entered_at, e.current_step, e.cohort,
+      `SELECT e.id, e.journey_id, e.profile_id, e.trigger_kind, e.trigger_key, e.payload, e.entered_at, e.current_step, e.cohort, e.is_bulk,
               v.definition, p.attributes, p.erased_at,
               EXISTS (SELECT 1 FROM engage.journey_versions a WHERE a.organization_id = e.organization_id AND a.journey_id = e.journey_id
                          AND a.activated_at IS NOT NULL AND a.deactivated_at IS NULL) AS journey_running
@@ -333,7 +333,7 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
   if (accounts.length > 1) return { failed: `${channel}_account_ambiguous` };
   const input = {
     profileId: e.profile_id, templateId: t.id, version: step.template_version, purpose: step.purpose,
-    channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload: e.payload,
+    channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload: e.payload, bulk: e.is_bulk,
   };
   const { message } = channel === 'whatsapp' ? await createWhatsappTemplatedMessageOn(c, orgId, input) : await createTemplatedMessageOn(c, orgId, input);
   return { messageId: message.id };
