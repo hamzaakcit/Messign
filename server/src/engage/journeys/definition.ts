@@ -5,13 +5,18 @@ import { z } from 'zod';
  * database (that referenced templates exist); everything else is checked here, before a version is stored.
  *
  *   trigger    event {event, filter?} | api | date_attribute {attribute, offset_days, at_local_time} |
- *              segment {segment, segment_version, every_days, at_local_time} (scheduled, WP-36)
+ *              segment {segment, segment_version, every_days, at_local_time} (scheduled, WP-36) |
+ *              push_subscribed {website} (a browser subscribed to push there, PX-09)
  *   exit_when  events that end an enrollment early (for example order_completed for cart abandonment)
  *   re_entry   never (a profile enters once) | after_exit (again once its previous enrollment has ended); a date_attribute
  *              journey must use after_exit, because the same customer's occasion comes back every year (WP-25)
  *   holdout_percent  share of enrollments that run every step but get no message (default 10, D-11)
  *   steps      delay · wait_until {event, filter?, timeout, on_timeout} · branch {branches[], otherwise} ·
- *              message {channel email|whatsapp, template key, version?, purpose} · exit
+ *              message {channel email|whatsapp, template key, version?, purpose} · push {title, body?, url?, icon?, image?} · exit
+ *
+ * A push_subscribed journey runs for a browser, not for a customer (PX-09, ADR-049): nothing is known but the subscription.
+ * So it has only delay, push and exit steps, no exit_when and no holdout (there are no orders to compare). The other journeys
+ * run for a customer and cannot push: which browser is a customer's is known only from an address someone typed in a form.
  *
  * Branch conditions may also read the customer's channels at that moment (WP-40b), so a journey can say "WhatsApp if the
  * customer can get it, otherwise email":
@@ -75,8 +80,10 @@ const trigger = z.discriminatedUnion('type', [
     offset_days: z.number().int().min(-365).max(365),
     at_local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM'),
   }).strict(),
+  z.object({ type: z.literal('push_subscribed'), website: z.string().uuid('must be the id of a website') }).strict(),
 ]);
 
+const page = z.string().min(1).max(2000);
 const next = stepId.optional();
 const step = z.discriminatedUnion('type', [
   z.object({ id: stepId, type: z.literal('delay'), minutes: z.number().int().min(1).max(MINUTES_PER_YEAR), next }).strict(),
@@ -92,6 +99,11 @@ const step = z.discriminatedUnion('type', [
     id: stepId, type: z.literal('message'), channel: z.enum(MESSAGE_CHANNELS), template: templateKey,
     template_version: z.number().int().min(1).optional(), purpose: z.enum(['marketing', 'transactional']), next,
   }).strict(),
+  // The text is in the definition, so what a person approved is what goes out. The same lengths as a push campaign's.
+  z.object({
+    id: stepId, type: z.literal('push'), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(2000).optional(),
+    url: page.optional(), icon: page.optional(), image: page.optional(), next,
+  }).strict(),
   z.object({ id: stepId, type: z.literal('exit') }).strict(),
 ]);
 
@@ -99,11 +111,11 @@ const definitionSchema = z.object({
   trigger,
   exit_when: z.array(z.object({ event: eventName, filter: condition.optional() }).strict()).max(10).default([]),
   re_entry: z.enum(['never', 'after_exit']).default('never'),
-  holdout_percent: z.number().int().min(0).max(50).default(DEFAULT_HOLDOUT_PERCENT),
+  holdout_percent: z.number().int().min(0).max(50).optional(),
   steps: z.array(step).min(1).max(MAX_STEPS),
 }).strict();
 
-export type JourneyDefinition = z.infer<typeof definitionSchema>;
+export type JourneyDefinition = Omit<z.infer<typeof definitionSchema>, 'holdout_percent'> & { holdout_percent: number };
 export type JourneyStep = JourneyDefinition['steps'][number];
 export interface DefinitionIssue { path: string; message: string }
 export interface TemplateRef { key: string; version: number | null; stepId: string; channel: (typeof MESSAGE_CHANNELS)[number] }
@@ -151,8 +163,21 @@ export function validateDefinition(input: unknown): DefinitionResult {
   if (!parsed.success) {
     return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
-  const d = parsed.data;
+  const forBrowser = parsed.data.trigger.type === 'push_subscribed';
+  const d: JourneyDefinition = { ...parsed.data, holdout_percent: parsed.data.holdout_percent ?? (forBrowser ? 0 : DEFAULT_HOLDOUT_PERCENT) };
   const errors: DefinitionIssue[] = [];
+
+  if (forBrowser) {
+    if (d.exit_when.length) errors.push({ path: 'exit_when', message: 'a journey for new push subscribers knows no customer events, so it cannot stop on one' });
+    if (d.holdout_percent > 0) errors.push({ path: 'holdout_percent', message: 'a journey for new push subscribers has no orders to compare, so the holdout must be 0' });
+  }
+  d.steps.forEach((s, i) => {
+    if (forBrowser && !['delay', 'push', 'exit'].includes(s.type)) {
+      errors.push({ path: `steps[${i}]`, message: 'a journey for new push subscribers knows the browser, not the customer: it can wait, send a push and end' });
+    } else if (!forBrowser && s.type === 'push') {
+      errors.push({ path: `steps[${i}]`, message: 'a push needs a journey that starts when someone subscribes to notifications' });
+    }
+  });
 
   // A date-attribute journey starts again every year for the same customer (WP-25); with re_entry "never" the second
   // year's occasion would be refused without a word, so it is refused here instead.

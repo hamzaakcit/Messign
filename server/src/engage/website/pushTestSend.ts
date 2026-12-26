@@ -102,7 +102,7 @@ async function startTest(c: PoolClient, orgId: string, installationId: string, s
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function validateContent(raw: SendTestPushInput): { title: string; body: string | null; iconUrl: string | null; imageUrl: string | null; destinationUrl: string | null; actions: PushAction[] } {
+export function validateContent(raw: Omit<SendTestPushInput, 'subscriptionId'>): { title: string; body: string | null; iconUrl: string | null; imageUrl: string | null; destinationUrl: string | null; actions: PushAction[] } {
   if (!isNonEmptyString(raw.title, TITLE_MAX)) throw new WebsiteError(400, 'Invalid title', 'invalid');
   let body: string | null = null;
   if (raw.body !== undefined && raw.body !== null) {

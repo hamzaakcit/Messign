@@ -84,7 +84,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-09.
+Detail: `popup-push-journey-roadmap.md`. Next: PX-11 (PX-10 waits for shop events).
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-09.
 | PX-07 | Quiet hours, weekly limit per person, time zone | P1 | done (ADR-046; migration 174 before the merge) | A campaign cannot pass the limit |
 | PX-07b | Push campaigns: pace and a fair share between shops | P1 | done (ADR-047; migration 175 before the merge) | A big audience is finished without expired sends |
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | done (ADR-048; migration 177 before the merge) | The screen shows where people drop out |
-| PX-09 | Push as a journey step; welcome push | P1 | todo | A new subscriber gets the welcome push by itself |
+| PX-09 | Push as a journey step; welcome push | P1 | done (ADR-049; migration 178 before the merge; only in journeys that start with a subscription) | A new subscriber gets the welcome push by itself |
 | PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |
 | PX-11 | A pop-up answer starts a journey; one code per person | P2 | todo | Subscribe, get the code, get a reminder |
 | PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |

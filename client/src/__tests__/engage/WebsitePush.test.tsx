@@ -55,6 +55,8 @@ const ENDS = { subscribed: 0, refused: 0, unanswered: 0, home_screen: 0, no_file
 const NOBODY = { shown: 0, pressed: 0, ends: ENDS };
 const OPT_IN = { days: 30, askAgainDays: 14, subscribers: { now: 0, added: 0, ended: 0, renewed: 0 }, total: NOBODY, popups: [], ownButton: null };
 
+const NO_WELCOME = { on: false, journeyId: null, content: null, simple: true, results: { waiting: 0, sent: 0, received: 0, clicked: 0, notSent: 0 }, heldReason: null };
+
 function lists(url: string, method: string): Response | null {
   if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3, atLimit: 0, quiet: 0 });
   if (method !== 'GET') return null;
@@ -66,6 +68,7 @@ function lists(url: string, method: string): Response | null {
   if (url.includes('/engage/website/visitors')) return json({ visitors: [], nextCursor: null });
   if (url.endsWith('/push-limits')) return json(LIMITS);
   if (url.includes('/push-opt-in')) return json(OPT_IN);
+  if (url.endsWith('/push-welcome')) return json(NO_WELCOME);
   if (url.includes('/engage/website/installations')) return json({ installations: [shopInstallation] });
   return null;
 }
@@ -645,5 +648,74 @@ describe('how visitors subscribe', () => {
     fireEvent.click(screen.getByTestId('push-ask-again-save'));
     await waitFor(() => expect(screen.getByTestId('push-ask-again-summary')).toHaveTextContent('for 30 days'));
     expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ body: { askAgainDays: 30 } });
+  });
+});
+
+describe('the welcome push (PX-09)', () => {
+  const CONTENT = { title: 'Merhaba', body: 'Iyi ki geldiniz', destinationUrl: 'https://shop.example/yeni', iconUrl: null, imageUrl: null };
+  const ON = { ...NO_WELCOME, on: true, journeyId: 'j1', content: CONTENT, results: { waiting: 1, sent: 1204, received: 900, clicked: 80, notSent: 3 } };
+  const serve = (first: object, afterSave: () => Response = () => json(ON)) => {
+    let now = first;
+    mockApi((url, method) => {
+      if (url.endsWith('/push-welcome') && method === 'PUT') { now = ON; return afterSave(); }
+      if (url.endsWith('/push-welcome/stop')) { now = { ...ON, on: false }; return json(now); }
+      if (url.endsWith('/push-welcome')) return json(now);
+      if (url.endsWith('/brand-look')) return json({ look: null });
+      if (url.endsWith('/push-campaigns')) return json({ campaigns: [] });
+      return lists(url, method) ?? json({}, 404);
+    });
+  };
+  const press = (id: string) => fireEvent.click(screen.getByTestId(id));
+
+  it('starts with a suggested text and is switched on with one button', async () => {
+    serve(NO_WELCOME);
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-welcome-state')).toHaveTextContent('Off');
+    expect(screen.queryByTestId('push-welcome-results')).toBeNull();
+    press('push-welcome-edit');
+    expect(screen.getByTestId('push-welcome-title-input')).toHaveValue('Aramıza hoş geldiniz');
+    press('push-welcome-English');
+    expect(screen.getByTestId('push-welcome-title-input')).toHaveValue('Welcome');
+    fireEvent.change(screen.getByTestId('push-welcome-page'), { target: { value: 'https://other.example/x' } });
+    expect(screen.getByTestId('push-welcome-save')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('push-welcome-page'), { target: { value: 'yeni' } });
+    press('push-welcome-save');
+    await waitFor(() => expect(screen.getByTestId('push-welcome-state')).toHaveTextContent('On'));
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ title: 'Welcome', destinationUrl: 'https://shop.example/yeni', actions: [] });
+    expect(screen.getByTestId('push-welcome-results')).toHaveTextContent('1,204 sent · 900 reached the browser · 80 clicked · 1 waiting · 3 not sent');
+  });
+
+  it('keeps the text when the server refuses it', async () => {
+    serve(NO_WELCOME, () => json({ error: 'Installation is not active', code: 'not_active' }, 409));
+    renderHub();
+    await openPush();
+    await screen.findByTestId('push-welcome');
+    press('push-welcome-edit');
+    fireEvent.change(screen.getByTestId('push-welcome-title-input'), { target: { value: 'Selam' } });
+    press('push-welcome-save');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('push-welcome-title-input')).toHaveValue('Selam');
+    expect(screen.getByTestId('push-welcome-state')).toHaveTextContent('Off');
+  });
+
+  it('says why it waits, and asks before it is turned off', async () => {
+    serve({ ...ON, heldReason: 'website_test_mode' });
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-welcome-held')).toHaveTextContent('This website is in test mode.');
+    press('push-welcome-stop');
+    expect(calls.some((c) => c.url.endsWith('/stop'))).toBe(false);
+    press('push-welcome-stop-confirm');
+    await waitFor(() => expect(screen.getByTestId('push-welcome-state')).toHaveTextContent('Off'));
+  });
+
+  it('leaves one with more steps to Journeys', async () => {
+    serve({ ...ON, simple: false });
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-welcome-journeys')).toHaveTextContent('its texts are changed there');
+    expect(screen.queryByTestId('push-welcome-edit')).toBeNull();
+    expect(screen.getByTestId('push-welcome-stop')).toBeInTheDocument();
   });
 });

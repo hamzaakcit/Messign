@@ -108,6 +108,9 @@ export interface JourneyResults {
     revenueDifferencePerCustomer: number | null;
   };
   messages: { created: number; byStatus: Record<string, number>; heldOut: number };
+  /** A journey for new push subscribers (PX-09): browsers, not customers, and what became of each push step. */
+  browsers: { entered: number; gone: number };
+  pushes: Array<{ step: string; waiting: number; sent: number; received: number; clicked: number; notSent: number }>;
   note: string;
 }
 export const getJourneyResults = (id: string, windowHours: number) =>

@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { encryptPushSubscription, type PushSubscriptionSecrets } from '../crypto.js';
+import { requestJourneyTick } from '../journeys/journeyJob.js';
+import { startPushJourneys } from '../journeys/pushJourney.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
@@ -270,12 +272,13 @@ async function serveSubscribe(req: Request, res: Response): Promise<void> {
   if (await requestAudience(site, req) === 'none') return void send(res, testModeReply());
 
   const hint = browserHint(req.header('user-agent'));
-  const reply = await withEngageTenant(site.organizationId, (c) => recordSubscribe(c, site, parsed, hint));
+  const { started, ...reply } = await withEngageTenant(site.organizationId, (c) => recordSubscribe(c, site, parsed, hint));
+  if (started) requestJourneyTick(); // the welcome push does not wait for the next minute
   logInfo('website push subscribe', { installationId: site.installationId, result: reply.status === 200 ? 'subscribed' : String(reply.body.code ?? 'error') });
   send(res, reply);
 }
 
-async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: SubscribePayload, hint: string | null): Promise<Reply> {
+async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: SubscribePayload, hint: string | null): Promise<Reply & { started: boolean }> {
   const published = await publishedConsentVersion(c, site.organizationId, site.installationId);
   if (published == null) throw new PushFailure(404, 'No published policy', 'policy_unpublished');
   if (published !== payload.policyVersion) throw new PushFailure(409, 'Policy version is not current', 'stale_policy');
@@ -287,8 +290,8 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
   if (!granted) throw new PushFailure(403, 'Marketing consent is required', 'consent_required');
 
   const endpointHash = sha256Hex(payload.endpoint);
-  const existing = await c.query<{ id: string }>(
-    `SELECT id FROM engage.website_push_subscriptions WHERE installation_id = $1 AND endpoint_hash = $2`,
+  const existing = await c.query<{ status: string }>(
+    `SELECT status FROM engage.website_push_subscriptions WHERE installation_id = $1 AND endpoint_hash = $2`,
     [site.installationId, endpointHash],
   );
   if (existing.rows.length === 0) {
@@ -313,7 +316,9 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
   );
 
   const subscriptionId = row.rows[0]!.id;
-  return { status: 200, body: { subscriptionId, status: 'active', renewToken: issueRenewToken(subscriptionId, site.organizationId) } };
+  // The page also sends an active subscription again, for example after a visitor pressed the button twice: that is nobody new.
+  const started = existing.rows[0]?.status !== 'active' && await startPushJourneys(c, site.organizationId, site.installationId, visitorId, subscriptionId);
+  return { started, status: 200, body: { subscriptionId, status: 'active', renewToken: issueRenewToken(subscriptionId, site.organizationId) } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

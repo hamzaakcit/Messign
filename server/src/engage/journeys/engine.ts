@@ -9,6 +9,7 @@ import { customerChannelsOn } from './channels.js';
 import { matches, type ConditionContext } from './conditions.js';
 import { defaultNext, readsChannels, type JourneyDefinition, type JourneyStep } from './definition.js';
 import { enroll } from './enroll.js';
+import { queueStepPush } from './pushJourney.js';
 import { runSegmentSchedule } from '../segments/runs.js';
 import { runDateSchedule } from './dateTrigger.js';
 
@@ -21,13 +22,16 @@ export { drawCohort } from './enroll.js';
  *     -> processTriggerOutbox: enroll the profile in every active journey the event starts, wake its running ones
  *   POST /v1/journeys/:key/trigger
  *     -> triggerApiJourney: enroll once per idempotency key
+ *   a browser subscribes to push (PX-09)
+ *     -> startPushJourneys (pushJourney.ts): enroll that browser, which is no customer
  *   due enrollment (next_run_at <= now)
  *     -> runEnrollment: exit check, then steps until one has to wait or the journey ends
  *
  * Enrolling (WP-17) applies the re-entry rule and draws the cohort once: treatment, or holdout (the definition's
  * holdout_percent, default 10). A message step creates the message in the same transaction as the step, with the
  * idempotency key journey:<enrollment>:<step>; a holdout enrollment records the step as held out and gets no message.
- * The message is then sent by the dispatcher, through the send gate, like any other message.
+ * The message is then sent by the dispatcher, through the send gate, like any other message. A push step queues a push the
+ * same way, for the push dispatcher.
  *
  * Every function here does its work in one tenant transaction and holds the row lock of what it works on
  * (FOR UPDATE SKIP LOCKED), so two workers never act on the same enrollment, and a crash rolls back to the last
@@ -176,13 +180,15 @@ export async function triggerApiJourney(orgId: string, journeyKey: string, input
 
 export type RunResult =
   | { status: 'skipped' }
-  | { status: 'waiting'; step: string; until: Date }
-  | { status: 'completed' | 'exited' | 'failed'; reason: string };
+  | { status: 'waiting'; step: string; until: Date; pushes?: number }
+  | { status: 'completed' | 'exited' | 'failed'; reason: string; pushes?: number };
 
 interface EnrollmentRow {
-  id: string; journey_id: string; profile_id: string; trigger_kind: 'event' | 'api' | 'segment' | 'date'; trigger_key: string;
+  id: string; journey_id: string; journey_version_id: string; trigger_kind: string; trigger_key: string;
+  /** A customer, or a browser that subscribed to push. */
+  profile_id: string | null; visitor_id: string | null;
   payload: Record<string, unknown>; entered_at: Date; current_step: string; cohort: 'treatment' | 'holdout'; is_bulk: boolean;
-  definition: JourneyDefinition; attributes: Record<string, unknown>; erased_at: Date | null; journey_running: boolean;
+  definition: JourneyDefinition; attributes: Record<string, unknown> | null; erased_at: Date | null; journey_running: boolean;
 }
 
 interface StepRow { status: 'started' | 'done'; started_at: Date; wake_at: Date | null; next_step: string | null }
@@ -190,13 +196,13 @@ interface StepRow { status: 'started' | 'done'; started_at: Date; wake_at: Date 
 export async function runEnrollment(orgId: string, enrollmentId: string, now: Date = new Date()): Promise<RunResult> {
   return withEngageTenant(orgId, async (c) => {
     const e = (await c.query<EnrollmentRow>(
-      `SELECT e.id, e.journey_id, e.profile_id, e.trigger_kind, e.trigger_key, e.payload, e.entered_at, e.current_step, e.cohort, e.is_bulk,
+      `SELECT e.id, e.journey_id, e.journey_version_id, e.profile_id, e.visitor_id, e.trigger_kind, e.trigger_key, e.payload, e.entered_at, e.current_step, e.cohort, e.is_bulk,
               v.definition, p.attributes, p.erased_at,
               EXISTS (SELECT 1 FROM engage.journey_versions a WHERE a.organization_id = e.organization_id AND a.journey_id = e.journey_id
                          AND a.activated_at IS NOT NULL AND a.deactivated_at IS NULL) AS journey_running
          FROM engage.enrollments e
          JOIN engage.journey_versions v ON v.organization_id = e.organization_id AND v.id = e.journey_version_id
-         JOIN engage.profiles p ON p.organization_id = e.organization_id AND p.id = e.profile_id
+         LEFT JOIN engage.profiles p ON p.organization_id = e.organization_id AND p.id = e.profile_id
         WHERE e.organization_id = $1 AND e.id = $2 AND e.status = 'active'
         FOR UPDATE OF e SKIP LOCKED`, [orgId, enrollmentId])).rows[0];
     if (!e) return { status: 'skipped' };
@@ -207,18 +213,20 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
     const base: ConditionContext = { attributes: e.attributes ?? {}, payload: e.payload ?? {} };
     let current: string | null = e.current_step;
     let last = e.current_step;
+    let pushes = 0;
+    const pushed = () => (pushes ? { pushes } : {});
 
     const end = async (status: 'completed' | 'exited' | 'failed', reason: string): Promise<RunResult> => {
       await c.query(
         `UPDATE engage.enrollments SET status = $3, end_reason = $4, ended_at = $5, current_step = $6, updated_at = now()
           WHERE organization_id = $1 AND id = $2`, [orgId, e.id, status, reason, now, last]);
-      return { status, reason };
+      return { status, reason, ...pushed() };
     };
     const wait = async (step: string, until: Date): Promise<RunResult> => {
       await c.query(
         `UPDATE engage.enrollments SET current_step = $3, next_run_at = $4, updated_at = now() WHERE organization_id = $1 AND id = $2`,
         [orgId, e.id, step, until]);
-      return { status: 'waiting', step, until };
+      return { status: 'waiting', step, until, ...pushed() };
     };
     const eventsSince = (names: string[], from: Date, to: Date | null) => c.query<{ name: string; properties: Record<string, unknown> }>(
       `SELECT name, properties FROM engage.events
@@ -278,7 +286,7 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
       if (step.type === 'branch') {
         // Branches are tried in order on the profile's attributes and the enrollment's payload, and, when a condition asks, the
         // customer's channels as they are now (WP-40b); the first match wins.
-        if (step.branches.some((b) => readsChannels(b.when))) Object.assign(base, await customerChannelsOn(c, orgId, e.profile_id));
+        if (step.branches.some((b) => readsChannels(b.when))) Object.assign(base, await customerChannelsOn(c, orgId, e.profile_id!)); // validateDefinition: a browser's journey has no branches
         const hit = step.branches.find((b) => matches(b.when, base));
         await done(hit ? 'matched' : 'otherwise', hit ? hit.next : step.otherwise);
         continue;
@@ -292,6 +300,12 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         const msg = await createStepMessage(c, orgId, e, step);
         if ('failed' in msg) return end('failed', msg.failed);
         await done('queued', defaultNext(def.steps, i), msg.messageId);
+        continue;
+      }
+      if (step.type === 'push') {
+        const outcome = await queueStepPush(c, orgId, { versionId: e.journey_version_id, visitorId: e.visitor_id! }, step);
+        if (outcome === 'queued') pushes += 1;
+        await done(outcome, defaultNext(def.steps, i));
         continue;
       }
       if (step.type === 'delay') {
@@ -332,7 +346,7 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
   if (accounts.length === 0) return { failed: `no_${channel}_account` };
   if (accounts.length > 1) return { failed: `${channel}_account_ambiguous` };
   const input = {
-    profileId: e.profile_id, templateId: t.id, version: step.template_version, purpose: step.purpose,
+    profileId: e.profile_id!, templateId: t.id, version: step.template_version, purpose: step.purpose,
     channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload: e.payload, bulk: e.is_bulk,
   };
   const { message } = channel === 'whatsapp' ? await createWhatsappTemplatedMessageOn(c, orgId, input) : await createTemplatedMessageOn(c, orgId, input);
@@ -343,7 +357,7 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
 // The tick: find work across tenants (ids only), do each piece in its tenant
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface TickSummary { triggers: number; enrolled: number; runs: number; segmentRuns: number; dateRuns: number; errors: number }
+export interface TickSummary { triggers: number; enrolled: number; runs: number; pushes: number; segmentRuns: number; dateRuns: number; errors: number }
 export interface TickOptions {
   now?: () => Date; batch?: number; budgetMs?: number;
   /** Only these tenants (tests and tools on their own tenants). The scheduled tick passes nothing: every tenant. */
@@ -360,7 +374,7 @@ export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummar
   const clock = opts.now ?? (() => new Date());
   const batch = opts.batch ?? 200;
   const stopAt = Date.now() + (opts.budgetMs ?? 45_000);
-  const summary: TickSummary = { triggers: 0, enrolled: 0, runs: 0, segmentRuns: 0, dateRuns: 0, errors: 0 };
+  const summary: TickSummary = { triggers: 0, enrolled: 0, runs: 0, pushes: 0, segmentRuns: 0, dateRuns: 0, errors: 0 };
 
   for (;;) {
     const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; outbox_id: string }>(
@@ -412,7 +426,7 @@ export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummar
     for (const w of work) {
       try {
         const r = await runEnrollment(w.organization_id, w.enrollment_id, clock());
-        if (r.status !== 'skipped') { progressed++; summary.runs++; }
+        if (r.status !== 'skipped') { progressed++; summary.runs++; summary.pushes += r.pushes ?? 0; }
       } catch (err) {
         summary.errors++;
         logError('journey run failed', { organizationId: w.organization_id, enrollmentId: w.enrollment_id, ...errorFields(err) });

@@ -162,6 +162,37 @@ describe('journeys (WP-20)', () => {
     expect(screen.getByTestId('hub-panel')).toContainElement(screen.getByTestId('engage-journey'));
   });
 
+  it('creates a journey for new push subscribers: only what such a journey can do is offered (PX-09)', async () => {
+    const shop = { id: '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f', label: 'Shop', origin: 'https://shop.example', environment: 'production', status: 'active', verificationStatus: 'verified' };
+    mockApi((url, method) => {
+      if (url.endsWith('/engage/website/installations')) return json({ installations: [shop] });
+      if (url.endsWith('/engage/journeys') && method === 'POST') return json({ error: 'Refused', issues: [] }, 400);
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    fireEvent.click(screen.getByTestId('hub-tab-journeys'));
+    fireEvent.click(await screen.findByTestId('hub-new-journey'));
+    await screen.findByTestId('journey-editor');
+    expect(screen.queryByTestId('add-push')).toBeNull();
+    fireEvent.click(screen.getByTestId('add-message'));
+    fireEvent.change(screen.getByTestId('trigger-type'), { target: { value: 'push_subscribed' } });
+    expect(screen.getByTestId('step-1-unfit')).toHaveTextContent('Remove this step.'); // work already done is never thrown away
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]!);
+    for (const gone of ['add-message', 'add-branch', 'add-wait_until', 'add-whatsapp-or-email']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(screen.queryByLabelText('Holdout percent')).toBeNull();
+    fireEvent.click(screen.getByTestId('add-push'));
+    fireEvent.change(screen.getByTestId('step-1-push-title'), { target: { value: 'Merhaba' } });
+    await waitFor(() => expect(screen.getByTestId('trigger-website')).toHaveTextContent('shop.example'));
+    fireEvent.change(screen.getByTestId('trigger-website'), { target: { value: shop.id } });
+    fireEvent.change(screen.getByTestId('step-1-push-page'), { target: { value: '/yeni' } });
+    fireEvent.click(screen.getByTestId('save-journey'));
+    await waitFor(() => expect(posted('/engage/journeys')).toHaveLength(1));
+    expect((posted('/engage/journeys')[0]!.body as { definition: unknown }).definition).toEqual({
+      trigger: { type: 'push_subscribed', website: shop.id }, exit_when: [], re_entry: 'never', holdout_percent: 0,
+      steps: [{ id: 'wait', type: 'delay', minutes: 60 }, { id: 'push-2', type: 'push', title: 'Merhaba', url: 'https://shop.example/yeni' }],
+    });
+  });
+
   it('creates a date-attribute journey: asks for the attribute, the days and the time, and always lets customers enter again', async () => {
     const DATE_DEF = {
       trigger: { type: 'date_attribute', attribute: 'anniversary_date', offset_days: -7, at_local_time: '09:30' },

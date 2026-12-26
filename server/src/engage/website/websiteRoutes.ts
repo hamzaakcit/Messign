@@ -25,6 +25,7 @@ import {
 } from './pushCampaigns.js';
 import { getPushLimits, savePushLimits } from './pushLimits.js';
 import { getPushOptIn, parseOptInDays, savePushAskAgain } from './pushOptIn.js';
+import { getWelcomePush, saveWelcomePush, stopWelcomePush } from './welcomePush.js';
 import { getTestSendProgress, listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
   activatePopupCampaign, archivePopupCampaign, createPopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaign,
@@ -408,6 +409,31 @@ websiteAdminRouter.put('/installations/:id/push-opt-in', requireEngageUser, requ
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await savePushAskAgain(req.engageUser!.organizationId, req.params.id!, req.body));
+  });
+});
+
+/** The push that every new subscriber gets (PX-09): one journey behind one switch. */
+websiteAdminRouter.get('/installations/:id/push-welcome', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getWelcomePush(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/push-welcome', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await saveWelcomePush(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!, (req.body ?? {}) as Omit<SendTestPushInput, 'subscriptionId'>));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/push-welcome/stop', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await stopWelcomePush(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!));
   });
 });
 

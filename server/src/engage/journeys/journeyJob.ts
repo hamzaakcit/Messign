@@ -11,13 +11,14 @@ import { runJourneyTick } from './engine.js';
  *
  * The dispatcher (WP-17, WP-42) sends due messages through the send gate in a job of its own, so journeys go on while a
  * campaign is being sent. It starts every minute and works for most of it; a tick that did something asks for it at once,
- * unless it is already at work here. With SEND_MODE off it does nothing.
+ * unless it is already at work here. With SEND_MODE off it does nothing. A push step asks the push dispatcher the same way.
  */
 export async function registerEngageJourneyHandler(): Promise<void> {
   await registerJobHandler(JOB_NAMES.ENGAGE_JOURNEY_TICK, tracked('journey_tick', async () => {
     const s = await runJourneyTick();
     if (s.triggers || s.runs || s.errors) logInfo('journey tick', { ...s });
     if (s.runs && !dispatcherRunning()) void enqueueJob(JOB_NAMES.ENGAGE_DISPATCH, {}, { retryLimit: 0 });
+    if (s.pushes) void enqueueJob(JOB_NAMES.ENGAGE_WEBSITE_PUSH_DISPATCH, {}, { singletonKey: 'engage-journey-push', retryLimit: 0 });
   }), { batchSize: 1 });
   await scheduleJob(JOB_NAMES.ENGAGE_JOURNEY_TICK, '* * * * *');
   await registerJobHandler(JOB_NAMES.ENGAGE_DISPATCH, tracked('dispatch', async () => {
