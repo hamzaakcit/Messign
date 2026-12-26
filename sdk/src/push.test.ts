@@ -33,7 +33,7 @@ const LIVE = { installationId: '11111111-1111-4111-8111-111111111111', environme
 const BROWSER = `mbt_${'B'.repeat(43)}`;
 
 interface Call { url: string; init: RequestInit }
-interface Probes { register: number; permission: number }
+interface Probes { register: number; permission: number; subscribe: number; unsubscribe: number }
 interface Page { window: DOMWindow; calls: Call[]; probes: Probes }
 
 function built(): { loader: string; runtime: string } {
@@ -86,22 +86,30 @@ interface OpenOptions {
   noServiceWorker?: boolean;
   noNotification?: boolean;
   hash?: string;
+  /** What the browser answers when the visitor is asked. Default: `permission`, or 'granted'. */
+  answer?: 'default' | 'granted' | 'denied';
+  /** Cache Storage: what survives from one page to the next. */
+  cache?: Map<string, string>;
+  userAgent?: string;
 }
 
 function open(options: OpenOptions): Page {
   const { loader, runtime } = built();
   const calls: Call[] = [];
-  const probes: Probes = { register: 0, permission: 0 };
+  const probes: Probes = { register: 0, permission: 0, subscribe: 0, unsubscribe: 0 };
+  const cache = options.cache ?? new Map<string, string>();
   const subscribeResult = options.subscribeResult ?? fakeSubscription();
   let currentSubscription: Record<string, unknown> | null = options.existingSubscription ?? null;
 
   const pushManager = {
     getSubscription: async () => currentSubscription,
     subscribe: async () => {
+      probes.subscribe += 1;
       currentSubscription = subscribeResult;
       return subscribeResult;
     },
   };
+  if (currentSubscription) currentSubscription.unsubscribe = async () => { probes.unsubscribe += 1; currentSubscription = null; return true; };
   const registration = { pushManager };
 
   const dom = new JSDOM(`<!DOCTYPE html><body><script data-site-key="${SITE}">__LOADER__</script></body>`.split('__LOADER__').join(loader), {
@@ -119,6 +127,16 @@ function open(options: OpenOptions): Page {
         calls.push(call);
         return options.handler(call);
       }) as typeof fetch;
+
+      Object.assign(window, {
+        Response: globalThis.Response,
+        caches: {
+          match: async (key: string) => (cache.has(key) ? new globalThis.Response(cache.get(key)) : undefined),
+          open: async () => ({ put: async (key: string, value: Response) => { cache.set(key, await value.text()); } }),
+          delete: async () => { cache.clear(); return true; },
+        },
+      });
+      if (options.userAgent) Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: options.userAgent });
 
       if (!options.noServiceWorker) {
         Object.defineProperty(window.navigator, 'serviceWorker', {
@@ -145,7 +163,7 @@ function open(options: OpenOptions): Page {
             permission: options.permission ?? 'default',
             requestPermission: () => {
               probes.permission += 1;
-              return Promise.resolve(options.permission ?? 'granted');
+              return Promise.resolve(options.answer ?? options.permission ?? 'granted');
             },
           },
         });
@@ -231,7 +249,7 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     await boot(page);
     messign(page.window)('visitor');
     await new Promise((resolve) => { setTimeout(resolve, 50); });
-    expect(page.probes).toEqual({ register: 0, permission: 0 });
+    expect(page.probes).toMatchObject({ register: 0, permission: 0 });
   });
 
   it('subscribes end to end: fetches the VAPID key, subscribes, and posts to the server with the current consent and visitor', async () => {
@@ -241,7 +259,7 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     await boot(page);
     const result = await pushSubscribe(page);
     expect(result).toBe('subscribed');
-    expect(page.probes).toEqual({ register: 1, permission: 1 });
+    expect(page.probes).toMatchObject({ register: 1, permission: 1 });
     const post = page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!;
     const body = bodyOf(post);
     expect(body.clientConsentId).toBe(CLIENT);
@@ -278,7 +296,7 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     };
     const stranger = await start('none');
     expect(await pushSubscribe(stranger)).toBe('test_mode');
-    expect(stranger.probes).toEqual({ register: 0, permission: 0 });
+    expect(stranger.probes).toMatchObject({ register: 0, permission: 0 });
 
     const tester = await start('test', `#messign_test_browser=${BROWSER}`);
     expect(await pushSubscribe(tester)).toBe('subscribed');
@@ -305,7 +323,7 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     await boot(page);
     const result = await pushSubscribe(page);
     expect(result).toBe('consent_required');
-    expect(page.probes).toEqual({ register: 0, permission: 0 });
+    expect(page.probes).toMatchObject({ register: 0, permission: 0 });
   });
 
   it('creates the visitor the browser has allowed, when the page never did, before asking for permission', async () => {
@@ -323,7 +341,7 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     await boot(page);
     const result = await pushSubscribe(page);
     expect(result).toBe('visitor_required');
-    expect(page.probes).toEqual({ register: 0, permission: 0 });
+    expect(page.probes).toMatchObject({ register: 0, permission: 0 });
   });
 
   it('reports permission_denied without ever calling the server', async () => {
@@ -391,6 +409,142 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
   });
 });
 
+describe('keeping a subscription alive (PX-08, ADR-048)', () => {
+  const RENEW = '/api/engage/website/v1/push/renew';
+  const EVENTS = '/api/engage/website/v1/events';
+  const KEY = '/messign-push-record';
+  const OLD = 'https://fcm.googleapis.com/fcm/send/abc123';
+  const NEW = 'https://fcm.googleapis.com/fcm/send/new456';
+  const DAY = 86_400_000;
+  const record = (over: Record<string, unknown> = {}) => new Map([[KEY, JSON.stringify({
+    v: 1, renewUrl: `https://server-production-7283.up.railway.app${RENEW}`, siteKey: SITE, token: 'tok', endpoint: OLD, checkedAt: Date.now(), ...over })]]);
+  const kept = (cache: Map<string, string>) => (cache.has(KEY) ? JSON.parse(cache.get(KEY)!) as Record<string, unknown> : null);
+  const settled = () => new Promise((resolve) => { setTimeout(resolve, 150); });
+  const count = (page: Page, p: string) => page.calls.filter((call) => pathOf(call) === p).length;
+
+  /** A page of a visitor who allowed notifications earlier. */
+  async function visit(options: Partial<OpenOptions>, answers: Record<string, Response> = {}, consent = true): Promise<Page> {
+    const page = open({ permission: 'granted', subscribeResult: fakeSubscription(NEW), ...options,
+      handler: (call) => answers[pathOf(call)] ?? (pathOf(call) === RENEW ? json(200, { status: 'active' }) : defaultHandler(call)) });
+    if (consent) { grantConsent(page); storeVisitor(page); }
+    // The page's worker is registered from the earlier visit.
+    if (!options.existingSubscription) Object.assign(page.window.navigator.serviceWorker, { getRegistration: async () => (page.window.navigator.serviceWorker as unknown as { ready: Promise<unknown> }).ready });
+    await boot(page);
+    await settled();
+    return page;
+  }
+
+  it('stores what a renewal needs once the visitor has subscribed, and takes it away again', async () => {
+    const cache = new Map<string, string>();
+    const page = open({ cache, handler: (call) => (pathOf(call) === PUSH_SUBSCRIBE ? json(200, { subscriptionId: CLIENT, status: 'active', renewToken: 'tok' }) : defaultHandler(call)) });
+    grantConsent(page);
+    storeVisitor(page);
+    await boot(page);
+    expect(cache.size).toBe(0);
+    expect(await pushSubscribe(page)).toBe('subscribed');
+    expect(kept(cache)).toMatchObject({ siteKey: SITE, token: 'tok', endpoint: OLD });
+    expect(await pushUnsubscribe(page)).toBe('unsubscribed');
+    expect(cache.size).toBe(0);
+  });
+
+  it('asks nobody anything on most pages', async () => {
+    const page = await visit({ cache: record(), existingSubscription: fakeSubscription(OLD) });
+    expect(page.calls.map(pathOf)).toEqual([RESOLVE]);
+  });
+
+  it('subscribes again without a question when the browser dropped its subscription', async () => {
+    const cache = record();
+    const page = await visit({ cache });
+    expect(page.probes).toMatchObject({ permission: 0, subscribe: 1 });
+    const post = page.calls.find((call) => pathOf(call) === RENEW)!;
+    expect(bodyOf(post)).toEqual({ token: 'tok', subscription: { endpoint: NEW, keys: { p256dh: 'p256dh-value', auth: 'auth-value' } } });
+    expect(kept(cache)).toMatchObject({ token: 'tok', endpoint: NEW });
+  });
+
+  it('tells the server the new address when the browser already has one', async () => {
+    const cache = record();
+    const page = await visit({ cache, existingSubscription: fakeSubscription(NEW) });
+    expect(page.probes.subscribe).toBe(0);
+    expect(count(page, RENEW)).toBe(1);
+    expect(kept(cache)).toMatchObject({ endpoint: NEW });
+  });
+
+  it('asks the server once a week, and replaces an address that the push service has ended', async () => {
+    const fine = record({ checkedAt: Date.now() - 8 * DAY });
+    const ok = await visit({ cache: fine, existingSubscription: fakeSubscription(OLD) }, { [PUSH_STATUS]: json(200, { eligible: true, subscribed: true, renewToken: 'tok2' }) });
+    expect([count(ok, PUSH_STATUS), count(ok, RENEW)]).toEqual([1, 0]);
+    expect(kept(fine)).toMatchObject({ token: 'tok2', endpoint: OLD });
+    expect(Number(kept(fine)!.checkedAt)).toBeGreaterThan(Date.now() - DAY);
+
+    const cache = record({ checkedAt: Date.now() - 8 * DAY });
+    const page = await visit({ cache, existingSubscription: fakeSubscription(OLD) }, { [PUSH_STATUS]: json(200, { eligible: true, subscribed: false, renewToken: 'tok3' }) });
+    expect(page.probes).toMatchObject({ unsubscribe: 1, subscribe: 1, permission: 0 });
+    expect(bodyOf(page.calls.find((call) => pathOf(call) === RENEW)!)).toMatchObject({ token: 'tok3', subscription: { endpoint: NEW } });
+    expect(kept(cache)).toMatchObject({ endpoint: NEW });
+  });
+
+  it('takes in a browser that subscribed before there was a record, also with a server that gives no token', async () => {
+    const cache = new Map<string, string>();
+    await visit({ cache, existingSubscription: fakeSubscription(OLD) }, { [PUSH_STATUS]: json(200, { eligible: true, subscribed: true, renewToken: 'tok' }) });
+    expect(kept(cache)).toMatchObject({ token: 'tok', endpoint: OLD });
+
+    const older = new Map<string, string>();
+    const page = await visit({ cache: older, existingSubscription: fakeSubscription(OLD) });
+    expect(kept(older)).toMatchObject({ token: '', endpoint: OLD });
+    expect(page.probes).toMatchObject({ subscribe: 0, unsubscribe: 0 });
+  });
+
+  it('never brings back someone who unsubscribed or withdrew', async () => {
+    const cache = record();
+    const page = await visit({ cache }, { [RENEW]: json(410, { error: 'x', code: 'ended' }) });
+    expect(count(page, RENEW)).toBe(1);
+    expect(cache.size).toBe(0); // and so it is not tried again
+    const next = await visit({ cache });
+    expect([next.probes.subscribe, count(next, RENEW)]).toEqual([0, 0]);
+
+    const withdrew = await visit({ cache: record() }, {}, false);
+    expect([withdrew.probes.subscribe, count(withdrew, RENEW)]).toEqual([0, 0]);
+  });
+
+  it('waits a day after a failure', async () => {
+    const cache = record();
+    await visit({ cache }, { [RENEW]: json(500, { error: 'x', code: 'error' }) });
+    expect(kept(cache)).toMatchObject({ token: 'tok', endpoint: OLD });
+    expect(Number(kept(cache)!.retryAt)).toBeGreaterThan(Date.now() + DAY / 2);
+    const next = await visit({ cache });
+    expect(next.calls.map(pathOf)).toEqual([RESOLVE]);
+  });
+
+  it('does nothing without permission, and nothing for another site key', async () => {
+    const denied = await visit({ cache: record(), permission: 'denied' });
+    expect(denied.calls.map(pathOf)).toEqual([RESOLVE]);
+    const other = await visit({ cache: record({ siteKey: 'msk_other' }) });
+    expect([other.probes.subscribe, count(other, RENEW)]).toEqual([0, 0]);
+  });
+
+  it('reports how each attempt ended, and tells the page what it always did', async () => {
+    const cases: Array<[Partial<OpenOptions>, string, string]> = [
+      [{}, 'subscribed', 'subscribed'],
+      [{ answer: 'denied' }, 'permission_denied', 'refused'],
+      [{ answer: 'default' }, 'permission_denied', 'unanswered'],
+      [{ registerThrows: true }, 'error', 'no_file'],
+      [{ noServiceWorker: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1' }, 'needs_home_screen_install', 'home_screen'],
+    ];
+    await Promise.all(cases.map(async ([options, heard, step]) => {
+      const page = open({ ...options, handler: (call) => (pathOf(call) === EVENTS ? json(200, { accepted: 1 }) : defaultHandler(call)) });
+      grantConsent(page, { essential: 'granted', analytics: 'granted', website_marketing: 'granted' });
+      storeVisitor(page);
+      await boot(page);
+      expect(await pushSubscribe(page)).toBe(heard);
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+      (page.window as unknown as EventTarget).dispatchEvent(new page.window.Event('pagehide')); // sends what waits
+      await until(() => count(page, EVENTS) > 0);
+      const sent = (bodyOf(page.calls.find((call) => pathOf(call) === EVENTS)!).events as Array<Record<string, unknown>>).filter((e) => e.name === 'push_opt_in');
+      expect(sent).toMatchObject([{ category: 'analytics', properties: { step } }]);
+    }));
+  });
+});
+
 describe('the service worker build artifact', () => {
   it('publishes push-sw.js with no source map, registering install/activate/push/notificationclick', () => {
     const worker = fs.readFileSync(path.join(sdkDir, 'push-sw.js'), 'utf8');
@@ -399,6 +553,7 @@ describe('the service worker build artifact', () => {
     expect(worker).toContain('activate');
     expect(worker).toContain('push');
     expect(worker).toContain('notificationclick');
+    expect(worker).toContain('pushsubscriptionchange');
     expect(fs.readdirSync(sdkDir).some((name) => name.endsWith('.map'))).toBe(false);
   });
 });

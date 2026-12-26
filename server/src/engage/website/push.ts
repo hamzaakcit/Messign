@@ -9,10 +9,11 @@ import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
 import {
-  allowPushConfigInstall, allowPushConfigIp, allowPushStatusInstall, allowPushStatusIp,
+  allowPushConfigInstall, allowPushConfigIp, allowPushRenewInstall, allowPushRenewIp, allowPushStatusInstall, allowPushStatusIp,
   allowPushSubscribeInstall, allowPushSubscribeIp, allowPushUnsubscribeInstall, allowPushUnsubscribeIp,
   clientIp, noteKeyFailure, pushSubscribeInstallDayLimit,
 } from './limits.js';
+import { issueRenewToken, verifyRenewToken } from './pushClickToken.js';
 import { isTimeZone } from './pushLimits.js';
 import { getOrCreateVapidPublicKey } from './pushVapid.js';
 import { setWebsiteCors } from './publicCors.js';
@@ -21,7 +22,7 @@ import { consumePushSubscribeQuotaOn, utcDay } from './quota.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
 
 /**
- * POST /api/engage/website/v1/push/{subscribe,unsubscribe,status}, GET .../push/config.
+ * POST /api/engage/website/v1/push/{subscribe,unsubscribe,status,renew}, GET .../push/config.
  * Phase 7a: subscription lifecycle only. No delivery here (7c) and no campaign/audience code (7d).
  *
  * A push subscription requires a visitor — unlike events.ts's track/page, which degrade a missing or invalid
@@ -97,6 +98,20 @@ export function browserHint(userAgent: string | undefined): string | null {
   return 'other';
 }
 
+/** What the browser's own subscription says. */
+function parseSubscription(subscription: unknown): PushSubscriptionSecrets | null {
+  if (!isPlainObject(subscription)) return null;
+  const subKeys = Object.keys(subscription);
+  if (subKeys.length !== 2 || !subKeys.includes('endpoint') || !subKeys.includes('keys')) return null;
+  if (!isAllowedPushEndpoint(subscription.endpoint)) return null;
+  const keys = subscription.keys;
+  if (!isPlainObject(keys)) return null;
+  const keyKeys = Object.keys(keys);
+  if (keyKeys.length !== 2 || !keyKeys.includes('p256dh') || !keyKeys.includes('auth')) return null;
+  if (!isKeyString(keys.p256dh) || !isKeyString(keys.auth)) return null;
+  return { endpoint: subscription.endpoint, p256dh: keys.p256dh, auth: keys.auth };
+}
+
 interface SubscribePayload {
   clientConsentId: string;
   policyVersion: number;
@@ -119,22 +134,13 @@ function parseSubscribePayload(body: unknown): SubscribePayload | null {
   if (typeof clientConsentId !== 'string' || !UUID_RE.test(clientConsentId.toLowerCase())) return null;
   if (typeof policyVersion !== 'number' || !Number.isInteger(policyVersion) || policyVersion < 1) return null;
   if (typeof visitorToken !== 'string' || !looksLikeVisitorToken(visitorToken)) return null;
-  if (!isPlainObject(subscription)) return null;
-  const subKeys = Object.keys(subscription);
-  if (subKeys.length !== 2 || !subKeys.includes('endpoint') || !subKeys.includes('keys')) return null;
-  if (!isAllowedPushEndpoint(subscription.endpoint)) return null;
-  const subKeysObj = subscription.keys;
-  if (!isPlainObject(subKeysObj)) return null;
-  const keyKeys = Object.keys(subKeysObj);
-  if (keyKeys.length !== 2 || !keyKeys.includes('p256dh') || !keyKeys.includes('auth')) return null;
-  if (!isKeyString(subKeysObj.p256dh) || !isKeyString(subKeysObj.auth)) return null;
+  const secrets = parseSubscription(subscription);
+  if (!secrets) return null;
   return {
     clientConsentId: clientConsentId.toLowerCase(),
     policyVersion,
     visitorToken,
-    endpoint: subscription.endpoint,
-    p256dh: subKeysObj.p256dh,
-    auth: subKeysObj.auth,
+    ...secrets,
     timeZone: typeof timeZone === 'string' ? timeZone : null,
   };
 }
@@ -306,7 +312,77 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
     [site.organizationId, site.installationId, visitorId, payload.clientConsentId, endpointHash, sealed.ciphertext, sealed.keyId, hint, timeZone],
   );
 
-  return { status: 200, body: { subscriptionId: row.rows[0]!.id, status: 'active' } };
+  const subscriptionId = row.rows[0]!.id;
+  return { status: 200, body: { subscriptionId, status: 'active', renewToken: issueRenewToken(subscriptionId, site.organizationId) } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// POST /push/renew
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * The browser has a new address for a subscription that is already here (PX-08, ADR-048). The same row gets it, so what
+ * waits for this visitor still goes out. It is not a new subscriber: no daily room is used, and test mode is not asked
+ * again. 410 is final, for someone who unsubscribed or withdrew; anything else the browser tries again later.
+ */
+export async function handlePushRenew(req: Request, res: Response): Promise<void> {
+  try {
+    const ip = clientIp(req);
+    if (!allowPushRenewIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    const body: unknown = req.body;
+    const secrets = isPlainObject(body) && Object.keys(body).length === 2 && 'token' in body ? parseSubscription(body.subscription) : null;
+    if (!secrets) return void send(res, codeReply(400, 'Invalid request', 'invalid'));
+    const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
+    if (!site) {
+      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
+    }
+    setWebsiteCors(res, site.origin);
+    const gate = await installationGate(site, { requireActive: true });
+    if (gate) return void send(res, gate);
+    if (!allowPushRenewInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    const claims = verifyRenewToken((body as { token: unknown }).token);
+    if (!claims || claims.organizationId !== site.organizationId) return void send(res, codeReply(403, 'Invalid token', 'invalid_token'));
+
+    const reply = await withEngageTenant(site.organizationId, (c) => recordRenewal(c, site, claims.subscriptionId, secrets));
+    logInfo('website push renew', { installationId: site.installationId, result: reply.status === 200 ? 'renewed' : String(reply.body.code) });
+    send(res, reply);
+  } catch (err) {
+    logInfo('website push renew', { result: 'error' });
+    if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
+  }
+}
+
+async function recordRenewal(c: PoolClient, site: ResolvedSite, subscriptionId: string, secrets: PushSubscriptionSecrets): Promise<Reply> {
+  const row = (await c.query<{ visitor_id: string; client_consent_id: string | null }>(
+    `SELECT sub.visitor_id, sub.client_consent_id
+       FROM engage.website_push_subscriptions sub
+       JOIN engage.website_visitors v ON v.id = sub.visitor_id AND v.organization_id = sub.organization_id
+      WHERE sub.organization_id = $1 AND sub.installation_id = $2 AND sub.id = $3 AND sub.status <> 'revoked'
+        AND v.revoked_at IS NULL AND v.storage_withdrawn_at IS NULL AND v.expires_at > now()
+        FOR UPDATE OF sub`, [site.organizationId, site.installationId, subscriptionId])).rows[0];
+  if (!row) return codeReply(410, 'This subscription has ended', 'ended');
+  const published = await publishedConsentVersion(c, site.organizationId, site.installationId);
+  if (published == null || !row.client_consent_id
+    || !await categoryGranted(c, site.organizationId, site.installationId, row.client_consent_id, 'website_marketing', published)) {
+    return codeReply(403, 'Marketing consent is required', 'consent_required');
+  }
+
+  const sealed = encryptPushSubscription(secrets, { organizationId: site.organizationId, installationId: site.installationId, visitorId: row.visitor_id });
+  await c.query('SAVEPOINT push_renewal');
+  try {
+    await c.query(
+      `UPDATE engage.website_push_subscriptions
+          SET endpoint_hash = $2, secret_ciphertext = $3, key_id = $4, status = 'active', renewed_at = now(), updated_at = now()
+        WHERE id = $1`, [subscriptionId, sha256Hex(secrets.endpoint), sealed.ciphertext, sealed.keyId]);
+    return { status: 200, body: { status: 'active' } };
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23505') throw err;
+    // This browser subscribed anew with that address in the meantime. That one counts, and this one is over.
+    await c.query('ROLLBACK TO SAVEPOINT push_renewal');
+    await c.query(`UPDATE engage.website_push_subscriptions SET status = 'invalid', updated_at = now() WHERE id = $1`, [subscriptionId]);
+    return codeReply(410, 'This browser has another subscription', 'replaced');
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -377,12 +453,13 @@ export async function handlePushStatus(req: Request, res: Response): Promise<voi
       const eligible = published != null
         && await categoryGranted(c, site.organizationId, site.installationId, parsed.clientConsentId, 'website_marketing', published);
       const endpointHash = sha256Hex(parsed.endpoint);
-      const sub = await c.query(
-        `SELECT 1 FROM engage.website_push_subscriptions
-          WHERE organization_id = $1 AND installation_id = $2 AND visitor_id = $3 AND endpoint_hash = $4 AND status = 'active'`,
+      const sub = (await c.query<{ id: string; status: string }>(
+        `SELECT id, status FROM engage.website_push_subscriptions
+          WHERE organization_id = $1 AND installation_id = $2 AND visitor_id = $3 AND endpoint_hash = $4 AND status <> 'revoked'`,
         [site.organizationId, site.installationId, visitorId, endpointHash],
-      );
-      return { eligible, subscribed: (sub.rowCount ?? 0) > 0 };
+      )).rows[0];
+      // With a token and `subscribed: false` the push service has ended this address, and the page puts a new one in its place.
+      return { eligible, subscribed: sub?.status === 'active', ...(sub ? { renewToken: issueRenewToken(sub.id, site.organizationId) } : {}) };
     });
     send(res, { status: 200, body: result });
   } catch (err) {

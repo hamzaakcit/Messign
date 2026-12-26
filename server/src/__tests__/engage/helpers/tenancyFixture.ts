@@ -38,7 +38,17 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
   }
   await withRoleLock(adminUrl!, async () => {
     await runMigrations({ connectionString: adminUrl!, log: () => undefined });
-    await admin.query(`ALTER ROLE messign_engage LOGIN PASSWORD '${ENGAGE_PASSWORD}'`);
+    // Tried again too: what does not take the lock (the bench and e2e seed scripts, a suite of an older branch) can still
+    // change the role at this moment.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await admin.query(`ALTER ROLE messign_engage LOGIN PASSWORD '${ENGAGE_PASSWORD}'`);
+        break;
+      } catch (err) {
+        if (attempt >= 8 || !/tuple concurrently updated/.test(String(err))) throw err;
+        await new Promise((r) => setTimeout(r, 150 * attempt));
+      }
+    }
   });
   // Every monthly event partition of the retention window exists before any test runs. Creating one needs an exclusive
   // lock on engage.events, which waits for other files' long transactions while every other query on events queues
