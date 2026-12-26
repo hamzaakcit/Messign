@@ -104,9 +104,9 @@ export async function upsertFromApi(orgId: string, body: z.infer<typeof upsertSc
 }
 
 /**
- * Store a batch. Per event: validate, resolve the profile, claim the dedup key, insert the event, insert the outbox
- * row. Each event runs in its own savepoint inside one transaction, so a rejected event leaves no trace, while an
- * unexpected database error rolls back and fails the whole request (the caller retries; dedup makes that safe).
+ * Store a batch in one transaction. Every event is checked on its own first (its time, its reserved fields, a known
+ * customer), and a rejected one leaves no trace. The rest is written with one statement: claim the dedup key, insert the
+ * event, insert its outbox row. A database error fails the whole request (the caller retries; dedup makes that safe).
  */
 export async function trackEvents(orgId: string, events: Array<z.infer<typeof eventSchema>>): Promise<TrackResult[]> {
   const now = Date.now();
@@ -121,48 +121,49 @@ export async function trackEvents(orgId: string, events: Array<z.infer<typeof ev
     }
     for (const ts of months.values()) await c.query('SELECT engage.ensure_event_partition($1)', [ts]);
 
-    const profiles = new Map<string, string | null>();
-    const out: TrackResult[] = [];
-    for (const [i, ev] of events.entries()) {
-      const reject = (error: string) => out.push({ client_event_id: ev.client_event_id, status: 'rejected', error });
+    const profiles = await findLiveProfileIds(c, orgId, [...new Set(events.map((ev) => ev.external_id))]);
+    const good = new Map<string, { ev: (typeof events)[number]; profileId: string }>();
+    const out = events.map((ev): TrackResult => {
+      const reject = (error: string): TrackResult => ({ client_event_id: ev.client_event_id, status: 'rejected', error });
       const at = new Date(ev.occurred_at).getTime();
-      if (at > now + FUTURE_SKEW_MS) { reject('occurred_at is in the future'); continue; }
-      if (at < now - MAX_AGE_MS) { reject('occurred_at is older than the retention window'); continue; }
+      if (at > now + FUTURE_SKEW_MS) return reject('occurred_at is in the future');
+      if (at < now - MAX_AGE_MS) return reject('occurred_at is older than the retention window');
       const problem = reservedChecks[ev.name]?.(ev.properties);
-      if (problem) { reject(problem); continue; }
-      if (!profiles.has(ev.external_id)) profiles.set(ev.external_id, await findLiveProfileId(c, orgId, ev.external_id));
+      if (problem) return reject(problem);
       const profileId = profiles.get(ev.external_id);
-      if (!profileId) { reject('unknown or erased profile (upsert it first)'); continue; }
+      if (!profileId) return reject('unknown or erased profile (upsert it first)');
+      if (good.has(ev.client_event_id)) return { client_event_id: ev.client_event_id, status: 'duplicate', duplicate: true };
+      good.set(ev.client_event_id, { ev, profileId });
+      return { client_event_id: ev.client_event_id, status: 'accepted' };
+    });
+    if (good.size === 0) return out;
 
-      const sp = `ev${i}`;
-      await c.query(`SAVEPOINT ${sp}`);
-      await c.query('SELECT engage.ensure_event_partition($1)', [ev.occurred_at]);
-      const key = await c.query<{ event_id: string }>(
-        `INSERT INTO engage.event_keys (organization_id, client_event_id, event_id, occurred_at)
-         VALUES ($1, $2, gen_random_uuid(), $3) ON CONFLICT (organization_id, client_event_id) DO NOTHING RETURNING event_id`,
-        [orgId, ev.client_event_id, ev.occurred_at]);
-      if (key.rowCount === 0) {
-        await c.query(`RELEASE SAVEPOINT ${sp}`);
-        out.push({ client_event_id: ev.client_event_id, status: 'duplicate', duplicate: true });
-        continue;
-      }
-      const eventId = key.rows[0]!.event_id;
-      await c.query(
-        `INSERT INTO engage.events (organization_id, id, profile_id, client_event_id, name, properties, occurred_at)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
-        [orgId, eventId, profileId, ev.client_event_id, ev.name, JSON.stringify(ev.properties), ev.occurred_at]);
-      await c.query(
-        `INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at) VALUES ($1, $2, $3)`,
-        [orgId, eventId, ev.occurred_at]);
-      await c.query(`RELEASE SAVEPOINT ${sp}`);
-      out.push({ client_event_id: ev.client_event_id, status: 'accepted' });
-    }
-    return out;
+    const rows = [...good.values()];
+    // The keys are claimed in the order of their ids, so two batches with the same events never wait for each other in a circle.
+    const stored = await c.query<{ client_event_id: string }>(
+      `WITH input AS (
+         SELECT * FROM unnest($2::text[], $3::uuid[], $4::text[], $5::text[], $6::timestamptz[])
+           WITH ORDINALITY AS t(client_event_id, profile_id, name, properties, occurred_at, n)),
+       keys AS (
+         INSERT INTO engage.event_keys (organization_id, client_event_id, event_id, occurred_at)
+         SELECT $1, client_event_id, gen_random_uuid(), occurred_at FROM input ORDER BY client_event_id
+         ON CONFLICT (organization_id, client_event_id) DO NOTHING RETURNING client_event_id, event_id),
+       stored AS (
+         INSERT INTO engage.events (organization_id, id, profile_id, client_event_id, name, properties, occurred_at)
+         SELECT $1, k.event_id, i.profile_id, i.client_event_id, i.name, i.properties::jsonb, i.occurred_at FROM keys k JOIN input i USING (client_event_id) ORDER BY i.n),
+       queued AS (
+         INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at)
+         SELECT $1, k.event_id, i.occurred_at FROM keys k JOIN input i USING (client_event_id) ORDER BY i.n)
+       SELECT client_event_id FROM keys`,
+      [orgId, rows.map((r) => r.ev.client_event_id), rows.map((r) => r.profileId), rows.map((r) => r.ev.name),
+        rows.map((r) => JSON.stringify(r.ev.properties)), rows.map((r) => r.ev.occurred_at)]);
+    const isNew = new Set(stored.rows.map((r) => r.client_event_id));
+    return out.map((r) => (r.status === 'accepted' && !isNew.has(r.client_event_id) ? { client_event_id: r.client_event_id, status: 'duplicate', duplicate: true } : r));
   });
 }
 
-async function findLiveProfileId(c: PoolClient, orgId: string, externalIdValue: string): Promise<string | null> {
-  const r = await c.query<{ id: string }>(
-    `SELECT id FROM engage.profiles WHERE organization_id = $1 AND external_id = $2 AND erased_at IS NULL`, [orgId, externalIdValue]);
-  return r.rows[0]?.id ?? null;
+async function findLiveProfileIds(c: PoolClient, orgId: string, externalIds: string[]): Promise<Map<string, string>> {
+  const r = await c.query<{ id: string; external_id: string }>(
+    `SELECT id, external_id FROM engage.profiles WHERE organization_id = $1 AND external_id = ANY($2::text[]) AND erased_at IS NULL`, [orgId, externalIds]);
+  return new Map(r.rows.map((x) => [x.external_id, x.id]));
 }
