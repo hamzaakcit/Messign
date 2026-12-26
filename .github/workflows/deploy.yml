@@ -5,11 +5,22 @@ name: Deploy production
 on:
   push:
     branches: [main]
+    # Nothing here reaches the built site. Files under client/ always deploy, images included.
+    paths-ignore: ['docs/**', '*.md', 'server/**.md', 'assets/**', 'e2e*/**', '.github/**', '.gitignore']
   workflow_dispatch:
+
+# The hooks build the newest main, so a newer push replaces a trigger that is still running.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   trigger-hosting:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Trigger Vercel (frontend)
         env:
