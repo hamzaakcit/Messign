@@ -1,15 +1,98 @@
 name: CI
 
+# The repository is private, so every job is billed per started minute. What keeps the bill down:
+#  - documentation and image changes start nothing. This is `paths` with exclusions rather than `paths-ignore`, because
+#    tests read a few files under docs/ and only `paths` can take those back in (the last lines of each list; add any new one).
+#  - a newer commit cancels the run of the older one
+#  - the scope job skips packages a pull request cannot affect, and skips a push to main whose content already passed in its
+#    pull request (scripts/ci-scope.sh)
 on:
   push:
     branches:
       - main
+    paths:
+      - '**'
+      - '!**.md'
+      - '!docs/**'
+      - '!assets/**'
+      - '!client/public/**.png'
+      - '!client/public/**.jpg'
+      - '!client/public/**.jpeg'
+      - '!client/public/**.gif'
+      - '!client/public/**.webp'
+      - '!.gitignore'
+      - '!.vscode/**'
+      - '!.cursor/**'
+      - 'docs/onboarding/**'
+      - 'docs/engagement-platform/SDK.md'
+      - 'docs/quality/audit-accepted.json'
+      - 'docs/quality/kill-switch-drill-wp33.md'
+      - 'docs/runbooks/pilot-runbook.md'
   pull_request:
+    paths:
+      - '**'
+      - '!**.md'
+      - '!docs/**'
+      - '!assets/**'
+      - '!client/public/**.png'
+      - '!client/public/**.jpg'
+      - '!client/public/**.jpeg'
+      - '!client/public/**.gif'
+      - '!client/public/**.webp'
+      - '!.gitignore'
+      - '!.vscode/**'
+      - '!.cursor/**'
+      - 'docs/onboarding/**'
+      - 'docs/engagement-platform/SDK.md'
+      - 'docs/quality/audit-accepted.json'
+      - 'docs/quality/kill-switch-drill-wp33.md'
+      - 'docs/runbooks/pilot-runbook.md'
+  # Run by hand to check everything, whatever changed.
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
+  scope:
+    name: What to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      client: ${{ steps.scope.outputs.client }}
+      server: ${{ steps.scope.outputs.server }}
+      sdk: ${{ steps.scope.outputs.sdk }}
+      any: ${{ steps.scope.outputs.any }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # The merge commit and both of its parents.
+          fetch-depth: 2
+
+      - name: Decide
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        # bash with pipefail: a crash of the script must fail the run, not leave every job skipped and the run green.
+        shell: bash
+        run: scripts/ci-scope.sh | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Type-check & test
+    needs: scope
+    if: needs.scope.outputs.any == 'true'
     runs-on: ubuntu-latest
+    # Took up to 23 minutes with one test worker. Lower this once the runs with two workers show a steady time.
+    timeout-minutes: 30
 
     services:
       postgres:
@@ -39,22 +122,38 @@ jobs:
         run: npm ci
 
       - name: Type-check client
+        if: needs.scope.outputs.client == 'true'
         working-directory: client
         run: npx tsc --noEmit
 
       - name: Type-check server
+        if: needs.scope.outputs.server == 'true'
         working-directory: server
         run: npx tsc --noEmit
 
       - name: Unit tests
-        run: npm test
+        # One job on purpose: a job per package would pay for its own checkout and install. A failing package does not stop
+        # the next one, so one run shows every failure. A new workspace needs a line here and in scripts/ci-scope.sh.
+        # Two workers: Vitest leaves one core free by default, which on the 2-core private runner means a single worker.
+        run: |
+          status=0
+          if [ "$CLIENT" = true ]; then npm test --workspace=client -- --maxWorkers=2 || status=1; fi
+          if [ "$SERVER" = true ]; then npm test --workspace=server -- --maxWorkers=2 || status=1; fi
+          if [ "$SDK" = true ]; then npm test --workspace=sdk -- --maxWorkers=2 || status=1; fi
+          exit $status
         env:
+          CLIENT: ${{ needs.scope.outputs.client }}
+          SERVER: ${{ needs.scope.outputs.server }}
+          SDK: ${{ needs.scope.outputs.sdk }}
           # Scratch database for the migration and engage tests (they build the schema with the real runner).
           ENGAGE_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
   security:
     name: Security checks
+    needs: scope
+    if: needs.scope.outputs.any == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # WP-31. Secrets in the files and in the whole history, and high or critical advisories in production dependencies that
     # nobody has looked at (docs/quality/audit-accepted.json). Needs full history for the secret scan's --history pass.
     steps:
@@ -83,7 +182,10 @@ jobs:
 
   production-build:
     name: Production build
+    needs: scope
+    if: needs.scope.outputs.any == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Reproduces how production builds. Railway installs with NODE_ENV=production, which makes npm skip
     # dev dependencies, then runs the buildCommand from railway.json. A change that breaks that build
     # fails here instead of failing silently on Railway after the merge.
@@ -118,8 +220,11 @@ jobs:
 
   marketing-smoke:
     name: Marketing smoke (Playwright)
+    needs: scope
+    if: needs.scope.outputs.client == 'true'
     # Pinned: ubuntu-latest is 26.04, which Playwright 1.58 cannot install Chromium on.
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     # UX-09: clicks every primary action on the kept marketing screens with the API mocked. Needs only the Vite
     # client, so there is no server or database here.
 
@@ -149,3 +254,4 @@ jobs:
           name: marketing-smoke-results
           path: test-results/
           retention-days: 7
+
