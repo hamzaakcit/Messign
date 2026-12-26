@@ -33,3 +33,5 @@ First-view understanding and real-device acceptance are defined in [COMPREHENSIO
 Short viewport and accessibility-tree verification: [REFLOW_AX_REVIEW.md](./REFLOW_AX_REVIEW.md). Native zoom and human screen-reader checks remain open.
 
 Integrated two-work-object pass: [COHERENT_WORKSPACE_REVIEW.md](./COHERENT_WORKSPACE_REVIEW.md) and [EN/TR Home, Edit, Review and return evidence](./captures/coherent/). Shared work navigation and saved-email review continuity remain an isolated Sprint 06 candidate.
+
+Journey artifact composition: [EN/TR desktop Home, Edit and full Review before/after](./ROUTE_ARTIFACT_REVIEW.md). The first three records, selected wait and following reminder now form one Paper decision surface on wide desktop. Mobile remains unchanged.

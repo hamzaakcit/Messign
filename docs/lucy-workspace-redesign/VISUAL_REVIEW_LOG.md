@@ -432,3 +432,7 @@ The Home, Edit and Review states of the email Working Folio and synthetic journe
 ## Sprint 06 integrated Paper workspace · 2026-12-27
 
 An integrated EN/TR desktop and mobile pass now makes Email work and Journey work two named, directly reachable objects. Saved email Home moves to version review; customer evidence is reachable from journey on mobile. The stage-by-stage review in `evidence/sprint-06/refine/study/decision-desk-v2/COHERENT_WORKSPACE_REVIEW.md` judges continuity materially stronger while the email remains the visually stronger artifact and the journey map remains schematic. This is one candidate package, not final owner acceptance or production navigation approval.
+
+## Sprint 06 journey artifact composition · 2026-12-27
+
+The horizontal five-column journey diagram was the weakest object in the Paper workspace. A rendered alternative organizes source steps 01–03 as a vertical record and makes selected wait 04 the dominant artifact, with reminder 05 following it. Desktop Home and Edit are materially clearer beside Lucy's bounded question; mobile is pixel-identical. The full Review map uses the same grammar below the comparison and blocked actions. The two-column reading order still needs first-time comprehension evidence. See `evidence/sprint-06/refine/study/decision-desk-v2/ROUTE_ARTIFACT_REVIEW.md`. No final visual approval.

@@ -338,3 +338,7 @@ The EN/TR email and journey Home/Edit/Review prototypes were checked at a 720 ×
 ## Sprint 06 integrated two-work-object pass · 2026-12-27
 
 The isolated Paper email and journey studies now expose a shared EN/TR work navigation on desktop and 320 px mobile. A journey customer source opens the same synthetic inspector; the saved email Home action enters Review rather than reopening a fresh editor. The complete Home → cross-work → edit → review → return loop passed 28 state observations, alongside 24 email and 32 journey state captures and 24 automated axe samples. Source-matched review and limits: `evidence/sprint-06/refine/study/decision-desk-v2/COHERENT_WORKSPACE_REVIEW.md`. Final visual baseline, real comprehension/accessibility gates and Sprint 07 remain open.
+
+## Sprint 06 journey artifact composition · 2026-12-27
+
+The weak horizontal route map was recast on desktop as a compact 01–03 record sequence beside a larger selected step 04 and consequence 05, shared by Home, Edit and Review. EN/TR source-matched renders, 1001/1024 px checks, mobile identity check, and candid critique: `evidence/sprint-06/refine/study/decision-desk-v2/ROUTE_ARTIFACT_REVIEW.md`. Thirty-two journey captures, 28 cross-work states and 12 automated axe samples passed. The 01–03 and 04–05 columns may be mistaken for parallel branches; independent comprehension and native accessibility remain open. Final Sprint 06 visual baseline and Sprint 07 remain paused.
