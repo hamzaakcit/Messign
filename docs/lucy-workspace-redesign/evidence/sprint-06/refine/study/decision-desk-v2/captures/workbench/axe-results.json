@@ -1,0 +1,74 @@
+[
+  {
+    "lang": "en",
+    "width": 1440,
+    "state": "home",
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "state": "edit",
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "state": "review",
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "state": "home",
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "state": "edit",
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "state": "review",
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "state": "home",
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "state": "edit",
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "state": "review",
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "state": "home",
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "state": "edit",
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "state": "review",
+    "violations": []
+  }
+]

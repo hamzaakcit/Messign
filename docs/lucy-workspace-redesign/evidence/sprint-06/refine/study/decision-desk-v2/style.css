@@ -184,3 +184,31 @@
   .craft-spread.plain.state-home .email-selected{font-size:clamp(21px,2vw,27px);line-height:1.23;max-width:530px;margin-bottom:26px}
   .craft-spread.plain.state-home .email-button{align-self:flex-start}
 }
+
+/* The workbench shows the editable field and the current artifact together.
+   Lucy's detailed rationale follows the artifact rather than repeating the proposal above it. */
+@media(min-width:1001px){
+  .craft-spread.state-edit .flow-grid{grid-template-columns:minmax(0,58%) minmax(0,42%);gap:0}
+  .craft-spread.state-edit .editor-panel{border-right:0}
+  .craft-spread.state-edit .flow-right{border:1px solid var(--line);border-top:4px solid var(--blue);padding:0 24px 22px;background:var(--white)}
+  .craft-spread.state-edit .flow-right .email{border:0;box-shadow:none;max-width:none;margin:0}
+  .craft-spread.state-edit .flow-right>.email{order:0}
+  .craft-spread.state-edit .flow-right>.lucy-edit{order:1}
+  .craft-spread.state-edit .flow-right .email-art{height:138px}
+  .craft-spread.state-edit .flow-right .email-copy{padding:15px 19px}
+  .craft-spread.state-edit .flow-right .email-copy h3{font-size:27px}
+  .craft-spread.state-edit .lucy-edit{margin:0}
+  .craft-spread.state-edit .lucy-edit .lucy{border:0;border-top:1px solid var(--line);padding:15px 19px;background:transparent}
+  .craft-spread.state-edit .lucy-edit .lucy h2{font-size:21px;margin:8px 0}
+  .craft-spread.state-edit .lucy-edit .lucy p{font-size:12px}
+  .craft-spread.state-edit .lucy-edit .lucy-proposal{display:none}
+  .craft-spread.state-review .review-main>.diff{margin-top:0}
+  .craft-spread.state-review .review-main>.journey{margin-top:18px}
+  .craft-spread.state-review .review-main>.approval{margin-top:18px}
+}
+@media(max-width:760px){
+  .craft-spread.state-review .review-main>.diff{order:0}
+  .craft-spread.state-review .review-main>.unchanged{order:1}
+  .craft-spread.state-review .review-main>.journey{order:2}
+  .craft-spread.state-review .review-main>.approval{order:3}
+}

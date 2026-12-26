@@ -45,3 +45,7 @@ The current test environment did not run native 200% browser zoom, a screen read
 ## Working Folio artifact access pass · 2026-12-26
 
 The earlier critique above describes the first spread source. [The new source-matched disclosure review](./DISCLOSURE_REVIEW.md) records the follow-up. On mobile, the complete email is an optional native disclosure after the visible selected line and Lucy decision; desktop keeps the full email visible. The photograph-hidden desktop page uses the title and selected line as the anchor. EN/TR original frames, raw metrics, and axe results are in [captures/disclosure/](./captures/disclosure/). This remains a comparison candidate, not a final visual baseline.
+
+## Workbench and version-review follow-up · 2026-12-26
+
+[Source-matched critical review](./WORKBENCH_REVIEW.md) and [EN/TR original frames](./captures/workbench/) cover a wider edit surface and comparison-first review. The previous study's visual critique remains history. This is still a Sprint 06 candidate, not a final baseline or Sprint 07 authorization.

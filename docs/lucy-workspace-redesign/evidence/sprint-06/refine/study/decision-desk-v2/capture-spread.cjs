@@ -34,6 +34,12 @@ const fs = require('fs');
         if (state === 'edit') {
           await page.locator('#use').click();
           if (await page.locator('#save').isDisabled()) throw Error(`${lang}-${label}: unsaved change cannot be saved`);
+          const editedLine = await page.locator('#edit-line').inputValue();
+          if ((await page.locator('.flow-right .email-selected').innerText()) !== editedLine) throw Error(`${lang}-${label}: artifact preview did not follow edit`);
+          if (width >= 1001) {
+            const view = await page.evaluate(() => ({ preview: document.querySelector('.flow-right .email-selected').getBoundingClientRect().bottom, note: document.querySelector('.flow-right .lucy-edit').getBoundingClientRect().top }));
+            if (view.preview > height || view.note < view.preview) throw Error(`${lang}-${label}: edit and preview are not composed in the first viewport`);
+          }
           await page.locator('.flow-head .back').click();
           if (!await page.locator('.leave-dialog').isVisible()) throw Error(`${lang}-${label}: unsaved exit missing`);
           await page.keyboard.press('Escape');
@@ -44,6 +50,12 @@ const fs = require('fs');
           return { overflow: document.documentElement.scrollWidth > innerWidth, task: rect('.task'), selectedLine: rect(innerWidth <= 760 ? '.mobile-focus .focus-current p' : '.preview-wrap .email-selected'), decision: rect(innerWidth <= 760 ? '.mobile-focus .focus-decision strong' : '.home-grid>.lucy .lucy-proposal'), action: rect(innerWidth <= 760 ? '.mobile-focus .focus-decision a' : '.task .primary'), fullDraftOpen: document.querySelector('.full-draft')?.open ?? null, bodyHeight: document.body.scrollHeight };
         });
         if (m.overflow) throw Error(`${lang}-${label}-${state}: horizontal overflow`);
+        if (state === 'review') {
+          const controlReasons = await page.locator('.approval>div p').allInnerTexts();
+          if (controlReasons.length !== 3 || new Set(controlReasons).size !== 3 || await page.locator('.approval button:not([disabled])').count()) throw Error(`${lang}-${label}: review controls or their distinct blockers are wrong`);
+          const order = await page.evaluate(() => ({ diff: document.querySelector('.review-main .diff').getBoundingClientRect().top, journey: document.querySelector('.review-main>.journey').getBoundingClientRect().top }));
+          if (order.diff >= order.journey) throw Error(`${lang}-${label}: version comparison does not lead review`);
+        }
         if (state === 'home' && width <= 390) {
           // The selected copy and exact proposal must be visible before opening the full email.
           if (!m.selectedLine || m.selectedLine.bottom > height || !m.decision || m.decision.bottom > height || !m.action || m.action.bottom > height) throw Error(`${lang}-${label}: selected copy or decision below first viewport ${JSON.stringify(m)}`);

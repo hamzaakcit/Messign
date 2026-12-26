@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Working Folio workbench and review order · 2026-12-26
+
+The isolated `craft=spread` edit view puts the editable line beside a live email, with Lucy's evidence following the artifact. Review leads with the v1/v2 difference, then unchanged context, journey reference, and separately explained disabled actions. [Critical review and source-matched EN/TR evidence](./evidence/sprint-06/refine/study/decision-desk-v2/WORKBENCH_REVIEW.md) include 24 responsive states and 12 axe results. No second work type, native zoom, screen reader, physical device, or participant comprehension evidence yet. This is not founder approval of the final visual baseline.
+
 ## Working Folio artifact access checkpoint · 2026-12-26
 
 The isolated `craft=spread` source has a new EN/TR disclosure evidence set at `evidence/sprint-06/refine/study/decision-desk-v2/captures/disclosure/`. Mobile Home displays the selected line and Lucy decision before a user-opened full email; desktop keeps the email visible. Photograph-hidden desktop uses the typographic artifact. Keyboard Enter opens/closes the native disclosure; 24 responsive state captures and 12 axe checks passed without measured overflow or automated A/AA violations. This does not establish screen-reader, native zoom, physical-device or participant results. The restrained photo-hidden identity remains a design question. Founder approval of the final baseline is open; Sprint 07 and production remain paused.

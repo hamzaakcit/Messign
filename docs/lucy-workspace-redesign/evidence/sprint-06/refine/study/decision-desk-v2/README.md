@@ -15,3 +15,5 @@ Interaction quality pass: [INTERACTION_QUALITY_REVIEW.md](./INTERACTION_QUALITY_
 Working Folio composition study: [`?mode=dossier&craft=spread`](./index.html?mode=dossier&craft=spread&lang=en&state=home) and [critical EN/TR review](./SPREAD_STUDY_REVIEW.md). The default Dossier remains available for comparison; final visual acceptance remains open.
 
 Mobile artifact access follow-up: [critical review and EN/TR source-matched evidence](./DISCLOSURE_REVIEW.md). The full email can be opened after the selected excerpt; `craft=spread` remains an isolated candidate.
+
+Work edit and version review follow-up: [critical review and fresh EN/TR frames](./WORKBENCH_REVIEW.md). The selected field and live email share the desktop workbench; review compares versions before controls.
