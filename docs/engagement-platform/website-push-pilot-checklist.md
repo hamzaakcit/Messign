@@ -48,16 +48,17 @@ you actually ran; an unchecked browser is not verified, not assumed fine by anal
       The browser's own native permission prompt appears (first time only) and, once granted, the dashboard's
       "Push" tab shows the new subscription.
 - [ ] **Send a real campaign**: create a campaign targeting this subscriber (an audience rule that matches
-      them, or "All eligible subscribers"), with one action button. Confirm the notification actually
+      them, or "All subscribers"), with one button that has a page of its own. Confirm the question before sending shows
+      the right number. Confirm the notification actually
       appears on the device, with the title/body/icon you set.
 - [ ] **Click the notification body**: confirm the site opens (or an existing tab focuses) at the
       `destinationUrl`. In the dashboard, the campaign's click count goes from 0 to 1 within a few seconds.
 - [ ] **Click an action button** (on a second send, to a second subscriber if you have one, or a new
-      campaign): confirm the dashboard's per-action breakdown shows that specific action, not just a bare
+      campaign): confirm it opens the page of that button, and the dashboard's per-action breakdown shows that specific action, not just a bare
       click count.
 - [ ] **Double-click/duplicate**: if the OS lets you re-trigger `notificationclick` on an already-clicked
       notification (platform-dependent), confirm the click count does not increase a second time.
-- [ ] **Test notification**: in the dashboard's campaign builder, use "Send test" against this same
+- [ ] **Test notification**: in the push composer, use "Send test" against this same
       subscription *before* sending a real campaign. Confirm it arrives, is visibly marked `[Test]`, and
       never appears in any campaign's own send counts or click metrics afterward.
 - [ ] **Pause mid-flight**: create a campaign with several recipients, pause it while sends are still

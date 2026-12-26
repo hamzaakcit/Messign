@@ -313,9 +313,11 @@ export function DateTimePropertyField({
  * reuse-across-campaigns convenience, not a cache that needs to stay in sync with the server in real time.
  */
 export function ImagePropertyField({
-  label, value, installationId, onCommit, onReset, testId,
+  label, value, installationId, onCommit, onReset, testId, valueText,
 }: {
   label: string; value: string; installationId: string; onCommit: (v: string) => void; onReset?: () => void; testId?: string;
+  /** Shown instead of the picture's address. */
+  valueText?: string;
 }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [assets, setAssets] = useState<WebsiteAsset[] | null>(null);
@@ -374,7 +376,7 @@ export function ImagePropertyField({
               <ImageIcon className="h-4 w-4" />
             </span>
           )}
-          <span className="min-w-0 flex-1 truncate text-xs text-app-text">{value || 'No image selected'}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-app-text">{value ? valueText ?? value : 'No image selected'}</span>
         </button>
 
         {open && (

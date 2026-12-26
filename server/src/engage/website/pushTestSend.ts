@@ -7,7 +7,7 @@ import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { WebsiteError } from './errors.js';
 import { allowPushTestSendInstall } from './limits.js';
 import {
-  MAX_ACTIONS, TITLE_MAX, BODY_MAX, assertReady, isHttpsUrl, isNonEmptyString, isSameOrigin,
+  MAX_ACTIONS, TITLE_MAX, BODY_MAX, assertOwnPages, assertReady, isNonEmptyString,
   loadInstallationOrigin, validateActions, validateUrl, type PushAction,
 } from './pushCampaigns.js';
 import { issueClickToken } from './pushClickToken.js';
@@ -130,9 +130,7 @@ export async function sendTestPushNotification(orgId: string, installationId: st
     const hold = await webPushHold(c, orgId, 'test');
     if (hold) throw new WebsiteError(409, WEB_PUSH_HOLD_MESSAGE[hold], hold);
     const origin = await loadInstallationOrigin(c, orgId, installationId);
-    if (content.destinationUrl && !isSameOrigin(content.destinationUrl, origin)) {
-      throw new WebsiteError(400, "destinationUrl must be on the installation's own origin", 'cross_origin_destination');
-    }
+    assertOwnPages(origin, content.destinationUrl, content.actions);
     await assertReady(c, orgId, installationId);
 
     const sub = await loadSubscription(c, orgId, installationId, raw.subscriptionId as string);
