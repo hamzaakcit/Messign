@@ -26,6 +26,15 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other three causes are fixed on branch `claude/friendly-chatelet-aab5ff`, which is not in `main` yet.
 - No migration, no new setting.
 
+## 2026-12-26 · How a shop with 100,000 customers behaves, and what breaks first (WP-32)
+- **Why:** the likely first shop is large, and nothing had been tried at that size.
+- **Done:** two scripts fill and measure a throwaway local database (`npm run engage:load-fill`, `engage:load-bench`): 100,000 customers, a million events, 50,000 of them in a journey, two small shops beside it. Report: `docs/quality/performance-baseline-wp32.md`.
+- **Fixed on the way:** starting a campaign to 83,000 customers takes 8 seconds (was 78). The customer list opens in 5 ms (was 275). 500 events are stored in one statement. One website carries about twice as many page views. A product view no longer wakes every journey its customer is in.
+- **What breaks first:** the journey tick. A campaign to a whole large shop keeps it busy for about an hour (calculated), and other shops' cart reminders wait behind it. Proposed as WP-45, before the first large shop. WP-44, 46 and 47 are smaller.
+- **Correct:** in everything that was run, nobody was written to twice and nobody without consent was.
+- **Owner steps:** migration 176 (two indexes; before or after the deploy, both servers run with and without it). Before a large shop goes live: the website limits from the report, checked against the shop's analytics.
+- **Not done:** nothing measured on Railway or with a real provider.
+
 ## 2026-12-26 · Where visitors stop on the way to notifications, and subscriptions that stay alive (PX-08)
 - **Why:** the Push screen said nothing about those who did not subscribe, two pop-ups could ask the same visitor, an iPhone got no offer, and a subscription that the browser replaced was lost.
 - **Done (ADR-048):** a new card on the Push screen shows who saw the offer, pressed the button and subscribed, and where the others stopped, per pop-up. After closing an offer a visitor is left alone by every pop-up for 14 days (can be changed). On an iPhone or iPad the pop-up shows the steps for the Home Screen, only where they help. A replaced or ended subscription renews itself, in the background or at the next visit.
