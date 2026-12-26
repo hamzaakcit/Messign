@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import * as webpush from 'web-push';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { takePushDispatchTurn } from './helpers/pushDispatchTurn.js';
 import { allowDispatching, stopDispatching } from '../../engage/messaging/dispatcher.js';
 import { cancelPushCampaign, getPushCampaign, pausePushCampaign, resumePushCampaign } from '../../engage/website/pushCampaigns.js';
 import { pushDispatchDeps, runPushDispatch } from '../../engage/website/pushDispatch.js';
@@ -15,6 +16,7 @@ import { seedPushCampaign, seedPushSite, seedPushSubscribers, type SeededSite } 
 const ON_THE_WAY = 100;
 
 describe.skipIf(!adminUrl)('the pace of push campaigns (real Postgres)', () => {
+  takePushDispatchTurn();
   let f: TenancyFixture;
   const real = pushDispatchDeps.sendWebPush;
   let shops = 0;
