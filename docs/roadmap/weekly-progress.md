@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · The İYS test that failed now and then (WP-31e, fifth cause)
+- **Why:** "an imported opt-out that was already older than the limit ... is history" failed once in a full run: the opt-out stayed pending.
+- **Cause, a mistake in the test and not in the product:** the test's clock is cut to whole milliseconds, the database stamps the opt-out in microseconds. When both fell in the same millisecond, the opt-out looked not due yet and the push left it for the next run. Repeating the same steps 1,500 times missed 604; with the corrected clock 0 of 3,000.
+- **Fixed:** the clock of this test file is rounded up, never down. This covers every test in the file that reports opt-outs.
+- **On the live site:** an opt-out recorded in the very same millisecond as a run waits for the next run, ten minutes later. The limit is three business days, so nothing was changed there.
+- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other three causes are fixed on branch `claude/friendly-chatelet-aab5ff`, which is not in `main` yet.
+- No migration, no new setting.
+
 ## 2026-12-26 · Where visitors stop on the way to notifications, and subscriptions that stay alive (PX-08)
 - **Why:** the Push screen said nothing about those who did not subscribe, two pop-ups could ask the same visitor, an iPhone got no offer, and a subscription that the browser replaced was lost.
 - **Done (ADR-048):** a new card on the Push screen shows who saw the offer, pressed the button and subscribed, and where the others stopped, per pop-up. After closing an offer a visitor is left alone by every pop-up for 14 days (can be changed). On an iPhone or iPad the pop-up shows the steps for the Home Screen, only where they help. A replaced or ended subscription renews itself, in the background or at the next visit.
