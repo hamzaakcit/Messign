@@ -7,7 +7,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Cause, a mistake in the test and not in the product:** the test's clock is cut to whole milliseconds, the database stamps the opt-out in microseconds. When both fell in the same millisecond, the opt-out looked not due yet and the push left it for the next run. Repeating the same steps 1,500 times missed 604; with the corrected clock 0 of 3,000.
 - **Fixed:** the clock of this test file is rounded up, never down. This covers every test in the file that reports opt-outs.
 - **On the live site:** an opt-out recorded in the very same millisecond as a run waits for the next run, ten minutes later. The limit is three business days, so nothing was changed there.
-- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other three causes are fixed on branch `claude/friendly-chatelet-aab5ff`, which is not in `main` yet.
+- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other causes are fixed in pull request 229.
 - No migration, no new setting.
 
 ## 2026-12-26 · How a shop with 100,000 customers behaves, and what breaks first (WP-32)
@@ -26,6 +26,15 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done:** not tried on a real iPhone, and no real browser has replaced its subscription in a test (PX-14). Refusals from before today were not reported, so those browsers show as "nothing more was reported".
 - **Found, not fixed:** a campaign that already waits for the end of the quiet hours keeps waiting when quiet hours are switched off.
 - Next: PX-09.
+
+## 2026-12-27 · Server tests that failed now and then (WP-31e)
+- **Why:** server tests failed now and then without a mistake in the change being tested, so a red run said little.
+- **Causes and fixes:**
+  1. The events rollup test also handled shops of other test files, which were being deleted at that moment. It now handles only its own (`onlyOrganizations`). The rollup also logs why a shop failed: the database's code and the rule's name, no data.
+  2. Migration 111 changes a role, and roles belong to the whole Postgres server. Two test files doing that at once failed. They now take turns (`helpers/roleLock.ts`). No migration file was changed.
+  3. The push "too fast" test, and emptied push tables that Postgres planned badly for: fixed in PR 226, together with a push campaign that slowed down up to half a second too late.
+- **Checked:** the three test files six times beside 40 others without a failure; the full server suite on fresh databases.
+- No migration, no new setting.
 
 ## 2026-12-26 · Push campaigns reach a big audience in minutes (after PX-07)
 - **Why:** push went out at 50 per shop per minute, one at a time. 1,240 subscribers took 25 minutes, and of an audience above about 72,000 the rest was dropped as a day late.
