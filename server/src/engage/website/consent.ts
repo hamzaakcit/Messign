@@ -255,6 +255,12 @@ export async function categoryGranted(
   return granted.has('essential') && granted.has(category);
 }
 
+/** SQL: `categoryGranted` for website_marketing and many subscriptions at once. `sub` is the alias of website_push_subscriptions. */
+export const consentGrantedSql = (sub: string, version: string): string =>
+  `((SELECT count(*) FROM engage.website_consent_state cs
+      WHERE cs.organization_id = ${sub}.organization_id AND cs.installation_id = ${sub}.installation_id AND cs.client_consent_id = ${sub}.client_consent_id
+        AND cs.policy_version = ${version} AND cs.category IN ('essential', 'website_marketing') AND cs.decision = 'granted') = 2)`;
+
 /** The installation's published version, or null when visitors keep today's create contract. */
 export async function publishedConsentVersion(c: PoolClient, organizationId: string, installationId: string): Promise<number | null> {
   const row = await c.query<{ version_number: number }>(

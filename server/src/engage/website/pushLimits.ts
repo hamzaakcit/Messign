@@ -22,6 +22,8 @@ export interface PushLimits {
 export const WEEKLY_MAX_LIMIT = 50;
 export const QUIET_HOURS = 'quiet_hours';
 export const WEEKLY_LIMIT = 'weekly_limit';
+/** A send taken longer ago than this belongs to a server that stopped. Also written in engage.due_push_lanes (migration 175). */
+export const PUSH_LEASE_SECONDS = 120;
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /** SQL: the end of the quiet hours a visitor is in at `at`, or null. Needs `inst` (website), `sub` (subscription) and `ts` (tenant settings, may be missing). */
@@ -29,14 +31,16 @@ export const quietUntilSql = (at: string): string =>
   `engage.quiet_hours_end(${at}, COALESCE(sub.time_zone, ts.timezone, 'Europe/Istanbul'), inst.push_quiet_start, inst.push_quiet_end)`;
 
 /** SQL: how many other campaigns the visitor of `sub` got in the seven days before `at`. A campaign on two of the visitor's
- * browsers counts once. `updated_at` is for sends from before `accepted_at` existed. */
-export const weekCountSql = (at: string, campaign: string): string =>
+ * browsers counts once. `updated_at` is for sends from before `accepted_at` existed. `onTheWay`: also those that the push
+ * service has not answered yet. */
+export const weekCountSql = (at: string, campaign: string, onTheWay = false): string =>
   `(SELECT count(DISTINCT s2.campaign_id)::int
       FROM engage.website_push_subscriptions sub2
       JOIN engage.website_push_sends s2 ON s2.subscription_id = sub2.id
      WHERE sub2.installation_id = sub.installation_id AND sub2.visitor_id = sub.visitor_id
-       AND s2.status IN ('accepted', 'clicked') AND s2.campaign_id IS DISTINCT FROM ${campaign}
-       AND COALESCE(s2.accepted_at, s2.updated_at) > ${at} - interval '7 days')`;
+       AND s2.campaign_id IS DISTINCT FROM ${campaign}
+       AND ((s2.status IN ('accepted', 'clicked') AND COALESCE(s2.accepted_at, s2.updated_at) > ${at} - interval '7 days')
+         ${onTheWay ? `OR (s2.status = 'sending' AND s2.claimed_at > now() - interval '${PUSH_LEASE_SECONDS} seconds')` : ''}))`;
 
 /** True when both the browser's list and the database know the zone: an unknown name would stop every later query with it. */
 export async function isTimeZone(c: PoolClient, name: unknown): Promise<boolean> {
@@ -94,9 +98,11 @@ export async function savePushLimits(orgId: string, installationId: string, raw:
   });
 }
 
-/** Moves what is due in someone's quiet hours to their end, before a batch is taken, so that it does not take the places
- * of visitors who can get theirs now. What is overdue is left for the dispatcher to close as expired. */
-export async function deferQuietSends(c: PoolClient, orgId: string, installationIds: string[], lifetimeHours: number, limit = 5000): Promise<number> {
+export const QUIET_BATCH = 5000;
+
+/** Moves what is due in someone's quiet hours to their end, QUIET_BATCH at a time, so that it does not take the places of
+ * visitors who can get theirs now. What is overdue is left for the dispatcher to close as expired. */
+export async function deferQuietSends(c: PoolClient, orgId: string, installationIds: string[], lifetimeHours: number, limit = QUIET_BATCH): Promise<number> {
   const r = await c.query(
     `WITH quiet AS (
        SELECT s.id, ${quietUntilSql('now()')} AS until
@@ -119,17 +125,22 @@ export async function deferQuietSends(c: PoolClient, orgId: string, installation
 }
 
 /** One at a time per visitor until the transaction ends, or two servers could each count the same week and both send.
- * False: another one is at it, so this send waits for the next run. */
-export async function lockVisitorWeek(c: PoolClient, visitorId: string): Promise<boolean> {
-  const r = await c.query<{ locked: boolean }>(`SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS locked`, [`engage-push-week:${visitorId}`]);
-  return r.rows[0]!.locked;
+ * Returns the visitors that are ours; another one is at the others, so what is for them waits. */
+export async function lockVisitorWeeks(c: PoolClient, visitorIds: string[]): Promise<Set<string>> {
+  const r = await c.query<{ id: string; locked: boolean }>(
+    `SELECT id, pg_try_advisory_xact_lock(hashtextextended('engage-push-week:' || id, 0)) AS locked FROM unnest($1::text[]) AS id`, [[...new Set(visitorIds)]]);
+  return new Set(r.rows.filter((x) => x.locked).map((x) => x.id));
 }
 
-/** After lockVisitorWeek, so in a statement of its own that sees what the other server wrote. */
-export async function reachedWeeklyLimit(c: PoolClient, subscriptionId: string, campaignId: string): Promise<boolean> {
-  const r = await c.query<{ reached: boolean }>(
-    `SELECT COALESCE(${weekCountSql('now()', '$2::uuid')} >= inst.push_weekly_max, false) AS reached
+/** `reached`: no room this week. `undecided`: no room if the other campaigns on their way to the visitor arrive. */
+export type WeekState = 'free' | 'reached' | 'undecided';
+
+/** By subscription. After lockVisitorWeeks, so in a statement of its own that sees what the other server wrote. */
+export async function weekStates(c: PoolClient, subscriptionIds: string[], campaignId: string): Promise<Map<string, WeekState>> {
+  const r = await c.query<{ id: string; state: WeekState }>(
+    `SELECT sub.id, CASE WHEN ${weekCountSql('now()', '$2::uuid')} >= inst.push_weekly_max THEN 'reached'
+                         WHEN ${weekCountSql('now()', '$2::uuid', true)} >= inst.push_weekly_max THEN 'undecided' ELSE 'free' END AS state
        FROM engage.website_push_subscriptions sub JOIN engage.website_installations inst ON inst.id = sub.installation_id
-      WHERE sub.id = $1`, [subscriptionId, campaignId]);
-  return r.rows[0]?.reached ?? false;
+      WHERE sub.id = ANY($1::uuid[])`, [subscriptionIds, campaignId]);
+  return new Map(r.rows.map((x) => [x.id, x.state]));
 }

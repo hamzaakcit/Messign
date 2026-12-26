@@ -95,6 +95,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-08.
 | PX-05 | Templates you can see, redrawn, TR and EN | P1 | done (ADR-043) | Every card shows what the visitor will see |
 | PX-06 | Push composer: AI, picture picker, previews, drafts | P1 | done (ADR-045) | Nobody types an image address or an action id |
 | PX-07 | Quiet hours, weekly limit per person, time zone | P1 | done (ADR-046; migration 174 before the merge) | A campaign cannot pass the limit |
+| PX-07b | Push campaigns: pace and a fair share between shops | P1 | done (ADR-047; migration 175 before the merge) | A big audience is finished without expired sends |
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | todo | The screen shows where people drop out |
 | PX-09 | Push as a journey step; welcome push | P1 | todo | A new subscriber gets the welcome push by itself |
 | PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |

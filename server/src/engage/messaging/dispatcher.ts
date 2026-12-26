@@ -77,6 +77,8 @@ let stopping = false;
 export const dispatcherRunning = (): boolean => running > 0;
 /** The server is shutting down: messages being handed over finish and are recorded, no new one is started. */
 export function stopDispatching(): void { stopping = true; }
+/** Also asked by the push campaigns' own dispatcher (website/pushDispatch.ts). */
+export const dispatchingStopped = (): boolean => stopping;
 /** Test hook. */
 export function allowDispatching(): void { stopping = false; }
 
