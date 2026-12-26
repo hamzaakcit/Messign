@@ -1,6 +1,7 @@
-# ADR-043: Sending pace, and a fair share for every shop
+# ADR-044: Sending pace, and a fair share for every shop
 
 - **Status:** Proposed (2026-12-26, WP-42); accepted when it is merged
+- **Number:** this was ADR-043 until the pop-up templates took that number. The comment in migration 173 still says ADR-043: a migration that may already be applied is never edited.
 - **Context:** The minute tick took at most 200 due messages, oldest first, of all shops together, and sent them one after the other. 100,000 messages needed over eight hours, a cart reminder waited behind another shop's campaign, and 250 waiting messages of one shop whose sending was off stopped every other shop. For each message the gate also added up every message of the month for the budget. Numbers: `docs/quality/sending-pace-wp42.md`.
 - **Decision:**
   1. **Time, not a number.** Sending has its own job (`engage/dispatch`), every minute. It works until nothing is due or 50 seconds are over, on at most 6 messages at once. That leaves 4 of the pool's 10 connections for the rest of the server.

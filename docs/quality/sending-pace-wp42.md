@@ -1,6 +1,6 @@
 # Sending pace, before and after (WP-42)
 
-Measured on 2026-12-26 on one Mac (8 GB, PostgreSQL 16 on the same machine) with `npm run engage:dispatch-bench`: a throwaway local database, invented shops, the mock provider. Nothing was sent to anyone. Before = commit `27a2f9f6`; both versions ran right after each other with the same script. The Mac was busy with other work, so read the speeds as rough: the same run differed by about a quarter. Design: ADR-043.
+Measured on 2026-12-26 on one Mac (8 GB, PostgreSQL 16 on the same machine) with `npm run engage:dispatch-bench`: a throwaway local database, invented shops, the mock provider. Nothing was sent to anyone. Before = commit `27a2f9f6`; both versions ran right after each other with the same script. The Mac was busy with other work, so read the speeds as rough: the same run differed by about a quarter. Design: ADR-044.
 
 ## Results
 

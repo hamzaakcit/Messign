@@ -5,7 +5,7 @@ import { DISPATCHABLE_COLS, currentSendMode, deliverMessage, judgeMessage, usual
 import { accountRate, reserveSlots } from './pace.js';
 
 /**
- * The scheduled dispatcher (WP-42, ADR-043): works for most of each minute instead of on a fixed number of messages.
+ * The scheduled dispatcher (WP-42, ADR-044): works for most of each minute instead of on a fixed number of messages.
  *
  *   lanes     one per shop and account. A lane judges its messages one after the other (the gate counts budget and frequency under a
  *             lock anyway) and hands the allowed ones over side by side.

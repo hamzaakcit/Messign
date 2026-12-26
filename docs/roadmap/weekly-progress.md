@@ -4,19 +4,42 @@ Append one entry per session: date · session · WP · done · remaining · next
 
 ## 2026-12-26 · Sending is faster and shared fairly between shops (WP-42)
 - **Why:** all shops together sent at most 200 messages a minute, so 100,000 took over 8 hours and one shop's campaign delayed another shop's cart reminder.
-- **Done (ADR-043):** the server now sends for 50 of every 60 seconds and shares its time between the shops. Transactional messages go first, then journeys, then campaigns. Each account has its own speed limit. Numbers: `docs/quality/sending-pace-wp42.md`.
+- **Done (ADR-044):** the server now sends for 50 of every 60 seconds and shares its time between the shops. Transactional messages go first, then journeys, then campaigns. Each account has its own speed limit. Numbers: `docs/quality/sending-pace-wp42.md`.
 - **Measured:** a cart reminder behind 2,000 campaign messages leaves after 0.03 seconds instead of about 10 minutes. At SES's 14 a second, 100,000 messages need about 2.5 hours (calculated).
 - **Found and fixed:** a shop with sending off and 200 or more waiting messages stopped sending for every other shop. A message could go out twice when writing down its result failed.
 - **Changed:** when a kill switch is pressed, up to 6 messages already being handed over still leave (before: 1).
 - **Owner steps:** migration 173 before the merge; the live server runs unchanged on it. Then `max_per_second` on every real SES account: without it, it sends 1 a second.
 - **Not done:** no test on Railway or with a real provider; WP-32 (performance baseline) is still to do.
 
+## 2026-12-26 · Templates you can see, in Turkish and English (PX-05)
+- **Why:** the gallery was a list of texts. The templates behind it were plain, English only, opened for everyone on every page, and their buttons led to example.com.
+- **Done (ADR-043):** every card draws the real pop-up in the shop's own look, on a computer or a phone. All 20 are redrawn, and 10 are new for shopping days in Türkiye, the next one first. Each brings a moment, an audience and limits that fit its goal, in words on the card, and says what is only an example.
+- **Fixed on shop sites:** an embedded form in the place the shop made for it stayed empty, since the first version. "Step 1 of 2" is now "Adım 1 / 2" on Turkish pages. A full-screen pop-up has a readable column instead of fields as wide as the screen. A small corner box is at least 300 pixels wide, so its title stays clear of the close cross.
+- **Checked:** all 30 in both languages at three screen widths in a real browser: nothing cut off, nothing under the close cross.
+- **Not done:** photographs in templates (needs a licence decision).
+- No migration, no new setting. Next: PX-06 (push composer).
+
+## 2026-12-26 · API keys for a shop without hand-made HTTP (WP-41)
+- **Why:** a shop needs a key to send cart and order events. Making one was the only step of the onboarding kit that needed a hand-made HTTP call.
+- **Done:** `npm run engage:api-key -- create|list|revoke --org <uuid>`, from the operator's terminal. A new key is shown once; the list never shows a key; a revoked key is refused from its next request on. The audit log names the script. The HTTP call still works and uses the same code.
+- **Kit:** `shop-events.md` section 1 and checklist step 9c use the script, and say how to change a key.
+- **Not done, on purpose:** a Settings screen. A shop's admin still asks the operator for a key.
+- No migration, no new setting.
+
+## 2026-12-26 · The editor shows the pop-up as visitors see it
+- **Why:** after "Use this design" the editor cut the pop-up off at the right, showed 00:00:00 for the countdown, put form fields on one line and the close cross at the bottom. Only the preview was right.
+- **Done:** the editor's canvas uses the website's own style sheet for pop-ups, so the two cannot drift apart. The page is drawn smaller when the window is narrow, so nothing is cut off. A selected part has a blue frame. Settings for phone and tablet show in those views; a part hidden there stays faintly visible.
+- **Checked:** a browser test compares every part of a pop-up with all components, in five formats, on computer and phone, between the editor and the preview: the same place and size within 1.5 pixels.
+- **Also:** the phone in the preview was 2 pixels too narrow. The close cross of an embedded form now stays in the form on shop sites.
+- **PX-04 tried live with the real AI:** three different designs in under three seconds, and three changes in words did what they asked for.
+- No migration, no new setting.
+
 ## 2026-12-26 · AI makes three pop-ups to choose from, and changes them in words (PX-04)
 - **Why:** "Write with AI" gave one design, take it or start again. Without an offer in the description it was plain text on one colour.
 - **Done (ADR-042):** one description gives three different designs next to each other, for computer and phone. A person picks one and says what to change ("make it darker", "add a countdown until 31 December"), can undo each change, and only "Use this design" saves it as a draft.
 - **Designs:** a new layout where the main colour fills the pop-up; without an offer the title stands on the coloured part; a running countdown in the language of the page.
 - **Also fixed on shop sites:** in the small corner box the close cross lay on top of the title.
-- **Not done:** pictures made by AI, which wait for the owner's budget decision. The three versions and the changes are not tried with the real AI model yet: that is the first thing to do after the deploy.
+- **Not done:** pictures made by AI, which wait for the owner's budget decision.
 - No migration, no new setting. Next: PX-05 (templates).
 
 ## 2026-12-25 · Business-start dry run: is the kit enough? (WP-34)

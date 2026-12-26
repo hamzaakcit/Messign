@@ -33,7 +33,7 @@ import { allowPopupPreviewLinkInstall } from './limits.js';
 import { getConsentPolicy, publishConsentDraft, saveConsentDraft } from './consentAdmin.js';
 import { getBrandLook, saveBrandLook } from './brandLook.js';
 import { readBrandLook } from './brandReader.js';
-import { listPopupTemplates } from './popupTemplates.js';
+import { popupTemplatesFor } from './popupTemplates.js';
 import { changePopup, createPopupFromBrief, proposePopups, type PopupAiInput } from './popupAiDraft.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
@@ -390,7 +390,7 @@ websiteAdminRouter.post('/installations/:id/brand-look/read', requireEngageUser,
 websiteAdminRouter.get('/popup-templates', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ templates: listPopupTemplates() });
+    res.json(await popupTemplatesFor(req.engageUser!.organizationId, req.query));
   });
 });
 

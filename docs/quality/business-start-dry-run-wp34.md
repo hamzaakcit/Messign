@@ -4,7 +4,7 @@
 
 **Question:** is the kit in `docs/onboarding/` enough for an operator who has never seen the code?
 
-**Answer: it was not; after this change it is, for email, with one exception.** The API key for a shop's events still needs a hand-made HTTP call (proposed as WP-41). Two faults in the product stopped the run completely and are fixed: the button "Turn sending on" could never be pressed, and the cart simulator failed every message.
+**Answer: it was not; after this change it is, for email, with one exception.** The API key for a shop's events still needed a hand-made HTTP call (since 2026-12-26 it is a script, WP-41). Two faults in the product stopped the run completely and are fixed: the button "Turn sending on" could never be pressed, and the cart simulator failed every message.
 
 This is a technical record. It makes no legal or compliance claim.
 
@@ -70,7 +70,7 @@ These are local results. They show the mechanism, not the speed of the real serv
 
 | WP | What | Why |
 |---|---|---|
-| WP-41 | API keys: a screen or an operator script to create, list and revoke them | The only step of the kit that needs hand-made HTTP with a platform token |
+| WP-41 (done 2026-12-26) | API keys: an operator script to create, list and revoke them | Was the only step of the kit that needed hand-made HTTP with a platform token |
 | WP-42 | Sending pace: more than 200 messages a minute, and a fair share for each shop | 100,000 messages need over 8 hours, one large campaign delays every other shop's cart reminders, and messages expire after 24 hours. Measure together with WP-32 |
 | WP-43 | From pop-up sign-up to email permission | A newsletter pop-up collects addresses the shop cannot mail. Needs a legal answer first **[LC]**; belongs with PX-11 |
 
@@ -103,7 +103,7 @@ English pop-up templates are already planned as PX-05.
 2. A real sending domain and email account for the shop, with the domain check passed.
 3. The kill switch timed on Railway, and the alert addresses proven.
 4. The request limits set from the shop's real traffic.
-5. A decision on WP-41 and WP-42. WP-41 is needed for cart reminders to be set up without an engineer; WP-42 before a list of more than about 20,000 people.
+5. A decision on WP-42, needed before a list of more than about 20,000 people.
 
 ## 6. Test runs for this change
 

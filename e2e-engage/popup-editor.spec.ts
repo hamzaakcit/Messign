@@ -733,10 +733,11 @@ test.describe('pop-up editor: writing text', () => {
     await layers.getByText(/^Text/).click(); // straight on, without leaving the field first
     await expect(page.getByTestId('prop-text-text')).toBeVisible();
 
+    // The colour of the template, not of the app around it.
     const canvas = page.getByTestId('format-canvas');
-    await expect(canvas.getByRole('heading', { name: 'Stay up to date' })).toHaveCSS('color', 'rgb(17, 17, 17)');
-    await expect(canvas.locator('p').first()).toHaveCSS('color', 'rgb(17, 17, 17)');
-    await expect(canvas.getByRole('button', { name: 'Turn on notifications' })).toHaveCSS('margin-right', '12px');
+    await expect(canvas.getByRole('heading', { name: 'Stay up to date' })).toHaveCSS('color', 'rgb(28, 25, 23)');
+    await expect(canvas.locator('p').first()).toHaveCSS('color', 'rgb(28, 25, 23)');
+    await expect(canvas.getByRole('button', { name: 'Bildirimleri aç' })).toHaveCSS('margin-right', '12px');
 
     // A pop-up at the bottom of the page is in sight as soon as the preview opens.
     await page.getByTestId('toolbar-preview').click();
@@ -805,5 +806,85 @@ test.describe('pop-up editor: writing text', () => {
     await page.getByTestId('preview-viewport-mobile').click();
     await expect.poll(() => sideBySide(frame)).toBe(false);
     if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-designed-phone.png') });
+
+    // Every part of a pop-up has the same place and size on the canvas as in the preview, which is the website's own
+    // renderer. One design with every component, in the formats that look different, on a computer and on a phone.
+    const formats = ['centered_modal', 'slide_in', 'floating_notification', 'top_announcement_bar', 'multi_step'];
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const ids = await page.evaluate(async ({ name, all, endsAt }) => {
+      const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string, o?: RequestInit) => Promise<Record<string, unknown>> };
+      const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string }> };
+      const base = (i: { id: string }) => `/engage/website/installations/${i.id}/popup-campaigns`;
+      const lists = await Promise.all(installations.map(async (i) => ({ i, list: (await fetchAPI(base(i))).campaigns as Array<{ name: string }> })));
+      const url = base(lists.find((l) => l.list.some((c) => c.name === name))!.i);
+      const close = { type: 'close' };
+      const words = (k: string) => [
+        { id: `${k}h1`, type: 'heading', props: { text: 'Yeni kitaplardan ilk siz haberdar olun', level: 2 } },
+        { id: `${k}h2`, type: 'heading', props: { text: 'Sized heading that needs two lines', level: 3, fontSize: 24, weight: 'bold', align: 'center' }, responsive: { mobile: { fontSize: 18, align: 'left' } } },
+        { id: `${k}t1`, type: 'text', props: { text: 'Plain text without a size.' } },
+        { id: `${k}t2`, type: 'text', props: { text: 'Offer', variant: 'badge', background: '#d5001c', color: '#ffffff' } },
+        { id: `${k}cd`, type: 'countdown', props: { endsAt, expiredBehavior: 'hide' } },
+        { id: `${k}cc`, type: 'coupon_code', props: { code: 'KITAP10', revealLabel: 'Code' } },
+        { id: `${k}b1`, type: 'button', props: { label: 'Yes', action: close } },
+        { id: `${k}b2`, type: 'button', props: { label: 'No', action: close, style: 'secondary' } },
+        { id: `${k}b3`, type: 'button', props: { label: 'Later', action: close, style: 'link' } },
+      ];
+      const fields = (k: string) => [
+        { id: `${k}dv`, type: 'divider', props: {} }, { id: `${k}sp`, type: 'spacer', props: { height: 20 } },
+        { id: `${k}fm`, type: 'form', props: { submitAction: { type: 'submit_form' } }, children: [
+          { id: `${k}f1`, type: 'input_field', props: { label: 'Ad', name: 'first_name' } }, { id: `${k}f2`, type: 'email_field', props: { label: 'E-posta', name: 'email', placeholder: 'ad@ornek.com' } },
+          { id: `${k}f3`, type: 'phone_field', props: { label: 'Telefon', name: 'phone' } }, { id: `${k}f4`, type: 'checkbox', props: { label: 'Kitap önerileri', name: 'tips' } },
+          { id: `${k}f5`, type: 'consent_checkbox', props: { label: 'Pazarlama e-postaları almak istiyorum', category: 'website_marketing' } },
+          { id: `${k}f6`, type: 'button', props: { label: 'Kaydol', action: { type: 'submit_form' }, fullWidth: true, size: 'large', background: '#0f5132', color: '#ffffff' } },
+        ] },
+      ];
+      const made: Record<string, string> = {};
+      for (const format of all) {
+        const children = format === 'multi_step'
+          ? [{ id: 's1', type: 'step', props: { title: 'One' }, children: words('a') }, { id: 's2', type: 'step', props: { title: 'Two' }, children: fields('b') }]
+          : [...words('a'), ...(format.endsWith('_bar') ? [] : fields('b')), { id: 'x', type: 'close_button', props: {} }];
+        const root = { id: 'root', type: 'container', props: { background: '#fffaf3', color: '#2b1b12', font: 'elegant', borderRadius: 12, padding: 6 }, children };
+        made[format] = (await fetchAPI(url, { method: 'POST', body: JSON.stringify({ name: `Parity ${format}`, format, designDocument: { schemaVersion: 'popup-v1', root } }) })).id as string;
+      }
+      return made;
+    }, { name: `Preview ${suffix}`, all: formats, endsAt: soon });
+    /** Every part, measured from the corner of the pop-up, in the pop-up's own pixels (the canvas may be drawn smaller). */
+    const measure = (box: Element): Array<{ part: string; x: number; y: number; w: number; h: number }> => {
+      const from = box.getBoundingClientRect();
+      const scale = from.width / (box as HTMLElement).offsetWidth;
+      return [box, ...box.querySelectorAll('[class*="ms-c-"], input, .ms-step-nav')].filter((el) => el.getClientRects().length > 0).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { part: el.tagName + (/ms-c-\w+/.exec(el.className)?.[0] ?? ''), x: (r.x - from.x) / scale, y: (r.y - from.y) / scale, w: r.width / scale, h: r.height / scale };
+      });
+    };
+    for (const format of formats) {
+      await page.goto('/marketing');
+      await openPopupList(page);
+      await page.getByTestId(`popup-row-${ids[format]}`).click();
+      for (const view of ['desktop', 'mobile'] as const) {
+        await page.getByTestId(`viewport-${view}`).click();
+        const box = page.locator('.ms-canvas .ms-doc');
+        const canvas = await page.getByTestId('format-canvas').boundingBox();
+        const drawn = await box.boundingBox();
+        expect(drawn!.x + drawn!.width, `${format} on ${view} is not cut off`).toBeLessThanOrEqual(canvas!.x + canvas!.width);
+        // With steps, the website shows the step without the root around it.
+        const here = (await box.evaluate(measure)).filter((p, i) => !(format === 'multi_step' && i === 1));
+        if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', `-canvas-${format}-${view}.png`) });
+        await page.getByTestId('toolbar-preview').click();
+        const there = await frame.locator('.ms-panel, .ms-anchored, .ms-bar').evaluate(measure);
+        expect(here.map((p) => p.part), `${format} on ${view}`).toEqual(there.map((p) => p.part));
+        // A bar is as wide as its page, and the two pages differ, so its parts wrap at another place. The canvas grows with the pop-up, where the website scrolls in it.
+        const sameWidth = !(format.endsWith('_bar') && view === 'desktop');
+        const off = here.flatMap((p, i) => (['x', 'y', 'w', 'h'] as const).filter((k) => (sameWidth || k === 'h') && !(i === 0 && k === 'h') && Math.abs(p[k] - there[i]![k]) > 1.5)
+          .map((k) => `${p.part} ${k}: ${p[k].toFixed(1)} on the canvas, ${there[i]![k].toFixed(1)} on the website`));
+        expect.soft(off, `${format} on ${view}`).toEqual([]);
+        await page.getByTestId('preview-close').click();
+      }
+    }
+    // What is selected can be seen.
+    await page.locator('.ms-canvas .ms-c-text').first().click();
+    await expect(page.locator('.ms-canvas [data-ms-selected]')).toHaveCount(1);
+    await expect(page.locator('.ms-canvas [data-ms-selected]')).toHaveCSS('outline-style', 'solid');
+    if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-selected.png') });
   });
 });

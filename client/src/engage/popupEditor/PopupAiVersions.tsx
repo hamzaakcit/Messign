@@ -73,7 +73,7 @@ export function PopupAiVersions({ installation, request, versions, leftOut, onCr
           const selected = index === chosen;
           return (
             <div key={index} className={`relative min-w-0 rounded-lg border p-2 ${selected ? 'border-blue-600 ring-1 ring-blue-600' : 'border-app-border'} ${busy && !selected ? 'opacity-60' : ''}`}>
-              <PopupThumbnail format={version.format} designDocument={version.document} device={device} />
+              <PopupThumbnail format={version.format} designDocument={version.document} device={device} language={request.language} />
               {/* The button covers the whole card. The picture is a frame, which may not sit inside a button. */}
               <button type="button" aria-pressed={selected} disabled={busy} onClick={() => choose(index)} data-testid={`popup-ai-version-${index + 1}`}
                 className="mt-2 block text-left text-sm font-medium text-app-text after:absolute after:inset-0 after:rounded-lg after:content-[''] disabled:cursor-not-allowed">Version {index + 1}{selected ? ' · chosen' : ''}</button>
@@ -111,7 +111,7 @@ export function PopupAiVersions({ installation, request, versions, leftOut, onCr
         {history.length > 1 && <Button onClick={() => { setUnchanged(false); apply.reset(); replace(chosen, history.slice(0, -1)); }} disabled={busy} testId="popup-ai-undo">Undo the last change</Button>}
         <Button onClick={onBack} disabled={busy} testId="popup-ai-back">Back to the description</Button>
       </div>
-      {preview && <PopupPreview format={current.format} designDocument={current.document} viewport={preview} onViewportChange={setPreview} onClose={() => setPreview(null)} />}
+      {preview && <PopupPreview format={current.format} designDocument={current.document} language={request.language} viewport={preview} onViewportChange={setPreview} onClose={() => setPreview(null)} />}
     </div>
   );
 }

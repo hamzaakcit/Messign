@@ -51,8 +51,8 @@
 | WP-39 | Email domain authentication check: look up SPF, DKIM and DMARC for the domain of the email account's From address (DNS, read-only), show the result in Settings, and set the `email_domain_authenticated` readiness item from the result instead of by hand. Re-check on demand and before live mode | P1 | W11 | done (ADR-020; Settings card; a pass expires after 30 days in live mode; hourly scheduled re-check, migration 132) | A domain with SPF, DKIM and DMARC records marks the item satisfied; a domain missing any of them does not, and the live gate denies. The lookup never sends mail and never logs more than the domain name |
 | WP-33 | Onboarding kit (CSV templates, readiness checklist, DPA/DNS/başlık list, demo script) + runbook + kill-switch drill. The checklist includes: sender name set in Settings, and the email account's From name equal to it (the send gate denies a mismatch, `sender_identity_mismatch`) | P0 | W13 | done (kit in `docs/onboarding/` (`onboarding-checklist.md` is compared with `REQUIRED_READINESS` by `engageOnboardingChecklist`; CSV templates run through the real parsers; the checklist walked through the Settings API to a sending tenant); `docs/runbooks/pilot-runbook.md`; `npm run engage:kill-switch-drill` with a scratch-database result in `docs/quality/kill-switch-drill-wp33.md`. **Open for Hamza:** the drill on the real environment (Railway timing, runbook 6) was not run here, so pilot gate 6 is evidenced for the mechanism only) | Checklist maps 1:1 to `tenant_readiness`; a tenant with matching sender and From names sends, one with differing names is denied |
 | WP-34 | Business-start dry run: onboard a fresh synthetic tenant from zero using only the kit | P0 | W13 | done locally (2026-12-25, `docs/quality/business-start-dry-run-wp34.md`; the kill switch on Railway, a real domain and a real email account are owner steps) | ≤ 1 working day; gates 4–8 evidenced |
-| WP-41 | API keys for a shop: a screen or an operator script to create, list and revoke them (today only by hand over HTTP, as platform admin; found by WP-34) | P1 | — | proposed | The kit's part 9 needs no hand-made HTTP call |
-| WP-42 | Sending pace: more than 200 messages a minute, and a fair share for each shop (found by WP-34) | P1 | — | done on branch `claude/sad-burnell-ef3a57`, not merged (2026-12-26, ADR-043, `docs/quality/sending-pace-wp42.md`; needs migration 173, and `max_per_second` on each real account) | 100,000 messages leave well inside 24 hours; one shop's campaign does not delay another shop's cart reminder |
+| WP-41 | API keys for a shop: an operator script to create, list and revoke them (before, only by hand over HTTP, as platform admin; found by WP-34) | P1 | — | done (2026-12-26, `npm run engage:api-key`; no Settings screen) | The kit's part 9 needs no hand-made HTTP call |
+| WP-42 | Sending pace: more than 200 messages a minute, and a fair share for each shop (found by WP-34) | P1 | — | done (2026-12-26, ADR-044, `docs/quality/sending-pace-wp42.md`; needs migration 173, and `max_per_second` on each real account) | 100,000 messages leave well inside 24 hours; one shop's campaign does not delay another shop's cart reminder |
 | WP-43 | From pop-up sign-up to email permission, with evidence (found by WP-34; legal answer first **[LC]**; belongs with PX-11) | P2 | — | proposed | A sign-up can be mailed, or the screen says plainly why not |
 
 ## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)
@@ -84,7 +84,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-05.
+Detail: `popup-push-journey-roadmap.md`. Next: PX-06.
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-05.
 | PX-02 | Push: seen, not just accepted; help when a test is not visible | P0 | done (2026-12-25, ADR-040; migration 171 before the merge) | A push hidden by the computer is explained on the screen |
 | PX-03 | Brand look per website | P1 | done (2026-12-25, ADR-041; migration 172 before the merge) | A new pop-up carries the brand without being asked |
 | PX-04 | AI: three versions, then changes in words | P1 | done (2026-12-26, ADR-042; AI-made pictures wait for the budget decision) | From description to a pop-up they like, without the properties panel |
-| PX-05 | Templates you can see, redrawn, TR and EN | P1 | todo | Every card shows what the visitor will see |
+| PX-05 | Templates you can see, redrawn, TR and EN | P1 | done (ADR-043) | Every card shows what the visitor will see |
 | PX-06 | Push composer: AI, picture picker, previews, drafts | P1 | todo | Nobody types an image address or an action id |
 | PX-07 | Quiet hours, weekly limit per person, time zone | P1 | todo | A campaign cannot pass the limit |
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | todo | The screen shows where people drop out |

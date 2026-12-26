@@ -108,11 +108,3 @@ export function step(id: string, title: string | undefined, children: PopupNode[
 export function rootContainer(children: PopupNode[], opts: ContainerLook = {}): PopupNode {
   return { id: 'root', type: 'container', props: { ...opts }, children: children.length > 0 ? children : undefined };
 }
-
-/** A near-future ISO instant for a template's default countdown — computed at call time (never a module-
- * level constant) so a template fixture never ships a default that is already in the past by the time an
- * admin picks it. The admin is expected to adjust it before publishing; this is a starting point, not a
- * real campaign deadline. */
-export function defaultCountdownEndsAt(daysFromNow = 7): string {
-  return new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000).toISOString();
-}

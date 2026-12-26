@@ -7,9 +7,15 @@ name: CodeQL
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'assets/**', '.gitignore']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'assets/**', '.gitignore']
   schedule:
     - cron: '23 4 * * 1'
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -19,6 +25,7 @@ jobs:
     name: Analyze (JavaScript and TypeScript)
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write

@@ -1,5 +1,5 @@
 /**
- * The scheduled dispatcher (WP-42, ADR-043) on real Postgres: a fair share for every shop, what one customer waits for before a
+ * The scheduled dispatcher (WP-42, ADR-044) on real Postgres: a fair share for every shop, what one customer waits for before a
  * campaign, both kill switches in the middle of a run, no message twice, and the account's own speed limit.
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@localhost:5432/scratch npx vitest run src/__tests__/engage/engageDispatcher
  */

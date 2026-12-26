@@ -10,6 +10,8 @@ import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, 
  */
 
 export interface RenderContext {
+  /** The language of the page, as its `<html lang>` gives it. For the few words that no design contains. */
+  language?: string;
   /** Called for a button/close-button/form click, never for navigation itself — the caller decides what
    * `open_url`, `close`, `next_step`, `previous_step` and `submit_form` actually do. `fields` is only ever
    * populated for a `submit_form` action (Phase 8H) — the submitted form's own field/checkbox values,
@@ -86,7 +88,7 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
     case 'checkbox': el = renderCheckbox(node); break;
     case 'divider': el = renderDivider(); break;
     case 'spacer': el = renderSpacer(node); break;
-    case 'countdown': el = renderCountdown(node); break;
+    case 'countdown': el = renderCountdown(node, ctx.language); break;
     case 'coupon_code': el = renderCoupon(node); break;
     case 'close_button': el = renderCloseButton(node, ctx); break;
     case 'consent_checkbox': el = renderConsentCheckbox(node); break;
@@ -184,7 +186,7 @@ function renderSpacer(node: PopupNode): HTMLElement {
   div.setAttribute('aria-hidden', 'true');
   return div;
 }
-function renderCountdown(node: PopupNode): HTMLElement {
+function renderCountdown(node: PopupNode, language?: string): HTMLElement {
   const el = document.createElement('div');
   el.setAttribute('role', 'timer');
   el.setAttribute('aria-live', 'off'); // a running countdown must not spam a screen reader every second
@@ -197,7 +199,7 @@ function renderCountdown(node: PopupNode): HTMLElement {
       else el.style.display = 'none';
       return;
     }
-    el.textContent = formatCountdown(remainingMs);
+    el.textContent = formatCountdown(remainingMs, language);
   };
   tick();
   const timer = window.setInterval(tick, 1000);
@@ -206,14 +208,16 @@ function renderCountdown(node: PopupNode): HTMLElement {
   (el as HTMLElement & { __msCleanup?: () => void }).__msCleanup = () => window.clearInterval(timer);
   return el;
 }
-function formatCountdown(ms: number): string {
+const isTurkish = (language: string): boolean => /^tr\b/i.test(language);
+export const stepCount = (step: number, of: number, language: string): string => (isTurkish(language) ? `Adım ${step} / ${of}` : `Step ${step} of ${of}`);
+export function formatCountdown(ms: number, language = document.documentElement.lang): string {
   const totalSeconds = Math.floor(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const day = /^tr\b/i.test(document.documentElement.lang) ? ' gün' : 'd';
+  const day = isTurkish(language) ? ' gün' : 'd';
   return days > 0 ? `${days}${day} ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 function renderCoupon(node: PopupNode): HTMLElement {

@@ -50,6 +50,7 @@
     "security:audit": "tsx src/scripts/dependencyAuditGate.ts",
     "engage:audit-verify": "tsx src/scripts/engageAuditVerify.ts",
     "engage:allowlist": "tsx src/scripts/engageAllowlist.ts",
+    "engage:api-key": "tsx src/scripts/engageApiKey.ts",
     "engage:kill-switch-drill": "tsx src/scripts/engageKillSwitchDrill.ts",
     "engage:dispatch-bench": "tsx src/scripts/engageDispatchBench.ts",
     "engage:restore-check": "tsx src/scripts/engageRestoreCheck.ts",

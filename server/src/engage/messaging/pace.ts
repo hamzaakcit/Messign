@@ -1,7 +1,7 @@
 import { withEngageTenant } from '../db.js';
 
 /**
- * How fast an account may hand messages to its provider (WP-42, ADR-043). The limit belongs to the account at the provider, so
+ * How fast an account may hand messages to its provider (WP-42, ADR-044). The limit belongs to the account at the provider, so
  * it is the account's config `max_per_second`; without it the adapter's careful default counts. The next free moment is kept in
  * the database (engage.account_pace), because during a deploy two server processes send for the same account.
  */
