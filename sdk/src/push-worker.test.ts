@@ -31,13 +31,13 @@ interface Scope {
   fetchCalls: Array<{ url: string; init: Record<string, unknown> }>;
 }
 
-function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[]; showImpl?: () => Promise<void> } = {}): Scope {
+function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[]; showImpl?: () => Promise<void>; pushManager?: Record<string, unknown>; cache?: Map<string, string> } = {}): Scope {
   const scope: Scope = { listeners: new Map(), notifications: [], openedUrls: [], focused: [], fetchCalls: [] };
   const self: Record<string, unknown> = {
     addEventListener: (type: string, fn: (event: unknown) => unknown) => scope.listeners.set(type, fn),
     skipWaiting: async () => undefined,
     location: { origin: ORIGIN },
-    registration: { showNotification: async (title: string, options: Record<string, unknown>) => { await opts.showImpl?.(); scope.notifications.push({ title, options }); } },
+    registration: { pushManager: opts.pushManager, showNotification: async (title: string, options: Record<string, unknown>) => { await opts.showImpl?.(); scope.notifications.push({ title, options }); } },
     clients: {
       claim: async () => undefined,
       matchAll: async () => opts.existingClients ?? [],
@@ -53,6 +53,12 @@ function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<s
       return fetchImpl(url, init);
     },
     console,
+    AbortController, setTimeout, clearTimeout, Response,
+    caches: {
+      match: async (key: string) => (opts.cache?.has(key) ? new Response(opts.cache.get(key)) : undefined),
+      open: async () => ({ put: async (key: string, value: Response) => { opts.cache?.set(key, await value.text()); } }),
+      delete: async () => { opts.cache?.clear(); return true; },
+    },
   };
   vm.createContext(sandbox);
   new vm.Script(workerSrc).runInContext(sandbox);
@@ -176,5 +182,52 @@ describe('push-worker.ts, bundled the same way as the real push-sw.js artifact',
     await fire(scope, 'notificationclose', { notification: { data: RECEIPTS } });
     await fire(scope, 'notificationclose', { notification: { data: { ...RECEIPTS, receipts: undefined } } });
     expect(scope.fetchCalls.map((c) => JSON.parse(String(c.init.body)))).toEqual([{ token: 'tok123', event: 'closed' }]);
+  });
+
+  describe('pushsubscriptionchange (ADR-048)', () => {
+    const KEY = '/messign-push-record';
+    const address = (endpoint: string) => ({ endpoint, options: { applicationServerKey: 'vapid' }, toJSON: () => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } }) });
+    const record = () => new Map([[KEY, JSON.stringify({ v: 1, renewUrl: 'https://api.example.com/renew', siteKey: 'msk_x', token: 'tok', endpoint: 'https://push/old', checkedAt: 1 })]]);
+    const manager = (held: unknown, subscribed: unknown[] = []) => ({ getSubscription: async () => held, subscribe: async (o: unknown) => { subscribed.push(o); return address('https://push/again'); } });
+    const answer = (status: number) => async () => ({ status });
+    const sent = (scope: Scope) => scope.fetchCalls.map((x) => (JSON.parse(String(x.init.body)) as { subscription: { endpoint: string } }).subscription.endpoint);
+
+    it('tells the server the new address that the browser hands over', async () => {
+      const cache = record();
+      const scope = run(worker, { cache, pushManager: manager(null), fetchImpl: answer(200) });
+      await fire(scope, 'pushsubscriptionchange', { oldSubscription: address('https://push/old'), newSubscription: address('https://push/new') });
+      expect(scope.fetchCalls[0]).toMatchObject({ url: 'https://api.example.com/renew', init: { method: 'POST', credentials: 'omit', headers: { 'X-Site-Key': 'msk_x' } } });
+      expect(JSON.parse(String(scope.fetchCalls[0]!.init.body))).toEqual({ token: 'tok', subscription: { endpoint: 'https://push/new', keys: { p256dh: 'p', auth: 'a' } } });
+      expect(JSON.parse(cache.get(KEY)!)).toMatchObject({ endpoint: 'https://push/new', token: 'tok' });
+    });
+
+    it('subscribes again with the same key when the browser hands over none', async () => {
+      const subscribed: unknown[] = [];
+      const scope = run(worker, { cache: record(), pushManager: manager(null, subscribed), fetchImpl: answer(200) });
+      await fire(scope, 'pushsubscriptionchange', { oldSubscription: address('https://push/old'), newSubscription: null });
+      expect(subscribed).toEqual([{ userVisibleOnly: true, applicationServerKey: 'vapid' }]);
+      expect(sent(scope)).toEqual(['https://push/again']);
+    });
+
+    it('uses the subscription the browser already has, when the event says nothing', async () => {
+      const scope = run(worker, { cache: record(), pushManager: manager(address('https://push/held')), fetchImpl: answer(200) });
+      await fire(scope, 'pushsubscriptionchange', {});
+      expect(sent(scope)).toEqual(['https://push/held']);
+    });
+
+    it('does nothing for a browser that has no record, and never rejects', async () => {
+      const none = run(worker, { cache: new Map(), pushManager: manager(null) });
+      await fire(none, 'pushsubscriptionchange', { oldSubscription: address('https://push/old') });
+      expect(none.fetchCalls).toHaveLength(0);
+
+      const cache = record();
+      const refused = run(worker, { cache, pushManager: { getSubscription: async () => null, subscribe: async () => { throw new Error('denied'); } } });
+      await expect(fire(refused, 'pushsubscriptionchange', { oldSubscription: address('https://push/old') })).resolves.toBeUndefined();
+      expect(cache.size).toBe(1); // the page tries again
+
+      const ended = run(worker, { cache, pushManager: manager(null), fetchImpl: answer(410) });
+      await fire(ended, 'pushsubscriptionchange', { newSubscription: address('https://push/new') });
+      expect(cache.size).toBe(0);
+    });
   });
 });

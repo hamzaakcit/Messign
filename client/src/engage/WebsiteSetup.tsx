@@ -298,6 +298,13 @@ function PushFile({ origin }: { origin: string }): JSX.Element {
         <li>Show the consent bar, and publish a policy that includes Essential and Website marketing.</li>
         <li>Turn on a pop-up made from the template &ldquo;Push opt-in prompt&rdquo;. Visitors who accepted website marketing see it, and its button asks their browser for permission.</li>
       </ol>
+      <div className="space-y-1 text-xs text-app-muted" data-testid="setup-push-iphone">
+        <p>
+          <strong className="font-medium text-app-text">iPhone and iPad:</strong> Apple allows notifications only for a site that was added to the Home Screen. The pop-up shows visitors the steps. From iOS 26 this needs nothing from you.
+          For iOS 16.4 to 18 your pages must also link a web app manifest with <code>&quot;display&quot;: &quot;standalone&quot;</code>. Without one, the pop-up does not appear there, because the icon would only open Safari.
+        </p>
+        <p>Your site already has the notification file? Download it again and replace it: the new one keeps a subscription alive when the browser changes it.</p>
+      </div>
     </section>
   );
 }

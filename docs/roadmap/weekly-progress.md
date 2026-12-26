@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · Where visitors stop on the way to notifications, and subscriptions that stay alive (PX-08)
+- **Why:** the Push screen said nothing about those who did not subscribe, two pop-ups could ask the same visitor, an iPhone got no offer, and a subscription that the browser replaced was lost.
+- **Done (ADR-048):** a new card on the Push screen shows who saw the offer, pressed the button and subscribed, and where the others stopped, per pop-up. After closing an offer a visitor is left alone by every pop-up for 14 days (can be changed). On an iPhone or iPad the pop-up shows the steps for the Home Screen, only where they help. A replaced or ended subscription renews itself, in the background or at the next visit.
+- **Owner step:** migration 177 before the merge. Shops with their own copy of `messign-push-sw.js` should replace it; an older one keeps working.
+- **Not done:** not tried on a real iPhone, and no real browser has replaced its subscription in a test (PX-14). Refusals from before today were not reported, so those browsers show as "nothing more was reported".
+- **Found, not fixed:** a campaign that already waits for the end of the quiet hours keeps waiting when quiet hours are switched off.
+- Next: PX-09.
+
 ## 2026-12-26 · Push campaigns reach a big audience in minutes (after PX-07)
 - **Why:** push went out at 50 per shop per minute, one at a time. 1,240 subscribers took 25 minutes, and of an audience above about 72,000 the rest was dropped as a day late.
 - **Done (ADR-047):** the server now sends for 50 of every 60 seconds, up to 100 at a time, and shares its time between the shops. Consent, quiet hours and the weekly limit are still decided right before each send.

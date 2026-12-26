@@ -306,7 +306,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       const { handleWebsiteVisitor } = await import('../../engage/website/visitors.js');
       const { handleWebsiteConsent, handleWebsiteConsentPolicy } = await import('../../engage/website/consent.js');
       const { handleWebsiteEvents } = await import('../../engage/website/events.js');
-      const { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
+      const { handlePushConfig, handlePushRenew, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
       const { handlePushClick } = await import('../../engage/website/pushClick.js');
       const { handleFetchPopupCampaigns, handleFetchPopupPreview, handleSubmitPopupLead } = await import('../../engage/website/popupPublic.js');
       for (const r of found) {
@@ -322,6 +322,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           || (r.first === handlePushSubscribe && r.path === '(nested)/push/subscribe')
           || (r.first === handlePushUnsubscribe && r.path === '(nested)/push/unsubscribe')
           || (r.first === handlePushStatus && r.path === '(nested)/push/status')
+          || (r.first === handlePushRenew && r.path === '(nested)/push/renew')
           // The click endpoint (Phase 7.1) authenticates with the HMAC token in its body, not a site key or a
           // session — the service worker that calls it has neither (pushClickToken.ts).
           || (r.first === handlePushClick && r.path === '(nested)/push/click')

@@ -39,6 +39,33 @@ async function openSetup(page: Page): Promise<void> {
   await page.getByRole('button', { name: /New shop/ }).click();
 }
 
+/** Eight browsers that were offered notifications by this shop's pop-up, as if its button turned them on. */
+async function seedOptIn(host: string): Promise<void> {
+  const db = new pg.Client({ connectionString: process.env.ENGAGE_E2E_ADMIN_URL });
+  await db.connect();
+  try {
+    const { rows: [v] } = await db.query(
+      `SELECT v.organization_id AS org, i.id AS site, v.campaign_id AS campaign, v.id AS version FROM engage.website_popup_campaign_versions v
+         JOIN engage.website_popup_campaigns k ON k.id = v.campaign_id JOIN engage.website_installations i ON i.id = k.installation_id
+        WHERE i.origin = $1 AND v.published_at IS NOT NULL LIMIT 1`, [`https://${host}`]);
+    await db.query(
+      `INSERT INTO engage.website_popup_campaign_versions
+       SELECT (jsonb_populate_record(v, jsonb_build_object('id', $2::uuid, 'version', v.version + 100, 'superseded_at', now(),
+                'design_document', '{"root":{"action":{"type":"enable_push"}}}'::jsonb))).* FROM engage.website_popup_campaign_versions v WHERE v.id = $1`,
+      [v.version, '7a1c2c2e-7b1a-4e3a-9c2d-00000000e2e1']);
+    const steps = ['', '', '', 'subscribed', 'subscribed', 'refused', 'unanswered', 'home_screen'];
+    for (const step of steps) {
+      await db.query(
+        `INSERT INTO engage.website_events (organization_id, installation_id, client_consent_id, client_event_id, name, category, policy_version, properties, occurred_at)
+         SELECT $1, $2, b.id, 'seed-' || gen_random_uuid(), e.name, 'analytics', 1, e.properties, now()
+           FROM (SELECT gen_random_uuid() AS id) b, (VALUES ('popup_impression', jsonb_build_object('campaignId', $3::text, 'versionId', $4::text)),
+             ('push_opt_in', jsonb_build_object('campaignId', $3::text, 'step', $5::text))) AS e(name, properties)
+          WHERE e.name = 'popup_impression' OR $5::text <> ''`,
+        [v.org, v.site, v.campaign, '7a1c2c2e-7b1a-4e3a-9c2d-00000000e2e1', step]);
+    }
+  } finally { await db.end(); }
+}
+
 test.use({ actionTimeout: 15_000 });
 test('a new website can be added and turned on, tested in one browser, and then taken live for every visitor', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -226,6 +253,23 @@ test('a new website can be added and turned on, tested in one browser, and then 
 
   // A push notification is kept as a draft, opens again as it was, and is not offered to nobody (this site has no subscribers).
   await page.getByTestId('website-area-push').click();
+  await expect(page.getByTestId('push-opt-in-empty')).toBeVisible();
+  await page.getByTestId('push-ask-again-edit').click();
+  await page.getByTestId('push-ask-again-days').fill('30');
+  await page.getByTestId('push-ask-again-save').click();
+  await expect(page.getByTestId('push-ask-again-summary')).toContainText('not asked again for 30 days');
+  await seedOptIn(host);
+  await page.getByTestId('push-opt-in-days').selectOption('7');
+  await expect(page.getByTestId('push-opt-in-steps')).toContainText('Saw the offer8');
+  await expect(page.getByTestId('push-opt-in-steps')).toContainText('Subscribed2 · 25%');
+  await expect(page.getByTestId('push-opt-in-drops').locator('li').first()).toContainText('Did not press the button');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('push-opt-in').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-opt-in.png') });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('push-opt-in').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-opt-in-phone.png') });
+    await page.setViewportSize(size);
+  }
   await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 09:00');
   await page.getByTestId('push-limits-edit').click();
   await page.getByTestId('push-quiet-end').fill('08:30');

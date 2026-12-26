@@ -12,7 +12,7 @@ import { getVisitor, listVisitors, parseVisitorListQuery, revokeVisitor } from '
 import { CONSENT_CATEGORIES, handleWebsiteConsent, handleWebsiteConsentPolicy } from './consent.js';
 import { handleWebsiteEvents } from './events.js';
 import { getEventsStats, parseStatsRangeQuery } from './eventsStats.js';
-import { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
+import { handlePushConfig, handlePushRenew, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } from './push.js';
 import { proposePushTexts, type PushAiInput } from './pushAiDraft.js';
 import { handlePushClick } from './pushClick.js';
 import { handleFetchPopupCampaigns, handleFetchPopupPreview, handleSubmitPopupLead } from './popupPublic.js';
@@ -24,6 +24,7 @@ import {
   type CreatePushCampaignInput, type PushEstimateInput,
 } from './pushCampaigns.js';
 import { getPushLimits, savePushLimits } from './pushLimits.js';
+import { getPushOptIn, parseOptInDays, savePushAskAgain } from './pushOptIn.js';
 import { getTestSendProgress, listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
   activatePopupCampaign, archivePopupCampaign, createPopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaign,
@@ -118,6 +119,7 @@ websitePublicRouter.get('/push/config', handlePushConfig);
 websitePublicRouter.post('/push/subscribe', handlePushSubscribe);
 websitePublicRouter.post('/push/unsubscribe', handlePushUnsubscribe);
 websitePublicRouter.post('/push/status', handlePushStatus);
+websitePublicRouter.post('/push/renew', handlePushRenew);
 websitePublicRouter.post('/push/click', handlePushClick);
 websitePublicRouter.post('/popup-campaigns', handleFetchPopupCampaigns);
 websitePublicRouter.get('/popup-campaigns', handleFetchPopupCampaigns); // copies of the script from before the POST
@@ -389,6 +391,23 @@ websiteAdminRouter.put('/installations/:id/push-limits', requireEngageUser, requ
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await savePushLimits(req.engageUser!.organizationId, req.params.id!, req.body));
+  });
+});
+
+/** How visitors subscribe, step by step, and how long nobody is asked again (PX-08). */
+websiteAdminRouter.get('/installations/:id/push-opt-in', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPushOptIn(req.engageUser!.organizationId, req.params.id!, parseOptInDays(req.query.days)));
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/push-opt-in', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await savePushAskAgain(req.engageUser!.organizationId, req.params.id!, req.body));
   });
 });
 
