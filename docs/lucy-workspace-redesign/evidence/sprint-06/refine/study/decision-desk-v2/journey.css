@@ -50,6 +50,13 @@
 .journey-flow>.journey-sources{max-width:1050px;margin:0 auto}
 .journey-study .journey-sources>.label,.journey-study .timing-diff .label{color:#405e59}
 .journey-study footer{color:#405b56}
+@media(min-width:1001px){
+  .journey-home .route-track{min-height:300px}
+  .journey-home .journey-lucy{padding:29px 37px 20px}
+  .journey-home .journey-lucy h2{margin:16px 0 14px}
+  .journey-home .journey-proposal{margin-top:17px!important;padding-top:12px}
+  .journey-home .journey-lucy .lucy-action{margin-top:14px}
+}
 @media(max-width:1000px){
   .journey-work,.journey-support{grid-template-columns:52% 48%}.route-track{padding:20px 13px;min-height:360px}.route-node strong{font-size:16px}.route-node.selected-wait strong{font-size:30px}
   .journey-lucy{padding:30px 22px}.journey-lucy h2{font-size:31px}.journey-sources>div{grid-template-columns:1fr;gap:7px}.journey-sources p b{display:inline;margin-right:8px;font-size:15px}

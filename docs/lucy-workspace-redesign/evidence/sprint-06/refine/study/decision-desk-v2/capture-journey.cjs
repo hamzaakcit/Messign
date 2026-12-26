@@ -18,19 +18,23 @@ const fs = require('fs');
       const check = async state => {
         const m = await page.evaluate(() => {
           const rect = s => { const e=document.querySelector(s); if(!e)return null; const r=e.getBoundingClientRect(); return {top:Math.round(r.top),bottom:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right)} };
-          return {overflow:document.documentElement.scrollWidth>innerWidth,heading:rect('.journey-heading h1'),selected:rect('.journey-sheet .selected-wait'),decision:rect('.journey-lucy h2'),primary:rect('.journey-heading .primary'),bodyHeight:document.body.scrollHeight};
+          return {overflow:document.documentElement.scrollWidth>innerWidth,heading:rect('.journey-heading h1'),selected:rect('.journey-sheet .selected-wait'),decision:rect('.journey-lucy h2'),primary:rect('.journey-heading .primary'),support:rect('.journey-support'),bodyHeight:document.body.scrollHeight};
         });
         if (m.overflow) throw Error(`${lang}-${viewport}-${state}: horizontal overflow`);
         if (state==='home' && width<=390 && (m.primary?.bottom>height || m.selected?.bottom>height || m.decision?.bottom>height)) throw Error(`${lang}-${viewport}: first-screen task, selected wait, or decision clipped ${JSON.stringify(m)}`);
+        if (state==='home' && viewport==='desktop' && m.support?.bottom>height) throw Error(`${lang}: supporting records escaped the first desktop viewport ${JSON.stringify(m)}`);
         const name=`journey-${lang}-${state}-${viewport}.png`;
         await page.screenshot({ path:path.join(out,name), fullPage:width<=390 });
         metrics.push({name,...m});
       };
       await check('home');
       await page.locator('.journey-heading .primary').click();
-      if (!page.url().includes('state=edit') || !await page.locator('#save-journey').isDisabled()) throw Error(`${lang}-${viewport}: editor did not open with save blocked`);
+      if (!page.url().includes('state=edit') || !await page.locator('#save-journey').isDisabled() || !(await page.locator('.journey-heading>.label').innerText()).includes(lang==='tr'?'AKTİF DEĞİL':'NOT ACTIVE')) throw Error(`${lang}-${viewport}: editor did not open as an unchanged draft`);
       await page.locator('input[value="48"]').check();
-      if (await page.locator('#save-journey').isDisabled() || !(await page.locator('.journey-preview .wait-value').innerText()).includes(lang==='tr'?'48 saat':'48 hours')) throw Error(`${lang}-${viewport}: selected wait is not an unsaved preview`);
+      if (await page.locator('#save-journey').isDisabled() || !(await page.locator('.journey-preview .wait-value').innerText()).includes(lang==='tr'?'48 saat':'48 hours') || !(await page.locator('.journey-heading>.label').innerText()).includes(lang==='tr'?'KAYDEDİLMEMİŞ':'UNSAVED')) throw Error(`${lang}-${viewport}: selected wait is not an unsaved preview`);
+      await page.locator('input[value="24"]').check();
+      if (!await page.locator('#save-journey').isDisabled() || !(await page.locator('.journey-preview .wait-value').innerText()).includes(lang==='tr'?'24 saat':'24 hours') || (await page.locator('.journey-heading>.label').innerText()).includes(lang==='tr'?'KAYDEDİLMEMİŞ':'UNSAVED')) throw Error(`${lang}-${viewport}: reverting to the original wait still claims unsaved work`);
+      await page.locator('input[value="48"]').check();
       await page.locator('.journey-heading .back').click();
       if (!await page.locator('.leave-dialog').isVisible()) throw Error(`${lang}-${viewport}: unsaved exit not disclosed`);
       await page.keyboard.press('Escape');

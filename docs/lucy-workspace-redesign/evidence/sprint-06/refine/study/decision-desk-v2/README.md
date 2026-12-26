@@ -21,3 +21,5 @@ Work edit and version review follow-up: [critical review and fresh EN/TR frames]
 Second work-object proof: [journey timing study](./journey.html?lang=en&state=home) and [EN/TR critical review](./JOURNEY_WORK_STUDY.md). This is a synthetic 24/48-hour draft decision; active v1 and real execution are untouched. The email Working Folio links to the journey and back.
 
 Mobile journey review density follow-up: [source-matched EN/TR comparison and critical review](./JOURNEY_REVIEW_REFINEMENT.md). The complete route map is optional after the version difference and disabled execution reasons.
+
+Cross-work quality gate: [email and journey comparison, measured bounds and new EN/TR evidence](./QUALITY_GATE_REVIEW.md). The journey editor now distinguishes an unchanged draft from an unsaved local timing choice. Final visual baseline remains open.
