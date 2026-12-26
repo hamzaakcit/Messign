@@ -230,8 +230,10 @@ async function installationGate(site: ResolvedSite): Promise<Reply | null> {
 
 async function createOrRecover(site: ResolvedSite, creationId: string, receiptId: string | null): Promise<Reply> {
   return withEngageTenant(site.organizationId, async (c) => {
+    // NO KEY: one at a time with a publish, a withdrawal and another visitor, but not with an insert that only points at the
+    // website. A plain FOR UPDATE waits for a subscribe that waits for the quota row taken here: a deadlock.
     await c.query(
-      `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR UPDATE`,
+      `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`,
       [site.organizationId, site.installationId],
     );
     const existing = await lockByCreation(c, site, creationId);
