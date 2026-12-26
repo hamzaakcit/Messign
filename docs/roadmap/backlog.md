@@ -84,7 +84,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-06.
+Detail: `popup-push-journey-roadmap.md`. Next: PX-07.
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-06.
 | PX-03 | Brand look per website | P1 | done (2026-12-25, ADR-041; migration 172 before the merge) | A new pop-up carries the brand without being asked |
 | PX-04 | AI: three versions, then changes in words | P1 | done (2026-12-26, ADR-042; AI-made pictures wait for the budget decision) | From description to a pop-up they like, without the properties panel |
 | PX-05 | Templates you can see, redrawn, TR and EN | P1 | done (ADR-043) | Every card shows what the visitor will see |
-| PX-06 | Push composer: AI, picture picker, previews, drafts | P1 | todo | Nobody types an image address or an action id |
+| PX-06 | Push composer: AI, picture picker, previews, drafts | P1 | done (ADR-044) | Nobody types an image address or an action id |
 | PX-07 | Quiet hours, weekly limit per person, time zone | P1 | todo | A campaign cannot pass the limit |
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | todo | The screen shows where people drop out |
 | PX-09 | Push as a journey step; welcome push | P1 | todo | A new subscriber gets the welcome push by itself |

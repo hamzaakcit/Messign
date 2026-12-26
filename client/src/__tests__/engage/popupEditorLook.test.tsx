@@ -1,7 +1,7 @@
 import { Editor, Frame } from '@craftjs/core';
 import { act, render, screen } from '@testing-library/react';
 import { CANVAS_CSS, scopeCss } from '@/engage/popupEditor/canvasCss';
-import { FormatCanvas } from '@/engage/popupEditor/FormatCanvas';
+import { FormatCanvas, languageOf } from '@/engage/popupEditor/FormatCanvas';
 import { CRAFT_RESOLVER } from '@/engage/popupEditor/craftComponents';
 import { popupDocumentToCraftNodes } from '@/engage/popupEditor/craftSchema';
 import { PROPERTY_REGISTRY } from '@/engage/popupEditor/propertyRegistry';
@@ -69,6 +69,20 @@ describe('the components on the canvas', () => {
     const el = screen.getByText('Only on computers');
     expect(el).toHaveAttribute('data-ms-hidden');
     expect(el.style.fontSize).toBe('11px');
+  });
+  it('count the days in the language of the pop-up', () => {
+    const root = (heading: string) => ({ schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: [
+      { id: 'h', type: 'heading', props: { text: heading } },
+      { id: 'c', type: 'countdown', props: { endsAt: new Date(Date.now() + 5.5 * 86_400_000).toISOString(), expiredBehavior: 'hide' } },
+    ] } });
+    for (const [design, days] of [[root('Yılbaşı fırsatları'), /^5 gün /], [root('New Year'), /^5d /]] as const) {
+      const { unmount } = render(
+        <Editor resolver={CRAFT_RESOLVER}>
+          <FormatCanvas format="centered_modal" viewport="desktop" language={languageOf(design)}><Frame data={popupDocumentToCraftNodes(design as never)} /></FormatCanvas>
+        </Editor>);
+      expect(screen.getByRole('timer')).toHaveTextContent(days);
+      unmount();
+    }
   });
   it('run a countdown, and keep one that is over in sight', () => {
     vi.useFakeTimers({ now: new Date('2026-12-26T10:00:00Z') });

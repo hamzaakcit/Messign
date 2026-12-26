@@ -25,6 +25,9 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  * Send switches (ADR-004): as with the one-off campaign, a campaign cannot be created while sending is held
  * (pushCampaignHold, which also covers a website that is off, unverified or in test mode). One queued before that waits,
  * and says why in `heldReason`.
+ *
+ * Drafts (PX-06, ADR-044): a `draft` row has the content and no send rows, so nothing can go out of it. It needs neither a
+ * published policy nor open send switches; sendPushDraft makes the same checks as a campaign that is created and sent at once.
  */
 
 const NAME_MAX = 200;
@@ -35,7 +38,8 @@ const TIMEZONE_MAX = 64;
 export const MAX_ACTIONS = 2;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
-export interface PushAction { action: string; title: string }
+/** `url`: the page this button opens, on the website itself. Without one it opens the notification's page. */
+export interface PushAction { action: string; title: string; url?: string }
 
 export interface CreatePushCampaignInput {
   name: unknown;
@@ -49,6 +53,8 @@ export interface CreatePushCampaignInput {
   scheduledAt?: unknown;
   timezone?: unknown;
   idempotencyKey?: unknown;
+  /** true: keep it as a draft instead of sending it. */
+  draft?: unknown;
 }
 
 interface ValidatedInput {
@@ -60,7 +66,8 @@ interface ValidatedInput {
   destinationUrl: string | null;
   actions: PushAction[];
   audienceRule: AudienceRule;
-  scheduledAt: Date;
+  /** Null: as soon as it is sent. */
+  scheduledAt: Date | null;
   timezone: string;
   idempotencyKey: string | null;
 }
@@ -104,7 +111,8 @@ export interface PushCampaignView {
   actions: PushAction[];
   audienceRule: AudienceRule;
   status: string;
-  scheduledAt: string;
+  /** Null only for a draft that has no time. */
+  scheduledAt: string | null;
   timezone: string;
   createdAt: string;
   sendCounts: SendCounts;
@@ -129,12 +137,26 @@ export function isSameOrigin(value: string, origin: string): boolean {
 export function validateActions(value: unknown): PushAction[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > MAX_ACTIONS) throw new WebsiteError(400, 'Invalid actions', 'invalid');
-  return value.map((item) => {
+  const actions = value.map((item): PushAction => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new WebsiteError(400, 'Invalid actions', 'invalid');
-    const { action, title } = item as Record<string, unknown>;
+    const { action, title, url } = item as Record<string, unknown>;
     if (!isNonEmptyString(action, 100) || !isNonEmptyString(title, 50)) throw new WebsiteError(400, 'Invalid actions', 'invalid');
-    return { action, title };
+    const page = validateUrl(url, 'actions');
+    return { action, title, ...(page ? { url: page } : {}) };
   });
+  // The click report names the button by its id only.
+  if (new Set(actions.map((a) => a.action)).size !== actions.length) throw new WebsiteError(400, 'Invalid actions', 'invalid');
+  return actions;
+}
+
+/** Everything a notification opens is on the website itself; the worker refuses anything else. */
+export function assertOwnPages(origin: string, destinationUrl: string | null, actions: PushAction[]): void {
+  if (destinationUrl && !isSameOrigin(destinationUrl, origin)) {
+    throw new WebsiteError(400, 'destinationUrl must be on the installation\'s own origin', 'cross_origin_destination');
+  }
+  if (actions.some((a) => a.url && !isSameOrigin(a.url, origin))) {
+    throw new WebsiteError(400, 'The page of a button must be on the installation\'s own origin', 'cross_origin_destination');
+  }
 }
 
 export function validateUrl(value: unknown, field: string): string | null {
@@ -155,18 +177,15 @@ function validateInput(raw: CreatePushCampaignInput, installationOrigin: string)
   const iconUrl = validateUrl(raw.iconUrl, 'iconUrl');
   const imageUrl = validateUrl(raw.imageUrl, 'imageUrl');
   const destinationUrl = validateUrl(raw.destinationUrl, 'destinationUrl');
-  if (destinationUrl && !isSameOrigin(destinationUrl, installationOrigin)) {
-    throw new WebsiteError(400, 'destinationUrl must be on the installation\'s own origin', 'cross_origin_destination');
-  }
-
   const actions = validateActions(raw.actions);
+  assertOwnPages(installationOrigin, destinationUrl, actions);
   // allowContextLeaves=false: a push send has no "current page" at the moment it goes out, so
   // current_page/referrer/device (pop-up-only context leaves) are rejected at parse time, not silently
   // accepted and then unevaluable.
   const audienceRule = raw.audienceRule === undefined ? { all: true as const } : parseAudienceRule(raw.audienceRule, 0, { count: 0 }, false);
   if (!audienceRule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
 
-  let scheduledAt = new Date();
+  let scheduledAt: Date | null = null;
   if (raw.scheduledAt !== undefined && raw.scheduledAt !== null) {
     if (typeof raw.scheduledAt !== 'string' || !Number.isFinite(Date.parse(raw.scheduledAt))) throw new WebsiteError(400, 'Invalid scheduledAt', 'invalid');
     scheduledAt = new Date(raw.scheduledAt);
@@ -187,13 +206,15 @@ function validateInput(raw: CreatePushCampaignInput, installationOrigin: string)
   return { name: raw.name.trim(), title: raw.title.trim(), body, iconUrl, imageUrl, destinationUrl, actions, audienceRule, scheduledAt, timezone, idempotencyKey };
 }
 
-export async function loadInstallationOrigin(c: PoolClient, orgId: string, installationId: string): Promise<string> {
+/** `forDraft`: a text can be kept while the website is off or its proof has expired. Everything else needs both. */
+export async function loadInstallationOrigin(c: PoolClient, orgId: string, installationId: string, forDraft = false): Promise<string> {
   const r = await c.query<{ origin: string; status: string; verification_expires_at: Date | null }>(
     `SELECT origin, status, verification_expires_at FROM engage.website_installations WHERE organization_id = $1 AND id = $2`,
     [orgId, installationId],
   );
   const row = r.rows[0];
   if (!row) throw new WebsiteError(404, 'Installation not found', 'not_found');
+  if (forDraft) return row.origin;
   if (row.status !== 'active') throw new WebsiteError(409, 'Installation is not active', 'not_active');
   if (!verificationOpen(row.verification_expires_at, new Date())) throw new WebsiteError(409, 'Domain verification is not current', 'verification_required');
   return row.origin;
@@ -212,11 +233,26 @@ export async function assertReady(c: PoolClient, orgId: string, installationId: 
   await ensureVapidKeysOn(c, orgId, installationId);
 }
 
+/** Send switches, website, published policy and VAPID keys: what every campaign needs at the moment it is sent. */
+async function assertSendable(c: PoolClient, orgId: string, installationId: string): Promise<void> {
+  const hold = await pushCampaignHold(c, orgId, installationId);
+  if (hold) throw new WebsiteError(409, PUSH_CAMPAIGN_HOLD_MESSAGE[hold], hold);
+  await assertReady(c, orgId, installationId);
+}
+
+/** The columns a person fills in, in the order of the queries below. */
+const contentOf = (input: ValidatedInput): unknown[] => [
+  input.name, input.title, input.body, input.iconUrl, input.imageUrl, input.destinationUrl,
+  JSON.stringify(input.actions), JSON.stringify(input.audienceRule), input.timezone,
+];
+
 export async function createPushCampaign(
   orgId: string, installationId: string, raw: CreatePushCampaignInput,
 ): Promise<{ campaign: PushCampaignView; recipientsQueued: number }> {
+  if (raw.draft !== undefined && typeof raw.draft !== 'boolean') throw new WebsiteError(400, 'Invalid draft', 'invalid');
+  const draft = raw.draft === true;
   return withEngageTenant(orgId, async (c) => {
-    const origin = await loadInstallationOrigin(c, orgId, installationId);
+    const origin = await loadInstallationOrigin(c, orgId, installationId, draft);
     const input = validateInput(raw, origin);
 
     if (input.idempotencyKey) {
@@ -230,25 +266,66 @@ export async function createPushCampaign(
       }
     }
 
-    const hold = await pushCampaignHold(c, orgId, installationId);
-    if (hold) throw new WebsiteError(409, PUSH_CAMPAIGN_HOLD_MESSAGE[hold], hold);
-    await assertReady(c, orgId, installationId);
-
+    if (!draft) await assertSendable(c, orgId, installationId);
+    const scheduledAt = draft ? input.scheduledAt : input.scheduledAt ?? new Date();
     const inserted = await c.query<{ id: string }>(
       `INSERT INTO engage.website_push_campaigns
-         (organization_id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, 'scheduled', $11, $12, $13)
+         (organization_id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, timezone, status, scheduled_at, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14)
        RETURNING id`,
-      [
-        orgId, installationId, input.name, input.title, input.body, input.iconUrl, input.imageUrl, input.destinationUrl,
-        JSON.stringify(input.actions), JSON.stringify(input.audienceRule), input.scheduledAt.toISOString(), input.timezone, input.idempotencyKey,
-      ],
+      [orgId, installationId, ...contentOf(input), draft ? 'draft' : 'scheduled', scheduledAt?.toISOString() ?? null, input.idempotencyKey],
     );
     const campaignId = inserted.rows[0]!.id;
-    const recipientsQueued = await queueSends(c, orgId, installationId, campaignId, input.audienceRule, input.scheduledAt);
+    const recipientsQueued = scheduledAt && !draft ? await queueSends(c, orgId, installationId, campaignId, input.audienceRule, scheduledAt) : 0;
     const campaign = await loadCampaignView(c, orgId, campaignId);
-    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created', recipientsQueued });
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: draft ? 'draft_created' : 'created', recipientsQueued });
     return { campaign, recipientsQueued };
+  });
+}
+
+/** Replaces the content of a draft. A campaign that was sent is history and never changes. */
+export async function updatePushDraft(orgId: string, installationId: string, campaignId: string, raw: CreatePushCampaignInput): Promise<PushCampaignView> {
+  return withEngageTenant(orgId, async (c) => {
+    const input = validateInput(raw, await loadInstallationOrigin(c, orgId, installationId, true));
+    const updated = await c.query(
+      `UPDATE engage.website_push_campaigns
+          SET name = $4, title = $5, body = $6, icon_url = $7, image_url = $8, destination_url = $9, actions = $10::jsonb,
+              audience_rule = $11::jsonb, timezone = $12, scheduled_at = $13, updated_at = now()
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'`,
+      [orgId, installationId, campaignId, ...contentOf(input), input.scheduledAt?.toISOString() ?? null],
+    );
+    if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_draft');
+    return loadCampaignView(c, orgId, campaignId);
+  });
+}
+
+export async function deletePushDraft(orgId: string, installationId: string, campaignId: string): Promise<void> {
+  await withEngageTenant(orgId, async (c) => {
+    const deleted = await c.query(
+      `DELETE FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'`,
+      [orgId, installationId, campaignId],
+    );
+    if ((deleted.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_draft');
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'draft_deleted' });
+  });
+}
+
+/** Sends a draft, or schedules it when it has a time. The status can leave `draft` only once, so a second request that
+ * arrives with the first waits for it and is then refused: nobody gets the notification twice. */
+export async function sendPushDraft(orgId: string, installationId: string, campaignId: string): Promise<{ campaign: PushCampaignView; recipientsQueued: number }> {
+  return withEngageTenant(orgId, async (c) => {
+    await loadInstallationOrigin(c, orgId, installationId);
+    await assertSendable(c, orgId, installationId);
+    const started = await c.query<{ audience_rule: AudienceRule; scheduled_at: Date }>(
+      `UPDATE engage.website_push_campaigns SET status = 'scheduled', scheduled_at = COALESCE(scheduled_at, now()), updated_at = now()
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'
+        RETURNING audience_rule, scheduled_at`,
+      [orgId, installationId, campaignId],
+    );
+    const row = started.rows[0] ?? await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_draft');
+    const recipientsQueued = await queueSends(c, orgId, installationId, campaignId, row.audience_rule, row.scheduled_at);
+    logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created', recipientsQueued });
+    return { campaign: await loadCampaignView(c, orgId, campaignId), recipientsQueued };
   });
 }
 
@@ -406,7 +483,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   const row = await c.query<{
     id: string; installation_id: string; name: string; title: string; body: string | null; icon_url: string | null; image_url: string | null;
     destination_url: string | null; actions: PushAction[]; audience_rule: AudienceRule; status: string;
-    scheduled_at: Date; timezone: string; created_at: Date;
+    scheduled_at: Date | null; timezone: string; created_at: Date;
   }>(
     `SELECT id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, created_at
        FROM engage.website_push_campaigns WHERE organization_id = $1 AND id = $2`,
@@ -453,7 +530,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   const waiting = live && sendCounts.queued > 0;
   // Worked out here instead of stored: every recipient is queued when the campaign is made, so it is finished once its
   // time has come and nothing is left to send.
-  const finished = live && campaign.scheduled_at.getTime() <= Date.now() && sendCounts.queued + sendCounts.sending === 0;
+  const finished = live && (campaign.scheduled_at?.getTime() ?? 0) <= Date.now() && sendCounts.queued + sendCounts.sending === 0;
   const heldReason = waiting ? await pushCampaignHold(c, orgId, campaign.installation_id) : null;
   const expired = await c.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 AND error_code = 'expired'`,
@@ -464,7 +541,7 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     id: campaign.id, name: campaign.name, title: campaign.title, body: campaign.body,
     iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
     actions: campaign.actions, audienceRule: campaign.audience_rule, status: finished ? 'completed' : campaign.status,
-    scheduledAt: campaign.scheduled_at.toISOString(), timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
+    scheduledAt: campaign.scheduled_at?.toISOString() ?? null, timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
     sendCounts, clicks, receipts: receipts.rows[0]!, heldReason, expiredSends: expired.rows[0]!.n,
   };
 }

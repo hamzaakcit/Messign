@@ -54,7 +54,7 @@ The files are live on `www.messign.com` (checked 2026-12-24): a real SDK file is
 
 A shop needs three things, all in **Website → Setup** (ADR-035):
 
-1. The worker file at `https://<shop>/messign-push-sw.js`. It is the same file as `/sdk/v1/push-sw.js`, and it must come from the shop's own address. Since ADR-040 (2026-12-25) it also reports that the browser received a push and that it was closed. An older copy keeps working without those figures; replace it to get them.
+1. The worker file at `https://<shop>/messign-push-sw.js`. It is the same file as `/sdk/v1/push-sw.js`, and it must come from the shop's own address. Since ADR-040 (2026-12-25) it also reports that the browser received a push and that it was closed. Since ADR-044 (2026-12-26) a button of a notification can open a page of its own. An older copy keeps working without the figures and opens the page of the notification for every button; replace it to get both.
 2. The consent bar, with a published policy that includes Essential and Website marketing.
 3. A pop-up with a "Turn on notifications" button, for example from the template "Push opt-in prompt". It shows only to visitors who accepted website marketing, in a browser that supports push, has not refused it and is not subscribed yet. A site can also call `Messign('pushSubscribe', { onResult })` from a button of its own.
 

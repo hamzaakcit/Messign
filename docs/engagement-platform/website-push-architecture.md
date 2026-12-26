@@ -257,7 +257,8 @@ target — never arbitrary) so the service worker never has to sanitize it at cl
 carries only the visitor's existing `mvi_` token (never a push subscription id or endpoint) in the same
 header convention `track` already uses, so there is nothing new to leak in a URL. No payload field is ever
 `eval`'d or injected as HTML/script — the service worker only ever reads `title`/`body`/`icon`/`url` as
-plain strings into `registration.showNotification()`.
+plain strings into `registration.showNotification()`. Since ADR-044 a button may carry a page of its own, checked the same
+way on the server; the worker opens it only when it is on the site's own origin.
 
 ## 9. Browser compatibility (researched, not assumed)
 

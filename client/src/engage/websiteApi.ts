@@ -305,7 +305,8 @@ export async function getWebsiteEventsStats(installationId: string, range: { fro
   return fetchAPI<EventsStatsView>(`/engage/website/installations/${encodeURIComponent(installationId)}/events/stats${qs ? `?${qs}` : ''}`);
 }
 
-export interface PushAction { action: string; title: string }
+/** `url`: the page this button opens. Without one it opens the notification's page. */
+export interface PushAction { action: string; title: string; url?: string }
 
 export type AudienceRule =
   | { all: true }
@@ -350,7 +351,8 @@ export interface PushCampaign {
   heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | 'website_off' | 'website_unverified' | 'website_test_mode' | null;
   /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
   expiredSends: number;
-  scheduledAt: string;
+  /** Null only for a draft without a time. */
+  scheduledAt: string | null;
   timezone: string;
   createdAt: string;
   sendCounts: PushSendCounts;
@@ -384,10 +386,30 @@ export async function getPushCampaign(installationId: string, campaignId: string
   return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}`);
 }
 
-/** Creates and immediately schedules a campaign — the audience is resolved and sends are queued in the
- * same call. `recipientsQueued` is how many subscriptions actually matched. */
-export async function createPushCampaign(installationId: string, input: CreatePushCampaignInput): Promise<{ campaign: PushCampaign; recipientsQueued: number }> {
-  return fetchAPI<{ campaign: PushCampaign; recipientsQueued: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns`, {
+const pushCampaignPath = (installationId: string, campaignId = '', tail = ''): string => (
+  `/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns${campaignId && `/${encodeURIComponent(campaignId)}`}${tail}`);
+
+/** Keeps the content as a draft, a new one or `draftId`. Nothing is sent. */
+export async function savePushDraft(installationId: string, input: CreatePushCampaignInput, draftId: string | null): Promise<PushCampaign> {
+  if (draftId) return fetchAPI<PushCampaign>(pushCampaignPath(installationId, draftId), { method: 'PUT', body: JSON.stringify(input) });
+  const made = await fetchAPI<{ campaign: PushCampaign }>(pushCampaignPath(installationId), { method: 'POST', body: JSON.stringify({ ...input, draft: true }) });
+  return made.campaign;
+}
+
+export async function deletePushDraft(installationId: string, draftId: string): Promise<void> {
+  await fetchAPI(pushCampaignPath(installationId, draftId), { method: 'DELETE' });
+}
+
+/** Sends a draft, or schedules it when it has a time. The server does this once per draft. */
+export async function sendPushDraft(installationId: string, draftId: string): Promise<{ campaign: PushCampaign; recipientsQueued: number }> {
+  return fetchAPI<{ campaign: PushCampaign; recipientsQueued: number }>(pushCampaignPath(installationId, draftId, '/send'), { method: 'POST', body: JSON.stringify({}) });
+}
+
+export interface PushText { name: string; title: string; body: string; buttons: string[] }
+
+/** Texts to choose from, written by the AI from a description. Nothing is saved. */
+export async function proposePushTexts(installationId: string, input: { brief: string; language: 'tr' | 'en' }): Promise<{ versions: PushText[]; leftOut: number }> {
+  return fetchAPI<{ versions: PushText[]; leftOut: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-ai-texts`, {
     method: 'POST',
     body: JSON.stringify(input),
   });

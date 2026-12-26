@@ -40,7 +40,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 ### Stage B: a proper push tool
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
-| PX-06 | Push composer | Write with AI, pick the icon and picture from the library, buttons with a label and a page, previews for Mac, Windows, Android and iPhone, drafts, and "Send to 1,240 people?" before it goes | Nobody types an image address or an "action id" | small |
+| PX-06 | Push composer | Write with AI, pick the icon and picture from the library, buttons with a label and a page, previews for Mac, Windows, Android and iPhone, drafts, and "Send to 1,240 people?" before it goes | Nobody types an image address or an "action id" | no |
 | PX-07 | Respect the visitor | Quiet hours, a weekly limit per person across all push campaigns, sending in the visitor's time zone | A campaign cannot pass the limit, and the screen says how many were held back | yes |
 | PX-08 | More and healthier subscribers | Figures for each opt-in step, asking again after a pause, iPhone home-screen steps, renewing a subscription the browser replaced (`pushsubscriptionchange`) | The screen shows where people drop out | small |
 

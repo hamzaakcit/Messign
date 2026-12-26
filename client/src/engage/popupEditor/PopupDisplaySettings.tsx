@@ -86,14 +86,11 @@ export function frequencyLabel(caps: PopupFrequencyCaps): string {
 /** One line for the closed panel: what a visitor will notice. */
 export function displaySummary(campaign: Pick<PopupCampaign, 'trigger' | 'audienceRule' | 'frequencyCaps'>): string {
   const { trigger, audienceRule, frequencyCaps: caps } = campaign;
-  const limits = [
-    ...CAPS.flatMap(({ key, label }) => (caps[key] === undefined ? [] : [`${label.toLowerCase()}: ${caps[key]}`])),
-    ...(caps.cooldownMinutes ? [`${caps.cooldownMinutes} minutes apart`] : []),
-  ];
+  const often = frequencyLabel(caps);
   return [
     triggerLabel(trigger),
     'all' in audienceRule ? 'everyone' : 'a chosen audience',
-    limits.length > 0 ? limits.join(', ') : 'every time, without a limit',
+    often[0]!.toLowerCase() + often.slice(1),
   ].join(' · ');
 }
 

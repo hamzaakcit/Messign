@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · A push composer instead of a form (PX-06)
+- **Why:** the form asked for picture addresses and an "action id", sent to everyone without a question, and could not keep an unfinished text.
+- **Done (ADR-044):** write with AI (three texts to choose from), icon and picture from the library, up to two buttons with a label and a page of their own, previews for Mac, Windows, Android and iPhone that leave out what the device leaves out, drafts, and "Send to 1,240 subscribers now?" before anything goes.
+- **Worker file:** a button opens its own page only with the current `messign-push-sw.js`. An older one opens the page of the notification.
+- **Also:** the countdown in the pop-up editor says "5 gün" for a Turkish pop-up, and the settings line of a pop-up says "not again for 3 days" instead of "4320 minutes apart".
+- **Not done:** the AI texts are not tried with the real model yet, and the notification itself is not tried on real devices with the new buttons.
+- No migration, no new setting. Next: PX-07 (quiet hours and a weekly limit; needs a decision and a migration).
+
 ## 2026-12-26 · Templates you can see, in Turkish and English (PX-05)
 - **Why:** the gallery was a list of texts. The templates behind it were plain, English only, opened for everyone on every page, and their buttons led to example.com.
 - **Done (ADR-043):** every card draws the real pop-up in the shop's own look, on a computer or a phone. All 20 are redrawn, and 10 are new for shopping days in Türkiye, the next one first. Each brings a moment, an audience and limits that fit its goal, in words on the card, and says what is only an example.

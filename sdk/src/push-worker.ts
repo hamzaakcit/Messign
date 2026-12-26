@@ -8,6 +8,7 @@
  * reporting that click back (Phase 7.1) when the push payload carried somewhere to report it to. With `receipts` in the
  * payload it also reports that this browser received the push and was told to show it, and that the visitor closed it
  * (ADR-040). A server from before that would count those reports as clicks, so without the flag nothing is sent.
+ * A button can open a page of its own (`actions[].url`, ADR-044); a file from before that opens the notification's page.
  * `pushsubscriptionchange` renewal is still left for later — see
  * docs/engagement-platform/website-push-architecture.md §15.
  */
@@ -23,14 +24,17 @@ interface PushPayload {
   icon?: string;
   image?: string;
   url?: string;
-  actions?: Array<{ action: string; title: string }>;
+  actions?: Array<{ action: string; title: string; url?: string }>;
   clickEndpoint?: string;
   clickToken?: string;
   receipts?: true;
 }
 
 /** What a shown notification carries for its click and close. */
-type NotificationData = Pick<PushPayload, 'url' | 'clickEndpoint' | 'clickToken' | 'receipts'>;
+type NotificationData = Pick<PushPayload, 'url' | 'clickEndpoint' | 'clickToken' | 'receipts'> & {
+  /** The page of each button that has one, by the button's id. */
+  pages?: Array<[action: string, url: string]>;
+};
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -48,7 +52,11 @@ function parsePushPayload(value: unknown): PushPayload | null {
   if (Array.isArray(value.actions)) {
     const actions = value.actions
       .filter((a): a is { action: string; title: string } => isPlainObject(a) && typeof a.action === 'string' && typeof a.title === 'string')
-      .slice(0, MAX_ACTIONS);
+      .slice(0, MAX_ACTIONS)
+      .map((a) => {
+        const { url } = a as { url?: unknown };
+        return { action: a.action, title: a.title, ...(typeof url === 'string' ? { url } : {}) };
+      });
     if (actions.length > 0) payload.actions = actions;
   }
   // Both or neither — a click endpoint with no token (or vice versa) can never report anything, so it is
@@ -83,10 +91,13 @@ self.addEventListener('push', (event) => {
   const options: NotificationOptions & { image?: string; actions?: Array<{ action: string; title: string }> } = {
     body: payload.body,
     icon: payload.icon,
-    data: { url: payload.url, clickEndpoint: payload.clickEndpoint, clickToken: payload.clickToken, receipts: payload.receipts } satisfies NotificationData,
+    data: {
+      url: payload.url, clickEndpoint: payload.clickEndpoint, clickToken: payload.clickToken, receipts: payload.receipts,
+      pages: payload.actions?.flatMap((a): Array<[string, string]> => (a.url ? [[a.action, a.url]] : [])),
+    } satisfies NotificationData,
   };
   if (payload.image) options.image = payload.image;
-  if (payload.actions) options.actions = payload.actions;
+  if (payload.actions) options.actions = payload.actions.map(({ action, title }) => ({ action, title }));
   const { receipts, clickEndpoint, clickToken } = payload;
   // Only after the browser took it: a browser that refuses to show it has not received it in any useful sense.
   event.waitUntil(self.registration.showNotification(payload.title, options)
@@ -101,13 +112,14 @@ self.addEventListener('notificationclose', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data as NotificationData | undefined;
+  const page = data?.pages?.find(([action]) => action === event.action)?.[1] ?? data?.url;
   // Reporting the click and opening the destination are independent — report swallows its own errors
   // (a network failure, a slow response, CORS) and never delays or blocks openWindow below. Even
   // event.waitUntil only has to wait for whichever of the two finishes last; it never makes one depend on
   // the other succeeding.
   event.waitUntil(Promise.all([
     report(data?.clickEndpoint, data?.clickToken, event.action ? { action: event.action } : {}),
-    data?.url ? focusOrOpen(data.url) : Promise.resolve(),
+    page ? focusOrOpen(page) : Promise.resolve(),
   ]));
 });
 

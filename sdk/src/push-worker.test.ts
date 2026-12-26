@@ -107,6 +107,23 @@ describe('push-worker.ts, bundled the same way as the real push-sw.js artifact',
     expect(JSON.parse(String(scope.fetchCalls[0]!.init.body))).toEqual({ token: 'tok123', action: 'view' });
   });
 
+  it('opens the page of the button that was clicked, and the notification\'s own page for everything else', async () => {
+    const scope = run(worker);
+    await fire(scope, 'push', { data: { json: () => ({
+      title: 'Sale', url: '/sale', actions: [{ action: 'a', title: 'Shoes', url: '/shoes' }, { action: 'b', title: 'Everything' }],
+    }) } });
+    const { options } = scope.notifications[0]!;
+    expect(options.actions).toEqual([{ action: 'a', title: 'Shoes' }, { action: 'b', title: 'Everything' }]);
+    for (const action of ['a', 'b', '']) await fire(scope, 'notificationclick', { action, notification: { close: () => undefined, data: options.data } });
+    expect(scope.openedUrls).toEqual([`${ORIGIN}/shoes`, `${ORIGIN}/sale`, `${ORIGIN}/sale`]);
+  });
+
+  it('never lets a button leave the website', async () => {
+    const scope = run(worker);
+    await fire(scope, 'notificationclick', { action: 'a', notification: { close: () => undefined, data: { url: '/sale', pages: [['a', 'https://evil.example.com/']] } } });
+    expect(scope.openedUrls).toEqual([]);
+  });
+
   it('still opens the destination even when reporting the click fails (offline, blocked, rejected)', async () => {
     const scope = run(worker, { fetchImpl: async () => { throw new Error('network down'); } });
     await fire(scope, 'notificationclick', {

@@ -7,6 +7,7 @@ import { JOB_NAMES, registerJobHandler, scheduleJob } from '../../services/jobQu
 import { currentSendMode, webPushHold } from '../messaging/gate.js';
 import { tracked } from '../ops/errors.js';
 import { categoryGranted, publishedConsentVersion } from './consent.js';
+import type { PushAction } from './pushCampaigns.js';
 import { issueClickToken } from './pushClickToken.js';
 import { deliverableInstallations, pushCampaignHold } from './pushHold.js';
 import { loadVapidKeys, vapidSubject } from './pushVapid.js';
@@ -64,7 +65,7 @@ interface ClaimedSend {
   icon_url: string | null;
   image_url: string | null;
   destination_url: string | null;
-  actions: Array<{ action: string; title: string }>;
+  actions: PushAction[];
   installation_id: string;
   visitor_id: string;
   client_consent_id: string | null;
