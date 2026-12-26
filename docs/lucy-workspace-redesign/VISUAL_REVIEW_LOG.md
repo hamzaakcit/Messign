@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Journey review density · 2026-12-26
+
+[New EN/TR source-matched evidence](./evidence/sprint-06/refine/study/decision-desk-v2/JOURNEY_REVIEW_REFINEMENT.md) places version difference and distinct blocked-action reasons before the complete route map at 320 px. The map opens through a localized native disclosure; Enter opens and closes it. Thirty-two responsive states and 12 axe checks passed with no measured overflow or automated A/AA violations. The compact default review still scrolls, and native zoom, screen reader, physical device and comprehension evidence remain open. No final visual baseline was approved.
+
 ## Second work-object proof · 2026-12-26
 
 The [journey work study and source-matched EN/TR captures](./evidence/sprint-06/refine/study/decision-desk-v2/JOURNEY_WORK_STUDY.md) test the same Paper grammar on a selected wait step instead of an email. Active v1, unsaved draft, saved v2, review, approval and activation are distinct. The 24/48-hour values are synthetic; Lucy makes no performance claim. Thirty-two responsive states, keyboard choice, unsaved exit, cross-links and twelve axe states passed locally. The route design is coherent without a photograph, but Messign distinctiveness and comprehension are unvalidated. Final visual baseline, Sprint 07, production UI and merge remain open.

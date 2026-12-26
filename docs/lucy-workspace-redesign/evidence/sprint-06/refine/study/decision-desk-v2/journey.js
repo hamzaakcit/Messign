@@ -26,7 +26,7 @@ const t = {
     sub:'Active v1 remains untouched. A draft v2 timing decision is waiting.',
     resume:'Resume journey draft', back:'Back to Lucy', record:'WORK / 02 · JY-014',
     active:'ACTIVE V1 · REFERENCE', pending:'DRAFT V2 · NOT ACTIVE', saved:'DRAFT V2 SAVED · SIMULATED',
-    canvas:'Journey map', selected:'SELECTED WAIT', first:'Cart started', wait:'First wait', email:'Email draft', second:'Second wait', reminder:'Second reminder',
+    canvas:'Journey map', openMap:'Inspect complete journey map', selected:'SELECTED WAIT', first:'Cart started', wait:'First wait', email:'Email draft', second:'Second wait', reminder:'Second reminder',
     firstTime:'Timing unchanged', secondTime:'24 hours', alternative:'48 hours',
     next:'Decision / 02', question:'When should the second reminder wait?',
     reason:'Version 1 is active, but its results are not mature enough to compare a 24-hour and a 48-hour delay.',
@@ -56,7 +56,7 @@ const t = {
     sub:'Aktif s1 değişmez. Taslak s2 için zaman kararı bekliyor.',
     resume:'Yolculuk taslağına dön', back:'Lucy’ye dön', record:'İŞ / 02 · JY-014',
     active:'AKTİF S1 · REFERANS', pending:'TASLAK S2 · AKTİF DEĞİL', saved:'TASLAK S2 KAYDEDİLDİ · SİMÜLE',
-    canvas:'Yolculuk haritası', selected:'SEÇİLİ BEKLEME', first:'Sepet başladı', wait:'İlk bekleme', email:'E-posta taslağı', second:'İkinci bekleme', reminder:'İkinci hatırlatma',
+    canvas:'Yolculuk haritası', openMap:'Yolculuğun tamamını incele', selected:'SEÇİLİ BEKLEME', first:'Sepet başladı', wait:'İlk bekleme', email:'E-posta taslağı', second:'İkinci bekleme', reminder:'İkinci hatırlatma',
     firstTime:'Zaman değişmedi', secondTime:'24 saat', alternative:'48 saat',
     next:'Karar / 02', question:'İkinci hatırlatma ne kadar beklemeli?',
     reason:'Sürüm 1 aktif, fakat 24 ve 48 saatlik beklemeyi karşılaştırmak için sonuçları henüz yeterince olgun değil.',
@@ -91,9 +91,16 @@ const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spa
 let content = '';
 if (state === 'home') content = `<main class="journey-main"><div class="journey-heading"><span class="label">${t.record} <span class="status-dot"></span> ${saved?t.saved:t.pending}</span><h1>${t.home}</h1><p>${t.task}</p><a class="primary" href="${link(saved?'review':'edit')}">${saved?t.savedAction:t.resume}<b>↗</b></a></div><div class="journey-work">${map(saved?t.alternative:t.secondTime)}${note}</div><div class="journey-support">${sources}<a href="${emailLink}" class="related-work"><span class="label">EM-204 / ${t.email}</span><strong>${t.openEmail}</strong><b>↗</b></a></div></main>`;
 if (state === 'edit') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.unsaved}</span><h1>${t.edit}</h1><p>${t.editSub}</p></div><div class="journey-work"><section class="timing-editor"><div class="sheet-head"><span>JY-014 / 04</span><span>${t.pending}</span></div><div class="timing-current"><span class="label">${t.current}</span><strong>${t.secondTime}</strong></div><fieldset><legend>${t.choose}</legend><label class="timing-choice"><input type="radio" name="timing" value="24" checked><span>${t.option24}</span></label><label class="timing-choice"><input type="radio" name="timing" value="48"><span>${t.option48}</span></label></fieldset><p class="timing-limit">${t.limit}</p><button class="primary" id="save-journey" disabled>${t.save}<b>↗</b></button><p class="simulation">${t.fixture}</p></section><div class="journey-preview"><span class="label">${t.canvas} / ${t.pending}</span>${map(t.secondTime)}<div class="journey-reason"><span class="label">LUCY / ${t.next}</span><p>${t.reason}</p></div></div></div>${sources}</main>`;
-if (state === 'review') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.saved}</span><h1>${t.review}</h1><p>${t.reviewSub}</p></div><div class="journey-review"><div class="timing-diff"><div><span class="label">${t.before}</span><strong>${t.secondTime}</strong><small>${t.second}</small></div><div><span class="label">${t.after}</span><strong>${t.alternative}</strong><small>${t.second}</small></div></div><p class="unchanged">${t.unchanged}</p>${map(t.alternative)}<div class="approval"><span class="label">${t.pending}</span><div><button disabled>${t.approve}</button><p>${t.approveReason}</p></div><div><button disabled>${t.activate}</button><p>${t.activateReason}</p></div></div></div>${sources}</main>`;
+if (state === 'review') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.saved}</span><h1>${t.review}</h1><p>${t.reviewSub}</p></div><div class="journey-review"><div class="timing-diff"><div><span class="label">${t.before}</span><strong>${t.secondTime}</strong><small>${t.second}</small></div><div><span class="label">${t.after}</span><strong>${t.alternative}</strong><small>${t.second}</small></div></div><p class="unchanged">${t.unchanged}</p><div class="approval"><span class="label">${t.pending}</span><div><button disabled>${t.approve}</button><p>${t.approveReason}</p></div><div><button disabled>${t.activate}</button><p>${t.activateReason}</p></div></div><details class="review-map"><summary>${t.openMap}<span aria-hidden="true">⌄</span></summary>${map(t.alternative)}</details></div>${sources}</main>`;
 const leave = state === 'edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">JY-014 / ${t.unsaved}</span><h2 id="leave-title">${t.discardTitle}</h2><p id="leave-detail">${t.discardDetail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${t.stay}</button><button type="button" class="text-button" id="leave-discard">${t.discard}</button></div></section>` : '';
 document.getElementById('app').innerHTML = nav + content + `<footer>${t.fixture}</footer>` + leave;
+const reviewMap = document.querySelector('.review-map');
+if (reviewMap) {
+  const wide = matchMedia('(min-width:761px)');
+  const matchLayout = event => { reviewMap.open = event.matches; };
+  matchLayout(wide);
+  wide.addEventListener('change', matchLayout);
+}
 const saveButton = document.getElementById('save-journey');
 if (saveButton) {
   const choices = [...document.querySelectorAll('input[name="timing"]')];

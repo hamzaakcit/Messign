@@ -43,3 +43,7 @@ The route itself is the visual anchor. The cobalt selected wait, version identit
 It is still a narrow, synthetic demonstration. The 320 px review is long, and the inactive controls require scrolling after comparison. The paper-and-cobalt language is coherent across both work types, but its distinctiveness as Messign has not been validated with users. The study uses an isolated session fixture, not tenant-safe persistence or permissions. The v3 edit path is intentionally outside this study. These gaps prevent final visual baseline approval.
 
 **Recommendation:** Bring the two work types together for founder critique, then run native zoom, assistive technology, physical-device and comprehension checks before a final Sprint 06 visual decision. Do not start Sprint 07 yet.
+
+## Later review-density refinement · 2026-12-26
+
+The original review above describes the first journey study. [The source-matched follow-up](./JOURNEY_REVIEW_REFINEMENT.md) moves the complete map into an optional mobile disclosure after the version difference and blocked controls. Desktop keeps the map open. The earlier captures remain historical evidence.

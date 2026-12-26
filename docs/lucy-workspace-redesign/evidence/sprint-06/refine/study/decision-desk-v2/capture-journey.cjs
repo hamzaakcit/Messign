@@ -41,7 +41,22 @@ const fs = require('fs');
       const diff = await page.locator('.timing-diff').innerText();
       if (!diff.includes(lang==='tr'?'24 saat':'24 hours') || !diff.includes(lang==='tr'?'48 saat':'48 hours')) throw Error(`${lang}-${viewport}: review lost version difference`);
       if (await page.locator('.approval button:not([disabled])').count() || new Set(await page.locator('.approval p').allInnerTexts()).size!==2) throw Error(`${lang}-${viewport}: external actions not safely blocked`);
+      const mapDetails = page.locator('.review-map');
+      if ((await mapDetails.evaluate(el=>el.open)) !== (width>760)) throw Error(`${lang}-${viewport}: unexpected review map state`);
+      if (width<=390) {
+        const bounds=await page.locator('.approval').boundingBox();
+        const mapBounds=await mapDetails.boundingBox();
+        if (!bounds || !mapBounds || bounds.y+100>height || mapBounds.y<bounds.y+bounds.height) throw Error(`${lang}-${viewport}: comparison and controls are not ahead of the optional map`);
+      }
       await check('review');
+      if (width<=390) {
+        await page.locator('.review-map>summary').focus();
+        await page.keyboard.press('Enter');
+        if (!await page.locator('.review-map .selected-wait').isVisible()) throw Error(`${lang}-${viewport}: keyboard did not open complete journey`);
+        await page.screenshot({path:path.join(out,`journey-${lang}-review-map-open-${viewport}.png`),fullPage:true});
+        await page.keyboard.press('Enter');
+        if (await page.locator('.review-map .selected-wait').isVisible()) throw Error(`${lang}-${viewport}: keyboard did not close complete journey`);
+      }
       await page.locator('.journey-heading .back').click();
       if (!(await page.locator('.journey-lucy').innerText()).includes(lang==='tr'?'48 saat':'48 hours')) throw Error(`${lang}-${viewport}: saved Home did not resume draft`);
       await check('saved-home');
@@ -66,6 +81,12 @@ const fs = require('fs');
     await p.goto(`${root}?lang=${lang}&state=home&reset=1`);
     if (await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error(`${lang}: short reflow overflow`);
     await p.screenshot({path:path.join(out,`journey-${lang}-home-720x450.png`)});
+    await p.locator('.journey-heading .primary').click();
+    await p.locator('input[value="48"]').check();
+    await p.screenshot({path:path.join(out,`journey-${lang}-edit-720x450.png`)});
+    await p.locator('#save-journey').click();
+    if (await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth) || await p.locator('.review-map').evaluate(el=>el.open)) throw Error(`${lang}: short review did not reflow with a closed map`);
+    await p.screenshot({path:path.join(out,`journey-${lang}-review-720x450.png`)});
     await p.close();
   }
   for (const lang of ['en','tr']) {

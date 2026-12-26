@@ -8,6 +8,10 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
 
+## Journey review density checkpoint · 2026-12-26
+
+The [source-matched journey review refinement](./evidence/sprint-06/refine/study/decision-desk-v2/JOURNEY_REVIEW_REFINEMENT.md) brings the active-v1/saved-v2 comparison and blocked-action reasons ahead of a user-opened complete map on mobile. Desktop keeps the map visible. EN/TR responsive, keyboard disclosure, 720 × 450 reflow equivalents, and 12 automated accessibility states passed; actual native zoom, assistive technology, physical devices and participant comprehension remain open. This remains an isolated Sprint 06 candidate, not final visual approval or Sprint 07 authorization.
+
 ## Second work-object study · 2026-12-26
 
 The isolated [journey work study](./evidence/sprint-06/refine/study/decision-desk-v2/JOURNEY_WORK_STUDY.md) applies Artifact Desk / Paper to a journey timing draft, with an attached Lucy decision, selectable wait, saved v2 comparison and separately blocked approval/activation. Synthetic 24/48-hour values are explicitly labeled; active v1 is not changed. EN/TR source-matched renders cover 32 responsive states, cross-links to the email work, keyboard choice and unsaved exit. Twelve automated accessibility states reported no A/AA violations. Native zoom, screen reader, physical devices, cross-browser and participant comprehension remain open. This is a working candidate, not final visual approval. Sprint 07, production UI and PR merge remain paused.
