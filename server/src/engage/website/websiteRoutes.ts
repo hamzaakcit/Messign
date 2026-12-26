@@ -21,8 +21,9 @@ import { getPopupAnalyticsSummary, getPopupCampaignStats, getPopupCampaignTimese
 import {
   cancelPushCampaign, createPushCampaign, deletePushDraft, estimatePushAudience, getPushCampaign, listPushCampaigns, pausePushCampaign,
   resumePushCampaign, sendPushDraft, updatePushDraft,
-  type CreatePushCampaignInput,
+  type CreatePushCampaignInput, type PushEstimateInput,
 } from './pushCampaigns.js';
+import { getPushLimits, savePushLimits } from './pushLimits.js';
 import { getTestSendProgress, listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
   activatePopupCampaign, archivePopupCampaign, createPopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaign,
@@ -369,9 +370,25 @@ websiteAdminRouter.post('/installations/:id/push-campaigns/:campaignId/resume', 
 websiteAdminRouter.post('/installations/:id/push-audience-estimate', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
-    const body = (req.body ?? {}) as { audienceRule?: unknown };
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ estimate: await estimatePushAudience(req.engageUser!.organizationId, req.params.id!, body.audienceRule) });
+    res.json(await estimatePushAudience(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PushEstimateInput));
+  });
+});
+
+/** Quiet hours and the weekly limit of push campaigns (PX-07). */
+websiteAdminRouter.get('/installations/:id/push-limits', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPushLimits(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/push-limits', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await savePushLimits(req.engageUser!.organizationId, req.params.id!, req.body));
   });
 });
 

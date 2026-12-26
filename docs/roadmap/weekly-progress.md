@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-26 · Push leaves people in peace: quiet hours and a weekly limit (PX-07)
+- **Why:** a campaign went out at any hour, and nothing stopped ten in a week. People then block notifications for good.
+- **Done (ADR-046):** nothing arrives from 22:00 to 09:00 on the visitor's own clock, and one subscriber gets at most three campaigns in seven days. Both can be changed per website on the Push screen. Before sending, the screen says how many are left out and how many get it in the morning; the campaign shows both afterwards. A scheduled campaign can go out at the same hour on each visitor's own clock.
+- **Found and fixed, in a pull request of its own:** when several visitors arrived at the same moment and one turned notifications on, requests ended with a 500. Eight at once: most failed. Now none.
+- **Owner step:** migration 174 before the merge.
+- **Found, not fixed:** push goes out at 50 per shop per minute, and what is a day late is dropped. An audience above about 72,000 would not be reached in full.
+- **Not done:** subscribers from before today have no time zone of their own; for them the shop's counts.
+
 ## 2026-12-26 · A push composer instead of a form (PX-06)
 - **Why:** the form asked for picture addresses and an "action id", sent to everyone without a question, and could not keep an unfinished text.
 - **Done (ADR-045):** write with AI (three texts to choose from), icon and picture from the library, up to two buttons with a label and a page of their own, previews for Mac, Windows, Android and iPhone that leave out what the device leaves out, drafts, and "Send to 1,240 subscribers now?" before anything goes.

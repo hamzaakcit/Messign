@@ -5,6 +5,7 @@ import { WebsiteError } from './errors.js';
 import { verificationOpen } from './audience.js';
 import { pushCampaignHold, PUSH_CAMPAIGN_HOLD_MESSAGE, type PushCampaignHold } from './pushHold.js';
 import { ensureVapidKeysOn } from './pushVapid.js';
+import { isTimeZone, QUIET_HOURS, quietUntilSql, WEEKLY_LIMIT, weekCountSql } from './pushLimits.js';
 import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pushAudience.js';
 
 /**
@@ -52,6 +53,8 @@ export interface CreatePushCampaignInput {
   audienceRule?: unknown;
   scheduledAt?: unknown;
   timezone?: unknown;
+  /** true: `scheduledAt` is an hour in `timezone`, and each visitor gets it at that hour on their own clock. */
+  visitorTime?: unknown;
   idempotencyKey?: unknown;
   /** true: keep it as a draft instead of sending it. */
   draft?: unknown;
@@ -69,6 +72,7 @@ interface ValidatedInput {
   /** Null: as soon as it is sent. */
   scheduledAt: Date | null;
   timezone: string;
+  visitorTime: boolean;
   idempotencyKey: string | null;
 }
 
@@ -114,6 +118,7 @@ export interface PushCampaignView {
   /** Null only for a draft that has no time. */
   scheduledAt: string | null;
   timezone: string;
+  visitorTime: boolean;
   createdAt: string;
   sendCounts: SendCounts;
   clicks: ClickMetrics;
@@ -122,6 +127,10 @@ export interface PushCampaignView {
   heldReason: PushCampaignHold | null;
   /** Failed sends that were never attempted because they were more than 24 hours overdue. */
   expiredSends: number;
+  /** Failed sends of visitors who already got as many campaigns that week as the website allows. */
+  limitedSends: number;
+  /** Queued sends that wait for the end of the visitor's quiet hours. */
+  quietSends: number;
 }
 
 export function isNonEmptyString(value: unknown, max: number): value is string {
@@ -191,6 +200,8 @@ function validateInput(raw: CreatePushCampaignInput, installationOrigin: string)
     scheduledAt = new Date(raw.scheduledAt);
   }
 
+  if (raw.visitorTime !== undefined && typeof raw.visitorTime !== 'boolean') throw new WebsiteError(400, 'Invalid visitorTime', 'invalid');
+  const visitorTime = raw.visitorTime === true;
   let timezone = 'UTC';
   if (raw.timezone !== undefined && raw.timezone !== null) {
     if (!isNonEmptyString(raw.timezone, TIMEZONE_MAX)) throw new WebsiteError(400, 'Invalid timezone', 'invalid');
@@ -203,7 +214,7 @@ function validateInput(raw: CreatePushCampaignInput, installationOrigin: string)
     idempotencyKey = raw.idempotencyKey;
   }
 
-  return { name: raw.name.trim(), title: raw.title.trim(), body, iconUrl, imageUrl, destinationUrl, actions, audienceRule, scheduledAt, timezone, idempotencyKey };
+  return { name: raw.name.trim(), title: raw.title.trim(), body, iconUrl, imageUrl, destinationUrl, actions, audienceRule, scheduledAt, timezone, visitorTime, idempotencyKey };
 }
 
 /** `forDraft`: a text can be kept while the website is off or its proof has expired. Everything else needs both. */
@@ -240,10 +251,15 @@ async function assertSendable(c: PoolClient, orgId: string, installationId: stri
   await assertReady(c, orgId, installationId);
 }
 
+/** The database works with the zone only for the visitor's own time, so only then it has to know it. */
+async function assertZone(c: PoolClient, input: { visitorTime: boolean; timezone: string }): Promise<void> {
+  if (input.visitorTime && !await isTimeZone(c, input.timezone)) throw new WebsiteError(400, 'Invalid timezone', 'invalid');
+}
+
 /** The columns a person fills in, in the order of the queries below. */
 const contentOf = (input: ValidatedInput): unknown[] => [
   input.name, input.title, input.body, input.iconUrl, input.imageUrl, input.destinationUrl,
-  JSON.stringify(input.actions), JSON.stringify(input.audienceRule), input.timezone,
+  JSON.stringify(input.actions), JSON.stringify(input.audienceRule), input.timezone, input.visitorTime,
 ];
 
 export async function createPushCampaign(
@@ -266,17 +282,18 @@ export async function createPushCampaign(
       }
     }
 
+    await assertZone(c, input);
     if (!draft) await assertSendable(c, orgId, installationId);
     const scheduledAt = draft ? input.scheduledAt : input.scheduledAt ?? new Date();
     const inserted = await c.query<{ id: string }>(
       `INSERT INTO engage.website_push_campaigns
-         (organization_id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, timezone, status, scheduled_at, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14)
+         (organization_id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, timezone, visitor_time, status, scheduled_at, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, $14, $15)
        RETURNING id`,
       [orgId, installationId, ...contentOf(input), draft ? 'draft' : 'scheduled', scheduledAt?.toISOString() ?? null, input.idempotencyKey],
     );
     const campaignId = inserted.rows[0]!.id;
-    const recipientsQueued = scheduledAt && !draft ? await queueSends(c, orgId, installationId, campaignId, input.audienceRule, scheduledAt) : 0;
+    const recipientsQueued = scheduledAt && !draft ? await queueSends(c, orgId, installationId, campaignId, input.audienceRule, { at: scheduledAt, zone: input.timezone, visitorTime: input.visitorTime }) : 0;
     const campaign = await loadCampaignView(c, orgId, campaignId);
     logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: draft ? 'draft_created' : 'created', recipientsQueued });
     return { campaign, recipientsQueued };
@@ -287,10 +304,11 @@ export async function createPushCampaign(
 export async function updatePushDraft(orgId: string, installationId: string, campaignId: string, raw: CreatePushCampaignInput): Promise<PushCampaignView> {
   return withEngageTenant(orgId, async (c) => {
     const input = validateInput(raw, await loadInstallationOrigin(c, orgId, installationId, true));
+    await assertZone(c, input);
     const updated = await c.query(
       `UPDATE engage.website_push_campaigns
           SET name = $4, title = $5, body = $6, icon_url = $7, image_url = $8, destination_url = $9, actions = $10::jsonb,
-              audience_rule = $11::jsonb, timezone = $12, scheduled_at = $13, updated_at = now()
+              audience_rule = $11::jsonb, timezone = $12, visitor_time = $13, scheduled_at = $14, updated_at = now()
         WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'`,
       [orgId, installationId, campaignId, ...contentOf(input), input.scheduledAt?.toISOString() ?? null],
     );
@@ -316,18 +334,36 @@ export async function sendPushDraft(orgId: string, installationId: string, campa
   return withEngageTenant(orgId, async (c) => {
     await loadInstallationOrigin(c, orgId, installationId);
     await assertSendable(c, orgId, installationId);
-    const started = await c.query<{ audience_rule: AudienceRule; scheduled_at: Date }>(
+    const started = await c.query<{ audience_rule: AudienceRule; scheduled_at: Date; timezone: string; visitor_time: boolean }>(
       `UPDATE engage.website_push_campaigns SET status = 'scheduled', scheduled_at = COALESCE(scheduled_at, now()), updated_at = now()
         WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'
-        RETURNING audience_rule, scheduled_at`,
+        RETURNING audience_rule, scheduled_at, timezone, visitor_time`,
       [orgId, installationId, campaignId],
     );
     const row = started.rows[0] ?? await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_draft');
-    const recipientsQueued = await queueSends(c, orgId, installationId, campaignId, row.audience_rule, row.scheduled_at);
+    const recipientsQueued = await queueSends(c, orgId, installationId, campaignId, row.audience_rule, { at: row.scheduled_at, zone: row.timezone, visitorTime: row.visitor_time });
     logInfo('website push campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created', recipientsQueued });
     return { campaign: await loadCampaignView(c, orgId, campaignId), recipientsQueued };
   });
 }
+
+interface SendTime { at: Date; zone: string; visitorTime: boolean }
+
+/** SQL: when the visitor of `sub` gets it: at the time itself, or at the same hour on their own clock. A visitor whose hour
+ * has passed gets it at once. The parameters are the time, "on the visitor's clock" and the zone the time was meant in. */
+const dueSql = (at: string, own: string, zone: string): string =>
+  `greatest(CASE WHEN ${own}::boolean THEN (${at}::timestamptz AT TIME ZONE ${zone}::text) AT TIME ZONE COALESCE(sub.time_zone, ${zone}::text) ELSE ${at}::timestamptz END, now())`;
+
+export interface PushEstimate {
+  /** Active subscriptions that match. */
+  estimate: number;
+  /** Of those, how many already got as many campaigns in the week before as the website allows: they are left out. */
+  atLimit: number;
+  /** Of the others, how many are in their quiet hours at that time: they get it when those end. */
+  quiet: number;
+}
+
+export interface PushEstimateInput { audienceRule?: unknown; scheduledAt?: unknown; timezone?: unknown; visitorTime?: unknown }
 
 /**
  * Counts, without queuing anything, how many active subscriptions a rule would currently match — the same
@@ -336,23 +372,37 @@ export async function sendPushDraft(orgId: string, installationId: string, campa
  * snapshot: the real count at send time can differ if visitors subscribe, unsubscribe, or match the rule
  * differently between this call and dispatch.
  */
-export async function estimatePushAudience(orgId: string, installationId: string, rawRule: unknown): Promise<number> {
+export async function estimatePushAudience(orgId: string, installationId: string, raw: PushEstimateInput): Promise<PushEstimate> {
   return withEngageTenant(orgId, async (c) => {
     await loadInstallationOrigin(c, orgId, installationId);
-    const rule = rawRule === undefined ? { all: true as const } : parseAudienceRule(rawRule);
+    const rule = raw.audienceRule === undefined ? { all: true as const } : parseAudienceRule(raw.audienceRule);
     if (!rule) throw new WebsiteError(400, 'Invalid audienceRule', 'invalid');
-    const compiled = compileAudienceRule(rule, 3);
-    const result = await c.query<{ n: string }>(
-      `SELECT count(*)::text AS n
-         FROM engage.website_visitors v
-         JOIN engage.website_push_subscriptions sub
-           ON sub.visitor_id = v.id AND sub.installation_id = v.installation_id AND sub.status = 'active'
-        WHERE v.organization_id = $1 AND v.installation_id = $2
-          AND v.revoked_at IS NULL AND v.storage_withdrawn_at IS NULL AND v.expires_at > now()
-          AND (${compiled.where})`,
-      [orgId, installationId, ...compiled.params],
+    const at = raw.scheduledAt === undefined || raw.scheduledAt === null ? new Date() : new Date(typeof raw.scheduledAt === 'string' ? raw.scheduledAt : NaN);
+    if (!Number.isFinite(at.getTime())) throw new WebsiteError(400, 'Invalid scheduledAt', 'invalid');
+    const visitorTime = raw.visitorTime === true;
+    if (visitorTime && !await isTimeZone(c, raw.timezone)) throw new WebsiteError(400, 'Invalid timezone', 'invalid');
+    const compiled = compileAudienceRule(rule, 6);
+    const result = await c.query<PushEstimate>(
+      `SELECT count(*)::int AS estimate,
+              (count(*) FILTER (WHERE weekly_max <= week_count))::int AS "atLimit",
+              (count(*) FILTER (WHERE quiet_until IS NOT NULL AND (weekly_max <= week_count) IS NOT TRUE))::int AS quiet
+         FROM (
+           SELECT inst.push_weekly_max AS weekly_max,
+                  CASE WHEN inst.push_weekly_max IS NOT NULL THEN ${weekCountSql('d.due', 'NULL::uuid')} END AS week_count,
+                  ${quietUntilSql('d.due')} AS quiet_until
+             FROM engage.website_visitors v
+             JOIN engage.website_push_subscriptions sub
+               ON sub.visitor_id = v.id AND sub.installation_id = v.installation_id AND sub.status = 'active'
+             JOIN engage.website_installations inst ON inst.id = v.installation_id
+             LEFT JOIN engage.tenant_settings ts ON ts.organization_id = v.organization_id
+             CROSS JOIN LATERAL (SELECT ${dueSql('$3', '$4', '$5')} AS due) d
+            WHERE v.organization_id = $1 AND v.installation_id = $2
+              AND v.revoked_at IS NULL AND v.storage_withdrawn_at IS NULL AND v.expires_at > now()
+              AND (${compiled.where})
+         ) audience`,
+      [orgId, installationId, at.toISOString(), visitorTime, visitorTime ? raw.timezone : 'UTC', ...compiled.params],
     );
-    return Number(result.rows[0]?.n ?? 0);
+    return result.rows[0]!;
   });
 }
 
@@ -363,12 +413,12 @@ export async function estimatePushAudience(orgId: string, installationId: string
  * be, today, but costs nothing to have be true).
  */
 async function queueSends(
-  c: PoolClient, orgId: string, installationId: string, campaignId: string, rule: AudienceRule, scheduledAt: Date,
+  c: PoolClient, orgId: string, installationId: string, campaignId: string, rule: AudienceRule, time: SendTime,
 ): Promise<number> {
-  const compiled = compileAudienceRule(rule, 5);
+  const compiled = compileAudienceRule(rule, 7);
   const result = await c.query(
     `INSERT INTO engage.website_push_sends (organization_id, campaign_id, subscription_id, next_attempt_at)
-     SELECT v.organization_id, $1::uuid, sub.id, greatest($2::timestamptz, now())
+     SELECT v.organization_id, $1::uuid, sub.id, ${dueSql('$2', '$5', '$6')}
        FROM engage.website_visitors v
        JOIN engage.website_push_subscriptions sub
          ON sub.visitor_id = v.id AND sub.installation_id = v.installation_id AND sub.status = 'active'
@@ -376,7 +426,7 @@ async function queueSends(
         AND v.revoked_at IS NULL AND v.storage_withdrawn_at IS NULL AND v.expires_at > now()
         AND (${compiled.where})
      ON CONFLICT (campaign_id, subscription_id) DO NOTHING`,
-    [campaignId, scheduledAt.toISOString(), orgId, installationId, ...compiled.params],
+    [campaignId, time.at.toISOString(), orgId, installationId, time.visitorTime, time.zone, ...compiled.params],
   );
   return result.rowCount ?? 0;
 }
@@ -483,9 +533,9 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   const row = await c.query<{
     id: string; installation_id: string; name: string; title: string; body: string | null; icon_url: string | null; image_url: string | null;
     destination_url: string | null; actions: PushAction[]; audience_rule: AudienceRule; status: string;
-    scheduled_at: Date | null; timezone: string; created_at: Date;
+    scheduled_at: Date | null; timezone: string; visitor_time: boolean; created_at: Date;
   }>(
-    `SELECT id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, created_at
+    `SELECT id, installation_id, name, title, body, icon_url, image_url, destination_url, actions, audience_rule, status, scheduled_at, timezone, visitor_time, created_at
        FROM engage.website_push_campaigns WHERE organization_id = $1 AND id = $2`,
     [orgId, campaignId],
   );
@@ -532,8 +582,11 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
   // time has come and nothing is left to send.
   const finished = live && (campaign.scheduled_at?.getTime() ?? 0) <= Date.now() && sendCounts.queued + sendCounts.sending === 0;
   const heldReason = waiting ? await pushCampaignHold(c, orgId, campaign.installation_id) : null;
-  const expired = await c.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 AND error_code = 'expired'`,
+  const left = await c.query<{ expired: number; limited: number; quiet: number }>(
+    `SELECT (count(*) FILTER (WHERE error_code = 'expired'))::int AS expired,
+            (count(*) FILTER (WHERE status = 'failed' AND error_code = '${WEEKLY_LIMIT}'))::int AS limited,
+            (count(*) FILTER (WHERE status = 'queued' AND error_code = '${QUIET_HOURS}' AND next_attempt_at > now()))::int AS quiet
+       FROM engage.website_push_sends WHERE organization_id = $1 AND campaign_id = $2 AND error_code IS NOT NULL`,
     [orgId, campaignId],
   );
 
@@ -541,7 +594,8 @@ async function loadCampaignView(c: PoolClient, orgId: string, campaignId: string
     id: campaign.id, name: campaign.name, title: campaign.title, body: campaign.body,
     iconUrl: campaign.icon_url, imageUrl: campaign.image_url, destinationUrl: campaign.destination_url,
     actions: campaign.actions, audienceRule: campaign.audience_rule, status: finished ? 'completed' : campaign.status,
-    scheduledAt: campaign.scheduled_at?.toISOString() ?? null, timezone: campaign.timezone, createdAt: campaign.created_at.toISOString(),
-    sendCounts, clicks, receipts: receipts.rows[0]!, heldReason, expiredSends: expired.rows[0]!.n,
+    scheduledAt: campaign.scheduled_at?.toISOString() ?? null, timezone: campaign.timezone, visitorTime: campaign.visitor_time, createdAt: campaign.created_at.toISOString(),
+    sendCounts, clicks, receipts: receipts.rows[0]!, heldReason, expiredSends: left.rows[0]!.expired,
+    limitedSends: left.rows[0]!.limited, quietSends: left.rows[0]!.quiet,
   };
 }

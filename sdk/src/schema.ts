@@ -217,13 +217,15 @@ export function parseVisitorActive(value: unknown): VisitorActive | null {
  * calls for one installation. */
 export interface PushConfigBody {
   publicKey: string;
+  /** This server takes the browser's time zone on subscribe. An older one refuses a request that has it. */
+  timeZone: boolean;
 }
 
 export function parsePushConfigBody(value: unknown): PushConfigBody | null {
   if (!value || typeof value !== 'object') return null;
   const body = value as Record<string, unknown>;
   if (typeof body.publicKey !== 'string' || body.publicKey.length < 1 || body.publicKey.length > 200) return null;
-  return { publicKey: body.publicKey };
+  return { publicKey: body.publicKey, timeZone: body.timeZone === true };
 }
 
 /** `POST /push/subscribe` response. */
