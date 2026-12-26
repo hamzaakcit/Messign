@@ -111,6 +111,29 @@ export async function processTriggerOutbox(orgId: string, outboxId: string, now:
   });
 }
 
+/**
+ * Closes, in one statement, the waiting events that concern no journey: no active journey starts with an event of that name,
+ * and no journey the customer is in ends on one or waits for one. On a shop's website that is nearly every event (each
+ * product looked at), and handling them one by one would hold up everybody's journeys. Returns the ids it closed; the others
+ * go to processTriggerOutbox.
+ */
+export async function closeIdleTriggers(orgId: string, outboxIds: readonly string[]): Promise<Set<string>> {
+  return withEngageTenant(orgId, async (c) => new Set((await c.query<{ id: string }>(
+    `UPDATE engage.trigger_outbox SET status = 'done', processed_at = now()
+      WHERE organization_id = $1 AND id IN (
+        SELECT o.id FROM engage.trigger_outbox o
+          JOIN engage.events e ON e.organization_id = o.organization_id AND e.id = o.event_id AND e.occurred_at = o.occurred_at
+         WHERE o.organization_id = $1 AND o.id = ANY($2::bigint[]) AND o.status = 'pending'
+           AND NOT EXISTS (SELECT 1 FROM engage.enrollments en JOIN engage.journey_versions v ON v.organization_id = en.organization_id AND v.id = en.journey_version_id
+                            WHERE en.organization_id = $1 AND en.profile_id = e.profile_id AND en.status = 'active'
+                              AND (v.definition->'exit_when' @> jsonb_build_array(jsonb_build_object('event', e.name))
+                                OR v.definition->'steps' @> jsonb_build_array(jsonb_build_object('type', 'wait_until', 'event', e.name))))
+           AND NOT EXISTS (SELECT 1 FROM engage.journey_versions v WHERE v.organization_id = $1 AND ${ACTIVE_VERSION}
+                              AND v.definition->'trigger'->>'type' = 'event' AND v.definition->'trigger'->>'event' = e.name)
+           FOR UPDATE OF o SKIP LOCKED)
+      RETURNING id`, [orgId, outboxIds])).rows.map((r) => String(r.id))));
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // API triggers
 // ---------------------------------------------------------------------------------------------------------------
@@ -359,24 +382,42 @@ async function deferEnrollment(orgId: string, id: string, until: Date): Promise<
 export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummary> {
   const clock = opts.now ?? (() => new Date());
   const batch = opts.batch ?? 200;
-  const stopAt = Date.now() + (opts.budgetMs ?? 45_000);
+  const budgetMs = opts.budgetMs ?? 45_000;
+  const stopAt = Date.now() + budgetMs;
   const summary: TickSummary = { triggers: 0, enrolled: 0, runs: 0, segmentRuns: 0, dateRuns: 0, errors: 0 };
 
-  for (;;) {
-    const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; outbox_id: string }>(
-      'SELECT organization_id, outbox_id FROM engage.pending_trigger_work($1, $2::uuid[])', [batch, opts.onlyOrganizations ?? null]))).rows;
-    let progressed = 0;
-    for (const w of work) {
-      try {
-        const r = await processTriggerOutbox(w.organization_id, String(w.outbox_id), clock());
-        if (r.status !== 'skipped') { progressed++; summary.triggers++; summary.enrolled += r.enrolled; }
-      } catch (err) {
-        summary.errors++;
-        logError('journey trigger failed', { organizationId: w.organization_id, outboxId: String(w.outbox_id), ...errorFields(err) });
+  /** Handles waiting events until none is left (true) or the time is up (false). */
+  const handleEvents = async (until: number): Promise<boolean> => {
+    for (;;) {
+      const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; outbox_id: string }>(
+        'SELECT organization_id, outbox_id FROM engage.pending_trigger_work($1, $2::uuid[])', [batch, opts.onlyOrganizations ?? null]))).rows;
+      let progressed = 0;
+      const idle = new Set<string>();
+      for (const orgId of new Set(work.map((w) => w.organization_id))) {
+        try {
+          for (const id of await closeIdleTriggers(orgId, work.filter((w) => w.organization_id === orgId).map((w) => String(w.outbox_id)))) idle.add(id);
+        } catch (err) {
+          summary.errors++;
+          logError('closing idle triggers failed', { organizationId: orgId, ...errorFields(err) });
+        }
       }
+      progressed += idle.size; summary.triggers += idle.size;
+      for (const w of work) {
+        if (idle.has(String(w.outbox_id))) continue;
+        try {
+          const r = await processTriggerOutbox(w.organization_id, String(w.outbox_id), clock());
+          if (r.status !== 'skipped') { progressed++; summary.triggers++; summary.enrolled += r.enrolled; }
+        } catch (err) {
+          summary.errors++;
+          logError('journey trigger failed', { organizationId: w.organization_id, outboxId: String(w.outbox_id), ...errorFields(err) });
+        }
+      }
+      if (work.length < batch || progressed === 0) return true;
+      if (Date.now() > until) return false;
     }
-    if (work.length < batch || progressed === 0 || Date.now() > stopAt) break;
-  }
+  };
+  // A flood of events may use half of the time first: the customers whose wait is over get theirs, and what is left goes to events again.
+  const allEvents = await handleEvents(Date.now() + budgetMs / 2);
 
   // Scheduled segment runs enroll before the due enrollments are run, so a new enrollment can start in this tick.
   const segmentWork = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
@@ -421,6 +462,7 @@ export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummar
     }
     if (work.length < batch || progressed === 0 || Date.now() > stopAt) break;
   }
+  if (!allEvents && Date.now() < stopAt) await handleEvents(stopAt);
   return summary;
 }
 
