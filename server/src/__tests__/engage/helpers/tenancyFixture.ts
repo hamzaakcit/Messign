@@ -7,6 +7,7 @@
 import { randomUUID } from 'crypto';
 import pg from 'pg';
 import { runMigrations } from '../../../migrations/runner.js';
+import { withRoleLock } from './roleLock.js';
 
 const ENGAGE_PASSWORD = 'engage-test-only';
 
@@ -31,12 +32,14 @@ export interface TenancyFixture {
 
 export async function setupTenancyFixture(): Promise<TenancyFixture> {
   const admin = new pg.Pool({ connectionString: adminUrl, max: 3 });
-  // Test files run in parallel against one database; the runner serializes itself with an advisory lock.
   const vector = await admin.query(`SELECT 1 FROM pg_available_extensions WHERE name = 'vector'`);
   if (vector.rowCount === 0) {
     throw new Error('ENGAGE_TEST_ADMIN_URL must point at a Postgres with pgvector (the production baseline needs it), e.g. pgvector/pgvector:pg17.');
   }
-  await runMigrations({ connectionString: adminUrl!, log: () => undefined });
+  await withRoleLock(adminUrl!, async () => {
+    await runMigrations({ connectionString: adminUrl!, log: () => undefined });
+    await admin.query(`ALTER ROLE messign_engage LOGIN PASSWORD '${ENGAGE_PASSWORD}'`);
+  });
   // Every monthly event partition of the retention window exists before any test runs. Creating one needs an exclusive
   // lock on engage.events, which waits for other files' long transactions while every other query on events queues
   // behind it: under a fully parallel suite that turned into random timeouts far from the cause.
@@ -45,25 +48,6 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
   // partition to already exist near a month boundary; "+1 day" was one day short of that and failed only then.
   await admin.query(`SELECT engage.ensure_event_partition(GREATEST(m, now() - interval '399 days'))
                        FROM generate_series(date_trunc('month', now() - interval '399 days'), now() + interval '2 days', interval '1 month') AS m`);
-  // ALTER ROLE updates a shared catalog row; two test files doing it at once fail with "tuple concurrently updated".
-  const lock = await admin.connect();
-  try {
-    await lock.query('SELECT pg_advisory_lock(7040501)');
-    // The role is cluster-wide, so the migration-runner tests (which apply migration 111 in other databases, where this
-    // advisory lock does not reach) can race this statement. Retrying is the only fix on the test side.
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await lock.query(`ALTER ROLE messign_engage LOGIN PASSWORD '${ENGAGE_PASSWORD}'`);
-        break;
-      } catch (err) {
-        if (attempt >= 8 || !/tuple concurrently updated/.test(String(err))) throw err;
-        await new Promise((r) => setTimeout(r, 150 * attempt));
-      }
-    }
-  } finally {
-    await lock.query('SELECT pg_advisory_unlock(7040501)').catch(() => undefined);
-    lock.release();
-  }
 
   const u = new URL(adminUrl!);
   u.username = 'messign_engage';

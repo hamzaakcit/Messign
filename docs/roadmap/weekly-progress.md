@@ -2,6 +2,18 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · Tests that failed now and then, and a push campaign that slowed down too late (WP-31e)
+- **Why:** server tests failed now and then without a mistake in the change being tested, so a red run said little.
+- **Found and fixed in the product:** when a push service said "too fast", a campaign heard it up to half a second late. With one slow answer beside it, about 500 more notifications left at full pace. Now it slows down the moment the answer arrives; at most 100 already on their way still leave.
+- **The four causes:**
+  1. The "too fast" test measured time, and passed only on a slow database. It now reads the size of every handful.
+  2. The events rollup test also handled shops of other test files, which were being deleted at that moment. It now handles only its own (`onlyOrganizations`). The rollup also logs why a shop failed: the database's code and the rule's name, no data.
+  3. Migration 111 changes a role, and roles belong to the whole Postgres server. Two test files doing that at once failed. They now take turns (`helpers/roleLock.ts`). No migration file was changed.
+  4. When other test files had just removed all their shops, Postgres took the push tables for empty and planned badly: 25 seconds instead of 2. The push pace test now refreshes the statistics first.
+- **Checked:** the three files six times beside 40 others, and the full server suite twice on fresh databases (3,430 passed, 9 skipped), without a failure.
+- **Not done:** not run in GitHub CI yet.
+- No migration, no new setting.
+
 ## 2026-12-26 · Push campaigns reach a big audience in minutes (after PX-07)
 - **Why:** push went out at 50 per shop per minute, one at a time. 1,240 subscribers took 25 minutes, and of an audience above about 72,000 the rest was dropped as a day late.
 - **Done (ADR-047):** the server now sends for 50 of every 60 seconds, up to 100 at a time, and shares its time between the shops. Consent, quiet hours and the weekly limit are still decided right before each send.
