@@ -232,9 +232,52 @@ describe.skipIf(!adminUrl)('website events API (real Postgres, HTTP)', () => {
       const second = await call('POST', '/events', inst.origin, inst.siteKey, { clientConsentId, policyVersion: inst.version, events: [evt()] });
       expect(second.status).toBe(429);
       expect(second.json.code).toBe('quota_exceeded');
+      // The refused request left nothing behind.
+      expect((await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_events WHERE installation_id = $1`, [inst.id])).rows[0].n)
+        .toBe((await f.admin.query(`SELECT event_count AS n FROM engage.website_quota_buckets WHERE installation_id = $1`, [inst.id])).rows[0].n);
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('visitors of one website do not wait for each other, but a consent change still keeps events out (WP-32)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const clientConsentId = await grant(inst, ['essential', 'analytics']);
+    const send = () => call('POST', '/events', inst.origin, inst.siteKey, { clientConsentId, policyVersion: inst.version, events: [evt()] });
+    const holding = async (lock: 'SHARE' | 'UPDATE', during: () => Promise<void>) => {
+      const c = await f.admin.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query(`SELECT 1 FROM engage.website_installations WHERE id = $1 FOR ${lock}`, [inst.id]);
+        await during();
+      } finally { await c.query('ROLLBACK'); c.release(); }
+    };
+    // Another visitor's request in the middle of its work: this one goes through beside it.
+    await holding('SHARE', async () => { expect((await send()).status).toBe(200); });
+    // A visitor changing the consent, or a new policy being published: the events wait until it is done.
+    let answered = false;
+    let waiting!: Promise<unknown>;
+    await holding('UPDATE', async () => {
+      waiting = send().then((r) => { answered = true; expect(r.status).toBe(200); });
+      await new Promise((r) => setTimeout(r, 300));
+      expect(answered).toBe(false);
+    });
+    await waiting;
+  });
+
+  it('the site key\'s last use is written at most once a minute', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const lastUsed = async () => (await f.admin.query<{ at: Date }>(`SELECT last_used_at AS at FROM engage.site_keys WHERE installation_id = $1`, [inst.id])).rows[0]!.at;
+    await grant(inst, ['essential', 'analytics']);
+    const first = await lastUsed();
+    expect(first).toBeInstanceOf(Date);
+    await grant(inst, ['essential']);
+    expect(await lastUsed()).toEqual(first);
+    await f.admin.query(`UPDATE engage.site_keys SET last_used_at = now() - interval '2 minutes' WHERE installation_id = $1`, [inst.id]);
+    await grant(inst, ['essential']);
+    expect((await lastUsed()).getTime()).toBeGreaterThan(Date.now() - 60_000);
   });
 
   it('keeps one tenant from writing or reading another tenant\'s events', async () => {

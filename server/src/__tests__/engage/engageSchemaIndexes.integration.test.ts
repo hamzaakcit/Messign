@@ -21,4 +21,15 @@ describe.skipIf(!adminUrl)('engage foreign-key indexes (real Postgres)', () => {
                             AND (i.indkey::int2[])[0:cardinality(c.conkey)-1] = c.conkey)`);
     expect(r.rows.map((x) => `${x.child} -> ${x.parent}: ${x.def}`)).toEqual([]);
   });
+
+  it('the customer list and the check for open events have an index that fits them (WP-32, migration 176)', async () => {
+    const plan = async (text: string) => f.engage.withEngageTenant(f.A.organization.id, async (c) => {
+      await c.query('SET LOCAL enable_seqscan = off'); await c.query('SET LOCAL enable_bitmapscan = off'); await c.query('SET LOCAL enable_sort = off');
+      return (await c.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${text}`, [f.A.organization.id])).rows.map((r) => r['QUERY PLAN']).join('\n');
+    });
+    const list = await plan(`SELECT p.id FROM engage.profiles p WHERE p.organization_id = $1 AND (p.created_at, p.id) < (now(), gen_random_uuid()) ORDER BY p.created_at DESC, p.id DESC LIMIT 51`);
+    expect(list).toContain('profiles_newest_idx');
+    expect(list).not.toContain('Sort');
+    expect(await plan(`SELECT count(*) FROM engage.trigger_outbox WHERE organization_id = $1 AND status IN ('pending', 'failed')`)).toContain('trigger_outbox_open_idx');
+  });
 });

@@ -70,6 +70,22 @@ describe('segment compiler (WP-36)', () => {
     for (let i = 1; i <= q.params.length; i++) expect(used).toContain(i);
   });
 
+  it('adds up the orders only for a segment that asks about them, however deep (WP-32)', () => {
+    const at = new Date('2026-11-10T00:00:00Z');
+    const text = (where: unknown, q: Parameters<typeof buildSegmentQuery>[3]) => {
+      const def = validateSegmentDefinition({ where });
+      if (!def.ok) throw new Error('invalid');
+      const built = buildSegmentQuery(def.definition, 'o', at, q);
+      for (let i = 1; i <= built.params.length; i++) expect(built.text).toContain(`$${i}`); // every value still has a place, so Postgres can type it
+      return built.text;
+    };
+    const consent = { field: 'consent.email', op: 'eq', value: 'granted' };
+    for (const q of [{ mode: 'count' }, { mode: 'sample', limit: 1 }, { mode: 'ids', afterId: null, limit: 500 }] as const) {
+      expect(text(consent, q)).not.toContain('order_completed');
+      expect(text({ any: [consent, { not: { all: [{ field: 'orders.count', op: 'gte', value: 1 }] } }] }, q)).toContain('order_completed');
+    }
+  });
+
   it('leaves are wrapped so a missing value never matches, and `not` inverts the result', () => {
     const c = compileCondition({ not: { field: 'attributes.x', op: 'eq', value: 1 } }, 3);
     expect(c.where).toMatch(/^\(NOT COALESCE\(/);

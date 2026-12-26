@@ -1,5 +1,5 @@
 import { withEngageTenant } from '../db.js';
-import { enroll } from '../journeys/enroll.js';
+import { enrollMany } from '../journeys/enroll.js';
 import type { JourneyDefinition } from '../journeys/definition.js';
 import { buildSegmentQuery } from './compile.js';
 import type { SegmentDefinition } from './definition.js';
@@ -98,14 +98,11 @@ export async function runSegmentSchedule(orgId: string, journeyId: string, now: 
       const limit = Math.min(chunk, maxRun - run.matched);
       const q = buildSegmentQuery(claimed.segmentDef, orgId, claimed.slot, { mode: 'ids', afterId: run.last_profile_id, limit: Math.max(limit, 1) });
       const ids = limit > 0 ? (await c.query<{ id: string }>(q.text, q.params)).rows.map((r) => r.id) : [];
-      let enrolled = 0; let skipped = 0;
-      for (const profileId of ids) {
-        const out = await enroll(c, orgId, {
-          journeyId, versionId: run.journey_version_id, profileId, kind: 'segment', key: keyOf(profileId), requestHash: null,
-          payload: { segment: claimed.segmentKey, segment_version: claimed.segmentVersion }, enteredAt: claimed.slot, definition: claimed.journeyDef, now, bulk: true,
-        });
-        if ('id' in out) enrolled++; else skipped++;
-      }
+      const enrolled = await enrollMany(c, orgId, {
+        journeyId, versionId: run.journey_version_id, kind: 'segment', requestHash: null,
+        payload: { segment: claimed.segmentKey, segment_version: claimed.segmentVersion }, enteredAt: claimed.slot, definition: claimed.journeyDef, now, bulk: true,
+      }, ids, keyOf);
+      const skipped = ids.length - enrolled;
       const last = ids.at(-1) ?? null;
       const reachedCap = run.matched + ids.length >= maxRun;
       // At the cap the run ends; it is truncated only if more customers matched than it enrolled.

@@ -33,23 +33,22 @@ export async function authenticateSiteKey(presented: string | undefined, originH
   const inst = await withEngageTenant(found.organization_id, async (c) => {
     const r = await c.query<{
       origin: string; environment: WebsiteEnvironment; mode: InstallationMode; status: InstallationStatus;
-      verification_expires_at: Date | null;
+      verification_expires_at: Date | null; last_used_at: Date | null;
     }>(
-      `SELECT origin, environment, mode, status, verification_expires_at
-         FROM engage.website_installations WHERE organization_id = $1 AND id = $2`,
-      [found.organization_id, found.installation_id],
+      `SELECT i.origin, i.environment, i.mode, i.status, i.verification_expires_at,
+              (SELECT k.last_used_at FROM engage.site_keys k WHERE k.organization_id = i.organization_id AND k.id = $3) AS last_used_at
+         FROM engage.website_installations i WHERE i.organization_id = $1 AND i.id = $2`,
+      [found.organization_id, found.installation_id, found.id],
     );
     return r.rows[0] ?? null;
   });
   if (!inst || inst.origin !== originHeader) return null;
-  const stale = await withEngageTenant(found.organization_id, async (c) => {
-    const r = await c.query<{ last_used_at: Date | null }>(`SELECT last_used_at FROM engage.site_keys WHERE id = $1`, [found.id]);
-    const last = r.rows[0]?.last_used_at;
-    if (last && Date.now() - last.getTime() < 60_000) return false;
-    await c.query(`UPDATE engage.site_keys SET last_used_at = now() WHERE id = $1`, [found.id]);
-    return true;
-  }).catch(() => false);
-  void stale;
+  // At most once a minute per key: many requests that find it old at the same moment write it once.
+  if (!inst.last_used_at || Date.now() - inst.last_used_at.getTime() >= 60_000) {
+    await withEngageTenant(found.organization_id, (c) => c.query(
+      `UPDATE engage.site_keys SET last_used_at = now() WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`, [found.id],
+    )).catch(() => undefined);
+  }
   return {
     organizationId: found.organization_id,
     installationId: found.installation_id,
