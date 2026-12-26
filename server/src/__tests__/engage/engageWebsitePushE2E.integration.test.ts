@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, type DOMWindow } from 'jsdom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { takePushDispatchTurn } from './helpers/pushDispatchTurn.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { decryptPushSubscription } from '../../engage/crypto.js';
@@ -185,6 +186,7 @@ function messign(page: Page): (...args: unknown[]) => void {
 }
 
 describe.skipIf(!adminUrl)('website push, end to end across the whole stack (real Postgres, real HTTP, the real SDK bundle)', () => {
+  takePushDispatchTurn();
   let f: TenancyFixture;
   let app: TestApp;
   let runtime: string;
