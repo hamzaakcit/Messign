@@ -91,7 +91,9 @@ describe.skipIf(!adminUrl)('İYS sync (real Postgres, HTTP, mock İYS)', () => {
     mock = await Mock.startMockIys({ now: () => clock, visibilityDelayMs: 0 });
     process.env.ENGAGE_IYS_MOCK_URL = mock.url;
     // Rows are stamped by the database's real clock, so the test clock never runs behind it; tests move it forward from there.
-    Conn.iysDeps.now = () => { clock = Math.max(clock, Date.now()); return new Date(clock); };
+    // Date.now() cuts to whole milliseconds and the database keeps microseconds: an opt-out recorded in the same millisecond
+    // would look not due yet, and the push would leave it pending. Hence the next whole millisecond.
+    Conn.iysDeps.now = () => { clock = Math.max(clock, Date.now() + 1); return new Date(clock); };
     Conn.iysDeps.makeClient = (c) => new C.IysClient({ baseUrl: c.baseUrl, iysCode: c.iysCode, brandCode: c.brandCode, credentials: c.credentials, now: () => clock, sleep: async () => undefined, minIntervalMs: 0 });
   });
   afterEach(async () => { await mock.stop(); delete process.env.SEND_MODE; });
