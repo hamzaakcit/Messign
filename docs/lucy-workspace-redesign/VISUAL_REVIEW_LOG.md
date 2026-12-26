@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Sprint 06 Working Folio composition study · 2026-12-26
+
+[Working study and EN/TR evidence](./evidence/sprint-06/refine/study/decision-desk-v2/SPREAD_STUDY_REVIEW.md). A `craft=spread` candidate places the email and Lucy's decision on one paper surface. The default Dossier remains intact. The direct unsaved Review URL now returns Home instead of inventing a saved v2. Source-matched local renders, 24 candidate states, 36 existing-state checks, and 12 automated accessibility states were reviewed. Native zoom, screen reader, device and participant evidence remain open. No final visual baseline, Sprint 07, production UI, PR merge or deployment.
+
 ## Sprint 06 Dossier interaction quality · 2026-12-25
 
 Source `045afcae`; [review and original captures](./evidence/sprint-06/refine/study/decision-desk-v2/INTERACTION_QUALITY_REVIEW.md). Unsaved exit is now explicit and keyboard contained. A 720 × 450 viewport equivalence reflows to the single-column artifact and keeps the selected line visible; this is not native 200% zoom. Headless checks passed, while physical-device, screen-reader, user research, real persistence and external-action gates remain unverified. The final visual baseline stays open.

@@ -1,12 +1,16 @@
 # Progress
 
-**Updated:** 2026-12-25
+**Updated:** 2026-12-26
 **Sprint:** 06 — Creative Directions & Visual Prototypes
 **Phase:** Visual refinement
 **Sprint status:** ARTIFACT DESK SELECTED — FINAL VISUAL BASELINE OPEN
 **Next sprint:** Sprint 07 has not started.
 
-Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send` @ `f8e2d3c`. The original refinement remains available on the handoff branch.
+Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
+
+## Working Folio comparison · 2026-12-26
+
+The [new isolated composition study](./evidence/sprint-06/refine/study/decision-desk-v2/SPREAD_STUDY_REVIEW.md) puts the selected email and Lucy's decision together at desktop width, retains the focused mobile artifact, and corrects direct Review without a saved draft. EN/TR original renders and automated checks are recorded. It is a working candidate, not a founder-approved final baseline. Sprint 07 and production remain paused.
 
 ## Interaction quality checkpoint · 2026-12-25
 

@@ -11,3 +11,5 @@ Fresh source-matched evidence and candid visual assessment: [DOSSIER_V2_REVIEW.m
 Latest focused pass: [CONTINUITY_REVIEW.md](./CONTINUITY_REVIEW.md) and [source-matched captures](./captures/continuity/). It keeps the final visual baseline and Sprint 07 gate open.
 
 Interaction quality pass: [INTERACTION_QUALITY_REVIEW.md](./INTERACTION_QUALITY_REVIEW.md) with [EN/TR evidence](./captures/quality/). This remains an isolated working candidate.
+
+Working Folio composition study: [`?mode=dossier&craft=spread`](./index.html?mode=dossier&craft=spread&lang=en&state=home) and [critical EN/TR review](./SPREAD_STUDY_REVIEW.md). The default Dossier remains available for comparison; final visual acceptance remains open.

@@ -1,6 +1,7 @@
 const params = new URLSearchParams(location.search);
 const lang = params.get('lang') === 'tr' ? 'tr' : 'en';
 const mode = params.get('mode') === 'sequence' ? 'sequence' : 'dossier';
+const craft = params.get('craft') === 'spread' && mode === 'dossier' ? 'spread' : 'default';
 let state = ['home','edit','review'].includes(params.get('state')) ? params.get('state') : 'home';
 const plain = params.get('plain') === '1';
 let choice = sessionStorage.getItem('lucy-study-choice') || 'original';
@@ -37,9 +38,14 @@ const leaveText = lang === 'tr' ? {
   stay:'Continue editing', discard:'Discard edit and return to Lucy'
 };
 document.documentElement.lang = lang;
-document.body.className = `mode-${mode} state-${state}${plain?' plain':''}`;
 const h = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const url = s => `?mode=${mode}&lang=${lang}&state=${s}${plain?'&plain=1':''}`;
+const url = s => `?mode=${mode}&lang=${lang}&state=${s}${craft==='spread'?'&craft=spread':''}${plain?'&plain=1':''}`;
+// A bare review URL cannot invent a saved version in this synthetic session.
+if (state === 'review' && !saved) {
+  state = 'home';
+  history.replaceState(null, '', url('home'));
+}
+document.body.className = `mode-${mode} state-${state} craft-${craft}${plain?' plain':''}`;
 const line = () => customLine || (choice === 'suggested' ? x.line : x.original);
 const savedCopy = lang==='tr' ? {
   title:'Taslak sürüm 2 incelemeye hazır',
@@ -63,7 +69,10 @@ const mobileFocus = `<section class="mobile-focus" aria-label="${x.emailLabel} /
 const task = `<section class="task"><span class="label">${x.work} / EM-204 <span class="status-dot"></span> ${saved?x.saved:x.draft}</span><h1>${x.home}</h1><p>${x.sub}</p><div class="task-name">${x.task}</div><a class="primary" href="${url('edit')}">${x.resume}<b>↗</b></a></section>`;
 const next = `<section class="next"><span class="label">${x.next} / JY-014</span><h3>${x.journey}</h3><p>${x.journeyDesc}</p><span class="next-arrow">↗</span></section>`;
 let content='';
-if(state==='home') content=`<main class="home-grid">${task}${mode==='dossier'?mobileFocus:''}${lucy}<div class="preview-wrap"><div class="preview-label"><span>${x.preview}</span><span>${x.permission}</span></div>${email(true)}</div><div class="signals">${signal}</div><div class="journey-wrap">${journey}</div>${next}</main>`;
+if(state==='home') {
+  const preview=`<div class="preview-wrap"><div class="preview-label"><span>${x.preview}</span><span>${x.permission}</span></div>${email(true)}</div>`;
+  content=`<main class="home-grid">${task}${mode==='dossier'?mobileFocus:''}${craft==='spread'?preview+lucy:lucy+preview}<div class="signals">${signal}</div><div class="journey-wrap">${journey}</div>${next}</main>`;
+}
 if(state==='edit') content=`<main class="flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${saved?x.saved:x.unsaved}</span><h1>${x.editor}</h1><p>${x.editorSub}</p></div><div class="flow-grid"><div class="flow-left"><div class="editor-panel"><div class="editor-top"><span class="label">EM-204 / LINE 01</span><span>${x.draft}</span></div><label for="edit-line">${x.current}</label><div class="old-line">${x.original}</div><div class="editor-suggestion"><span class="label">${x.proposal}</span><strong>${x.line}</strong></div><label for="edit-line">${x.proposed}</label><textarea id="edit-line" rows="3">${h(line())}</textarea><div class="editor-actions"><button id="use" class="secondary-button">${x.use}</button><button id="save" class="primary" disabled>${x.save}<b>↗</b></button><button id="keep" class="text-button">${x.keep}</button></div><p class="simulation">${x.fiction}</p></div>${journey}<div class="edit-context">${signal}</div></div><div class="flow-right"><div class="lucy-edit">${lucy}</div>${email()}</div></div></main>`;
 if(state==='review') content=`<main class="flow review-flow"><div class="flow-head"><a href="${url('edit')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${x.saved}</span><h1>${x.review}</h1><p>${x.reviewSub}</p></div><div class="review-grid"><div class="review-main">${journey}<div class="diff"><div><span class="label">${x.before}</span><p>${x.original}</p></div><div><span class="label">${x.after}</span><p>${h(line())}</p></div></div><div class="unchanged">${x.unchanged}</div><div class="approval"><span class="label">${x.permission}</span><div><button disabled>${x.approve}</button><p>${x.blocked}</p></div><div><button disabled>${x.schedule}</button><p>${x.blocked}</p></div><div><button disabled>${x.send}</button><p>${x.blocked}</p></div></div></div><aside class="review-side">${email(true)}${next}</aside></div></main>`;
 const leaveMarkup=state==='edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">EM-204 / ${x.unsaved}</span><h2 id="leave-title">${leaveText.title}</h2><p id="leave-detail">${leaveText.detail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${leaveText.stay}</button><button type="button" class="text-button" id="leave-discard">${leaveText.discard}</button></div></section>` : '';
