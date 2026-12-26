@@ -32,6 +32,8 @@ One run is one minute, but the script starts the next one at once. In real time,
 
 Seven rules were broken on purpose, one at a time: fair share, the mark for a crashed server, pushes on their way in the weekly limit, stopping in an outage, slowing down after "too fast", cancelled campaigns, and `SEND_MODE` before each call. Each time a test failed. This also found a real mistake: after "too fast" the pace went straight up again.
 
+**Corrected on 2026-12-27 (WP-31e):** "too fast" was heard only when the rest of its handful had answered, or after half a second. With one slow neighbour, about 500 more notifications left at full pace meanwhile. Now it counts the moment it arrives: only what is already on its way still leaves, at most 100. The test now reads the size of every handful instead of measuring time.
+
 ## Not covered
 
 - The real server on Railway, real browsers, and how many notifications a second Google, Apple and Mozilla take from one sender.
