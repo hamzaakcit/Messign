@@ -74,7 +74,8 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
               ? /current_org_id|lookup_site_key_hash/
               : /current_org_id|lookup_key_hash/;
         expect(p.qual ?? '', `${p.tablename}.${p.policyname} USING`).toMatch(bound);
-        if (p.cmd !== 'SELECT') expect(p.with_check ?? '', `${p.tablename}.${p.policyname} WITH CHECK`).toMatch(/current_org_id/);
+        // Postgres has no WITH CHECK for a policy that is only for DELETE: there is no new row to check.
+        if (p.cmd !== 'SELECT' && p.cmd !== 'DELETE') expect(p.with_check ?? '', `${p.tablename}.${p.policyname} WITH CHECK`).toMatch(/current_org_id/);
         expect(p.cmd === 'SELECT' || /current_org_id/.test(p.qual ?? ''), `${p.tablename}.${p.policyname} writes must use the tenant`).toBe(true);
       }
     });

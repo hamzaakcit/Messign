@@ -49,7 +49,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 |---|---|---|---|---|
 | PX-09 (done, ADR-049) | Push inside Journeys | "Send a push" as a step of a journey that starts with a subscription, through the same send gate; a welcome push ready to switch on. Not in a customer's journey: ADR-049 says why | A new subscriber gets the welcome push without anybody doing anything | yes |
 | PX-10 | Cart and product reminders | Reminder after a cart is left, stopped by an order; back in stock and price drop where the shop sends product data | An order cancels the reminder | likely |
-| PX-11 | Pop-up answers start a journey | A form answer starts a journey; one discount code per person instead of one for all | Subscribe on a pop-up, get the code by email, get a reminder before it ends | yes |
+| PX-11 (done, ADR-050) | Pop-up answers start a journey | A form answer starts a journey; one discount code per person instead of one for all | Subscribe on a pop-up, get the code by email, get a reminder before it ends | yes |
 
 ### Stage D: measure and improve
 | WP | Title | What the person gets | Done when | Migration |

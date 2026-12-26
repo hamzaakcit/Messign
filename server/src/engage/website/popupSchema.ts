@@ -122,9 +122,13 @@ const columnsProps = z.object({
 }).strict();
 const countdownProps = z.object({ endsAt: z.string().datetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
 const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'), revealLabel: safeText(100).optional() }).strict();
-const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional() }).strict();
+/** `successWithoutPermission`: what is said instead when the email permission box was left empty, for example that no code will come. */
+const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional(), successWithoutPermission: safeText(300).optional() }).strict();
 const closeButtonProps = z.object({ ariaLabel: safeText(100).optional() }).strict();
 const consentCheckboxProps = z.object({ category: z.enum(CONSENT_CATEGORIES), label: safeText(300), required: z.boolean().optional() }).strict();
+/** The shop asks for permission to send marketing emails (PX-11, ADR-050). Its words are the evidence, so they are the shop's own.
+ * There is no `required` and no "ticked": permission must be free, and it is never assumed. */
+const emailPermissionProps = z.object({ label: safeText(300).refine((s) => s.trim().length > 0, 'say what the visitor agrees to') }).strict();
 /** Added in Phase 8C for the multi_step format (documented schema extension, phase8-popups-plan.md §4):
  * one `step` per screen of a multi-step campaign. The renderer shows exactly one step at a time, moved
  * between by `next_step`/`previous_step` button actions; a `step` outside a multi_step campaign's root
@@ -158,6 +162,7 @@ const popupNode: z.ZodType<PopupNode> = z.lazy(() => z.discriminatedUnion('type'
   z.object({ id: nodeId, type: z.literal('coupon_code'), props: couponProps, responsive, name: editorName }).strict(),
   z.object({ id: nodeId, type: z.literal('close_button'), props: closeButtonProps, responsive, name: editorName }).strict(),
   z.object({ id: nodeId, type: z.literal('consent_checkbox'), props: consentCheckboxProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('email_permission'), props: emailPermissionProps, responsive, name: editorName }).strict(),
   // `children` is optional here (an absent key means "none"), matching this file's own `PopupNode` type
   // above and the editor's adapter (`craftSchema.ts`), which never serializes an empty container's
   // children as `[]` — only ever omits the key. A required array here would reject every saved campaign
@@ -178,7 +183,7 @@ export type PopupDesignDocument = z.infer<typeof popupDesignDocumentSchema>;
 export interface PopupDesignIssue { path: string; message: string }
 export type PopupDesignResult = { ok: true; document: PopupDesignDocument } | { ok: false; errors: PopupDesignIssue[] };
 
-const FORM_ALLOWED_CHILD_TYPES = new Set(['input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'button', 'text', 'heading']);
+const FORM_ALLOWED_CHILD_TYPES = new Set(['input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'email_permission', 'button', 'text', 'heading']);
 
 const pathOf = (p: Array<string | number>) => p.map((x) => (typeof x === 'number' ? `[${x}]` : `.${x}`)).join('').replace(/^\./, '') || '(root)';
 

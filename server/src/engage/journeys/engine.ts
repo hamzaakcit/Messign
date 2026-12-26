@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { beforeCodeEndsOn, codePayloadOn, giveCodeOn } from '../codes/codes.js';
 import { withEngageScheduler, withEngageTenant } from '../db.js';
 import { errorFields, logError } from '../log.js';
 import { canonical } from '../messaging/messages.js';
@@ -24,6 +25,8 @@ export { drawCohort } from './enroll.js';
  *     -> triggerApiJourney: enroll once per idempotency key
  *   a browser subscribes to push (PX-09)
  *     -> startPushJourneys (pushJourney.ts): enroll that browser, which is no customer
+ *   someone sends the form of a pop-up (PX-11)
+ *     -> startPopupJourneys (popupJourney.ts): enroll the customer that the answer belongs to
  *   due enrollment (next_run_at <= now)
  *     -> runEnrollment: exit check, then steps until one has to wait or the journey ends
  *
@@ -48,6 +51,9 @@ const KEY_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const MAX_TRIGGER_AGE_MS = 24 * 3600_000;
 /** A run that fails unexpectedly is tried again this much later. */
 export const RETRY_DELAY_MS = 5 * 60_000;
+/** While a code list is empty, whoever waits for a code is tried again this often, for this long after they began to wait. */
+export const CODE_RETRY_MS = 60 * 60_000;
+export const CODE_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
 const MAX_EVENTS_SCANNED = 500;
 
 export class JourneyTriggerError extends Error {
@@ -266,7 +272,9 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         // after the cart changed); later steps count from when the previous one finished.
         const startedAt = i === 0 ? new Date(Math.min(e.entered_at.getTime(), now.getTime())) : now;
         const minutes = step.type === 'delay' ? step.minutes : step.type === 'wait_until' ? step.timeout_minutes : null;
-        const wakeAt = minutes === null ? null : new Date(startedAt.getTime() + minutes * 60_000);
+        const list = step.type === 'wait_code_end' && e.cohort === 'treatment' ? await currentCodeList(c, orgId, e) : null;
+        const wakeAt = step.type === 'wait_code_end' ? list && await beforeCodeEndsOn(c, orgId, list, e.profile_id!, step.days_before, step.at_local_time)
+          : minutes === null ? null : new Date(startedAt.getTime() + minutes * 60_000);
         s = (await c.query<StepRow>(
           `INSERT INTO engage.enrollment_steps (organization_id, enrollment_id, step_id, step_type, started_at, wake_at)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING status, started_at, wake_at, next_step`,
@@ -313,6 +321,29 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         await done('elapsed', defaultNext(def.steps, i));
         continue;
       }
+      if (step.type === 'code') {
+        if (e.cohort === 'holdout') { await done('held_out', defaultNext(def.steps, i)); continue; }
+        const given = await giveCodeOn(c, orgId, step.list, e.profile_id!, now);
+        if (given === 'none_left') {
+          // The shop can still add codes: whoever was promised one gets it then.
+          if (now.getTime() - s.started_at.getTime() < CODE_GIVE_UP_MS) return wait(step.id, new Date(now.getTime() + CODE_RETRY_MS));
+          await done('none_left', null);
+          return end('failed', 'no_codes_left');
+        }
+        await done(given, given === 'ended' ? null : defaultNext(def.steps, i));
+        if (given === 'ended') return end('exited', 'code_ended');
+        continue;
+      }
+      if (step.type === 'wait_code_end') {
+        if (e.cohort === 'holdout') { await done('held_out', defaultNext(def.steps, i)); continue; }
+        if (!s.wake_at || s.wake_at <= s.started_at) {
+          await done('too_late', null);
+          return end('exited', 'too_late_for_reminder');
+        }
+        if (now < s.wake_at) return wait(step.id, s.wake_at);
+        await done('elapsed', defaultNext(def.steps, i));
+        continue;
+      }
       // wait_until: an event that happened between the start of the step and its deadline continues the journey.
       const evs = await eventsSince([step.event], s.started_at, s.wake_at);
       if (evs.some((ev) => matches(step.filter, { ...base, event: ev.properties }))) {
@@ -332,6 +363,16 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
 
 type MessageStep = Extract<JourneyStep, { type: 'message' }>;
 
+/** The list of the last code step that this enrollment went through. */
+async function currentCodeList(c: Tx, orgId: string, e: EnrollmentRow): Promise<string | null> {
+  if (!e.definition.steps.some((s) => s.type === 'code')) return null;
+  const stepId = (await c.query<{ step_id: string }>(
+    `SELECT step_id FROM engage.enrollment_steps WHERE organization_id = $1 AND enrollment_id = $2 AND step_type = 'code' AND status = 'done' AND outcome IN ('given', 'already_given')
+      ORDER BY id DESC LIMIT 1`, [orgId, e.id])).rows[0]?.step_id;
+  const step = e.definition.steps.find((s) => s.id === stepId);
+  return step?.type === 'code' ? step.list : null;
+}
+
 /**
  * Creates the message of a message step, in the run's transaction. The idempotency key is the enrollment and the step,
  * so even a step whose recording was lost could not create a second message. The account is the tenant's one active
@@ -345,9 +386,11 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
     `SELECT id FROM engage.channel_accounts WHERE organization_id = $1 AND channel = $2 AND status = 'active' ORDER BY created_at LIMIT 2`, [orgId, channel])).rows;
   if (accounts.length === 0) return { failed: `no_${channel}_account` };
   if (accounts.length > 1) return { failed: `${channel}_account_ambiguous` };
+  const list = await currentCodeList(c, orgId, e);
+  const payload = list ? { ...e.payload, ...await codePayloadOn(c, orgId, list, e.profile_id!) } : e.payload;
   const input = {
     profileId: e.profile_id!, templateId: t.id, version: step.template_version, purpose: step.purpose,
-    channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload: e.payload, bulk: e.is_bulk,
+    channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload, bulk: e.is_bulk,
   };
   const { message } = channel === 'whatsapp' ? await createWhatsappTemplatedMessageOn(c, orgId, input) : await createTemplatedMessageOn(c, orgId, input);
   return { messageId: message.id };

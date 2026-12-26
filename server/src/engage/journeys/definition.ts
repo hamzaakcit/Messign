@@ -6,17 +6,27 @@ import { z } from 'zod';
  *
  *   trigger    event {event, filter?} | api | date_attribute {attribute, offset_days, at_local_time} |
  *              segment {segment, segment_version, every_days, at_local_time} (scheduled, WP-36) |
- *              push_subscribed {website} (a browser subscribed to push there, PX-09)
+ *              push_subscribed {website} (a browser subscribed to push there, PX-09) |
+ *              popup_answered {website, popup} (someone sent the form of that pop-up, PX-11)
  *   exit_when  events that end an enrollment early (for example order_completed for cart abandonment)
  *   re_entry   never (a profile enters once) | after_exit (again once its previous enrollment has ended); a date_attribute
  *              journey must use after_exit, because the same customer's occasion comes back every year (WP-25)
  *   holdout_percent  share of enrollments that run every step but get no message (default 10, D-11)
  *   steps      delay · wait_until {event, filter?, timeout, on_timeout} · branch {branches[], otherwise} ·
- *              message {channel email|whatsapp, template key, version?, purpose} · push {title, body?, url?, icon?, image?} · exit
+ *              message {channel email|whatsapp, template key, version?, purpose} · push {title, body?, url?, icon?, image?} ·
+ *              code {list} · wait_code_end {days_before, at_local_time} · exit
  *
  * A push_subscribed journey runs for a browser, not for a customer (PX-09, ADR-049): nothing is known but the subscription.
  * So it has only delay, push and exit steps, no exit_when and no holdout (there are no orders to compare). The other journeys
  * run for a customer and cannot push: which browser is a customer's is known only from an address someone typed in a form.
+ *
+ * A popup_answered journey runs for the customer that the answer belongs to (PX-11, ADR-050). It knows no more than that: what was
+ * typed is not in the payload, because anybody can type anything next to somebody else's address. No holdout: whoever left an
+ * address for something is waiting for it.
+ *
+ * code gives the customer a discount code of their own from a list; the messages after it can say it (payload.code) and its last
+ * day (payload.code_ends). wait_code_end waits until so many days before that last day; when that moment is already over, the
+ * journey ends, because a reminder would come together with the code.
  *
  * Branch conditions may also read the customer's channels at that moment (WP-40b), so a journey can say "WhatsApp if the
  * customer can get it, otherwise email":
@@ -81,6 +91,7 @@ const trigger = z.discriminatedUnion('type', [
     at_local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM'),
   }).strict(),
   z.object({ type: z.literal('push_subscribed'), website: z.string().uuid('must be the id of a website') }).strict(),
+  z.object({ type: z.literal('popup_answered'), website: z.string().uuid('must be the id of a website'), popup: z.string().uuid('must be the id of a pop-up') }).strict(),
 ]);
 
 const page = z.string().min(1).max(2000);
@@ -103,6 +114,11 @@ const step = z.discriminatedUnion('type', [
   z.object({
     id: stepId, type: z.literal('push'), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(2000).optional(),
     url: page.optional(), icon: page.optional(), image: page.optional(), next,
+  }).strict(),
+  z.object({ id: stepId, type: z.literal('code'), list: z.string().uuid('must be the id of a code list'), next }).strict(),
+  z.object({
+    id: stepId, type: z.literal('wait_code_end'), days_before: z.number().int().min(0).max(60),
+    at_local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM'), next,
   }).strict(),
   z.object({ id: stepId, type: z.literal('exit') }).strict(),
 ]);
@@ -164,13 +180,15 @@ export function validateDefinition(input: unknown): DefinitionResult {
     return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
   const forBrowser = parsed.data.trigger.type === 'push_subscribed';
-  const d: JourneyDefinition = { ...parsed.data, holdout_percent: parsed.data.holdout_percent ?? (forBrowser ? 0 : DEFAULT_HOLDOUT_PERCENT) };
+  const forAnswer = parsed.data.trigger.type === 'popup_answered';
+  const d: JourneyDefinition = { ...parsed.data, holdout_percent: parsed.data.holdout_percent ?? (forBrowser || forAnswer ? 0 : DEFAULT_HOLDOUT_PERCENT) };
   const errors: DefinitionIssue[] = [];
 
   if (forBrowser) {
     if (d.exit_when.length) errors.push({ path: 'exit_when', message: 'a journey for new push subscribers knows no customer events, so it cannot stop on one' });
     if (d.holdout_percent > 0) errors.push({ path: 'holdout_percent', message: 'a journey for new push subscribers has no orders to compare, so the holdout must be 0' });
   }
+  if (forAnswer && d.holdout_percent > 0) errors.push({ path: 'holdout_percent', message: 'whoever answers a pop-up waits for what it promised, so the holdout must be 0' });
   d.steps.forEach((s, i) => {
     if (forBrowser && !['delay', 'push', 'exit'].includes(s.type)) {
       errors.push({ path: `steps[${i}]`, message: 'a journey for new push subscribers knows the browser, not the customer: it can wait, send a push and end' });
@@ -223,11 +241,33 @@ export function validateDefinition(input: unknown): DefinitionResult {
   visit(d.steps[0]!.id);
   if (cycleAt) return { ok: false, errors: [{ path: 'steps', message: `the steps loop back to "${cycleAt}"; journeys must not loop` }] };
   d.steps.forEach((s, i) => { if (!colour.has(s.id)) errors.push({ path: `steps[${i}]`, message: `step "${s.id}" can never be reached` }); });
+  // A reminder needs a code to remind of, on every way that leads to it.
+  d.steps.forEach((s, i) => {
+    if (s.type === 'wait_code_end' && codeListsBefore(d.steps, s.id).includes(null)) errors.push({ path: `steps[${i}]`, message: 'needs a step before it that gives a code' });
+  });
   if (errors.length) return { ok: false, errors };
 
   const templates = d.steps.flatMap((s) => (s.type === 'message' ? [{ key: s.template, version: s.template_version ?? null, stepId: s.id, channel: s.channel }] : []));
   const segments = d.trigger.type === 'segment' ? [{ key: d.trigger.segment, version: d.trigger.segment_version }] : [];
   return { ok: true, definition: d, templates, segments };
+}
+
+/**
+ * The code list that is in force when a step begins: that of the last code step before it, for each way that leads there. Null
+ * stands for a way without one.
+ */
+export function codeListsBefore(steps: readonly JourneyStep[], stepId: string): Array<string | null> {
+  const out = new Set<string | null>();
+  const seen = new Set<string>();
+  const visit = (i: number, list: string | null): void => {
+    const s = steps[i]!;
+    if (s.id === stepId) { out.add(list); return; }
+    if (seen.has(`${s.id}:${list}`)) return;
+    seen.add(`${s.id}:${list}`);
+    for (const next of successors(steps, i)) visit(steps.findIndex((x) => x.id === next), s.type === 'code' ? s.list : list);
+  };
+  visit(0, null);
+  return [...out];
 }
 
 /** Does a condition read the customer's channels (consent.* or reachable.*)? Only then does the engine look them up. */

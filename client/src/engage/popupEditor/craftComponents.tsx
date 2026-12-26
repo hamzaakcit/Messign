@@ -126,6 +126,11 @@ const ConsentCheckbox: UserComponent<{ label?: string; category?: string }> = (p
 );
 ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'website_marketing', label: 'I agree to receive marketing messages' }, rules: rulesForComponentType() };
 
+const EmailPermission: UserComponent<{ label?: string }> = (props) => (
+  <label {...useDrawn('email_permission', props, 'ms-checkbox-row')} onClick={stay}><input type="checkbox" {...inert} /><span>{props.label ?? 'I want to receive marketing emails'}</span></label>
+);
+EmailPermission.craft = { displayName: 'Email Permission', props: { label: 'I want to receive marketing emails' }, rules: rulesForComponentType() };
+
 const Container: UserComponent<{ children?: React.ReactNode; background?: string; color?: string; borderRadius?: number; padding?: number }> = (props) => {
   const { id } = useNode();
   const { format } = useCanvas();
@@ -200,6 +205,7 @@ export const CRAFT_RESOLVER: Record<string, UserComponent> = {
   coupon_code: CouponCode,
   close_button: CloseButton,
   consent_checkbox: ConsentCheckbox,
+  email_permission: EmailPermission,
   container: Container,
   columns: Columns,
   form: FormComponent,

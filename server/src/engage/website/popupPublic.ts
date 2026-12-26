@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
+import { requestJourneyTick } from '../journeys/journeyJob.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
@@ -408,6 +409,7 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     const spec = leadSpecFor(live.document);
     const validated = validateLeadFields(spec, rawFields as Record<string, unknown>);
     const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, submitter, validated);
+    if (result.started) requestJourneyTick();
     send(res, { status: 200, body: { leadId: result.leadId, created: result.created } });
   } catch (err) {
     if (err instanceof WebsiteError) return void send(res, codeReply(err.status, err.message, err.code));

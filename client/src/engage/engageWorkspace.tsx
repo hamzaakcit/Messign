@@ -12,6 +12,7 @@ import { CampaignPanel, CampaignsSection, NewCampaignPanel } from './CampaignsVi
 import { CustomerDetailPage } from './CustomerDetailPage';
 import { NewCustomerPanel } from './NewCustomerPanel';
 import { CustomersSection } from './CustomersPage';
+import { CodeListsPanel } from './CodeListsView';
 import { JourneyEditPanel, JourneyPanel, JourneysSection } from './JourneysView';
 import { NewSegmentPanel, SegmentPanel, SegmentsSection } from './SegmentsView';
 import { NewTemplatePanel, TemplatePanel, TemplatesSection } from './TemplatesView';
@@ -38,6 +39,7 @@ export type Panel =
   | { kind: 'journey'; id: string }
   | { kind: 'journey-new' }
   | { kind: 'journey-version'; id: string; from: number }
+  | { kind: 'code-lists' }
   | { kind: 'campaign'; id: string }
   | { kind: 'campaign-new'; templateId?: string }
   | { kind: 'segment'; id: string }
@@ -73,6 +75,7 @@ const TITLES: Record<Exclude<Panel, null>['kind'], string> = {
   journey: 'Journey',
   'journey-new': 'New journey',
   'journey-version': 'New journey version',
+  'code-lists': 'Discount codes',
   campaign: 'Campaign',
   'campaign-new': 'New campaign',
   segment: 'Segment',
@@ -83,7 +86,7 @@ const TITLES: Record<Exclude<Panel, null>['kind'], string> = {
   visitor: 'Visitor',
 };
 const PANEL_WIDTH: Record<Exclude<Panel, null>['kind'], number> = {
-  customer: 900, 'customer-new': 760, journey: 900, 'journey-new': 960, 'journey-version': 960, campaign: 900, 'campaign-new': 860, segment: 900, 'segment-new': 900, template: 900, 'template-new': 800, 'copy-drafts': 860, visitor: 760,
+  customer: 900, 'customer-new': 760, journey: 900, 'journey-new': 960, 'journey-version': 960, 'code-lists': 760, campaign: 900, 'campaign-new': 860, segment: 900, 'segment-new': 900, template: 900, 'template-new': 800, 'copy-drafts': 860, visitor: 760,
 };
 
 export const TILE_BTN =
@@ -211,7 +214,7 @@ export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace })
   const { tab, open } = workspace;
   const userId = useAuthStore((state) => state.user?.id);
   if (tab === 'customers') return <CustomersSection onOpen={(id) => open({ kind: 'customer', id })} onNew={workspace.isAdmin ? () => open({ kind: 'customer-new' }) : undefined} />;
-  if (tab === 'journeys') return <JourneysSection onOpen={(id) => open({ kind: 'journey', id })} onNew={() => open({ kind: 'journey-new' })} />;
+  if (tab === 'journeys') return <JourneysSection onOpen={(id) => open({ kind: 'journey', id })} onNew={() => open({ kind: 'journey-new' })} onCodes={() => open({ kind: 'code-lists' })} />;
   if (tab === 'campaigns') return <CampaignsSection onOpen={(id) => open({ kind: 'campaign', id })} onNew={() => open({ kind: 'campaign-new' })} />;
   if (tab === 'segments') return <SegmentsSection onOpen={(id) => open({ kind: 'segment', id })} onNew={() => open({ kind: 'segment-new' })} />;
   if (tab === 'templates') return <TemplatesSection onOpen={(id) => open({ kind: 'template', id })} onNew={() => open({ kind: 'template-new' })} onDrafts={() => open({ kind: 'copy-drafts' })} />;
@@ -281,6 +284,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       case 'journey': return <JourneyPanel id={p.id} onNewVersion={(from) => show('journeys', { kind: 'journey-version', id: p.id, from })} />;
       case 'journey-new': return <JourneyEditPanel onSaved={(id) => { void refreshAll(); show('journeys', { kind: 'journey', id }); }} />;
       case 'journey-version': return <JourneyEditPanel journeyId={p.id} from={p.from} onSaved={(id) => { void refreshAll(); show('journeys', { kind: 'journey', id }); }} />;
+      case 'code-lists': return <CodeListsPanel isAdmin={workspace.isAdmin} />;
       case 'campaign': return <CampaignPanel id={p.id} isAdmin={workspace.isAdmin} />;
       case 'campaign-new': return (
         <NewCampaignPanel

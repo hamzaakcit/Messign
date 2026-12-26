@@ -842,13 +842,25 @@ export interface PopupCampaignStats {
   assistedLeadCount: number;
   assistedByOtherCampaigns: PopupCampaignAssist[];
 }
+/** What became of a form's email permission box (PX-11). Null: the form had none. */
+export type EmailPermission = 'given' | 'already_given' | 'not_ticked' | 'no_address' | 'unsubscribed';
 export interface PopupLead {
   id: string;
   versionId: string;
   profileId: string;
   fields: Record<string, string | boolean>;
   createdAt: string;
+  emailPermission: EmailPermission | null;
 }
+/** The journey that sends a discount code to whoever answers a pop-up. `asks`: what its form asks for. */
+export interface SignupCode { asks: { email: boolean; permission: boolean }; journey: { id: string; running: boolean } | null; entered: number; codes: number }
+export const signupCodeKey = (installationId: string, campaignId: string) => ['engage', 'website', 'popup-campaigns', installationId, campaignId, 'signup-code'] as const;
+const signupCodePath = (installationId: string, campaignId: string) =>
+  `/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/signup-code`;
+export const getSignupCode = (installationId: string, campaignId: string): Promise<SignupCode> => fetchAPI<SignupCode>(signupCodePath(installationId, campaignId));
+/** Makes the emails that are missing and the journey, as drafts. */
+export const setUpSignupCode = (installationId: string, campaignId: string, input: { listId: string; reminderDays: number | null }): Promise<SignupCode> =>
+  fetchAPI<SignupCode>(signupCodePath(installationId, campaignId), { method: 'POST', body: JSON.stringify(input) });
 
 export interface PopupStatsDay {
   date: string;

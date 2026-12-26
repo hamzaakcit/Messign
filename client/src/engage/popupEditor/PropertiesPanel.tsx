@@ -181,10 +181,13 @@ function RegistryFields({
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
             {groupFields.map((field) => (
-              <GenericField
-                key={field.key} field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
-                testIdBase={`prop-${type}`} installationId={installationId}
-              />
+              <div key={field.key}>
+                <GenericField
+                  field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
+                  testIdBase={`prop-${type}`} installationId={installationId}
+                />
+                {field.hint && <p className="mt-1 text-xs text-app-muted">{field.hint}</p>}
+              </div>
             ))}
           </PropertyGroup>
         );

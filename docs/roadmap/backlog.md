@@ -53,7 +53,7 @@
 | WP-34 | Business-start dry run: onboard a fresh synthetic tenant from zero using only the kit | P0 | W13 | done locally (2026-12-25, `docs/quality/business-start-dry-run-wp34.md`; the kill switch on Railway, a real domain and a real email account are owner steps) | ≤ 1 working day; gates 4–8 evidenced |
 | WP-41 | API keys for a shop: an operator script to create, list and revoke them (before, only by hand over HTTP, as platform admin; found by WP-34) | P1 | — | done (2026-12-26, `npm run engage:api-key`; no Settings screen) | The kit's part 9 needs no hand-made HTTP call |
 | WP-42 | Sending pace: more than 200 messages a minute, and a fair share for each shop (found by WP-34) | P1 | — | done (2026-12-26, ADR-044, `docs/quality/sending-pace-wp42.md`; needs migration 173, and `max_per_second` on each real account) | 100,000 messages leave well inside 24 hours; one shop's campaign does not delay another shop's cart reminder |
-| WP-43 | From pop-up sign-up to email permission, with evidence (found by WP-34; legal answer first **[LC]**; belongs with PX-11) | P2 | — | proposed | A sign-up can be mailed, or the screen says plainly why not |
+| WP-43 | From pop-up sign-up to email permission, with evidence (found by WP-34; legal answer first **[LC]**; belongs with PX-11) | P2 | — | done with PX-11 (ADR-050); legal answer D-19 still open | A sign-up can be mailed, or the screen says plainly why not |
 
 ## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)
 
@@ -84,7 +84,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-11 (PX-10 waits for shop events).
+Detail: `popup-push-journey-roadmap.md`. Next: PX-13 or PX-14 (PX-10 and PX-12 wait for shop events).
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-11 (PX-10 waits for shop event
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | done (ADR-048; migration 177 before the merge) | The screen shows where people drop out |
 | PX-09 | Push as a journey step; welcome push | P1 | done (ADR-049; migration 178 before the merge; only in journeys that start with a subscription) | A new subscriber gets the welcome push by itself |
 | PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |
-| PX-11 | A pop-up answer starts a journey; one code per person | P2 | todo | Subscribe, get the code, get a reminder |
+| PX-11 | A pop-up answer starts a journey; one code per person | P2 | done (ADR-050; migration 179 before the merge; legal check D-19 before a real shop) | Subscribe, get the code, get a reminder |
 | PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |
 | PX-13 | A/B test for push | P2 | todo | No winner is named on chance |
 | PX-14 | Real-device checks | P1 | todo | Every supported browser has a date and a device |
