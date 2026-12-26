@@ -2,6 +2,10 @@
 
 **Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
 
+## Second work-object proof · 2026-12-26
+
+The [journey work study and source-matched EN/TR captures](./evidence/sprint-06/refine/study/decision-desk-v2/JOURNEY_WORK_STUDY.md) test the same Paper grammar on a selected wait step instead of an email. Active v1, unsaved draft, saved v2, review, approval and activation are distinct. The 24/48-hour values are synthetic; Lucy makes no performance claim. Thirty-two responsive states, keyboard choice, unsaved exit, cross-links and twelve axe states passed locally. The route design is coherent without a photograph, but Messign distinctiveness and comprehension are unvalidated. Final visual baseline, Sprint 07, production UI and merge remain open.
+
 ## Working Folio workbench and review order · 2026-12-26
 
 The isolated `craft=spread` edit view puts the editable line beside a live email, with Lucy's evidence following the artifact. Review leads with the v1/v2 difference, then unchanged context, journey reference, and separately explained disabled actions. [Critical review and source-matched EN/TR evidence](./evidence/sprint-06/refine/study/decision-desk-v2/WORKBENCH_REVIEW.md) include 24 responsive states and 12 axe results. No second work type, native zoom, screen reader, physical device, or participant comprehension evidence yet. This is not founder approval of the final visual baseline.

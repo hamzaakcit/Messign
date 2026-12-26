@@ -1,0 +1,137 @@
+// Sprint 06 isolated visual prototype. All work and records below are synthetic.
+const q = new URLSearchParams(location.search);
+const lang = q.get('lang') === 'tr' ? 'tr' : 'en';
+const plain = q.get('plain') === '1';
+const key = 'lucy-journey-study-v2';
+if (q.get('reset') === '1') sessionStorage.removeItem(key);
+const saved = sessionStorage.getItem(key) === '48';
+let state = ['home', 'edit', 'review'].includes(q.get('state')) ? q.get('state') : 'home';
+const link = s => `journey.html?lang=${lang}&state=${s}${plain?'&plain=1':''}`;
+if (state === 'review' && !saved) {
+  state = 'home';
+  history.replaceState(null, '', link('home'));
+}
+// This bounded v2 study has no v3 editor. Do not present a saved v2 as a fresh unsaved draft.
+if (state === 'edit' && saved) {
+  state = 'review';
+  history.replaceState(null, '', link('review'));
+}
+document.documentElement.lang = lang;
+document.body.className = `journey-study journey-${state}${plain?' plain':''}`;
+const t = {
+  en: {
+    banner:'SPRINT 06 / SECOND WORK TYPE · SYNTHETIC JOURNEY · SIMULATED ACTIONS',
+    nav:['Home','Projects','Customers','Journeys'],
+    home:'The second reminder, reconsidered.', task:'Abandoned cart · Journey JY-014',
+    sub:'Active v1 remains untouched. A draft v2 timing decision is waiting.',
+    resume:'Resume journey draft', back:'Back to Lucy', record:'WORK / 02 · JY-014',
+    active:'ACTIVE V1 · REFERENCE', pending:'DRAFT V2 · NOT ACTIVE', saved:'DRAFT V2 SAVED · SIMULATED',
+    canvas:'Journey map', selected:'SELECTED WAIT', first:'Cart started', wait:'First wait', email:'Email draft', second:'Second wait', reminder:'Second reminder',
+    firstTime:'Timing unchanged', secondTime:'24 hours', alternative:'48 hours',
+    next:'Decision / 02', question:'When should the second reminder wait?',
+    reason:'Version 1 is active, but its results are not mature enough to compare a 24-hour and a 48-hour delay.',
+    limit:'Lucy cannot claim that either timing will perform better.',
+    proposal:'A 48-hour draft is possible. The active journey stays at 24 hours until a separately authorized release.',
+    inspect:'Inspect timing choice', current:'Current active wait', proposed:'Draft wait, chosen by you',
+    source:'What Lucy can inspect', sourceA:'Active journey v1 · cart event, wait, email, second reminder',
+    sourceB:'Email consent and two sandbox message records', sourceC:'Results are immature; no comparative timing conclusion',
+    edit:'Choose a timing for draft v2.', editSub:'This changes only a proposed wait step. It does not activate or send the journey.',
+    choose:'Draft timing', option24:'Keep 24 hours', option48:'Use 48 hours in the draft',
+    noChange:'Choose a different wait to save a new version.', save:'Save draft version', unsaved:'UNSAVED LOCAL CHOICE',
+    discardTitle:'You have an unsaved timing choice', discardDetail:'Returning to Lucy discards the choice in this editor. Active v1 remains unchanged.',
+    stay:'Continue editing', discard:'Discard choice and return',
+    review:'Review journey draft v2.', reviewSub:'Compare the proposed wait with active v1 before any approval or activation.',
+    before:'ACTIVE V1', after:'SAVED DRAFT V2', unchanged:'Cart event, first wait, email content and second reminder remain unchanged.',
+    approve:'Approve draft', activate:'Activate journey', approveReason:'Approval permissions are not connected in this prototype.',
+    activateReason:'Activation requires approval, consent, execution gates and an authorized operator.',
+    savedTitle:'A timing draft is ready for review', savedReason:'The second wait is 48 hours in saved draft v2. Active v1 still uses 24 hours.',
+    savedAction:'Compare journey versions', openEmail:'Open the related email work',
+    fixture:'Still Objects, the timing values and v2 are fictional prototype fixtures. No journey was changed or activated.',
+    evidence:'SOURCE NOTES / AUDIT LIMITS'
+  },
+  tr: {
+    banner:'SPRINT 06 / İKİNCİ İŞ TÜRÜ · KURGUSAL YOLCULUK · SİMÜLE İŞLEMLER',
+    nav:['Ana sayfa','Projeler','Müşteriler','Yolculuklar'],
+    home:'İkinci hatırlatmayı yeniden ele alın.', task:'Terk edilen sepet · Yolculuk JY-014',
+    sub:'Aktif s1 değişmez. Taslak s2 için zaman kararı bekliyor.',
+    resume:'Yolculuk taslağına dön', back:'Lucy’ye dön', record:'İŞ / 02 · JY-014',
+    active:'AKTİF S1 · REFERANS', pending:'TASLAK S2 · AKTİF DEĞİL', saved:'TASLAK S2 KAYDEDİLDİ · SİMÜLE',
+    canvas:'Yolculuk haritası', selected:'SEÇİLİ BEKLEME', first:'Sepet başladı', wait:'İlk bekleme', email:'E-posta taslağı', second:'İkinci bekleme', reminder:'İkinci hatırlatma',
+    firstTime:'Zaman değişmedi', secondTime:'24 saat', alternative:'48 saat',
+    next:'Karar / 02', question:'İkinci hatırlatma ne kadar beklemeli?',
+    reason:'Sürüm 1 aktif, fakat 24 ve 48 saatlik beklemeyi karşılaştırmak için sonuçları henüz yeterince olgun değil.',
+    limit:'Lucy hangi zamanın daha iyi sonuç vereceğini iddia edemez.',
+    proposal:'48 saatlik taslak hazırlanabilir. Ayrı bir yetkili yayın işlemi yapılmadıkça aktif yolculuk 24 saatte kalır.',
+    inspect:'Zaman seçimini incele', current:'Mevcut aktif bekleme', proposed:'Sizin seçtiğiniz taslak bekleme',
+    source:'Lucy’nin inceleyebildiği kayıtlar', sourceA:'Aktif yolculuk s1 · sepet olayı, bekleme, e-posta, ikinci hatırlatma',
+    sourceB:'E-posta izni ve iki test mesajı kaydı', sourceC:'Sonuçlar olgun değil; karşılaştırmalı zaman sonucu yok',
+    edit:'Taslak s2 için bekleme seçin.', editSub:'Yalnızca önerilen bekleme adımı değişir. Yolculuk etkinleşmez veya mesaj göndermez.',
+    choose:'Taslak zamanı', option24:'24 saati koru', option48:'Taslakta 48 saat kullan',
+    noChange:'Yeni sürümü kaydetmek için farklı bir bekleme seçin.', save:'Taslak sürümü kaydet', unsaved:'KAYDEDİLMEMİŞ YEREL SEÇİM',
+    discardTitle:'Kaydedilmemiş zaman seçimi var', discardDetail:'Lucy’ye dönerseniz editördeki seçim atılır. Aktif s1 değişmez.',
+    stay:'Düzenlemeye devam et', discard:'Seçimi at ve dön',
+    review:'Yolculuk taslağı s2’yi inceleyin.', reviewSub:'Onay veya etkinleştirmeden önce önerilen beklemeyi aktif s1 ile karşılaştırın.',
+    before:'AKTİF S1', after:'KAYITLI TASLAK S2', unchanged:'Sepet olayı, ilk bekleme, e-posta içeriği ve ikinci hatırlatma değişmedi.',
+    approve:'Taslağı onayla', activate:'Yolculuğu etkinleştir', approveReason:'Bu prototipte onay yetkileri bağlı değil.',
+    activateReason:'Etkinleştirme için onay, izin, gönderim kapıları ve yetkili kullanıcı gerekir.',
+    savedTitle:'Zaman taslağı incelemeye hazır', savedReason:'Kayıtlı taslak s2’de ikinci bekleme 48 saat. Aktif s1 hâlâ 24 saattir.',
+    savedAction:'Yolculuk sürümlerini karşılaştır', openEmail:'İlgili e-posta işini aç',
+    fixture:'Still Objects, zaman değerleri ve s2 kurgusal prototip verileridir. Yolculuk değiştirilmedi veya etkinleştirilmedi.',
+    evidence:'KAYNAK NOTLARI / DENETİM SINIRLARI'
+  }
+}[lang];
+const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}`;
+const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav aria-label="Workspace"><a class="current" href="${link('home')}">${t.nav[0]}</a><span>${t.nav[1]}</span><span>${t.nav[2]}</span><span>${t.nav[3]}</span></nav><span class="user">HA</span></header>`;
+const waitValue = saved ? t.alternative : t.secondTime;
+function map(value, variant='draft') {
+  return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${variant==='active'?t.active:t.pending}</span></div><div class="route-track"><div class="route-node"><b>01</b><strong>${t.first}</strong></div><div class="route-node"><b>02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></div><div class="route-node"><b>03</b><strong>${t.email}</strong></div><div class="route-node selected-wait"><b>04 / ${t.selected}</b><strong class="wait-value">${value}</strong><small>${t.second}</small></div><div class="route-node"><b>05</b><strong>${t.reminder}</strong></div></div><div class="sheet-foot">JY-014 <span>·</span> ${variant==='active'?t.active:t.pending}</div></section>`;
+}
+const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div></section>`;
+const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${t.next}</span><span>JY-014 / 04</span></div><h2>${saved?t.savedTitle:t.question}</h2><p>${saved?t.savedReason:t.reason}</p><p class="lucy-limit">${saved?t.proposal:t.limit}</p>${saved?`<a href="${link('review')}" class="lucy-action">${t.savedAction} <b>↗</b></a>`:`<p class="journey-proposal">${t.proposal}</p><a href="${link('edit')}" class="lucy-action">${t.inspect} <b>↗</b></a>`}</aside>`;
+let content = '';
+if (state === 'home') content = `<main class="journey-main"><div class="journey-heading"><span class="label">${t.record} <span class="status-dot"></span> ${saved?t.saved:t.pending}</span><h1>${t.home}</h1><p>${t.task}</p><a class="primary" href="${link(saved?'review':'edit')}">${saved?t.savedAction:t.resume}<b>↗</b></a></div><div class="journey-work">${map(saved?t.alternative:t.secondTime)}${note}</div><div class="journey-support">${sources}<a href="${emailLink}" class="related-work"><span class="label">EM-204 / ${t.email}</span><strong>${t.openEmail}</strong><b>↗</b></a></div></main>`;
+if (state === 'edit') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.unsaved}</span><h1>${t.edit}</h1><p>${t.editSub}</p></div><div class="journey-work"><section class="timing-editor"><div class="sheet-head"><span>JY-014 / 04</span><span>${t.pending}</span></div><div class="timing-current"><span class="label">${t.current}</span><strong>${t.secondTime}</strong></div><fieldset><legend>${t.choose}</legend><label class="timing-choice"><input type="radio" name="timing" value="24" checked><span>${t.option24}</span></label><label class="timing-choice"><input type="radio" name="timing" value="48"><span>${t.option48}</span></label></fieldset><p class="timing-limit">${t.limit}</p><button class="primary" id="save-journey" disabled>${t.save}<b>↗</b></button><p class="simulation">${t.fixture}</p></section><div class="journey-preview"><span class="label">${t.canvas} / ${t.pending}</span>${map(t.secondTime)}<div class="journey-reason"><span class="label">LUCY / ${t.next}</span><p>${t.reason}</p></div></div></div>${sources}</main>`;
+if (state === 'review') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.saved}</span><h1>${t.review}</h1><p>${t.reviewSub}</p></div><div class="journey-review"><div class="timing-diff"><div><span class="label">${t.before}</span><strong>${t.secondTime}</strong><small>${t.second}</small></div><div><span class="label">${t.after}</span><strong>${t.alternative}</strong><small>${t.second}</small></div></div><p class="unchanged">${t.unchanged}</p>${map(t.alternative)}<div class="approval"><span class="label">${t.pending}</span><div><button disabled>${t.approve}</button><p>${t.approveReason}</p></div><div><button disabled>${t.activate}</button><p>${t.activateReason}</p></div></div></div>${sources}</main>`;
+const leave = state === 'edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">JY-014 / ${t.unsaved}</span><h2 id="leave-title">${t.discardTitle}</h2><p id="leave-detail">${t.discardDetail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${t.stay}</button><button type="button" class="text-button" id="leave-discard">${t.discard}</button></div></section>` : '';
+document.getElementById('app').innerHTML = nav + content + `<footer>${t.fixture}</footer>` + leave;
+const saveButton = document.getElementById('save-journey');
+if (saveButton) {
+  const choices = [...document.querySelectorAll('input[name="timing"]')];
+  const preview = document.querySelector('.journey-preview .wait-value');
+  const back = document.querySelector('.journey-heading .back');
+  const dialog = document.querySelector('.leave-dialog');
+  const scrim = document.querySelector('.leave-scrim');
+  const background = [...document.getElementById('app').children].filter(el => el !== dialog && el !== scrim);
+  function update() {
+    const value = document.querySelector('input[name="timing"]:checked').value;
+    preview.textContent = value === '48' ? t.alternative : t.secondTime;
+    saveButton.disabled = value !== '48';
+  }
+  function close() {
+    dialog.hidden = scrim.hidden = true;
+    background.forEach(el => el.inert = false);
+    document.body.classList.remove('leave-open');
+    back.focus();
+  }
+  choices.forEach(input => input.addEventListener('change', update));
+  saveButton.addEventListener('click', () => { sessionStorage.setItem(key, '48'); location.href = link('review'); });
+  back.addEventListener('click', e => {
+    if (document.querySelector('input[name="timing"]:checked').value !== '48') return;
+    e.preventDefault(); dialog.hidden = scrim.hidden = false;
+    background.forEach(el => el.inert = true);
+    document.body.classList.add('leave-open');
+    document.getElementById('leave-stay').focus();
+  });
+  document.getElementById('leave-stay').addEventListener('click', close);
+  document.getElementById('leave-discard').addEventListener('click', () => { location.href = link('home'); });
+  document.addEventListener('keydown', e => {
+    if (dialog.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (e.key === 'Tab') {
+      const buttons = [...dialog.querySelectorAll('button')];
+      if (e.shiftKey && document.activeElement === buttons[0]) { e.preventDefault(); buttons.at(-1).focus(); }
+      else if (!e.shiftKey && document.activeElement === buttons.at(-1)) { e.preventDefault(); buttons[0].focus(); }
+    }
+  });
+  update();
+}

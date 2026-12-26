@@ -8,6 +8,10 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
 
+## Second work-object study · 2026-12-26
+
+The isolated [journey work study](./evidence/sprint-06/refine/study/decision-desk-v2/JOURNEY_WORK_STUDY.md) applies Artifact Desk / Paper to a journey timing draft, with an attached Lucy decision, selectable wait, saved v2 comparison and separately blocked approval/activation. Synthetic 24/48-hour values are explicitly labeled; active v1 is not changed. EN/TR source-matched renders cover 32 responsive states, cross-links to the email work, keyboard choice and unsaved exit. Twelve automated accessibility states reported no A/AA violations. Native zoom, screen reader, physical devices, cross-browser and participant comprehension remain open. This is a working candidate, not final visual approval. Sprint 07, production UI and PR merge remain paused.
+
 ## Working Folio workbench checkpoint · 2026-12-26
 
 The [source-matched edit and review pass](./evidence/sprint-06/refine/study/decision-desk-v2/WORKBENCH_REVIEW.md) composes the editable line with the live email on desktop and leads review with the saved version difference. Approve, Schedule, and Send remain disabled with distinct adjacent reasons. EN/TR 24-state responsive capture and 12 automated accessibility states passed. A second work type, native zoom, screen reader, physical device, and participant comprehension remain open. Final visual baseline, Sprint 07, production UI, and PR merge remain paused.

@@ -17,3 +17,5 @@ Working Folio composition study: [`?mode=dossier&craft=spread`](./index.html?mod
 Mobile artifact access follow-up: [critical review and EN/TR source-matched evidence](./DISCLOSURE_REVIEW.md). The full email can be opened after the selected excerpt; `craft=spread` remains an isolated candidate.
 
 Work edit and version review follow-up: [critical review and fresh EN/TR frames](./WORKBENCH_REVIEW.md). The selected field and live email share the desktop workbench; review compares versions before controls.
+
+Second work-object proof: [journey timing study](./journey.html?lang=en&state=home) and [EN/TR critical review](./JOURNEY_WORK_STUDY.md). This is a synthetic 24/48-hour draft decision; active v1 and real execution are untouched. The email Working Folio links to the journey and back.

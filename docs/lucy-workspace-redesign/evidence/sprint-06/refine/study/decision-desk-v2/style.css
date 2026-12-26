@@ -212,3 +212,5 @@
   .craft-spread.state-review .review-main>.journey{order:2}
   .craft-spread.state-review .review-main>.approval{order:3}
 }
+.craft-spread .next-link{margin-left:auto;color:var(--blue);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+@media(max-width:760px){.craft-spread .next-link{display:inline-block;margin:10px 0 0}}
