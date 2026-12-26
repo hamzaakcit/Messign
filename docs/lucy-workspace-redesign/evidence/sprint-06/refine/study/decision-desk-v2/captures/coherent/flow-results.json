@@ -1,0 +1,198 @@
+[
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "email-home",
+    "url": "index.html?mode=dossier&craft=spread&lang=en&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "journey-home",
+    "url": "journey.html?lang=en&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "email-edit",
+    "url": "index.html?mode=dossier&lang=en&state=edit&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "email-review",
+    "url": "index.html?mode=dossier&lang=en&state=review&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "email-saved-home",
+    "url": "index.html?mode=dossier&lang=en&state=home&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "journey-review",
+    "url": "journey.html?lang=en&state=review",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "desktop",
+    "state": "email-return",
+    "url": "index.html?mode=dossier&craft=spread&lang=en&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "email-home",
+    "url": "index.html?mode=dossier&craft=spread&lang=en&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "journey-home",
+    "url": "journey.html?lang=en&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "email-edit",
+    "url": "index.html?mode=dossier&lang=en&state=edit&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "email-review",
+    "url": "index.html?mode=dossier&lang=en&state=review&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "email-saved-home",
+    "url": "index.html?mode=dossier&lang=en&state=home&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "journey-review",
+    "url": "journey.html?lang=en&state=review",
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "viewport": "mobile",
+    "state": "email-return",
+    "url": "index.html?mode=dossier&craft=spread&lang=en&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "email-home",
+    "url": "index.html?mode=dossier&craft=spread&lang=tr&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "journey-home",
+    "url": "journey.html?lang=tr&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "email-edit",
+    "url": "index.html?mode=dossier&lang=tr&state=edit&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "email-review",
+    "url": "index.html?mode=dossier&lang=tr&state=review&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "email-saved-home",
+    "url": "index.html?mode=dossier&lang=tr&state=home&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "journey-review",
+    "url": "journey.html?lang=tr&state=review",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "desktop",
+    "state": "email-return",
+    "url": "index.html?mode=dossier&craft=spread&lang=tr&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "email-home",
+    "url": "index.html?mode=dossier&craft=spread&lang=tr&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "journey-home",
+    "url": "journey.html?lang=tr&state=home",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "email-edit",
+    "url": "index.html?mode=dossier&lang=tr&state=edit&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "email-review",
+    "url": "index.html?mode=dossier&lang=tr&state=review&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "email-saved-home",
+    "url": "index.html?mode=dossier&lang=tr&state=home&craft=spread",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "journey-review",
+    "url": "journey.html?lang=tr&state=review",
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "viewport": "mobile",
+    "state": "email-return",
+    "url": "index.html?mode=dossier&craft=spread&lang=tr&state=home",
+    "overflow": false
+  }
+]

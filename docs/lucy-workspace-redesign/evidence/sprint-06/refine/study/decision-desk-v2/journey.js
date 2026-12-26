@@ -33,7 +33,7 @@ const t = {
     limit:'Lucy cannot claim that either timing will perform better.',
     proposal:'A 48-hour draft is possible. The active journey stays at 24 hours until a separately authorized release.',
     inspect:'Inspect timing choice', current:'Current active wait', proposed:'Draft wait, chosen by you',
-    source:'What Lucy can inspect', sourceA:'Active journey v1 · cart event, wait, email, second reminder',
+    source:'What Lucy can inspect', customerRecord:'Inspect customer record', sourceA:'Active journey v1 · cart event, wait, email, second reminder',
     sourceB:'Email consent and two sandbox message records', sourceC:'Results are immature; no comparative timing conclusion',
     edit:'Choose a timing for draft v2.', editSub:'This changes only a proposed wait step. It does not activate or send the journey.',
     choose:'Draft timing', option24:'Keep 24 hours', option48:'Use 48 hours in the draft',
@@ -63,7 +63,7 @@ const t = {
     limit:'Lucy hangi zamanın daha iyi sonuç vereceğini iddia edemez.',
     proposal:'48 saatlik taslak hazırlanabilir. Ayrı bir yetkili yayın işlemi yapılmadıkça aktif yolculuk 24 saatte kalır.',
     inspect:'Zaman seçimini incele', current:'Mevcut aktif bekleme', proposed:'Sizin seçtiğiniz taslak bekleme',
-    source:'Lucy’nin inceleyebildiği kayıtlar', sourceA:'Aktif yolculuk s1 · sepet olayı, bekleme, e-posta, ikinci hatırlatma',
+    source:'Lucy’nin inceleyebildiği kayıtlar', customerRecord:'Müşteri kaydını incele', sourceA:'Aktif yolculuk s1 · sepet olayı, bekleme, e-posta, ikinci hatırlatma',
     sourceB:'E-posta izni ve iki test mesajı kaydı', sourceC:'Sonuçlar olgun değil; karşılaştırmalı zaman sonucu yok',
     edit:'Taslak s2 için bekleme seçin.', editSub:'Yalnızca önerilen bekleme adımı değişir. Yolculuk etkinleşmez veya mesaj göndermez.',
     choose:'Taslak zamanı', option24:'24 saati koru', option48:'Taslakta 48 saat kullan',
@@ -81,13 +81,13 @@ const t = {
   }
 }[lang];
 const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}`;
-const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav aria-label="Workspace"><a class="current" href="${link('home')}">${t.nav[0]}</a><span>${t.nav[1]}</span><span>${t.nav[2]}</span><span>${t.nav[3]}</span></nav><span class="user">HA</span></header>`;
+const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a href="${emailLink}">${lang==='tr'?'E-posta işi':'Email work'}</a><a class="current" aria-current="page" href="${link('home')}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><a href="${emailLink}&inspect=customer">${t.nav[2]}</a></nav><span class="user">HA</span></header>`;
 const waitValue = saved ? t.alternative : t.secondTime;
 function map(value, variant='draft', showOption=false) {
   const option = showOption ? `<div class="timing-possibility"><span>${t.draftOption}</span><strong>${t.alternative}</strong></div>` : '';
   return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${variant==='active'?t.active:t.pending}</span></div><div class="route-track"><div class="route-node"><b>01</b><strong>${t.first}</strong></div><div class="route-node"><b>02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></div><div class="route-node"><b>03</b><strong>${t.email}</strong></div><div class="route-node selected-wait"><b>04 / ${t.selected}</b><strong class="wait-value">${value}</strong><small>${t.second}</small></div><div class="route-node"><b>05</b><strong>${t.reminder}</strong></div></div>${option}<div class="sheet-foot">JY-014 <span>·</span> ${variant==='active'?t.active:t.pending}</div></section>`;
 }
-const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div></section>`;
+const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div><a class="customer-record" href="${emailLink}&inspect=customer">${t.customerRecord} ↗</a></section>`;
 const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${t.next}</span><span>JY-014 / 04</span></div><h2>${saved?t.savedTitle:t.question}</h2><p>${saved?t.savedReason:t.reason}</p><p class="lucy-limit">${saved?t.proposal:t.limit}</p>${saved?`<a href="${link('review')}" class="lucy-action">${t.savedAction} <b>↗</b></a>`:`<p class="journey-proposal">${t.proposal}</p><a href="${link('edit')}" class="lucy-action">${t.inspect} <b>↗</b></a>`}</aside>`;
 let content = '';
 if (state === 'home') content = `<main class="journey-main"><div class="journey-heading"><span class="label">${t.record} <span class="status-dot"></span> ${saved?t.saved:t.pending}</span><h1>${t.home}</h1><p>${t.task}</p><a class="primary" href="${link(saved?'review':'edit')}">${saved?t.savedAction:t.resume}<b>↗</b></a></div><div class="journey-work">${map(saved?t.alternative:t.secondTime,'draft',!saved)}${note}</div><div class="journey-support">${sources}<a href="${emailLink}" class="related-work"><span class="label">EM-204 / ${t.email}</span><strong>${t.openEmail}</strong><b>↗</b></a></div></main>`;

@@ -428,3 +428,7 @@ A desktop-only marker places `POSSIBLE DRAFT WAIT · 48 hours` within the select
 ## Sprint 06 holistic flow critique · 2026-12-26
 
 The Home, Edit and Review states of the email Working Folio and synthetic journey were re-rendered together. The separate neutral `NOT SELECTED` row addresses the misleading blue 48-hour possibility inside the selected 24-hour step. Journey edit announces unsaved/reverted state to assistive technology. Email retains the stronger expressive artifact; journey still risks looking like a polished schematic, and Messign recognition without photography/wordmark is not validated. See `evidence/sprint-06/refine/study/decision-desk-v2/HOLISTIC_QUALITY_REVIEW.md`. This is not final visual baseline approval.
+
+## Sprint 06 integrated Paper workspace · 2026-12-27
+
+An integrated EN/TR desktop and mobile pass now makes Email work and Journey work two named, directly reachable objects. Saved email Home moves to version review; customer evidence is reachable from journey on mobile. The stage-by-stage review in `evidence/sprint-06/refine/study/decision-desk-v2/COHERENT_WORKSPACE_REVIEW.md` judges continuity materially stronger while the email remains the visually stronger artifact and the journey map remains schematic. This is one candidate package, not final owner acceptance or production navigation approval.

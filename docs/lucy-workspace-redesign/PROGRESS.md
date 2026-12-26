@@ -334,3 +334,7 @@ The isolated email and journey prototypes were checked at 720 × 450 equivalent 
 ## Sprint 06 short viewport and accessibility-tree review · 2026-12-27
 
 The EN/TR email and journey Home/Edit/Review prototypes were checked at a 720 × 450 responsive viewport: 12 states without horizontal overflow; journey Resume remained in the first frame. Six journey editor accessibility-tree states exposed named radio controls and localized polite status text across 24 → 48 → 24. Details and raw evidence: `evidence/sprint-06/refine/study/decision-desk-v2/REFLOW_AX_REVIEW.md`. Headless Ctrl+Plus did not perform native browser zoom. Real zoom, human screen reader and comprehension remain open. Final visual baseline and Sprint 07 remain paused.
+
+## Sprint 06 integrated two-work-object pass · 2026-12-27
+
+The isolated Paper email and journey studies now expose a shared EN/TR work navigation on desktop and 320 px mobile. A journey customer source opens the same synthetic inspector; the saved email Home action enters Review rather than reopening a fresh editor. The complete Home → cross-work → edit → review → return loop passed 28 state observations, alongside 24 email and 32 journey state captures and 24 automated axe samples. Source-matched review and limits: `evidence/sprint-06/refine/study/decision-desk-v2/COHERENT_WORKSPACE_REVIEW.md`. Final visual baseline, real comprehension/accessibility gates and Sprint 07 remain open.
