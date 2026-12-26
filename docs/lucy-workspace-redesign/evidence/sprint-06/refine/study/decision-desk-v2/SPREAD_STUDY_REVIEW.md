@@ -41,3 +41,7 @@ The shared page makes the selected copy and Lucy's reasoning easier to compare a
 The current test environment did not run native 200% browser zoom, a screen reader, physical touch/keyboard, cross-browser checks, or participant comprehension. The 720 × 450 frame is a reflow approximation only. The prototype uses session storage, not durable tenant data. It does not verify real AI generation, authorization, approval, scheduling, sending, or provider behavior.
 
 **Recommendation:** Keep this as a stronger composition candidate for owner critique alongside the prior Dossier. Do not promote it to the final visual baseline on the strength of layout and automated checks alone. The next gate is owner visual critique of the complete EN/TR flow, followed by native zoom, assistive technology, physical-device, and comprehension evidence before final Sprint 06 acceptance.
+
+## Working Folio artifact access pass · 2026-12-26
+
+The earlier critique above describes the first spread source. [The new source-matched disclosure review](./DISCLOSURE_REVIEW.md) records the follow-up. On mobile, the complete email is an optional native disclosure after the visible selected line and Lucy decision; desktop keeps the full email visible. The photograph-hidden desktop page uses the title and selected line as the anchor. EN/TR original frames, raw metrics, and axe results are in [captures/disclosure/](./captures/disclosure/). This remains a comparison candidate, not a final visual baseline.

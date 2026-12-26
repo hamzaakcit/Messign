@@ -41,16 +41,33 @@ const fs = require('fs');
         }
         const m = await page.evaluate(() => {
           const rect = s => { const e = document.querySelector(s); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; };
-          return { overflow: document.documentElement.scrollWidth > innerWidth, task: rect('.task'), selectedLine: rect(innerWidth <= 760 ? '.mobile-focus .focus-current p' : '.preview-wrap .email-selected'), decision: rect(innerWidth <= 760 ? '.mobile-focus .focus-decision strong' : '.home-grid>.lucy .lucy-proposal'), action: rect(innerWidth <= 760 ? '.mobile-focus .focus-decision a' : '.task .primary'), bodyHeight: document.body.scrollHeight };
+          return { overflow: document.documentElement.scrollWidth > innerWidth, task: rect('.task'), selectedLine: rect(innerWidth <= 760 ? '.mobile-focus .focus-current p' : '.preview-wrap .email-selected'), decision: rect(innerWidth <= 760 ? '.mobile-focus .focus-decision strong' : '.home-grid>.lucy .lucy-proposal'), action: rect(innerWidth <= 760 ? '.mobile-focus .focus-decision a' : '.task .primary'), fullDraftOpen: document.querySelector('.full-draft')?.open ?? null, bodyHeight: document.body.scrollHeight };
         });
         if (m.overflow) throw Error(`${lang}-${label}-${state}: horizontal overflow`);
         if (state === 'home' && width <= 390) {
-          // The full email follows in natural scroll; the selected copy and exact proposal must be visible first.
+          // The selected copy and exact proposal must be visible before opening the full email.
           if (!m.selectedLine || m.selectedLine.bottom > height || !m.decision || m.decision.bottom > height || !m.action || m.action.bottom > height) throw Error(`${lang}-${label}: selected copy or decision below first viewport ${JSON.stringify(m)}`);
+        }
+        if (state === 'home') {
+          if (m.fullDraftOpen !== (width > 760)) throw Error(`${lang}-${label}: unexpected full email disclosure state`);
+          const summary = page.locator('.full-draft>summary');
+          if (width <= 760) {
+            if (!await summary.isVisible() || await page.locator('.preview-wrap .email-selected').isVisible()) throw Error(`${lang}-${label}: collapsed artifact is not hidden`);
+          } else if (await summary.isVisible() || !await page.locator('.preview-wrap .email-selected').isVisible()) {
+            throw Error(`${lang}-${label}: desktop artifact is not visible`);
+          }
         }
         const name = `spread-${lang}-${state}-${label}.png`;
         await page.screenshot({ path: path.join(out, name), fullPage: width <= 390 });
         metrics.push({ name, ...m });
+        if (state === 'home' && width <= 390) {
+          await page.locator('.full-draft>summary').focus();
+          await page.keyboard.press('Enter');
+          if (!await page.locator('.preview-wrap .email-selected').isVisible()) throw Error(`${lang}-${label}: keyboard cannot open full email`);
+          await page.screenshot({ path: path.join(out, `spread-${lang}-full-email-${label}.png`), fullPage: true });
+          await page.keyboard.press('Enter');
+          if (await page.locator('.preview-wrap .email-selected').isVisible()) throw Error(`${lang}-${label}: keyboard cannot close full email`);
+        }
         if (state === 'review') {
           await page.goto(`${root}?mode=dossier&craft=spread&lang=${lang}&state=home`);
           await page.evaluate(() => document.fonts.ready);

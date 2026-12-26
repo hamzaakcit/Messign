@@ -13,3 +13,5 @@ Latest focused pass: [CONTINUITY_REVIEW.md](./CONTINUITY_REVIEW.md) and [source-
 Interaction quality pass: [INTERACTION_QUALITY_REVIEW.md](./INTERACTION_QUALITY_REVIEW.md) with [EN/TR evidence](./captures/quality/). This remains an isolated working candidate.
 
 Working Folio composition study: [`?mode=dossier&craft=spread`](./index.html?mode=dossier&craft=spread&lang=en&state=home) and [critical EN/TR review](./SPREAD_STUDY_REVIEW.md). The default Dossier remains available for comparison; final visual acceptance remains open.
+
+Mobile artifact access follow-up: [critical review and EN/TR source-matched evidence](./DISCLOSURE_REVIEW.md). The full email can be opened after the selected excerpt; `craft=spread` remains an isolated candidate.

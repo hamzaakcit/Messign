@@ -8,6 +8,10 @@
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
 
+## Working Folio artifact access checkpoint · 2026-12-26
+
+The isolated [source-matched follow-up](./evidence/sprint-06/refine/study/decision-desk-v2/DISCLOSURE_REVIEW.md) makes the complete email an optional native disclosure on mobile while keeping the selected excerpt and Lucy decision visible. The photograph-hidden desktop page gains a typographic artifact anchor. EN/TR 1440/390/320 captures, keyboard disclosure checks, 24 state captures, and 12 automated accessibility scans are recorded. Native zoom, screen reader, physical devices and participant comprehension remain open. This does not approve the final visual baseline, Sprint 07, production UI, or PR merge.
+
 ## Working Folio comparison · 2026-12-26
 
 The [new isolated composition study](./evidence/sprint-06/refine/study/decision-desk-v2/SPREAD_STUDY_REVIEW.md) puts the selected email and Lucy's decision together at desktop width, retains the focused mobile artifact, and corrects direct Review without a saved draft. EN/TR original renders and automated checks are recorded. It is a working candidate, not a founder-approved final baseline. Sprint 07 and production remain paused.
