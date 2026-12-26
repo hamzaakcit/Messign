@@ -26,7 +26,7 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  * (pushCampaignHold, which also covers a website that is off, unverified or in test mode). One queued before that waits,
  * and says why in `heldReason`.
  *
- * Drafts (PX-06, ADR-044): a `draft` row has the content and no send rows, so nothing can go out of it. It needs neither a
+ * Drafts (PX-06, ADR-045): a `draft` row has the content and no send rows, so nothing can go out of it. It needs neither a
  * published policy nor open send switches; sendPushDraft makes the same checks as a campaign that is created and sent at once.
  */
 

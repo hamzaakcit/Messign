@@ -87,5 +87,6 @@ date; the rest is the same day.
 Gate 3 of the pilot gate list ("`send_enabled` set through readiness checks; `SEND_MODE=live` only in the pilot environment") is step 13. Gates 4 to 8
 are evidenced on synthetic tenants (`docs/quality/e2e-report-wp30.md`, `docs/quality/business-start-dry-run-wp34.md`) and are re-run, not re-argued, per tenant.
 
-**How long a campaign takes.** The server hands out at most 200 messages a minute, for all tenants together: 5,000 customers take about 25 minutes, 100,000
-more than 8 hours. A message waits at most 24 hours. Plan the first large campaign with this, and tell the operator before sending it.
+**How long a campaign takes.** The account's own limit decides. The server sends for about 50 seconds of every minute, so at 14 messages a second 5,000 customers take
+about 7 minutes and 100,000 about 2 hours 25 minutes. An SES account without `max_per_second` sends only 1 a second: 5,000 customers take over 1.5 hours and 100,000 do not fit
+in the 24 hours a message waits. Enter the real figure before the first large campaign (`docs/onboarding/dns-and-email.md`). Other tenants' campaigns do not hold this one up in a queue; they share the server's speed.

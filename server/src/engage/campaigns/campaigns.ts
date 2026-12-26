@@ -330,7 +330,7 @@ export async function enrollCampaign(orgId: string, campaignId: string, opts: En
       for (const profileId of ids) {
         const out = await enroll(c, orgId, {
           journeyId: String(k.journey_id), versionId: active.id, profileId, kind: 'api', key: `campaign:${campaignId}:${profileId}`, requestHash: null,
-          payload: { campaign: campaignId }, enteredAt: at, definition: active.definition, now,
+          payload: { campaign: campaignId }, enteredAt: at, definition: active.definition, now, bulk: true,
         });
         if ('id' in out) enrolled++; else skipped++;
       }

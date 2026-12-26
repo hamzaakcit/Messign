@@ -8,7 +8,7 @@
  * reporting that click back (Phase 7.1) when the push payload carried somewhere to report it to. With `receipts` in the
  * payload it also reports that this browser received the push and was told to show it, and that the visitor closed it
  * (ADR-040). A server from before that would count those reports as clicks, so without the flag nothing is sent.
- * A button can open a page of its own (`actions[].url`, ADR-044); a file from before that opens the notification's page.
+ * A button can open a page of its own (`actions[].url`, ADR-045); a file from before that opens the notification's page.
  * `pushsubscriptionchange` renewal is still left for later — see
  * docs/engagement-platform/website-push-architecture.md §15.
  */

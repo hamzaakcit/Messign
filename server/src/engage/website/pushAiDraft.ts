@@ -7,7 +7,7 @@ import { WebsiteError } from './errors.js';
 import { loadInstallationOrigin, MAX_ACTIONS } from './pushCampaigns.js';
 
 /**
- * "Write with AI" for a push notification (PX-06, ADR-044): one description gives three texts to choose from. Only words
+ * "Write with AI" for a push notification (PX-06, ADR-045): one description gives three texts to choose from. Only words
  * come from the model. The page, the pictures and the audience are chosen by the marketer and are never sent to it, and
  * nothing is saved or sent here: the chosen text goes into the form, where a person reads it before it goes out.
  */

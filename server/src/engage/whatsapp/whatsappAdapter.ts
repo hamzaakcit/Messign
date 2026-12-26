@@ -31,6 +31,8 @@ const SEND_TIMEOUT_MS = 15_000;
 /** Template listing: 100 per page, at most 50 pages (5,000 templates, far above Meta's own limit of 6,000 per verified account only for the largest tenants). */
 const LIST_PAGE_SIZE = 100;
 const LIST_MAX_PAGES = 50;
+/** Meta's rate limits that count for the account or the app (131056 is one customer's, so it is not here). */
+const THROTTLE_CODES: ReadonlySet<string> = new Set(['wa_4', 'wa_80007', 'wa_130429', 'http_429']);
 
 export function graphBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.ENGAGE_WHATSAPP_GRAPH_URL?.trim();
@@ -56,7 +58,7 @@ export function createWhatsappAdapter(o: WhatsappAdapterOptions = {}): ChannelAd
     provider: WHATSAPP_PROVIDER,
 
     capabilities(): AdapterCapabilities {
-      // maxTps is informational and deliberately low (our figure, not Meta's) until a rate-limited dispatcher exists.
+      // Deliberately low (our figure, not Meta's); an account's config max_per_second replaces it.
       return { channels: ['whatsapp'], unicode: true, links: true, domesticTr: true, deliveryReports: true, maxTps: 10 };
     },
 
@@ -146,7 +148,7 @@ export function createWhatsappAdapter(o: WhatsappAdapterOptions = {}): ChannelAd
     },
 
     normalizeError(err: unknown): NormalizedError {
-      if (err instanceof AdapterError) return { kind: err.kind, code: err.code, ...(err.optOut ? { optOut: true } : {}) };
+      if (err instanceof AdapterError) return { kind: err.kind, code: err.code, ...(err.optOut ? { optOut: true } : {}), ...(THROTTLE_CODES.has(err.code) ? { throttled: true } : {}) };
       return { kind: 'transient', code: 'unknown_error' };
     },
   };

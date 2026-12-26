@@ -1,4 +1,4 @@
-# ADR-044: A push notification is written as a draft, and only a confirmed question sends it
+# ADR-045: A push notification is written as a draft, and only a confirmed question sends it
 
 - **Status:** accepted, 2026-12-26 (PX-06). Extends ADR-040, ADR-041 and ADR-042.
 - **Context:** the push form asked for an "Icon URL", an "Image URL" and an "Action id". Its button sent to every subscriber without a question, a text that was not finished could not be kept, and the preview was one box that looks like no device.

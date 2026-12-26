@@ -15,7 +15,7 @@ import { TestFollowUp } from './pushVisibility';
 import { Button, ErrorLine, Field, inputClass } from './ui';
 
 /**
- * PX-06 (ADR-044): writes one push notification. The text can come from the AI, pictures come from the library, and pages
+ * PX-06 (ADR-045): writes one push notification. The text can come from the AI, pictures come from the library, and pages
  * are written as the visitor sees them. Work is kept as a draft, and sending always asks first, with the number of
  * subscribers it goes to. Everything is saved as a draft before it is sent, so a refusal never costs the text.
  */

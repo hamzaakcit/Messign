@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bell, ChevronDown, Globe } from 'lucide-react';
 
 /**
- * How a notification looks on each kind of device (PX-06, ADR-044). The device draws it, not the website, so this shows
+ * How a notification looks on each kind of device (PX-06, ADR-045). The device draws it, not the website, so this shows
  * what is left out there and roughly how much text fits. It does not promise the exact look.
  */
 
