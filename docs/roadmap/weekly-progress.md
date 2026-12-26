@@ -7,7 +7,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Cause, a mistake in the test and not in the product:** the test's clock is cut to whole milliseconds, the database stamps the opt-out in microseconds. When both fell in the same millisecond, the opt-out looked not due yet and the push left it for the next run. Repeating the same steps 1,500 times missed 604; with the corrected clock 0 of 3,000.
 - **Fixed:** the clock of this test file is rounded up, never down. This covers every test in the file that reports opt-outs.
 - **On the live site:** an opt-out recorded in the very same millisecond as a run waits for the next run, ten minutes later. The limit is three business days, so nothing was changed there.
-- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed: that is the first of the four causes fixed on branch `claude/friendly-chatelet-aab5ff`, which is not in `main` yet.
+- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other three causes are fixed on branch `claude/friendly-chatelet-aab5ff`, which is not in `main` yet.
 - No migration, no new setting.
 
 ## 2026-12-26 · Where visitors stop on the way to notifications, and subscriptions that stay alive (PX-08)
