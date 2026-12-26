@@ -122,7 +122,7 @@ export async function exportCustomer(orgId: string, profileId: string, limit: nu
           WHERE l.organization_id = $1 AND l.profile_id = $2 ORDER BY l.created_at, l.id`),
       browsers: await read('browsers',
         `SELECT v.first_seen_at AS "firstSeenAt", v.last_seen_at AS "lastSeenAt",
-                COALESCE((SELECT jsonb_agg(jsonb_build_object('browser', s.browser_hint, 'status', s.status, 'since', s.created_at) ORDER BY s.created_at)
+                COALESCE((SELECT jsonb_agg(jsonb_build_object('browser', s.browser_hint, 'timeZone', s.time_zone, 'status', s.status, 'since', s.created_at) ORDER BY s.created_at)
                             FROM engage.website_push_subscriptions s WHERE s.organization_id = v.organization_id AND s.visitor_id = v.id), '[]'::jsonb) AS "pushSubscriptions"
            FROM engage.website_visitors v WHERE v.organization_id = $1 AND v.id IN ${visitors} ORDER BY v.first_seen_at, v.id`),
       websiteEvents: await read('websiteEvents',

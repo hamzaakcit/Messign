@@ -2394,11 +2394,13 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSu
   }
 
   let subscription: PushSubscriptionLike | null;
+  let timeZone: string | undefined;
   try {
     subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       const config = await fetchPushConfig(siteKey);
       if (config.type !== 'ok') return 'error';
+      if (config.body.timeZone) timeZone = browserTimeZone();
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(config.body.publicKey),
@@ -2416,8 +2418,18 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSu
     policyVersion: consent.policyVersion,
     visitorToken,
     subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
+    ...(timeZone ? { timeZone } : {}),
   });
   return outcome.type === 'ok' ? 'subscribed' : 'error';
+}
+
+/** "Europe/Istanbul": so that no notification arrives at night. */
+function browserTimeZone(): string | undefined {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function onPushUnsubscribe(payload: unknown): void {
@@ -2559,7 +2571,7 @@ type PushSubscribeFetch =
 
 async function postPushSubscribe(siteKey: string, body: {
   clientConsentId: string; policyVersion: number; visitorToken: string;
-  subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } }; timeZone?: string;
 }): Promise<PushSubscribeFetch> {
   const host = globalThis as Host;
   if (typeof host.fetch !== 'function') return { type: 'network' };

@@ -354,6 +354,12 @@ export interface PushCampaign {
   /** Null only for a draft without a time. */
   scheduledAt: string | null;
   timezone: string;
+  /** The hour is meant on each visitor's own clock. */
+  visitorTime: boolean;
+  /** Left out: these subscribers already got as many campaigns that week as the website allows. */
+  limitedSends: number;
+  /** Waiting for the end of the visitor's quiet hours. */
+  quietSends: number;
   createdAt: string;
   sendCounts: PushSendCounts;
   clicks: PushClickMetrics;
@@ -372,6 +378,8 @@ export interface CreatePushCampaignInput {
   audienceRule?: AudienceRule;
   scheduledAt?: string;
   timezone?: string;
+  /** `scheduledAt` is an hour in `timezone`, and each visitor gets it at that hour on their own clock. */
+  visitorTime?: boolean;
   idempotencyKey?: string;
 }
 
@@ -415,14 +423,30 @@ export async function proposePushTexts(installationId: string, input: { brief: s
   });
 }
 
+/** `atLimit`: how many of them are left out by the weekly limit. `quiet`: how many of the others get it after their quiet hours. */
+export interface PushEstimate { estimate: number; atLimit: number; quiet: number }
+
 /** How many active subscriptions a rule currently matches — a live count, not a snapshot, meant to be
  * shown before creating (and, for an unscheduled campaign, immediately sending) it. */
-export async function estimatePushAudience(installationId: string, audienceRule?: AudienceRule): Promise<number> {
-  const body = await fetchAPI<{ estimate: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
+export async function estimatePushAudience(
+  installationId: string, input: Pick<CreatePushCampaignInput, 'audienceRule' | 'scheduledAt' | 'timezone' | 'visitorTime'>,
+): Promise<PushEstimate> {
+  return fetchAPI<PushEstimate>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
     method: 'POST',
-    body: JSON.stringify({ audienceRule }),
+    body: JSON.stringify(input),
   });
-  return body.estimate;
+}
+
+/** Quiet hours and the weekly limit of one website's push campaigns. `timeZone` is used for visitors whose own is not known. */
+export interface PushLimits { quietHours: { start: string; end: string } | null; weeklyMax: number | null; timeZone: string }
+
+const pushLimitsPath = (installationId: string): string => `/engage/website/installations/${encodeURIComponent(installationId)}/push-limits`;
+export const pushLimitsKey = (installationId: string): string[] => ['engage', 'website', 'push-limits', installationId];
+export async function getPushLimits(installationId: string): Promise<PushLimits> {
+  return fetchAPI<PushLimits>(pushLimitsPath(installationId));
+}
+export async function savePushLimits(installationId: string, limits: Omit<PushLimits, 'timeZone'>): Promise<PushLimits> {
+  return fetchAPI<PushLimits>(pushLimitsPath(installationId), { method: 'PUT', body: JSON.stringify(limits) });
 }
 
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */

@@ -31,6 +31,8 @@ browser family before trusting it with a live tenant's traffic.
       without the second nothing is sent.
 - [ ] `https://<shop>/messign-push-sw.js` opens the worker file, not the shop's own page (Website → Setup, step 2).
 - [ ] A pop-up from the template "Push opt-in prompt" is active.
+- [ ] Quiet hours and the weekly limit (Website → Push) are what the shop wants. Three campaigns in a week to your own browser are
+      enough to be left out of the fourth; a test send is not limited.
 - [ ] `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` is set in this environment — without it, pushes still deliver but
       carry no click tracking at all (a silent, by-design degradation; confirm it's actually set if you want
       to test clicks).

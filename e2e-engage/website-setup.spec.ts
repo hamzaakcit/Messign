@@ -226,6 +226,13 @@ test('a new website can be added and turned on, tested in one browser, and then 
 
   // A push notification is kept as a draft, opens again as it was, and is not offered to nobody (this site has no subscribers).
   await page.getByTestId('website-area-push').click();
+  await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 09:00');
+  await page.getByTestId('push-limits-edit').click();
+  await page.getByTestId('push-quiet-end').fill('08:30');
+  await page.getByTestId('push-weekly-max').fill('2');
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-limits.png') });
+  await page.getByTestId('push-limits-save').click();
+  await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 08:30, on each visitor\'s own clock · at most 2 a week');
   await page.getByTestId('push-new').click();
   await page.getByTestId('push-title').fill('Yeni ürünler geldi');
   await page.getByTestId('push-page').fill('yeni');
@@ -233,6 +240,12 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId('push-add-button').click();
   await page.getByTestId('push-button-label-0').fill('Ayakkabılar');
   await page.getByTestId('push-button-page-0').fill('/ayakkabi');
+  await page.getByTestId('push-save-draft').click();
+  await expect(page.getByTestId('push-saved')).toBeVisible();
+  await page.getByTestId('push-later').click();
+  await page.getByTestId('push-visitor-time').check();
+  if (process.env.SETUP_SHOT) await page.getByTestId('push-new-campaign').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-later.png') });
+  await page.getByTestId('push-now').click();
   await page.getByTestId('push-save-draft').click();
   await expect(page.getByTestId('push-saved')).toBeVisible();
   await page.getByTestId('push-submit').click();

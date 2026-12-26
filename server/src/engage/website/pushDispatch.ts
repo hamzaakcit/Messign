@@ -10,6 +10,7 @@ import { categoryGranted, publishedConsentVersion } from './consent.js';
 import type { PushAction } from './pushCampaigns.js';
 import { issueClickToken } from './pushClickToken.js';
 import { deliverableInstallations, pushCampaignHold } from './pushHold.js';
+import { deferQuietSends, lockVisitorWeek, QUIET_HOURS, quietUntilSql, reachedWeeklyLimit, WEEKLY_LIMIT } from './pushLimits.js';
 import { loadVapidKeys, vapidSubject } from './pushVapid.js';
 
 /**
@@ -36,6 +37,9 @@ import { loadVapidKeys, vapidSubject } from './pushVapid.js';
  *
  * The website's own state holds in the same way (pushHold.ts): while it is turned off, its domain proof is not current,
  * or it is in test mode, its sends are not claimed. Other websites of the same tenant are not affected.
+ *
+ * Quiet hours and the weekly limit (pushLimits.ts, ADR-046) are read here too, right before the send: in the visitor's
+ * quiet hours a send stays `queued` until they end, and over the weekly limit it is closed as `weekly_limit`.
  */
 
 const ORG_BATCH = 50;
@@ -73,6 +77,7 @@ interface ClaimedSend {
   key_id: string;
   sub_status: string;
   expired: boolean;
+  quiet_until: Date | null;
 }
 
 /** A push service that never answers must not hold up every other website's notifications. Tried again like any other
@@ -143,6 +148,7 @@ async function dispatchOrganization(orgId: string): Promise<{ accepted: number; 
     if (await webPushHold(c, orgId, 'campaign')) return null;
     const installationIds = await deliverableInstallations(c, orgId);
     if (installationIds.length === 0) return null;
+    await deferQuietSends(c, orgId, installationIds, SEND_LIFETIME_HOURS);
     const claimed = await claimDueSends(c, orgId, installationIds);
     if (claimed.length === 0) return null;
     let accepted = 0;
@@ -197,10 +203,13 @@ async function claimDueSends(c: PoolClient, orgId: string, installationIds: stri
     `SELECT s.id, s.campaign_id, s.subscription_id, s.attempt_count,
             cmp.title, cmp.body, cmp.icon_url, cmp.image_url, cmp.destination_url, cmp.actions,
             sub.installation_id, sub.visitor_id, sub.client_consent_id, sub.secret_ciphertext, sub.key_id, sub.status AS sub_status,
-            s.next_attempt_at < now() - make_interval(hours => $2) AS expired
+            s.next_attempt_at < now() - make_interval(hours => $2) AS expired,
+            ${quietUntilSql('now()')} AS quiet_until
        FROM engage.website_push_sends s
        JOIN engage.website_push_campaigns cmp ON cmp.id = s.campaign_id
        JOIN engage.website_push_subscriptions sub ON sub.id = s.subscription_id
+       JOIN engage.website_installations inst ON inst.id = sub.installation_id
+       LEFT JOIN engage.tenant_settings ts ON ts.organization_id = s.organization_id
       WHERE s.id = ANY($1::uuid[])`,
     [ids.rows.map((row) => row.id), SEND_LIFETIME_HOURS],
   );
@@ -208,8 +217,9 @@ async function claimDueSends(c: PoolClient, orgId: string, installationIds: stri
 }
 
 /** True on success (including a permanent failure that is still a handled, finished outcome) — false only
- * counts as "failed" in the stats, not as a crash; a retry schedules the next attempt and returns true. Null when
- * sending, or the website, was switched off while the batch was running: the claim is released and nothing is counted. */
+ * counts as "failed" in the stats, not as a crash; a retry schedules the next attempt and returns true. Null when the
+ * claim is released and nothing is counted: sending or the website was switched off while the batch was running, it is
+ * night for the visitor, or another server is busy with the same visitor. */
 async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Promise<boolean | null> {
   if (row.expired) {
     await finish(c, row, { kind: 'failed', code: 'expired', invalidateSubscription: false });
@@ -226,6 +236,19 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     && await categoryGranted(c, orgId, row.installation_id, row.client_consent_id, 'website_marketing', published);
   if (!granted) {
     await finish(c, row, { kind: 'failed', code: 'consent_required', invalidateSubscription: false });
+    return false;
+  }
+
+  if (row.quiet_until) {
+    await release(c, row, row.quiet_until);
+    return null;
+  }
+  if (!await lockVisitorWeek(c, row.visitor_id)) {
+    await release(c, row);
+    return null;
+  }
+  if (await reachedWeeklyLimit(c, row.subscription_id, row.campaign_id)) {
+    await finish(c, row, { kind: 'failed', code: WEEKLY_LIMIT, invalidateSubscription: false });
     return false;
   }
 
@@ -259,7 +282,7 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
   });
 
   if (await pushCampaignHold(c, orgId, row.installation_id)) {
-    await c.query(`UPDATE engage.website_push_sends SET status = 'queued', claimed_at = NULL, updated_at = now() WHERE id = $1`, [row.id]);
+    await release(c, row);
     return null;
   }
 
@@ -274,6 +297,15 @@ async function processSend(c: PoolClient, orgId: string, row: ClaimedSend): Prom
     return false;
   }
   return await scheduleRetry(c, row, outcome);
+}
+
+/** Gives a claimed send back untouched, or, with a time, for after the visitor's quiet hours. */
+async function release(c: PoolClient, row: ClaimedSend, quietUntil: Date | null = null): Promise<void> {
+  await c.query(
+    `UPDATE engage.website_push_sends
+        SET status = 'queued', claimed_at = NULL, updated_at = now(),
+            next_attempt_at = COALESCE($2::timestamptz, next_attempt_at), error_code = CASE WHEN $2::timestamptz IS NULL THEN error_code ELSE $3 END
+      WHERE id = $1`, [row.id, quietUntil, QUIET_HOURS]);
 }
 
 /** Exported for pushTestSend.ts — same network call and error classification as a real dispatch, so a test
@@ -323,7 +355,8 @@ async function finish(c: PoolClient, row: ClaimedSend, outcome: Extract<SendOutc
   const statusCode = outcome.kind === 'accepted' ? outcome.statusCode : null;
   await c.query(
     `UPDATE engage.website_push_sends
-        SET status = $2, provider_status_code = $3, error_code = $4, attempt_count = attempt_count + 1, updated_at = now()
+        SET status = $2, provider_status_code = $3, error_code = $4, attempt_count = attempt_count + 1, updated_at = now(),
+            accepted_at = CASE WHEN $2 = 'accepted' THEN now() ELSE accepted_at END
       WHERE id = $1`,
     [row.id, status, statusCode, code],
   );

@@ -6,12 +6,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { takePushDispatchTurn } from './helpers/pushDispatchTurn.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { pushDispatchDeps, runPushDispatch } from '../../engage/website/pushDispatch.js';
 import { issueClickToken, verifyClickToken } from '../../engage/website/pushClickToken.js';
 
 describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
+  takePushDispatchTurn();
   let f: TenancyFixture;
   let app: TestApp;
   const master = randomBytes(32).toString('hex');
@@ -38,7 +40,8 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
     const id = String(created.json.id);
     await f.admin.query(
       `UPDATE engage.website_installations
-          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days',
+              push_quiet_start = NULL, push_quiet_end = NULL -- or these tests fail at night
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
     expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);

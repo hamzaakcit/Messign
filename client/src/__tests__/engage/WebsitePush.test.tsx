@@ -44,13 +44,15 @@ function campaign(over: Record<string, unknown> = {}) {
     sendCounts: { queued: 3, sending: 0, accepted: 0, failed: 0, clicked: 0 },
     clicks: { totalClicks: 0, uniqueClickedSends: 0, clickThroughRate: null, byAction: {} },
     receipts: { received: 0, closed: 0 },
-    heldReason: null, expiredSends: 0,
+    heldReason: null, expiredSends: 0, limitedSends: 0, quietSends: 0, visitorTime: false,
     ...over,
   };
 }
 
+const LIMITS = { quietHours: { start: '22:00', end: '09:00' }, weeklyMax: 3, timeZone: 'Europe/Istanbul' };
+
 function lists(url: string, method: string): Response | null {
-  if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3 });
+  if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3, atLimit: 0, quiet: 0 });
   if (method !== 'GET') return null;
   if (url.includes('/engage/profiles')) return json({ profiles: [], nextCursor: null });
   if (url.endsWith('/engage/templates')) return json({ templates: [] });
@@ -58,6 +60,7 @@ function lists(url: string, method: string): Response | null {
   if (url.endsWith('/engage/journeys')) return json({ journeys: [] });
   if (url.includes('/engage/settings/attention')) return json({ items: [] });
   if (url.includes('/engage/website/visitors')) return json({ visitors: [], nextCursor: null });
+  if (url.endsWith('/push-limits')) return json(LIMITS);
   if (url.includes('/engage/website/installations')) return json({ installations: [shopInstallation] });
   return null;
 }
@@ -108,10 +111,10 @@ describe('website push campaigns', () => {
   const DRAFT = campaign().id;
   const LOOK = { iconUrl: 'https://cdn.shop.com/icon.png' };
   /** Answers like the server: the saved content comes back as a draft. */
-  function composerApi(over: { estimate?: number; send?: () => Response; look?: object | null; drafts?: object[]; texts?: () => Response } = {}): void {
+  function composerApi(over: { estimate?: number; atLimit?: number; quiet?: number; send?: () => Response; look?: object | null; drafts?: object[]; texts?: () => Response } = {}): void {
     let drafts = over.drafts ?? [];
     mockApi((url, method, body) => {
-      if (url.includes('/push-audience-estimate')) return json({ estimate: over.estimate ?? 1240 });
+      if (url.includes('/push-audience-estimate')) return json({ estimate: over.estimate ?? 1240, atLimit: over.atLimit ?? 0, quiet: over.quiet ?? 0 });
       if (url.endsWith('/brand-look')) return json({ look: over.look ?? null });
       if (url.includes('/push-ai-texts')) return over.texts?.() ?? json({}, 404);
       if (url.endsWith(`/push-campaigns/${DRAFT}/send`)) return over.send?.() ?? json({ campaign: campaign(), recipientsQueued: 1240 });
@@ -352,6 +355,99 @@ describe('website push campaigns', () => {
     click('push-submit');
     expect(screen.getByTestId('push-problem')).toHaveTextContent('Write a title first.');
     expect(posts('/push-campaigns')).toHaveLength(0);
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Quiet hours and the weekly limit (PX-07)
+  // ---------------------------------------------------------------------------------------------------------------
+  it('says before it sends who is left out and who gets it later', async () => {
+    composerApi({ atLimit: 40, quiet: 1000 });
+    await compose('Sale');
+    click('push-submit');
+    expect(await screen.findByText('Send to 1,200 subscribers now?')).toBeInTheDocument();
+    expect(screen.getByTestId('push-confirm-limit')).toHaveTextContent('40 subscribers more would fit, but already got 3 notifications within a week, so they are left out.');
+    expect(screen.getByTestId('push-confirm-quiet')).toHaveTextContent('It is quiet time for 1,000 of them now. They get it at 09:00, on their own clock.');
+    click('push-confirm-send');
+    expect(await screen.findByTestId('push-note')).toHaveTextContent('On its way to 1,200 subscribers. For 1,000 of them it arrives when their quiet hours end.');
+  });
+
+  it('does not offer to send when everyone already got enough', async () => {
+    composerApi({ estimate: 5, atLimit: 5 });
+    await compose('Sale');
+    click('push-submit');
+    expect(await screen.findByText('Nobody would get this now.')).toBeInTheDocument();
+    expect(screen.getByTestId('push-confirm-limit')).toHaveTextContent('Everyone who fits already got 3 notifications within a week.');
+    expect(screen.queryByTestId('push-confirm-send')).toBeNull();
+  });
+
+  it('can mean the hour on the clock of each visitor', async () => {
+    composerApi({ send: () => json({ campaign: campaign({ visitorTime: true }), recipientsQueued: 1240 }) });
+    await compose('Sale');
+    click('push-later');
+    type('push-scheduled-at', '2031-05-04T10:30');
+    click('push-visitor-time');
+    click('push-submit');
+    expect(await screen.findByText(/^Send to 1,240 subscribers on .*, on their own clock\?$/)).toBeInTheDocument();
+    const when = { scheduledAt: new Date('2031-05-04T10:30').toISOString(), visitorTime: true, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    expect(posts('/push-audience-estimate').at(-1)!.body).toMatchObject(when);
+    click('push-confirm-send');
+    expect(await screen.findByTestId('push-note')).toHaveTextContent('on each visitor’s own clock, to 1,240 subscribers.');
+    expect(posts('/push-campaigns')[0]!.body).toMatchObject(when);
+  });
+
+  it('shows on a campaign who waits and who was left out, apart from what failed', async () => {
+    const mixed = campaign({ sendCounts: { queued: 2, sending: 0, accepted: 5, failed: 3, clicked: 0 }, limitedSends: 2, quietSends: 2 });
+    mockApi((url, method) => {
+      if (url.includes(`/push-campaigns/${mixed.id}`)) return json(mixed);
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [mixed] });
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    const row = await screen.findByTestId(`push-campaign-${mixed.id}`);
+    expect(row).toHaveTextContent('Quiet hours');
+    fireEvent.click(within(row).getByRole('button'));
+    const detail = await screen.findByTestId('push-detail');
+    expect(detail).toHaveTextContent('Left out by the weekly limit2 · 20%');
+    expect(detail).toHaveTextContent('Not sent1 · 10%');
+    expect(screen.getByTestId('push-quiet-sends')).toHaveTextContent('2 subscribers in quiet hours: they get it when those end.');
+  });
+
+  it('changes quiet hours and the weekly limit, and keeps the form open when the server refuses', async () => {
+    let limits: object = LIMITS;
+    let refuse = true;
+    mockApi((url, method, body) => {
+      if (url.endsWith('/push-limits') && method === 'PUT') {
+        if (refuse) return json({ error: 'Not now', code: 'x' }, 400);
+        limits = { ...(body as object), timeZone: 'Europe/Istanbul' };
+        return json(limits);
+      }
+      if (url.includes('/push-campaigns')) return json({ campaigns: [] });
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-limits-summary')).toHaveTextContent("Nothing arrives from 22:00 to 09:00, on each visitor's own clock · at most 3 a week for one subscriber");
+    click('push-limits-edit');
+    type('push-weekly-max', '0');
+    expect(screen.getByTestId('push-limits-problem')).toHaveTextContent('Choose a number from 1 to 50.');
+    expect(screen.getByTestId('push-limits-save')).toBeDisabled();
+    type('push-weekly-max', '5');
+    type('push-quiet-end', '22:00');
+    expect(screen.getByTestId('push-limits-problem')).toHaveTextContent('Choose two different hours.');
+    type('push-quiet-end', '08:30');
+    click('push-limits-save');
+    expect(await screen.findByText('Not now')).toBeInTheDocument();
+    refuse = false;
+    click('push-limits-save');
+    await waitFor(() => expect(screen.queryByTestId('push-limits-save')).toBeNull());
+    expect(screen.getByTestId('push-limits-summary')).toHaveTextContent('from 22:00 to 08:30');
+    click('push-limits-edit');
+    click('push-quiet');
+    click('push-limited');
+    click('push-limits-save');
+    await waitFor(() => expect(screen.getByTestId('push-limits-summary')).toHaveTextContent('Notifications arrive at any hour · no weekly limit'));
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).toEqual({ quietHours: null, weeklyMax: null });
   });
 
   it('names the buttons in the figures', async () => {

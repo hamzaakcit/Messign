@@ -6,7 +6,8 @@ import {
   cancelPushCampaign, getPushCampaign, listPushCampaigns, pausePushCampaign, resumePushCampaign,
   type PushCampaign, type PushCampaignStatus, type WebsiteInstallation,
 } from './websiteApi';
-import { PushComposer } from './PushComposer';
+import { people, PushComposer, type SentPush } from './PushComposer';
+import { PushLimits } from './PushLimits';
 import { formFromDraft, type PushForm } from './pushForm';
 import { PushPreview } from './PushPreview';
 import { PushVisibilityHelp } from './pushVisibility';
@@ -46,7 +47,7 @@ const HELD_NOTE: Record<NonNullable<PushCampaign['heldReason']>, string> = {
 
 /** One line per step a notification takes. "Sent" is all that the push service confirms; the rest is what browsers report
  * back (ADR-040), as a share of what was sent. None of it says that a person saw the notification, and the text says so. */
-function Delivery({ counts, receipts }: { counts: PushCampaign['sendCounts']; receipts: PushCampaign['receipts'] }): JSX.Element {
+function Delivery({ campaign: { sendCounts: counts, receipts, limitedSends = 0 } }: { campaign: PushCampaign }): JSX.Element {
   const reduce = useReducedMotion();
   const [help, setHelp] = useState(false);
   const total = totalSends(counts);
@@ -55,7 +56,8 @@ function Delivery({ counts, receipts }: { counts: PushCampaign['sendCounts']; re
   const waiting = counts.queued + counts.sending;
   const rows = [
     ...(waiting > 0 ? [{ label: 'Waiting', n: waiting, of: total, color: '#94a3b8' }] : []),
-    ...(counts.failed > 0 ? [{ label: 'Not sent', n: counts.failed, of: total, color: '#f43f5e' }] : []),
+    ...(limitedSends > 0 ? [{ label: 'Left out by the weekly limit', n: limitedSends, of: total, color: '#f59e0b' }] : []),
+    ...(counts.failed > limitedSends ? [{ label: 'Not sent', n: counts.failed - limitedSends, of: total, color: '#f43f5e' }] : []),
     ...(sent > 0 ? [
       { label: 'Sent', n: sent, of: total, color: '#3b82f6' },
       { label: 'Reached the browser', n: receipts.received, of: sent, color: '#10b981' },
@@ -185,7 +187,12 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
               <span className="font-medium">On hold.</span> {HELD_NOTE[campaign.heldReason]} Notifications more than 24 hours overdue when sending resumes are not sent.
             </p>
           )}
-          <Delivery counts={campaign.sendCounts} receipts={campaign.receipts} />
+          <Delivery campaign={campaign} />
+          {campaign.quietSends > 0 && (
+            <p className="mt-2 text-xs text-app-text" data-testid="push-quiet-sends">
+              {people(campaign.quietSends)} in quiet hours: {campaign.quietSends === 1 ? 'this one gets' : 'they get'} it when those end.
+            </p>
+          )}
           {campaign.expiredSends > 0 && (
             <p className="mt-2 text-xs text-app-muted" data-testid="push-expired">
               {campaign.expiredSends} not sent: more than 24 hours overdue.
@@ -214,8 +221,9 @@ function CampaignRow({ installation, campaign, expanded, onToggle }: {
           <p className="truncate text-sm font-medium text-app-text">{campaign.name}</p>
           <p className="truncate text-xs text-app-muted">{campaign.title}</p>
         </div>
-        {!draft && <span className="hidden text-xs text-app-muted sm:inline">{campaign.status === 'scheduled' && campaign.scheduledAt && Date.parse(campaign.scheduledAt) > Date.now() && `Goes out ${new Date(campaign.scheduledAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · `}{total} recipient{total === 1 ? '' : 's'}</span>}
+        {!draft && <span className="hidden text-xs text-app-muted sm:inline">{campaign.status === 'scheduled' && campaign.scheduledAt && Date.parse(campaign.scheduledAt) > Date.now() && `Goes out ${new Date(campaign.scheduledAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${campaign.visitorTime ? ', on each visitor’s clock' : ''} · `}{total} recipient{total === 1 ? '' : 's'}</span>}
         {campaign.heldReason && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">On hold</span>}
+        {!campaign.heldReason && campaign.quietSends > 0 && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">Quiet hours</span>}
         <StatusChip status={campaign.status} />
         <ChevronDown className={`h-4 w-4 shrink-0 text-app-muted transition-transform ${draft ? '-rotate-90' : expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
@@ -249,11 +257,12 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
     if (start) setWriting({ draftId: campaign.id, start });
     else setNote('This draft has an audience that this screen cannot show, so it can only be changed where it was made.');
   }
-  function sent(recipients: number, scheduledAt: string | null): void {
+  function sent({ recipients, quiet, at, visitorTime }: SentPush): void {
     setWriting(null);
-    const who = `${recipients.toLocaleString('en')} subscriber${recipients === 1 ? '' : 's'}`;
+    const wait = quiet === 0 ? '' : quiet >= recipients ? ' It arrives when their quiet hours end.' : ` For ${quiet.toLocaleString('en')} of them it arrives when their quiet hours end.`;
     setNote(recipients === 0 ? 'Nobody got it: no subscriber fits the audience any more.'
-      : scheduledAt ? `Scheduled for ${new Date(scheduledAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}, to ${who}.` : `On its way to ${who}.`);
+      : at ? `Scheduled for ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${visitorTime ? ' on each visitor’s own clock' : ''}, to ${people(recipients)}.${wait}`
+      : `On its way to ${people(recipients)}.${wait}`);
   }
 
   if (writing) {
@@ -272,6 +281,8 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
         </Button>
       </div>
       {note && <p role="status" className="rounded-md border border-app-border bg-app-card p-3 text-sm text-app-text" data-testid="push-note">{note}</p>}
+
+      <PushLimits installation={installation} />
 
       {q.isPending && (
         <div className="space-y-2" aria-busy="true" aria-label="Loading campaigns" data-testid="push-loading">

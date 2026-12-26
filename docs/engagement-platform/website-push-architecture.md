@@ -456,7 +456,7 @@ slices — order is a judgment call, not a dependency chain except where noted:
   restore-check timeout, unrelated to anything this phase changed. Server typecheck clean.
 - **Not done:** `push_clicked` (§14b, still deferred), 7e (the campaign builder + reporting dashboard UI),
   pause/resume, and campaign scheduling in a tenant's own local time (`scheduledAt` is accepted as an
-  absolute timestamp; `timezone` is stored for display only, not used in any conversion math this phase).
+  absolute timestamp; `timezone` was stored for display only; since ADR-046 it is the zone of the hour when a campaign goes out on each visitor's own clock).
 
 ## 14d. 7e additions (2026-11-30)
 

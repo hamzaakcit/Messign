@@ -1,4 +1,5 @@
-import { EMPTY_FORM, pageAddress, pushFormProblem } from '@/engage/pushForm';
+import { EMPTY_FORM, formFromDraft, myTimeZone, pageAddress, pushFormProblem, pushTarget } from '@/engage/pushForm';
+import type { PushCampaign } from '@/engage/websiteApi';
 
 const SITE = 'https://shop.example';
 
@@ -21,5 +22,20 @@ describe('pushFormProblem', () => {
     expect(pushFormProblem(form, SITE, true)).toBe('Choose when it goes out.');
     expect(pushFormProblem({ ...form, at: '2020-01-01T10:00' }, SITE, false)).toBeNull();
     expect(pushFormProblem({ ...form, at: '2020-01-01T10:00' }, SITE, true)).toMatch(/has passed/);
+  });
+});
+
+describe('an hour on the clock of each visitor', () => {
+  it('stays that hour when the draft is opened in another time zone', () => {
+    const draft = {
+      name: 'N', title: 'T', body: null, iconUrl: null, imageUrl: null, destinationUrl: null, actions: [], audienceRule: { all: true },
+      scheduledAt: '2031-05-04T01:30:00.000Z', timezone: 'Asia/Tokyo', visitorTime: true,
+    } as unknown as PushCampaign;
+    const form = formFromDraft(draft, SITE)!;
+    expect(form).toMatchObject({ at: '2031-05-04T10:30', visitorTime: true, later: true });
+    expect(pushTarget(form)).toMatchObject({ scheduledAt: new Date('2031-05-04T10:30').toISOString(), timezone: myTimeZone(), visitorTime: true });
+  });
+  it('is not sent along without a time', () => {
+    expect(pushTarget({ ...EMPTY_FORM, visitorTime: true })).not.toHaveProperty('visitorTime');
   });
 });

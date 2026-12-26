@@ -193,7 +193,7 @@ async function installationGate(site: ResolvedSite): Promise<Reply | null> {
  */
 async function recordEvents(c: PoolClient, site: ResolvedSite, submission: Submission): Promise<Reply> {
   await c.query(
-    `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR UPDATE`,
+    `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`,
     [site.organizationId, site.installationId],
   );
   const published = await publishedConsentVersion(c, site.organizationId, site.installationId);
