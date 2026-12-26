@@ -69,7 +69,7 @@ export function ActionPropertyField({
       )}
       {action.type === 'enable_push' && (
         <p className="text-xs text-app-muted" data-testid={testId ? `${testId}-enable-push-notice` : undefined}>
-          Asks the visitor's browser to allow notifications. The pop-up shows only to visitors who accepted website marketing in the consent bar, in a browser that can receive notifications and does not yet. Your site also needs the notification file: see Website → Setup, step 2.
+          Asks the visitor's browser to allow notifications. The pop-up shows only to visitors who accepted website marketing in the consent bar, in a browser that can receive notifications and does not yet. On an iPhone or iPad it shows the steps to add your site to the Home Screen. Whoever closes the offer is left alone for some days: see the Push area. Your site also needs the notification file: see Website → Setup, step 2.
         </p>
       )}
     </div>

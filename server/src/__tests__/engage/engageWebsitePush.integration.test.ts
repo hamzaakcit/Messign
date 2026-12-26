@@ -307,7 +307,7 @@ describe.skipIf(!adminUrl)('website push subscriptions (real Postgres, HTTP)', (
 
       await call('POST', '/push/subscribe', inst.origin, inst.siteKey, { clientConsentId, policyVersion: inst.version, visitorToken, subscription: subscribeBody({ endpoint }) });
       const afterSub = await call('POST', '/push/status', inst.origin, inst.siteKey, { visitorToken, endpoint, clientConsentId });
-      expect(afterSub.json).toEqual({ eligible: true, subscribed: true });
+      expect(afterSub.json).toEqual({ eligible: true, subscribed: true, renewToken: expect.any(String) });
     });
 
     it('is not eligible once marketing consent is withdrawn, even if still subscribed', async () => {
@@ -319,7 +319,7 @@ describe.skipIf(!adminUrl)('website push subscriptions (real Postgres, HTTP)', (
       const withdrawn = await call('POST', '/consent', inst.origin, inst.siteKey, { requestId: randomUUID(), clientConsentId, policyVersion: inst.version, choices: [{ category: 'website_marketing', decision: 'withdrawn' }] });
       expect(withdrawn.status).toBe(200);
       const status = await call('POST', '/push/status', inst.origin, inst.siteKey, { visitorToken, endpoint, clientConsentId });
-      expect(status.json).toEqual({ eligible: false, subscribed: true });
+      expect(status.json).toEqual({ eligible: false, subscribed: true, renewToken: expect.any(String) });
     });
 
     it('reports not eligible and not subscribed for an unknown visitor', async () => {

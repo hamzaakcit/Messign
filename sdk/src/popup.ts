@@ -89,7 +89,11 @@ export interface PopupHost extends TriggerHost {
   /** Whether a pop-up with an `enable_push` button can lead anywhere for this browser now. Never asks for permission. */
   canOfferPush(): Promise<boolean>;
   /** The visitor pressed that button. Never rejects. */
-  enablePush(): Promise<PushOptInOutcome>;
+  enablePush(campaignId: string): Promise<PushOptInOutcome>;
+  /** The visitor closed an offer of notifications: no pop-up of this site offers them again for a while (ADR-048).
+   * Both are missing when the page still runs a script from before PX-08 with this newer file (ADR-028, point 7). */
+  restPush?(): void;
+  pushResting?(): boolean;
 }
 
 function offersPush(node: PopupNode): boolean {
@@ -194,7 +198,8 @@ async function refresh(host: PopupHost): Promise<void> {
       host.debug('popups invalid document', { campaignId: wire.campaignId });
       continue;
     }
-    if (!pushOffered && offersPush(doc.root)) {
+    const forPush = offersPush(doc.root);
+    if (!pushOffered && forPush) {
       host.debug('popups push not available', { campaignId: wire.campaignId });
       continue;
     }
@@ -207,11 +212,13 @@ async function refresh(host: PopupHost): Promise<void> {
     const suppressAfterDismiss = wire.frequencyCaps.suppressAfterDismiss === true;
     const suppressAfterConversion = wire.frequencyCaps.suppressAfterConversion === true;
     const mount = (): void => {
+      if (forPush && host.pushResting?.()) return; // another offer was closed while this one waited for its trigger
       if (placeTaken(variant.format as CampaignFormat)) {
         host.debug('popups arbitration skipped a lower-priority campaign', { campaignId: wire.campaignId });
         return;
       }
       const submissionId = host.newSubmissionId();
+      let subscribed = false;
       const attribution = { campaignId: wire.campaignId, versionId: variant.versionId, variantId: variant.variantId };
       const instance = mountCampaign(
         { campaignId: wire.campaignId, versionId: variant.versionId, format: variant.format as CampaignFormat, designDocument: doc },
@@ -224,6 +231,7 @@ async function refresh(host: PopupHost): Promise<void> {
           onDismiss: () => {
             mounted.delete(wire.campaignId);
             if (suppressAfterDismiss) host.recordSuppression(wire.campaignId);
+            if (forPush && !subscribed) host.restPush?.();
             host.reportEvent('popup_dismiss', 'analytics', attribution);
           },
           onAction: (action, _node, fields) => {
@@ -241,8 +249,9 @@ async function refresh(host: PopupHost): Promise<void> {
               return outcome;
             });
           },
-          onEnablePush: () => host.enablePush().then((outcome) => {
+          onEnablePush: () => host.enablePush(wire.campaignId).then((outcome) => {
             if (outcome === 'subscribed') {
+              subscribed = true;
               host.reportEvent('popup_convert', 'analytics', attribution);
               if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
             }

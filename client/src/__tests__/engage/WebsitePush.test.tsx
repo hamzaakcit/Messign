@@ -51,6 +51,10 @@ function campaign(over: Record<string, unknown> = {}) {
 
 const LIMITS = { quietHours: { start: '22:00', end: '09:00' }, weeklyMax: 3, timeZone: 'Europe/Istanbul' };
 
+const ENDS = { subscribed: 0, refused: 0, unanswered: 0, home_screen: 0, no_file: 0, failed: 0, unknown: 0 };
+const NOBODY = { shown: 0, pressed: 0, ends: ENDS };
+const OPT_IN = { days: 30, askAgainDays: 14, subscribers: { now: 0, added: 0, ended: 0, renewed: 0 }, total: NOBODY, popups: [], ownButton: null };
+
 function lists(url: string, method: string): Response | null {
   if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3, atLimit: 0, quiet: 0 });
   if (method !== 'GET') return null;
@@ -61,6 +65,7 @@ function lists(url: string, method: string): Response | null {
   if (url.includes('/engage/settings/attention')) return json({ items: [] });
   if (url.includes('/engage/website/visitors')) return json({ visitors: [], nextCursor: null });
   if (url.endsWith('/push-limits')) return json(LIMITS);
+  if (url.includes('/push-opt-in')) return json(OPT_IN);
   if (url.includes('/engage/website/installations')) return json({ installations: [shopInstallation] });
   return null;
 }
@@ -579,5 +584,66 @@ describe('website push campaigns', () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe('how visitors subscribe', () => {
+  const A = { campaignId: 'a', name: 'Welcome offer', shown: 180, pressed: 36, ends: { ...ENDS, subscribed: 20, refused: 9, unanswered: 5, unknown: 2 } };
+  const B = { campaignId: 'b', name: 'Footer offer', shown: 20, pressed: 4, ends: { ...ENDS, subscribed: 1, home_screen: 3 } };
+  const total = { shown: 200, pressed: 40, ends: { ...ENDS, subscribed: 21, refused: 9, unanswered: 5, home_screen: 3, unknown: 2 } };
+  const FULL = { ...OPT_IN, subscribers: { now: 1204, added: 30, ended: 4, renewed: 2 }, total, popups: [A, B], ownButton: { shown: 1, pressed: 1, ends: { ...ENDS, no_file: 1 } } };
+  const serve = (optIn: object) => mockApi((url, method, body) => {
+    if (url.endsWith('/push-opt-in') && method === 'PUT') return json(body);
+    if (url.includes('/push-opt-in')) return json(optIn);
+    if (url.endsWith('/push-campaigns')) return json({ campaigns: [] });
+    return lists(url, method) ?? json({}, 404);
+  });
+
+  it('shows each step, and where the others stopped, the biggest group first', async () => {
+    serve(FULL);
+    renderHub();
+    await openPush();
+    const card = await screen.findByTestId('push-opt-in');
+    expect(within(card).getByTestId('push-opt-in-subscribers')).toHaveTextContent('1,204 subscribers now · 30 new and 4 ended in 30 days · 2 renewed without the visitor doing anything');
+    expect(within(card).getByTestId('push-opt-in-steps')).toHaveTextContent('Saw the offer200Pressed the button40 · 20%Subscribed21 · 11%');
+    const drops = within(card).getByTestId('push-opt-in-drops').querySelectorAll('li');
+    expect(Array.from(drops, (li) => li.lastElementChild!.textContent)).toEqual(['160', '9', '5', '3', '2']);
+    expect(drops[0]).toHaveTextContent('Did not press the button');
+    expect(drops[2]).toHaveTextContent('asked again after 14 days');
+  });
+
+  it('shows one pop-up or the website\'s own button', async () => {
+    serve(FULL);
+    renderHub();
+    await openPush();
+    fireEvent.change(await screen.findByTestId('push-opt-in-source'), { target: { value: 'b' } });
+    expect(screen.getByTestId('push-opt-in-steps')).toHaveTextContent('Saw the offer20Pressed the button4 · 20%Subscribed1 · 5%');
+    fireEvent.change(screen.getByTestId('push-opt-in-source'), { target: { value: 'own' } });
+    expect(screen.getByTestId('push-opt-in-steps')).not.toHaveTextContent('Saw the offer');
+    expect(screen.getByTestId('push-opt-in-drops')).toHaveTextContent('https://shop.example/messign-push-sw.js');
+    fireEvent.change(screen.getByTestId('push-opt-in-days'), { target: { value: '7' } });
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/push-opt-in?days=7'))).toBe(true));
+  });
+
+  it('says what to do when nobody was asked', async () => {
+    serve(OPT_IN);
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-opt-in-empty')).toHaveTextContent('Push opt-in prompt');
+    expect(screen.queryByTestId('push-opt-in-source')).toBeNull();
+  });
+
+  it('changes when a visitor is asked again, and refuses what the server would', async () => {
+    serve(FULL);
+    renderHub();
+    await openPush();
+    fireEvent.click(await screen.findByTestId('push-ask-again-edit'));
+    const input = screen.getByTestId('push-ask-again-days');
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(screen.getByTestId('push-ask-again-save')).toBeDisabled();
+    fireEvent.change(input, { target: { value: '30' } });
+    fireEvent.click(screen.getByTestId('push-ask-again-save'));
+    await waitFor(() => expect(screen.getByTestId('push-ask-again-summary')).toHaveTextContent('for 30 days'));
+    expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ body: { askAgainDays: 30 } });
   });
 });

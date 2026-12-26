@@ -356,7 +356,7 @@ slices — order is a judgment call, not a dependency chain except where noted:
   against actual sent notifications rather than guessed at. This is not a correctness gap for 7b: 7c's own
   planned delivery loop already treats a `410`/`404` from the push service as the authoritative "this
   subscription is dead" signal, so a missed proactive renewal degrades to "the next send attempt cleans it
-  up," not silent data corruption.
+  up," not silent data corruption. **Since PX-08 (2026-12-26) renewal is built:** ADR-048.
 - **The subscribe/unsubscribe/status commands are awaitable** (`Messign('pushSubscribe', { onResult })`),
   the first commands in this SDK with a result a host page can react to — a plain fire-and-forget queue
   entry isn't enough for a "Subscribe to notifications" button that needs to show its own success/denied/
@@ -699,8 +699,8 @@ ADR-004, "Web push under the gate's switches". Quiet hours and frequency caps ar
   installation exists to run it against — see `website-push-pilot-checklist.md`.
 - **The iOS-version blind spot in `detectPushSupport()`** (§14e, written up in the browser-support doc):
   a pre-16.4 iPhone in Safari gets the same `needs_home_screen_install` result as a 16.4+ one, even though
-  installing won't help on the older OS. A real precision gap on a shrinking edge case, not scheduled as a
-  fix.
+  installing won't help on the older OS. Pop-ups no longer have this gap: since PX-08 they read Safari's
+  version (`homeScreenAppWorks`). A shop's own button still gets the plain result.
 - **Click tracking's rendering fidelity**: the server records that a click happened and, when the click came
   from an action button, which one — it cannot know whether the browser actually rendered that action button
   at all (Safari drops some fields; `website-push-browser-support.md`'s "what this SDK does not promise"). A

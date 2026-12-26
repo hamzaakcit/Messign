@@ -1,19 +1,20 @@
 /**
  * Messign website push service worker (Phase 7b). The tenant hosts this file at their own origin's root
  * (a Web Push platform requirement — a service worker can only control pages on its own origin, and the
- * main SDK runtime is loaded cross-origin from Messign). Self-contained on purpose: no imports, no bundling
- * surprises, since this is the one SDK file a tenant copies onto their own site rather than loading from us.
+ * main SDK runtime is loaded cross-origin from Messign). The built file is self-contained, since it is the one SDK file
+ * a tenant copies onto their own site rather than loading from us.
  *
  * Scope for this phase: show a notification when a push arrives, and open/focus the right tab on a click,
  * reporting that click back (Phase 7.1) when the push payload carried somewhere to report it to. With `receipts` in the
  * payload it also reports that this browser received the push and was told to show it, and that the visitor closed it
  * (ADR-040). A server from before that would count those reports as clicks, so without the flag nothing is sent.
  * A button can open a page of its own (`actions[].url`, ADR-045); a file from before that opens the notification's page.
- * `pushsubscriptionchange` renewal is still left for later — see
- * docs/engagement-platform/website-push-architecture.md §15.
+ * When the browser replaces its subscription, `pushsubscriptionchange` tells the server the new address (ADR-048). Safari
+ * never sends that event and Chrome only since version 138, so the page checks too (runtime.ts, keepPushSubscription).
  */
 
-export {}; // Marks this a module, so `self` below shadows the ambient global instead of conflicting with it.
+import { readPushRecord, renewPush } from './pushRecord.js';
+
 declare const self: ServiceWorkerGlobalScope;
 
 const MAX_ACTIONS = 2;
@@ -122,6 +123,25 @@ self.addEventListener('notificationclick', (event) => {
     page ? focusOrOpen(page) : Promise.resolve(),
   ]));
 });
+
+interface SubscriptionChange extends ExtendableEvent { oldSubscription?: PushSubscription | null; newSubscription?: PushSubscription | null }
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  (event as SubscriptionChange).waitUntil(renew(event as SubscriptionChange));
+});
+
+async function renew(event: SubscriptionChange): Promise<void> {
+  const record = await readPushRecord();
+  if (!record?.token) return; // Never subscribed through Messign, or unsubscribed: nothing to renew.
+  try {
+    let next = event.newSubscription ?? await self.registration.pushManager.getSubscription();
+    const applicationServerKey = event.oldSubscription?.options.applicationServerKey;
+    if (!next && applicationServerKey) next = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+    if (next) await renewPush(record, next.toJSON());
+  } catch {
+    // Permission was taken away, or the push service is out of reach. The page tries again if it is ever allowed.
+  }
+}
 
 /** Best-effort only — the push service already accepted this notification; a report that fails is a missed
  * metric, never a reason to keep the destination from opening. */

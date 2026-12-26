@@ -449,6 +449,29 @@ export async function savePushLimits(installationId: string, limits: Omit<PushLi
   return fetchAPI<PushLimits>(pushLimitsPath(installationId), { method: 'PUT', body: JSON.stringify(limits) });
 }
 
+export interface PushOptInSteps {
+  shown: number;
+  pressed: number;
+  ends: Record<'subscribed' | 'refused' | 'unanswered' | 'home_screen' | 'no_file' | 'failed' | 'unknown', number>;
+}
+export interface PushOptIn {
+  days: number;
+  askAgainDays: number;
+  subscribers: { now: number; added: number; ended: number; renewed: number };
+  total: PushOptInSteps;
+  popups: Array<PushOptInSteps & { campaignId: string; name: string }>;
+  ownButton: PushOptInSteps | null;
+}
+const pushOptInPath = (installationId: string): string => `/engage/website/installations/${encodeURIComponent(installationId)}/push-opt-in`;
+/** Without `days`: every period of this website. */
+export const pushOptInKey = (installationId: string, days?: number): Array<string | number> => ['engage', 'website', 'push-opt-in', installationId, ...(days ? [days] : [])];
+export async function getPushOptIn(installationId: string, days: number): Promise<PushOptIn> {
+  return fetchAPI<PushOptIn>(`${pushOptInPath(installationId)}?days=${days}`);
+}
+export async function savePushAskAgain(installationId: string, askAgainDays: number): Promise<{ askAgainDays: number }> {
+  return fetchAPI<{ askAgainDays: number }>(pushOptInPath(installationId), { method: 'PUT', body: JSON.stringify({ askAgainDays }) });
+}
+
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
 export async function cancelPushCampaign(installationId: string, campaignId: string): Promise<PushCampaign> {
   return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}/cancel`, {

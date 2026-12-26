@@ -13,6 +13,7 @@ export const WEBSITE_PUSH_CONFIG_PATH = '/api/engage/website/v1/push/config';
 export const WEBSITE_PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
 export const WEBSITE_PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 export const WEBSITE_PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
+export const WEBSITE_PUSH_RENEW_PATH = '/api/engage/website/v1/push/renew';
 export const WEBSITE_PUSH_CLICK_PATH = '/api/engage/website/v1/push/click';
 export const WEBSITE_POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
 export const WEBSITE_POPUP_IMPRESSIONS_PATH = '/api/engage/website/v1/popup-impressions';
@@ -30,7 +31,7 @@ export function isWebsitePublicPath(url: string | undefined): boolean {
     || path === WEBSITE_EVENTS_PATH
     || path === WEBSITE_PUSH_CONFIG_PATH || path === WEBSITE_PUSH_SUBSCRIBE_PATH
     || path === WEBSITE_PUSH_UNSUBSCRIBE_PATH || path === WEBSITE_PUSH_STATUS_PATH
-    || path === WEBSITE_PUSH_CLICK_PATH
+    || path === WEBSITE_PUSH_RENEW_PATH || path === WEBSITE_PUSH_CLICK_PATH
     || path === WEBSITE_POPUP_CAMPAIGNS_PATH || path === WEBSITE_POPUP_IMPRESSIONS_PATH || path === WEBSITE_POPUP_INTERACTIONS_PATH;
 }
 

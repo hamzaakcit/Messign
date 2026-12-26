@@ -62,6 +62,10 @@ share of traffic) needs their own iOS-version check on top of this result — th
 precise enough for that one edge. This is a real, named limitation of the current detector, not an oversight
 to design around silently.
 
+Since PX-08 (ADR-048) pop-ups do look at the version: `homeScreenAppWorks` reads it from Safari's own part of the user agent, and
+checks up to iOS 18 that the site is set up as an app. A pop-up that offers notifications does not show where the steps would not help.
+`pushSubscribe` from a shop's own button still answers `needs_home_screen_install` in every case.
+
 ## What this SDK does not promise
 
 - **Identical rendering.** Chrome, Firefox and Safari each render notification icon, image and action buttons
@@ -71,8 +75,8 @@ to design around silently.
   (a 200/201 from FCM, Mozilla's push service, or Apple's). Whether the visitor's device actually displayed
   the notification — the OS was off, Do Not Disturb was on, the browser was uninstalled — is never knowable
   from the server side. This is a limit of the Web Push protocol itself, not a Messign gap.
-- **Click tracking.** Not built yet (tracked separately in the architecture doc). A delivered count is
-  available; a click count is not, today.
+- **Click tracking.** Clicks are counted (7.1), and so are "reached the browser" and "closed" (ADR-040), with a current
+  worker file. None of it says that a person saw the notification.
 
 ## Not verified against real traffic
 
