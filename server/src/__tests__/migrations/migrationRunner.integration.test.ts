@@ -3,15 +3,15 @@
  * ENGAGE_TEST_ADMIN_URL, so the role needs CREATEDB and CREATE EXTENSION. The baseline needs pgvector: use Postgres 17
  * with pgvector (CI: pgvector/pgvector:pg17). Without pgvector the cases skip with a note.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { randomUUID } from 'crypto';
 import pg from 'pg';
 import { BASELINE, baselineTables, listMigrationFiles, runMigrations, sha256File } from '../../migrations/runner.js';
 import { migrateInTurn, withRoleLock } from '../engage/helpers/roleLock.js';
+import { dropAbandonedScratch, scratchName } from './scratchDatabases.js';
 
 const adminUrl = process.env.ENGAGE_TEST_ADMIN_URL;
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
@@ -68,7 +68,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
 
   const urlFor = (db: string) => { const u = new URL(adminUrl!); u.pathname = `/${db}`; return u.toString(); };
   async function newDb(): Promise<string> {
-    const name = `mig_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const name = scratchName();
     await admin.query(`CREATE DATABASE ${name}`);
     created.push(name);
     return name;
@@ -87,14 +87,19 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
   const quiet = { log: () => undefined };
 
   beforeAll(async () => {
+    await dropAbandonedScratch(admin, adminUrl!);
     const r = await admin.query(`SELECT 1 FROM pg_available_extensions WHERE name = 'vector'`);
     vectorOk = (r.rowCount ?? 0) > 0;
   });
   beforeEach(({ skip }) => { skip(!vectorOk, 'pgvector is not installed in this Postgres (use Postgres 17 + pgvector)'); });
-  afterAll(async () => {
-    for (const db of created) await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`).catch(() => undefined);
-    await admin.end();
+  // After each test, not at the end: a killed run then leaves one database behind instead of all of them.
+  afterEach(async () => {
+    for (const db of created.splice(0)) {
+      await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`)
+        .catch((error: Error) => console.warn(`could not drop ${db}: ${error.message}`));
+    }
   });
+  afterAll(async () => { await admin.end(); });
 
   it('applies the baseline then later migrations to an empty database, and a second run does nothing', async () => {
     const db = await newDb();
