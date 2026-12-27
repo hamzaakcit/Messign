@@ -12,9 +12,9 @@ Append one entry per session: date · session · WP · done · remaining · next
 
 ## 2026-12-27 · One shop's campaign no longer holds up another shop's cart reminders (WP-45)
 - **Why:** the journey tick handled one customer after another. A campaign to a whole large shop kept it busy for about an hour, and new carts of every other shop waited for their turn.
-- **Done (ADR-051):** the tick works on 4 customers at once, and shops take turns. Inside a shop, a cart reminder goes before a campaign, also when the campaign is already running. New events come in while the tick works, instead of waiting for the next one. When the server shuts down, the tick finishes what it has begun and starts nothing new.
+- **Done (ADR-052):** the tick works on 4 customers at once, and shops take turns. Inside a shop, a cart reminder goes before a campaign, also when the campaign is already running. New events come in while the tick works, instead of waiting for the next one. When the server shuts down, the tick finishes what it has begun and starts nothing new.
 - **Measured** (`docs/quality/journey-tick-wp45.md`): a campaign to 82,669 customers is through in 13 minutes with the database about 1.7 ms away (was 66, calculated), and in 3 with the database beside it. Another shop's new cart is picked up after about half a second (was over half a minute). Nobody got the campaign twice.
-- **Owner step:** migration 180 (one index, one function), before or after the deploy: the old and the new server both run with and without it. The engage role now uses up to 16 connections per server (was 10), so up to 32 during a deploy; the hosted database must allow that.
+- **Owner step:** migration 181 (one index, one function), before or after the deploy: the old and the new server both run with and without it. The engage role now uses up to 16 connections per server (was 10), so up to 32 during a deploy; the hosted database must allow that.
 - **Not done:** nothing measured on Railway, and two servers under load only tested, not measured. Sending is now what decides when a large campaign is finished: about 1 hour 45 minutes at 14 a second.
 - Next: WP-44, or PX-13 / PX-14.
 

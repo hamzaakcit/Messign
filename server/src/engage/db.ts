@@ -37,7 +37,7 @@ export function getEngagePool(): pg.Pool {
   if (railway) connectionString = connectionString.replace(/[?&]sslmode=[^&]*/g, '').replace(/\?$/, '');
   pool = new pg.Pool({
     connectionString,
-    // The jobs' shares: messages 6, push 2, journeys 4 and one for looking (ADR-044, 047, 051). The rest is for requests.
+    // The jobs' shares: messages 6, push 2, journeys 4 and one for looking (ADR-044, 047, 052). The rest is for requests.
     max: 16,
     ...(railway ? { ssl: { rejectUnauthorized: false } } : {}),
   });

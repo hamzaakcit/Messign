@@ -1,6 +1,6 @@
 # The journey tick, before and after (WP-45)
 
-Measured on 2026-12-27. Question: does one shop's campaign to a whole large audience still hold up another shop's cart reminder, and how long does the tick need for it? Design: ADR-051.
+Measured on 2026-12-27. Question: does one shop's campaign to a whole large audience still hold up another shop's cart reminder, and how long does the tick need for it? Design: ADR-052.
 
 **Answer.** No, and minutes instead of an hour. While the tick works on a campaign to 82,669 customers, another shop's reminder and a new cart are picked up after 0.2 to 0.6 seconds, at most 1.2 seconds. With the database about 1.7 ms away the campaign is through the tick in **13 minutes** (before: about 66, calculated).
 
@@ -10,7 +10,7 @@ Measured on 2026-12-27. Question: does one shop's campaign to a whole large audi
 
 - The large shop starts a campaign to everybody with consent. The tick and the dispatcher start every full minute, as in production.
 - Meanwhile, every two seconds, one reminder of a small shop becomes due and another of its customers fills a cart. Measured is how long each waits until the tick has done it. The small shop also keeps calling the server.
-- **Before** = the engine of `main` (`c8dbee52`), the database without migration 180. **After** = this branch with migration 180. Same script, same machine: MacBook, Apple M2, 8 GB, PostgreSQL 16 on it, on mains power, no other tests running.
+- **Before** = the engine of `main` (`c8dbee52`), the database without migration 181. **After** = this branch with migration 181. Same script, same machine: MacBook, Apple M2, 8 GB, PostgreSQL 16 on it, on mains power, no other tests running.
 - "Network" = every database round trip takes about 1.7 ms longer, to stand in for a database on another machine.
 - All data is invented, everything ran on 127.0.0.1 with the mock provider, and nothing was sent to anyone.
 

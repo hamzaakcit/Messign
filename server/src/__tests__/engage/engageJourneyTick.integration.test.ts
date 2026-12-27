@@ -1,5 +1,5 @@
 /**
- * The journey tick (WP-45, ADR-051) on real Postgres: several customers at once, a fair share for every shop, single customers
+ * The journey tick (WP-45, ADR-052) on real Postgres: several customers at once, a fair share for every shop, single customers
  * before a campaign, no step twice whatever happens in the middle, and events and waiting customers beside each other.
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@localhost:5432/scratch npx vitest run src/__tests__/engage/engageJourneyTick
  */

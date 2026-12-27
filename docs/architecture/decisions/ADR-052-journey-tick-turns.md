@@ -1,4 +1,4 @@
-# ADR-051: The journey tick works on several customers at once, and shops take turns
+# ADR-052: The journey tick works on several customers at once, and shops take turns
 
 - **Status:** Proposed (2026-12-27, WP-45); accepted when it is merged. Extends ADR-012; the same idea as ADR-044 (messages) and ADR-047 (push).
 - **Context:** WP-32 found that the journey tick breaks first for a large shop: one customer after another, 28 a second with a simulated network, so a campaign to 82,900 customers needed about an hour. Looking closer, the *list* of waiting customers was already fair since migration 173. Unfair were:
@@ -26,4 +26,4 @@
   - − A shop with events, customers and a scheduled audience at the same moment has three lanes, so up to three shares.
   - − During a deploy both servers read the same customers. The second one skips what the first has in hand; that costs a little work, nothing else.
   - − Two servers now use up to 32 connections of the engage role instead of 20. The limit of the hosted database must have room for it.
-  - Migration 180 changes one function and adds one index. The server before it works unchanged on it. The new server also works without it: then only the choice between shops' new events is less fair.
+  - Migration 181 changes one function and adds one index. The server before it works unchanged on it. The new server also works without it: then only the choice between shops' new events is less fair.

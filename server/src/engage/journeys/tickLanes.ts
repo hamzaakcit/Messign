@@ -1,7 +1,7 @@
 import { FairPermits } from '../messaging/dispatcher.js';
 
 /**
- * How a journey tick shares its time (WP-45, ADR-051; the same idea as messaging/dispatcher.ts).
+ * How a journey tick shares its time (WP-45, ADR-052; the same idea as messaging/dispatcher.ts).
  *
  *   lanes    one for each shop and each kind of work: its new events, its customers whose turn it is, its scheduled audiences.
  *   turns    at most `concurrency` pieces of work at once, in all lanes together. A free turn goes to the lane that has the

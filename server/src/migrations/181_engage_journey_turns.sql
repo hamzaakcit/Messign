@@ -1,4 +1,4 @@
--- WP-45 (ADR-051): the list of new events takes turns between shops, like the list of waiting customers since 173. Before, one
+-- WP-45 (ADR-052): the list of new events takes turns between shops, like the list of waiting customers since 173. Before, one
 -- shop's flood of events was in front of everybody else's. Same name, arguments and columns, and no table changes: the server
 -- that runs before this change works unchanged on it, and the new server also runs without it, only less fairly.
 

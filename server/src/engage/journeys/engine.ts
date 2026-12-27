@@ -450,7 +450,7 @@ const SHOPS_LISTED = 200;
 const CUSTOMERS_AT_ONCE = 25;
 
 /**
- * One tick for every shop (WP-45, ADR-051): several customers at once, and the shops take turns (tickLanes.ts). Within a shop,
+ * One tick for every shop (WP-45, ADR-052): several customers at once, and the shops take turns (tickLanes.ts). Within a shop,
  * what a single customer waits for goes before a campaign to many. It ends when nothing is due, when the time is up, or when
  * the server shuts down (stopDispatching); what has begun is finished.
  */
