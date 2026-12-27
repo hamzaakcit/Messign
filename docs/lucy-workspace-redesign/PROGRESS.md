@@ -342,3 +342,10 @@ The isolated Paper email and journey studies now expose a shared EN/TR work navi
 ## Sprint 06 journey artifact composition · 2026-12-27
 
 The weak horizontal route map was recast on desktop as a compact 01–03 record sequence beside a larger selected step 04 and consequence 05, shared by Home, Edit and Review. EN/TR source-matched renders, 1001/1024 px checks, mobile identity check, and candid critique: `evidence/sprint-06/refine/study/decision-desk-v2/ROUTE_ARTIFACT_REVIEW.md`. Thirty-two journey captures, 28 cross-work states and 12 automated axe samples passed. The 01–03 and 04–05 columns may be mistaken for parallel branches; independent comprehension and native accessibility remain open. Final Sprint 06 visual baseline and Sprint 07 remain paused.
+
+## Sprint 06 whole-workspace review and state coverage · 2026-12-27
+
+- An isolated state system now covers email and journey work in EN/TR for empty, loading, error, saved-draft completion, and permission-restricted states. Approval and send/activation are distinct disabled controls with adjacent reasons. The first generic composition and combined control were rejected locally before this revision. See `evidence/sprint-06/refine/study/decision-desk-v2/STATE_SYSTEM_REVIEW.md`.
+- One hundred responsive state layouts were measured across five viewports, with no horizontal overflow. Forty automated axe samples reported no WCAG A/AA violations. This is prototype evidence, not tenant runtime or a screen-reader result.
+- A six-page owner review compares Home, Edit, Review, mobile first screens, and the state system across the two work types. A linear journey-strip alternative was explored and rejected locally because it weakened the selected decision and looked generic; the selected source was not changed.
+- Recommendation: keep the final Sprint 06 baseline gate open pending representative sanitized tenant content and first-time comprehension of the 01→05 journey and save/review/execution boundary. Native zoom, physical device and human screen reader remain open. Sprint 07, production UI, PR merge and deployment remain paused.
