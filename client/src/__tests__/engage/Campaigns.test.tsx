@@ -230,7 +230,8 @@ describe('campaign panel', () => {
     expect(screen.getByTestId('campaign-blocked-because')).toHaveTextContent('not on the sandbox allow-list: 12');
     expect(screen.getByTestId('campaign-outcome')).toHaveTextContent('Held back, no message by design: 12');
     expect(screen.queryByTestId('finish-campaign')).toBeNull();
-    await waitFor(() => expect(calls.some((c) => c.url.includes('/engage/journeys/j1/analytics'))).toBe(true));
+    expect(await screen.findByTestId('uplift-text')).toHaveTextContent('Not enough data yet: both groups need customers whose 72-hour window has ended.');
+    expect(calls.some((c) => c.url.includes('/engage/journeys/j1/analytics'))).toBe(true);
   });
 
   it('a campaign sent to everyone shows what happened, not journey statistics; those appear only when a share was held back', async () => {

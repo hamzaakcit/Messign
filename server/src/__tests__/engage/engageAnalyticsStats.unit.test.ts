@@ -11,18 +11,44 @@ describe('treatment versus holdout statistics (WP-21)', () => {
     expect(u.low).toBeCloseTo(0.02 - 1.96 * Math.sqrt(0.12 * 0.88 / 1000 + 0.1 * 0.9 / 1000), 10);
     expect(u.high).toBeCloseTo(0.02 + 1.96 * Math.sqrt(0.12 * 0.88 / 1000 + 0.1 * 0.9 / 1000), 10);
     expect(u.relative).toBeCloseTo(0.2, 10);
-    // The interval contains zero here: not significant, however large the point estimate looks.
+    // The interval contains zero here, and the exact test agrees: chance brings this about one time in six.
     expect(u.low! < 0 && u.high! > 0).toBe(true);
     expect(u.significant).toBe(false);
   });
 
-  it('is significant when the whole interval is on one side of zero', () => {
+  it('is significant, in both directions, when the groups are large enough', () => {
     const up = uplift({ n: 10_000, converted: 1_200 }, { n: 10_000, converted: 1_000 });
     expect(up.significant).toBe(true);
     expect(up.low!).toBeGreaterThan(0);
     const down = uplift({ n: 10_000, converted: 1_000 }, { n: 10_000, converted: 1_200 });
     expect(down.significant).toBe(true);
     expect(down.high!).toBeLessThan(0);
+  });
+
+  it('follows the exact test and not the interval when the groups are small (ADR-051)', () => {
+    // The interval excludes zero, but chance alone brings this one time in five.
+    const few = uplift({ n: 10, converted: 3 }, { n: 10, converted: 0 });
+    expect(few.low!).toBeGreaterThan(0);
+    expect(few.significant).toBe(false);
+    const rare = uplift({ n: 100, converted: 5 }, { n: 100, converted: 0 });
+    expect(rare.low!).toBeGreaterThan(0);
+    expect(rare.significant).toBe(false);
+    // A small holdout beside a large journey: the interval includes zero, but chance brings this one time in 9,000.
+    const smallHoldout = uplift({ n: 900, converted: 0 }, { n: 10, converted: 2 });
+    expect(smallHoldout.low! < 0 && smallHoldout.high! > 0).toBe(true);
+    expect(smallHoldout.significant).toBe(true);
+    // Small groups are not always unclear.
+    expect(uplift({ n: 10, converted: 9 }, { n: 10, converted: 1 }).significant).toBe(true);
+    // The smallest groups never are, whatever they show.
+    expect(uplift({ n: 3, converted: 3 }, { n: 3, converted: 0 }).significant).toBe(false);
+    expect(uplift({ n: 1, converted: 0 }, { n: 1, converted: 1 }).significant).toBe(false);
+  });
+
+  it('asks for 1 in 100, because a journey report is looked at again and again', () => {
+    const between = uplift({ n: 1000, converted: 60 }, { n: 1000, converted: 38 }); // about 1 in 34 by chance
+    expect(between.low!).toBeGreaterThan(0);
+    expect(between.significant).toBe(false);
+    expect(uplift({ n: 1000, converted: 70 }, { n: 1000, converted: 38 }).significant).toBe(true);
   });
 
   it('is undefined for an empty group, and the relative uplift is undefined for a zero holdout rate', () => {
@@ -52,7 +78,7 @@ describe('which of two is better (PX-13)', () => {
   });
   it('names the better one only when chance is an unlikely reason', () => {
     expect(clearlyBetter(arm(3, 10), arm(0, 10), 'once')).toBeNull(); // the interval above would say yes
-    expect(uplift(arm(3, 10), arm(0, 10)).significant).toBe(true);
+    expect(uplift(arm(3, 10), arm(0, 10)).significant).toBe(false); // the journey report uses the same test
     expect(clearlyBetter(arm(40, 1000), arm(70, 1000), 'once')).toBe('b');
     expect(clearlyBetter(arm(70, 1000), arm(40, 1000), 'once')).toBe('a');
     expect(clearlyBetter(arm(0, 0), arm(40, 40), 'once')).toBeNull();

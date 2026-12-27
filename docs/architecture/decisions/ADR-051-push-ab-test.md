@@ -18,6 +18,6 @@
   - Small shops will often read "not enough data". That is the true answer.
   - A test cannot be combined with "at this hour on each visitor's own clock": the halves must go out together to be comparable.
   - Someone with two browsers can get both texts.
-  - The journey report (WP-21) keeps its approximation, and is as unreliable on small groups as before. It can use the exact test later.
+  - The journey report (WP-21) kept its approximation at first. Since 2026-12-27 it uses the exact test too, with the bar of 1 in 100, because it is looked at again and again while it grows. Its 95% interval stays as information. With small groups the interval can disagree with the test either way, so the report never gives it as the reason.
   - Pop-up figures count showings, and one visitor can see a pop-up more than once. The stricter bar covers some of that, not all.
 - **Rejected:** more than two texts (each needs its own share of a small audience); choosing by "shown" or "closed" (browsers do not report those reliably); giving the rest text A when nothing is clear (it looks like a result); shifting more people to the leading text while the test runs (hard to explain, and it needs far more people).
