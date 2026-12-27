@@ -1,0 +1,2062 @@
+[
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 591.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 783.625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 805.375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 558.015625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 877.59375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 899.34375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 592.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 612.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 824.125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 913.078125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 592.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 612.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 838.71875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 842.46875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 592.265625,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Send email"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Send email"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 646.203125,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Send email"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 1052.78125,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Send email"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 1192.953125,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Send email"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 591.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 783.625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 837.84375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 558.015625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 877.59375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 899.34375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 592.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 612.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 824.125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 890.578125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 592.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 612.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 848.1875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 851.9375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 592.265625,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Activate journey"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Activate journey"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 646.203125,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Activate journey"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 1029.78125,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Activate journey"
+    ]
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "Email work",
+        "visible": true
+      },
+      {
+        "text": "Journey work",
+        "visible": true
+      }
+    ],
+    "action": 1169.953125,
+    "blocked": 2,
+    "order": [
+      "Approve draft",
+      "Activate journey"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 625.203125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 783.625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 867.109375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 591.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 859.59375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 881.34375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 625.203125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 781.375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 856.671875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 646.203125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 838.71875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 874.9375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "E-postayı gönder"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "E-postayı gönder"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 612.609375,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "E-postayı gönder"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 1103.25,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "E-postayı gönder"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 1129.5,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "E-postayı gönder"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 625.203125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 816.09375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 867.109375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 591.609375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 859.59375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 881.34375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 625.203125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 781.375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 856.671875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 555.421875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 646.203125,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 848.1875,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 851.9375,
+    "blocked": 0,
+    "order": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "label": "desktop",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 571.265625,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "Yolculuğu etkinleştir"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "label": "compact",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 576.421875,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "Yolculuğu etkinleştir"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "label": "tablet",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 612.609375,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "Yolculuğu etkinleştir"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "label": "phone",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 1080.25,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "Yolculuğu etkinleştir"
+    ]
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "label": "narrow",
+    "overflow": false,
+    "links": [
+      {
+        "text": "E-posta işi",
+        "visible": true
+      },
+      {
+        "text": "Yolculuk işi",
+        "visible": true
+      }
+    ],
+    "action": 1106.5,
+    "blocked": 2,
+    "order": [
+      "Taslağı onayla",
+      "Yolculuğu etkinleştir"
+    ]
+  }
+]
