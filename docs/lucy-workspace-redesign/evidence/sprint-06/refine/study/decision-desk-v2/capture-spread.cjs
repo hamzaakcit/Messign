@@ -83,7 +83,7 @@ const fs = require('fs');
         if (state === 'review') {
           await page.goto(`${root}?mode=dossier&craft=spread&lang=${lang}&state=home`);
           await page.evaluate(() => document.fonts.ready);
-          const expected = lang === 'en' ? 'Draft v2 is ready for review' : 'Taslak sürüm 2 incelemeye hazır';
+          const expected = lang === 'en' ? 'Draft v2 saved.' : 'Taslak s2 kayıtlı.';
           if (!(await page.locator('.home-grid>.lucy').innerText()).includes(expected)) throw Error(`${lang}-${label}: saved home has stale advice`);
           await page.screenshot({ path: path.join(out, `spread-${lang}-saved-home-${label}.png`), fullPage: width <= 390 });
         }

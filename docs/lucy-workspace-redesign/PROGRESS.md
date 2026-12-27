@@ -349,3 +349,9 @@ The weak horizontal route map was recast on desktop as a compact 01–03 record 
 - One hundred responsive state layouts were measured across five viewports, with no horizontal overflow. Forty automated axe samples reported no WCAG A/AA violations. This is prototype evidence, not tenant runtime or a screen-reader result.
 - A six-page owner review compares Home, Edit, Review, mobile first screens, and the state system across the two work types. A linear journey-strip alternative was explored and rejected locally because it weakened the selected decision and looked generic; the selected source was not changed.
 - Recommendation: keep the final Sprint 06 baseline gate open pending representative sanitized tenant content and first-time comprehension of the 01→05 journey and save/review/execution boundary. Native zoom, physical device and human screen reader remain open. Sprint 07, production UI, PR merge and deployment remain paused.
+
+## Sprint 06 concise copy pass · 2026-12-27
+
+Owner feedback requested substantially less text. The isolated Paper email and journey Home now use concise EN/TR decision copy by default; `copy=full` preserves the previous wording for comparison. Email keeps the selected and exact proposed sentence plus inventory/performance limits. Journey keeps the active 24-hour versus possible draft 48-hour distinction, while its decision action moves into the first 320 × 844 viewport in both languages. Details, paired captures and raw metrics: `evidence/sprint-06/refine/study/decision-desk-v2/COMPACT_COPY_REVIEW.md`. No approval, send, activation or persistence behavior changed.
+
+Twenty-four email states, 32 journey states, 28 cross-work observations, 18 short-reflow/accessibility-tree checks and 24 automated axe samples passed. These are prototype checks. Final visual baseline, real tenant evidence, first-time comprehension, native accessibility, Sprint 07, production UI, merge and deployment remain open or paused.

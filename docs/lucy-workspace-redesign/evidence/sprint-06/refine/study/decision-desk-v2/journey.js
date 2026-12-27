@@ -2,11 +2,13 @@
 const q = new URLSearchParams(location.search);
 const lang = q.get('lang') === 'tr' ? 'tr' : 'en';
 const plain = q.get('plain') === '1';
+const compactCopy = q.get('copy') !== 'full';
+const copySuffix = compactCopy ? '' : '&copy=full';
 const key = 'lucy-journey-study-v2';
 if (q.get('reset') === '1') sessionStorage.removeItem(key);
 const saved = sessionStorage.getItem(key) === '48';
 let state = ['home', 'edit', 'review'].includes(q.get('state')) ? q.get('state') : 'home';
-const link = s => `journey.html?lang=${lang}&state=${s}${plain?'&plain=1':''}`;
+const link = s => `journey.html?lang=${lang}&state=${s}${plain?'&plain=1':''}${copySuffix}`;
 if (state === 'review' && !saved) {
   state = 'home';
   history.replaceState(null, '', link('home'));
@@ -80,7 +82,16 @@ const t = {
     evidence:'KAYNAK NOTLARI / DENETİM SINIRLARI'
   }
 }[lang];
-const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}`;
+if (compactCopy) Object.assign(t, lang === 'tr' ? {
+  home:'İkinci hatırlatma.',question:'24 mü, 48 saat mi?',reason:'Sonuçlar zaman karşılaştırması için henüz erken.',limit:'Karşılaştırmalı sonuç yok.',proposal:'48 saat taslak olabilir. Aktif süre 24 saat kalır.',inspect:'Zamanı incele',
+  edit:'Taslak beklemesini seçin.',editSub:'Aktif yolculuk değişmez.',reviewSub:'24 saat aktif; 48 saat taslak. Onay ve etkinleştirme ayrı.',
+  savedTitle:'Taslak incelemeye hazır.',savedReason:'Taslak 48 saat. Aktif sürüm 24 saat.',savedAction:'Sürümleri karşılaştır'
+} : {
+  home:'Second reminder.',question:'24 or 48 hours?',reason:'Results are too early for a timing comparison.',limit:'No supported timing comparison.',proposal:'A 48-hour draft is possible. Active stays at 24 hours.',inspect:'Review timing',
+  edit:'Choose the draft wait.',editSub:'The active journey stays unchanged.',reviewSub:'24 hours active; 48 hours proposed. Approval and activation are separate.',
+  savedTitle:'Draft ready for review.',savedReason:'Draft: 48 hours. Active: 24 hours.',savedAction:'Compare versions'
+});
+const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}`;
 const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a href="${emailLink}">${lang==='tr'?'E-posta işi':'Email work'}</a><a class="current" aria-current="page" href="${link('home')}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><a href="${emailLink}&inspect=customer">${t.nav[2]}</a></nav><span class="user">HA</span></header>`;
 const waitValue = saved ? t.alternative : t.secondTime;
 function map(value, variant='draft', showOption=false) {
@@ -88,7 +99,7 @@ function map(value, variant='draft', showOption=false) {
   return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${variant==='active'?t.active:t.pending}</span></div><div class="route-track"><div class="route-node"><b>01</b><strong>${t.first}</strong></div><div class="route-node"><b>02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></div><div class="route-node"><b>03</b><strong>${t.email}</strong></div><div class="route-node selected-wait"><b>04 / ${t.selected}</b><strong class="wait-value">${value}</strong><small>${t.second}</small></div><div class="route-node"><b>05</b><strong>${t.reminder}</strong></div></div>${option}<div class="sheet-foot">JY-014 <span>·</span> ${variant==='active'?t.active:t.pending}</div></section>`;
 }
 const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div><a class="customer-record" href="${emailLink}&inspect=customer">${t.customerRecord} ↗</a></section>`;
-const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${t.next}</span><span>JY-014 / 04</span></div><h2>${saved?t.savedTitle:t.question}</h2><p>${saved?t.savedReason:t.reason}</p><p class="lucy-limit">${saved?t.proposal:t.limit}</p>${saved?`<a href="${link('review')}" class="lucy-action">${t.savedAction} <b>↗</b></a>`:`<p class="journey-proposal">${t.proposal}</p><a href="${link('edit')}" class="lucy-action">${t.inspect} <b>↗</b></a>`}</aside>`;
+const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${t.next}</span><span>JY-014 / 04</span></div><h2>${saved?t.savedTitle:t.question}</h2><p>${saved?t.savedReason:t.reason}</p>${compactCopy&&!saved?'':`<p class="lucy-limit">${saved?t.proposal:t.limit}</p>`}${saved?`<a href="${link('review')}" class="lucy-action">${t.savedAction} <b>↗</b></a>`:`<p class="journey-proposal">${t.proposal}</p><a href="${link('edit')}" class="lucy-action">${t.inspect} <b>↗</b></a>`}</aside>`;
 let content = '';
 if (state === 'home') content = `<main class="journey-main"><div class="journey-heading"><span class="label">${t.record} <span class="status-dot"></span> ${saved?t.saved:t.pending}</span><h1>${t.home}</h1><p>${t.task}</p><a class="primary" href="${link(saved?'review':'edit')}">${saved?t.savedAction:t.resume}<b>↗</b></a></div><div class="journey-work">${map(saved?t.alternative:t.secondTime,'draft',!saved)}${note}</div><div class="journey-support">${sources}<a href="${emailLink}" class="related-work"><span class="label">EM-204 / ${t.email}</span><strong>${t.openEmail}</strong><b>↗</b></a></div></main>`;
 if (state === 'edit') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.pending}</span><h1>${t.edit}</h1><p>${t.editSub}</p></div><div class="journey-work"><section class="timing-editor"><div class="sheet-head"><span>JY-014 / 04</span><span>${t.pending}</span></div><div class="timing-current"><span class="label">${t.current}</span><strong>${t.secondTime}</strong></div><fieldset><legend>${t.choose}</legend><label class="timing-choice"><input type="radio" name="timing" value="24" checked><span>${t.option24}</span></label><label class="timing-choice"><input type="radio" name="timing" value="48"><span>${t.option48}</span></label></fieldset><p class="screen-reader-only" id="timing-feedback" role="status" aria-live="polite">${t.feedbackOriginal}</p><p class="timing-limit">${t.limit}</p><button class="primary" id="save-journey" disabled>${t.save}<b>↗</b></button><p class="simulation">${t.fixture}</p></section><div class="journey-preview"><span class="label">${t.canvas} / ${t.pending}</span>${map(t.secondTime)}<div class="journey-reason"><span class="label">LUCY / ${t.next}</span><p>${t.reason}</p></div></div></div>${sources}</main>`;
