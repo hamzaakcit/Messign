@@ -64,7 +64,7 @@ export interface CustomerExport {
   exportedAt: string;
   customer: Record<string, unknown>;
   addresses: Rows; consents: Rows; blockedAddresses: Rows; events: Rows; journeys: Rows; messages: Rows; incomingMessages: Rows;
-  formAnswers: Rows; browsers: Rows; websiteEvents: Rows; websiteConsents: Rows;
+  formAnswers: Rows; discountCodes: Rows; browsers: Rows; websiteEvents: Rows; websiteConsents: Rows;
   /** The parts that hold more rows than one document carries (normally none). */
   incomplete: string[];
 }
@@ -117,9 +117,13 @@ export async function exportCustomer(orgId: string, profileId: string, limit: nu
       incomingMessages: await read('incomingMessages',
         `SELECT channel, kind, outcome, occurred_at AS "occurredAt" FROM engage.inbound_events WHERE organization_id = $1 AND profile_id = $2 ORDER BY occurred_at, id`),
       formAnswers: await read('formAnswers',
-        `SELECT k.name AS popup, l.fields AS answers, l.created_at AS "sentAt" FROM engage.website_popup_leads l
+        `SELECT k.name AS popup, l.fields AS answers, l.email_permission AS "emailPermission", l.created_at AS "sentAt" FROM engage.website_popup_leads l
            JOIN engage.website_popup_campaigns k ON k.organization_id = l.organization_id AND k.id = l.campaign_id
           WHERE l.organization_id = $1 AND l.profile_id = $2 ORDER BY l.created_at, l.id`),
+      discountCodes: await read('discountCodes',
+        `SELECT l.name AS list, d.code, d.given_at AS "givenAt", d.valid_until AS "validUntil" FROM engage.discount_codes d
+           JOIN engage.code_lists l ON l.organization_id = d.organization_id AND l.id = d.list_id
+          WHERE d.organization_id = $1 AND d.profile_id = $2 ORDER BY d.given_at, d.id`),
       browsers: await read('browsers',
         `SELECT v.first_seen_at AS "firstSeenAt", v.last_seen_at AS "lastSeenAt",
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('browser', s.browser_hint, 'timeZone', s.time_zone, 'status', s.status, 'since', s.created_at, 'renewedAt', s.renewed_at) ORDER BY s.created_at)

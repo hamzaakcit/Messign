@@ -25,6 +25,7 @@ import {
 } from './pushCampaigns.js';
 import { getPushLimits, savePushLimits } from './pushLimits.js';
 import { getPushOptIn, parseOptInDays, savePushAskAgain } from './pushOptIn.js';
+import { getSignupCode, setUpSignupCode } from '../journeys/signupCode.js';
 import { getWelcomePush, saveWelcomePush, stopWelcomePush } from './welcomePush.js';
 import { getTestSendProgress, listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
@@ -568,6 +569,23 @@ websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/leads', r
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json({ leads: await listPopupLeads(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!) });
+  });
+});
+
+/** The journey that sends a discount code to whoever answers this pop-up (PX-11). Setting it up makes drafts, nothing that runs. */
+websiteAdminRouter.get('/installations/:id/popup-campaigns/:campaignId/signup-code', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getSignupCode(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/signup-code', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json(await setUpSignupCode(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!, req.params.campaignId!, (req.body ?? {}) as { listId?: unknown; reminderDays?: unknown }));
   });
 });
 

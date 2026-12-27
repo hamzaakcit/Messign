@@ -16,17 +16,21 @@ import { Button, Card, Empty, ErrorLine, StatusBadge, formatTime } from './ui';
 
 const refresh = (qc: ReturnType<typeof useQueryClient>, id?: string) => Promise.all([
   qc.invalidateQueries({ queryKey: ['engage', 'journeys'] }),
-  qc.invalidateQueries({ queryKey: ['engage', 'website', 'push-welcome'] }), // the Push screen shows one of them
+  qc.invalidateQueries({ queryKey: ['engage', 'website', 'push-welcome'] }), // the Push and Pop-ups screens show some of them
+  qc.invalidateQueries({ queryKey: ['engage', 'website', 'popup-campaigns'] }),
   ...(id ? [qc.invalidateQueries({ queryKey: ['engage', 'journey', id] })] : []),
 ]);
 
-export function JourneysSection({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () => void }): JSX.Element {
+export function JourneysSection({ onOpen, onNew, onCodes }: { onOpen: (id: string) => void; onNew: () => void; onCodes: () => void }): JSX.Element {
   const q = useQuery({ queryKey: ['engage', 'journeys'], queryFn: listJourneys });
   return (
     <div data-testid="hub-journeys">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-app-muted">Automated sequences: a trigger, waits, conditions and messages. Each change is a new version that an admin approves.</p>
-        <Button kind="primary" onClick={onNew} testId="new-journey">New journey</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onCodes} testId="open-code-lists">Discount codes</Button>
+          <Button kind="primary" onClick={onNew} testId="new-journey">New journey</Button>
+        </div>
       </div>
       {q.isPending && <p className="mt-4 text-sm text-app-muted">Loading…</p>}
       <ErrorLine error={q.error} />
@@ -96,7 +100,8 @@ function VersionCard({ journeyId, v, isAdmin, onNewVersion }: { journeyId: strin
             <span className="text-app-muted">Starts: </span>
             {t.type === 'event' ? `when ${String(t.event)} arrives${t.filter ? ' (filtered)' : ''}` : t.type === 'api' ? 'through the trigger API'
               : t.type === 'segment' ? `every ${String(t.every_days)} day(s) at ${String(t.at_local_time)} for segment ${String(t.segment)} v${String(t.segment_version)}`
-              : t.type === 'push_subscribed' ? 'when someone subscribes to notifications' : String(t.type)}
+              : t.type === 'push_subscribed' ? 'when someone subscribes to notifications'
+              : t.type === 'popup_answered' ? 'when someone sends the form of a pop-up' : String(t.type)}
           </p>
           {form.ok ? (
             <>

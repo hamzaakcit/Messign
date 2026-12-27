@@ -3,6 +3,7 @@ import { validateDefinition, type DefinitionIssue, type JourneyDefinition, type 
 import { currentSendMode, type SendMode } from '../messaging/gate.js';
 import { healthOf, loadWhatsappVersionOn } from '../whatsapp/templates.js';
 import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
+import { popupAndCodeIssues } from './popupJourney.js';
 import { stopJourneyPushes, websiteIssues } from './pushJourney.js';
 
 /**
@@ -56,6 +57,8 @@ async function checkDefinition(c: Tx, orgId: string, input: unknown): Promise<Jo
   if (noSegments.length) throw new JourneyInputError('The journey uses a segment that does not exist', noSegments);
   const pages = await websiteIssues(c, orgId, v.definition);
   if (pages.length) throw new JourneyInputError('The notifications of this journey do not fit the website', pages);
+  const popup = await popupAndCodeIssues(c, orgId, v.definition);
+  if (popup.length) throw new JourneyInputError('The journey uses a pop-up or a code list that does not fit', popup);
   return v.definition;
 }
 

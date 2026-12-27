@@ -5,9 +5,10 @@ import {
   getPopupCampaignTimeseries, listPopupLeads,
   pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant, schedulePopupCampaign, selectPopupVariantWinner,
   unschedulePopupCampaign, updatePopupVariant,
-  type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
+  type EmailPermission, type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
 import { PopupDisplaySettings } from './PopupDisplaySettings';
+import { SignupCodeCard } from './SignupCodeCard';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
 
 /**
@@ -401,6 +402,15 @@ function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: 
   );
 }
 
+/** Whether this sign-up can be emailed, or plainly why not. */
+const PERMISSION_TEXT: Record<EmailPermission, string> = {
+  given: 'Can be emailed: ticked the box',
+  already_given: 'Can be emailed: had agreed before',
+  not_ticked: 'No emails: left the box empty',
+  no_address: "No emails: not this customer's own address",
+  unsubscribed: 'No emails: this address unsubscribed or cannot be reached',
+};
+
 export function CampaignResults({ installation, campaign, onClose, onEditVariant }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; onClose: () => void; onEditVariant: (variantId?: string) => void;
 }): JSX.Element {
@@ -422,6 +432,7 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
 
       <CampaignLifecycle installation={installation} campaign={campaign} />
       <PopupDisplaySettings installation={installation} campaign={campaign} />
+      <SignupCodeCard installation={installation} campaign={campaign} />
 
       {stats.isPending && <div className="h-16 animate-pulse rounded-lg bg-app-muted/15" aria-busy="true" data-testid="popup-results-stats-loading" />}
       {stats.isError && <ErrorLine error={stats.error} />}
@@ -455,6 +466,9 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
 
       <div>
         <p className="mb-2 text-xs font-medium text-app-muted">Captured leads</p>
+        {leads.data && leads.data.some((lead) => !lead.emailPermission) && (
+          <p className="mb-2 text-xs text-app-muted" data-testid="popup-results-no-permission">Where nothing is said about emails, the form did not ask for permission, so it gave you none.</p>
+        )}
         {leads.isPending && (
           <div className="space-y-2" aria-busy="true" data-testid="popup-results-leads-loading">
             {Array.from({ length: 2 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-app-muted/15" />)}
@@ -466,7 +480,10 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
           <div className="max-h-80 space-y-1 overflow-y-auto" data-testid="popup-results-leads">
             {leads.data.map((lead) => (
               <div key={lead.id} className="flex items-center justify-between gap-3 rounded border border-app-border px-2 py-1.5 text-xs" data-testid={`popup-lead-${lead.id}`}>
-                <span className="min-w-0 truncate text-app-text">{fieldSummary(lead.fields)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-app-text">{fieldSummary(lead.fields)}</span>
+                  {lead.emailPermission && <span className="block text-app-muted" data-testid={`popup-lead-permission-${lead.id}`}>{PERMISSION_TEXT[lead.emailPermission]}</span>}
+                </span>
                 <span className="shrink-0 text-app-muted">{formatTime(lead.createdAt)}</span>
               </div>
             ))}

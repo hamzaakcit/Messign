@@ -31,6 +31,8 @@ function mockApi(handler: (url: string, method: string, body: string) => Respons
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? init.body : '';
     calls.push({ url, method, body });
+    // Its own tests are in signupCodes.test.tsx: here the pop-up has no form for an address, so the card is not there.
+    if (url.endsWith('/signup-code')) return json({ asks: { email: false, permission: false }, journey: null, entered: 0, codes: 0 });
     return handler(url, method, body);
   }) as typeof fetch;
 }

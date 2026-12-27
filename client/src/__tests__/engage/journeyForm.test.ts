@@ -157,6 +157,26 @@ describe('a journey for new push subscribers (PX-09)', () => {
   });
   it('knows which steps fit which journey', () => {
     expect(STEP_TYPES.filter((t) => stepFits(t, 'push_subscribed'))).toEqual(['delay', 'push', 'exit']);
-    expect(STEP_TYPES.filter((t) => stepFits(t, 'event'))).toEqual(['delay', 'wait_until', 'branch', 'message', 'exit']);
+    expect(STEP_TYPES.filter((t) => stepFits(t, 'event'))).toEqual(['delay', 'wait_until', 'branch', 'message', 'code', 'wait_code_end', 'exit']);
+  });
+});
+
+describe('a journey for pop-up answers (PX-11)', () => {
+  const id = (n: number) => `6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6${n}`;
+  const stored = {
+    trigger: { type: 'popup_answered', website: id(1), popup: id(2) }, exit_when: [{ event: 'order_completed' }], re_entry: 'never', holdout_percent: 0,
+    steps: [
+      { id: 'give', type: 'code', list: id(3) },
+      { id: 'mail', type: 'message', channel: 'email', template: 'signup-code', purpose: 'marketing' },
+      { id: 'wait', type: 'wait_code_end', days_before: 2, at_local_time: '10:00', next: 'remind' },
+      { id: 'remind', type: 'message', channel: 'email', template: 'signup-code-reminder', purpose: 'marketing' },
+    ],
+  };
+  it('round-trips, and never has a holdout', () => {
+    const r = definitionToForm(stored);
+    expect(r.ok && formToDefinition(r.form)).toEqual(stored);
+    expect(r.ok && formToDefinition({ ...r.form, holdoutPercent: '10' }).holdout_percent).toBe(0);
+    expect(r.ok && describeStep(r.form.steps[2]!)).toBe('Wait until 2 day(s) before the code ends, 10:00');
+    expect(newStep('wait_code_end', []).id).toBe('wait-code-end-1');
   });
 });

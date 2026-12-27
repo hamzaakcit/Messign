@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · A pop-up sign-up gets a code by email, and a reminder (PX-11, WP-43)
+- **Why:** a pop-up collected addresses the shop could not email, without saying so, and showed the same code to everybody.
+- **Done (ADR-050):** a new form box asks for permission to send marketing emails; the words, the pop-up version and the time are kept. Each sign-up says whether it can be emailed, or why not. The shop puts in its own single-use codes, and each customer gets one. One button on the pop-up's results prepares the emails and the journey as drafts: the code, then a reminder some days before it ends; an order stops it. Journeys have a new start, "Someone sends the form of a pop-up", and two new steps.
+- **Owner step:** migration 179 before the merge, after 178.
+- **Open:** the legal check of the box and the conditional code (D-19). Published pop-ups need the new box added before they give permission. Messign does not report new permissions to İYS.
+- **Not done:** no email was sent through a real provider; no shop has checked a code.
+- Next: PX-13 or PX-14 (PX-10 and PX-12 wait for a shop that sends cart and order events).
+
 ## 2026-12-27 · Every new subscriber can get a welcome push (PX-09)
 - **Why:** someone who turned notifications on heard nothing until the next campaign, and a journey could not push.
 - **Done (ADR-049):** a card on the Push screen switches on a welcome push, with a Turkish or English text to start from. In Journeys there is a new start, "Someone subscribes to notifications", and a step "Send a push", so it can become several pushes with days between them. Quiet hours, the weekly limit, consent and the send switches count as for a campaign. The journey shows how far each push came.
