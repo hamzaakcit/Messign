@@ -147,7 +147,8 @@ function openPage(origin: string, siteKey: string, runtime: string, pushEndpoint
           return currentSubscription;
         },
       };
-      const registration = { pushManager };
+      // Messign's own place on the shop's site, with its notification file running there (ADR-053).
+      const registration = { pushManager, scope: `${window.location.origin}/messign-push/`, active: { scriptURL: `${window.location.origin}/messign-push-sw.js`, state: 'activated' } };
       Object.defineProperty(window.navigator, 'serviceWorker', {
         configurable: true,
         value: {

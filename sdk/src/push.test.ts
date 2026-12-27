@@ -83,11 +83,15 @@ interface OpenOptions {
   existingSubscription?: Record<string, unknown> | null;
   subscribeResult?: Record<string, unknown>;
   registerThrows?: boolean;
+  /** Where the subscription of an earlier visit is: in our own scope (default), at "/" as before PX-14, or at "/" under the shop's worker. */
+  place?: 'own' | 'old' | 'shop';
   noServiceWorker?: boolean;
   noNotification?: boolean;
   hash?: string;
   /** What the browser answers when the visitor is asked. Default: `permission`, or 'granted'. */
   answer?: 'default' | 'granted' | 'denied';
+  /** The file is registered from an earlier visit, with or without a subscription. */
+  registered?: boolean;
   /** Cache Storage: what survives from one page to the next. */
   cache?: Map<string, string>;
   userAgent?: string;
@@ -110,7 +114,12 @@ function open(options: OpenOptions): Page {
     },
   };
   if (currentSubscription) currentSubscription.unsubscribe = async () => { probes.unsubscribe += 1; currentSubscription = null; return true; };
-  const registration = { pushManager };
+  const root = `${ORIGIN}/`;
+  const at = (scope: string, file: string) => ({ scope, active: { scriptURL: `${ORIGIN}${file}`, state: 'activated' }, pushManager });
+  // The shop's own registration has its own subscriptions: the one of ours that was caught there, and none after it is ended.
+  const shops = { ...at(root, '/shop-worker.js'), pushManager: { ...pushManager, getSubscription: async () => (probes.unsubscribe ? null : currentSubscription) } };
+  const earlier = options.place === 'old' ? at(root, PUSH_SW_PATH) : options.place === 'shop' ? shops : at(`${root}messign-push/`, PUSH_SW_PATH);
+  let own: ReturnType<typeof at> | undefined;
 
   const dom = new JSDOM(`<!DOCTYPE html><body><script data-site-key="${SITE}">__LOADER__</script></body>`.split('__LOADER__').join(loader), {
     url: `${ORIGIN}/products/shoe${options.hash ?? ''}`,
@@ -142,17 +151,15 @@ function open(options: OpenOptions): Page {
         Object.defineProperty(window.navigator, 'serviceWorker', {
           configurable: true,
           value: {
-            register: (url: string) => {
+            register: (url: string, { scope }: { scope: string }) => {
               probes.register += 1;
               if (options.registerThrows) return Promise.reject(new Error('register failed'));
               if (url !== PUSH_SW_PATH) throw new Error(`unexpected service worker path ${url}`);
-              return Promise.resolve(registration);
+              if (scope !== '/messign-push/') throw new Error(`the file would take the place of the shop's own worker: ${scope}`);
+              own = at(`${root}messign-push/`, PUSH_SW_PATH);
+              return Promise.resolve(own);
             },
-            ready: Promise.resolve(registration),
-            getRegistration: (url?: string) => {
-              if (url !== undefined && url !== PUSH_SW_PATH) throw new Error(`unexpected service worker path ${url}`);
-              return Promise.resolve(currentSubscription || probes.register > 0 ? registration : undefined);
-            },
+            getRegistration: () => Promise.resolve(own ?? (currentSubscription || options.place || options.registered ? earlier : undefined)),
           },
         });
       }
@@ -424,11 +431,9 @@ describe('keeping a subscription alive (PX-08, ADR-048)', () => {
 
   /** A page of a visitor who allowed notifications earlier. */
   async function visit(options: Partial<OpenOptions>, answers: Record<string, Response> = {}, consent = true): Promise<Page> {
-    const page = open({ permission: 'granted', subscribeResult: fakeSubscription(NEW), ...options,
+    const page = open({ permission: 'granted', registered: true, subscribeResult: fakeSubscription(NEW), ...options,
       handler: (call) => answers[pathOf(call)] ?? (pathOf(call) === RENEW ? json(200, { status: 'active' }) : defaultHandler(call)) });
     if (consent) { grantConsent(page); storeVisitor(page); }
-    // The page's worker is registered from the earlier visit.
-    if (!options.existingSubscription) Object.assign(page.window.navigator.serviceWorker, { getRegistration: async () => (page.window.navigator.serviceWorker as unknown as { ready: Promise<unknown> }).ready });
     await boot(page);
     await settled();
     return page;
@@ -504,6 +509,28 @@ describe('keeping a subscription alive (PX-08, ADR-048)', () => {
 
     const withdrew = await visit({ cache: record() }, {}, false);
     expect([withdrew.probes.subscribe, count(withdrew, RENEW)]).toEqual([0, 0]);
+  });
+
+  it('moves a subscription that the shop\'s own worker has taken over to a place of its own, without a question', async () => {
+    const cache = record();
+    const page = await visit({ cache, place: 'shop', existingSubscription: fakeSubscription(OLD) });
+    expect(page.probes).toMatchObject({ register: 1, unsubscribe: 1, subscribe: 1, permission: 0 });
+    expect(bodyOf(page.calls.find((call) => pathOf(call) === RENEW)!)).toMatchObject({ token: 'tok', subscription: { endpoint: NEW } });
+    expect(kept(cache)).toMatchObject({ endpoint: NEW });
+  });
+
+  it('leaves alone what the shop\'s own worker subscribed, and a visitor who took consent back', async () => {
+    const theirs = await visit({ cache: record(), place: 'shop', existingSubscription: fakeSubscription('https://fcm.googleapis.com/fcm/send/other-tool') });
+    expect(theirs.probes).toMatchObject({ register: 0, unsubscribe: 0, subscribe: 0 });
+    const withdrew = await visit({ cache: record(), place: 'shop', existingSubscription: fakeSubscription(OLD) }, {}, false);
+    expect(withdrew.probes).toMatchObject({ register: 0, unsubscribe: 0, subscribe: 0 });
+  });
+
+  it('leaves who subscribed before PX-14 where they are', async () => {
+    const page = await visit({ cache: record(), place: 'old', existingSubscription: fakeSubscription(OLD) });
+    expect(page.calls.map(pathOf)).toEqual([RESOLVE]);
+    expect(await pushSubscribe(page)).toBe('subscribed');
+    expect(page.probes).toMatchObject({ register: 0, subscribe: 0, unsubscribe: 0 });
   });
 
   it('waits a day after a failure', async () => {
