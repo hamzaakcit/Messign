@@ -105,3 +105,42 @@
   .journey-heading h1{font-size:29px}.journey-lucy h2{font-size:25px}.sheet-head span:last-child{max-width:128px;text-align:right}
   .journey-main .journey-review .approval>div{grid-template-columns:108px 1fr}.journey-main .journey-review .approval p{font-size:11px}
 }
+
+/* Sequential ledger study: one continuous route, with step 04 as the decision. */
+.route-track{list-style:none;margin:0}
+@media(min-width:761px){
+  .journey-study.route-ledger .route-track,
+  .journey-study.route-ledger .journey-preview .route-track,
+  .journey-study.route-ledger .journey-review .route-track{display:flex;flex-direction:column;gap:0;min-height:0;padding:12px 25px 14px}
+  .journey-study.route-ledger .route-node{display:grid;grid-template-columns:65px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;gap:1px 8px;min-height:40px;margin-left:9px;padding:4px 16px 4px 15px;border:0;border-left:1px solid #aab8b5;background:transparent}
+  .journey-study.route-ledger .route-node:not(:last-child)::after{display:none}
+  .journey-study.route-ledger .route-node b{grid-column:1;grid-row:1/3;align-self:center;color:#405e59}
+  .journey-study.route-ledger .route-node strong{grid-column:2;grid-row:1;max-width:none;font-size:19px}
+  .journey-study.route-ledger .route-node small{grid-column:3;grid-row:1;align-self:center;max-width:none}
+  .journey-study.route-ledger .route-node.selected-wait{min-height:82px;margin:0 0 0 6px;padding:8px 16px;border-left:4px solid var(--blue);background:var(--pale)}
+  .journey-study.route-ledger .route-node.selected-wait b{grid-column:1/-1;grid-row:1;align-self:start;color:var(--blue);white-space:nowrap}
+  .journey-study.route-ledger .route-node.selected-wait strong{grid-column:2;grid-row:2;font-size:39px;margin:0}
+  .journey-study.route-ledger .route-node.selected-wait small{grid-column:2;grid-row:3;align-self:start}
+  .journey-study.route-ledger .route-node:last-child{min-height:44px}
+  .journey-study.route-ledger .journey-preview .route-track{padding:12px 1px 16px}
+  .journey-study.route-ledger .journey-preview .route-node{min-height:42px;grid-template-columns:45px minmax(0,1fr) auto;padding:4px 8px 4px 10px}
+  .journey-study.route-ledger .journey-preview .route-node strong{font-size:15px}
+  .journey-study.route-ledger .journey-preview .route-node.selected-wait{min-height:68px;margin-left:6px;padding:8px 10px}
+  .journey-study.route-ledger .journey-preview .route-node.selected-wait strong{font-size:30px}
+  .journey-study.route-ledger .journey-review .route-track{padding:12px 25px 17px}
+}
+@media(max-width:760px){
+  .journey-study.route-ledger .route-track,
+  .journey-study.route-ledger .journey-preview .route-track,
+  .journey-study.route-ledger .journey-review .route-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;min-height:0;padding:10px 12px 13px}
+  .journey-study.route-ledger .route-node{border-top:1px solid #aab8b5;min-height:50px;padding:5px 5px 3px 2px;gap:3px}
+  .journey-study.route-ledger .route-node:not(:last-child)::after{display:none}
+  .journey-study.route-ledger .route-node:nth-child(3)::after{display:block;content:'↘';right:3px;top:3px;color:#59736d;font:14px var(--serif)}
+  .journey-study.route-ledger .route-node.selected-wait{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr auto;align-items:center;gap:1px 10px;min-height:62px;margin:6px 0 0;padding:7px 11px;border:0;border-left:4px solid var(--blue);background:var(--pale)}
+  .journey-study.route-ledger .route-node.selected-wait b{grid-column:1;grid-row:1;color:var(--blue)}
+  .journey-study.route-ledger .route-node.selected-wait strong{grid-column:2;grid-row:1/3;font-size:27px;margin:0}
+  .journey-study.route-ledger .route-node.selected-wait small{grid-column:1;grid-row:2}
+  .journey-study.route-ledger .route-node:last-child{grid-column:1/-1;grid-row:3;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;margin:0;padding:6px 11px;border-top:0;border-left:4px solid #aab8b5}
+  .journey-study.route-ledger .route-node:last-child strong{font-size:12px}
+  .journey-study.route-ledger .journey-preview .route-node.selected-wait strong{font-size:26px}
+}

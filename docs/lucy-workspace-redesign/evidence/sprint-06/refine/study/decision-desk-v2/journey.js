@@ -4,11 +4,13 @@ const lang = q.get('lang') === 'tr' ? 'tr' : 'en';
 const plain = q.get('plain') === '1';
 const compactCopy = q.get('copy') !== 'full';
 const copySuffix = compactCopy ? '' : '&copy=full';
+const ledger = q.get('route') !== 'columns';
+const routeSuffix = ledger ? '' : '&route=columns';
 const key = 'lucy-journey-study-v2';
 if (q.get('reset') === '1') sessionStorage.removeItem(key);
 const saved = sessionStorage.getItem(key) === '48';
 let state = ['home', 'edit', 'review'].includes(q.get('state')) ? q.get('state') : 'home';
-const link = s => `journey.html?lang=${lang}&state=${s}${plain?'&plain=1':''}${copySuffix}`;
+const link = s => `journey.html?lang=${lang}&state=${s}${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
 if (state === 'review' && !saved) {
   state = 'home';
   history.replaceState(null, '', link('home'));
@@ -19,7 +21,7 @@ if (state === 'edit' && saved) {
   history.replaceState(null, '', link('review'));
 }
 document.documentElement.lang = lang;
-document.body.className = `journey-study journey-${state}${plain?' plain':''}`;
+document.body.className = `journey-study journey-${state}${ledger?' route-ledger':''}${plain?' plain':''}`;
 const t = {
   en: {
     banner:'SPRINT 06 / SECOND WORK TYPE · SYNTHETIC JOURNEY · SIMULATED ACTIONS',
@@ -91,12 +93,12 @@ if (compactCopy) Object.assign(t, lang === 'tr' ? {
   edit:'Choose the draft wait.',editSub:'The active journey stays unchanged.',reviewSub:'24 hours active; 48 hours proposed. Approval and activation are separate.',
   savedTitle:'Draft ready for review.',savedReason:'Draft: 48 hours. Active: 24 hours.',savedAction:'Compare versions'
 });
-const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}`;
+const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
 const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a href="${emailLink}">${lang==='tr'?'E-posta işi':'Email work'}</a><a class="current" aria-current="page" href="${link('home')}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><a href="${emailLink}&inspect=customer">${t.nav[2]}</a></nav><span class="user">HA</span></header>`;
 const waitValue = saved ? t.alternative : t.secondTime;
 function map(value, variant='draft', showOption=false) {
   const option = showOption ? `<div class="timing-possibility"><span>${t.draftOption}</span><strong>${t.alternative}</strong></div>` : '';
-  return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${variant==='active'?t.active:t.pending}</span></div><div class="route-track"><div class="route-node"><b>01</b><strong>${t.first}</strong></div><div class="route-node"><b>02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></div><div class="route-node"><b>03</b><strong>${t.email}</strong></div><div class="route-node selected-wait"><b>04 / ${t.selected}</b><strong class="wait-value">${value}</strong><small>${t.second}</small></div><div class="route-node"><b>05</b><strong>${t.reminder}</strong></div></div>${option}<div class="sheet-foot">JY-014 <span>·</span> ${variant==='active'?t.active:t.pending}</div></section>`;
+  return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${variant==='active'?t.active:t.pending}</span></div><ol class="route-track" role="list"><li class="route-node"><b aria-hidden="true">01</b><strong>${t.first}</strong></li><li class="route-node"><b aria-hidden="true">02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></li><li class="route-node"><b aria-hidden="true">03</b><strong>${t.email}</strong></li><li class="route-node selected-wait"><b aria-hidden="true">04 / ${t.selected}</b><span class="screen-reader-only">${t.selected}: </span><strong class="wait-value">${value}</strong><small>${t.second}</small></li><li class="route-node"><b aria-hidden="true">05</b><strong>${t.reminder}</strong></li></ol>${option}<div class="sheet-foot">JY-014 <span>·</span> ${variant==='active'?t.active:t.pending}</div></section>`;
 }
 const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div><a class="customer-record" href="${emailLink}&inspect=customer">${t.customerRecord} ↗</a></section>`;
 const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${t.next}</span><span>JY-014 / 04</span></div><h2>${saved?t.savedTitle:t.question}</h2><p>${saved?t.savedReason:t.reason}</p>${compactCopy&&!saved?'':`<p class="lucy-limit">${saved?t.proposal:t.limit}</p>`}${saved?`<a href="${link('review')}" class="lucy-action">${t.savedAction} <b>↗</b></a>`:`<p class="journey-proposal">${t.proposal}</p><a href="${link('edit')}" class="lucy-action">${t.inspect} <b>↗</b></a>`}</aside>`;

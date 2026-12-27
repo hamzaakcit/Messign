@@ -6,6 +6,7 @@ let state = ['home','edit','review'].includes(params.get('state')) ? params.get(
 const plain = params.get('plain') === '1';
 const compactCopy = params.get('copy') !== 'full';
 const copySuffix = compactCopy ? '' : '&copy=full';
+const routeSuffix = params.get('route') === 'columns' ? '&route=columns' : '';
 let choice = sessionStorage.getItem('lucy-study-choice') || 'original';
 let customLine = sessionStorage.getItem('lucy-study-line');
 let saved = sessionStorage.getItem('lucy-study-saved') === 'yes';
@@ -48,7 +49,7 @@ const leaveText = lang === 'tr' ? {
 };
 document.documentElement.lang = lang;
 const h = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const url = s => `?mode=${mode}&lang=${lang}&state=${s}${craft==='spread'?'&craft=spread':''}${plain?'&plain=1':''}${copySuffix}`;
+const url = s => `?mode=${mode}&lang=${lang}&state=${s}${craft==='spread'?'&craft=spread':''}${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
 // A bare review URL cannot invent a saved version in this synthetic session.
 if (state === 'review' && !saved) {
   state = 'home';
@@ -74,7 +75,7 @@ if (compactCopy) Object.assign(savedCopy, lang === 'tr' ? {
 });
 const source = `<div class="sources"><span>${x.notes}</span><a href="#evidence">01 ${x.source1}</a><a href="#evidence">02 ${x.source2}</a><span>03 ${x.source3}</span></div>`;
 const workspaceNav = craft==='spread'
-  ? `<nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a class="current" aria-current="page" href="${url('home')}">${lang==='tr'?'E-posta işi':'Email work'}</a><a href="journey.html?lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><button type="button" data-inspect="customer">${x.nav[2]}</button></nav>`
+  ? `<nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a class="current" aria-current="page" href="${url('home')}">${lang==='tr'?'E-posta işi':'Email work'}</a><a href="journey.html?lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><button type="button" data-inspect="customer">${x.nav[2]}</button></nav>`
   : `<nav aria-label="Workspace"><a class="current" href="${url('home')}">${x.nav[0]}</a><span>${x.nav[1]}</span><button type="button" data-inspect="customer">${x.nav[2]}</button><button type="button" data-inspect="journey">${x.nav[3]}</button></nav>`;
 const nav = `<div class="study-tag">${x.study}</div><header class="header"><a class="brand" href="${url('home')}"><span class="brand-icon">✦</span><span>messign</span></a>${workspaceNav}<span class="user">HA</span></header>`;
 const signal = `<div class="signal" id="evidence"><div class="signal-mark">01</div><div><span class="label">${x.customer}</span><strong>${x.customerDetail}</strong><button type="button" data-inspect="customer">${x.open} ↗</button></div></div><div class="signal"><div class="signal-mark">02</div><div><span class="label">${x.journeySignal}</span><strong>${x.journeyDetail}</strong><button type="button" data-inspect="journey">${x.open} ↗</button></div></div>`;
@@ -84,7 +85,7 @@ const homeLucy = saved ? `<section class="lucy saved-decision"><div class="lucy-
 const lucy = state==='home' ? homeLucy : `<section class="lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${x.decision}</span><span>EM-204 / LINE 01</span></div><h2>${x.lucy}</h2><p>${x.claim}</p><p class="lucy-limit">${x.limit}</p><div class="lucy-proposal"><span class="label">${x.proposal}</span><strong>“${x.line}”</strong></div><a class="lucy-action" href="${url('edit')}">${x.ask}<b>↗</b></a></section>`;
 const mobileFocus = `<section class="mobile-focus" aria-label="${x.emailLabel} / LUCY"><div class="focus-head"><div><span class="label">EM-204 / ${saved?'V2':'LINE 01'}</span><h2>${x.emailTitle}</h2></div><div class="focus-art" role="img" aria-label="${lang==='tr'?'Koyu yeşil zeminde seramik vazo ve kase':'Ceramic vase and bowl on a dark green ground'}"></div></div><div class="focus-current"><span class="label">${x.current}</span><p>${h(line())}</p></div><div class="focus-decision"><span class="label">LUCY / ${x.decision}</span>${saved ? `<p class="focus-saved-title">${savedCopy.title}</p><p>${savedCopy.reason}</p><p class="focus-limit">${savedCopy.limit}</p><a href="${url('review')}">${savedCopy.action} ↗</a>` : `<p>${x.claim}</p><p class="focus-limit">${x.limit}</p><span class="label">${x.proposal}</span><strong>“${x.line}”</strong><a href="${url('edit')}">${x.ask} ↗</a>`}</div></section>`;
 const task = `<section class="task"><span class="label">${x.work} / EM-204 <span class="status-dot"></span> ${saved?x.saved:x.draft}</span><h1>${x.home}</h1>${x.sub?`<p>${x.sub}</p>`:''}<div class="task-name">${x.task}</div><a class="primary" href="${url(saved?'review':'edit')}">${saved?savedCopy.action:x.resume}<b>↗</b></a></section>`;
-const next = `<section class="next"><span class="label">${x.next} / JY-014</span><h3>${x.journey}</h3><p>${x.journeyDesc}</p>${craft==='spread'?`<a class="next-link" href="journey.html?lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}">${x.openJourney} ↗</a>`:`<span class="next-arrow">↗</span>`}</section>`;
+const next = `<section class="next"><span class="label">${x.next} / JY-014</span><h3>${x.journey}</h3><p>${x.journeyDesc}</p>${craft==='spread'?`<a class="next-link" href="journey.html?lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}">${x.openJourney} ↗</a>`:`<span class="next-arrow">↗</span>`}</section>`;
 let content='';
 if(state==='home') {
   const previewBody=`<div class="preview-label"><span>${x.preview}</span><span>${x.permission}</span></div>${email(true)}`;
