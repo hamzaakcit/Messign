@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { JourneyResults, upliftText } from '@/engage/JourneyResults';
+import { JourneyResults, PushJourneyResults, upliftText } from '@/engage/JourneyResults';
 import type { JourneyResults as Results } from '@/engage/builderApi';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -14,6 +14,7 @@ const RESULT = (windowHours: number, over: Partial<Results['conversion']['uplift
     revenueDifferencePerCustomer: 10,
   },
   messages: { created: 90, byStatus: { sent: 88, failed: 2 }, heldOut: 90 },
+  browsers: { entered: 0, gone: 0 }, pushes: [],
   note: `Only customers whose ${windowHours}-hour window has ended are counted.`,
 });
 
@@ -48,6 +49,14 @@ describe('journey results panel (WP-21)', () => {
     await screen.findByTestId('journey-results');
     fireEvent.change(screen.getByLabelText('Conversion window'), { target: { value: '24' } });
     await waitFor(() => expect(urls.some((u) => u.endsWith('/engage/journeys/j1/analytics?windowHours=24'))).toBe(true));
+  });
+
+  it('shows how far each push of a journey for new subscribers came (PX-09)', async () => {
+    globalThis.fetch = vi.fn(async () => json({ ...RESULT(72), browsers: { entered: 1204, gone: 2 }, pushes: [{ step: 'welcome', waiting: 1, sent: 1200, received: 900, clicked: 80, notSent: 1 }] })) as typeof fetch;
+    render(<QueryClientProvider client={new QueryClient()}><PushJourneyResults journeyId="j1" /></QueryClientProvider>);
+    const card = await screen.findByTestId('push-journey-results');
+    expect(card).toHaveTextContent('1,204 new subscribers entered. 2 had unsubscribed again before a push.');
+    expect(screen.getByText('welcome').closest('tr')).toHaveTextContent('welcome11,200900801');
   });
 
   it('shows a clear error, not a crash, when results cannot be loaded', async () => {

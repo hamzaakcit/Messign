@@ -270,6 +270,20 @@ test('a new website can be added and turned on, tested in one browser, and then 
     await page.getByTestId('push-opt-in').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-opt-in-phone.png') });
     await page.setViewportSize(size);
   }
+  // The welcome push is one button away, with a text to start from (PX-09).
+  await expect(page.getByTestId('push-welcome-state')).toHaveText('Off');
+  await page.getByTestId('push-welcome-edit').click();
+  await page.getByTestId('push-welcome-page').fill('yeni');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome.png') });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-phone.png') });
+    await page.setViewportSize(size);
+  }
+  await page.getByTestId('push-welcome-save').click();
+  await expect(page.getByTestId('push-welcome-state')).toHaveText('On');
+  if (process.env.SETUP_SHOT) await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-on.png') });
   await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 09:00');
   await page.getByTestId('push-limits-edit').click();
   await page.getByTestId('push-quiet-end').fill('08:30');
@@ -302,6 +316,30 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId('push-delete').click();
   await page.getByTestId('push-delete-confirm').click();
   await expect(page.getByText('No push campaigns yet.')).toBeVisible();
+
+  // It is an ordinary journey: a second push is added in Journeys, and the Push screen then leaves the text to Journeys.
+  await page.getByTestId('hub-tab-journeys').click();
+  await page.getByRole('button', { name: `Welcome push: ${host}` }).click();
+  const journey = page.getByTestId('hub-panel');
+  await expect(journey.getByTestId('version-1').getByTestId('status-active')).toBeVisible();
+  await expect(journey.getByTestId('push-journey-results')).toContainText('Nobody has subscribed');
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-journey.png') });
+  await journey.getByRole('button', { name: 'New version', exact: true }).click();
+  await page.getByTestId('add-delay').click();
+  await page.getByTestId('add-push').click();
+  await page.getByTestId('step-2-push-title').fill('Ilk siparişinize hazır mısınız?');
+  await page.getByTestId('step-2-push-page').fill('/kampanya');
+  await expect(page.getByTestId('step-2-push-page-opens')).toHaveText(`Opens https://${host}/kampanya`);
+  if (process.env.SETUP_SHOT) await page.getByTestId('step-2').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-step.png') });
+  await page.getByTestId('save-journey').click();
+  await journey.getByTestId('approve-2').click();
+  await journey.getByTestId('activate-2').click();
+  await expect(journey.getByTestId('version-2').getByTestId('status-active')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-area-push').click();
+  await page.getByRole('button', { name: /New shop/ }).click();
+  await expect(page.getByTestId('push-welcome-journeys')).toBeVisible();
 
   // The look of the website: saved by hand here (the test site is not on the internet), then a new pop-up starts with it.
   await openSetup(page);

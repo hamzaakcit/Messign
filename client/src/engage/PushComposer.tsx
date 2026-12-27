@@ -179,7 +179,7 @@ function ConfirmSend({ installation, form, onSend, onBack, sending }: {
   );
 }
 
-function PageField({ label, value, onChange, origin, empty, testId }: {
+export function PageField({ label, value, onChange, origin, empty, testId }: {
   label: string; value: string; onChange: (v: string) => void; origin: string; empty: string; testId: string;
 }): JSX.Element {
   const address = pageAddress(value, origin);
@@ -195,7 +195,7 @@ function PageField({ label, value, onChange, origin, empty, testId }: {
   );
 }
 
-const TextLink = ({ onClick, children, testId }: { onClick: () => void; children: string; testId?: string }): JSX.Element => (
+export const TextLink = ({ onClick, children, testId }: { onClick: () => void; children: string; testId?: string }): JSX.Element => (
   <button type="button" onClick={onClick} data-testid={testId} className="text-xs font-medium text-app-text underline">{children}</button>
 );
 

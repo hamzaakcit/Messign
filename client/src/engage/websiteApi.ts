@@ -468,6 +468,25 @@ export const pushOptInKey = (installationId: string, days?: number): Array<strin
 export async function getPushOptIn(installationId: string, days: number): Promise<PushOptIn> {
   return fetchAPI<PushOptIn>(`${pushOptInPath(installationId)}?days=${days}`);
 }
+/** The push that every new subscriber gets (PX-09). */
+export interface WelcomePush {
+  on: boolean;
+  journeyId: string | null;
+  content: { title: string; body: string | null; destinationUrl: string | null; iconUrl: string | null; imageUrl: string | null } | null;
+  /** False once someone made more of it in Journeys: then its text is changed there. */
+  simple: boolean;
+  results: { waiting: number; sent: number; received: number; clicked: number; notSent: number };
+  heldReason: PushCampaign['heldReason'];
+}
+export const welcomePushKey = (installationId: string) => ['engage', 'website', 'push-welcome', installationId] as const;
+const welcomePushPath = (installationId: string) => `/engage/website/installations/${encodeURIComponent(installationId)}/push-welcome`;
+export const getWelcomePush = (installationId: string): Promise<WelcomePush> => fetchAPI<WelcomePush>(welcomePushPath(installationId));
+/** Switches it on with this text, or changes the text of the one that is on. */
+export const saveWelcomePush = (installationId: string, content: Omit<SendTestPushInput, 'subscriptionId'>): Promise<WelcomePush> =>
+  fetchAPI<WelcomePush>(welcomePushPath(installationId), { method: 'PUT', body: JSON.stringify(content) });
+export const stopWelcomePush = (installationId: string): Promise<WelcomePush> =>
+  fetchAPI<WelcomePush>(`${welcomePushPath(installationId)}/stop`, { method: 'POST', body: JSON.stringify({}) });
+
 export async function savePushAskAgain(installationId: string, askAgainDays: number): Promise<{ askAgainDays: number }> {
   return fetchAPI<{ askAgainDays: number }>(pushOptInPath(installationId), { method: 'PUT', body: JSON.stringify({ askAgainDays }) });
 }

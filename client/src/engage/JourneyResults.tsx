@@ -61,3 +61,40 @@ export function JourneyResults({ journeyId }: { journeyId: string }): JSX.Elemen
     </Card>
   );
 }
+
+/** A journey for new push subscribers (PX-09): browsers have no orders to compare, so this shows how far each push came. */
+export function PushJourneyResults({ journeyId }: { journeyId: string }): JSX.Element {
+  const q = useQuery({ queryKey: ['engage', 'journey-results', journeyId, 72], queryFn: () => getJourneyResults(journeyId, 72) });
+  const { browsers, pushes } = q.data ?? {};
+  return (
+    <Card title="Results">
+      {q.isPending && <p className="text-sm text-app-muted">Loading…</p>}
+      <ErrorLine error={q.error} />
+      {browsers && pushes && (
+        <div className="space-y-3 text-sm" data-testid="push-journey-results">
+          <p className="text-app-text">
+            {browsers.entered === 0 ? 'Nobody has subscribed since this was activated.' : `${browsers.entered.toLocaleString('en')} new subscriber${browsers.entered === 1 ? '' : 's'} entered.`}
+            {browsers.gone > 0 && ` ${browsers.gone.toLocaleString('en')} had unsubscribed again before a push.`}
+          </p>
+          {pushes.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="text-xs uppercase text-app-muted">
+                  <tr>{['Push', 'Waiting', 'Sent', 'Reached the browser', 'Clicked', 'Not sent'].map((h) => <th key={h} className="py-1 pr-3">{h}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {pushes.map((p) => (
+                    <tr key={p.step} className="border-t border-app-border">
+                      <td className="py-1 pr-3 font-mono text-xs text-app-text">{p.step}</td>
+                      {[p.waiting, p.sent, p.received, p.clicked, p.notSent].map((n, i) => <td key={i} className="py-1">{n.toLocaleString('en')}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}

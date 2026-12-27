@@ -7,11 +7,13 @@ import {
   type PushCampaign, type PushCampaignStatus, type WebsiteInstallation,
 } from './websiteApi';
 import { people, PushComposer, type SentPush } from './PushComposer';
+import { HELD_NOTE } from './pushHeld';
 import { PushLimits } from './PushLimits';
 import { PushOptIn } from './PushOptIn';
 import { formFromDraft, type PushForm } from './pushForm';
 import { PushPreview } from './PushPreview';
 import { PushVisibilityHelp } from './pushVisibility';
+import { PushWelcome } from './PushWelcome';
 import { Button, Empty, ErrorLine } from './ui';
 
 /** Phase 7e: the campaign list and reporting view for one installation's push notifications (writing one: PushComposer.tsx). Reuses
@@ -36,15 +38,6 @@ function StatusChip({ status }: { status: PushCampaignStatus }): JSX.Element {
 function totalSends(counts: PushCampaign['sendCounts']): number {
   return counts.queued + counts.sending + counts.accepted + counts.failed + counts.clicked;
 }
-
-const HELD_NOTE: Record<NonNullable<PushCampaign['heldReason']>, string> = {
-  send_mode_off: 'Sending is switched off on this server.',
-  send_mode_sandbox: 'This server is in sandbox mode, so campaigns are not delivered to visitors.',
-  tenant_send_disabled: 'Sending is off for your organization. You can turn it on in Settings.',
-  website_off: 'This website is turned off. You can turn it on in Setup.',
-  website_unverified: 'The domain proof of this website has expired. Verify the domain again in Setup.',
-  website_test_mode: 'This website is in test mode. Push campaigns go out once it is live, which you can do in Setup.',
-};
 
 /** One line per step a notification takes. "Sent" is all that the push service confirms; the rest is what browsers report
  * back (ADR-040), as a share of what was sent. None of it says that a person saw the notification, and the text says so. */
@@ -284,6 +277,7 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
       {note && <p role="status" className="rounded-md border border-app-border bg-app-card p-3 text-sm text-app-text" data-testid="push-note">{note}</p>}
 
       <PushOptIn installation={installation} />
+      <PushWelcome installation={installation} />
       <PushLimits installation={installation} />
 
       {q.isPending && (

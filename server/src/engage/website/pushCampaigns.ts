@@ -29,6 +29,9 @@ import { compileAudienceRule, parseAudienceRule, type AudienceRule } from './pus
  *
  * Drafts (PX-06, ADR-045): a `draft` row has the content and no send rows, so nothing can go out of it. It needs neither a
  * published policy nor open send switches; sendPushDraft makes the same checks as a campaign that is created and sent at once.
+ *
+ * A row with a journey_version_id belongs to a push step of a journey (PX-09, journeys/pushJourney.ts). It is not a campaign of
+ * this list, and is stopped with its journey only.
  */
 
 const NAME_MAX = 200;
@@ -309,7 +312,7 @@ export async function updatePushDraft(orgId: string, installationId: string, cam
       `UPDATE engage.website_push_campaigns
           SET name = $4, title = $5, body = $6, icon_url = $7, image_url = $8, destination_url = $9, actions = $10::jsonb,
               audience_rule = $11::jsonb, timezone = $12, visitor_time = $13, scheduled_at = $14, updated_at = now()
-        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'`,
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL AND status = 'draft'`,
       [orgId, installationId, campaignId, ...contentOf(input), input.scheduledAt?.toISOString() ?? null],
     );
     if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_draft');
@@ -320,7 +323,7 @@ export async function updatePushDraft(orgId: string, installationId: string, cam
 export async function deletePushDraft(orgId: string, installationId: string, campaignId: string): Promise<void> {
   await withEngageTenant(orgId, async (c) => {
     const deleted = await c.query(
-      `DELETE FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'`,
+      `DELETE FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL AND status = 'draft'`,
       [orgId, installationId, campaignId],
     );
     if ((deleted.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_draft');
@@ -336,7 +339,7 @@ export async function sendPushDraft(orgId: string, installationId: string, campa
     await assertSendable(c, orgId, installationId);
     const started = await c.query<{ audience_rule: AudienceRule; scheduled_at: Date; timezone: string; visitor_time: boolean }>(
       `UPDATE engage.website_push_campaigns SET status = 'scheduled', scheduled_at = COALESCE(scheduled_at, now()), updated_at = now()
-        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'draft'
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL AND status = 'draft'
         RETURNING audience_rule, scheduled_at, timezone, visitor_time`,
       [orgId, installationId, campaignId],
     );
@@ -434,7 +437,7 @@ async function queueSends(
 export async function listPushCampaigns(orgId: string, installationId: string): Promise<PushCampaignView[]> {
   return withEngageTenant(orgId, async (c) => {
     const ids = await c.query<{ id: string }>(
-      `SELECT id FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 ORDER BY created_at DESC`,
+      `SELECT id FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND journey_version_id IS NULL ORDER BY created_at DESC`,
       [orgId, installationId],
     );
     const views: PushCampaignView[] = [];
@@ -445,7 +448,7 @@ export async function listPushCampaigns(orgId: string, installationId: string): 
 
 export async function getPushCampaign(orgId: string, installationId: string, campaignId: string): Promise<PushCampaignView> {
   return withEngageTenant(orgId, async (c) => {
-    const owned = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+    const owned = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL`, [orgId, installationId, campaignId]);
     if ((owned.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Campaign not found', 'not_found');
     return loadCampaignView(c, orgId, campaignId);
   });
@@ -458,11 +461,11 @@ export async function cancelPushCampaign(orgId: string, installationId: string, 
   return withEngageTenant(orgId, async (c) => {
     const updated = await c.query(
       `UPDATE engage.website_push_campaigns SET status = 'canceled', updated_at = now()
-        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status IN ('scheduled', 'sending', 'paused')`,
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL AND status IN ('scheduled', 'sending', 'paused')`,
       [orgId, installationId, campaignId],
     );
     if ((updated.rowCount ?? 0) === 0) {
-      const exists = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+      const exists = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL`, [orgId, installationId, campaignId]);
       throw new WebsiteError((exists.rowCount ?? 0) === 0 ? 404 : 409, (exists.rowCount ?? 0) === 0 ? 'Campaign not found' : 'Campaign is not cancelable', (exists.rowCount ?? 0) === 0 ? 'not_found' : 'not_cancelable');
     }
     await c.query(
@@ -483,7 +486,7 @@ export async function pausePushCampaign(orgId: string, installationId: string, c
   return withEngageTenant(orgId, async (c) => {
     const updated = await c.query(
       `UPDATE engage.website_push_campaigns SET status = 'paused', updated_at = now()
-        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status IN ('scheduled', 'sending')`,
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL AND status IN ('scheduled', 'sending')`,
       [orgId, installationId, campaignId],
     );
     if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_pausable');
@@ -504,7 +507,7 @@ export async function resumePushCampaign(orgId: string, installationId: string, 
   return withEngageTenant(orgId, async (c) => {
     const updated = await c.query(
       `UPDATE engage.website_push_campaigns SET status = 'scheduled', updated_at = now()
-        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND status = 'paused'`,
+        WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL AND status = 'paused'`,
       [orgId, installationId, campaignId],
     );
     if ((updated.rowCount ?? 0) === 0) await failLifecycleTransition(c, orgId, installationId, campaignId, 'not_resumable');
@@ -520,7 +523,7 @@ export async function resumePushCampaign(orgId: string, installationId: string, 
 }
 
 async function failLifecycleTransition(c: PoolClient, orgId: string, installationId: string, campaignId: string, code: string): Promise<never> {
-  const exists = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3`, [orgId, installationId, campaignId]);
+  const exists = await c.query(`SELECT 1 FROM engage.website_push_campaigns WHERE organization_id = $1 AND installation_id = $2 AND id = $3 AND journey_version_id IS NULL`, [orgId, installationId, campaignId]);
   if ((exists.rowCount ?? 0) === 0) throw new WebsiteError(404, 'Campaign not found', 'not_found');
   throw new WebsiteError(409, 'Campaign is not in a state that allows this', code);
 }

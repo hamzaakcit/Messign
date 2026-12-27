@@ -108,7 +108,7 @@ export async function exportCustomer(orgId: string, profileId: string, limit: nu
       journeys: await read('journeys',
         `SELECT j.name AS journey, e.status, e.end_reason AS "endReason", e.payload AS "startedWith", e.entered_at AS "enteredAt", e.ended_at AS "endedAt"
            FROM engage.enrollments e JOIN engage.journeys j ON j.organization_id = e.organization_id AND j.id = e.journey_id
-          WHERE e.organization_id = $1 AND e.profile_id = $2 ORDER BY e.entered_at, e.id`),
+          WHERE e.organization_id = $1 AND (e.profile_id = $2 OR e.visitor_id IN ${visitors}) ORDER BY e.entered_at, e.id`),
       messages: await read('messages',
         `SELECT m.channel, m.purpose, m.status, m.content, m.created_at AS "createdAt",
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('type', x.type, 'at', x.occurred_at) ORDER BY x.id) FROM engage.message_events x
