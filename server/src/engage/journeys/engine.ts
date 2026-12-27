@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { withEngageScheduler, withEngageTenant } from '../db.js';
 import { errorFields, logError } from '../log.js';
+import { dispatchingStopped } from '../messaging/dispatcher.js';
 import { canonical } from '../messaging/messages.js';
 import { upsertProfileOn } from '../profiles.js';
 import { createTemplatedMessageOn } from '../templates/templates.js';
@@ -11,6 +12,7 @@ import { defaultNext, readsChannels, type JourneyDefinition, type JourneyStep } 
 import { enroll } from './enroll.js';
 import { runSegmentSchedule } from '../segments/runs.js';
 import { runDateSchedule } from './dateTrigger.js';
+import { drain, TICK_CONCURRENCY, workInLanes, type Lane } from './tickLanes.js';
 
 export { drawCohort } from './enroll.js';
 
@@ -119,8 +121,8 @@ export async function processTriggerOutbox(orgId: string, outboxId: string, now:
  */
 export async function closeIdleTriggers(orgId: string, outboxIds: readonly string[]): Promise<Set<string>> {
   return withEngageTenant(orgId, async (c) => new Set((await c.query<{ id: string }>(
-    `UPDATE engage.trigger_outbox SET status = 'done', processed_at = now()
-      WHERE organization_id = $1 AND id IN (
+    // MATERIALIZED: found once. On a young database, without statistics, Postgres would look for them again for each event.
+    `WITH idle AS MATERIALIZED (
         SELECT o.id FROM engage.trigger_outbox o
           JOIN engage.events e ON e.organization_id = o.organization_id AND e.id = o.event_id AND e.occurred_at = o.occurred_at
          WHERE o.organization_id = $1 AND o.id = ANY($2::bigint[]) AND o.status = 'pending'
@@ -131,6 +133,8 @@ export async function closeIdleTriggers(orgId: string, outboxIds: readonly strin
            AND NOT EXISTS (SELECT 1 FROM engage.journey_versions v WHERE v.organization_id = $1 AND ${ACTIVE_VERSION}
                               AND v.definition->'trigger'->>'type' = 'event' AND v.definition->'trigger'->>'event' = e.name)
            FOR UPDATE OF o SKIP LOCKED)
+      UPDATE engage.trigger_outbox SET status = 'done', processed_at = now()
+       WHERE organization_id = $1 AND id IN (SELECT id FROM idle)
       RETURNING id`, [orgId, outboxIds])).rows.map((r) => String(r.id))));
 }
 
@@ -369,6 +373,8 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
 export interface TickSummary { triggers: number; enrolled: number; runs: number; segmentRuns: number; dateRuns: number; errors: number }
 export interface TickOptions {
   now?: () => Date; batch?: number; budgetMs?: number;
+  /** Pieces of work at once, so also database connections. */
+  concurrency?: number;
   /** Only these tenants (tests and tools on their own tenants). The scheduled tick passes nothing: every tenant. */
   onlyOrganizations?: string[];
 }
@@ -379,90 +385,128 @@ async function deferEnrollment(orgId: string, id: string, until: Date): Promise<
     [orgId, id, until])).catch(() => undefined);
 }
 
+/** How many new events of a shop are looked at together; those that concern no journey are closed in one statement. */
+const EVENTS_AT_ONCE = 200;
+/** How long a work list is asked for: the most shops that one look can find. */
+const SHOPS_LISTED = 200;
+/** How many customers of a shop are taken at a time: the most that a new cart reminder can be behind in its own shop. */
+const CUSTOMERS_AT_ONCE = 25;
+
+/**
+ * One tick for every shop (WP-45, ADR-051): several customers at once, and the shops take turns (tickLanes.ts). Within a shop,
+ * what a single customer waits for goes before a campaign to many. It ends when nothing is due, when the time is up, or when
+ * the server shuts down (stopDispatching); what has begun is finished.
+ */
 export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummary> {
   const clock = opts.now ?? (() => new Date());
-  const batch = opts.batch ?? 200;
-  const budgetMs = opts.budgetMs ?? 45_000;
-  const stopAt = Date.now() + budgetMs;
+  const batch = opts.batch ?? EVENTS_AT_ONCE;
+  const concurrency = opts.concurrency ?? TICK_CONCURRENCY;
+  const only = opts.onlyOrganizations ?? null;
+  const stopAt = Date.now() + (opts.budgetMs ?? 45_000);
+  const stopped = () => dispatchingStopped() || Date.now() >= stopAt;
   const summary: TickSummary = { triggers: 0, enrolled: 0, runs: 0, segmentRuns: 0, dateRuns: 0, errors: 0 };
+  const failed = (what: string, fields: Record<string, unknown>, err: unknown): void => {
+    summary.errors++;
+    logError(what, { ...fields, ...errorFields(err) });
+  };
+  /** The shops in one of the work lists. The lists take turns between shops, so every shop is near the top. */
+  const shopsIn = async (text: string, params: unknown[]) => (await withEngageScheduler((c) => c.query<{ organization_id: string }>(
+    `SELECT DISTINCT organization_id FROM ${text}`, params))).rows.map((r) => r.organization_id);
 
-  /** Handles waiting events until none is left (true) or the time is up (false). */
-  const handleEvents = async (until: number): Promise<boolean> => {
-    for (;;) {
-      const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; outbox_id: string }>(
-        'SELECT organization_id, outbox_id FROM engage.pending_trigger_work($1, $2::uuid[])', [batch, opts.onlyOrganizations ?? null]))).rows;
-      let progressed = 0;
-      const idle = new Set<string>();
-      for (const orgId of new Set(work.map((w) => w.organization_id))) {
-        try {
-          for (const id of await closeIdleTriggers(orgId, work.filter((w) => w.organization_id === orgId).map((w) => String(w.outbox_id)))) idle.add(id);
-        } catch (err) {
-          summary.errors++;
-          logError('closing idle triggers failed', { organizationId: orgId, ...errorFields(err) });
-        }
-      }
-      progressed += idle.size; summary.triggers += idle.size;
+  /** Events of one customer are handled one after the other, as they came in; those of different customers side by side. */
+  const handleEvents = async (lane: Lane): Promise<void> => {
+    const orgId = lane.shop;
+    for (let more = true; more && !stopped();) {
+      const work = await lane.turn(() => withEngageTenant(orgId, async (c) => (await c.query<{ id: string; profile_id: string | null }>(
+        `SELECT o.id, e.profile_id FROM engage.trigger_outbox o
+           LEFT JOIN engage.events e ON e.organization_id = o.organization_id AND e.id = o.event_id AND e.occurred_at = o.occurred_at
+          WHERE o.organization_id = $1 AND o.status = 'pending' AND o.id <> ALL ($2::bigint[]) ORDER BY o.id LIMIT $3`, [orgId, [...lane.tried], batch])).rows));
+      if (!work.length) return;
+      more = work.length === batch;
+      let idle = new Set<string>();
+      try {
+        idle = await lane.turn(() => closeIdleTriggers(orgId, work.map((w) => String(w.id))));
+      } catch (err) { failed('closing idle triggers failed', { organizationId: orgId }, err); }
+      if (idle.size) { summary.triggers += idle.size; lane.did(); }
+      const customers = new Map<string, string[]>();
       for (const w of work) {
-        if (idle.has(String(w.outbox_id))) continue;
-        try {
-          const r = await processTriggerOutbox(w.organization_id, String(w.outbox_id), clock());
-          if (r.status !== 'skipped') { progressed++; summary.triggers++; summary.enrolled += r.enrolled; }
-        } catch (err) {
-          summary.errors++;
-          logError('journey trigger failed', { organizationId: w.organization_id, outboxId: String(w.outbox_id), ...errorFields(err) });
-        }
+        const id = String(w.id);
+        if (idle.has(id)) continue;
+        const who = w.profile_id ?? `event ${id}`;
+        customers.set(who, [...customers.get(who) ?? [], id]);
       }
-      if (work.length < batch || progressed === 0) return true;
-      if (Date.now() > until) return false;
+      await inParallel([...customers.values()], concurrency, async (ids) => {
+        for (const id of ids) {
+          await lane.turn(async () => {
+            if (stopped()) return;
+            try {
+              const r = await processTriggerOutbox(orgId, id, clock());
+              if (r.status === 'skipped') { lane.tried.add(id); return; }
+              summary.triggers++; summary.enrolled += r.enrolled; lane.did();
+            } catch (err) {
+              lane.tried.add(id);
+              failed('journey trigger failed', { organizationId: orgId, outboxId: id }, err);
+            }
+          });
+        }
+      });
     }
   };
-  // A flood of events may use half of the time first: the customers whose wait is over get theirs, and what is left goes to events again.
-  const allEvents = await handleEvents(Date.now() + budgetMs / 2);
 
-  // Scheduled segment runs enroll before the due enrollments are run, so a new enrollment can start in this tick.
-  const segmentWork = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
-    'SELECT organization_id, journey_id FROM engage.due_segment_work($1::uuid[])', [opts.onlyOrganizations ?? null]))).rows;
-  for (const w of segmentWork) {
-    try {
-      const r = await runSegmentSchedule(w.organization_id, w.journey_id, clock());
-      if (r.status === 'done' || r.status === 'failed') { summary.segmentRuns++; summary.enrolled += r.enrolled; }
-    } catch (err) {
-      summary.errors++;
-      logError('segment run failed', { organizationId: w.organization_id, journeyId: w.journey_id, ...errorFields(err) });
-    }
-  }
-
-  // Date-attribute runs (WP-25) the same way: once per local day, before the due enrollments.
-  const dateWork = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
-    'SELECT organization_id, journey_id FROM engage.due_date_work($1::uuid[])', [opts.onlyOrganizations ?? null]))).rows;
-  for (const w of dateWork) {
-    try {
-      const r = await runDateSchedule(w.organization_id, w.journey_id, clock());
-      if (r.status === 'done' || r.status === 'failed') { summary.dateRuns++; summary.enrolled += r.enrolled; }
-    } catch (err) {
-      summary.errors++;
-      logError('date run failed', { organizationId: w.organization_id, journeyId: w.journey_id, ...errorFields(err) });
-    }
-  }
-
-  for (;;) {
-    const now = clock();
-    const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; enrollment_id: string }>(
-      'SELECT organization_id, enrollment_id FROM engage.due_enrollment_work($1, $2, $3::uuid[])', [batch, now, opts.onlyOrganizations ?? null]))).rows;
-    let progressed = 0;
-    for (const w of work) {
+  const runCustomers = (lane: Lane): Promise<void> => drain(lane, {
+    concurrency, stopped,
+    take: (except) => withEngageTenant(lane.shop, async (c) => (await c.query<{ id: string }>(
+      `SELECT e.id FROM (VALUES (false), (true)) AS b(bulk) CROSS JOIN LATERAL (
+         SELECT id, next_run_at FROM engage.enrollments
+          WHERE organization_id = $1 AND status = 'active' AND is_bulk = b.bulk AND next_run_at <= $2 AND id <> ALL ($3::uuid[])
+          ORDER BY next_run_at LIMIT $4) e
+        ORDER BY b.bulk, e.next_run_at LIMIT $4`, [lane.shop, clock(), except, Math.min(batch, CUSTOMERS_AT_ONCE)])).rows.map((r) => r.id)),
+    one: async (id) => {
+      const w = { organization_id: lane.shop, enrollment_id: id };
       try {
         const r = await runEnrollment(w.organization_id, w.enrollment_id, clock());
-        if (r.status !== 'skipped') { progressed++; summary.runs++; }
+        if (r.status === 'skipped') { lane.tried.add(id); return; }
+        summary.runs++; lane.did();
       } catch (err) {
-        summary.errors++;
-        logError('journey run failed', { organizationId: w.organization_id, enrollmentId: w.enrollment_id, ...errorFields(err) });
+        lane.tried.add(id);
+        failed('journey run failed', { organizationId: w.organization_id, enrollmentId: w.enrollment_id }, err);
         await deferEnrollment(w.organization_id, w.enrollment_id, new Date(clock().getTime() + RETRY_DELAY_MS));
       }
+    },
+  });
+
+  // Scheduled segments and date-attribute runs (WP-25): looked at once, at the start. A large audience is enrolled chunk by
+  // chunk, one turn each; when the time is up the next tick goes on where this one stopped.
+  type Schedule = { kind: 'segment' | 'date'; journeyId: string };
+  let schedules: Map<string, Schedule[]> | null = null;
+  const scheduledShops = async (): Promise<string[]> => {
+    if (schedules) return [];
+    schedules = new Map();
+    for (const kind of ['segment', 'date'] as const) {
+      const rows = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
+        `SELECT organization_id, journey_id FROM engage.due_${kind}_work($1::uuid[])`, [only]))).rows;
+      for (const w of rows) schedules.set(w.organization_id, [...schedules.get(w.organization_id) ?? [], { kind, journeyId: w.journey_id }]);
     }
-    if (work.length < batch || progressed === 0 || Date.now() > stopAt) break;
-  }
-  if (!allEvents && Date.now() < stopAt) await handleEvents(stopAt);
+    return [...schedules.keys()];
+  };
+  const runSchedules = async (lane: Lane): Promise<void> => {
+    for (const { kind, journeyId } of schedules?.get(lane.shop) ?? []) {
+      if (stopped()) return;
+      try {
+        const how = { turn: lane.turn, stopped };
+        const r = kind === 'segment' ? await runSegmentSchedule(lane.shop, journeyId, clock(), how) : await runDateSchedule(lane.shop, journeyId, clock(), how);
+        if (r.status !== 'done' && r.status !== 'failed') continue;
+        if (kind === 'segment') summary.segmentRuns++; else summary.dateRuns++;
+        summary.enrolled += r.enrolled; lane.did();
+      } catch (err) { failed(`${kind} run failed`, { organizationId: lane.shop, journeyId }, err); }
+    }
+  };
+
+  await workInLanes([
+    { name: 'events', shops: () => shopsIn('engage.pending_trigger_work($1, $2::uuid[])', [SHOPS_LISTED, only]), work: handleEvents },
+    { name: 'schedules', shops: scheduledShops, work: runSchedules },
+    { name: 'customers', shops: () => shopsIn('engage.due_enrollment_work($1, $2, $3::uuid[])', [SHOPS_LISTED, clock(), only]), work: runCustomers },
+  ], { concurrency, stopped, failed: (kind, shop, err) => failed('journey tick: work broke off', { kind, organizationId: shop }, err) });
   return summary;
 }
 

@@ -1,6 +1,7 @@
 import { withEngageTenant } from '../db.js';
 import { enroll } from './enroll.js';
 import type { JourneyDefinition } from './definition.js';
+import { releaseRun, type ScheduleTurns } from '../segments/runs.js';
 
 /**
  * The date-attribute trigger (WP-25, ADR-021). A journey whose trigger is `date_attribute {attribute, offset_days,
@@ -91,11 +92,12 @@ export async function latestDateSlot(c: Tx, a: { atLocalTime: string; timezone: 
 
 interface Claim { runId: string; slotDate: string; slotAt: Date; occasionDay: string; trigger: DateTrigger; journeyDef: JourneyDefinition }
 
-export async function runDateSchedule(orgId: string, journeyId: string, now: Date = new Date(), opts: { chunk?: number; maxRun?: number } = {}): Promise<DateRunResult> {
+export async function runDateSchedule(orgId: string, journeyId: string, now: Date = new Date(), opts: { chunk?: number; maxRun?: number } & ScheduleTurns = {}): Promise<DateRunResult> {
+  const turn = opts.turn ?? ((fn) => fn());
   const chunk = opts.chunk ?? DATE_CHUNK;
   const maxRun = opts.maxRun ?? MAX_DATE_RUN;
   // 1. Is a run due, and is it ours to do?
-  const claimed = await withEngageTenant(orgId, async (c): Promise<DateRunResult | Claim> => {
+  const claimed = await turn(() => withEngageTenant(orgId, async (c): Promise<DateRunResult | Claim> => {
     const active = await loadActive(c, orgId, journeyId);
     const t = active?.definition.trigger;
     if (!active || !t || t.type !== 'date_attribute') return { status: 'not_date' };
@@ -116,14 +118,15 @@ export async function runDateSchedule(orgId: string, journeyId: string, now: Dat
       runId = ex.id;
     }
     return { runId, slotDate: slot.date, slotAt: slot.at, occasionDay, trigger: t, journeyDef: active.definition };
-  });
+  }));
   if ('status' in claimed) return claimed;
 
   // 2. Chunk by chunk; each chunk is one transaction that holds the run row.
   const match = occasionMatch(claimed.occasionDay);
   const keyOf = (profileId: string) => `date:${claimed.occasionDay}:${profileId}`;
   for (;;) {
-    const step = await withEngageTenant(orgId, async (c) => {
+    if (opts.stopped?.()) { await releaseRun(orgId, 'date_runs', claimed.runId); return { status: 'in_progress' }; }
+    const step = await turn(() => withEngageTenant(orgId, async (c) => {
       const run = (await c.query<{ status: string; last_profile_id: string | null; matched: number; journey_version_id: string }>(
         `SELECT status, last_profile_id, matched, journey_version_id FROM engage.date_runs WHERE organization_id = $1 AND id = $2 FOR UPDATE`, [orgId, claimed.runId])).rows[0]!;
       if (run.status !== 'running') return { done: true as const };
@@ -159,7 +162,7 @@ export async function runDateSchedule(orgId: string, journeyId: string, now: Dat
           WHERE organization_id = $1 AND id = $2`,
         [orgId, claimed.runId, ids.length, enrolled, skipped, last, finished, truncated]);
       return { done: finished };
-    });
+    }));
     if (step.done) break;
   }
   const r = (await withEngageTenant(orgId, (c) => c.query(
