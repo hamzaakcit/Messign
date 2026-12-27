@@ -43,6 +43,10 @@ So **sending is now what decides when a campaign is finished**: about 1 hour 45 
 
 14 rules were broken on purpose, one at a time. Two were not noticed at first (the limit on pieces at once, and the order of one customer's events); their tests were rewritten and now fail as they should. One is still not noticed by these tests: when all lanes count as one, the small shop is still served, because each lane has a limited number of workers. The sharing itself has its own tests (WP-42).
 
+The full server suite passed on new databases: 3,520 tests. One file reported an error after its tests, because removing its throwaway databases took over a minute on the busy disk; alone it passes, all 19.
+
+Old and new beside migration 181, tried in both directions: the old engine passes its journey, segment and date tests with it (106); the new one passes 19 of its 20 tick tests without it. The one that fails is the fair order of new events, which is what the migration brings.
+
 ## What a laptop cannot show
 
 - The real distance between the hosted server and its database, and its limit on connections. The engage pool is now 16 for each server, so up to 32 while a deploy runs both.
