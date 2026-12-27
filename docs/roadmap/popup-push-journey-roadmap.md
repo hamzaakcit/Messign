@@ -55,7 +55,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
 | PX-12 | One line from pop-up to order | Seen, subscribed, push shown, clicked, ordered, with the definition of each number. Revenue only where the shop sends a reliable order event | Each number can be traced to its events | likely |
-| PX-13 | A/B test for push, honest advice | Two texts for a part, the better one for the rest; "not enough data yet" where that is true | No winner is named on chance | yes |
+| PX-13 (done, ADR-051) | A/B test for push, honest advice | Two texts for a part, the better one for the rest; "not enough data yet" where that is true | No winner is named on chance | yes |
 | PX-14 | Real devices | A checked list for each browser and phone, kept up to date | Every "supported" in the documents has a date and a device | no |
 
 **Order:** PX-01, 02, 03, 04, 05, then 06 to 08, 09 to 11, 12 to 14. PX-02 may move ahead of anything if a pilot shop starts sending push. PX-10 and PX-12 wait for a shop that sends cart and order events.

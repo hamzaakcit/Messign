@@ -88,7 +88,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-13 or PX-14 (PX-10 and PX-12 wait for shop events).
+Detail: `popup-push-journey-roadmap.md`. Next: PX-14 (PX-10 and PX-12 wait for shop events).
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-13 or PX-14 (PX-10 and PX-12 w
 | PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |
 | PX-11 | A pop-up answer starts a journey; one code per person | P2 | done (ADR-050; migration 179 before the merge; legal check D-19 before a real shop) | Subscribe, get the code, get a reminder |
 | PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |
-| PX-13 | A/B test for push | P2 | todo | No winner is named on chance |
+| PX-13 | A/B test for push | P2 | done (ADR-051; migration 180 before the merge) | No winner is named on chance |
 | PX-14 | Real-device checks | P1 | todo | Every supported browser has a date and a device |
 
 ## Public Experiment Center

@@ -168,6 +168,65 @@ describe('website push campaigns', () => {
     expect(posts('/send')).toHaveLength(1);
   });
 
+  it('sends two texts to a part, and says before that how much the test can show (PX-13)', async () => {
+    composerApi();
+    await compose('Autumn sale is live');
+    click('push-test-add');
+    expect(await screen.findByTestId('push-test-advice')).toHaveTextContent('About 310 get each text. If about 5 in 100 click.');
+    click('push-submit');
+    expect(screen.getByTestId('push-problem')).toHaveTextContent('Write the title of text B');
+    type('push-test-title-b', '20% off every novel');
+    type('push-test-percent', '20');
+    type('push-test-wait', '8');
+    click('push-show-b');
+    expect(screen.getByTestId('push-show-b')).toHaveAttribute('aria-pressed', 'true');
+    click('push-submit');
+    expect(await screen.findByTestId('push-confirm-test')).toHaveTextContent('The other 992 wait. 8 hours after');
+    click('push-confirm-send');
+    expect(await screen.findByTestId('push-note')).toHaveTextContent('The test goes first, and the others get it after the result.');
+    expect(posts('/push-campaigns')[0]!.body).toMatchObject({ title: 'Autumn sale is live', test: { title: '20% off every novel', percent: 20, waitHours: 8 } });
+  });
+
+  it('shows that a test is running while the rest waits for it (PX-13)', async () => {
+    const fig = { sent: 5, clicked: 0 };
+    const test = { title: 'B', body: null, percent: 50, waitHours: 4, a: fig, b: fig, rest: { waiting: 10, a: { sent: 0, clicked: 0 }, b: { sent: 0, clicked: 0 } }, decidesAt: '2031-01-01T10:00:00.000Z', decidedAt: null, result: null, laterWinner: null };
+    const running = campaign({ test, sendCounts: { queued: 10, sending: 0, accepted: 10, failed: 0, clicked: 0 } });
+    mockApi((url, method) => {
+      if (url.endsWith(`/push-campaigns/${DRAFT}`)) return json(running);
+      if (url.includes('/push-campaigns') && method === 'GET') return json({ campaigns: [running] });
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    await openPush();
+    const row = await screen.findByTestId(`push-campaign-${DRAFT}`);
+    expect(row).toHaveTextContent('Two textsTest running');
+    fireEvent.click(within(row).getByRole('button'));
+    expect(await screen.findByTestId('push-test-outcome')).toHaveTextContent('Until then neither text counts as better.');
+    expect(row).toHaveTextContent('Waiting for the test result10 · 50%');
+    expect(row).not.toHaveTextContent('Waiting0');
+    expect(row).toHaveTextContent('Big sale');
+    fireEvent.click(within(row).getByTestId('push-show-b'));
+    expect(within(row).getByTestId('push-show-b')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('fills both texts from one list of the AI, and tests the one in the preview', async () => {
+    composerApi({ texts: () => json({ versions: [{ name: 'N', title: 'One', body: 'First', buttons: [] }, { name: 'M', title: 'Two', body: 'Second', buttons: ['Go'] }], leftOut: 0 }) });
+    await compose();
+    click('push-test-add');
+    click('push-ai-open');
+    type('push-ai-brief', 'All novels are cheaper until Sunday.');
+    click('push-ai-write');
+    fireEvent.click(await screen.findByTestId('push-ai-use-0'));
+    click('push-ai-use-b-1');
+    expect(screen.getByTestId('push-title')).toHaveValue('One');
+    expect(screen.getByTestId('push-test-title-b')).toHaveValue('Two');
+    expect(screen.queryByTestId('push-button-0')).toBeNull(); // the buttons belong to both texts, so B does not bring its own
+    click('push-test-open');
+    expect(screen.getByText('Send a test notification: text B')).toBeInTheDocument();
+    click('push-test-remove');
+    expect(screen.getByText('Send a test notification')).toBeInTheDocument();
+  });
+
   it('takes the question back when the text changes', async () => {
     composerApi();
     await compose('Sale');

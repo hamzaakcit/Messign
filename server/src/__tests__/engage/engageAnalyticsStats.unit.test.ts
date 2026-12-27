@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rate, uplift } from '../../engage/analytics/stats.js';
+import { chanceOfDifference, clearlyBetter, rate, uplift } from '../../engage/analytics/stats.js';
 
 describe('treatment versus holdout statistics (WP-21)', () => {
   it('computes the difference and its 95% interval from the normal approximation', () => {
@@ -37,5 +37,45 @@ describe('treatment versus holdout statistics (WP-21)', () => {
     expect(u.low).toBeLessThan(0);
     expect(u.high).toBeGreaterThan(0);
     expect(u.significant).toBe(false);
+  });
+});
+
+describe('which of two is better (PX-13)', () => {
+  const arm = (converted: number, n: number) => ({ n, converted });
+  it('gives the published values of the exact test', () => {
+    expect(chanceOfDifference(arm(3, 10), arm(0, 10))).toBeCloseTo(0.2105, 4);
+    expect(chanceOfDifference(arm(1, 10), arm(8, 10))).toBeCloseTo(0.0055, 4);
+    expect(chanceOfDifference(arm(8, 10), arm(1, 6))).toBeCloseTo(0.0350, 4);
+    expect(chanceOfDifference(arm(5, 100), arm(5, 100))).toBeCloseTo(1, 6);
+    for (const [a, b] of [[arm(0, 5), arm(0, 7)], [arm(5, 5), arm(7, 7)], [arm(0, 0), arm(1, 3)]] as const) expect(chanceOfDifference(a, b)).toBeCloseTo(1, 6);
+    expect(chanceOfDifference(arm(3, 10), arm(2, 30))).toBeCloseTo(chanceOfDifference(arm(2, 30), arm(3, 10)), 10);
+  });
+  it('names the better one only when chance is an unlikely reason', () => {
+    expect(clearlyBetter(arm(3, 10), arm(0, 10), 'once')).toBeNull(); // the interval above would say yes
+    expect(uplift(arm(3, 10), arm(0, 10)).significant).toBe(true);
+    expect(clearlyBetter(arm(40, 1000), arm(70, 1000), 'once')).toBe('b');
+    expect(clearlyBetter(arm(70, 1000), arm(40, 1000), 'once')).toBe('a');
+    expect(clearlyBetter(arm(0, 0), arm(40, 40), 'once')).toBeNull();
+  });
+  it('asks for more when the figures are watched, and more again with several designs', () => {
+    const [a, b] = [arm(60, 1000), arm(38, 1000)]; // about 1 in 40 by chance
+    expect(clearlyBetter(a, b, 'once')).toBe('a');
+    expect(clearlyBetter(a, b, 'watched')).toBeNull();
+    expect(clearlyBetter(arm(70, 1000), arm(38, 1000), 'watched')).toBe('a');
+    expect(clearlyBetter(arm(70, 1000), arm(38, 1000), 'watched', 10)).toBeNull();
+  });
+  it('stays quick and finite for a very large shop', () => {
+    expect(clearlyBetter(arm(30_000, 500_000), arm(31_500, 500_000), 'once')).toBe('b');
+    expect(clearlyBetter(arm(30_000, 500_000), arm(30_100, 500_000), 'once')).toBeNull();
+  });
+  it('names a winner between two equal texts at most one time in twenty', () => {
+    let seed = 20261227; // a fixed sequence, so that the test always says the same
+    const draw = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
+    const clicks = (n: number, p: number) => { let k = 0; for (let i = 0; i < n; i++) if (draw() < p) k += 1; return k; };
+    for (const [n, p] of [[20, 0.2], [200, 0.05], [1000, 0.03]] as const) {
+      let named = 0;
+      for (let i = 0; i < 2000; i++) if (clearlyBetter(arm(clicks(n, p), n), arm(clicks(n, p), n), 'once')) named += 1;
+      expect(named / 2000).toBeLessThanOrEqual(0.05);
+    }
   });
 });

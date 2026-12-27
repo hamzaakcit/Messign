@@ -203,8 +203,10 @@ const VARIANT_STATUS_STYLE: Record<PopupVariant['status'], string> = {
 /** One row of the A/B experiment (Phase 8J): this variant's own design-edit entry point, traffic-weight
  * editor, pause/resume, "declare winner", and its own slice of the campaign's stats, if any have come in
  * yet (a brand-new variant has none). */
-function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
+function VariantRow({ installation, campaign, variant, stats, better, onEditDesign }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; variant: PopupVariant; stats: PopupVariantStats | undefined;
+  /** Whether the figures show that this one is better than the others. Undefined: not known. */
+  better: boolean | undefined;
   onEditDesign: () => void;
 }): JSX.Element {
   const qc = useQueryClient();
@@ -286,6 +288,7 @@ function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
         <div role="group" aria-labelledby={`winner-title-${variant.id}`} className="space-y-2 rounded-md border border-primary-500/40 bg-primary-500/5 p-3">
           <p id={`winner-title-${variant.id}`} className="text-sm font-medium text-app-text">Make "{variant.name}" the sole winner?</p>
           <p className="text-sm text-app-text">It will receive all traffic going forward; every other variant stops serving (its own stats stay on record).</p>
+          {better === false && <p className="text-sm text-app-text" data-testid={`popup-variant-not-clear-${variant.id}`}>The figures do not show that this one is better. You can still choose it.</p>}
           <div className="flex flex-wrap gap-2">
             <Button kind="primary" onClick={() => selectWinner.mutate()} disabled={selectWinner.isPending} testId={`popup-variant-select-winner-confirm-${variant.id}`}>
               {selectWinner.isPending ? 'Confirming…' : 'Yes, declare winner'}
@@ -376,12 +379,14 @@ function AddVariantForm({ installation, campaign, onDone }: { installation: Webs
 /** Phase 8J — the A/B experiment's arms: one row per variant (design, traffic weight, status, its own
  * stats slice), plus a way to add a new one. Always rendered, even for a single-variant (Control-only)
  * campaign, so "add a variant" is always one click away. */
-function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: {
-  installation: WebsiteInstallation; campaign: PopupCampaign; variantStats: PopupVariantStats[] | undefined;
+function VariantsPanel({ installation, campaign, variantStats, clearWinner, onEditVariant }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; variantStats: PopupVariantStats[] | undefined; clearWinner: string | null | undefined;
   onEditVariant: (variantId?: string) => void;
 }): JSX.Element {
   const [adding, setAdding] = useState(false);
   const sorted = [...campaign.variants].sort((a, b) => a.position - b.position);
+  const judged = clearWinner !== undefined && sorted.length > 1;
+  const best = sorted.find((v) => v.id === clearWinner);
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
@@ -389,11 +394,18 @@ function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: 
         {!adding && <Button onClick={() => setAdding(true)} testId="popup-variant-new-open">Add variant</Button>}
       </div>
       {adding && <AddVariantForm installation={installation} campaign={campaign} onDone={() => setAdding(false)} />}
+      {judged && !sorted.some((v) => v.isWinner) && (
+        <p className="text-sm text-app-text" data-testid="popup-variant-verdict">
+          {best ? `"${best.name}" is clearly better so far: a difference like this hardly ever comes from chance.`
+            : 'Not enough data yet to say which variant is better. The differences you see can be chance.'}
+        </p>
+      )}
       <div className="space-y-2">
         {sorted.map((variant) => (
           <VariantRow
             key={variant.id} installation={installation} campaign={campaign} variant={variant}
             stats={variantStats?.find((v) => v.variantId === variant.id)}
+            better={judged ? clearWinner === variant.id : undefined}
             onEditDesign={() => onEditVariant(variant.position === 0 ? undefined : variant.id)}
           />
         ))}
@@ -462,7 +474,7 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
         </>
       )}
 
-      <VariantsPanel installation={installation} campaign={campaign} variantStats={stats.data?.variants} onEditVariant={onEditVariant} />
+      <VariantsPanel installation={installation} campaign={campaign} variantStats={stats.data?.variants} clearWinner={stats.data?.clearWinner} onEditVariant={onEditVariant} />
 
       <div>
         <p className="mb-2 text-xs font-medium text-app-muted">Captured leads</p>

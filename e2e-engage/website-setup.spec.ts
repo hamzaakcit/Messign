@@ -66,6 +66,54 @@ async function seedOptIn(host: string): Promise<void> {
   } finally { await db.end(); }
 }
 
+/** Pictures for a person to look at: the composer with two texts as a shop with subscribers sees it. This site has none. */
+async function pushTestShots(page: Page): Promise<void> {
+  const shot = (name: string) => page.getByTestId('push-new-campaign').screenshot({ path: process.env.SETUP_SHOT!.replace('.png', `-${name}.png`) });
+  const estimate = '**/push-audience-estimate';
+  await page.route(estimate, (r) => r.fulfill({ json: { estimate: 2400, atLimit: 0, quiet: 0 } }));
+  await page.getByTestId('push-test-percent').selectOption('30');
+  await page.waitForTimeout(11_000); // the count is asked for again after ten seconds
+  await page.getByTestId('push-submit').click();
+  await expect(page.getByTestId('push-confirm-test')).toBeVisible();
+  const window = page.viewportSize()!;
+  await page.setViewportSize({ width: 1500, height: 2600 });
+  await shot('push-two-texts');
+  await page.setViewportSize({ width: 390, height: 3600 });
+  await shot('push-two-texts-phone');
+  await page.setViewportSize(window);
+  await page.getByTestId('push-confirm-back').click();
+  await page.unroute(estimate);
+}
+
+/** The same for the results of three campaigns: waiting, a clear winner, and not enough data. */
+async function pushResultShots(page: Page): Promise<void> {
+  const list = '**/push-campaigns**';
+  const f = (sent: number, clicked: number) => ({ sent, clicked });
+  const of = (n: number, name: string, test: object, sendCounts: object, over: object = {}) => ({
+    id: `11111111-1111-4111-8111-00000000000${n}`, name, title: 'Yeni ürünler geldi', body: 'Kış koleksiyonu mağazada.', iconUrl: null, imageUrl: null, destinationUrl: null, actions: [],
+    audienceRule: { all: true }, status: 'completed', scheduledAt: '2026-12-27T07:00:00.000Z', timezone: 'UTC', visitorTime: false, createdAt: '2026-12-27T07:00:00.000Z', sendCounts,
+    clicks: { totalClicks: 0, uniqueClickedSends: 0, clickThroughRate: null, byAction: {} }, receipts: { received: 0, closed: 0 }, heldReason: null, expiredSends: 0, limitedSends: 0, quietSends: 0,
+    test: { title: 'Bu hafta 40 yeni ürün', body: 'İlk siz görün.', percent: 50, waitHours: 4, a: f(600, 24), b: f(600, 51), rest: { waiting: 0, a: f(0, 0), b: f(0, 0) }, decidesAt: null, decidedAt: '2026-12-27T11:01:00.000Z', result: null, laterWinner: null, ...test } , ...over });
+  const all = [
+    of(1, 'Waiting', { decidedAt: null, decidesAt: new Date(Date.now() + 7_200_000).toISOString(), rest: { waiting: 1200, a: f(0, 0), b: f(0, 0) } }, { queued: 1200, sending: 0, accepted: 1125, failed: 0, clicked: 75 }, { status: 'scheduled' }),
+    of(2, 'Clear', { result: { winner: 'b', a: f(600, 22), b: f(600, 48) }, rest: { waiting: 0, a: f(0, 0), b: f(1190, 98) } }, { queued: 0, sending: 0, accepted: 2217, failed: 10, clicked: 173 }),
+    of(3, 'Open', { a: f(60, 4), b: f(60, 7), result: { winner: null, a: f(60, 4), b: f(60, 6) }, rest: { waiting: 0, a: f(60, 3), b: f(60, 5) } }, { queued: 0, sending: 0, accepted: 221, failed: 0, clicked: 19 }),
+  ];
+  await page.route(list, (r) => r.fulfill({ json: /push-campaigns\/[0-9a-f]/.test(r.request().url()) ? all.find((c) => r.request().url().includes(c.id)) : { campaigns: all } }));
+  await page.reload();
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-area-push').click();
+  await page.getByRole('button', { name: /New shop/ }).click();
+  for (const [i, c] of all.entries()) {
+    const row = page.getByTestId(`push-campaign-${c.id}`);
+    await row.getByRole('button').first().click();
+    await expect(row.getByTestId('push-test-outcome')).toBeVisible();
+    await page.waitForTimeout(700);
+    await row.screenshot({ path: process.env.SETUP_SHOT!.replace('.png', `-push-result-${i + 1}.png`) });
+  }
+  await page.unroute(list);
+}
+
 test.use({ actionTimeout: 15_000 });
 test('a new website can be added and turned on, tested in one browser, and then taken live for every visitor', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -323,6 +371,12 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId('push-visitor-time').check();
   if (process.env.SETUP_SHOT) await page.getByTestId('push-new-campaign').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-later.png') });
   await page.getByTestId('push-now').click();
+  // A second text for a part of the subscribers (PX-13) is kept with the draft.
+  await page.getByTestId('push-test-add').click();
+  await page.getByTestId('push-test-title-b').fill('Bu hafta 40 yeni ürün');
+  await page.getByTestId('push-test-body-b').fill('İlk siz görün.');
+  await page.getByTestId('push-show-b').click();
+  if (process.env.SETUP_SHOT) await pushTestShots(page);
   await page.getByTestId('push-save-draft').click();
   await expect(page.getByTestId('push-saved')).toBeVisible();
   await page.getByTestId('push-submit').click();
@@ -332,9 +386,12 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId(/^push-campaign-/).getByRole('button').click();
   await expect(page.getByTestId('push-title')).toHaveValue('Yeni ürünler geldi');
   await expect(page.getByTestId('push-button-page-0')).toHaveValue('/ayakkabi');
+  await expect(page.getByTestId('push-test-title-b')).toHaveValue('Bu hafta 40 yeni ürün');
   await page.getByTestId('push-delete').click();
   await page.getByTestId('push-delete-confirm').click();
   await expect(page.getByText('No push campaigns yet.')).toBeVisible();
+
+  if (process.env.SETUP_SHOT) await pushResultShots(page);
 
   // The code journey is an ordinary one too: it opens in the editor with its pop-up and its list, and its codes are under Journeys.
   await page.getByTestId('hub-tab-journeys').click();

@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · Two texts in one push, and no winner by chance (PX-13)
+- **Why:** nobody could find out which text works better, and the pop-up test showed percentages without saying whether they mean anything.
+- **Done (ADR-051):** a push can carry a second text. Part of the audience gets one or the other by lot, and some hours later the rest gets the better one. If the figures do not show a better one, the screen says "not enough data" and the rest gets both. Before sending, the composer says how big a difference a test of that size can show. "Write with AI" can fill both texts. Pop-up results now say whether a variant is clearly better, also before a winner is declared.
+- **Found:** the journey report's check (WP-21) calls 3 of 10 against 0 of 10 a difference. PX-13 uses an exact test; the report still has the old one.
+- **Owner step:** migration 180 before the merge.
+- **Not done:** not tried with a real push service or a real audience.
+- Next: PX-14 (real phones and browsers). PX-10 and PX-12 wait for a shop that sends cart and order events.
+
 ## 2026-12-27 · A pop-up sign-up gets a code by email, and a reminder (PX-11, WP-43)
 - **Why:** a pop-up collected addresses the shop could not email, without saying so, and showed the same code to everybody.
 - **Done (ADR-050):** a new form box asks for permission to send marketing emails; the words, the pop-up version and the time are kept. Each sign-up says whether it can be emailed, or why not. The shop puts in its own single-use codes, and each customer gets one. One button on the pop-up's results prepares the emails and the journey as drafts: the code, then a reminder some days before it ends; an order stops it. Journeys have a new start, "Someone sends the form of a pop-up", and two new steps.
