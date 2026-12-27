@@ -468,6 +468,25 @@ export const pushOptInKey = (installationId: string, days?: number): Array<strin
 export async function getPushOptIn(installationId: string, days: number): Promise<PushOptIn> {
   return fetchAPI<PushOptIn>(`${pushOptInPath(installationId)}?days=${days}`);
 }
+/** The push that every new subscriber gets (PX-09). */
+export interface WelcomePush {
+  on: boolean;
+  journeyId: string | null;
+  content: { title: string; body: string | null; destinationUrl: string | null; iconUrl: string | null; imageUrl: string | null } | null;
+  /** False once someone made more of it in Journeys: then its text is changed there. */
+  simple: boolean;
+  results: { waiting: number; sent: number; received: number; clicked: number; notSent: number };
+  heldReason: PushCampaign['heldReason'];
+}
+export const welcomePushKey = (installationId: string) => ['engage', 'website', 'push-welcome', installationId] as const;
+const welcomePushPath = (installationId: string) => `/engage/website/installations/${encodeURIComponent(installationId)}/push-welcome`;
+export const getWelcomePush = (installationId: string): Promise<WelcomePush> => fetchAPI<WelcomePush>(welcomePushPath(installationId));
+/** Switches it on with this text, or changes the text of the one that is on. */
+export const saveWelcomePush = (installationId: string, content: Omit<SendTestPushInput, 'subscriptionId'>): Promise<WelcomePush> =>
+  fetchAPI<WelcomePush>(welcomePushPath(installationId), { method: 'PUT', body: JSON.stringify(content) });
+export const stopWelcomePush = (installationId: string): Promise<WelcomePush> =>
+  fetchAPI<WelcomePush>(`${welcomePushPath(installationId)}/stop`, { method: 'POST', body: JSON.stringify({}) });
+
 export async function savePushAskAgain(installationId: string, askAgainDays: number): Promise<{ askAgainDays: number }> {
   return fetchAPI<{ askAgainDays: number }>(pushOptInPath(installationId), { method: 'PUT', body: JSON.stringify({ askAgainDays }) });
 }
@@ -823,13 +842,25 @@ export interface PopupCampaignStats {
   assistedLeadCount: number;
   assistedByOtherCampaigns: PopupCampaignAssist[];
 }
+/** What became of a form's email permission box (PX-11). Null: the form had none. */
+export type EmailPermission = 'given' | 'already_given' | 'not_ticked' | 'no_address' | 'unsubscribed';
 export interface PopupLead {
   id: string;
   versionId: string;
   profileId: string;
   fields: Record<string, string | boolean>;
   createdAt: string;
+  emailPermission: EmailPermission | null;
 }
+/** The journey that sends a discount code to whoever answers a pop-up. `asks`: what its form asks for. */
+export interface SignupCode { asks: { email: boolean; permission: boolean }; journey: { id: string; running: boolean } | null; entered: number; codes: number }
+export const signupCodeKey = (installationId: string, campaignId: string) => ['engage', 'website', 'popup-campaigns', installationId, campaignId, 'signup-code'] as const;
+const signupCodePath = (installationId: string, campaignId: string) =>
+  `/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/signup-code`;
+export const getSignupCode = (installationId: string, campaignId: string): Promise<SignupCode> => fetchAPI<SignupCode>(signupCodePath(installationId, campaignId));
+/** Makes the emails that are missing and the journey, as drafts. */
+export const setUpSignupCode = (installationId: string, campaignId: string, input: { listId: string; reminderDays: number | null }): Promise<SignupCode> =>
+  fetchAPI<SignupCode>(signupCodePath(installationId, campaignId), { method: 'POST', body: JSON.stringify(input) });
 
 export interface PopupStatsDay {
   date: string;

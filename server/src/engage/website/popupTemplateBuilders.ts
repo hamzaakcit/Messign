@@ -69,6 +69,9 @@ export function consentCheckbox(
 ): PopupNode {
   return { id, type: 'consent_checkbox', props: { category, label, required } };
 }
+export function emailPermission(id: string, label: string): PopupNode {
+  return { id, type: 'email_permission', props: { label } };
+}
 export function divider(id: string): PopupNode {
   return { id, type: 'divider', props: {} };
 }

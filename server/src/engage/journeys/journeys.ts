@@ -3,6 +3,8 @@ import { validateDefinition, type DefinitionIssue, type JourneyDefinition, type 
 import { currentSendMode, type SendMode } from '../messaging/gate.js';
 import { healthOf, loadWhatsappVersionOn } from '../whatsapp/templates.js';
 import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
+import { popupAndCodeIssues } from './popupJourney.js';
+import { stopJourneyPushes, websiteIssues } from './pushJourney.js';
 
 /**
  * Journeys (WP-15): definitions, immutable versions, approval and activation. A version moves
@@ -53,6 +55,10 @@ async function checkDefinition(c: Tx, orgId: string, input: unknown): Promise<Jo
   if (missing.length) throw new JourneyInputError('The journey uses templates that do not exist', missing);
   const noSegments = await missingSegments(c, orgId, v.segments);
   if (noSegments.length) throw new JourneyInputError('The journey uses a segment that does not exist', noSegments);
+  const pages = await websiteIssues(c, orgId, v.definition);
+  if (pages.length) throw new JourneyInputError('The notifications of this journey do not fit the website', pages);
+  const popup = await popupAndCodeIssues(c, orgId, v.definition);
+  if (popup.length) throw new JourneyInputError('The journey uses a pop-up or a code list that does not fit', popup);
   return v.definition;
 }
 
@@ -126,11 +132,13 @@ async function requireJourney(c: Tx, orgId: string, journeyId: string): Promise<
   if (!r.rowCount) throw new JourneyNotFoundError('Journey not found');
 }
 
+export async function addJourneyVersionOn(c: Tx, orgId: string, userId: string | null, journeyId: string, definition: unknown): Promise<JourneyVersionView> {
+  await requireJourney(c, orgId, journeyId);
+  return insertVersion(c, orgId, journeyId, userId, await checkDefinition(c, orgId, definition));
+}
+
 export async function addJourneyVersion(orgId: string, userId: string | null, journeyId: string, definition: unknown): Promise<JourneyVersionView> {
-  return withEngageTenant(orgId, async (c) => {
-    await requireJourney(c, orgId, journeyId);
-    return insertVersion(c, orgId, journeyId, userId, await checkDefinition(c, orgId, definition));
-  });
+  return withEngageTenant(orgId, (c) => addJourneyVersionOn(c, orgId, userId, journeyId, definition));
 }
 
 /** Validate without storing (for an editor): schema, graph and template references. */
@@ -220,7 +228,8 @@ export async function activateJourneyVersion(orgId: string, userId: string, jour
   return withEngageTenant(orgId, (c) => activateJourneyVersionOn(c, orgId, userId, journeyId, version));
 }
 
-/** Stops a journey: retires its active version. Nothing is active afterwards until a version is activated. */
+/** Stops a journey: retires its active version. Nothing is active afterwards until a version is activated. Pushes that still
+ * wait, for the end of someone's quiet hours for example, do not go out any more. */
 export async function deactivateJourney(orgId: string, userId: string, journeyId: string): Promise<{ retiredVersion: number | null }> {
   if (!UUID_RE.test(userId)) throw new JourneyInputError('a deactivation needs a known user');
   return withEngageTenant(orgId, async (c) => {
@@ -230,6 +239,7 @@ export async function deactivateJourney(orgId: string, userId: string, journeyId
       `UPDATE engage.journey_versions SET deactivated_by = $3, deactivated_at = clock_timestamp()
         WHERE organization_id = $1 AND journey_id = $2 AND activated_at IS NOT NULL AND deactivated_at IS NULL RETURNING version`,
       [orgId, journeyId, userId]);
+    await stopJourneyPushes(c, orgId, journeyId);
     return { retiredVersion: r.rows[0]?.version ?? null };
   });
 }

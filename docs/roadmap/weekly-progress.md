@@ -2,6 +2,22 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · A pop-up sign-up gets a code by email, and a reminder (PX-11, WP-43)
+- **Why:** a pop-up collected addresses the shop could not email, without saying so, and showed the same code to everybody.
+- **Done (ADR-050):** a new form box asks for permission to send marketing emails; the words, the pop-up version and the time are kept. Each sign-up says whether it can be emailed, or why not. The shop puts in its own single-use codes, and each customer gets one. One button on the pop-up's results prepares the emails and the journey as drafts: the code, then a reminder some days before it ends; an order stops it. Journeys have a new start, "Someone sends the form of a pop-up", and two new steps.
+- **Owner step:** migration 179 before the merge, after 178.
+- **Open:** the legal check of the box and the conditional code (D-19). Published pop-ups need the new box added before they give permission. Messign does not report new permissions to İYS.
+- **Not done:** no email was sent through a real provider; no shop has checked a code.
+- Next: PX-13 or PX-14 (PX-10 and PX-12 wait for a shop that sends cart and order events).
+
+## 2026-12-27 · Every new subscriber can get a welcome push (PX-09)
+- **Why:** someone who turned notifications on heard nothing until the next campaign, and a journey could not push.
+- **Done (ADR-049):** a card on the Push screen switches on a welcome push, with a Turkish or English text to start from. In Journeys there is a new start, "Someone subscribes to notifications", and a step "Send a push", so it can become several pushes with days between them. Quiet hours, the weekly limit, consent and the send switches count as for a campaign. The journey shows how far each push came.
+- **Different from the roadmap:** a push step works only in a journey that starts with a subscription, not next to email and WhatsApp in a customer's journey. Which browser is a customer's is known only from an address someone typed in a form, so a stranger could get notifications about that customer.
+- **Owner step:** migration 178 before the merge.
+- **Not done:** not tried with a real push service; subscribers from before it is switched on get no welcome.
+- Next: PX-11 (PX-10 waits for a shop that sends cart and order events).
+
 ## 2026-12-27 · The İYS test that failed now and then (WP-31e, fifth cause)
 - **Why:** "an imported opt-out that was already older than the limit ... is history" failed once in a full run: the opt-out stayed pending.
 - **Cause, a mistake in the test and not in the product:** the test's clock is cut to whole milliseconds, the database stamps the opt-out in microseconds. When both fell in the same millisecond, the opt-out looked not due yet and the push left it for the next run. Repeating the same steps 1,500 times missed 604; with the corrected clock 0 of 3,000.

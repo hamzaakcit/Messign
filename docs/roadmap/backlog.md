@@ -53,7 +53,7 @@
 | WP-34 | Business-start dry run: onboard a fresh synthetic tenant from zero using only the kit | P0 | W13 | done locally (2026-12-25, `docs/quality/business-start-dry-run-wp34.md`; the kill switch on Railway, a real domain and a real email account are owner steps) | ≤ 1 working day; gates 4–8 evidenced |
 | WP-41 | API keys for a shop: an operator script to create, list and revoke them (before, only by hand over HTTP, as platform admin; found by WP-34) | P1 | — | done (2026-12-26, `npm run engage:api-key`; no Settings screen) | The kit's part 9 needs no hand-made HTTP call |
 | WP-42 | Sending pace: more than 200 messages a minute, and a fair share for each shop (found by WP-34) | P1 | — | done (2026-12-26, ADR-044, `docs/quality/sending-pace-wp42.md`; needs migration 173, and `max_per_second` on each real account) | 100,000 messages leave well inside 24 hours; one shop's campaign does not delay another shop's cart reminder |
-| WP-43 | From pop-up sign-up to email permission, with evidence (found by WP-34; legal answer first **[LC]**; belongs with PX-11) | P2 | — | proposed | A sign-up can be mailed, or the screen says plainly why not |
+| WP-43 | From pop-up sign-up to email permission, with evidence (found by WP-34; legal answer first **[LC]**; belongs with PX-11) | P2 | — | done with PX-11 (ADR-050); legal answer D-19 still open | A sign-up can be mailed, or the screen says plainly why not |
 | WP-44 | Campaign start in the background: the audience is read once, a break in the middle finishes by itself, no cut at 100,000 customers (found by WP-32) | P2 | — | proposed | A campaign to 150,000 customers starts in under a second for the person who presses the button, and reaches all of them |
 | WP-45 | Journey tick: several customers at once, and a fair share for each shop, as the dispatcher has (ADR-044; found by WP-32) | P1 | — | proposed, before the first large shop | A campaign to 83,000 customers does not delay another shop's cart reminder, and is through the tick in well under an hour with the database 1 ms away |
 | WP-46 | Tables that only grow: remove handled `trigger_outbox` rows, daily summaries for pop-up results and order totals, how long website events are kept (found by WP-32) | P2 | — | proposed | Size and screen times stay level after a year of a large shop's events |
@@ -88,7 +88,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: PX-09.
+Detail: `popup-push-journey-roadmap.md`. Next: PX-13 or PX-14 (PX-10 and PX-12 wait for shop events).
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -101,9 +101,9 @@ Detail: `popup-push-journey-roadmap.md`. Next: PX-09.
 | PX-07 | Quiet hours, weekly limit per person, time zone | P1 | done (ADR-046; migration 174 before the merge) | A campaign cannot pass the limit |
 | PX-07b | Push campaigns: pace and a fair share between shops | P1 | done (ADR-047; migration 175 before the merge) | A big audience is finished without expired sends |
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | done (ADR-048; migration 177 before the merge) | The screen shows where people drop out |
-| PX-09 | Push as a journey step; welcome push | P1 | todo | A new subscriber gets the welcome push by itself |
+| PX-09 | Push as a journey step; welcome push | P1 | done (ADR-049; migration 178 before the merge; only in journeys that start with a subscription) | A new subscriber gets the welcome push by itself |
 | PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |
-| PX-11 | A pop-up answer starts a journey; one code per person | P2 | todo | Subscribe, get the code, get a reminder |
+| PX-11 | A pop-up answer starts a journey; one code per person | P2 | done (ADR-050; migration 179 before the merge; legal check D-19 before a real shop) | Subscribe, get the code, get a reminder |
 | PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |
 | PX-13 | A/B test for push | P2 | todo | No winner is named on chance |
 | PX-14 | Real-device checks | P1 | todo | Every supported browser has a date and a device |

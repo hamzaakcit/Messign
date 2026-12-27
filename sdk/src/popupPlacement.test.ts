@@ -246,6 +246,29 @@ describe('Phase 8H: submit_form outcome and field pass-through', () => {
     };
   }
 
+  it('asks for email permission with an empty box, and does not promise an email to whoever leaves it empty', async () => {
+    const submit = async (tick: boolean): Promise<{ text: string | null | undefined; sent: unknown }> => {
+      document.body.innerHTML = '';
+      const s = sending('saved');
+      const form: PopupNode = {
+        id: 'f', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Your code is in your inbox.', successWithoutPermission: 'Thank you.' },
+        // `required` and `checked` do not exist for this box: a document that has them anyway changes nothing.
+        children: [field('e', 'email_field', { name: 'email', label: 'Email' }), field('ok', 'email_permission', { label: 'I want emails', required: true, checked: true })],
+      } as PopupNode;
+      mountCampaign(design('centered_modal', [form]), s.events);
+      const root = mountedHost('c3');
+      const box = root.querySelector<HTMLInputElement>('input[name="permission_email"]')!;
+      expect([box.type, box.checked, box.required]).toEqual(['checkbox', false, false]);
+      root.querySelector<HTMLInputElement>('input[name="email"]')!.value = 'shopper@example.com';
+      box.checked = tick;
+      root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await settle();
+      return { text: root.querySelector('.ms-c-form-success')?.textContent, sent: s.sent[0] };
+    };
+    expect(await submit(true)).toEqual({ text: 'Your code is in your inbox.', sent: { email: 'shopper@example.com', permission_email: true } });
+    expect(await submit(false)).toEqual({ text: 'Thank you.', sent: { email: 'shopper@example.com', permission_email: false } });
+  });
+
   it('says thank you only after the answers are saved, and ignores a second click while they are on their way', async () => {
     const s = sending('saved');
     mountCampaign(campaignWithForm({ type: 'submit_form' }, { successMessage: 'Thanks!' }), s.events);

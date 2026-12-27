@@ -4,9 +4,14 @@ import {
   ApiIssues, addJourneyVersion, createJourney, listSegments, listTemplates, validateJourney, type Issue,
 } from './builderApi';
 import {
-  OPS, STEP_TYPES, definitionToForm, emptyForm, emptyLeaf, formToDefinition, newStep, whatsappOrEmailSteps,
+  OPS, STEP_TYPES, definitionToForm, emptyForm, emptyLeaf, formToDefinition, newStep, stepFits, whatsappOrEmailSteps,
   type JourneyForm, type LeafForm, type Op, type StepForm, type StepType,
 } from './journeyForm';
+import { PageField, TextLink } from './PushComposer';
+import { PushPreview } from './PushPreview';
+import { ImagePropertyField } from './popupEditor/propertyControls';
+import { codeListEnd, codeListsKey, listCodeLists, type CodeList } from './codeListsApi';
+import { listPopupCampaigns, listWebsiteInstallations, type WebsiteInstallation } from './websiteApi';
 import { Button, Card, Field, Issues, Select, TextInput, inputClass } from './ui';
 
 /**
@@ -15,7 +20,7 @@ import { Button, Card, Field, Issues, Select, TextInput, inputClass } from './ui
  * way it is a draft that a tenant admin approves and activates on the journey page.
  */
 
-const STEP_LABEL: Record<StepType, string> = { delay: 'Wait', wait_until: 'Wait for an event', branch: 'Branch', message: 'Send a message', exit: 'End' };
+const STEP_LABEL: Record<StepType, string> = { delay: 'Wait', wait_until: 'Wait for an event', branch: 'Branch', message: 'Send a message', push: 'Send a push', code: 'Give a discount code', wait_code_end: 'Wait until before the code ends', exit: 'End' };
 const CHANNEL_LABEL = { email: 'Email', whatsapp: 'WhatsApp' } as const;
 interface TemplateOption { key: string; channel: 'email' | 'whatsapp' }
 const OP_LABEL: Record<Op, string> = {
@@ -46,8 +51,33 @@ function OptionalLeaf({ leaf, onChange, scopes, label, toggle }: { leaf: LeafFor
   );
 }
 
-function StepEditor({ step, index, steps, templates, onChange, onRemove, onMove }: {
-  step: StepForm; index: number; steps: StepForm[]; templates: TemplateOption[];
+/** One push of a journey: the same fields as a push campaign, without buttons. */
+function PushStepFields({ step, index, site, set }: { step: StepForm; index: number; site: WebsiteInstallation | undefined; set: (patch: Partial<StepForm>) => void }): JSX.Element {
+  const picture = (key: 'icon' | 'image', label: string): JSX.Element => (
+    <div className="space-y-1.5">
+      <ImagePropertyField label={label} value={step[key]} installationId={site!.id} onCommit={(v) => set({ [key]: v })} testId={`step-${index}-push-${key}`} valueText="Your picture" />
+      {step[key] && <TextLink onClick={() => set({ [key]: '' })}>Remove picture</TextLink>}
+    </div>
+  );
+  return (
+    <div className="mt-3 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0 space-y-3">
+        <Field label="Title" hint="Up to about 40 characters fit everywhere"><input value={step.title} onChange={(e) => set({ title: e.target.value })} maxLength={100} className={inputClass} data-testid={`step-${index}-push-title`} /></Field>
+        <Field label="Message" hint="Optional. One short sentence reads best"><textarea value={step.body} onChange={(e) => set({ body: e.target.value })} maxLength={300} rows={2} className={`${inputClass} resize-y`} data-testid={`step-${index}-push-body`} /></Field>
+        {site ? (
+          <>
+            <PageField label="Page it opens" value={step.page} onChange={(page) => set({ page })} origin={site.origin} empty="Opens your home page." testId={`step-${index}-push-page`} />
+            <div className="grid gap-4 sm:grid-cols-2">{picture('icon', 'Icon (small, square)')}{picture('image', 'Picture (optional, twice as wide as high)')}</div>
+          </>
+        ) : <p className="text-xs text-app-muted">Choose the website under Start to set the page it opens and its pictures.</p>}
+      </div>
+      <PushPreview look={{ title: step.title, body: step.body, iconUrl: step.icon, imageUrl: step.image, buttons: [] }} site={site ? new URL(site.origin).host : 'your website'} />
+    </div>
+  );
+}
+
+function StepEditor({ step, index, steps, templates, codeLists, fits, site, onChange, onRemove, onMove }: {
+  step: StepForm; index: number; steps: StepForm[]; templates: TemplateOption[]; codeLists: CodeList[]; fits: boolean; site: WebsiteInstallation | undefined;
   onChange: (s: StepForm) => void; onRemove: () => void; onMove: (dir: -1 | 1) => void;
 }): JSX.Element {
   const others = steps.filter((s) => s.id !== step.id).map((s) => ({ value: s.id, label: s.id }));
@@ -63,6 +93,12 @@ function StepEditor({ step, index, steps, templates, onChange, onRemove, onMove 
           <Button kind="danger" onClick={onRemove} disabled={steps.length === 1}>Remove</Button>
         </div>
       </div>
+      {!fits && (
+        <p role="alert" className="mt-2 text-sm text-red-600" data-testid={`step-${index}-unfit`}>
+          {step.type === 'push' ? 'A push works only in a journey that starts when someone subscribes to notifications. Remove this step.'
+            : 'This step does not work here: a new subscriber is a browser, and which customer it is is not known. Remove this step.'}
+        </p>
+      )}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label="Step id" hint="letters, digits, - and _"><TextInput value={step.id} onChange={(id) => set({ id })} ariaLabel={`Step ${index + 1} id`} mono /></Field>
         {step.type === 'delay' && <Field label="Wait (minutes)"><TextInput value={step.minutes} onChange={(minutes) => set({ minutes })} ariaLabel={`Step ${index + 1} minutes`} /></Field>}
@@ -92,10 +128,23 @@ function StepEditor({ step, index, steps, templates, onChange, onRemove, onMove 
             <Select value={step.purpose} onChange={(purpose) => set({ purpose })} options={[{ value: 'marketing', label: 'Marketing' }, { value: 'transactional', label: 'Transactional' }]} ariaLabel={`Step ${index + 1} purpose`} />
           </Field>
         </>}
+        {step.type === 'code' && (
+          <Field label="Codes from" hint="add codes under Journeys, Discount codes">
+            <Select value={step.list} onChange={(list) => set({ list })} ariaLabel={`Step ${index + 1} code list`} testId={`step-${index}-list`}
+              options={[{ value: '', label: codeLists.length ? 'Choose a list' : 'No code lists yet' }, ...codeLists.map((l) => ({ value: l.id, label: `${l.name}: ${l.left.toLocaleString('en')} left, ${codeListEnd(l)}` }))]} />
+          </Field>
+        )}
+        {step.type === 'wait_code_end' && <>
+          <Field label="Days before the last day" hint="0 is the last day itself"><TextInput value={step.daysBefore} onChange={(daysBefore) => set({ daysBefore })} ariaLabel={`Step ${index + 1} days before`} /></Field>
+          <Field label="At (local time)" hint="HH:MM, in your time zone"><TextInput value={step.atLocalTime} onChange={(atLocalTime) => set({ atLocalTime })} ariaLabel={`Step ${index + 1} local time`} /></Field>
+        </>}
         {step.type !== 'branch' && step.type !== 'exit' && (
           <Field label="Then go to"><Select value={step.next} onChange={(next) => set({ next })} options={nextOptions} ariaLabel={`Step ${index + 1} next`} /></Field>
         )}
       </div>
+      {step.type === 'code' && <p className="mt-2 text-xs text-app-muted">Each customer gets one code from a list. In the emails after this step, write <code className="font-mono">{'{{payload.code}}'}</code> for the code and <code className="font-mono">{'{{payload.code_ends}}'}</code> for its last day.</p>}
+      {step.type === 'wait_code_end' && <p className="mt-2 text-xs text-app-muted">If that moment is already over when a customer gets here, the journey ends for them: a reminder would come together with the code.</p>}
+      {step.type === 'push' && <PushStepFields step={step} index={index} site={site} set={set} />}
       {step.type === 'wait_until' && (
         <div className="mt-3"><OptionalLeaf leaf={step.filter} onChange={(filter) => set({ filter })} scopes="event.total" label={`Step ${index + 1} filter`} toggle="Only an event that matches" /></div>
       )}
@@ -134,6 +183,11 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
   const [form, setForm] = useState<JourneyForm>(start.ok ? start.form : emptyForm());
   const [mode, setMode] = useState<'form' | 'json'>(start.ok ? 'form' : 'json');
   const [json, setJson] = useState(() => JSON.stringify(start.ok ? formToDefinition(start.form) : initialDefinition, null, 2));
+  const websites = useQuery({ queryKey: ['engage', 'website', 'installations'], queryFn: listWebsiteInstallations, enabled: form.trigger.type === 'push_subscribed' || form.trigger.type === 'popup_answered' });
+  const sites = websites.data?.installations ?? [];
+  const site = sites.find((w) => w.id === form.trigger.website);
+  const popups = useQuery({ queryKey: ['engage', 'website', 'popup-campaigns', site?.id], queryFn: () => listPopupCampaigns(site!.id), enabled: form.trigger.type === 'popup_answered' && Boolean(site) });
+  const codeLists = useQuery({ queryKey: codeListsKey, queryFn: listCodeLists, enabled: form.steps.some((s) => s.type === 'code') });
   const [jsonNote, setJsonNote] = useState<string | null>(start.ok ? null : start.reason);
   const [key, setKey] = useState('');
   const [name, setName] = useState('');
@@ -144,10 +198,10 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
   const segments = useQuery({ queryKey: ['engage', 'segments'], queryFn: listSegments });
 
   const definition = (): unknown => {
-    if (mode === 'form') return formToDefinition(form);
+    if (mode === 'form') return formToDefinition(form, site?.origin);
     try { return JSON.parse(json); } catch { throw new ApiIssues('The JSON is not valid', [{ path: '(json)', message: 'This is not valid JSON.' }]); }
   };
-  const toJson = () => { setJson(JSON.stringify(formToDefinition(form), null, 2)); setJsonNote(null); setMode('json'); };
+  const toJson = () => { setJson(JSON.stringify(formToDefinition(form, site?.origin), null, 2)); setJsonNote(null); setMode('json'); };
   const toForm = () => {
     let parsed: unknown;
     try { parsed = JSON.parse(json); } catch { setJsonNote('This is not valid JSON.'); return; }
@@ -182,6 +236,14 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
 
   const t = form.trigger;
   const setTrigger = (patch: Partial<JourneyForm['trigger']>) => setForm({ ...form, trigger: { ...t, ...patch } });
+  // The wait that a new journey starts with is nobody's work: a push takes its place, and the other way round.
+  const setTriggerType = (type: JourneyForm['trigger']['type']) => {
+    const [only] = form.steps;
+    const untouched = form.steps.length === 1 && only && ((only.id === 'wait' && only.type === 'delay' && only.minutes === '60') || (only.type === 'push' && !only.title && !only.body));
+    setForm({ ...form, trigger: { ...t, type }, ...(untouched ? { steps: type === 'push_subscribed' ? [newStep('push', [])] : emptyForm().steps } : {}) });
+  };
+  const forBrowser = t.type === 'push_subscribed';
+  const forAnswer = t.type === 'popup_answered';
   const setStep = (i: number, s: StepForm) => setForm({ ...form, steps: form.steps.map((x, j) => (j === i ? s : x)) });
   const move = (i: number, dir: -1 | 1) => {
     const steps = [...form.steps];
@@ -219,10 +281,22 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
           <Card title="Start">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Starts when">
-                <Select value={t.type} onChange={(type) => setTrigger({ type })} ariaLabel="Trigger" testId="trigger-type"
-                  options={[{ value: 'event', label: 'An event arrives' }, { value: 'api', label: 'Your system calls the trigger API' }, { value: 'segment', label: 'On a schedule, for a segment' }, { value: 'date_attribute', label: "Around a date in the customer's record" }]} />
+                <Select value={t.type} onChange={setTriggerType} ariaLabel="Trigger" testId="trigger-type"
+                  options={[{ value: 'event', label: 'An event arrives' }, { value: 'api', label: 'Your system calls the trigger API' }, { value: 'segment', label: 'On a schedule, for a segment' }, { value: 'date_attribute', label: "Around a date in the customer's record" }, { value: 'popup_answered', label: 'Someone sends the form of a pop-up' }, { value: 'push_subscribed', label: 'Someone subscribes to notifications' }]} />
               </Field>
               {t.type === 'event' && <Field label="Event"><TextInput value={t.event} onChange={(event) => setTrigger({ event })} placeholder="cart_updated" ariaLabel="Trigger event" mono /></Field>}
+              {(forBrowser || forAnswer) && (
+                <Field label="Website">
+                  <Select value={t.website} onChange={(website) => setTrigger({ website, popup: '' })} ariaLabel="Website" testId="trigger-website"
+                    options={[{ value: '', label: websites.isPending ? 'Loading…' : sites.length ? 'Choose a website' : 'No websites yet' }, ...sites.map((w) => ({ value: w.id, label: new URL(w.origin).host }))]} />
+                </Field>
+              )}
+              {forAnswer && site && (
+                <Field label="Pop-up">
+                  <Select value={t.popup} onChange={(popup) => setTrigger({ popup })} ariaLabel="Pop-up" testId="trigger-popup"
+                    options={[{ value: '', label: popups.isPending ? 'Loading…' : popups.data?.length ? 'Choose a pop-up' : 'No pop-ups yet' }, ...(popups.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
+                </Field>
+              )}
               {t.type === 'segment' && <>
                 <Field label="Segment">
                   <Select value={t.segment} onChange={(segment) => setTrigger({ segment, segmentVersion: String(segmentOptions.find((s) => s.key === segment)?.latestVersion ?? 1) })} ariaLabel="Segment"
@@ -241,12 +315,14 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
                 <Field label="At (local time)" hint="HH:MM, in your time zone"><TextInput value={t.atLocalTime} onChange={(atLocalTime) => setTrigger({ atLocalTime })} ariaLabel="At local time" /></Field>
               </>}
             </div>
+            {forBrowser && <p className="mt-2 text-xs text-app-muted" data-testid="push-trigger-note">Runs for each browser that subscribes after you activate it. It can wait, send a push and end. Your quiet hours and weekly limit count here too.</p>}
+            {forAnswer && <p className="mt-2 text-xs text-app-muted" data-testid="popup-trigger-note">Runs for the customer whose form is saved after you activate it. An email reaches only those who agreed to emails, so start with a branch on <code className="font-mono">reachable.email</code>.</p>}
             {t.type === 'date_attribute' && <p className="mt-2 text-xs text-app-muted" data-testid="date-trigger-note">Runs once a day. Each customer is enrolled once per year, around the month and day of that date (the year does not matter). A date that was missed is not made up later.</p>}
             {t.type === 'event' && <div className="mt-3"><OptionalLeaf leaf={t.filter} onChange={(filter) => setTrigger({ filter })} scopes="event.total or attributes.tier" label="Trigger filter" toggle="Only when the event or customer matches" /></div>}
             {t.type === 'api' && <p className="mt-2 text-xs text-app-muted">POST /v1/journeys/&lt;key&gt;/trigger with an idempotency key starts it for one customer.</p>}
           </Card>
 
-          <Card title="Stop early">
+          {!forBrowser && <Card title="Stop early">
             <p className="mb-2 text-xs text-app-muted">If one of these events happens after the customer entered (for example an order), the journey ends for them.</p>
             <ul className="space-y-2">
               {form.exitEvents.map((e, i) => (
@@ -257,38 +333,38 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
               ))}
             </ul>
             <div className="mt-2"><Button onClick={() => setForm({ ...form, exitEvents: [...form.exitEvents, 'order_completed'] })}>Add exit event</Button></div>
-          </Card>
+          </Card>}
 
           <Card title="Settings">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Can a customer enter again?">
+              <Field label={forBrowser ? 'Does someone who subscribes again get it again?' : 'Can a customer enter again?'}>
                 <Select value={t.type === 'date_attribute' ? 'after_exit' : form.reEntry} onChange={(reEntry) => setForm({ ...form, reEntry })} ariaLabel="Re-entry" disabled={t.type === 'date_attribute'}
                   options={[{ value: 'never', label: 'No, once only' }, { value: 'after_exit', label: 'Yes, after the previous time ended' }]} />
                 {t.type === 'date_attribute' && <p className="mt-1 text-xs text-app-muted" data-testid="reentry-note">A date comes round every year, so customers can enter again.</p>}
               </Field>
-              <Field label="Holdout (%)" hint="0–50; they get no messages, to measure the effect">
+              {!forBrowser && !forAnswer && <Field label="Holdout (%)" hint="0–50; they get no messages, to measure the effect">
                 <TextInput value={form.holdoutPercent} onChange={(holdoutPercent) => setForm({ ...form, holdoutPercent })} ariaLabel="Holdout percent" />
-              </Field>
+              </Field>}
             </div>
           </Card>
 
           <Card title="Steps">
-            <p className="mb-3 text-xs text-app-muted">
+            {!forBrowser && <p className="mb-3 text-xs text-app-muted">
               A branch can ask about the customer's channels: <code className="font-mono">reachable.whatsapp</code> is true when a WhatsApp
               marketing message could reach them (consent, a number, not stopped); <code className="font-mono">consent.email</code> is granted or revoked.
               Every message still goes through the send gate.
-            </p>
+            </p>}
             <ol className="space-y-3">
               {form.steps.map((s, i) => (
-                <StepEditor key={i} step={s} index={i} steps={form.steps} templates={(templates.data ?? []).map((x) => ({ key: x.key, channel: x.channel }))}
+                <StepEditor key={i} step={s} index={i} steps={form.steps} templates={(templates.data ?? []).map((x) => ({ key: x.key, channel: x.channel }))} codeLists={codeLists.data ?? []} fits={stepFits(s.type, t.type)} site={site}
                   onChange={(n) => setStep(i, n)} onRemove={() => setForm({ ...form, steps: form.steps.filter((_, j) => j !== i) })} onMove={(d) => move(i, d)} />
               ))}
             </ol>
             <div className="mt-3 flex flex-wrap gap-2">
-              {STEP_TYPES.map((type) => (
+              {STEP_TYPES.filter((type) => stepFits(type, t.type)).map((type) => (
                 <Button key={type} onClick={() => setForm({ ...form, steps: [...form.steps, newStep(type, form.steps)] })} testId={`add-${type}`}>+ {STEP_LABEL[type]}</Button>
               ))}
-              <Button onClick={() => setForm({ ...form, steps: [...form.steps, ...whatsappOrEmailSteps(form.steps)] })} testId="add-whatsapp-or-email">+ WhatsApp, else email</Button>
+              {!forBrowser && <Button onClick={() => setForm({ ...form, steps: [...form.steps, ...whatsappOrEmailSteps(form.steps)] })} testId="add-whatsapp-or-email">+ WhatsApp, else email</Button>}
             </div>
           </Card>
         </>

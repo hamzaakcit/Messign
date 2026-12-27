@@ -16,6 +16,7 @@ const CONTENT_PROP_BY_TYPE: Record<string, string> = {
   phone_field: 'label',
   checkbox: 'label',
   consent_checkbox: 'label',
+  email_permission: 'label',
   coupon_code: 'code',
   image: 'alt',
   step: 'title',

@@ -1,4 +1,4 @@
-import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, stepCount, type RenderContext } from './popupRender.js';
+import { PERMISSION_FIELD, cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, stepCount, type RenderContext } from './popupRender.js';
 import { panelDress } from './popupLook.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
@@ -277,10 +277,11 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
    */
   function submit(action: Record<string, unknown>, node: PopupNode, fields: Record<string, string | boolean>): void {
     if (submitting) return;
-    const outcome = events.onAction(action, node, { ...answers, ...fields });
+    const sent = { ...answers, ...fields };
+    const outcome = events.onAction(action, node, sent);
     const el = root.querySelector<HTMLElement>(`#ms-n-${cssEscape(node.id)}`);
     if (!outcome) {
-      showSuccess(el, node);
+      showSuccess(el, node, sent);
       return;
     }
     submitting = true;
@@ -290,7 +291,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       submitting = false;
       el?.removeAttribute('aria-busy');
       if (destroyed) return;
-      if (result === 'saved') { showSuccess(el, node); return; }
+      if (result === 'saved') { showSuccess(el, node, sent); return; }
       showError(el, copy[result]);
     });
   }
@@ -326,9 +327,10 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   }
 
   /** Replaces the form or, in a design without one, the button that sent the answers. */
-  function showSuccess(el: HTMLElement | null, node: PopupNode): void {
-    const own = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
-    showStatus(el, own || copy.saved);
+  function showSuccess(el: HTMLElement | null, node: PopupNode, sent: Record<string, string | boolean>): void {
+    const own = (key: string): string => (typeof node.props[key] === 'string' ? (node.props[key] as string).trim() : '');
+    // Someone who did not agree to emails must not read that one is on its way.
+    showStatus(el, (sent[PERMISSION_FIELD] === false && own('successWithoutPermission')) || own('successMessage') || copy.saved);
   }
 
   function showHomeScreenSteps(el: HTMLElement | null): void {

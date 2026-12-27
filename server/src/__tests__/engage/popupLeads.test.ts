@@ -12,7 +12,7 @@ function doc(children: PopupDesignDocument['root']['children']): PopupDesignDocu
 
 describe('leadSpecFor', () => {
   it('finds nothing in a document with no field or consent_checkbox nodes', () => {
-    expect(leadSpecFor(doc([{ id: 'h1', type: 'heading', props: { text: 'Hi' } }]))).toEqual({ fields: [], consents: [] });
+    expect(leadSpecFor(doc([{ id: 'h1', type: 'heading', props: { text: 'Hi' } }]))).toEqual({ fields: [], consents: [], permission: null });
   });
 
   it('collects input_field/email_field/phone_field/checkbox by name and required, wherever nested', () => {
@@ -66,7 +66,7 @@ describe('validateLeadFields', () => {
   const requiredConsent = { category: 'website_marketing', required: true };
 
   it('accepts a submission with exactly the allowed fields', () => {
-    const result = validateLeadFields({ fields: [emailField, nameField], consents: [] }, { email: 'Shopper@Example.com', first_name: ' Ada ' });
+    const result = validateLeadFields({ fields: [emailField, nameField], consents: [], permission: null }, { email: 'Shopper@Example.com', first_name: ' Ada ' });
     expect(result.email).toBe('shopper@example.com');
     expect(result.values.email).toBe('shopper@example.com');
     expect(result.values.first_name).toBe('Ada');
@@ -74,71 +74,82 @@ describe('validateLeadFields', () => {
   });
 
   it('rejects a key that is not in the spec at all', () => {
-    expect(() => validateLeadFields({ fields: [nameField], consents: [] }, { not_a_real_field: 'x' })).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [nameField], consents: [], permission: null }, { not_a_real_field: 'x' })).toThrow(WebsiteError);
   });
 
   it('rejects a missing required field', () => {
-    expect(() => validateLeadFields({ fields: [emailField], consents: [] }, {})).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [emailField], consents: [], permission: null }, {})).toThrow(WebsiteError);
   });
 
   it('allows a missing optional field, and omits it from the result rather than inventing a value', () => {
-    const result = validateLeadFields({ fields: [nameField], consents: [] }, {});
+    const result = validateLeadFields({ fields: [nameField], consents: [], permission: null }, {});
     expect(result.values).toEqual({});
   });
 
   it('rejects an invalid email address for an email_field, even when present', () => {
-    expect(() => validateLeadFields({ fields: [emailField], consents: [] }, { email: 'not-an-email' })).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [emailField], consents: [], permission: null }, { email: 'not-an-email' })).toThrow(WebsiteError);
   });
 
   it('normalizes a phone_field value and surfaces it as `phone`', () => {
     const phoneField = { name: 'phone', type: 'phone_field' as const, required: false };
-    const result = validateLeadFields({ fields: [phoneField], consents: [] }, { phone: '0532 123 45 67' });
+    const result = validateLeadFields({ fields: [phoneField], consents: [], permission: null }, { phone: '0532 123 45 67' });
     expect(result.phone).toMatch(/^\+90/);
     expect(result.values.phone).toBe(result.phone);
   });
 
   it('rejects a non-boolean checkbox value', () => {
-    expect(() => validateLeadFields({ fields: [subscribeCheckbox], consents: [] }, { subscribe: 'yes' })).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [subscribeCheckbox], consents: [], permission: null }, { subscribe: 'yes' })).toThrow(WebsiteError);
   });
 
   it('accepts checkbox=false for an optional checkbox', () => {
-    const result = validateLeadFields({ fields: [subscribeCheckbox], consents: [] }, { subscribe: false });
+    const result = validateLeadFields({ fields: [subscribeCheckbox], consents: [], permission: null }, { subscribe: false });
     expect(result.values.subscribe).toBe(false);
   });
 
   it('rejects a required checkbox submitted as false', () => {
     const required = { name: 'subscribe', type: 'checkbox' as const, required: true };
-    expect(() => validateLeadFields({ fields: [required], consents: [] }, { subscribe: false })).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [required], consents: [], permission: null }, { subscribe: false })).toThrow(WebsiteError);
   });
 
   it('rejects a text field over the max length', () => {
     const longField = { name: 'first_name', type: 'input_field' as const, required: false };
-    expect(() => validateLeadFields({ fields: [longField], consents: [] }, { first_name: 'x'.repeat(301) })).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [longField], consents: [], permission: null }, { first_name: 'x'.repeat(301) })).toThrow(WebsiteError);
   });
 
   it('rejects a required consent_checkbox submitted as false', () => {
-    expect(() => validateLeadFields({ fields: [], consents: [requiredConsent] }, { 'consent_website_marketing': false })).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [], consents: [requiredConsent], permission: null }, { 'consent_website_marketing': false })).toThrow(WebsiteError);
   });
 
   it('accepts a required consent_checkbox submitted as true, keyed consent_<category>', () => {
-    const result = validateLeadFields({ fields: [], consents: [requiredConsent] }, { 'consent_website_marketing': true });
+    const result = validateLeadFields({ fields: [], consents: [requiredConsent], permission: null }, { 'consent_website_marketing': true });
     expect(result.values.consent_website_marketing).toBe(true);
   });
 
   it('rejects a missing required consent_checkbox', () => {
-    expect(() => validateLeadFields({ fields: [], consents: [requiredConsent] }, {})).toThrow(WebsiteError);
+    expect(() => validateLeadFields({ fields: [], consents: [requiredConsent], permission: null }, {})).toThrow(WebsiteError);
   });
 
   it('allows a missing optional consent_checkbox', () => {
     const optional = { category: 'analytics', required: false };
-    const result = validateLeadFields({ fields: [], consents: [optional] }, {});
+    const result = validateLeadFields({ fields: [], consents: [optional], permission: null }, {});
     expect(result.values).toEqual({});
   });
 
   it('never produces a value for engage.consents/channel consent — only website-category keys exist at all', () => {
-    const result = validateLeadFields({ fields: [], consents: [requiredConsent] }, { 'consent_website_marketing': true });
+    const result = validateLeadFields({ fields: [], consents: [requiredConsent], permission: null }, { 'consent_website_marketing': true });
     expect(Object.keys(result.values)).toEqual(['consent_website_marketing']);
     expect(result.values).not.toHaveProperty('sms');
     expect(result.values).not.toHaveProperty('email_consent');
+  });
+
+  it('the email permission box: the words count when it is ticked, and only a form that has one accepts an answer to it', () => {
+    const spec = { fields: [emailField], consents: [], permission: 'Kampanya e-postaları almak istiyorum' };
+    expect(validateLeadFields(spec, { email: 'a@example.com', permission_email: true }).permission).toBe('Kampanya e-postaları almak istiyorum');
+    expect(validateLeadFields(spec, { email: 'a@example.com', permission_email: false }).permission).toBe(false);
+    expect(validateLeadFields(spec, { email: 'a@example.com' }).permission).toBe(false);
+    expect(() => validateLeadFields(spec, { email: 'a@example.com', permission_email: 'yes' })).toThrow(WebsiteError);
+    const none = { ...spec, permission: null };
+    expect(validateLeadFields(none, { email: 'a@example.com' }).permission).toBeNull();
+    expect(() => validateLeadFields(none, { email: 'a@example.com', permission_email: true })).toThrow(WebsiteError);
   });
 });
