@@ -37,8 +37,8 @@ const fs = require('fs');
           const editedLine = await page.locator('#edit-line').inputValue();
           if ((await page.locator('.flow-right .email-selected').innerText()) !== editedLine) throw Error(`${lang}-${label}: artifact preview did not follow edit`);
           if (width >= 1001) {
-            const view = await page.evaluate(() => ({ preview: document.querySelector('.flow-right .email-selected').getBoundingClientRect().bottom, note: document.querySelector('.flow-right .lucy-edit').getBoundingClientRect().top }));
-            if (view.preview > height || view.note < view.preview) throw Error(`${lang}-${label}: edit and preview are not composed in the first viewport`);
+            const view = await page.evaluate(() => ({ preview: document.querySelector('.flow-right .email-selected').getBoundingClientRect().bottom, repeatedNote: !!document.querySelector('.flow-right .lucy-edit') }));
+            if (view.preview > height || view.repeatedNote) throw Error(`${lang}-${label}: edited artifact is not composed in the first viewport without repeated advice`);
           }
           await page.locator('.flow-head .back').click();
           if (!await page.locator('.leave-dialog').isVisible()) throw Error(`${lang}-${label}: unsaved exit missing`);
@@ -53,8 +53,15 @@ const fs = require('fs');
         if (state === 'review') {
           const controlReasons = await page.locator('.approval>div p').allInnerTexts();
           if (controlReasons.length !== 3 || new Set(controlReasons).size !== 3 || await page.locator('.approval button:not([disabled])').count()) throw Error(`${lang}-${label}: review controls or their distinct blockers are wrong`);
-          const order = await page.evaluate(() => ({ diff: document.querySelector('.review-main .diff').getBoundingClientRect().top, journey: document.querySelector('.review-main>.journey').getBoundingClientRect().top }));
+          const order = await page.evaluate(() => ({ diff: document.querySelector('.review-main .diff').getBoundingClientRect().top, journey: document.querySelector('.review-main>.related-journey').getBoundingClientRect().top }));
           if (order.diff >= order.journey) throw Error(`${lang}-${label}: version comparison does not lead review`);
+          const related = page.locator('.related-journey');
+          if (await related.evaluate(e => e.open)) throw Error(`${lang}-${label}: related journey obscures the review by default`);
+          await related.locator('summary').focus();
+          await page.keyboard.press('Enter');
+          if (!await related.evaluate(e => e.open) || !await related.locator('[data-inspect="journey"]').isVisible()) throw Error(`${lang}-${label}: journey detail cannot be opened by keyboard`);
+          await page.keyboard.press('Enter');
+          if (await related.evaluate(e => e.open)) throw Error(`${lang}-${label}: journey detail cannot be closed by keyboard`);
         }
         if (state === 'home' && width <= 390) {
           // The selected copy and exact proposal must be visible before opening the full email.
