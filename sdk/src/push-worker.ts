@@ -174,12 +174,12 @@ async function focusOrOpen(url: string): Promise<void> {
       return;
     }
   }
-  for (const client of clientsList) {
-    if ('navigate' in client && 'focus' in client) {
-      await client.focus();
-      await (client as WindowClient).navigate(target.href);
-      return;
-    }
+  // Only a page that this worker controls can be sent elsewhere: none, except for who subscribed before PX-14 (ADR-053).
+  const [page] = await self.clients.matchAll({ type: 'window' });
+  if (page) {
+    await page.focus();
+    await page.navigate(target.href);
+    return;
   }
   await self.clients.openWindow(target.href);
 }

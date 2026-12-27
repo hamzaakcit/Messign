@@ -346,7 +346,8 @@ slices — order is a judgment call, not a dependency chain except where noted:
   account id — no new crypto needed there either.
 - **The service-worker path is fixed at `/messign-push-sw.js`**, the tenant's own origin root. The SDK's
   `pushSubscribe` command always registers that exact path; there is no per-installation configuration for
-  it, to keep the one new onboarding step (copy one file, at one fixed name) as small as it can be.
+  it, to keep the one new onboarding step (copy one file, at one fixed name) as small as it can be. **Since PX-14 (2026-12-27) it is
+  registered for `/messign-push/`, not for the whole site,** so that a shop's own service worker keeps its place: ADR-053.
 - **7b's service worker scope was deliberately cut at `install`/`activate`/`push`/`notificationclick`.**
   `pushsubscriptionchange` (proactive renewal when the browser invalidates a subscription behind the scenes)
   and click-analytics (`push_clicked` into `website_events`) both need the service worker to carry

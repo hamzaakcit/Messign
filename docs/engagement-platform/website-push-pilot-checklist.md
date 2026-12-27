@@ -72,10 +72,10 @@ you actually ran; an unchecked browser is not verified, not assumed fine by anal
       through the consent UI (not the push unsubscribe button). Confirm a campaign sent afterward does not
       reach this device, even though the browser-level subscription technically still exists.
 - [ ] **Existing service workers on the same site**: if this installation's site already runs its own
-      service worker (cart abandonment, PWA offline support, anything else), confirm installing
-      `messign-push-sw.js` at the origin root does not break that other service worker's own behavior, and
-      that both can coexist. This is the one item with no automated proxy at all in this codebase — it
-      depends entirely on what else that specific tenant's site runs.
+      service worker (cart abandonment, PWA offline support, anything else), confirm both work.
+      Messign uses its own scope, `/messign-push/` (ADR-053), and `npm run push:real` tries this with a simple worker. The shop's
+      real one is still worth a look: open DevTools, Application, Service workers, and see both listed after a reload.
+- [ ] **Write the result in `docs/quality/device-list.md`**: device, browser version, date.
 
 ## What to report back
 

@@ -31,7 +31,7 @@ interface Scope {
   fetchCalls: Array<{ url: string; init: Record<string, unknown> }>;
 }
 
-function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[]; showImpl?: () => Promise<void>; pushManager?: Record<string, unknown>; cache?: Map<string, string> } = {}): Scope {
+function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<unknown>; existingClients?: FakeClient[]; /** Pages this worker controls. */ controlled?: FakeClient[]; showImpl?: () => Promise<void>; pushManager?: Record<string, unknown>; cache?: Map<string, string> } = {}): Scope {
   const scope: Scope = { listeners: new Map(), notifications: [], openedUrls: [], focused: [], fetchCalls: [] };
   const self: Record<string, unknown> = {
     addEventListener: (type: string, fn: (event: unknown) => unknown) => scope.listeners.set(type, fn),
@@ -40,7 +40,7 @@ function run(workerSrc: string, opts: { fetchImpl?: (url: string, init: Record<s
     registration: { pushManager: opts.pushManager, showNotification: async (title: string, options: Record<string, unknown>) => { await opts.showImpl?.(); scope.notifications.push({ title, options }); } },
     clients: {
       claim: async () => undefined,
-      matchAll: async () => opts.existingClients ?? [],
+      matchAll: async (o?: { includeUncontrolled?: boolean }) => (o?.includeUncontrolled ? opts.existingClients : opts.controlled) ?? [],
       openWindow: async (url: string) => { scope.openedUrls.push(url); },
     },
   };
@@ -157,6 +157,18 @@ describe('push-worker.ts, bundled the same way as the real push-sw.js artifact',
     const scope = run(worker, { existingClients: [client] });
     await fire(scope, 'notificationclick', { action: '', notification: { close: () => undefined, data: { url: '/sale' } } });
     expect(scope.openedUrls).toEqual([]); // focused the existing client instead
+  });
+
+  it('opens a new tab beside a page it does not control, and sends a page it does control there (ADR-053)', async () => {
+    const moved: string[] = [];
+    const client: FakeClient = { url: `${ORIGIN}/cart`, focus: async () => undefined, navigate: async (url) => { moved.push(url); } };
+    const click = { action: '', notification: { close: () => undefined, data: { url: '/sale' } } };
+    const beside = run(worker, { existingClients: [client] });
+    await fire(beside, 'notificationclick', click);
+    expect([beside.openedUrls, moved]).toEqual([[`${ORIGIN}/sale`], []]);
+    const earlier = run(worker, { existingClients: [client], controlled: [client] });
+    await fire(earlier, 'notificationclick', click);
+    expect([earlier.openedUrls, moved]).toEqual([[], [`${ORIGIN}/sale`]]);
   });
 
   const RECEIPTS = { url: '/sale', clickEndpoint: 'https://api.example.com/click', clickToken: 'tok123', receipts: true };

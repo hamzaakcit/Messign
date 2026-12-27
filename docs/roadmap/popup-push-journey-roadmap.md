@@ -24,7 +24,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | 8. Follow up | A welcome push, or several, for each new subscriber | Cart reminder, a form answer that starts a journey | PX-10, 11 |
 | 9. Measure | Accepted, clicks | Received and closed; one line from pop-up to order | PX-02, 12 |
 | 10. Improve | A/B test for pop-ups, winner picked by hand | A/B test for push; advice that says when a result means something | PX-13 |
-| 11. Every device | Tested in Chrome on a Mac | Safari, Firefox, Android, iPhone, Windows on real devices | PX-14 |
+| 11. Every device | Real push seen in Chrome and Firefox on a Mac; pop-ups checked in three engines and at phone sizes (`docs/quality/device-list.md`) | Safari, Android, iPhone, Windows on real devices | PX-14 |
 
 ## 3. Work packages
 

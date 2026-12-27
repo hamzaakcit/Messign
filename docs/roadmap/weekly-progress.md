@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · Notifications work next to a shop's own service worker, and a dated device list (PX-14)
+- **Why:** the documents called browsers supported that nobody had tried.
+- **Found:** on a shop with a service worker of its own (an app, another push tool), Messign and the shop pushed each other out. The push service took our notification, and no visitor saw it.
+- **Done (ADR-053):** Messign's notification file has its own place, so both work. A subscriber who was lost this way is moved on the next visit. Tried with real notifications in Chrome 159 and Firefox 146 on a Mac: `npm run push:real`. All 30 ready-made pop-ups, a form and the consent bar pass in the engines of Chrome, Firefox and Safari, and at Android and iPhone sizes: `npm run test:browsers`. `docs/quality/device-list.md` says what was seen, where and when.
+- **Owner step:** the five-minute steps in that list on Safari, an iPhone, an Android phone and Windows.
+- **Not done:** those devices. The two commands are not part of CI: one needs the network, the other two more browsers.
+- No migration, no new setting.
+
 ## 2026-12-27 · The journey report names no result by chance (WP-21, after PX-13)
 - **Why:** the report said "The journey helped" for 3 orders of 10 against 0 of 10, which chance alone brings one time in five.
 - **Done (ADR-051, ADR-014):** "helped" and "did worse" now come from the exact test, and only when chance would bring such a difference less than 1 time in 100. Otherwise the report says "Not enough data yet". The 95% interval stays, as information. The results of a campaign with a held-back share use the same report.

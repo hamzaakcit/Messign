@@ -48,6 +48,7 @@ import {
 } from './schema.js';
 import { bannerLocaleOf, mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
 import { clearPushRecord, readPushRecord, renewPush, RETRY_MS, writePushRecord } from './pushRecord.js';
+import { findPushPlaces, registerPushWorker, type PushSubscriptionLike, type ServiceWorkerContainerLike, type ServiceWorkerRegistrationLike } from './pushRegistration.js';
 import { detectPushSupport, homeScreenAppWorks, urlBase64ToUint8Array } from './pushSupport.js';
 import type { LeadOutcome, PushOptInOutcome } from './popupPlacement.js';
 import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
@@ -109,9 +110,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * keyId.sig, as popupPreviewToken.ts on the server issues it; popupPreviewToken.test.ts holds the two together) — the server is the one that actually verifies the signature and expiry; this just avoids a
  * wasted network round trip for an obviously-garbage query string. */
 const PREVIEW_TOKEN_SHAPE_RE = /^(?:[0-9a-f-]{36}\.){4}[0-9]{1,20}\.[a-z0-9_-]{1,16}\.[A-Za-z0-9_-]{16,64}$/i;
-/** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
- * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
-const PUSH_SW_PATH = '/messign-push-sw.js';
 const TIMEOUT_MS = 8000;
 const MAX_ATTEMPTS = 3;
 const MAX_QUEUED_EVENTS = 100;
@@ -1455,8 +1453,8 @@ async function canOfferPush(siteKey: string): Promise<boolean> {
     if (!origin || !activePrefix) return false;
     if (!(await marketingConsent(siteKey, origin, activePrefix))) return false;
     if (support === 'needs_home_screen_install') return await homeScreenAppWorks();
-    const registration = await host.navigator?.serviceWorker?.getRegistration(PUSH_SW_PATH);
-    return !(registration && await registration.pushManager.getSubscription());
+    const worker = host.navigator?.serviceWorker;
+    return !(worker && await (await findPushPlaces(worker)).ours?.pushManager.getSubscription());
   } catch {
     return false;
   }
@@ -2313,23 +2311,6 @@ interface PushStatusResult {
   eligible: boolean;
 }
 
-interface PushSubscriptionLike {
-  endpoint: string;
-  toJSON(): { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-  unsubscribe(): Promise<boolean>;
-}
-interface PushManagerLike {
-  getSubscription(): Promise<PushSubscriptionLike | null>;
-  subscribe(options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }): Promise<PushSubscriptionLike>;
-}
-interface ServiceWorkerRegistrationLike {
-  pushManager: PushManagerLike;
-}
-interface ServiceWorkerContainerLike {
-  register(url: string): Promise<ServiceWorkerRegistrationLike>;
-  ready?: Promise<ServiceWorkerRegistrationLike>;
-  getRegistration(url?: string): Promise<ServiceWorkerRegistrationLike | undefined>;
-}
 interface NotificationLike {
   permission: 'default' | 'granted' | 'denied';
   requestPermission(): Promise<'default' | 'granted' | 'denied'>;
@@ -2440,8 +2421,9 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAt
 
   let registration: ServiceWorkerRegistrationLike;
   try {
-    registration = await serviceWorker.register(PUSH_SW_PATH);
-    if (serviceWorker.ready) registration = await serviceWorker.ready;
+    // Who subscribed before PX-14 keeps the place they have, as long as it is still ours.
+    const { ours } = await findPushPlaces(serviceWorker);
+    registration = ours?.active && await ours.pushManager.getSubscription() ? ours : await registerPushWorker(serviceWorker);
   } catch {
     return 'worker_file';
   }
@@ -2504,11 +2486,19 @@ async function keepPushSubscription(siteKey: string, prefix: string): Promise<st
   const host = pushHost();
   if (host.Notification?.permission !== 'granted' || detectPushSupport() !== 'supported' || memory.current?.audience === 'none') return null;
   const origin = pageOrigin();
-  const registration = await host.navigator?.serviceWorker?.getRegistration(PUSH_SW_PATH);
-  if (!origin || !registration) return null;
+  const worker = host.navigator?.serviceWorker;
+  if (!origin || !worker) return null;
   const held = await readPushRecord();
   let record = held?.siteKey === siteKey ? held : null;
   if (record?.retryAt && Date.now() < record.retryAt) return null;
+  const { ours, shops } = await findPushPlaces(worker);
+  // The shop's own worker took the place we had at "/", and shows nothing of ours: move to a place of our own.
+  const lost = !ours && record?.token ? await shops?.pushManager.getSubscription() ?? null : null;
+  const moving = !!lost && lost.endpoint === record?.endpoint;
+  if (!ours && !moving) return null;
+  if (moving && !(await marketingConsent(siteKey, origin, prefix))) return null;
+  const registration = ours ?? await registerPushWorker(worker);
+  if (moving) await lost.unsubscribe();
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription && !record?.token) return null;
   const known = !!record && subscription?.endpoint === record.endpoint;
@@ -2575,9 +2565,10 @@ async function runPushUnsubscribe(siteKey: string, prefix: string): Promise<Push
   const serviceWorker = pushHost().navigator?.serviceWorker;
   if (!serviceWorker) return 'unsupported';
 
-  let registration: ServiceWorkerRegistrationLike | undefined;
+  await pushKept; // it may be moving the subscription just now
+  let registration: ServiceWorkerRegistrationLike | null;
   try {
-    registration = await serviceWorker.getRegistration(PUSH_SW_PATH);
+    registration = (await findPushPlaces(serviceWorker)).ours;
   } catch {
     return 'error';
   }
@@ -2592,7 +2583,6 @@ async function runPushUnsubscribe(siteKey: string, prefix: string): Promise<Push
   if (!subscription) return 'not_subscribed';
 
   const endpoint = subscription.endpoint;
-  await pushKept;
   await clearPushRecord(); // before the browser's own part, or the next page would subscribe it again
   try {
     await subscription.unsubscribe();
@@ -2639,8 +2629,7 @@ async function runPushStatus(siteKey: string, prefix: string): Promise<PushStatu
   let subscription: PushSubscriptionLike | null = null;
   if (origin && serviceWorker) {
     try {
-      const registration = await serviceWorker.getRegistration(PUSH_SW_PATH);
-      subscription = registration ? await registration.pushManager.getSubscription() : null;
+      subscription = await (await findPushPlaces(serviceWorker)).ours?.pushManager.getSubscription() ?? null;
     } catch {
       subscription = null;
     }
