@@ -118,12 +118,12 @@ describe.skipIf(!adminUrl)('journey tick (real Postgres, non-bypass role)', () =
   /** Their hour is over from now on: before, the test put it off. */
   const waitUntil = (s: Shop, ids: string[], minutes: number) => sql(s.org, `UPDATE engage.enrollments SET next_run_at = $2 WHERE status = 'active' AND profile_id = ANY($1::uuid[])`, [ids, at(minutes)]);
   const only = (...s: Shop[]) => ({ now, onlyOrganizations: s.map((x) => x.org) });
-  /** Everybody whose message step ran, in that order; each step takes `ms`. */
+  /** Everybody whose message step ran, in that order; each step takes `ms`. While `onStep` works, the steps after it wait: a slow machine changes nothing. */
   function watch(ms = 10, onStep?: (n: number, profileId: string) => Promise<void> | void): { seen: string[]; most: () => number } {
-    const seen: string[] = []; let open = 0; let most = 0;
+    const seen: string[] = []; let open = 0; let most = 0; let busy: Promise<void> | void;
     hook.before = async (_org, id) => {
       seen.push(id); most = Math.max(most, ++open);
-      try { await onStep?.(seen.length, id); await sleep(ms); } finally { open--; }
+      try { await busy; busy = onStep?.(seen.length, id) ?? busy; await busy; await sleep(ms); } finally { open--; }
     };
     return { seen, most: () => most };
   }
@@ -352,7 +352,7 @@ describe.skipIf(!adminUrl)('journey tick (real Postgres, non-bypass role)', () =
       await campaign(a, 80);
       const w = watch(20, async (n) => { if (n === 10) await J.deactivateJourney(a.org, a.userId, a.campaign); });
       expect(await E.runJourneyTick(only(a))).toMatchObject({ runs: 80, errors: 0 });
-      expect(w.seen.length).toBeLessThan(10 + 2 * TICK_CONCURRENCY);
+      expect(w.seen.length).toBeLessThan(10 + 2 * TICK_CONCURRENCY); // those in hand, and those whose turn began while it was being stopped
       expect(await states(a)).toEqual({ end: w.seen.length, journey_stopped: 80 - w.seen.length });
       expect((await messages(a)).size).toBe(w.seen.length);
     }, 60_000);
