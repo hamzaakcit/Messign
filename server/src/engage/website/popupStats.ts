@@ -1,3 +1,4 @@
+import { clearlyBetter } from '../analytics/stats.js';
 import { withEngageTenant } from '../db.js';
 import { WebsiteError } from './errors.js';
 
@@ -65,6 +66,9 @@ export interface PopupCampaignStatsView {
   conversions: number;
   conversionRate: number;
   variants: PopupVariantStatsView[];
+  /** The variant whose conversion rate is clearly better than that of every other one that was shown, or null: the figures
+   * do not show one (yet). Judged as figures that are watched while they grow (analytics/stats.ts). */
+  clearWinner: string | null;
   /** Out of this campaign's own `leads` leads, how many were submitted by a visitor who had also seen (an
    * impression of) a *different* campaign at this installation first. `assistedByOtherCampaigns` breaks
    * that down by which other campaign(s) those were, counted as one assist per (lead, other campaign) pair
@@ -115,6 +119,13 @@ export interface PopupAnalyticsSummaryView {
 
 function conversionRateOf(b: Pick<Bucket, 'impressions' | 'conversions'>): number {
   return b.impressions > 0 ? b.conversions / b.impressions : 0;
+}
+
+function clearWinnerOf(variants: PopupVariantStatsView[]): string | null {
+  const shown = variants.filter((v) => v.impressions > 0).sort((a, b) => b.conversionRate - a.conversionRate);
+  const [best, ...others] = shown;
+  const arm = (v: PopupVariantStatsView) => ({ n: v.impressions, converted: Math.min(v.conversions, v.impressions) });
+  return best && others.length > 0 && others.every((o) => clearlyBetter(arm(best), arm(o), 'watched', others.length) === 'a') ? best.variantId : null;
 }
 
 interface Bucket { impressions: number; uniqueImpressions: number; clicks: number; dismissals: number; leads: number; conversions: number }
@@ -240,7 +251,7 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
 
     return {
       campaignId, impressions, uniqueImpressions, clicks: sum('clicks'), dismissals: sum('dismissals'), leads: sum('leads'),
-      conversions, conversionRate: conversionRateOf({ impressions, conversions }), variants,
+      conversions, conversionRate: conversionRateOf({ impressions, conversions }), variants, clearWinner: clearWinnerOf(variants),
       assistedLeadCount: assistedLeadIds.size, assistedByOtherCampaigns,
     };
   });

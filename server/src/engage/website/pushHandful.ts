@@ -25,8 +25,12 @@ const BACKOFF_BASE_SECONDS = 30;
 /** A stopped server had this one in its hands. It may have been delivered, so it is closed and not sent again. */
 export const RESULT_UNKNOWN = 'result_unknown';
 
-export interface ReadySend { id: string; subscriptionId: string; visitorId: string; clientConsentId: string; attemptCount: number; secrets: PushSubscriptionSecrets }
-export interface PushContent { title: string; body: string | null; icon_url: string | null; image_url: string | null; destination_url: string | null; actions: PushAction[] }
+export interface ReadySend {
+  id: string; subscriptionId: string; visitorId: string; clientConsentId: string; attemptCount: number; secrets: PushSubscriptionSecrets;
+  /** The text of this one: a campaign with a test has two (pushAbTest.ts). */
+  title: string; body: string | null;
+}
+export interface PushContent { icon_url: string | null; image_url: string | null; destination_url: string | null; actions: PushAction[] }
 export interface Handful {
   installationId: string;
   content: PushContent;
@@ -72,11 +76,11 @@ async function invalidate(c: PoolClient, subscriptionIds: string[]): Promise<voi
 
 /** Null: nothing of this campaign may go out now (paused, cancelled, a switch, the website). `except` are left alone. */
 export async function takeHandful(c: PoolClient, orgId: string, campaignId: string, limit: number, except: string[]): Promise<Handful | null> {
-  const campaign = (await c.query<PushContent & { installation_id: string }>(
-    `SELECT installation_id, title, body, icon_url, image_url, destination_url, actions
+  const campaign = (await c.query<PushContent & { installation_id: string; title: string; body: string | null; test_title: string | null; test_body: string | null }>(
+    `SELECT installation_id, title, body, test_title, test_body, icon_url, image_url, destination_url, actions
        FROM engage.website_push_campaigns WHERE organization_id = $1 AND id = $2 AND status NOT IN ('paused', 'canceled')`, [orgId, campaignId])).rows[0];
   if (!campaign || await pushCampaignHold(c, orgId, campaign.installation_id)) return null;
-  const { installation_id: installationId, ...content } = campaign;
+  const { installation_id: installationId, title, body, test_title: titleB, test_body: bodyB, ...content } = campaign;
 
   // SKIP LOCKED: two servers never look at the same send. NO KEY, so that a browser's receipt can point at it (pushClick.ts).
   // Only sends are locked, never the campaign: pausing it waits for nobody.
@@ -98,9 +102,9 @@ export async function takeHandful(c: PoolClient, orgId: string, campaignId: stri
 
   const rows = (await c.query<{
     id: string; subscription_id: string; attempt_count: number; visitor_id: string; client_consent_id: string; secret_ciphertext: Buffer; key_id: string;
-    weekly_max: number | null; refusal: string | null; quiet_until: Date | null;
+    weekly_max: number | null; refusal: string | null; quiet_until: Date | null; variant: string | null;
   }>(
-    `SELECT s.id, s.subscription_id, s.attempt_count, sub.visitor_id, sub.client_consent_id, sub.secret_ciphertext, sub.key_id, inst.push_weekly_max AS weekly_max,
+    `SELECT s.id, s.subscription_id, s.attempt_count, s.variant, sub.visitor_id, sub.client_consent_id, sub.secret_ciphertext, sub.key_id, inst.push_weekly_max AS weekly_max,
             CASE WHEN s.status = 'sending' AND s.handed_over_at IS NOT NULL THEN '${RESULT_UNKNOWN}'
                  WHEN s.next_attempt_at < now() - make_interval(hours => $2) THEN 'expired'
                  WHEN sub.status <> 'active' THEN 'subscription_not_active'
@@ -133,7 +137,8 @@ export async function takeHandful(c: PoolClient, orgId: string, campaignId: stri
     if (!handful.keys) { close(r.id, 'vapid_unavailable'); continue; }
     try {
       const secrets = decryptPushSubscription(r.secret_ciphertext, r.key_id, { organizationId: orgId, installationId, visitorId: r.visitor_id });
-      handful.ready.push({ id: r.id, subscriptionId: r.subscription_id, visitorId: r.visitor_id, clientConsentId: r.client_consent_id, attemptCount: r.attempt_count, secrets });
+      handful.ready.push({ id: r.id, subscriptionId: r.subscription_id, visitorId: r.visitor_id, clientConsentId: r.client_consent_id, attemptCount: r.attempt_count, secrets,
+        ...(titleB !== null && (r.variant === 'b' || r.variant === 'rest_b') ? { title: titleB, body: bodyB } : { title, body }) });
       changes.push({ id: r.id, status: 'sending' });
     } catch (err) {
       // A key this server does not have is the server's fault: nothing is taken, and no subscriber is lost over it.

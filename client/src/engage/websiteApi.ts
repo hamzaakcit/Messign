@@ -336,6 +336,27 @@ export interface PushClickMetrics {
   byAction: Record<string, number>;
 }
 
+/** Clicks of the notifications that went out. */
+export interface PushTestFigures { sent: number; clicked: number }
+
+/** Two texts in one campaign (PX-13). `a` and `b` are the test itself, `rest` is who waited for its result. */
+export interface PushTest {
+  title: string;
+  body: string | null;
+  percent: number;
+  waitHours: number;
+  a: PushTestFigures;
+  b: PushTestFigures;
+  rest: { waiting: number; a: PushTestFigures; b: PushTestFigures };
+  /** When the clicks are compared. Null while the test is still going out, and once they were or the campaign stopped. */
+  decidesAt: string | null;
+  decidedAt: string | null;
+  /** `winner` null: the figures did not show a better text. */
+  result: { winner: 'a' | 'b' | null; a: PushTestFigures; b: PushTestFigures } | null;
+  /** No winner then, but everything sent by now shows one. */
+  laterWinner: 'a' | 'b' | null;
+}
+
 export interface PushCampaign {
   id: string;
   name: string;
@@ -365,6 +386,8 @@ export interface PushCampaign {
   clicks: PushClickMetrics;
   /** What browsers reported: `received` means the browser got it and was told to show it, not that anyone saw it. */
   receipts: { received: number; closed: number };
+  /** Null, or missing from an older server: one text. */
+  test?: PushTest | null;
 }
 
 export interface CreatePushCampaignInput {
@@ -380,6 +403,8 @@ export interface CreatePushCampaignInput {
   timezone?: string;
   /** `scheduledAt` is an hour in `timezone`, and each visitor gets it at that hour on their own clock. */
   visitorTime?: boolean;
+  /** A second text for a part of the audience. Left out: one text. */
+  test?: { title: string; body?: string; percent: number; waitHours: number };
   idempotencyKey?: string;
 }
 
@@ -837,6 +862,8 @@ export interface PopupCampaignStats {
   conversions: number;
   conversionRate: number;
   variants: PopupVariantStats[];
+  /** The variant that is clearly better than every other one, by its conversion rate. Null: the figures do not show one. */
+  clearWinner?: string | null;
   /** How many of this campaign's own leads were submitted by a visitor who saw a different campaign's
    * pop-up first (a raw touch count, not a revenue or weighted-credit model — see the file header). */
   assistedLeadCount: number;

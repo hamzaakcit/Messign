@@ -17,11 +17,17 @@ export interface PushForm {
   at: string;
   /** That time on each visitor's own clock. */
   visitorTime: boolean;
+  /** A second text, and how the two are compared (PushTest.tsx). */
+  test: { title: string; body: string; percent: number; waitHours: number } | null;
 }
 
 export const MAX_BUTTONS = 2;
 const NO_AUDIENCE = { allEligible: true, combinator: 'and' as const, conditions: [] };
-export const EMPTY_FORM: PushForm = { name: '', title: '', body: '', icon: null, image: '', page: '', buttons: [], ...NO_AUDIENCE, later: false, at: '', visitorTime: false };
+export const EMPTY_FORM: PushForm = { name: '', title: '', body: '', icon: null, image: '', page: '', buttons: [], ...NO_AUDIENCE, later: false, at: '', visitorTime: false, test: null };
+export const NEW_TEST = { title: '', body: '', percent: 50, waitHours: 4 };
+
+/** How many of them are in the test. As the server splits them. */
+export const testPartOf = (audience: number, percent: number): number => Math.min(audience, Math.max(2, Math.round((audience * percent) / 100)));
 
 export const myTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -63,12 +69,15 @@ export function formFromDraft(draft: PushCampaign, origin: string): PushForm | n
     buttons: draft.actions.map((a) => ({ label: a.title, page: shortPage(a.url, origin) })),
     ...audience, later: draft.scheduledAt !== null, visitorTime: draft.visitorTime,
     at: draft.scheduledAt ? (draft.visitorTime ? timeIn(draft.scheduledAt, draft.timezone) : localTime(draft.scheduledAt)) : '',
+    test: draft.test ? { title: draft.test.title, body: draft.test.body ?? '', percent: draft.test.percent, waitHours: draft.test.waitHours } : null,
   };
 }
 
 /** Why this cannot be kept or sent yet, in words. `sending` also asks for a time that is still to come. */
 export function pushFormProblem(form: PushForm, origin: string, sending: boolean): string | null {
   if (!form.title.trim()) return 'Write a title first.';
+  if (form.test && !form.test.title.trim()) return 'Write the title of text B, or send only one text.';
+  if (form.test && form.test.title.trim() === form.title.trim() && form.test.body.trim() === form.body.trim()) return 'Text A and text B are the same. Change one of them.';
   if (pageAddress(form.page, origin) === null) return `The page must be on ${origin}.`;
   if (form.buttons.some((b) => !b.label.trim())) return 'Write what each button says, or remove it.';
   if (form.buttons.some((b) => pageAddress(b.page, origin) === null)) return `The page of a button must be on ${origin}.`;
@@ -101,6 +110,7 @@ export function pushInput(form: PushForm, origin: string, ownIcon: string): Crea
     ...pushContent(form, origin, ownIcon),
     name: form.name.trim() || form.title.trim(),
     ...pushTarget(form),
+    ...(form.test ? { test: { ...form.test, title: form.test.title.trim(), body: form.test.body.trim() || undefined } } : {}),
   };
 }
 

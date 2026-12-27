@@ -161,7 +161,7 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     expect(r.json).toEqual({
       campaignId, impressions: 0, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0,
       variants: [{ variantId: control, name: 'Control', impressions: 0, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0 }],
-      assistedLeadCount: 0, assistedByOtherCampaigns: [],
+      clearWinner: null, assistedLeadCount: 0, assistedByOtherCampaigns: [],
     });
   });
 
@@ -181,7 +181,7 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     expect(r.json).toEqual({
       campaignId, impressions: 10, uniqueImpressions: 0, clicks: 2, dismissals: 3, leads: 1, conversions: 1, conversionRate: 0.1,
       variants: [{ variantId: control, name: 'Control', impressions: 10, uniqueImpressions: 0, clicks: 2, dismissals: 3, leads: 1, conversions: 1, conversionRate: 0.1 }],
-      assistedLeadCount: 0, assistedByOtherCampaigns: [],
+      clearWinner: null, assistedLeadCount: 0, assistedByOtherCampaigns: [],
     });
   });
 
@@ -243,13 +243,13 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     expect(statsA.json).toEqual({
       campaignId: campaignA, impressions: 1, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0,
       variants: [{ variantId: controlA, name: 'Control', impressions: 1, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0 }],
-      assistedLeadCount: 0, assistedByOtherCampaigns: [],
+      clearWinner: null, assistedLeadCount: 0, assistedByOtherCampaigns: [],
     });
     const statsB = await getStats(t, inst, campaignB);
     expect(statsB.json).toEqual({
       campaignId: campaignB, impressions: 2, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 1, conversions: 1, conversionRate: 0.5,
       variants: [{ variantId: controlB, name: 'Control', impressions: 2, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 1, conversions: 1, conversionRate: 0.5 }],
-      assistedLeadCount: 0, assistedByOtherCampaigns: [],
+      clearWinner: null, assistedLeadCount: 0, assistedByOtherCampaigns: [],
     });
   });
 
@@ -286,6 +286,26 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     expect(r.json).toMatchObject({ leads: 1, assistedLeadCount: 0, assistedByOtherCampaigns: [] });
   });
 
+  it('names the variant that is clearly better, and none while chance can explain the difference (PX-13)', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createCampaign(t, inst);
+    const control = await primaryVariantId(t, campaignId);
+    const challenger = await createChallengerVariant(t, inst, campaignId);
+    const add = (name: string, variantId: string, n: number) => f.admin.query(
+      `INSERT INTO engage.website_events (organization_id, installation_id, client_consent_id, client_event_id, name, category, policy_version, properties, occurred_at)
+       SELECT $1, $2, gen_random_uuid(), 'seed-' || gen_random_uuid(), $3, 'analytics', 1, $4::jsonb, now() FROM generate_series(1, $5)`,
+      [t.org, inst.id, name, JSON.stringify({ campaignId, variantId }), n]);
+    await add('popup_impression', control, 200);
+    await add('popup_convert', control, 10);
+    expect((await getStats(t, inst, campaignId)).json.clearWinner).toBeNull(); // the other one was not shown yet
+    await add('popup_impression', challenger.variantId, 200);
+    await add('popup_convert', challenger.variantId, 22); // about 1 in 24 by chance: enough for one look, not for figures that are watched
+    expect((await getStats(t, inst, campaignId)).json.clearWinner).toBeNull();
+    await add('popup_convert', challenger.variantId, 10);
+    expect((await getStats(t, inst, campaignId)).json.clearWinner).toBe(challenger.variantId);
+  });
+
   it('breaks impressions, clicks, leads and conversionRate down per variant of a real A/B experiment', async () => {
     const t = await tenant();
     const inst = await install(t);
@@ -313,7 +333,7 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
         { variantId: control, name: 'Control', impressions: 4, uniqueImpressions: 0, clicks: 1, dismissals: 0, leads: 1, conversions: 1, conversionRate: 0.25 },
         { variantId: challenger.variantId, name: 'Challenger', impressions: 6, uniqueImpressions: 0, clicks: 3, dismissals: 0, leads: 2, conversions: 2, conversionRate: 2 / 6 },
       ],
-      assistedLeadCount: 0, assistedByOtherCampaigns: [],
+      clearWinner: null, assistedLeadCount: 0, assistedByOtherCampaigns: [],
     });
   });
 
@@ -330,7 +350,7 @@ describe.skipIf(!adminUrl)('website pop-up campaign stats (real Postgres, HTTP)'
     expect(statsFromB.status).toBe(200);
     expect(statsFromB.json).toEqual({
       campaignId: campaignA, impressions: 0, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0, variants: [],
-      assistedLeadCount: 0, assistedByOtherCampaigns: [],
+      clearWinner: null, assistedLeadCount: 0, assistedByOtherCampaigns: [],
     });
   });
 });

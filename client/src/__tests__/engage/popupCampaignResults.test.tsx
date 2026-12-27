@@ -427,6 +427,25 @@ describe('CampaignResults', () => {
       await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith(`/variants/${challenger}/select-winner`))).toBe(true));
     });
 
+    it('calls a variant better only when the figures show it, and says so before a winner is declared (PX-13)', async () => {
+      const challenger = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+      const two = campaignWith({ variants: [...campaign.variants, { ...campaign.variants[0]!, id: challenger, name: 'Challenger', position: 1 }] } as Partial<PopupCampaign>);
+      const answer = (clearWinner: string | null) => mockApi((url, method) => (url.endsWith('/stats')
+        ? json({ campaignId: campaign.id, impressions: 0, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0, variants: [], clearWinner, assistedLeadCount: 0, assistedByOtherCampaigns: [] })
+        : statsAndLeadsOk(url, method) ?? json({}, 404)));
+      answer(null);
+      const { unmount } = render_(two);
+      expect(await screen.findByTestId('popup-variant-verdict')).toHaveTextContent('Not enough data yet to say which variant is better.');
+      fireEvent.click(screen.getByTestId(`popup-variant-select-winner-open-${challenger}`));
+      expect(screen.getByTestId(`popup-variant-not-clear-${challenger}`)).toHaveTextContent('You can still choose it.');
+      unmount();
+      answer(challenger);
+      render_(two);
+      expect(await screen.findByTestId('popup-variant-verdict')).toHaveTextContent('"Challenger" is clearly better so far');
+      fireEvent.click(screen.getByTestId(`popup-variant-select-winner-open-${challenger}`));
+      expect(screen.queryByTestId(`popup-variant-not-clear-${challenger}`)).toBeNull();
+    });
+
     it('a single-variant campaign never offers "Declare winner" on its own Control', async () => {
       mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
       render_();

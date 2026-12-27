@@ -6,8 +6,10 @@ import { AiProblem } from './popupEditor/AiProblem';
 import { Button, Field, Select, inputClass } from './ui';
 
 /** "Write with AI" for a push (PX-06): a description becomes three texts, and the chosen one goes into the form. */
-export function PushAiTexts({ installation, onChoose, onClose }: {
-  installation: WebsiteInstallation; onChoose: (text: PushText) => void; onClose: () => void;
+export function PushAiTexts({ installation, two = false, onChoose, onClose }: {
+  installation: WebsiteInstallation;
+  /** The notification has two texts: each version can become either. */
+  two?: boolean; onChoose: (text: PushText, as: 'a' | 'b') => void; onClose: () => void;
 }): JSX.Element {
   const [brief, setBrief] = useState('');
   const [language, setLanguage] = useState<'tr' | 'en'>('tr');
@@ -40,7 +42,10 @@ export function PushAiTexts({ installation, onChoose, onClose }: {
               <p className="break-words text-sm font-semibold text-app-text">{v.title}</p>
               <p className="break-words text-sm text-app-text">{v.body}</p>
               {v.buttons.length > 0 && <p className="text-xs text-app-muted">Buttons: {v.buttons.join(', ')}</p>}
-              <div className="mt-auto pt-2"><Button onClick={() => onChoose(v)} testId={`push-ai-use-${i}`}>Use this text</Button></div>
+              <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                <Button onClick={() => onChoose(v, 'a')} testId={`push-ai-use-${i}`}>{two ? 'Use as text A' : 'Use this text'}</Button>
+                {two && <Button onClick={() => onChoose(v, 'b')} testId={`push-ai-use-b-${i}`}>Use as text B</Button>}
+              </div>
             </li>
           ))}
         </ul>

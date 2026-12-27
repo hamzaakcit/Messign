@@ -95,6 +95,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'due_message_lanes', result: 'TABLE(organization_id uuid, channel_account_id uuid)' }, // migration 173: ids only
         { proname: 'due_message_work', result: 'TABLE(organization_id uuid, message_id uuid)' }, // migration 122: ids only
         { proname: 'due_push_lanes', result: 'TABLE(organization_id uuid, campaign_id uuid)' }, // migration 175: ids only
+        { proname: 'due_push_tests', result: 'TABLE(organization_id uuid, campaign_id uuid)' }, // migration 180: ids only
         { proname: 'due_segment_work', result: 'TABLE(organization_id uuid, journey_id uuid)' }, // migration 124: ids only
         { proname: 'email_domain_recheck_work', result: 'TABLE(organization_id uuid)' }, // migration 132: ids only
         { proname: 'ensure_event_partition', result: 'void' }, // migration 114: creates event partitions only

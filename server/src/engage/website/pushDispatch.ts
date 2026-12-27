@@ -8,6 +8,7 @@ import { JOB_NAMES, registerJobHandler, scheduleJob } from '../../services/jobQu
 import { currentSendMode } from '../messaging/gate.js';
 import { dispatchingStopped, FairPermits } from '../messaging/dispatcher.js';
 import { tracked } from '../ops/errors.js';
+import { decidePushTests } from './pushAbTest.js';
 import { issueClickToken } from './pushClickToken.js';
 import { recordResults, SEND_LIFETIME_HOURS, takeHandful, type Handful, type ReadySend, type SendResult } from './pushHandful.js';
 import { deferQuietSends, QUIET_BATCH } from './pushLimits.js';
@@ -123,8 +124,8 @@ async function handOver(orgId: string, handful: Handful, send: ReadySend): Promi
   const { content } = handful;
   const clickEndpoint = websitePushClickEndpoint();
   const payload = JSON.stringify({
-    title: content.title,
-    body: content.body ?? undefined,
+    title: send.title,
+    body: send.body ?? undefined,
     icon: content.icon_url ?? undefined,
     image: content.image_url ?? undefined,
     url: content.destination_url ?? undefined,
@@ -235,6 +236,8 @@ export async function runPushDispatch(opts: PushDispatchOptions = {}): Promise<D
   };
   const lanes = new Map<string, Lane>();
   const working = new Map<string, Promise<void>>();
+  // Before the sends are looked for, so that what waited for a test's result leaves in this run.
+  if (!run.stopped()) await decidePushTests(opts.onlyOrganizations);
   try {
     while (!run.stopped()) {
       const due = (await run.connections.run('', () => withEngageScheduler((c) => c.query<{ organization_id: string; campaign_id: string }>(

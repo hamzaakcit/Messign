@@ -12,6 +12,7 @@ import { PushLimits } from './PushLimits';
 import { PushOptIn } from './PushOptIn';
 import { formFromDraft, type PushForm } from './pushForm';
 import { PushPreview } from './PushPreview';
+import { TestOutcome, TextSwitch } from './PushTest';
 import { PushVisibilityHelp } from './pushVisibility';
 import { PushWelcome } from './PushWelcome';
 import { Button, Empty, ErrorLine } from './ui';
@@ -31,8 +32,10 @@ const STATUS_STYLE: Record<PushCampaignStatus, string> = {
   completed: 'bg-emerald-500/15 text-emerald-700',
   canceled: 'bg-app-muted/15 text-app-muted line-through',
 };
-function StatusChip({ status }: { status: PushCampaignStatus }): JSX.Element {
-  return <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{STATUS_LABEL[status]}</span>;
+function StatusChip({ campaign: { status, test, sendCounts } }: { campaign: PushCampaign }): JSX.Element {
+  // The test went out, and the rest waits for its result.
+  const testing = status === 'scheduled' && (test?.rest.waiting ?? 0) > 0 && sendCounts.accepted + sendCounts.clicked > 0;
+  return <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{testing ? 'Test running' : STATUS_LABEL[status]}</span>;
 }
 
 function totalSends(counts: PushCampaign['sendCounts']): number {
@@ -41,14 +44,16 @@ function totalSends(counts: PushCampaign['sendCounts']): number {
 
 /** One line per step a notification takes. "Sent" is all that the push service confirms; the rest is what browsers report
  * back (ADR-040), as a share of what was sent. None of it says that a person saw the notification, and the text says so. */
-function Delivery({ campaign: { sendCounts: counts, receipts, limitedSends = 0 } }: { campaign: PushCampaign }): JSX.Element {
+function Delivery({ campaign: { sendCounts: counts, receipts, limitedSends = 0, test } }: { campaign: PushCampaign }): JSX.Element {
   const reduce = useReducedMotion();
   const [help, setHelp] = useState(false);
   const total = totalSends(counts);
   if (total === 0) return <p className="text-sm text-app-muted">No recipients were eligible when this was created.</p>;
   const sent = counts.accepted + counts.clicked;
-  const waiting = counts.queued + counts.sending;
+  const forResult = test?.rest.waiting ?? 0;
+  const waiting = counts.queued + counts.sending - forResult;
   const rows = [
+    ...(forResult > 0 ? [{ label: 'Waiting for the test result', n: forResult, of: total, color: '#c4b5fd' }] : []),
     ...(waiting > 0 ? [{ label: 'Waiting', n: waiting, of: total, color: '#94a3b8' }] : []),
     ...(limitedSends > 0 ? [{ label: 'Left out by the weekly limit', n: limitedSends, of: total, color: '#f59e0b' }] : []),
     ...(counts.failed > limitedSends ? [{ label: 'Not sent', n: counts.failed - limitedSends, of: total, color: '#f43f5e' }] : []),
@@ -160,16 +165,21 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
     queryFn: () => getPushCampaign(installation.id, campaignId),
     refetchInterval: (query) => (query.state.data && (query.state.data.status === 'scheduled' || query.state.data.status === 'sending') ? 4000 : 15_000),
   });
+  const [shown, setShown] = useState<'a' | 'b'>('a');
   if (q.isPending) return <div className="h-24 animate-pulse rounded-md bg-app-muted/15" />;
   if (q.isError || !q.data) return <ErrorLine error={q.error ?? new Error('Not found')} />;
   const campaign = q.data;
+  const text = campaign.test && shown === 'b' ? campaign.test : campaign;
   return (
     <div className="space-y-3 border-t border-app-border pt-3" data-testid="push-detail">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-app-muted">Notification</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-app-muted">Notification</p>
+            {campaign.test && <TextSwitch shown={shown} onShow={setShown} />}
+          </div>
           <PushPreview
-            look={{ title: campaign.title, body: campaign.body ?? '', iconUrl: campaign.iconUrl ?? '', imageUrl: campaign.imageUrl ?? '', buttons: campaign.actions.map((a) => a.title) }}
+            look={{ title: text.title, body: text.body ?? '', iconUrl: campaign.iconUrl ?? '', imageUrl: campaign.imageUrl ?? '', buttons: campaign.actions.map((a) => a.title) }}
             site={new URL(installation.origin).host}
           />
           {campaign.destinationUrl && <p className="text-xs text-app-muted">Opens {campaign.destinationUrl}</p>}
@@ -195,6 +205,7 @@ function CampaignDetail({ installation, campaignId }: { installation: WebsiteIns
           <div className="mt-3">
             <ActionClicks campaign={campaign} />
           </div>
+          <TestOutcome campaign={campaign} />
         </div>
       </div>
       <LifecycleControls installation={installation} campaign={campaign} />
@@ -218,7 +229,8 @@ function CampaignRow({ installation, campaign, expanded, onToggle }: {
         {!draft && <span className="hidden text-xs text-app-muted sm:inline">{campaign.status === 'scheduled' && campaign.scheduledAt && Date.parse(campaign.scheduledAt) > Date.now() && `Goes out ${new Date(campaign.scheduledAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${campaign.visitorTime ? ', on each visitor’s clock' : ''} · `}{total} recipient{total === 1 ? '' : 's'}</span>}
         {campaign.heldReason && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">On hold</span>}
         {!campaign.heldReason && campaign.quietSends > 0 && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">Quiet hours</span>}
-        <StatusChip status={campaign.status} />
+        {campaign.test && <span className="rounded bg-violet-500/15 px-2 py-0.5 text-xs font-medium text-violet-700">Two texts</span>}
+        <StatusChip campaign={campaign} />
         <ChevronDown className={`h-4 w-4 shrink-0 text-app-muted transition-transform ${draft ? '-rotate-90' : expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       <AnimatePresence initial={false}>
@@ -251,12 +263,13 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
     if (start) setWriting({ draftId: campaign.id, start });
     else setNote('This draft has an audience that this screen cannot show, so it can only be changed where it was made.');
   }
-  function sent({ recipients, quiet, at, visitorTime }: SentPush): void {
+  function sent({ recipients, quiet, at, visitorTime, testFirst }: SentPush): void {
     setWriting(null);
+    const rest = testFirst ? ' The test goes first, and the others get it after the result.' : '';
     const wait = quiet === 0 ? '' : quiet >= recipients ? ' It arrives when their quiet hours end.' : ` For ${quiet.toLocaleString('en')} of them it arrives when their quiet hours end.`;
     setNote(recipients === 0 ? 'Nobody got it: no subscriber fits the audience any more.'
-      : at ? `Scheduled for ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${visitorTime ? ' on each visitor’s own clock' : ''}, to ${people(recipients)}.${wait}`
-      : `On its way to ${people(recipients)}.${wait}`);
+      : at ? `Scheduled for ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${visitorTime ? ' on each visitor’s own clock' : ''}, to ${people(recipients)}.${wait}${rest}`
+      : `On its way to ${people(recipients)}.${wait}${rest}`);
   }
 
   if (writing) {

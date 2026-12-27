@@ -11,6 +11,7 @@ import { ImagePropertyField } from './popupEditor/propertyControls';
 import { EMPTY_FORM, MAX_BUTTONS, myTimeZone, pageAddress, pushContent, pushFormProblem, pushInput, pushTarget, type PushForm } from './pushForm';
 import { PushAiTexts } from './PushAiTexts';
 import { PushPreview } from './PushPreview';
+import { TestFields, TestPlan, TextSwitch } from './PushTest';
 import { TestFollowUp } from './pushVisibility';
 import { Button, ErrorLine, Field, inputClass } from './ui';
 
@@ -31,6 +32,8 @@ const FRIENDLY_ERROR: Record<string, string> = {
   send_mode_off: 'Sending is switched off on this server, so no push notification can go out.',
   send_mode_sandbox: 'This server is in sandbox mode, so push campaigns cannot be sent to visitors. You can still send a test.',
   tenant_send_disabled: 'Sending is off for your organization. Turn it on in Settings first.',
+  test_same_text: 'Text A and text B are the same. Change one of them.',
+  test_visitor_time: 'With two texts everyone gets it at the same moment, not at an hour on their own clock.',
   website_test_mode: 'This website is in test mode, so push campaigns cannot be sent to visitors. Go live in Setup first. You can still send a test.',
 };
 
@@ -47,12 +50,14 @@ export interface SentPush {
   quiet: number;
   at: string | null;
   visitorTime: boolean;
+  /** Two texts, and some wait for the result. */
+  testFirst: boolean;
 }
 
 export const people = (n: number): string => `${n.toLocaleString('en')} subscriber${n === 1 ? '' : 's'}`;
 
 /** How many subscribers the chosen audience has now. Waits until the typing stops. */
-function AudienceEstimate({ installationId, form }: { installationId: string; form: PushForm }): JSX.Element {
+function useAudience(installationId: string, form: PushForm): { invalid: boolean; isPending: boolean; isError: boolean; size: number | null } {
   const invalid = !form.allEligible && form.conditions.some((c) => conditionIssue(c) !== null);
   const key = JSON.stringify(audienceRuleFrom(form.allEligible, form.combinator, form.conditions) ?? { all: true });
   const [settled, setSettled] = useState(key);
@@ -66,16 +71,24 @@ function AudienceEstimate({ installationId, form }: { installationId: string; fo
     enabled: !invalid,
     staleTime: 10_000,
   });
-  if (invalid) return <p className="text-xs text-app-muted">Fix the condition above to see an estimate.</p>;
+  return { invalid, isPending: q.isPending, isError: q.isError, size: invalid ? null : q.data?.estimate ?? null };
+}
+
+function AudienceEstimate({ audience }: { audience: ReturnType<typeof useAudience> }): JSX.Element {
+  if (audience.invalid) return <p className="text-xs text-app-muted">Fix the condition above to see an estimate.</p>;
   return (
     <p className="text-xs text-app-muted" data-testid="push-audience-estimate" aria-live="polite">
-      {q.isPending ? 'Counting…' : q.isError ? 'Could not count the audience.' : `${people(q.data.estimate)} right now`}
+      {audience.isPending ? 'Counting…' : audience.size === null ? 'Could not count the audience.' : `${people(audience.size)} right now`}
     </p>
   );
 }
 
 /** Sends what the form holds to one chosen browser, past the audience and the queue. Never part of a campaign's figures. */
-function TestSendPanel({ installation, content }: { installation: WebsiteInstallation; content: Omit<SendTestPushInput, 'subscriptionId'> | null }): JSX.Element {
+function TestSendPanel({ installation, content, text }: {
+  installation: WebsiteInstallation; content: Omit<SendTestPushInput, 'subscriptionId'> | null;
+  /** Which of two texts it sends: the one in the preview. */
+  text: 'a' | 'b' | null;
+}): JSX.Element {
   const [open, setOpen] = useState(false);
   const [subscriptionId, setSubscriptionId] = useState('');
   const candidates = useQuery({
@@ -88,7 +101,8 @@ function TestSendPanel({ installation, content }: { installation: WebsiteInstall
   if (!open) return <Button onClick={() => setOpen(true)} testId="push-test-open">Send test</Button>;
   return (
     <div role="group" aria-labelledby="push-test-title" className="w-full space-y-2 rounded-md border border-app-border bg-app-card p-3">
-      <p id="push-test-title" className="text-sm font-medium text-app-text">Send a test notification</p>
+      <p id="push-test-title" className="text-sm font-medium text-app-text">Send a test notification{text && `: text ${text.toUpperCase()}`}</p>
+      {text && <p className="text-xs text-app-muted">The preview above decides which text goes out.</p>}
       {candidates.isPending && <p className="text-sm text-app-muted">Loading your subscribed browsers…</p>}
       {candidates.isError && <ErrorLine error={candidates.error} />}
       {candidates.data && candidates.data.length === 0 && (
@@ -148,6 +162,7 @@ function ConfirmSend({ installation, form, onSend, onBack, sending }: {
           : when ? `Send to ${people(get)} on ${when}${form.visitorTime ? ', on their own clock' : ''}?` : `Send to ${people(get)} now?`}
       </p>
       {count.isError && <PushError error={count.error} />}
+      {get > 0 && form.test && <TestPlan test={form.test} recipients={get} />}
       {count.data && estimate > 0 && atLimit > 0 && (
         <p className="text-sm text-app-text" data-testid="push-confirm-limit">
           {get === 0 ? `Everyone who fits already got ${week} within a week. You can keep it as a draft and send it later.`
@@ -215,6 +230,8 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
   const [draftId, setDraftId] = useState(openedDraft ?? null);
   const [asking, setAsking] = useState<'send' | 'leave' | 'delete' | null>(null);
   const [writing, setWriting] = useState(false);
+  const [shown, setShown] = useState<'a' | 'b'>('a');
+  const audience = useAudience(id, form);
   const [problem, setProblem] = useState<string | null>(null);
   const brand = useQuery({ queryKey: brandLookKey(id), queryFn: () => getBrandLook(id) });
   const ownIcon = brand.data?.iconUrl ?? '';
@@ -244,7 +261,7 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
     mutationFn: async (_expected: PushEstimate) => sendPushDraft(id, await keep()),
     onSuccess: ({ campaign, recipientsQueued }, { atLimit = 0, quiet = 0 }) => {
       void refreshList();
-      onSent({ recipients: Math.max(0, recipientsQueued - atLimit), quiet, at: form.later ? new Date(form.at).toISOString() : null, visitorTime: campaign.visitorTime });
+      onSent({ recipients: Math.max(0, recipientsQueued - atLimit), quiet, at: form.later ? new Date(form.at).toISOString() : null, visitorTime: campaign.visitorTime, testFirst: !!form.test && form.test.percent < 100 });
     },
     // The draft was kept before the server refused to send it.
     onError: () => { setAsking(null); void refreshList(); },
@@ -267,13 +284,17 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
   }
   const changeButton = (i: number, patch: Partial<PushForm['buttons'][number]>): void => (
     change({ buttons: form.buttons.map((b, j) => (j === i ? { ...b, ...patch } : b)) }));
-  function useText(text: PushText): void {
+  function useText(text: PushText, as: 'a' | 'b'): void {
+    setShown(as);
+    if (as === 'b') { if (form.test) change({ test: { ...form.test, title: text.title, body: text.body } }); return; }
     change({
       title: text.title, body: text.body, name: form.name || text.name,
       buttons: text.buttons.map((label, i) => ({ label, page: form.buttons[i]?.page ?? '' })),
     });
-    setWriting(false);
+    if (!form.test) setWriting(false); // two texts: the second one is chosen from the same list
   }
+  // What the preview and "Send test" are about.
+  const seen: PushForm = form.test && shown === 'b' ? { ...form, title: form.test.title, body: form.test.body } : form;
 
   return (
     <div className="rounded-lg border border-app-border bg-app-card p-4" data-testid="push-new-campaign">
@@ -285,12 +306,13 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
           </Button>
         )}
       </div>
-      {writing && <div className="mb-4"><PushAiTexts installation={installation} onChoose={useText} onClose={() => setWriting(false)} /></div>}
+      {writing && <div className="mb-4"><PushAiTexts installation={installation} two={form.test !== null} onChoose={useText} onClose={() => setWriting(false)} /></div>}
 
       <fieldset disabled={busy} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-4">
-          <Field label="Title" hint="Up to about 40 characters fit everywhere"><input value={form.title} onChange={(e) => change({ title: e.target.value })} maxLength={100} className={inputClass} data-testid="push-title" /></Field>
-          <Field label="Message" hint="Optional. One short sentence reads best"><textarea value={form.body} onChange={(e) => change({ body: e.target.value })} maxLength={300} rows={2} className={`${inputClass} resize-y`} data-testid="push-body" /></Field>
+          <Field label={form.test ? 'Title of text A' : 'Title'} hint="Up to about 40 characters fit everywhere"><input value={form.title} onChange={(e) => change({ title: e.target.value })} maxLength={100} className={inputClass} data-testid="push-title" /></Field>
+          <Field label={form.test ? 'Message of text A' : 'Message'} hint="Optional. One short sentence reads best"><textarea value={form.body} onChange={(e) => change({ body: e.target.value })} maxLength={300} rows={2} className={`${inputClass} resize-y`} data-testid="push-body" /></Field>
+          <TestFields form={form} change={change} audience={audience.size} installationId={id} />
           <PageField label="Page it opens" value={form.page} onChange={(page) => change({ page })} origin={origin} empty="Opens your home page." testId="push-page" />
 
           <div className="space-y-2">
@@ -340,7 +362,7 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
               combinator={form.combinator} setCombinator={(combinator) => change({ combinator })}
               conditions={form.conditions} setConditions={(conditions) => change({ conditions })} everyone="All subscribers"
             />
-            <AudienceEstimate installationId={id} form={form} />
+            <AudienceEstimate audience={audience} />
           </div>
 
           <div className="space-y-2">
@@ -357,10 +379,12 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
             {form.later && (
               <>
                 <p className="text-xs text-app-muted" data-testid="push-clock">{form.visitorTime ? 'Someone whose clock is already past that hour gets it at once.' : `On your clock (${myTimeZone()}).`}</p>
-                <label className="flex items-center gap-2 text-sm text-app-text">
-                  <input type="checkbox" checked={form.visitorTime} onChange={(e) => change({ visitorTime: e.target.checked })} data-testid="push-visitor-time" />
-                  At this hour on each visitor&apos;s own clock
-                </label>
+                {form.test ? <p className="text-xs text-app-muted">With two texts everyone in the test gets it at the same moment, so that the clicks can be compared.</p> : (
+                  <label className="flex items-center gap-2 text-sm text-app-text">
+                    <input type="checkbox" checked={form.visitorTime} onChange={(e) => change({ visitorTime: e.target.checked })} data-testid="push-visitor-time" />
+                    At this hour on each visitor&apos;s own clock
+                  </label>
+                )}
               </>
             )}
           </div>
@@ -368,8 +392,11 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
           <Field label="Name in your list" hint="Optional. Visitors do not see it"><input value={form.name} onChange={(e) => change({ name: e.target.value })} maxLength={200} placeholder={form.title} className={inputClass} data-testid="push-name" /></Field>
         </div>
         <div className="min-w-0 space-y-2 lg:sticky lg:top-4 lg:self-start">
-          <p className="text-sm font-medium text-app-text">Preview</p>
-          <PushPreview look={{ title: form.title, body: form.body, iconUrl: icon, imageUrl: form.image, buttons: form.buttons.map((b) => b.label.trim()) }} site={new URL(origin).host} />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-app-text">Preview</p>
+            {form.test && <TextSwitch shown={shown} onShow={setShown} />}
+          </div>
+          <PushPreview look={{ title: seen.title, body: seen.body, iconUrl: icon, imageUrl: form.image, buttons: form.buttons.map((b) => b.label.trim()) }} site={new URL(origin).host} />
         </div>
       </fieldset>
 
@@ -411,7 +438,7 @@ export function PushComposer({ installation, start, draftId: openedDraft, onClos
         </div>
       )}
       <div className="mt-3 flex border-t border-app-border pt-3">
-        <TestSendPanel installation={installation} content={pushFormProblem(form, origin, false) === null ? pushContent(form, origin, ownIcon) : null} />
+        <TestSendPanel installation={installation} text={form.test ? shown : null} content={pushFormProblem(form, origin, false) === null ? pushContent(seen, origin, ownIcon) : null} />
       </div>
     </div>
   );
