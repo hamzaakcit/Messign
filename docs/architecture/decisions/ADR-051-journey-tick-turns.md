@@ -15,7 +15,9 @@
   6. **Shutdown:** the tick asks the same switch as the dispatcher (`stopDispatching`). What has begun is finished, nothing new is taken.
   7. **Connections:** the engage pool goes from 10 to 16: dispatcher 6, push 2, tick 4 and one for looking. At least 3 always stay free for the website and the screens, also when all three jobs work.
 - **What does not change:** each customer's step is one transaction under the row lock of the enrollment (ADR-012), with its message in it. So a second server, a crash or a lost connection still cannot repeat a step. Re-entry, holdout, exits, waits, stopping a journey, consent and the send gate are not touched. A customer whose step fails is tried again five minutes later, as before.
+- **Measured** (`docs/quality/journey-tick-wp45.md`): a campaign to 82,669 customers is through in 13 minutes with the database about 1.7 ms away, and another shop's new cart waits half a second instead of over half a minute.
 - **Not chosen:**
+  - More than 4 at once. 8 were twice as fast, but 4 already make more messages than can be sent, and need fewer connections.
   - One database call for many customers of a campaign. Faster still, but it would be a second way to run a step beside the first, and sending is slower than the tick anyway.
   - One queue job per customer: a second truth beside the database (ADR-012, point 1).
   - Stopping a shop after some failures in a row: a few broken customers in front would hold up the good ones behind them.
