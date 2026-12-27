@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-27 · The journey report names no result by chance (WP-21, after PX-13)
+- **Why:** the report said "The journey helped" for 3 orders of 10 against 0 of 10, which chance alone brings one time in five.
+- **Done (ADR-051, ADR-014):** "helped" and "did worse" now come from the exact test, and only when chance would bring such a difference less than 1 time in 100. Otherwise the report says "Not enough data yet". The 95% interval stays, as information. The results of a campaign with a held-back share use the same report.
+- **Good to know:** a report that named a result before can now say "Not enough data yet". The figures are the same, only the bar is higher.
+- **Open:** the pilot's success threshold in `90-day-roadmap.md` still says "95% interval excludes 0". That was agreed as a goal, so it was not changed here.
+- No migration, no new setting.
+
 ## 2026-12-27 · Two texts in one push, and no winner by chance (PX-13)
 - **Why:** nobody could find out which text works better, and the pop-up test showed percentages without saying whether they mean anything.
 - **Done (ADR-051):** a push can carry a second text. Part of the audience gets one or the other by lot, and some hours later the rest gets the better one. If the figures do not show a better one, the screen says "not enough data" and the rest gets both. Before sending, the composer says how big a difference a test of that size can show. "Write with AI" can fill both texts. Pop-up results now say whether a variant is clearly better, also before a winner is declared.

@@ -150,7 +150,7 @@ export async function journeyResults(orgId: string, journeyId: string, opts: { w
       messages,
       browsers,
       pushes,
-      note: `Only customers whose ${windowHours}-hour window has ended are counted. Converted = at least one order in that window after they entered. The interval is 95%.`,
+      note: `Only customers whose ${windowHours}-hour window has ended are counted. Converted = at least one order in that window after they entered. The journey is said to help or do worse only when chance would bring such a difference less than 1 time in 100. The 95% interval is an estimate, and rough for small groups.`,
     };
   });
 }

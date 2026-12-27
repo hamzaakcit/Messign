@@ -1,7 +1,8 @@
 /**
  * Treatment versus holdout (WP-21): the difference between two conversion rates with a 95% confidence interval
  * (normal approximation for a difference of two proportions). Pure. Holdout is the reference group: the uplift is
- * treatment minus holdout, so a positive number means the journey helped.
+ * treatment minus holdout, so a positive number means the journey helped. Whether the difference is real is not read from the
+ * interval but from the exact test below (ADR-051).
  */
 
 export const Z_95 = 1.96;
@@ -16,7 +17,10 @@ export interface Uplift {
   high: number | null;
   /** Relative uplift (difference over the holdout rate). Null when the holdout rate is zero or unknown. */
   relative: number | null;
-  /** True when the interval excludes zero. */
+  /**
+   * True when chance is an unlikely reason for the difference: the exact test, with the bar for figures that are watched. The
+   * interval is only information. With small groups it can exclude zero while this is false, and include zero while this is true.
+   */
   significant: boolean;
 }
 
@@ -41,7 +45,7 @@ export function uplift(treatment: Arm, holdout: Arm): Uplift {
     low,
     high,
     relative: ph > 0 ? difference / ph : null,
-    significant: low > 0 || high < 0,
+    significant: clearlyBetter(treatment, holdout, 'watched') !== null,
   };
 }
 

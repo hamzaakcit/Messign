@@ -9,12 +9,18 @@ const pct = (v: number | null): string => (v === null ? '—' : `${(v * 100).toF
 const pts = (v: number | null): string => (v === null ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(2)} points`);
 const money = (v: number | null): string => (v === null ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: 2 }));
 
+/**
+ * The verdict comes from the server's exact test, never from the interval, which is a rough estimate. With small groups the two
+ * can disagree either way, so the sentence never uses the interval as the reason.
+ */
 export function upliftText(r: Results): string {
   const u = r.conversion.uplift;
-  if (u.difference === null) return 'Not enough mature customers in both groups yet.';
-  const range = `95% interval ${pts(u.low)} to ${pts(u.high)}`;
-  if (u.significant) return `${u.difference > 0 ? 'The journey helped' : 'The journey did worse'}: ${pts(u.difference)} (${range}).`;
-  return `No clear difference yet: ${pts(u.difference)} (${range}). The interval includes zero.`;
+  if (u.difference === null || u.low === null || u.high === null) return `Not enough data yet: both groups need customers whose ${r.windowHours}-hour window has ended.`;
+  const range = `${pts(u.low)} to ${pts(u.high)}`;
+  if (!u.significant) return `Not enough data yet to say whether the journey makes a difference. So far the difference is ${pts(u.difference)} (95% interval ${range}), and that can be chance.`;
+  const verdict = `${u.difference > 0 ? 'The journey helped' : 'The journey did worse'}: ${pts(u.difference)}`;
+  if (u.low <= 0 && u.high >= 0) return `${verdict}. How big the difference really is stays uncertain with so little data: the 95% interval (${range}) is too rough here.`;
+  return `${verdict} (95% interval ${range}).`;
 }
 
 export function JourneyResults({ journeyId }: { journeyId: string }): JSX.Element {
