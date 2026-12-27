@@ -18,6 +18,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done:** no email was sent through a real provider; no shop has checked a code.
 - Next: PX-13 or PX-14 (PX-10 and PX-12 wait for a shop that sends cart and order events).
 
+## 2026-12-27 · One shop's campaign no longer holds up another shop's cart reminders (WP-45)
+- **Why:** the journey tick handled one customer after another. A campaign to a whole large shop kept it busy for about an hour, and new carts of every other shop waited for their turn.
+- **Done (ADR-052):** the tick works on 4 customers at once, and shops take turns. Inside a shop, a cart reminder goes before a campaign, also when the campaign is already running. New events come in while the tick works, instead of waiting for the next one. When the server shuts down, the tick finishes what it has begun and starts nothing new.
+- **Measured** (`docs/quality/journey-tick-wp45.md`): a campaign to 82,669 customers is through in 13 minutes with the database about 1.7 ms away (was 66, calculated), and in 3 with the database beside it. Another shop's new cart is picked up after about half a second (was over half a minute). Nobody got the campaign twice.
+- **Owner step:** migration 181 (one index, one function), before or after the deploy: the old and the new server both run with and without it. The engage role now uses up to 16 connections per server (was 10), so up to 32 during a deploy; the hosted database must allow that.
+- **Not done:** nothing measured on Railway, and two servers under load only tested, not measured. Sending is now what decides when a large campaign is finished: about 1 hour 45 minutes at 14 a second.
+- Next: WP-44, or PX-13 / PX-14.
+
 ## 2026-12-27 · Every new subscriber can get a welcome push (PX-09)
 - **Why:** someone who turned notifications on heard nothing until the next campaign, and a journey could not push.
 - **Done (ADR-049):** a card on the Push screen switches on a welcome push, with a Turkish or English text to start from. In Journeys there is a new start, "Someone subscribes to notifications", and a step "Send a push", so it can become several pushes with days between them. Quiet hours, the weekly limit, consent and the send switches count as for a campaign. The journey shows how far each push came.

@@ -4,6 +4,8 @@ Measured on 2026-12-26. Question: does Messign Engage stay fast and correct for 
 
 **Answer.** Correct: yes, in everything that was run. Nobody was written to twice, and nobody without consent was. Fast: the screens and the shop's own calls, yes, after the fixes below. **What breaks first is the journey tick:** it handles customers one by one, for all shops together. A campaign to a whole large shop keeps it busy for about an hour, and every other shop's cart reminders wait behind it. Second are the website request limits, which today stop a large shop long before the server is busy.
 
+> **Since 2026-12-27 (WP-45)** the journey tick works on several customers at once and shops take turns: see `journey-tick-wp45.md`. What this report says about the tick is the state before that. One statement here was wrong and is corrected below: waiting customers were already shared out fairly between the shops, since migration 173.
+
 ## How it was measured
 
 | | |
@@ -83,7 +85,7 @@ When the data is not in memory yet, the first look is slower: before the fixes t
 
 No. The small shop's customer list, event call and pop-up fetch took 2 to 4 ms alone (95th percentile up to 5). Beside the large shop's event batches, its journeys and sending, or four people counting segments, they took 2 to 3 ms (up to 7). Beside 20 page views at a time on the large shop's website they took 9 to 11 ms (up to 28), because all shops share one server process.
 
-The journey tick is the exception: it takes the oldest work first, whoever it belongs to (WP-45).
+The journey tick is the exception (WP-45). *Corrected on 2026-12-27:* measured beside a campaign, a small shop's reminder waited about 4 seconds and its new carts about half a minute, not until the campaign was through. New events of all shops were taken oldest first.
 
 ## What was slow, and what was fixed here
 
@@ -103,7 +105,7 @@ Tried against the old code, the tests for event batches, order totals, the websi
 
 ## What breaks first
 
-1. **The journey tick.** One customer after another, for all shops together, 45 seconds of each minute. With the network delay it made 28 campaign customers a second, about 1,260 a minute, so 82,900 customers need about **66 minutes** (calculated). WP-42 measured 29 a second. It takes the oldest work first: a cart reminder that becomes due after such a campaign has started waits until the campaign is through. An event that a journey does listen for also still costs one step for itself.
+1. **The journey tick.** One customer after another, for all shops together, 45 seconds of each minute. With the network delay it made 28 campaign customers a second, about 1,260 a minute, so 82,900 customers need about **66 minutes** (calculated). WP-42 measured 29 a second. ~~It takes the oldest work first: a cart reminder that becomes due after such a campaign has started waits until the campaign is through.~~ (Wrong, see the note at the top. Fixed by WP-45 in any case.) An event that a journey does listen for also still costs one step for itself.
 2. **The website limits**, see below.
 3. **Sending.** 50 a second here; a real SES account at 14 a second needs about 2.5 hours for 100,000 messages (`sending-pace-wp42.md`).
 4. **A campaign to more than 100,000 customers is cut off** at `MAX_SEGMENT_RUN`. The screen says so, but there is no way to reach the rest.
@@ -180,4 +182,4 @@ LOAD_ADMIN_URL="postgresql://$(whoami)@127.0.0.1:5432/messign_load" npm run enga
 dropdb -h 127.0.0.1 messign_load
 ```
 
-From the `server` folder. Filling takes about 7 minutes and 1.8 GB of disk; all parts take about 6 minutes. `--only api,screens` runs some of them, `--db-ms 1` adds the network delay, `--slow 5` prints the slowest statements, `--tick-s 12` shortens the journey ticks. Close other programs and plug the computer in. The parts change the data, so copy the database before measuring (`createdb -T messign_load messign_load_2`). After a campaign to everyone nearly every customer is in a journey, which changes the tick's numbers. Both scripts refuse every database that is not on 127.0.0.1 or whose name does not contain `load` or `bench`.
+From the `server` folder. Filling takes about 7 minutes and 1.8 GB of disk; all parts take about 6 minutes. `--only api,screens` runs some of them, `--db-ms 1` adds the network delay, `--slow 5` prints the slowest statements, `--tick-s 12` shortens the journey ticks. Close other programs and plug the computer in. The parts change the data, so copy the database before measuring (`createdb -T messign_load messign_load_2`). After a campaign to everyone nearly every customer is in a journey, which changes the tick's numbers. `--only beside` measures a small shop beside the large shop's campaign (WP-45). Both scripts refuse every database that is not on 127.0.0.1 or whose name does not contain `load` or `bench`.

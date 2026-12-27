@@ -3,11 +3,13 @@
  *
  *   LOAD_ADMIN_URL=postgresql://me@127.0.0.1:5432/messign_load npm run engage:load-bench -- --only api,screens
  *
- *   --only a,b        parts to run: api, screens, website, jobs, campaign, neighbours   (all, in this order)
+ *   --only a,b        parts to run: api, screens, website, browsing, jobs, campaign, neighbours   (all, in this order), beside (only when named)
  *   --db-ms N         extra delay per database round trip, to stand in for a network    (0)
  *   --provider-ms N   how long the mock provider takes to answer                        (100)
  *   --users N         page views in flight at the same time (website)                   (20)
  *   --tick-s N        the longest a journey tick may take, in seconds                  (45)
+ *   --tick-c N        how many customers a journey tick works on at once              (its own number)
+ *   --beside-s N      the longest the part `beside` may take, in seconds               (120)
  *   --slow N          also print the N statements that took the most time in each part  (0)
  *   --out FILE        also write the rows as JSON
  *
@@ -35,10 +37,10 @@ const num = (name: string, fallback: number): number => {
   if (!Number.isFinite(v) || v < 0) { console.error(`--${name} needs a number`); process.exit(2); }
   return v;
 };
-const O = { dbMs: num('db-ms', 0), providerMs: num('provider-ms', 100), users: num('users', 20), slow: num('slow', 0), tickMs: num('tick-s', 45) * 1000 };
-const PARTS = ['api', 'screens', 'website', 'browsing', 'jobs', 'campaign', 'neighbours'] as const;
+const O = { dbMs: num('db-ms', 0), providerMs: num('provider-ms', 100), users: num('users', 20), slow: num('slow', 0), tickMs: num('tick-s', 45) * 1000, tickC: num('tick-c', 0), besideMs: num('beside-s', 120) * 1000 };
+const PARTS = ['api', 'screens', 'website', 'browsing', 'jobs', 'campaign', 'neighbours', 'beside'] as const;
 type Part = (typeof PARTS)[number];
-const only = (text('only')?.split(',') ?? [...PARTS]) as Part[];
+const only = (text('only')?.split(',') ?? PARTS.filter((p) => p !== 'beside')) as Part[];
 if (only.some((p) => !PARTS.includes(p))) { console.error(`--only takes ${PARTS.join(', ')}`); process.exit(2); }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
@@ -110,7 +112,7 @@ async function serve(): Promise<void> {
   const run = async (j: Job): Promise<unknown> => {
     if (j.job === 'tick') {
       const ahead = new Date(j.clock).getTime() - Date.now();
-      return runJourneyTick({ now: () => new Date(Date.now() + ahead), budgetMs: j.budgetMs });
+      return runJourneyTick({ now: () => new Date(Date.now() + ahead), budgetMs: j.budgetMs, ...(O.tickC ? { concurrency: O.tickC } : {}) });
     }
     if (j.job === 'dispatch') { const before = sent.size; const tally = await M.dispatchDueAcrossTenants({ budgetMs: j.budgetMs }); return { sent: sent.size - before, tally }; }
     if (j.job === 'ops') return runOpsCheck({ persist: false, heartbeat: false, send: (async () => { throw new Error('not in a benchmark'); }) as never, queueFailures: async () => ({}) });
@@ -254,6 +256,28 @@ async function main(): Promise<void> {
   /** Events of an earlier part that no tick has handled yet would be counted in the next one. */
   const settle = () => admin.query(`UPDATE engage.trigger_outbox SET status = 'done', processed_at = now() WHERE status = 'pending'`);
 
+  /** A campaign of the large shop to everybody with consent, enrolled to the end. */
+  const startCampaign = async (): Promise<{ id: string; enrolled: number }> => {
+    const before = Number((await admin.query('SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1', [large.org])).rows[0].n);
+    const t0 = performance.now();
+    const c = await server.call('POST', '/campaigns', user(large), { name: `Bench ${run}`, templateId: large.template, segmentId: large.segmentAll, holdoutPercent: 10, idempotencyKey: `bench-${run}-campaign` });
+    let status = String(c.json.campaign.status); const answered = c.ms;
+    while (status === 'sending') { await sleep(500); status = String((await admin.query('SELECT status FROM engage.campaigns WHERE id = $1', [c.json.campaign.id])).rows[0].status); }
+    const took = (performance.now() - t0) / 1000;
+    const enrolled = Number((await admin.query('SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1', [large.org])).rows[0].n) - before;
+    add('start a campaign for everyone', [c], `${enrolled} customers enrolled after ${took.toFixed(1)} s (${Math.round(enrolled / took)} a second); the button's request took ${(answered / 1000).toFixed(1)} s`);
+    return { id: String(c.json.campaign.id), enrolled };
+  };
+  const checkCampaign = async (id: string): Promise<{ messages: number; customers: number; without_consent: number }> => {
+    const check = (await admin.query(
+      `SELECT count(*)::int AS messages, count(DISTINCT m.profile_id)::int AS customers,
+              count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM engage.consent_state s WHERE s.organization_id = m.organization_id AND s.profile_id = m.profile_id AND s.channel = 'email' AND s.status = 'granted'))::int AS without_consent
+         FROM engage.messages m JOIN engage.enrollment_steps s ON s.organization_id = m.organization_id AND s.message_id = m.id JOIN engage.enrollments e ON e.organization_id = s.organization_id AND e.id = s.enrollment_id
+        WHERE m.organization_id = $1 AND e.journey_id = (SELECT journey_id FROM engage.campaigns WHERE id = $2)`, [large.org, id])).rows[0];
+    console.log(`campaign    check: ${JSON.stringify(check)}`);
+    return check;
+  };
+
   const parts: Record<Part, () => Promise<void>> = {
     async api() {
       add('one event', await repeat(300, 10, () => track(large, 1)));
@@ -334,25 +358,13 @@ async function main(): Promise<void> {
     },
     async campaign() {
       await settle();
-      const before = Number((await admin.query('SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1', [large.org])).rows[0].n);
-      const t0 = performance.now();
-      const c = await server.call('POST', '/campaigns', user(large), { name: `Bench ${run}`, templateId: large.template, segmentId: large.segmentAll, holdoutPercent: 10, idempotencyKey: `bench-${run}-campaign` });
-      let status = String(c.json.campaign.status); const answered = c.ms;
-      while (status === 'sending') { await sleep(500); status = String((await admin.query('SELECT status FROM engage.campaigns WHERE id = $1', [c.json.campaign.id])).rows[0].status); }
-      const took = (performance.now() - t0) / 1000;
-      const enrolled = Number((await admin.query('SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1', [large.org])).rows[0].n) - before;
-      add('start a campaign for everyone', [c], `${enrolled} customers enrolled after ${took.toFixed(1)} s (${Math.round(enrolled / took)} a second); the button's request took ${(answered / 1000).toFixed(1)} s`);
+      const { id } = await startCampaign();
       const t = await server.run({ job: 'tick', clock: new Date().toISOString(), budgetMs: 20_000 });
       job('journey tick, 20 s of the campaign', t, `${t.result.runs} customers handled: ${Math.round(t.result.runs / (t.ms / 1000))} a second; ${t.result.errors} errors`);
       const d = await server.run({ job: 'dispatch', budgetMs: 20_000 });
       job(`dispatcher, 20 s, provider answers in ${O.providerMs} ms`, d, `${d.result.sent} handed to the mock provider: ${(d.result.sent / (d.ms / 1000)).toFixed(1)} a second ${JSON.stringify(d.result.tally)}`);
-      const check = (await admin.query(
-        `SELECT count(*)::int AS messages, count(DISTINCT m.profile_id)::int AS customers,
-                count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM engage.consent_state s WHERE s.organization_id = m.organization_id AND s.profile_id = m.profile_id AND s.channel = 'email' AND s.status = 'granted'))::int AS without_consent
-           FROM engage.messages m JOIN engage.enrollment_steps s ON s.organization_id = m.organization_id AND s.message_id = m.id JOIN engage.enrollments e ON e.organization_id = s.organization_id AND e.id = s.enrollment_id
-          WHERE m.organization_id = $1 AND e.journey_id = (SELECT journey_id FROM engage.campaigns WHERE id = $2)`, [large.org, c.json.campaign.id])).rows[0];
-      console.log(`campaign    check: ${JSON.stringify(check)}`);
-      add('campaign results screen', await repeat(10, 5, () => server.call('GET', `/campaigns/${c.json.campaign.id}`, user(large))));
+      const check = await checkCampaign(id);
+      add('campaign results screen', await repeat(10, 5, () => server.call('GET', `/campaigns/${id}`, user(large))));
       if (check.messages !== check.customers || check.without_consent > 0) throw new Error('A customer got the campaign twice or without consent');
     },
     async neighbours() {
@@ -377,6 +389,82 @@ async function main(): Promise<void> {
         const [got] = await Promise.all([probe(10), load()]);
         for (const [what, l] of Object.entries(got)) add(`${name}: small shop, ${what}`, l);
       }
+    },
+    /**
+     * A small shop beside the large shop's campaign to everybody (WP-45), as in production: the tick and the dispatcher start at
+     * every full minute. Meanwhile, every two seconds, the hour of one of the small shop's customers is over and another one
+     * changes a cart; measured is how long each waits for its turn. Ends with the campaign, or after --beside-s.
+     */
+    async beside() {
+      await settle();
+      const s = small[1]!;
+      const ahead = clock(150); // the waits of the probes are over by then
+      // Nobody else's turn comes meanwhile: the tick's whole time goes to the campaign and the probes.
+      const probes = (await admin.query<{ id: string }>(
+        `SELECT e.id FROM engage.enrollments e JOIN engage.enrollment_steps t ON t.organization_id = e.organization_id AND t.enrollment_id = e.id AND t.status = 'started'
+          WHERE e.organization_id = $1 AND e.status = 'active' AND t.wake_at <= $2 ORDER BY t.wake_at`, [s.org, ahead])).rows.map((x) => x.id);
+      await admin.query(`UPDATE engage.enrollments SET next_run_at = '2100-01-01' WHERE status = 'active'`);
+      await admin.query('VACUUM ANALYZE engage.enrollments');
+      const newcomers = (await admin.query<{ external_id: string }>(
+        `SELECT p.external_id FROM engage.profiles p WHERE p.organization_id = $1 AND NOT EXISTS (SELECT 1 FROM engage.enrollments e WHERE e.profile_id = p.id) ORDER BY p.id LIMIT 1000`, [s.org])).rows.map((x) => x.external_id);
+      const { id, enrolled } = await startCampaign();
+      const left = async (): Promise<number> => Number((await admin.query(
+        `SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1 AND status = 'active' AND journey_id = (SELECT journey_id FROM engage.campaigns WHERE id = $2)`, [large.org, id])).rows[0].n);
+
+      const t0 = Date.now(); const working: Array<[number, number]> = []; const ticks: Done[] = []; let sent = 0;
+      let over = false;
+      const everyMinute = async (fn: () => Promise<void>): Promise<void> => {
+        for (let next = t0; !over && next < t0 + O.besideMs; next += 60_000) { while (!over && Date.now() < next) await sleep(100); if (!over) await fn(); }
+      };
+      const jobs = Promise.all([
+        everyMinute(async () => {
+          const from = Date.now(); ticks.push(await server.run({ job: 'tick', clock: new Date(Date.now() + 150 * 60_000).toISOString(), budgetMs: O.tickMs })); working.push([from, Date.now()]);
+          if (await left() === 0) over = true;
+        }),
+        everyMinute(async () => { sent += (await server.run({ job: 'dispatch', budgetMs: 50_000 })).result.sent as number; }),
+      ]).then(() => { over = true; });
+
+      const due = new Map<string, number>(); const carts = new Map<string, number>(); const calls: Record<string, Reply[]> = {};
+      const probing = (async () => {
+        for (let i = 0; !over; i++) {
+          await sleep(1000);
+          const probe = probes[i]; const cart = newcomers[i];
+          if (probe) { due.set(probe, Date.now()); await admin.query(`UPDATE engage.enrollments SET next_run_at = now() WHERE id = $1`, [probe]); }
+          await sleep(1000);
+          if (cart) {
+            carts.set(cart, Date.now());
+            await server.call('POST', '/v1/events:track', key(s), { events: [{ client_event_id: `beside-${run}-${i}`, external_id: cart, name: 'cart_updated', occurred_at: new Date().toISOString(), properties: { cart_id: `b-${i}`, items: [{ product_id: 'book-00001', quantity: 1 }], total: 90 } }] });
+          }
+        }
+      })();
+      const calling = (async () => {
+        for (let i = 0; !over; i++) {
+          for (const [what, fn] of [['customers: first page', () => server.call('GET', '/profiles?limit=50', user(s))], ['one event', () => track(s, 1)], ['pop-up fetch', () => popups(s, i)]] as const) (calls[what] ??= []).push(await fn());
+          await sleep(100);
+        }
+      })();
+      await Promise.all([jobs, probing, calling]);
+
+      const handled = enrolled - await left();
+      const work = working.reduce((a, [from, to]) => a + to - from, 0) / 1000;
+      const lastAt = Number((await admin.query(`SELECT extract(epoch FROM max(updated_at)) * 1000 AS t FROM engage.enrollments WHERE organization_id = $1 AND status <> 'active' AND journey_id = (SELECT journey_id FROM engage.campaigns WHERE id = $2)`, [large.org, id])).rows[0].t);
+      const perSecond = handled / work;
+      const took = handled === enrolled ? `all through after ${((lastAt - t0) / 60_000).toFixed(1)} minutes` : `all ${enrolled} would need ${(enrolled / (perSecond * O.tickMs / 1000)).toFixed(0)} minutes at this pace`;
+      const note = `${handled} of ${enrolled} customers in ${work.toFixed(0)} s of ticks: ${perSecond.toFixed(1)} a second; ${took}; ${ticks.reduce((a, t) => a + Number(t.result.errors), 0)} errors; ${sent} sent meanwhile; longest pause ${Math.round(Math.max(...ticks.map((t) => t.blockedMs)))} ms`;
+      rows.push({ part, what: 'campaign through the tick', n: handled, median: 0, p95: 0, note });
+      console.log(`${part.padEnd(11)} ${note}`);
+      const waits = async (what: string, asked: Map<string, number>, text: string): Promise<void> => {
+        const got = new Map((await admin.query<{ k: string; t: number }>(text, [s.org, [...asked.keys()]])).rows.map((x) => [x.k, Number(x.t)]));
+        for (const [which, list] of [['asked while a tick worked', [...asked].filter(([, t]) => working.some(([from, to]) => t >= from && t < to - 5000))], ['all, the pauses between ticks included', [...asked]]] as const) {
+          const ms = list.filter(([k]) => got.has(k)).map(([k, t]) => ({ ms: got.get(k)! - t, statements: 0 }));
+          if (list.length) add(`${what}: ${which}`, ms, `${list.length - ms.length} still waiting at the end; longest ${round(Math.max(0, ...ms.map((x) => x.ms)))} ms`);
+        }
+      };
+      await waits('small shop, reminder due', due, `SELECT id::text AS k, extract(epoch FROM updated_at) * 1000 AS t FROM engage.enrollments WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND (status <> 'active' OR next_run_at > now())`);
+      await waits('small shop, cart to journey', carts, `SELECT p.external_id AS k, extract(epoch FROM e.created_at) * 1000 AS t FROM engage.enrollments e JOIN engage.profiles p ON p.id = e.profile_id WHERE e.organization_id = $1 AND p.external_id = ANY($2::text[])`);
+      for (const [what, l] of Object.entries(calls)) add(`small shop meanwhile, ${what}`, l);
+      const check = await checkCampaign(id);
+      if (check.messages !== check.customers || check.without_consent > 0) throw new Error('A customer got the campaign twice or without consent');
     },
   };
 
