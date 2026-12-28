@@ -6,7 +6,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Why:** it ended on 2027-01-04, and from that day every pull request would fail its security check. It was real: one 1 MB request could cost about 280 MB of server memory.
 - **Done:** zod 4 in server and client. API clients and the screens see the same error messages, defaults and accepted values as before. This was checked with 91 tests and with about 112,000 generated inputs run on both versions. The few differences are listed in section 7 of `docs/quality/wp-31-dependency-remediation.md`.
 - **Found:** a deeply nested journey or segment condition can still use a lot of memory (423 MB for a 310 KB request; worse before this change). It needs its own fix: WP-31f, proposed.
-- **Owner steps:** merge PR 237 first, then this one, before 2027-01-04. After the merge, check that the server was redeployed.
+- **Owner steps:** merge this pull request before 2027-01-04 (PR 237 is already merged). After the merge, check that the server was redeployed.
 - **Not done:** the forms of the old CRM and employee screens were not clicked through in a browser.
 - No migration, no new setting.
 
