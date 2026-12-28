@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CustomerDataRequests } from './CustomerDataRequests';
 import { getCustomerTrail, type CustomerTrail, type TrailDecision, type TrailMessage } from './customersApi';
 import { formatTime } from './CustomersPage';
 
 /**
  * One customer's audit trail (WP-19): every message with its delivery events and every send-gate decision, each
  * decision with the consent record that was in force when it was taken; journeys step by step; consent history,
- * suppressions, addresses and recent events. Read only.
+ * suppressions, addresses and recent events. An admin can also download or delete the customer's data (WP-35).
  */
 
 const DECISION_TEXT: Record<string, string> = {
@@ -95,11 +96,16 @@ function Trail({ t }: { t: CustomerTrail }): JSX.Element {
   return (
     <>
       <header>
-        <h1 className="mt-2 break-all font-mono text-lg font-bold text-app-text">{p.externalId}</h1>
-        <p className="mt-1 text-sm text-app-muted">
-          {p.identifiers.email ?? 'no email'} · {p.identifiers.phone ?? 'no phone'} · since {formatTime(p.createdAt)}
-          {p.erasedAt ? ` · erased ${formatTime(p.erasedAt)}` : ''}
-        </p>
+        <h1 className="mt-2 break-all font-mono text-lg font-bold text-app-text">{p.erasedAt ? 'Deleted customer' : p.externalId}</h1>
+        {p.erasedAt ? (
+          <p className="mt-1 text-sm text-app-muted" data-testid="customer-erased">
+            This customer&apos;s data was deleted on {formatTime(p.erasedAt)}. The consent and message records below stay, without anything that says who it was.
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-app-muted">
+            {p.identifiers.email ?? 'no email'} · {p.identifiers.phone ?? 'no phone'} · since {formatTime(p.createdAt)}
+          </p>
+        )}
         <p className="mt-1 text-sm text-app-muted">
           Marketing consent: {Object.keys(p.consents).length
             ? Object.entries(p.consents).map(([ch, s]) => `${ch} ${s}`).join(', ')
@@ -182,10 +188,11 @@ function Trail({ t }: { t: CustomerTrail }): JSX.Element {
 }
 
 /** One customer's audit trail. Shown in a panel over the customers section. */
-export function CustomerDetailPage({ id }: { id: string }): JSX.Element {
+export function CustomerDetailPage({ id, isAdmin = false }: { id: string; isAdmin?: boolean }): JSX.Element {
+  const qc = useQueryClient();
   const query = useQuery({ queryKey: ['engage', 'customer-trail', id], queryFn: () => getCustomerTrail(id) });
   return (
-    <div data-testid="engage-customer">
+    <div data-testid="engage-customer" className="px-6 pb-8 pt-3">
       {query.isPending && <p className="text-sm text-app-muted">Loading…</p>}
       {query.isError && (
         <p role="alert" className="text-sm text-red-600">
@@ -193,6 +200,9 @@ export function CustomerDetailPage({ id }: { id: string }): JSX.Element {
         </p>
       )}
       {query.data && <Trail t={query.data} />}
+      {query.data && isAdmin && !query.data.profile.erasedAt && (
+        <CustomerDataRequests id={id} externalId={query.data.profile.externalId} onErased={() => void qc.invalidateQueries({ queryKey: ['engage'] })} />
+      )}
     </div>
   );
 }

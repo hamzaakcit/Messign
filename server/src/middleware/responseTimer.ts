@@ -15,7 +15,8 @@ export function responseTimer(req: Request, res: Response, next: NextFunction) {
   const wrappedEnd = function (...args: Parameters<Response['end']>) {
     const duration = Date.now() - start;
     if (duration > slowMs) {
-      console.warn(`[SLOW] ${req.method} ${req.originalUrl}: ${duration}ms`);
+      // The path only: a query string can hold tokens and page addresses.
+      console.warn(`[SLOW] ${req.method} ${req.originalUrl.split('?')[0]}: ${duration}ms`);
     }
     if (!res.headersSent) {
       res.setHeader('X-Response-Time', `${duration}ms`);

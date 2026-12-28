@@ -144,6 +144,8 @@ describe('website address pin', () => {
     try {
       const result = await fetchVerificationBody(`http://127.0.0.1:${port}`, { allowLoopback: true, timeoutMs: 1000 });
       expect(result).toEqual({ body: Buffer.from('msv_pinned') });
+      // By name, so the connection asks for the address, as it does for every real website.
+      expect(await fetchVerificationBody(`http://localhost:${port}`, { allowLoopback: true, timeoutMs: 1000 })).toEqual({ body: Buffer.from('msv_pinned') });
       mode = 'redirect';
       const redirected = await fetchVerificationBody(`http://127.0.0.1:${port}`, { allowLoopback: true, timeoutMs: 1000 });
       expect(redirected).toEqual({ error: 'redirect' });

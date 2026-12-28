@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
+import { detectPushSupport, homeScreenAppWorks, urlBase64ToUint8Array } from './pushSupport.js';
 
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
 const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0';
@@ -75,5 +75,33 @@ describe('urlBase64ToUint8Array', () => {
   it('round-trips padding for a length not a multiple of 4', () => {
     const bytes = urlBase64ToUint8Array('YQ'); // 'a', needs 2 chars of padding
     expect(Array.from(bytes)).toEqual([97]);
+  });
+});
+
+describe('homeScreenAppWorks', () => {
+  const safari = (version: string) => SAFARI_IOS_UA.replace('Version/17.1', `Version/${version}`);
+  const page = (version: string, tags: Record<string, Record<string, string>> = {}, manifest?: unknown) => ({
+    navigator: { userAgent: safari(version) },
+    document: { baseURI: 'https://shop.example.com/a/b', querySelector: (s: string) => (tags[s] ? { getAttribute: (n: string) => tags[s]![n] ?? null } : null) },
+    fetch: async (url: string) => {
+      if (url !== 'https://shop.example.com/app.webmanifest') throw new Error(`unexpected ${url}`);
+      return { json: async () => { if (manifest === undefined) throw new Error('not JSON'); return manifest; } };
+    },
+  }) as never;
+  const LINK = { 'link[rel~="manifest"]': { href: '/app.webmanifest' } };
+  const META = { 'meta[name="apple-mobile-web-app-capable"]': { content: 'Yes' } };
+
+  it('is true from iOS 26 for every site, and never before 16.4', async () => {
+    expect(await homeScreenAppWorks(page('26.0'))).toBe(true);
+    expect(await homeScreenAppWorks(page('16.3', LINK, { display: 'standalone' }))).toBe(false);
+    expect(await homeScreenAppWorks(page('15.6', META))).toBe(false);
+  });
+
+  it('in between, only for a site that says it is an app: otherwise the icon opens Safari and nothing is won', async () => {
+    expect(await homeScreenAppWorks(page('17.1'))).toBe(false);
+    expect(await homeScreenAppWorks(page('16.4', META))).toBe(true);
+    expect(await homeScreenAppWorks(page('18.5', LINK, { display: 'standalone' }))).toBe(true);
+    expect(await homeScreenAppWorks(page('18.5', LINK, { display: 'fullscreen' }))).toBe(true);
+    for (const manifest of [{ display: 'browser' }, {}, null, undefined]) expect(await homeScreenAppWorks(page('18.5', LINK, manifest))).toBe(false);
   });
 });

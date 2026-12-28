@@ -79,7 +79,7 @@ Every page says that its content is prepared and that nothing is generated, sent
 | Email from a description in English or Turkish; change all or one section; earlier versions | `client/src/features/email-studio/EmailStudioPage.tsx`, `client/src/engage/MarketingEntry.tsx` |
 | Pop-ups from a template or nine formats | `client/src/engage/popupEditor/TemplateGallery.tsx` |
 | Publish now or on a date, pause; versions and results | `client/src/engage/popupEditor/CampaignResults.tsx`, `client/src/engage/websiteApi.ts` |
-| A pop-up opens on page load; no other moment or audience in the app | The app's create call sends name, format and design only; the server's default trigger is `page_load` |
+| The moment, audience and frequency of a pop-up are chosen in the app (since pull request 195) | `client/src/engage/popupEditor/PopupDisplaySettings.tsx`, `client/src/engage/audienceBuilder.tsx` |
 | Journeys as a step list, approved by an admin, with a hold-back group | `client/src/engage/JourneyEditor.tsx`, `server/src/engage/journeys/definition.ts` |
 | Waits, the WhatsApp branch, ending at an order | `server/src/engage/journeys/definition.ts`, `engine.ts` |
 | Unsubscribing stops the next marketing email, not the journey | `server/src/engage/unsubscribe.ts`, `messaging/gate.ts` |

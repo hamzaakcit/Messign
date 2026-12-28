@@ -2,8 +2,7 @@
  * HTTP API for AI Email Studio projects and async generation jobs.
  */
 import { Router, type Response } from 'express';
-import { z } from 'zod';
-import { ZodError } from 'zod';
+import { z, ZodError, webUrl, flattenIssues } from '../../utils/zod.js';
 import { requireEngageUser } from '../middleware/auth.js';
 import { errorFields, logError } from '../log.js';
 import { AiEmailRepository } from './aiEmailRepository.js';
@@ -33,7 +32,7 @@ const CreateProjectAndGenerateSchema = z.object({
   brandContext: z
     .object({
       brandName: z.string().trim().min(1).max(120).optional(),
-      logoUrl: z.union([z.string().url(), z.literal('')]).optional(),
+      logoUrl: z.union([webUrl(), z.literal('')]).optional(),
       primaryColor: HexOptional,
       secondaryColor: HexOptional,
       productDetails: z.string().max(4000).optional(),
@@ -58,14 +57,14 @@ const ExportToCampaignSchema = z.object({
 
 const PublishTemplateSchema = z.object({
   versionNumber: z.number().int().positive().optional(),
-  templateId: z.string().uuid().optional(),
+  templateId: z.guid().optional(),
 });
 
-const ProjectIdSchema = z.string().uuid();
+const ProjectIdSchema = z.guid();
 
 function fail(res: Response, err: unknown): void {
   if (err instanceof ZodError) {
-    res.status(400).json({ error: 'Invalid request body.', details: err.flatten() });
+    res.status(400).json({ error: 'Invalid request body.', details: flattenIssues(err) });
     return;
   }
   logError('ai email studio request failed', errorFields(err));

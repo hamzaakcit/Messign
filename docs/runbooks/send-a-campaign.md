@@ -1,6 +1,6 @@
 # Send one email or WhatsApp message to a segment now (campaigns, ADR-018, ADR-025)
 
-On the Lucy page: **Campaigns** tab, or the **Send an email now** button in the CMO column. An admin of the organization sends; any user of the organization reads.
+On the Marketing page (`/marketing`): **Campaigns** tab, or the **Send an email now** button in the CMO column. An admin of the organization sends; any user of the organization reads.
 
 ## Send
 

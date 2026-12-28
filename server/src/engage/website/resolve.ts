@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { processWebsiteEnvironment } from './environment.js';

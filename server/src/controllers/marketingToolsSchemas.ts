@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '../utils/zod.js';
 
 /** Channel mix: list of channel keys aligned with marketing_campaigns.channel enum + common extras */
 export const campaignChannelSchema = z.enum([
@@ -32,7 +32,7 @@ export const createCampaignToolSchema = z.object({
   goals: z.string().max(10000).optional(),
   status: z.enum(['draft', 'scheduled', 'active', 'paused', 'completed', 'cancelled']).optional(),
   tags: z.array(z.string().max(100)).max(40).optional(),
-  owner_id: z.string().uuid().optional(),
+  owner_id: z.guid().optional(),
 });
 
 export const campaignBudgetAllocateSchema = z.object({
@@ -42,7 +42,7 @@ export const campaignBudgetAllocateSchema = z.object({
 });
 
 export const assignApprovalSchema = z.object({
-  content_id: z.string().uuid(),
+  content_id: z.guid(),
   validation_scores: z.object({
     truth_validation: z.any().optional(),
     brand_voice_check: z.any().optional(),
@@ -67,7 +67,7 @@ export const submitReviewSchema = z
   }));
 
 export const scheduleContentSchema = z.object({
-  content_id: z.string().uuid(),
+  content_id: z.guid(),
   scheduled_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   scheduled_time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   channel: z.string().max(50).optional(),

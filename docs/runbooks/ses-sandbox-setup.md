@@ -44,6 +44,7 @@ Everything below happens in one AWS region. The examples use `eu-central-1` (Fra
      "secrets": { "access_key_id": "AKIA…", "secret_access_key": "…" }
    }
    ```
+   Outside the SES sandbox add `"max_per_second"`: the account's "Maximum send rate" from the SES console. Without it Messign sends 1 a second.
    The response contains the account `id`. The secret is encrypted with `ENGAGE_MASTER_KEY` and never returned again.
    `mode` must be `test` for `SEND_MODE=sandbox`; the gate refuses a `live` account in sandbox and a `test` account in live.
    **No tenant-admin token handy? Use the operator script** (the secret is typed at a hidden prompt, so it never appears in shell history or chat). From `server/`, with the production `ENGAGE_DATABASE_URL`, `ENGAGE_MASTER_KEY` and `ENGAGE_MASTER_KEY_ID` in the environment (the master key MUST be the production one, or the server cannot decrypt what you store):

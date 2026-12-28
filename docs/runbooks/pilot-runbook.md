@@ -22,12 +22,14 @@ Single points of failure today: one person; the master key (section 4); the Rail
 
 | Switch | What it does | How | How fast |
 |---|---|---|---|
-| **Per tenant** | The tenant's messages are held (`tenant_send_disabled`), nothing reaches a provider, nothing is lost: the messages wait and go out once when it is switched back on, unless they expire first (default 24 hours; WhatsApp templates 3 days) | The tenant admin: Settings > Sending > **Turn sending off**. Operator, from their own terminal with the admin database URL: `UPDATE engage.tenant_settings SET send_enabled = false, updated_at = now() WHERE organization_id = '<org uuid>';` | The gate reads the flag again for **every** message: the very next message is held. Measured in the drill (section 6): milliseconds on the sandbox; the bound in production is one message already in flight plus the dispatcher's tick (one minute) |
+| **Per tenant** | The tenant's messages are held (`tenant_send_disabled`), nothing reaches a provider, nothing is lost: the messages wait and go out once when it is switched back on, unless they expire first (default 24 hours; WhatsApp templates 3 days) | The tenant admin: Settings > Sending > **Turn sending off**. Operator, from their own terminal with the admin database URL: `UPDATE engage.tenant_settings SET send_enabled = false, updated_at = now() WHERE organization_id = '<org uuid>';` | The gate reads the flag again for **every** message: the very next message is held. Measured in the drill (section 6): milliseconds on the sandbox; in production, messages already being handed to a provider still leave, at most 6 for each running server (ADR-044) |
 | **Global** | Every tenant's messages are held (`send_mode_off`) and the dispatcher reads nothing | Railway: the server service > Variables > `SEND_MODE` = `off` > Deploy (a variable change redeploys the server) | As long as the new deployment takes to start answering, and the old one to stop. **Not measured until you run the stopwatch drill** (section 6): record it in `docs/quality/kill-switch-drill-wp33.md` |
 
 Which to use: with one pilot tenant the per-tenant switch is the fast one; use it first, then set the global switch as the second layer. Global is for "something is wrong with Messign itself" (a gate bug, a leaked key, a wrong deploy), the tenant switch for "something is wrong with this tenant's sending".
 
 After stopping, verify, do not assume: Settings shows "Sending is off" (or "Server mode: off"), and `npm run engage:ops-report -- --org <uuid>` shows no messages leaving. To resume: reverse the switch, wait for the next tick, and check the held messages went out once each (the trail of a customer shows the decision).
+
+After a longer stop, the held messages do not all leave at once: each account sends at its own speed (`max_per_second`; SES without it: 1 a second), what single customers wait for goes before campaigns, and a message older than 24 hours expires instead. During a sandbox rehearsal the ops check warns `gate_denials_spike (not_allowlisted)`; that is expected, and in live mode it is not.
 
 Paused marketing messages are not a legal remedy by themselves; whether a message that went out must be corrected or reported is for the tenant and counsel **[LC]**.
 
@@ -93,7 +95,7 @@ npm run engage:provision -- --name "Drill" --slug drill --admin-email you@exampl
 npm run engage:add-account -- --org <drill org uuid> --channel email --provider mock --mode test --label "Drill mock" --secret webhook_secret --ask-master-key
 ```
 
-Then in the app as the drill tenant's admin: rate cards (marketing and transactional, email) and a monthly budget cap; the Sending card should list nothing missing except the switch. Run the drill:
+Then in the app as the drill tenant's admin: rate cards (marketing and transactional, email) and a monthly budget cap; the Sending card should list nothing missing except the switch, and `SEND_MODE` on the server must not be `live` for this tenant's test account. Run the drill:
 
 ```bash
 npm run engage:kill-switch-drill -- --org <drill org uuid> --account <the mock account id> --ask-master-key

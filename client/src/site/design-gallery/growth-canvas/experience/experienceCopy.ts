@@ -46,6 +46,9 @@ const en = {
     story: 'A swirl of lavender cream on stone, in slanting light',
     reel: 'A violet jar on a dark plinth, lit from an open door',
     runner: 'A cobalt running shoe with orange laces against dark blue',
+    knit: 'A man in an oatmeal ribbed sweater, in low sun beside a stone wall',
+    knitWide: 'A man in an oatmeal ribbed sweater smiles, in low sun',
+    knitDetail: 'The shoulder of an oatmeal ribbed sweater, close up',
   } satisfies Record<ArtId, string>,
   samples: {
     ritual: {
@@ -65,6 +68,12 @@ const en = {
       brief: 'Launch the Safari Runner for people who run before work. Fresh and direct.',
       subject: 'Meet the Safari Runner', headline: 'Up early? So is this shoe.',
       body: 'The new Safari Runner is ready for the run before work.', button: 'See the shoe',
+    },
+    knit: {
+      name: 'The first cool evening', sector: 'Fashion · new season',
+      brief: 'Open the knitwear season with the Harbour Sweater. Warm, plain, made to be worn for years.',
+      subject: 'The Harbour Sweater is here', headline: 'For the first cool evening.',
+      body: 'The Harbour Sweater opens our knitwear season.', button: 'See the sweater',
     },
   } satisfies Record<SampleId, Sample>,
   work: {
@@ -125,7 +134,7 @@ const en = {
       fact: {
         title: 'In Messign',
         items: ['Start from a template or one of nine formats.', 'Publish now or on a date, and pause when you like.', 'Split visitors between versions and compare views, clicks and sign-ups.'],
-        note: 'Once your website is live, a published pop-up opens when a page loads. Choosing another moment or audience is not in the app yet.',
+        note: 'Visitors see a published pop-up once your website is live. You choose when it appears, to whom and how often.',
         link: { route: 'onSiteMarketing', label: 'Explore On-site Marketing' },
       },
     },
@@ -219,6 +228,9 @@ const tr: ExperienceCopy = {
     story: 'Taş üzerinde, yandan gelen ışıkta lavantalı krem',
     reel: 'Koyu bir kaide üzerinde, açık kapıdan ışık alan mor kavanoz',
     runner: 'Koyu mavi fonda turuncu bağcıklı kobalt mavisi koşu ayakkabısı',
+    knit: 'Taş duvarın yanında, alçak güneşte yulaf rengi fitilli kazak giyen bir erkek',
+    knitWide: 'Yulaf rengi fitilli kazak giyen, alçak güneşte gülümseyen bir erkek',
+    knitDetail: 'Yulaf rengi fitilli bir kazağın omzu, yakından',
   },
   samples: {
     ritual: {
@@ -238,6 +250,12 @@ const tr: ExperienceCopy = {
       brief: 'İşten önce koşanlar için Safari Runner’ı tanıtın. Dinç ve doğrudan.',
       subject: 'Safari Runner ile tanışın', headline: 'Erkenci misiniz? O da öyle.',
       body: 'Yeni Safari Runner, işten önceki koşuya hazır.', button: 'Ayakkabıyı inceleyin',
+    },
+    knit: {
+      name: 'İlk serin akşam', sector: 'Moda · yeni sezon',
+      brief: 'Triko sezonunu Liman Kazak ile açın. Sıcak, sade, yıllarca giyilmek için.',
+      subject: 'Liman Kazak geldi', headline: 'İlk serin akşam için.',
+      body: 'Triko sezonumuzu Liman Kazak açıyor.', button: 'Kazağı inceleyin',
     },
   },
   work: {
@@ -298,7 +316,7 @@ const tr: ExperienceCopy = {
       fact: {
         title: 'Messign’de',
         items: ['Bir şablonla veya dokuz biçimden biriyle başlayın.', 'Hemen veya bir tarihte yayımlayın, istediğinizde duraklatın.', 'Ziyaretçileri sürümler arasında bölün; görüntülemeleri, tıklamaları ve kayıtları karşılaştırın.'],
-        note: 'Siteniz canlıya alındıktan sonra yayımlanan pop-up, sayfa yüklenince açılır. Başka bir an veya hedef kitle seçmek henüz uygulamada yok.',
+        note: 'Ziyaretçiler, yayımlanan pop-up’ı siteniz canlıya alındıktan sonra görür. Ne zaman, kime ve ne sıklıkta gösterileceğini siz seçersiniz.',
         link: { route: 'onSiteMarketing', label: 'Site İçi Pazarlamayı inceleyin' },
       },
     },

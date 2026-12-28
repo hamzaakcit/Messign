@@ -81,7 +81,7 @@ engage.suppressions  (organization_id, channel, value_normalized, reason hard_bo
 - **Identifier policy:** tenant's customer ID is primary (`external_id`, required, non-guessable). Email/phone are secondary; only one active value per type per profile. Old values are kept as inactive identifiers for matching. `POST /identify/update` changes an identifier without losing history (deactivate old, insert new).
 - **Phone normalization:** E.164 (TR default +90); email lower-case + trim.
 - **Consent:** default **no consent** (fail-closed). Transactional purpose is not stored as consent — it is a message attribute. Opt-out writes the ledger + state + suppression in one transaction.
-- **Erasure (KVKK/GDPR):** `POST /profiles/:id/erase` nulls attributes, deletes identifiers and events, sets `erased_at`, keeps pseudonymised ledger rows (consents, messages) per the 10-year rule **[LC]**. Suppressions keep a salted hash of the address so an erased person is not re-messaged.
+- **Erasure (KVKK/GDPR):** `POST /profiles/:id/erase` nulls attributes, deletes identifiers and events, sets `erased_at`, keeps pseudonymised ledger rows (consents, messages) per the 10-year rule **[LC]**. A keyed hash of each address and of the customer ID stays, so an erased person is not re-messaged or re-imported. Built in WP-35 (ADR-034).
 - **Import/export:** CSV import of profiles + consents (with evidence columns) via a pg-boss job; JSON export per profile.
 - **Anonymous profiles/merge:** **not in 90 days** — the first use case is logged-in cart abandonment.
 

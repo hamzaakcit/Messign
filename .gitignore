@@ -23,6 +23,7 @@ dist/
 
 # Generated website SDK. client/scripts/build-sdk.mjs writes this during the client build.
 /client/public/sdk/
+/client/public/messign-push-sw.js
 
 # Vercel
 .vercel/

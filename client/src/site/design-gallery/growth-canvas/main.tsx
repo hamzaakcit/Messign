@@ -30,6 +30,8 @@ import { WebPush } from './product/WebPush';
 import { WhatsappMarketing } from './product/WhatsappMarketing';
 import { ExperienceView } from '../../growth/ExperiencePage';
 import { experiencePages, experiencePaths } from '../../growth/experiencePaths';
+import { SolutionsView } from '../../growth/SolutionsPage';
+import { solutionPages, solutionPaths } from '../../growth/solutionPaths';
 import { productPages, type ProductSlug } from '../../growth/previewLinks';
 import { Solutions } from './Solutions';
 import { growthCopy } from './copy';
@@ -43,16 +45,17 @@ const productViews: Record<ProductSlug, () => JSX.Element> = {
   email: EmailMarketing, whatsapp: WhatsappMarketing, sms: SmsMarketing, 'web-push': WebPush, 'on-site-marketing': OnSiteMarketing,
   'customer-journeys': CustomerJourneys, 'customer-intelligence': CustomerIntelligence,
 };
-const reviewPath = new RegExp(`^/(en|tr)/(products/(?:${Object.keys(productViews).join('|')})|${experiencePaths.join('|')})$`);
+const reviewPath = new RegExp(`^/(en|tr)/(products/(?:${Object.keys(productViews).join('|')})|${[...experiencePaths, ...solutionPaths].join('|')})$`);
 const reviewPages: Partial<Record<PublicRouteId, string>> = {
-  ...Object.fromEntries(Object.entries(productPages).map(([route, slug]) => [route, `products/${slug}`])), ...experiencePages,
+  ...Object.fromEntries(Object.entries(productPages).map(([route, slug]) => [route, `products/${slug}`])), ...experiencePages, ...solutionPages,
 };
 const reviewHref: LinkResolver = (route, locale, anchor) => route && reviewPages[route] && ['en', 'tr'].includes(locale.id)
   ? `/${locale.segment}/${reviewPages[route]}${anchor ? `#${anchor}` : ''}` : navigationHref(route, locale, anchor);
 
 function ReviewView({ path }: { path: string }) {
   const Product = productViews[path.replace('products/', '') as ProductSlug];
-  return Product ? <Product /> : <ExperienceView path={path} />;
+  if (Product) return <Product />;
+  return path.startsWith('solutions') ? <SolutionsView path={path} /> : <ExperienceView path={path} />;
 }
 
 function Frame({ children }: { children: ReactNode }) {

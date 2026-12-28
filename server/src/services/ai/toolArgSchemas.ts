@@ -1,7 +1,7 @@
 /**
  * Zod argument schemas for high-traffic tools (executeTool validates before handlers).
  */
-import { z } from 'zod';
+import { z, issuesOf } from '../../utils/zod.js';
 import { productTruthLookupFields } from '../marketing/productTruthSearchService.js';
 import {
   CANONICAL_REPURPOSE_SOURCE_TYPES,
@@ -167,7 +167,7 @@ export const toolArgSchemas: Record<string, z.ZodType<Record<string, unknown>>> 
   'automation:manage_trigger': z
     .object({
       action: z.enum(['create', 'update', 'toggle', 'delete', 'list']),
-      trigger_id: z.string().uuid().optional(),
+      trigger_id: z.guid().optional(),
       config: z.record(z.string(), z.unknown()).optional(),
     })
     .strict() as z.ZodType<Record<string, unknown>>,
@@ -217,7 +217,7 @@ export const toolArgSchemas: Record<string, z.ZodType<Record<string, unknown>>> 
 
   'marketing:get_saved_email_design': z
     .object({
-      content_id: z.string().uuid(),
+      content_id: z.guid(),
     })
     .strict() as z.ZodType<Record<string, unknown>>,
 };
@@ -227,7 +227,7 @@ export function getToolArgSchema(toolName: string): z.ZodType<Record<string, unk
 }
 
 export function formatZodIssues(err: z.ZodError): string {
-  return err.issues.map((i) => `${i.path.join('.') || 'root'}: ${i.message}`).join('; ');
+  return issuesOf(err).map((i) => `${i.path.join('.') || 'root'}: ${i.message}`).join('; ');
 }
 
 const GENERATE_IMAGE_BRIEF_TYPES = [

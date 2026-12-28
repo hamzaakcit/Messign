@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getPopupAnalyticsSummary, type PopupAudienceKindStats, type PopupTriggerTypeStats, type WebsiteInstallation } from '../websiteApi';
+import { conversionText } from './CampaignResults';
 import { Button, Empty, ErrorLine } from '../ui';
 
 /**
@@ -55,7 +56,7 @@ function Table<T extends { campaignCount: number; impressions: number; uniqueImp
                 <td className="px-2 py-1">{row.uniqueImpressions.toLocaleString()}</td>
                 <td className="px-2 py-1">{row.clicks.toLocaleString()}</td>
                 <td className="px-2 py-1">{row.leads.toLocaleString()}</td>
-                <td className="px-2 py-1">{(row.conversionRate * 100).toFixed(1)}%</td>
+                <td className="px-2 py-1">{conversionText(row)}</td>
               </tr>
             );
           })}

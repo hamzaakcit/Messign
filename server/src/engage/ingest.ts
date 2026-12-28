@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { z } from 'zod';
+import { z, isoDatetime, issuesOf, maxUnits } from '../utils/zod.js';
 import { withEngageTenant } from './db.js';
 import {
   ProfileInputError, recordConsentOn, upsertProfileOn,
@@ -17,7 +17,7 @@ export const MAX_PROPERTIES_BYTES = 8_000;
 const FUTURE_SKEW_MS = 5 * 60_000;
 const MAX_AGE_MS = 399 * 24 * 3600_000;
 
-const externalId = z.string().min(1).max(200);
+const externalId = z.string().min(1).check(maxUnits(200));
 const jsonObject = z.record(z.string(), z.unknown());
 const sizeLimited = (max: number) => (v: Record<string, unknown>) => JSON.stringify(v).length <= max;
 
@@ -27,25 +27,25 @@ const consentSchema = z.object({
   // The tenant may not claim sources only Messign itself can observe (iys, unsubscribe_link, stop_keyword).
   source: z.enum(['api', 'web', 'import']).default('api'),
   evidence: jsonObject.optional(),
-  recorded_at: z.string().datetime({ offset: true }).optional(),
+  recorded_at: isoDatetime({ offset: true }).optional(),
 }).strict();
 
 export const upsertSchema = z.object({
   external_id: externalId,
-  identifiers: z.object({ email: z.string().max(320).nullable().optional(), phone: z.string().max(40).nullable().optional() }).strict().optional(),
+  identifiers: z.object({ email: z.string().check(maxUnits(320)).nullable().optional(), phone: z.string().check(maxUnits(40)).nullable().optional() }).strict().optional(),
   attributes: jsonObject.refine(sizeLimited(32_000), 'attributes are too large (max 32 KB)').optional(),
-  timezone: z.string().max(64).nullable().optional(),
-  locale: z.string().max(35).nullable().optional(),
+  timezone: z.string().check(maxUnits(64)).nullable().optional(),
+  locale: z.string().check(maxUnits(35)).nullable().optional(),
   consents: z.array(consentSchema).max(8).optional(),
   // Accepted for forward compatibility; profile upserts start no journeys yet (attribute triggers are WP-25).
   skip_triggers: z.boolean().optional(),
 }).strict();
 
 const eventSchema = z.object({
-  client_event_id: z.string().min(1).max(200),
+  client_event_id: z.string().min(1).check(maxUnits(200)),
   external_id: externalId,
   name: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'name must be lower_snake_case, up to 64 characters'),
-  occurred_at: z.string().datetime({ offset: true }),
+  occurred_at: isoDatetime({ offset: true }),
   properties: jsonObject.refine(sizeLimited(MAX_PROPERTIES_BYTES), `properties are too large (max ${MAX_PROPERTIES_BYTES} bytes)`).default({}),
 }).strict();
 
@@ -53,14 +53,14 @@ export const trackSchema = z.object({ events: z.array(eventSchema).min(1).max(MA
 
 export const triggerSchema = z.object({
   external_id: externalId,
-  idempotency_key: z.string().min(1).max(200),
+  idempotency_key: z.string().min(1).check(maxUnits(200)),
   payload: jsonObject.refine(sizeLimited(MAX_PROPERTIES_BYTES), 'payload is too large').default({}),
   create_if_missing: z.boolean().optional(),
 }).strict();
 
 /** Field paths and messages only. Never the offending value. */
 export function describeIssues(err: z.ZodError): Array<{ path: string; message: string }> {
-  return err.issues.slice(0, 20).map((i) => ({ path: i.path.join('.') || '(body)', message: i.message }));
+  return issuesOf(err).slice(0, 20).map((i) => ({ path: i.path.join('.') || '(body)', message: i.message }));
 }
 
 const reservedChecks: Record<string, (p: Record<string, unknown>) => string | null> = {
@@ -104,9 +104,9 @@ export async function upsertFromApi(orgId: string, body: z.infer<typeof upsertSc
 }
 
 /**
- * Store a batch. Per event: validate, resolve the profile, claim the dedup key, insert the event, insert the outbox
- * row. Each event runs in its own savepoint inside one transaction, so a rejected event leaves no trace, while an
- * unexpected database error rolls back and fails the whole request (the caller retries; dedup makes that safe).
+ * Store a batch in one transaction. Every event is checked on its own first (its time, its reserved fields, a known
+ * customer), and a rejected one leaves no trace. The rest is written with one statement: claim the dedup key, insert the
+ * event, insert its outbox row. A database error fails the whole request (the caller retries; dedup makes that safe).
  */
 export async function trackEvents(orgId: string, events: Array<z.infer<typeof eventSchema>>): Promise<TrackResult[]> {
   const now = Date.now();
@@ -121,48 +121,49 @@ export async function trackEvents(orgId: string, events: Array<z.infer<typeof ev
     }
     for (const ts of months.values()) await c.query('SELECT engage.ensure_event_partition($1)', [ts]);
 
-    const profiles = new Map<string, string | null>();
-    const out: TrackResult[] = [];
-    for (const [i, ev] of events.entries()) {
-      const reject = (error: string) => out.push({ client_event_id: ev.client_event_id, status: 'rejected', error });
+    const profiles = await findLiveProfileIds(c, orgId, [...new Set(events.map((ev) => ev.external_id))]);
+    const good = new Map<string, { ev: (typeof events)[number]; profileId: string }>();
+    const out = events.map((ev): TrackResult => {
+      const reject = (error: string): TrackResult => ({ client_event_id: ev.client_event_id, status: 'rejected', error });
       const at = new Date(ev.occurred_at).getTime();
-      if (at > now + FUTURE_SKEW_MS) { reject('occurred_at is in the future'); continue; }
-      if (at < now - MAX_AGE_MS) { reject('occurred_at is older than the retention window'); continue; }
+      if (at > now + FUTURE_SKEW_MS) return reject('occurred_at is in the future');
+      if (at < now - MAX_AGE_MS) return reject('occurred_at is older than the retention window');
       const problem = reservedChecks[ev.name]?.(ev.properties);
-      if (problem) { reject(problem); continue; }
-      if (!profiles.has(ev.external_id)) profiles.set(ev.external_id, await findLiveProfileId(c, orgId, ev.external_id));
+      if (problem) return reject(problem);
       const profileId = profiles.get(ev.external_id);
-      if (!profileId) { reject('unknown or erased profile (upsert it first)'); continue; }
+      if (!profileId) return reject('unknown or erased profile (upsert it first)');
+      if (good.has(ev.client_event_id)) return { client_event_id: ev.client_event_id, status: 'duplicate', duplicate: true };
+      good.set(ev.client_event_id, { ev, profileId });
+      return { client_event_id: ev.client_event_id, status: 'accepted' };
+    });
+    if (good.size === 0) return out;
 
-      const sp = `ev${i}`;
-      await c.query(`SAVEPOINT ${sp}`);
-      await c.query('SELECT engage.ensure_event_partition($1)', [ev.occurred_at]);
-      const key = await c.query<{ event_id: string }>(
-        `INSERT INTO engage.event_keys (organization_id, client_event_id, event_id, occurred_at)
-         VALUES ($1, $2, gen_random_uuid(), $3) ON CONFLICT (organization_id, client_event_id) DO NOTHING RETURNING event_id`,
-        [orgId, ev.client_event_id, ev.occurred_at]);
-      if (key.rowCount === 0) {
-        await c.query(`RELEASE SAVEPOINT ${sp}`);
-        out.push({ client_event_id: ev.client_event_id, status: 'duplicate', duplicate: true });
-        continue;
-      }
-      const eventId = key.rows[0]!.event_id;
-      await c.query(
-        `INSERT INTO engage.events (organization_id, id, profile_id, client_event_id, name, properties, occurred_at)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
-        [orgId, eventId, profileId, ev.client_event_id, ev.name, JSON.stringify(ev.properties), ev.occurred_at]);
-      await c.query(
-        `INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at) VALUES ($1, $2, $3)`,
-        [orgId, eventId, ev.occurred_at]);
-      await c.query(`RELEASE SAVEPOINT ${sp}`);
-      out.push({ client_event_id: ev.client_event_id, status: 'accepted' });
-    }
-    return out;
+    const rows = [...good.values()];
+    // The keys are claimed in the order of their ids, so two batches with the same events never wait for each other in a circle.
+    const stored = await c.query<{ client_event_id: string }>(
+      `WITH input AS (
+         SELECT * FROM unnest($2::text[], $3::uuid[], $4::text[], $5::text[], $6::timestamptz[])
+           WITH ORDINALITY AS t(client_event_id, profile_id, name, properties, occurred_at, n)),
+       keys AS (
+         INSERT INTO engage.event_keys (organization_id, client_event_id, event_id, occurred_at)
+         SELECT $1, client_event_id, gen_random_uuid(), occurred_at FROM input ORDER BY client_event_id
+         ON CONFLICT (organization_id, client_event_id) DO NOTHING RETURNING client_event_id, event_id),
+       stored AS (
+         INSERT INTO engage.events (organization_id, id, profile_id, client_event_id, name, properties, occurred_at)
+         SELECT $1, k.event_id, i.profile_id, i.client_event_id, i.name, i.properties::jsonb, i.occurred_at FROM keys k JOIN input i USING (client_event_id) ORDER BY i.n),
+       queued AS (
+         INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at)
+         SELECT $1, k.event_id, i.occurred_at FROM keys k JOIN input i USING (client_event_id) ORDER BY i.n)
+       SELECT client_event_id FROM keys`,
+      [orgId, rows.map((r) => r.ev.client_event_id), rows.map((r) => r.profileId), rows.map((r) => r.ev.name),
+        rows.map((r) => JSON.stringify(r.ev.properties)), rows.map((r) => r.ev.occurred_at)]);
+    const isNew = new Set(stored.rows.map((r) => r.client_event_id));
+    return out.map((r) => (r.status === 'accepted' && !isNew.has(r.client_event_id) ? { client_event_id: r.client_event_id, status: 'duplicate', duplicate: true } : r));
   });
 }
 
-async function findLiveProfileId(c: PoolClient, orgId: string, externalIdValue: string): Promise<string | null> {
-  const r = await c.query<{ id: string }>(
-    `SELECT id FROM engage.profiles WHERE organization_id = $1 AND external_id = $2 AND erased_at IS NULL`, [orgId, externalIdValue]);
-  return r.rows[0]?.id ?? null;
+async function findLiveProfileIds(c: PoolClient, orgId: string, externalIds: string[]): Promise<Map<string, string>> {
+  const r = await c.query<{ id: string; external_id: string }>(
+    `SELECT id, external_id FROM engage.profiles WHERE organization_id = $1 AND external_id = ANY($2::text[]) AND erased_at IS NULL`, [orgId, externalIds]);
+  return new Map(r.rows.map((x) => [x.external_id, x.id]));
 }

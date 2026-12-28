@@ -288,6 +288,9 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     expect(held.h).toBeLessThan(45);
     await run(t.org);
     expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.messages')).rows[0].n).toBe(held.tr);
+    // A campaign waits behind what single customers wait for, as enrollments and as messages (WP-42).
+    expect((await sql(t.org, 'SELECT DISTINCT is_bulk FROM engage.enrollments')).rows).toEqual([{ is_bulk: true }]);
+    expect((await sql(t.org, 'SELECT DISTINCT send_priority FROM engage.messages')).rows).toEqual([{ send_priority: 2 }]);
     const id = (r.json.campaign as { id: string }).id;
     expect((await app.http(`/campaigns/${id}`, { token: t.member })).json.outcome).toMatchObject({ messages: held.tr, heldOut: held.h, inFlight: false });
   });

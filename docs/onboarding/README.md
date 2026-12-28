@@ -19,6 +19,11 @@ legal and operational obligations. Items that need a lawyer's answer are marked 
 | 6 | [`onboarding-checklist.md`](onboarding-checklist.md) | The checklist: 1:1 with the readiness items the send gate enforces; checked by a test |
 | 7 | [`demo-script.md`](demo-script.md) | A demo on the synthetic tenants, nothing real sent |
 | 8 | [`../runbooks/pilot-runbook.md`](../runbooks/pilot-runbook.md) | For Messign's operator: on-call, rollback, key rotation, incidents, the kill-switch drill |
+| 9 | [`shop-events.md`](shop-events.md) | Cart and order events from the shop's server: the key, the calls, the check. Needed for cart reminders |
+| 10 | [`website-setup.md`](website-setup.md) | The website: site code, consent bar, pop-ups, notifications. Optional |
+
+**Words on the screen.** The app's page is called **Marketing** in the menu (`/marketing`); older documents call it the Lucy page. "Settings" in this kit
+always means the **Settings tab on that page**, not the gear in the side menu. The tenant signs in at `https://<app host>/login`.
 
 ## Who does what
 
@@ -48,4 +53,5 @@ The date is set by the slowest paperwork, not by engineering: email is the pilot
 - The sender-name rule (matching names send, differing names are denied) is tested on real Postgres through the Settings API
   (`engageSenderName.integration.test.ts`).
 - The kill-switch drill has a test (`engageKillSwitchDrill.integration.test.ts`) and a script an operator runs in their own environment.
-- The business-start dry run (WP-34) is the proof that this kit is enough: a fresh synthetic tenant, onboarded from zero using only these files.
+- The business-start dry run (WP-34, 2026-12-25) onboarded a fresh synthetic shop from zero with these files. It found gaps, and this version of the kit
+  has them closed: `docs/quality/business-start-dry-run-wp34.md` has the times per step, the evidence and what a local run cannot show.

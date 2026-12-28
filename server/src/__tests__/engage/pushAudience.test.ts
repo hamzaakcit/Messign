@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
-  classifyDevice, compileAudienceRule, evaluateAudienceRuleForRequest, parseAudienceRule,
+  classifyDevice, compileAudienceRule, evaluateAudienceRuleForRequest, globMatches, parseAudienceRule,
   type PopupAudienceContext,
 } from '../../engage/website/pushAudience.js';
+
+describe('globMatches', () => {
+  it('matches the whole address, with * for any run of characters and everything else literal', () => {
+    for (const [pattern, value, expected] of [
+      ['*', '', true], ['', '', true], ['', 'a', false], ['/a', '/a', true], ['/a', '/ab', false], ['/a*', '/a', true], ['*a', 'ba', true],
+      ['*/cart*', 'https://s.co/cart?x=1', true], ['/a*a', '/a', false], ['/a*a', '/aa', true], ['a*b*c', 'a-b-b-c', true], ['a*b*c', 'a-c-b', false],
+      ['*b*b', 'b', false], ['a**c', 'abc', true], ['/p.html', '/pxhtml', false], ['/q?a=(1)*', '/q?a=(1)&b', true],
+    ] as const) expect(globMatches(pattern, value), `${pattern} against ${value}`).toBe(expected);
+  });
+
+  it('answers at once on many *s and a long address, which any caller can send', () => {
+    const started = performance.now();
+    expect(globMatches(`${'*a'.repeat(100)}*b`, 'a'.repeat(2000))).toBe(false);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+});
 
 describe('parseAudienceRule', () => {
   it('accepts every documented rule shape', () => {

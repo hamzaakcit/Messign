@@ -239,7 +239,7 @@
 .gc-hero .gc-kicker { color: #9fc0ff; }
 .gc-hero .gc-proposition { color: var(--lg-muted); max-inline-size: 34ch; }
 .gc-hero h1 { color: var(--lg-ink); font-size: clamp(44px, 4.7vw, 72px); font-weight: 720; letter-spacing: -.058em; line-height: 1.02; margin-block: 16px 18px; }
-.gc-hero h1 span[data-last="true"] { background: linear-gradient(90deg, #8fb5ff, #d4b8ff 60%, #ffa9d0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gc-hero h1 span[data-last="true"] { background: linear-gradient(90deg, #8fb5ff, #d4b8ff 60%, #ffa9d0); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .14em; margin-bottom: -.14em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .gc-hero .gc-actions { margin-block-start: 22px; }
 
 /* Buttons: one glass pill style; the primary action is tinted glass */

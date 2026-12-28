@@ -182,6 +182,8 @@ export interface WhatsappMessageInput {
   payload?: Record<string, unknown>;
   maxAttempts?: number;
   ttlSeconds?: number;
+  /** See CreateMessageInput.bulk. */
+  bulk?: boolean;
 }
 
 /**
@@ -213,7 +215,7 @@ export async function createWhatsappTemplatedMessageOn(c: Tx, orgId: string, inp
     profileId: input.profileId, channel: 'whatsapp', purpose: input.purpose, channelAccountId: input.channelAccountId,
     // Three days unless the caller says otherwise: room for the account's daily recipient limit to free up (the gate defers a
     // message over the limit until the 24-hour window moves), where the default day would let it expire as it became sendable.
-    idempotencyKey: input.idempotencyKey, content, maxAttempts: input.maxAttempts, ttlSeconds: input.ttlSeconds ?? WHATSAPP_DEFAULT_TTL_SECONDS,
+    idempotencyKey: input.idempotencyKey, content, maxAttempts: input.maxAttempts, bulk: input.bulk, ttlSeconds: input.ttlSeconds ?? WHATSAPP_DEFAULT_TTL_SECONDS,
     requestBasis: { template: input.templateId, version: input.version ?? 'latest', payload },
   });
 }

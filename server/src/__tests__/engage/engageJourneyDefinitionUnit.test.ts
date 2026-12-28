@@ -43,6 +43,25 @@ describe('journey definition v1', () => {
     }).ok).toBe(true);
   });
 
+  describe('a journey for new push subscribers (PX-09)', () => {
+    const website = '0b8f3a52-6c1d-4e7f-9a2b-3c4d5e6f7a8b';
+    const push = { id: 'hello', type: 'push', title: 'Hello' };
+    const journey = (over: Record<string, unknown> = {}) => ({ trigger: { type: 'push_subscribed', website }, steps: [push], ...over });
+    it('waits, pushes and ends, without a holdout', () => {
+      const r = validateDefinition(journey({ steps: [push, { id: 'w', type: 'delay', minutes: 60 }, { ...push, id: 'again', url: 'https://shop.example.com/x' }, { id: 'end', type: 'exit' }] }));
+      expect(r).toMatchObject({ ok: true, templates: [], definition: { holdout_percent: 0, re_entry: 'never' } });
+    });
+    it.each<[string, unknown, RegExp]>([
+      ['an email', journey({ steps: [{ id: 'm', type: 'message', channel: 'email', template: 't', purpose: 'marketing' }] }), /knows the browser, not the customer/],
+      ['a branch', journey({ steps: [{ id: 'b', type: 'branch', branches: [{ when: { field: 'attributes.tier', op: 'eq', value: 'x' }, next: 'hello' }], otherwise: 'hello' }, push] }), /knows the browser, not the customer/],
+      ['an exit event', journey({ exit_when: [{ event: 'order_completed' }] }), /knows no customer events/],
+      ['a holdout', journey({ holdout_percent: 10 }), /holdout must be 0/],
+      ['a website that is no id', journey({ trigger: { type: 'push_subscribed', website: 'shop' } }), /id of a website/],
+      ['a push without a title', journey({ steps: [{ id: 'p', type: 'push', title: '  ' }] }), /title/],
+      ['a push in a customer\'s journey', withSteps([push]), /starts when someone subscribes/],
+    ])('refuses %s', (_name, input, message) => { expect(errorsOf(input).join('\n')).toMatch(message); });
+  });
+
   it('follows steps in order, honours next, and ends after the last step', () => {
     const steps = CART_ABANDONMENT.steps as unknown as JourneyStep[];
     expect(defaultNext(steps, 0)).toBe('first');

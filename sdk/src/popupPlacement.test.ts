@@ -55,6 +55,55 @@ function spyOnAssign(): ReturnType<typeof vi.fn> {
   return assign;
 }
 
+describe('the root dresses the whole pop-up', () => {
+  const panel = (format: MountableCampaign['format'], rootProps: Record<string, unknown>): HTMLElement => {
+    const campaign = campaignWithButtonAction({ type: 'close' });
+    campaign.designDocument.root.props = rootProps;
+    mountCampaign({ ...campaign, format }, events());
+    return mountedHost('c1').querySelector<HTMLElement>('.ms-panel, .ms-anchored, .ms-bar, .ms-embedded')!;
+  };
+
+  it('puts the background, text colour and corners on the panel, not on a box inside it', () => {
+    const el = panel('centered_modal', { background: '#0b0b0b', color: '#f5f5f5', borderRadius: 0 });
+    expect(el.style.backgroundColor).toBe('rgb(11, 11, 11)');
+    expect(el.style.color).toBe('rgb(245, 245, 245)');
+    expect(el.style.borderRadius).toBe('0px');
+    expect(el.classList.contains('ms-dark')).toBe(true);
+  });
+  it('takes the gradient, font, width and edges, and draws the gradient once', () => {
+    const el = panel('centered_modal', { background: '#112233', backgroundEnd: '#445566', font: 'elegant', width: 'wide', edgeToEdge: true });
+    expect(el.style.backgroundImage).toContain('linear-gradient');
+    expect(el.querySelector<HTMLElement>('[data-ms-body]')!.style.background).toBe('transparent');
+    expect(el.style.getPropertyValue('--ms-font')).toContain('Georgia');
+    expect(el.style.maxWidth).toBe('720px');
+    expect(el.classList.contains('ms-edge')).toBe(true);
+  });
+  it('a bar and a full-screen pop-up keep their width', () => {
+    for (const format of ['top_announcement_bar', 'fullscreen_overlay'] as const) expect(panel(format, { width: 'narrow' }).style.maxWidth).toBe('');
+  });
+  it('chooses a text colour that can be read when only a background is set', () => {
+    expect(panel('slide_in', { background: '#101820' }).style.color).toBe('rgb(255, 255, 255)');
+    document.body.innerHTML = '';
+    const light = panel('top_announcement_bar', { background: '#ffe066' });
+    expect(light.style.color).toBe('rgb(17, 17, 17)');
+    expect(light.classList.contains('ms-light')).toBe(true);
+  });
+  it('rounds no corners where the pop-up reaches the edges of the window', () => {
+    for (const format of ['fullscreen_overlay', 'bottom_announcement_bar'] as const) {
+      expect(panel(format, { borderRadius: 24 }).style.borderRadius).toBe('');
+      document.body.innerHTML = '';
+    }
+  });
+  it('changes nothing for a design without a look, or with something that is not a colour', () => {
+    for (const props of [{}, { background: 'url(https://evil.example)', color: 'red' }]) {
+      const el = panel('centered_modal', props);
+      expect(el.getAttribute('style')).toBeNull();
+      expect(el.className).toBe('ms-panel');
+      document.body.innerHTML = '';
+    }
+  });
+});
+
 afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
@@ -196,6 +245,29 @@ describe('Phase 8H: submit_form outcome and field pass-through', () => {
       designDocument: { root: { id: 'root', type: 'container', props: {}, children } } as MountableCampaign['designDocument'],
     };
   }
+
+  it('asks for email permission with an empty box, and does not promise an email to whoever leaves it empty', async () => {
+    const submit = async (tick: boolean): Promise<{ text: string | null | undefined; sent: unknown }> => {
+      document.body.innerHTML = '';
+      const s = sending('saved');
+      const form: PopupNode = {
+        id: 'f', type: 'form', props: { submitAction: { type: 'submit_form' }, successMessage: 'Your code is in your inbox.', successWithoutPermission: 'Thank you.' },
+        // `required` and `checked` do not exist for this box: a document that has them anyway changes nothing.
+        children: [field('e', 'email_field', { name: 'email', label: 'Email' }), field('ok', 'email_permission', { label: 'I want emails', required: true, checked: true })],
+      } as PopupNode;
+      mountCampaign(design('centered_modal', [form]), s.events);
+      const root = mountedHost('c3');
+      const box = root.querySelector<HTMLInputElement>('input[name="permission_email"]')!;
+      expect([box.type, box.checked, box.required]).toEqual(['checkbox', false, false]);
+      root.querySelector<HTMLInputElement>('input[name="email"]')!.value = 'shopper@example.com';
+      box.checked = tick;
+      root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await settle();
+      return { text: root.querySelector('.ms-c-form-success')?.textContent, sent: s.sent[0] };
+    };
+    expect(await submit(true)).toEqual({ text: 'Your code is in your inbox.', sent: { email: 'shopper@example.com', permission_email: true } });
+    expect(await submit(false)).toEqual({ text: 'Thank you.', sent: { email: 'shopper@example.com', permission_email: false } });
+  });
 
   it('says thank you only after the answers are saved, and ignores a second click while they are on their way', async () => {
     const s = sending('saved');
@@ -343,6 +415,14 @@ describe('mountCampaign preview options (Phase 8D.7)', () => {
     expect(e.actions).toEqual([]); // Escape dismisses directly, it is not itself a design-document action
   });
 
+  it('leaveFocus: a picture of a pop-up does not take the keyboard, a real one does', () => {
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), events(), { previewMode: true, leaveFocus: true });
+    expect(document.activeElement).toBe(document.body);
+    document.querySelector('[data-messign-popup="c1"]')!.remove();
+    mountCampaign(campaignWithButtonAction({ type: 'close' }), events());
+    expect(document.activeElement).toBe(document.querySelector('[data-messign-popup="c1"]'));
+  });
+
   it('with targetDocument, dispatching Escape on the ambient document does nothing (listener is correctly scoped)', () => {
     const doc = freshIframeDocument();
     mountCampaign(campaignWithButtonAction({ type: 'close' }), events(), { targetDocument: doc });
@@ -365,5 +445,42 @@ describe('mountCampaign preview options (Phase 8D.7)', () => {
     expect(shadow.textContent).not.toContain('Step two');
     shadow.querySelector('button')!.click();
     expect(shadow.textContent).toContain('Step two');
+  });
+});
+
+describe('the step counter', () => {
+  it('speaks the language of the page, on every step', () => {
+    const next: PopupNode = { id: 'b', type: 'button', props: { label: 'Go', action: { type: 'next_step' } }, children: [] };
+    const root = { id: 'root', type: 'container', props: {}, children: [{ id: 's1', type: 'step', props: {}, children: [next] }, { id: 's2', type: 'step', props: {}, children: [] }] };
+    const counts = (lang: string): Array<string | null | undefined> => {
+      document.documentElement.lang = lang;
+      const shown = mountCampaign({ campaignId: 'c', versionId: 'v', format: 'multi_step', designDocument: { root } as unknown as MountableCampaign['designDocument'] }, events());
+      const shadow = document.querySelector('[data-messign-popup="c"]')!.shadowRoot!;
+      const first = shadow.querySelector('.ms-step-nav')?.textContent;
+      shadow.querySelector<HTMLElement>('button.ms-c-button')!.click();
+      const second = shadow.querySelector('.ms-step-nav')?.textContent;
+      shown.dismiss();
+      return [first, second];
+    };
+    expect(counts('tr-TR')).toEqual(['Adım 1 / 2', 'Adım 2 / 2']);
+    expect(counts('en')).toEqual(['Step 1 of 2', 'Step 2 of 2']);
+    document.documentElement.lang = '';
+  });
+});
+
+describe('an embedded form', () => {
+  it('is drawn in the place the shop made for it, and at the end of the page without one', () => {
+    const form = campaignWithForm({ type: 'submit_form' });
+    const embedded: MountableCampaign = { ...form, format: 'embedded_form' };
+    const place = document.createElement('div');
+    place.setAttribute('data-messign-popup-embed', form.campaignId);
+    document.body.append(place);
+    const shown = mountCampaign(embedded, events());
+    expect(place.querySelector('[data-messign-popup]')?.shadowRoot?.querySelector('.ms-embedded input')).not.toBeNull();
+    shown.dismiss();
+    place.remove();
+    mountCampaign(embedded, events());
+    expect(document.body.lastElementChild?.shadowRoot?.querySelector('.ms-embedded input')).not.toBeNull();
+    document.body.lastElementChild?.remove();
   });
 });

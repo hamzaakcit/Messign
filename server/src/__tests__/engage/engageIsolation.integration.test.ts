@@ -74,7 +74,8 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
               ? /current_org_id|lookup_site_key_hash/
               : /current_org_id|lookup_key_hash/;
         expect(p.qual ?? '', `${p.tablename}.${p.policyname} USING`).toMatch(bound);
-        if (p.cmd !== 'SELECT') expect(p.with_check ?? '', `${p.tablename}.${p.policyname} WITH CHECK`).toMatch(/current_org_id/);
+        // Postgres has no WITH CHECK for a policy that is only for DELETE: there is no new row to check.
+        if (p.cmd !== 'SELECT' && p.cmd !== 'DELETE') expect(p.with_check ?? '', `${p.tablename}.${p.policyname} WITH CHECK`).toMatch(/current_org_id/);
         expect(p.cmd === 'SELECT' || /current_org_id/.test(p.qual ?? ''), `${p.tablename}.${p.policyname} writes must use the tenant`).toBe(true);
       }
     });
@@ -91,11 +92,15 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'claim_message', result: 'boolean' }, // claims one message of the given tenant
         { proname: 'due_date_work', result: 'TABLE(organization_id uuid, journey_id uuid)' }, // migration 133: ids only
         { proname: 'due_enrollment_work', result: 'TABLE(organization_id uuid, enrollment_id uuid)' }, // migration 121: ids only
+        { proname: 'due_message_lanes', result: 'TABLE(organization_id uuid, channel_account_id uuid)' }, // migration 173: ids only
         { proname: 'due_message_work', result: 'TABLE(organization_id uuid, message_id uuid)' }, // migration 122: ids only
+        { proname: 'due_push_lanes', result: 'TABLE(organization_id uuid, campaign_id uuid)' }, // migration 175: ids only
+        { proname: 'due_push_tests', result: 'TABLE(organization_id uuid, campaign_id uuid)' }, // migration 180: ids only
         { proname: 'due_segment_work', result: 'TABLE(organization_id uuid, journey_id uuid)' }, // migration 124: ids only
         { proname: 'email_domain_recheck_work', result: 'TABLE(organization_id uuid)' }, // migration 132: ids only
         { proname: 'ensure_event_partition', result: 'void' }, // migration 114: creates event partitions only
         { proname: 'ensure_website_event_partition', result: 'void' }, // migration 148: creates website_events partitions only
+        { proname: 'erase_profile', result: 'jsonb' }, // migration 170: deletes one customer's data in the current tenant, returns counts
         { proname: 'iys_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 134: ids only
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only
@@ -303,7 +308,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       const { handleWebsiteVisitor } = await import('../../engage/website/visitors.js');
       const { handleWebsiteConsent, handleWebsiteConsentPolicy } = await import('../../engage/website/consent.js');
       const { handleWebsiteEvents } = await import('../../engage/website/events.js');
-      const { handlePushConfig, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
+      const { handlePushConfig, handlePushRenew, handlePushStatus, handlePushSubscribe, handlePushUnsubscribe } = await import('../../engage/website/push.js');
       const { handlePushClick } = await import('../../engage/website/pushClick.js');
       const { handleFetchPopupCampaigns, handleFetchPopupPreview, handleSubmitPopupLead } = await import('../../engage/website/popupPublic.js');
       for (const r of found) {
@@ -319,6 +324,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           || (r.first === handlePushSubscribe && r.path === '(nested)/push/subscribe')
           || (r.first === handlePushUnsubscribe && r.path === '(nested)/push/unsubscribe')
           || (r.first === handlePushStatus && r.path === '(nested)/push/status')
+          || (r.first === handlePushRenew && r.path === '(nested)/push/renew')
           // The click endpoint (Phase 7.1) authenticates with the HMAC token in its body, not a site key or a
           // session — the service worker that calls it has neither (pushClickToken.ts).
           || (r.first === handlePushClick && r.path === '(nested)/push/click')

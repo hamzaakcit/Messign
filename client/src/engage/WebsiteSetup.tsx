@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WebsiteLook } from './WebsiteLook';
 import {
   activateWebsite, addTestBrowser, checkWebsiteVerification, createWebsiteInstallation, disableWebsite, getWebsiteSetup, issueWebsiteChallenge,
   issueWebsiteSiteKey, listTestBrowsers, removeTestBrowser, setWebsiteMode, type WebsiteChallenge, type WebsiteEnvironment, type WebsiteInstallation, type WebsiteSetupDetail,
@@ -284,6 +285,30 @@ function ConsentBarField({ value, onChange }: { value: ConsentBarChoice; onChang
   );
 }
 
+/** A browser accepts a push worker only from the site itself, so this one file cannot come from Messign's own address. */
+function PushFile({ origin }: { origin: string }): JSX.Element {
+  return (
+    <section aria-labelledby="setup-push-title" className="space-y-2 border-t border-app-border pt-3" data-testid="setup-push">
+      <h4 id="setup-push-title" className="text-sm font-medium text-app-text">Push notifications <span className="font-normal text-app-muted">(optional)</span></h4>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-app-text">
+        <li>
+          <a href="/sdk/v1/push-sw.js" download="messign-push-sw.js" className="font-medium text-app-text underline" data-testid="setup-push-download">Download the notification file</a>{' '}
+          and put it on your site, so that it opens at <code className="break-all text-xs">{origin}/messign-push-sw.js</code>.
+        </li>
+        <li>Show the consent bar, and publish a policy that includes Essential and Website marketing.</li>
+        <li>Turn on a pop-up made from the template &ldquo;Push opt-in prompt&rdquo;. Visitors who accepted website marketing see it, and its button asks their browser for permission.</li>
+      </ol>
+      <div className="space-y-1 text-xs text-app-muted" data-testid="setup-push-iphone">
+        <p>
+          <strong className="font-medium text-app-text">iPhone and iPad:</strong> Apple allows notifications only for a site that was added to the Home Screen. The pop-up shows visitors the steps. From iOS 26 this needs nothing from you.
+          For iOS 16.4 to 18 your pages must also link a web app manifest with <code>&quot;display&quot;: &quot;standalone&quot;</code>. Without one, the pop-up does not appear there, because the icon would only open Safari.
+        </p>
+        <p>Your site already has the notification file? Download it again and replace it: the new one keeps a subscription alive when the browser changes it.</p>
+      </div>
+    </section>
+  );
+}
+
 function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
   const qc = useQueryClient();
   const [siteKey, setSiteKey] = useState<string | null>(null);
@@ -308,7 +333,7 @@ function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
             <ConsentBarField value={consentBar} onChange={setConsentBar} />
             <CopyBlock label="Site code" value={siteSnippet(siteKey, site.environment, consentBar)} testId="setup-snippet" />
             <p className="text-xs text-app-muted">
-              This shows pop-ups{consentBar === 'none' ? '' : ' and the consent bar'}. Saving what people type into a pop-up form also needs visitor tracking, which is set up separately.
+              This shows pop-ups{consentBar === 'none' ? '' : ' and the consent bar'}.
               If the site has a Content Security Policy, it must allow this inline script, www.messign.com and the Messign API.
             </p>
           </>
@@ -329,6 +354,7 @@ function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
             )}
           </>
         )}
+        <PushFile origin={site.origin} />
         <SetupError error={issue.error} />
         {confirming ? (
           <Confirm text="The code now on your site stops working straight away, until you paste the new one." action="Replace the code" testId="setup-key-confirm"
@@ -473,6 +499,7 @@ export function WebsiteSetup({ id }: { id: string }): JSX.Element {
       <SiteCodeStep site={q.data} />
       <SwitchStep site={q.data} verified={verified} />
       <LiveStep key={q.data.mode} site={q.data} verified={verified} />
+      <WebsiteLook key={q.data.id} id={q.data.id} />
     </div>
   );
 }

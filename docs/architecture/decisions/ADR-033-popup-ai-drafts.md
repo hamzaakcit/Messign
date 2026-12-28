@@ -1,0 +1,12 @@
+# ADR-033: AI writes the words of a pop-up, and our own code makes the design
+
+- **Status:** Accepted (2026-12-24, WP-8K)
+- **Context:** The plan (§3.8) lets AI create a pop-up campaign as structured data that passes `validatePopupDesign`, as a draft only. A model that writes the whole design tree can produce a valid design that is still wrong: no close button, a consent text of its own, or a link that nobody asked for.
+- **Decision:**
+  1. **The model returns words and choices from short lists:** a name, one of five formats, one of four triggers, heading, text, button text, which of three fields to ask for, a code and a thank-you text. `buildDesign` turns them into a design with the builders the ready-made templates use, and the result still passes `validatePopupDesign`.
+  2. **Three things are never the model's.** The consent checkbox has our text and is present whenever an email address or phone number is asked for. There is always one close button. A link is the `https` address the marketer typed; it is not sent to the model.
+  3. **The rules of ADR-019 apply:** no customer data is read, the brief and the whole prompt are screened for personal data before the call, the call is metered against the tenant's AI budget, and no transaction is open while it runs.
+  4. **An answer is refused, not repaired,** when it holds personal data, a web address, markup or a placeholder, a number that is not in the brief, or a code that is not in the brief. An invented discount is a promise the shop never made. The admin sees the reason; nothing is saved.
+  5. **The result is a new campaign in `draft`**, its first version marked `created_via = 'ai_draft'`. It opens in the editor. Publishing and activating are the same separate steps as for any campaign. There is no approval queue as for message copy, because nothing runs from a draft pop-up.
+- **Consequences:** + every AI draft can be closed and has the right consent text, whatever the model writes; + the same limits as a hand-made campaign (once per visit). − Less variety: no images, columns, countdown or several steps; these are added in the editor. − A number written in words in the brief ("ten percent") and in digits in the answer is refused; the message says to use digits. − A false claim without a number or link in it is not detected. The person who publishes is the check for that.
+- **Not in v1:** changing an existing campaign with AI, AI variants for an A/B test, images.

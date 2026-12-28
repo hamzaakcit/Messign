@@ -2,6 +2,7 @@ import type { ConsentCommand, ConsentPolicyBody } from './schema.js';
 import type { ConsentCategory, ConsentRecord } from './cache.js';
 import type { ConsentSlot, PolicyFetch } from './runtime.js';
 import { BANNER_COPY, BANNER_LOCALES, type BannerCopy, type BannerLocale, type Decision } from './bannerCopy.js';
+import { policyTextFor } from './policyLanguages.js';
 
 /**
  * Public consent banner and preferences center. Framework-independent: it is
@@ -17,7 +18,7 @@ export interface BannerOptions {
   accent: string;
   compact: boolean;
   persistentControl: boolean;
-  /** Language of the bar's own labels. The policy text stays as the tenant wrote it. */
+  /** Language of the bar's own labels, and of the policy text where the tenant wrote one for it (`policyLanguages.ts`). */
   locale: BannerLocale;
 }
 
@@ -35,6 +36,12 @@ const THEMES = ['light', 'dark'] as const;
 /** `#rgb`, `#rrggbb`, or `#rrggbbaa`. Never a bare CSS keyword — avoids `inherit`/`unset` reaching the stylesheet unfiltered. */
 const ACCENT_RE = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3}([0-9a-fA-F]{2})?)?$/;
 
+/** The language a page asked for, or null when it named none the bar knows. */
+export function bannerLocaleOf(payload: unknown): BannerLocale | null {
+  const locale = payload && typeof payload === 'object' ? (payload as Record<string, unknown>).locale : null;
+  return (BANNER_LOCALES as readonly unknown[]).includes(locale) ? (locale as BannerLocale) : null;
+}
+
 export function parseBannerOptions(payload: unknown): BannerOptions {
   if (!payload || typeof payload !== 'object') return DEFAULTS;
   const raw = payload as Record<string, unknown>;
@@ -49,9 +56,7 @@ export function parseBannerOptions(payload: unknown): BannerOptions {
   const persistentControl = raw.persistentControl !== false;
   // Chosen only by the page. `<html lang>` is not consulted: a site that already
   // shows the English bar on a `lang="tr"` page must not change by itself.
-  const locale = (BANNER_LOCALES as readonly unknown[]).includes(raw.locale)
-    ? (raw.locale as BannerLocale)
-    : DEFAULTS.locale;
+  const locale = bannerLocaleOf(payload) ?? DEFAULTS.locale;
   return { placement, theme, accent, compact, persistentControl, locale };
 }
 
@@ -268,9 +273,9 @@ function shieldIcon(): SVGSVGElement {
   return svg;
 }
 
-/** The tenant's text is in the page's language as far as anyone here knows, not in the bar's. */
-function markPolicyLanguage(el: HTMLElement): void {
-  el.lang = document.documentElement.lang;
+/** Text the tenant did not mark is in the page's language as far as anyone here knows, not in the bar's. */
+function markPolicyLanguage(el: HTMLElement, lang: BannerLocale | null): void {
+  el.lang = lang ?? document.documentElement.lang;
 }
 
 function escapeForLabel(value: string): string {
@@ -279,15 +284,33 @@ function escapeForLabel(value: string): string {
   return value;
 }
 
-export async function mountConsentBanner(host: BannerHost, options: BannerOptions): Promise<void> {
-  const policy = await host.fetchPolicy();
+/** Waits before asking for the policy again. Together they outlast the server's one-minute limits. */
+const POLICY_RETRY_MS = [2_000, 15_000, 60_000];
+
+/** Without the policy there is no bar, and the visitor is never asked. So a refusal that may pass is tried again. */
+async function policyWithRetry(host: BannerHost): Promise<PolicyFetch> {
+  let policy = await host.fetchPolicy();
+  for (const delay of POLICY_RETRY_MS) {
+    if (policy.kind !== 'unavailable' || !policy.passing) break;
+    host.debug('consentBanner', { result: 'retry' });
+    // Up to a quarter longer, so that visitors refused together do not all come back together.
+    await new Promise<void>((resolve) => { setTimeout(resolve, delay * (1 + Math.random() / 4)); });
+    policy = await host.fetchPolicy();
+  }
+  return policy;
+}
+
+/** Shows the bar and gives back the way to change its language, or null when there is nothing to show. */
+export async function mountConsentBanner(host: BannerHost, options: BannerOptions): Promise<((locale: BannerLocale) => void) | null> {
+  const policy = await policyWithRetry(host);
   if (policy.kind !== 'published') {
     host.debug('consentBanner', { result: policy.kind === 'absent' ? 'unpublished' : 'unavailable' });
-    return;
+    return null;
   }
   const ui = new BannerUI(host, options, policy.policy);
   ui.render();
   host.onStorageChange(() => ui.render());
+  return (locale) => ui.setLocale(locale);
 }
 
 type View =
@@ -295,19 +318,33 @@ type View =
   | { kind: 'bar' }
   | { kind: 'storage-unavailable' };
 
+const SAVED_MS = 1500;
+/** Longer policy text is cut in the bar. The preferences center always has all of it. */
+const BAR_TEXT_MAX = 300;
+
 class BannerUI {
   private root: HTMLElement | null = null;
   private shadow: ShadowRoot | null = null;
   private lastFocus: Element | null = null;
-  private readonly copy: BannerCopy;
+  private copy: BannerCopy;
   private busy = false;
 
   constructor(
     private readonly host: BannerHost,
-    private readonly options: BannerOptions,
+    private options: BannerOptions,
     private readonly policy: ConsentPolicyBody,
   ) {
     this.copy = BANNER_COPY[options.locale];
+  }
+
+  /** A page that changes its language without reloading. An open preference center keeps its words until it is closed. */
+  setLocale(locale: BannerLocale): void {
+    if (locale === this.options.locale) return;
+    this.options = { ...this.options, locale };
+    this.copy = BANNER_COPY[locale];
+    const root = this.shadow?.querySelector<HTMLElement>('.ms-root');
+    if (root) root.lang = locale;
+    this.render();
   }
 
   private currentRecord(): ConsentRecord | null {
@@ -420,9 +457,10 @@ class BannerUI {
 
     const text = document.createElement('p');
     text.className = this.options.compact ? 'ms-text ms-compact' : 'ms-text';
-    const snippet = this.policy.policyText.length > 240 ? `${this.policy.policyText.slice(0, 240).trim()}…` : this.policy.policyText;
+    const policy = policyTextFor(this.policy.policyText, this.options.locale);
+    const snippet = policy.text.length > BAR_TEXT_MAX ? `${policy.text.slice(0, BAR_TEXT_MAX).trim()}…` : policy.text;
     text.textContent = escapeForLabel(snippet);
-    markPolicyLanguage(text);
+    markPolicyLanguage(text, policy.lang);
 
     const row = document.createElement('div');
     row.className = 'ms-row';
@@ -484,14 +522,19 @@ class BannerUI {
     this.setStatus(bar, savingText, 'neutral');
     await this.host.runCommand(command);
     this.busy = false;
+    if (!bar.isConnected) {
+      // The bar was drawn again while this was saving, in another language for example. Show the outcome there.
+      this.render();
+      return;
+    }
     for (const el of bar.querySelectorAll('button')) (el as HTMLButtonElement).disabled = false;
     const record = this.currentRecord();
     const essential = this.host.essentialDeniedInMemory() ? 'denied' : decisionOf(record, 'essential');
     if (essential === 'granted' && !record?.pending) {
-      // Saved. The bar stays until the next render (a reload, or another
-      // tab's storage event) so the confirmation is readable, then this
-      // installation's `view()` collapses it to the persistent control.
+      // Saved. The bar stays long enough to read the confirmation, then `view()` collapses it to the persistent
+      // control, so it does not keep covering the page or a pop-up.
       this.setStatus(bar, this.copy.saved, 'ok');
+      setTimeout(() => this.collapse(bar), SAVED_MS);
       return;
     }
     if (this.host.essentialDeniedInMemory() && !record) {
@@ -499,6 +542,14 @@ class BannerUI {
       return;
     }
     this.setStatus(bar, this.copy.notSaved, 'error');
+  }
+
+  private collapse(bar: HTMLElement): void {
+    // Already replaced, or the preference center is open: closing that renders again by itself.
+    if (!bar.isConnected || this.shadow?.querySelector('.ms-overlay')) return;
+    const hadFocus = bar.contains(this.shadow?.activeElement ?? null);
+    this.render();
+    if (hadFocus) this.shadow?.querySelector<HTMLElement>('.ms-fab')?.focus();
   }
 
   private async acceptAll(bar: HTMLElement): Promise<void> {
@@ -524,7 +575,7 @@ class BannerUI {
     // accessibility tree rather than relying on stacking order alone.
     live.style.visibility = 'hidden';
     live.setAttribute('aria-hidden', 'true');
-    const panel = new PreferencesPanel(this.host, this.policy, this.copy, () => {
+    const panel = new PreferencesPanel(this.host, this.policy, this.copy, this.options.locale, () => {
       this.closePreferences();
       this.render();
     });
@@ -562,6 +613,7 @@ class PreferencesPanel {
     private readonly host: BannerHost,
     private readonly policy: ConsentPolicyBody,
     private readonly copy: BannerCopy,
+    private readonly locale: BannerLocale,
     private readonly onDone: () => void,
   ) {}
 
@@ -598,8 +650,9 @@ class PreferencesPanel {
 
     const text = document.createElement('div');
     text.className = 'ms-policy';
-    text.textContent = this.policy.policyText;
-    markPolicyLanguage(text);
+    const policy = policyTextFor(this.policy.policyText, this.locale);
+    text.textContent = policy.text;
+    markPolicyLanguage(text, policy.lang);
 
     const form = document.createElement('div');
     form.setAttribute('data-testid', 'ms-category-list');

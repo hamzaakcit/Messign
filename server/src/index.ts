@@ -6,7 +6,6 @@ import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 
@@ -58,7 +57,7 @@ import { mountsEngage, mountsFrozenModules, mountsSeedRoutes } from './config/pr
 import { mountEngage } from './engage/index.js';
 import aiV2Router from './routes/knowledge-hub/ai-v2.js';
 import { optionalJwt } from './middleware/authMiddleware.js';
-import { createAiLimiter, createApiLimiter, createFloodLimiter, limitsFor } from './middleware/apiRateLimit.js';
+import { createAiLimiter, createApiLimiter, createFloodLimiter, createLoginLimiter, limitsFor } from './middleware/apiRateLimit.js';
 import { isEngageTenantOrg, tenantGuard } from './middleware/tenantGuard.js';
 import { responseTimer } from './middleware/responseTimer.js';
 import { initializeAuthRecords } from './services/initAuth.js';
@@ -69,7 +68,8 @@ import { mountHttpCors } from './config/httpCors.js';
 const app = express();
 const httpServer = createServer(app);
 
-// Behind Railway / reverse proxies: trust X-Forwarded-* so req.ip and JWT session fingerprint match real clients.
+// Behind Railway: trust X-Forwarded-* for the protocol and host. `req.ip` can still be a Railway address: to tell
+// visitors apart use `clientAddress` (engage/clientAddress.ts).
 if (process.env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
@@ -241,12 +241,7 @@ const isDev = process.env.NODE_ENV !== 'production' || process.env.E2E_TEST === 
 const apiLimits = limitsFor(isDev);
 // A flood cap per address first (before any token is verified); the per-person limit follows `optionalJwt` below.
 app.use('/api', createFloodLimiter(apiLimits));
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: isDev ? 100 : 10,
-  message: { error: 'Too many login attempts' },
-});
-app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/login', createLoginLimiter(isDev));
 
 app.use('/api', optionalJwt);
 // An engage tenant's token reaches sign-in and the engage API only; every Company-OS route is closed to it (ADR-017).
@@ -559,6 +554,8 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       const { quitSocketIoRedisClients } = await import('./services/socketIoRedisAdapter.js');
       await quitSocketIoRedisClients();
     } catch { /* best-effort */ }
+    // Messages being handed to a provider finish and are recorded; no new one is started (WP-42).
+    try { (await import('./engage/messaging/dispatcher.js')).stopDispatching(); } catch { /* best-effort */ }
     try { await stopJobQueue(); } catch { /* best-effort */ }
 
     try {

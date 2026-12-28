@@ -1,6 +1,6 @@
 # ADR-014: Journey results compare treatment with the holdout on mature customers, with a 95% interval, computed from the ledger on each request
 
-- **Status:** Accepted (2026-11-10, WP-21)
+- **Status:** Accepted (2026-11-10, WP-21). Point 3 changed on 2026-12-27: whether a difference is "significant" comes from the exact test of ADR-051 (less than 1 in 100 by chance), no longer from the interval. The interval stays as information.
 - **Context:** The pilot has to prove revenue uplift against a holdout (D-11: 10% of eligible customers get no message; the product vision measures "revenue per enrolled customer within the attribution window, treated vs holdout"). Two ways to get that wrong are common: comparing groups before the attribution window has closed (the groups then differ in how much time they had), and reporting a difference without its uncertainty (a 1-point lift on 100 customers is noise). Results also have to reconcile with the tables they come from, or nobody trusts them.
 - **Decision:**
   1. **Conversion** is at least one `order_completed` for the customer in the window after they entered the journey (`[entered_at, entered_at + window]`, inclusive), and not after the evaluation moment. Revenue is the sum of the orders' `total` (unreadable totals count as zero). The window is 24, 72 (default) or 168 hours; the attribution windows of the product vision (72 h for cart, 7 days for win-back) are the defaults for the two flagship journeys.

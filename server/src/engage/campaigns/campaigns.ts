@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { withEngageTenant } from '../db.js';
 import { currentSendMode, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, EMAIL_DOMAIN_ITEM, REQUIRED_READINESS, type SendMode } from '../messaging/gate.js';
-import { enroll } from '../journeys/enroll.js';
+import { enrollMany } from '../journeys/enroll.js';
 import { unsubscribeConfigProblems } from '../unsubscribe.js';
 import type { JourneyDefinition } from '../journeys/definition.js';
 import { JourneyConflictError, activateJourneyVersionOn, approveJourneyVersionOn, createJourneyOn } from '../journeys/journeys.js';
@@ -325,15 +325,11 @@ export async function enrollCampaign(orgId: string, campaignId: string, opts: En
       const audience = audienceOf(segDef, k.channel as CampaignChannel);
       const q = buildSegmentQuery(audience, orgId, at, { mode: 'ids', afterId: (k.last_profile_id as string | null) ?? null, limit: Math.max(limit, 1) });
       const ids = limit > 0 ? (await c.query<{ id: string }>(q.text, q.params)).rows.map((r) => r.id) : [];
-      let enrolled = 0; let skipped = 0;
-      const now = new Date();
-      for (const profileId of ids) {
-        const out = await enroll(c, orgId, {
-          journeyId: String(k.journey_id), versionId: active.id, profileId, kind: 'api', key: `campaign:${campaignId}:${profileId}`, requestHash: null,
-          payload: { campaign: campaignId }, enteredAt: at, definition: active.definition, now,
-        });
-        if ('id' in out) enrolled++; else skipped++;
-      }
+      const enrolled = await enrollMany(c, orgId, {
+        journeyId: String(k.journey_id), versionId: active.id, kind: 'api', requestHash: null,
+        payload: { campaign: campaignId }, enteredAt: at, definition: active.definition, now: new Date(), bulk: true,
+      }, ids, (profileId) => `campaign:${campaignId}:${profileId}`);
+      const skipped = ids.length - enrolled;
       const last = ids.at(-1) ?? null;
       const reachedCap = matched + ids.length >= maxRun;
       let truncated = false;
