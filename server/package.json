@@ -124,7 +124,7 @@
     "@types/uuid": "^9.0.8",
     "@types/web-push": "^3.6.4",
     "tsx": "^4.7.0",
-    "typescript": "^5.3.3",
+    "typescript": "^7.1.2",
     "vitest": "^4.0.18"
   }
 }
