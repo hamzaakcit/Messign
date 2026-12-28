@@ -270,7 +270,7 @@ function FormatWork({ format, lang, brand, onBrand }: { format: Format; lang: 'e
           <p className="gc-demo-owner" data-owner={page.owner.startsWith('Lucy') ? 'lucy' : 'engage'}>{t.work.tag} · {page.owner}</p>
           <Panel t={t} round={round} lang={lang} sample={sample} work={work} set={set} words={words} write={write} look={look} button={prepared.button}
             ideas={<Choices id="gc-xp-idea" label={t.work.ideaLabel} items={sampleIds} selected={sample} onSelect={(next) => { setSample(next); setWasReset(false); }}
-              names={{ ritual: t.samples.ritual.name, night: t.samples.night.name, runner: t.samples.runner.name }} />}
+              names={{ ritual: t.samples.ritual.name, night: t.samples.night.name, runner: t.samples.runner.name, knit: t.samples.knit.name }} />}
             reset={<button type="button" className="gc-xp-reset" onClick={reset}><RotateCcw size={15} aria-hidden />{t.work.reset}</button>} />
           <p className="gc-xp-status" role="status">{wasReset ? (branded && (hasOwnBrand(brand) || brand.tone !== 'idea') ? b.wasReset : t.work.wasReset) : emptyHeadline ? t.work.empty : format !== 'journey' && t.work.carries}</p>
         </div>

@@ -1,6 +1,7 @@
-import { mountCampaign, type CampaignFormat, type CampaignInstance, type LeadOutcome } from './popupPlacement.js';
+import { mountCampaign, type CampaignFormat, type CampaignInstance, type LeadOutcome, type PushOptInOutcome } from './popupPlacement.js';
 import { parsePopupDesignDocument } from './popupSchema.js';
 import { AUTO_TRIGGER_TYPES, createTriggerWatcher, NEVER_AUTO_TRIGGER_TYPES, type TriggerHost } from './popupTriggers.js';
+import type { PopupNode } from './popupSchema.js';
 import type { PopupPreviewWire } from './schema.js';
 
 /**
@@ -11,7 +12,7 @@ import type { PopupPreviewWire } from './schema.js';
  *
  * Interaction naming matches requirement §9's own list exactly, as five distinct event names reusing the
  * existing website-events pipeline (`enqueueEvent` in runtime.ts): `popup_impression`, `popup_click`,
- * `popup_dismiss`, `popup_open`, `popup_step` — not a parallel analytics system, the same consent gate,
+ * `popup_dismiss`, `popup_open`, `popup_step`, `popup_convert` — not a parallel analytics system, the same consent gate,
  * batching, retry and server-side dedup/validation every other tracked event already goes through.
  */
 
@@ -85,6 +86,19 @@ export interface PopupHost extends TriggerHost {
    * every try from one shown pop-up, so a retry after a lost reply cannot save the answers twice. */
   submitLead(campaignId: string, versionId: string, fields: Record<string, string | boolean>, submissionId: string): Promise<LeadOutcome>;
   newSubmissionId(): string;
+  /** Whether a pop-up with an `enable_push` button can lead anywhere for this browser now. Never asks for permission. */
+  canOfferPush(): Promise<boolean>;
+  /** The visitor pressed that button. Never rejects. */
+  enablePush(campaignId: string): Promise<PushOptInOutcome>;
+  /** The visitor closed an offer of notifications: no pop-up of this site offers them again for a while (ADR-048).
+   * Both are missing when the page still runs a script from before PX-08 with this newer file (ADR-028, point 7). */
+  restPush?(): void;
+  pushResting?(): boolean;
+}
+
+function offersPush(node: PopupNode): boolean {
+  const action = node.props.action as { type?: unknown } | undefined;
+  return action?.type === 'enable_push' || (node.children ?? []).some(offersPush);
 }
 
 /** True when `state` still satisfies every cap `caps` configures. An unconfigured cap (key absent, or not
@@ -161,6 +175,10 @@ async function refresh(host: PopupHost): Promise<void> {
     }
   }
 
+  // Asked once per pass and before the loop, so that the loop itself stays free of waiting (two passes can overlap).
+  const pushWanted = JSON.stringify(outcome.campaigns.map((c) => c.variants)).includes('"enable_push"');
+  const pushOffered = pushWanted && await host.canOfferPush();
+
   for (const wire of outcome.campaigns) {
     if (mounted.has(wire.campaignId) || pending.has(wire.campaignId)) continue;
     if (!isWithinFrequencyCaps(wire.frequencyCaps, host.getFrequencyState(wire.campaignId))) continue;
@@ -180,6 +198,11 @@ async function refresh(host: PopupHost): Promise<void> {
       host.debug('popups invalid document', { campaignId: wire.campaignId });
       continue;
     }
+    const forPush = offersPush(doc.root);
+    if (!pushOffered && forPush) {
+      host.debug('popups push not available', { campaignId: wire.campaignId });
+      continue;
+    }
 
     // Phase 8G arbitration: never show a second campaign over one already on the page. Priority ordering
     // (highest first, enforced server-side in popupPublic.ts) means that among several campaigns whose
@@ -189,11 +212,13 @@ async function refresh(host: PopupHost): Promise<void> {
     const suppressAfterDismiss = wire.frequencyCaps.suppressAfterDismiss === true;
     const suppressAfterConversion = wire.frequencyCaps.suppressAfterConversion === true;
     const mount = (): void => {
+      if (forPush && host.pushResting?.()) return; // another offer was closed while this one waited for its trigger
       if (placeTaken(variant.format as CampaignFormat)) {
         host.debug('popups arbitration skipped a lower-priority campaign', { campaignId: wire.campaignId });
         return;
       }
       const submissionId = host.newSubmissionId();
+      let subscribed = false;
       const attribution = { campaignId: wire.campaignId, versionId: variant.versionId, variantId: variant.variantId };
       const instance = mountCampaign(
         { campaignId: wire.campaignId, versionId: variant.versionId, format: variant.format as CampaignFormat, designDocument: doc },
@@ -206,19 +231,32 @@ async function refresh(host: PopupHost): Promise<void> {
           onDismiss: () => {
             mounted.delete(wire.campaignId);
             if (suppressAfterDismiss) host.recordSuppression(wire.campaignId);
+            if (forPush && !subscribed) host.restPush?.();
             host.reportEvent('popup_dismiss', 'analytics', attribution);
           },
           onAction: (action, _node, fields) => {
             const type = typeof action.type === 'string' ? action.type : 'unknown';
+            // Closing is not a click: `onDismiss` reports it.
             const name = type === 'next_step' || type === 'previous_step' ? 'popup_step' : 'popup_click';
-            host.reportEvent(name, 'analytics', { ...attribution, action: type });
+            if (type !== 'close') host.reportEvent(name, 'analytics', { ...attribution, action: type });
             if (type !== 'submit_form') return undefined;
             return host.submitLead(wire.campaignId, variant.versionId, fields ?? {}, submissionId).then((outcome) => {
               // Only a saved answer is a conversion: a visitor whose answers were lost is asked again.
-              if (outcome === 'saved' && suppressAfterConversion) host.recordSuppression(wire.campaignId);
+              if (outcome === 'saved') {
+                host.reportEvent('popup_convert', 'analytics', attribution);
+                if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
+              }
               return outcome;
             });
           },
+          onEnablePush: () => host.enablePush(wire.campaignId).then((outcome) => {
+            if (outcome === 'subscribed') {
+              subscribed = true;
+              host.reportEvent('popup_convert', 'analytics', attribution);
+              if (suppressAfterConversion) host.recordSuppression(wire.campaignId);
+            }
+            return outcome;
+          }),
         },
       );
       mounted.set(wire.campaignId, instance);

@@ -62,7 +62,7 @@ Vite copies real files from `client/public/sdk/v1/` into `client/dist/sdk/v1/`. 
 
 The live `text/html` response on `https://www.messign.com/sdk/v1/loader.js` is the current production deployment. That deployment was built before these files existed, and its rewrite sent the miss to `index.html`. The files are not on the domain until a deployment that contains this build is approved.
 
-`/sdk/v1/loader.js` is cached for five minutes (`public, max-age=300, must-revalidate`). The hashed runtime is cached for one year and marked immutable. Source maps are not generated. The customer snippet does not change when the runtime hash changes.
+`/sdk/v1/loader.js` is cached for five minutes (`public, max-age=300, must-revalidate`). The hashed runtime and the hashed pop-up chunk are cached for one year and marked immutable. `messign-popups.js` is the newest chunk under a fixed name, never kept without asking; a runtime loads it when a deploy has removed its own (ADR-028). Source maps are not generated. The customer snippet does not change when the runtime hash changes.
 
 The production build compiles in `https://server-production-7283.up.railway.app`. `SDK_ENV=development` compiles in `http://127.0.0.1:3001` and writes `client/public/sdk/v1-dev/` instead. A production build deletes that development directory so it is not published. A page cannot pass an API origin. The browser sets `Origin` itself. The resolve request uses `credentials: "omit"` and does not send cookies or an `Authorization` header.
 

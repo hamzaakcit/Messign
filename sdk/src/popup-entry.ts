@@ -8,6 +8,9 @@ import { initPopups, previewPopup, refreshPopups } from './popup.js';
  * `loader.js`'s own technique for the main runtime) and calls back into it through this one global.
  * `preview` (added for the admin preview-on-site feature) shares this same chunk rather than a second
  * one — it is the same renderer, just a different, much smaller host.
+ *
+ * Just after a deploy, the runtime of the release before can load this file (`POPUP_CHUNK_CURRENT` in runtime.ts). Add to the
+ * global and to `PopupHost`; do not rename or require anything new without a default.
  */
 declare global {
   interface Window {

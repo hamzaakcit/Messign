@@ -10,6 +10,7 @@ const KEY = `msk_abcd1234_${'k'.repeat(43)}`;
 const BROWSER = `mbt_${'b'.repeat(43)}`;
 const CODE = `msv_${'c'.repeat(43)}`;
 const future = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
+const READ_LOOK = { background: '#fff8f0', text: '#222222', accent: '#ff8000', button: '#c8102e', buttonText: '#ffffff', corners: 'round', font: 'elegant', logoUrl: null, iconUrl: 'https://cdn.shop.com/icon.png' };
 const original = globalThis.fetch;
 
 interface Site { [k: string]: unknown; status: string; mode: string; browsers: Array<{ id: string; label: string | null; createdAt: string; revokedAt: string | null }>; verificationExpiresAt: string | null; challengeExpiresAt: string | null; keys: unknown[] }
@@ -18,6 +19,7 @@ let site: Site | null;
 let environment: string | null | undefined;
 let calls: Call[];
 let override: ((path: string, method: string) => Response | undefined) | null;
+let look: unknown;
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 function siteOf(over: Partial<Site> = {}): Site {
@@ -29,7 +31,7 @@ function siteOf(over: Partial<Site> = {}): Site {
 const activeKey = (over: Record<string, unknown> = {}) => ({ id: 'k1', prefix: 'msk_abcd1234', createdAt: future(-1), revokedAt: null, lastUsedAt: null, ...over });
 
 beforeEach(() => {
-  site = null; environment = 'production'; calls = []; override = null;
+  site = null; environment = 'production'; calls = []; override = null; look = null;
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input).replace(/^.*\/engage\/website/, '');
     const method = init?.method ?? 'GET';
@@ -41,6 +43,8 @@ beforeEach(() => {
     if (path === '/installations') { site = siteOf(); return json(site, 201); }
     if (!site) return json({ error: 'Installation not found', code: 'not_found' }, 404);
     if (path === `/installations/${ID}`) return json(site);
+    if (path.endsWith('/brand-look/read')) return json({ look: READ_LOOK, found: { colors: true, font: true, logo: false } });
+    if (path.endsWith('/brand-look')) { if (method === 'PUT') look = (JSON.parse(String(init!.body)) as { look: unknown }).look; return json({ look }); }
     if (path.endsWith('/verification')) {
       site.challengeExpiresAt = future(1);
       return json({ challengeToken: CODE, expiresAt: future(1), dnsName: '_messign-site.www.shop.com', dnsValue: `messign-site-verify=${CODE}`, fileUrl: 'https://www.shop.com/.well-known/messign-site.txt' }, 201);
@@ -136,6 +140,7 @@ describe('adding a website', () => {
 
     fireEvent.click(screen.getByTestId('setup-key-create'));
     expect((await screen.findByTestId('setup-snippet')).textContent).toBe(siteSnippet(KEY, 'production'));
+    expect(screen.getByTestId('setup-push-download')).toHaveAttribute('download', 'messign-push-sw.js');
 
     fireEvent.click(screen.getByTestId('setup-turn-on'));
     expect(await screen.findByTestId('setup-turn-off')).toBeInTheDocument();
@@ -315,5 +320,34 @@ describe('website setup', () => {
     await screen.findByTestId('setup-go-test');
     fireEvent.click(screen.getByTestId('website-area-popups'));
     await waitFor(() => expect(screen.queryByTestId('popups-test-mode')).toBeNull());
+  });
+});
+
+describe('the look of the website', () => {
+  it('is proposed from the site, and saved only after a person says so', async () => {
+    await openSetup({ status: 'active', verificationExpiresAt: future(30) });
+    fireEvent.click(await screen.findByTestId('look-read'));
+    expect(await screen.findByTestId('look-found')).toHaveTextContent('This is a guess from your home page');
+    expect(screen.getByTestId('look-state')).toHaveTextContent('Not saved');
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+    fireEvent.change(screen.getByTestId('look-accent'), { target: { value: '#123456' } });
+    fireEvent.change(screen.getByTestId('look-font'), { target: { value: 'friendly' } });
+    fireEvent.click(screen.getByTestId('look-save'));
+    await waitFor(() => expect(screen.getByTestId('look-state')).toHaveTextContent('Saved'));
+    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ look: { ...READ_LOOK, accent: '#123456', font: 'friendly' } });
+    fireEvent.click(screen.getByTestId('look-forget'));
+    await waitFor(() => expect(screen.getByTestId('look-state')).toHaveTextContent('Not set'));
+  });
+
+  it('can be filled in by hand when the site cannot be read', async () => {
+    override = (path) => (path.endsWith('/brand-look/read') ? json({ error: 'x', code: 'site_unreadable' }, 422) : undefined);
+    await openSetup({ status: 'active', verificationExpiresAt: future(30) });
+    fireEvent.click(await screen.findByTestId('look-read'));
+    expect(await screen.findByText(/could not read this website/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('look-manual'));
+    expect(screen.getByTestId('look-preview')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('look-undo'));
+    expect(screen.queryByTestId('look-preview')).not.toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
   });
 });

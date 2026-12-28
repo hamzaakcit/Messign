@@ -83,6 +83,8 @@ interface OpenOptions {
   /** An inline script that runs before the loader, as a page would write it. */
   before?: string;
   storageBlocked?: boolean;
+  /** Waits run a hundred times faster. */
+  fast?: boolean;
 }
 
 function open(handler: (call: Call) => Response | Promise<Response>, options: OpenOptions = {}): Page {
@@ -98,7 +100,9 @@ function open(handler: (call: Call) => Response | Promise<Response>, options: Op
       if (options.storageBlocked) {
         Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
       }
-      window.setTimeout = globalThis.setTimeout.bind(globalThis);
+      window.setTimeout = (options.fast
+        ? (fn: () => void, ms = 0) => globalThis.setTimeout(fn, ms / 100)
+        : globalThis.setTimeout.bind(globalThis)) as typeof window.setTimeout;
       window.clearTimeout = globalThis.clearTimeout.bind(globalThis);
       const cryptoHost = window as unknown as { crypto?: { randomUUID?: () => string } };
       if (typeof cryptoHost.crypto?.randomUUID !== 'function') {
@@ -201,6 +205,46 @@ describe('public consent banner', () => {
     expect(liveRoot(page)?.children.length ?? 0).toBe(0);
   });
 
+  it('asks for the policy again after a refusal, and then shows the bar in the language last asked for', async () => {
+    const refusals: Array<() => Response> = [
+      () => { throw new TypeError('Failed to fetch'); }, // a refused preflight, as the page sees it
+      () => json(429, { error: 'Rate limit exceeded', code: 'rate_limited' }),
+      () => json(503, {}),
+    ];
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === POLICY) return refusals.shift()?.() ?? json(200, policy());
+      throw new Error(`unexpected ${call.url}`);
+    }, { fast: true });
+    init(page);
+    messign(page.window)('consentBanner', { locale: 'en' });
+    messign(page.window)('consentBanner', { locale: 'tr' });
+    await until(() => byTestId(page, 'ms-accept-all') !== null);
+    expect(refusals).toHaveLength(0);
+    await until(() => byTestId(page, 'ms-accept-all')?.textContent === BANNER_COPY.tr.acceptAll);
+    expect(page.window.document.querySelectorAll('[data-messign-consent]')).toHaveLength(1);
+  });
+
+  it('gives up after four tries, and does not repeat an answer that will not change', async () => {
+    for (const [status, body, tries] of [
+      [429, { code: 'rate_limited' }, 4],
+      [401, { code: 'invalid_site_key' }, 1],
+      [404, { code: 'policy_unpublished' }, 1],
+      [200, { version: 'x' }, 1],
+    ] as const) {
+      const page = open((call) => {
+        if (pathOf(call) === RESOLVE) return json(200, NONE);
+        if (pathOf(call) === POLICY) return json(status, body);
+        throw new Error(`unexpected ${call.url}`);
+      }, { fast: true });
+      init(page);
+      messign(page.window)('consentBanner');
+      await new Promise((resolve) => { setTimeout(resolve, 1_300); });
+      expect(page.calls.filter((call) => pathOf(call) === POLICY), String(status)).toHaveLength(tries);
+      expect(byTestId(page, 'ms-accept-all')).toBeNull();
+    }
+  });
+
   it('shows only the persistent control when a current-version decision already exists', async () => {
     const page = open((call) => {
       if (pathOf(call) === RESOLVE) return json(200, NONE);
@@ -255,6 +299,23 @@ describe('public consent banner', () => {
       { category: 'personalization', decision: 'granted' },
       { category: 'website_marketing', decision: 'granted' },
     ]);
+  });
+
+  it('gets out of the way once the choice is saved, leaving the control to change it', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === POLICY) return json(200, policy());
+      return json(200, { receiptId: RECEIPT, recordedAt: EXPIRES });
+    });
+    init(page);
+    await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+    messign(page.window)('consentBanner');
+    await until(() => byTestId(page, 'ms-accept-all') !== null);
+    click(byTestId(page, 'ms-accept-all'));
+    await until(() => stored(page, CONSENT_KEY)?.receiptId === RECEIPT);
+    expect(byTestId(page, 'ms-accept-all')).not.toBeNull();
+    await until(() => byTestId(page, 'ms-accept-all') === null);
+    expect(page.window.document.querySelector('[data-messign-consent]')!.shadowRoot!.querySelector('.ms-fab')).not.toBeNull();
   });
 
   it('reject non-essential denies optional categories but discloses the essential grant needed to remember it', async () => {
@@ -421,7 +482,7 @@ function shop(call: Call): Response {
   return json(200, { receiptId: RECEIPT, recordedAt: EXPIRES });
 }
 
-async function openBanner(payload?: unknown, options: OpenOptions = {}, handler = shop): Promise<Page> {
+async function openBanner(payload?: unknown, options: OpenOptions = {}, handler: (call: Call) => Response | Promise<Response> = shop): Promise<Page> {
   const page = open(handler, options);
   init(page);
   await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
@@ -505,6 +566,59 @@ describe('consent banner language', () => {
     expect(dialog.querySelector<HTMLElement>('.ms-policy')!.lang).toBe('de');
     // Uppercased by the stylesheet: under Turkish rules the name would read MESSİGN.
     expect(liveRoot(page)!.querySelector<HTMLElement>('.ms-badge span')!.lang).toBe('en');
+  });
+
+  const TR = 'Seçiminizi bu tarayıcıda saklarız.';
+  const EN = 'We keep your choice in this browser.';
+  const bilingual = (call: Call): Response => (pathOf(call) === POLICY ? json(200, policy({ policyText: `[tr]\n${TR}\n\n[en]\n${EN}` })) : shop(call));
+
+  it.each([['en', EN], ['tr', TR]])('shows the %s policy text in the bar and in the preferences', async (locale, text) => {
+    const page = await openBanner({ locale }, { lang: 'de' }, bilingual);
+    const shown = liveRoot(page)!.querySelector<HTMLElement>('.ms-text')!;
+    expect(shown.textContent).toBe(text);
+    expect(shown.lang).toBe(locale);
+    const full = (await openDialog(page)).querySelector<HTMLElement>('.ms-policy')!;
+    expect(full.textContent).toBe(text);
+    expect(full.lang).toBe(locale);
+  });
+
+  it('cuts a text over 300 characters in the bar and keeps all of it in the preferences', async () => {
+    const long = `${'a'.repeat(299)}bcd`;
+    const page = await openBanner({}, {}, (call) => (pathOf(call) === POLICY ? json(200, policy({ policyText: long })) : shop(call)));
+    expect(liveRoot(page)!.querySelector('.ms-text')!.textContent).toBe(`${'a'.repeat(299)}b…`);
+    expect((await openDialog(page)).querySelector('.ms-policy')!.textContent).toBe(long);
+  });
+
+  it('follows a page that changes its language without reloading, with one bar and one policy request', async () => {
+    const page = await openBanner({ locale: 'tr' }, {}, bilingual);
+    messign(page.window)('consentBanner', { locale: 'en' });
+    await until(() => byTestId(page, 'ms-accept-all')?.textContent === 'Accept all');
+    expect(liveRoot(page)!.querySelector('.ms-text')!.textContent).toBe(EN);
+    expect(hostOf(page).shadowRoot!.querySelector<HTMLElement>('.ms-root')!.lang).toBe('en');
+    expect(page.window.document.querySelectorAll('[data-messign-consent]')).toHaveLength(1);
+    expect(page.calls.filter((call) => pathOf(call) === POLICY)).toHaveLength(1);
+  });
+
+  it.each([[undefined], [{}], [{ locale: 'de' }]])('keeps the language on a second call with %j', async (payload) => {
+    const page = await openBanner({ locale: 'tr' }, {}, bilingual);
+    messign(page.window)('consentBanner', payload);
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(byTestId(page, 'ms-accept-all')?.textContent).toBe('Tümünü kabul et');
+  });
+
+  it('closes the redrawn bar when a choice was still being saved as the language changed', async () => {
+    let answer: (response: Response) => void = () => {};
+    const page = await openBanner({ locale: 'tr' }, {}, (call) => {
+      if (call.init.method === 'POST' && pathOf(call) !== RESOLVE) return new Promise<Response>((resolve) => { answer = resolve; });
+      return bilingual(call);
+    });
+    click(byTestId(page, 'ms-accept-all'));
+    await until(() => page.calls.some((call) => call.init.method === 'POST' && pathOf(call) !== RESOLVE));
+    messign(page.window)('consentBanner', { locale: 'en' });
+    await until(() => byTestId(page, 'ms-accept-all')?.textContent === 'Accept all');
+    answer(json(200, { receiptId: RECEIPT, recordedAt: EXPIRES }));
+    await until(() => liveRoot(page)!.querySelector('.ms-fab') !== null);
+    expect(liveRoot(page)!.querySelector('.ms-fab')!.getAttribute('aria-label')).toBe('Privacy preferences');
   });
 
   it('reports saving, withdrawal, and the persistent control in Turkish', async () => {

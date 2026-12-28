@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
+import { applyBrandLook, loadBrandLook } from './brandLook.js';
 import { WebsiteError } from './errors.js';
 import { loadInstallationOrigin } from './pushCampaigns.js';
 import { parseAudienceRule, type AudienceRule } from './pushAudience.js';
@@ -265,6 +266,8 @@ export interface CreatePopupCampaignInput {
   frequencyCaps?: unknown;
   priority?: unknown;
   designDocument?: unknown;
+  /** True for a template and for a new pop-up: it starts with the website's saved look (brandLook.ts), if there is one. */
+  useBrandLook?: unknown;
 }
 export interface SaveDraftInput { format?: unknown; designDocument?: unknown; expectedRevision?: unknown; expectedDraftId?: unknown }
 export interface UpdatePopupSettingsInput { audienceRule?: unknown; trigger?: unknown; frequencyCaps?: unknown; priority?: unknown }
@@ -296,7 +299,7 @@ export interface PopupCampaignView {
 }
 
 export async function createPopupCampaign(
-  orgId: string, installationId: string, raw: CreatePopupCampaignInput,
+  orgId: string, installationId: string, raw: CreatePopupCampaignInput, createdVia: 'manual' | 'ai_draft' = 'manual',
 ): Promise<PopupCampaignView> {
   return withEngageTenant(orgId, async (c) => {
     await loadInstallationOrigin(c, orgId, installationId);
@@ -307,7 +310,9 @@ export async function createPopupCampaign(
     const trigger = parsePopupTrigger(raw.trigger);
     const frequencyCaps = parsePopupFrequencyCaps(raw.frequencyCaps);
     const priority = parsePopupPriority(raw.priority);
-    const designDocument = validateDesignDocument(raw.designDocument);
+    const plain = validateDesignDocument(raw.designDocument);
+    const look = raw.useBrandLook === true ? await loadBrandLook(c, orgId, installationId) : null;
+    const designDocument = look ? applyBrandLook(plain, look) : plain;
 
     const inserted = await c.query<{ id: string }>(
       `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name, audience_rule, trigger, frequency_caps, priority)
@@ -321,9 +326,9 @@ export async function createPopupCampaign(
     );
     const variantId = variant.rows[0]!.id;
     await c.query(
-      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, variant_id, version, format, design_document)
-       VALUES ($1, $2, $3, 1, $4, $5::jsonb)`,
-      [orgId, campaignId, variantId, format, JSON.stringify(designDocument)],
+      `INSERT INTO engage.website_popup_campaign_versions (organization_id, campaign_id, variant_id, version, format, design_document, created_via)
+       VALUES ($1, $2, $3, 1, $4, $5::jsonb, $6)`,
+      [orgId, campaignId, variantId, format, JSON.stringify(designDocument), createdVia],
     );
     logInfo('website popup campaign lifecycle', { organizationId: orgId, installationId, campaignId, transition: 'created' });
     return loadCampaignView(c, orgId, campaignId);

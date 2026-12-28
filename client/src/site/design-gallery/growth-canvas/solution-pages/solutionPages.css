@@ -1,0 +1,84 @@
+/* The Solutions pages. Glass, light screens and message drawings come from product.css, demo.css and each channel's own
+   file; this one adds the switch, the pictures and the rows those pages do not have. */
+.gc-sl h4 { font-size: 13px; font-weight: 800; }
+.gc-shell .gc-sl a:focus-visible { outline: 2px solid #9fc0ff; outline-offset: 3px; }
+.gc-sl-hero h1 { max-inline-size: 14ch; }
+.gc-sl-back { min-block-size: 44px; margin-block-end: 4px; }
+.gc-sl-about { margin-block-start: 10px !important; color: var(--gc-muted); font-size: 13px; }
+
+/* The industry switch: one compact row, a small picture and a name each. */
+.gc-sl-switch { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; max-inline-size: 560px; margin-block-start: 22px; padding: 3px; border: 1px solid var(--lg-line); border-radius: 14px; background: rgba(255, 255, 255, .07); }
+.gc-sl-switch > * { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 10px; align-items: center; min-block-size: 48px; padding: 5px 8px 5px 5px; border-radius: 11px; color: #c4cfec; font-size: 13px; font-weight: 760; line-height: 1.17; text-align: start; }
+.gc-sl-switch > *:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.gc-sl-switch > :is([aria-pressed=true], [aria-current=page]) { background: #dbe7ff; color: #0f2a66; }
+.gc-shell .gc-sl .gc-sl-switch > *:focus-visible { outline: 2px solid #9fc0ff; outline-offset: 3px; }
+.gc-sl-switch img { display: block; inline-size: 36px; block-size: 36px; border-radius: 8px; object-fit: cover; }
+
+.gc-sl-figure { position: relative; margin: 0; min-inline-size: 0; }
+.gc-sl-picture { display: block; inline-size: 100%; block-size: clamp(280px,36vw,520px); border: 1px solid var(--lg-line); border-radius: 22px; object-fit: cover; object-position: 50% 40%; box-shadow: var(--lg-shadow); animation: gc-reveal 260ms ease-out; }
+.gc-sl-figure figcaption { position: absolute; inset: auto 12px 12px; inline-size: fit-content; max-inline-size: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; background: rgba(11, 12, 34, .88); color: #f2f5ff; font-size: 12px; font-weight: 700; }
+
+/* A message on its light screen. */
+.gc-sl-message { inline-size: 100%; align-content: start; }
+.gc-shell .gc-sl-message .gc-mail > img { aspect-ratio: 5 / 2; }
+.gc-sl-chat { overflow: hidden; border-radius: 12px; }
+.gc-sl-message .gc-push-note { inline-size: min(100%,380px); justify-self: center; }
+.gc-sl-message .gc-push-action { display: grid; place-items: center; }
+.gc-shell .gc-sl-message .gc-push-note img { aspect-ratio: 3 / 1; }
+.gc-sl-message .gc-site-window { inline-size: 100%; }
+
+.gc-sl-board { align-items: center; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.gc-sl-board > .gc-sl-message { animation: gc-reveal 260ms ease-out; }
+.gc-sl-board h3 { margin-block: 24px 10px; }
+.gc-sl-plays { display: grid; counter-reset: play; }
+.gc-sl-plays li { counter-increment: play; display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 1px 12px; padding-block: 11px; border-block-start: 1px solid var(--lg-line); font-size: 14px; }
+.gc-sl-plays li::before { content: counter(play); grid-row: span 2; display: grid; place-items: center; inline-size: 26px; block-size: 26px; border: 1px solid rgba(159, 192, 255, .6); border-radius: 50%; color: var(--gc-blue); font-size: 12px; font-weight: 800; }
+.gc-sl-plays span { color: var(--gc-muted); font-size: 13px; }
+
+/* One campaign in three places. Every picture box has the same height. */
+.gc-sl-pieces, .gc-sl-moments { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.gc-sl-pieces li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gc-sl-piece { display: grid; place-items: center; inline-size: 100%; min-block-size: 456px; margin-block-end: 12px; padding: 14px; overflow: hidden; border-radius: 12px; background: #eef3fc; color: #111e36; }
+.gc-sl-piece .gc-site-window { inline-size: 100%; }
+.gc-shell .gc-sl-piece .gc-mail > img { aspect-ratio: 16 / 9; }
+
+/* The three pictures start on one line, however long the words over them are. */
+.gc-sl-moments li { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 8px; align-content: start; }
+.gc-sl-moments h3 { display: flex; gap: 10px; align-items: center; }
+.gc-sl-moments h3 span { display: grid; place-items: center; flex: 0 0 26px; block-size: 26px; border-radius: 50%; background: #dbe7ff; color: #0f2a66; font-size: 12px; }
+.gc-sl-moments .gc-demo-screen { margin-block-start: 6px; align-self: start; }
+.gc-sl-store { gap: 0; padding: 0; overflow: hidden; background: #fff; }
+.gc-sl-store img { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.gc-sl-store > p:last-child { display: grid; gap: 2px; padding: 12px 16px 14px; font-size: 14px; }
+.gc-sl-store > p:last-child span { color: #0f5c31; font-size: 13px; font-weight: 700; }
+.gc-shell .gc-sl [data-idea=knit] .gc-push-note > img { object-position: 50% 42%; }
+
+.gc-sl-play .gc-demo-controls { justify-items: stretch; align-content: start; }
+.gc-sl-play h3 { font-size: clamp(20px,2vw,26px); letter-spacing: -.03em; }
+.gc-sl-needs { display: grid; gap: 10px; }
+.gc-sl-play .gc-link { justify-self: start; min-block-size: 44px; }
+
+.gc-sl-goals { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.gc-sl-goals li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.gc-sl-goals h3 { font-size: clamp(20px,2vw,26px); letter-spacing: -.03em; }
+.gc-sl-goals .gc-link { min-block-size: 44px; margin-block-start: auto; }
+.gc-sl-also { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; margin-block-start: 26px; padding-block-start: 14px; border-block-start: 1px solid var(--lg-line); }
+.gc-sl-also p { color: var(--gc-muted); font-size: 13px; font-weight: 760; }
+.gc-sl-also .gc-link { min-block-size: 44px; }
+.gc-sl-close .gc-pp-close { margin-block-start: 0; }
+
+@media(max-width: 1099px) {
+  .gc-sl-pieces { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .gc-sl-pieces li:last-child { grid-column: 1 / -1; }
+  .gc-sl-pieces li:last-child .gc-sl-piece { min-block-size: 0; }
+}
+@media(max-width: 899px) {
+  .gc-sl-board, .gc-sl-moments { grid-template-columns: minmax(0,1fr); }
+  .gc-sl-picture { block-size: clamp(220px,52vw,400px); }
+}
+@media(max-width: 599px) {
+  .gc-sl-pieces, .gc-sl-goals { grid-template-columns: minmax(0,1fr); }
+  .gc-sl-piece { min-block-size: 0; }
+  .gc-sl-figure figcaption { position: static; margin-block-start: 8px; padding: 0; border-radius: 0; background: none; color: var(--gc-muted); font-weight: 500; font-size: 13px; }
+  .gc-sl-switch > * { grid-template-columns: minmax(0,1fr); justify-items: center; gap: 5px; padding: 6px 4px; font-size: 12px; text-align: center; overflow-wrap: anywhere; }
+}

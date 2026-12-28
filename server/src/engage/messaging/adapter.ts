@@ -13,7 +13,7 @@ export interface AdapterCapabilities {
   /** True when the route works for Turkish domestic traffic (links blocked from abroad on some SMS routes). */
   domesticTr: boolean;
   deliveryReports: boolean;
-  /** Provider rate limit, messages per second (informational until the rate-limited dispatcher exists). */
+  /** Messages per second an account may hand over when its config has no `max_per_second` (pace.ts). */
   maxTps: number;
 }
 
@@ -70,6 +70,8 @@ export interface NormalizedError {
   code: string;
   /** The provider says the recipient has stopped this channel for the business: record an opt-out. */
   optOut?: boolean;
+  /** The provider refused because the account sends too fast or reached a quota: the whole account pauses, not only this message. */
+  throttled?: boolean;
 }
 
 export class AdapterError extends Error {

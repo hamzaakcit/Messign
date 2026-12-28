@@ -33,6 +33,6 @@ export function SectionLink({ route, children }: { route: PublicRouteId; childre
   const locale = useLocale();
   const destination = useContext(LinkResolverContext)(route, locale);
   // A destination that is only an anchor on this homepage has no separate page to open, so the section offers no link to itself.
-  if (!destination || /\/growth#/.test(destination)) return null;
+  if (!destination || /^\/[^/]+\/#/.test(destination)) return null;
   return <Link className="gc-link" to={destination}>{children}<ArrowRight size={17} aria-hidden /></Link>;
 }

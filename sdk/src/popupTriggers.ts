@@ -138,22 +138,30 @@ function returningVisitorWatcher(host: TriggerHost): Watcher {
   };
 }
 
-/** Turns a simple glob (`*` = any run of characters, everything else literal) into a `RegExp`, the same
- * semantics the server's `pushAudience.ts#globToLike` gives SQL `LIKE`, just compiled for `RegExp.test`
- * instead since this runs in the browser against `location.href`, not in a SQL WHERE clause. */
-function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp(`^${escaped}$`);
+/** `*` matches any run of characters, everything else is literal: the same as the server's `pushAudience.ts#globMatches`,
+ * and like there not a `RegExp`, which takes seconds on a few `*`s and a long address. */
+function globMatches(pattern: string, value: string): boolean {
+  const pieces = pattern.split('*');
+  const first = pieces.shift()!;
+  if (pieces.length === 0) return value === pattern;
+  const last = pieces.pop()!;
+  if (!value.startsWith(first)) return false;
+  let from = first.length;
+  for (const piece of pieces) {
+    const at = value.indexOf(piece, from);
+    if (at === -1) return false;
+    from = at + piece.length;
+  }
+  return value.length - last.length >= from && value.endsWith(last);
 }
 
 /** `specific_url`: fires immediately if the current URL already matches `pattern`; otherwise never fires
  * on this page (an SPA route change re-triggers campaign evaluation via `refreshPopups`, which re-runs
  * this check against the new URL). */
 function specificUrlWatcher(pattern: string, host: TriggerHost): Watcher {
-  const re = globToRegExp(pattern);
   return {
     start(fire) {
-      if (re.test(host.currentUrl())) fire();
+      if (globMatches(pattern, host.currentUrl())) fire();
       return () => {};
     },
   };

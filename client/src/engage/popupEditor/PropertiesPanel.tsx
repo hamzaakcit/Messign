@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
@@ -159,9 +159,9 @@ function GenericField({
 }
 
 function RegistryFields({
-  type, props, setProp, setPropThrottled, installationId,
+  type, isRoot, props, setProp, setPropThrottled, installationId,
 }: {
-  type: string; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
+  type: string; isRoot: boolean; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
   setPropThrottled: (key: string, value: unknown) => void; installationId: string;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
@@ -176,15 +176,18 @@ function RegistryFields({
         // is left out entirely, not shown disabled — e.g. `countdown.expiredMessage` only appears once
         // `expiredBehavior` is actually `show_message`. The sibling being checked is always a required
         // field (present on every node of this type), so reading it directly off `props` is exact.
-        const groupFields = fields.filter((f) => f.group === group && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
+        const groupFields = fields.filter((f) => f.group === group && (isRoot || !f.rootOnly) && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
         if (groupFields.length === 0) return null;
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
             {groupFields.map((field) => (
-              <GenericField
-                key={field.key} field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
-                testIdBase={`prop-${type}`} installationId={installationId}
-              />
+              <div key={field.key}>
+                <GenericField
+                  field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
+                  testIdBase={`prop-${type}`} installationId={installationId}
+                />
+                {field.hint && <p className="mt-1 text-xs text-app-muted">{field.hint}</p>}
+              </div>
             ))}
           </PropertyGroup>
         );
@@ -316,7 +319,25 @@ function ResponsiveSection({
   );
 }
 
+/**
+ * The fields save when they lose focus, but a press on something draggable (a layer, a component on the canvas) leaves
+ * the focus where it is in Chrome. The click then selects the other component, and what was typed is gone. So the field
+ * is left here first: in the capture phase, before Craft and the layers panel handle the press.
+ */
+function useCommitBeforeLeaving(): void {
+  useEffect(() => {
+    const leaveField = (e: MouseEvent): void => {
+      const field = document.activeElement;
+      const panel = field?.closest('[data-testid="properties-panel"]');
+      if (panel && !panel.contains(e.target as Node | null)) (field as HTMLElement).blur();
+    };
+    document.addEventListener('mousedown', leaveField, true);
+    return () => document.removeEventListener('mousedown', leaveField, true);
+  }, []);
+}
+
 export function PropertiesPanel({ installationId }: { installationId: string }): JSX.Element {
+  useCommitBeforeLeaving();
   const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
   const { selected, actions, query } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
@@ -403,7 +424,7 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
 
       {hasRegistryEntry ? (
         <RegistryFields
-          type={selected.type} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
+          type={selected.type} isRoot={isRoot} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
           installationId={installationId}
         />
       ) : (

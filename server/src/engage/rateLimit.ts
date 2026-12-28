@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { clientAddress } from './clientAddress.js';
 import './types.js';
 
 type Limit = number | ((req: Request) => number);
@@ -55,8 +56,6 @@ export function skipsGlobalApiLimit(originalUrl: string): boolean {
   return /^\/api\/engage(\/|\?|$)/i.test(originalUrl);
 }
 
-const clientIp = (req: Request): string => req.ip || req.socket.remoteAddress || 'unknown';
-
 /**
  * Per client address, for the whole engage API except the paths in `hasOwnLimiter`. Replaces the Company-OS limit of 100 a
  * minute per address, which would have throttled a shop's whole team behind one office address, and which also capped
@@ -65,7 +64,7 @@ const clientIp = (req: Request): string => req.ip || req.socket.remoteAddress ||
 export const engageIpRateLimit = createKeyRateLimiter({
   limit: positive(process.env.ENGAGE_IP_RATE_LIMIT, 600),
   windowMs: 60_000,
-  key: clientIp,
+  key: clientAddress,
   message: 'Too many requests',
 });
 

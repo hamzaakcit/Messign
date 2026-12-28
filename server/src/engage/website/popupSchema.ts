@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, isoDatetime, issuesOf, maxUnits } from '../../utils/zod.js';
 
 /**
  * Website pop-up campaign component schema, version 1 (Phase 8B, phase8-popups-plan.md §3.1/§3.3). Pure: no
@@ -35,17 +35,17 @@ const MAX_CHILDREN = 30;
 const nodeId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'must be 1-64 of a-z, 0-9 or -');
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb hex color');
 const fieldName = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'must be a lower_snake_case field name');
-const safeText = (max: number) => z.string().max(max);
+const safeText = (max: number) => z.string().check(maxUnits(max));
 
 function isSafeHttpUrl(value: string): boolean {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
 }
-const safeUrl = z.string().max(2000).refine(isSafeHttpUrl, 'must be an http(s) URL');
+const safeUrl = z.string().check(maxUnits(2000)).refine(isSafeHttpUrl, 'must be an http(s) URL');
 /** Images may be a site-relative asset path (no scheme to check) or an http(s) URL — never a data:/javascript: URL.
  * Empty is also allowed: the editor's own Image block default has no image chosen yet (a freshly-inserted block,
  * before the asset picker commits one), and the renderer (sdk/popupRender.ts's `renderImage`) already treats that
  * the same as any other unsafe value — no `src` attribute set — so there is nothing unsafe about saving it. */
-const imageSrc = z.string().max(2000).refine((v) => v === '' || v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
+const imageSrc = z.string().check(maxUnits(2000)).refine((v) => v === '' || v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
 
 const styleOverrides = z.object({
   hidden: z.boolean().optional(),
@@ -81,25 +81,54 @@ const buttonAction = z.discriminatedUnion('type', [
   // previous_step action can target, and the renderer refuses to go past either end rather than wrapping.
   z.object({ type: z.literal('previous_step') }).strict(),
   z.object({ type: z.literal('submit_form') }).strict(),
+  // Asks the visitor's browser for push notifications (ADR-035). A pop-up with it is only shown where that can work.
+  z.object({ type: z.literal('enable_push') }).strict(),
 ]);
+
+/** How a design looks (ADR-039). Every one is optional and drawn by sdk/src/popupLook.ts; a browser with older Messign
+ * files ignores what it does not know. Names, not CSS: a font is one of four that devices already have. */
+export const POPUP_FONT_NAMES = ['modern', 'elegant', 'friendly', 'condensed'] as const;
+const typography = { fontSize: z.number().min(8).max(96).optional(), weight: z.enum(['normal', 'medium', 'bold', 'heavy']).optional() };
 
 const headingProps = z.object({
   text: safeText(300), level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
-  align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(),
+  align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(), ...typography,
 }).strict();
-const textProps = z.object({ text: safeText(2000), align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional() }).strict();
-const imageProps = z.object({ src: imageSrc, alt: safeText(300), objectFit: z.enum(['cover', 'contain']).optional() }).strict();
-const buttonProps = z.object({ label: safeText(100), action: buttonAction, style: z.enum(['primary', 'secondary', 'link']).optional() }).strict();
+const textProps = z.object({
+  text: safeText(2000), align: z.enum(['left', 'center', 'right']).optional(), color: hexColor.optional(), ...typography,
+  variant: z.enum(['normal', 'eyebrow', 'badge', 'small']).optional(), background: hexColor.optional(),
+}).strict();
+const imageProps = z.object({ src: imageSrc, alt: safeText(300), objectFit: z.enum(['cover', 'contain']).optional(),
+  height: z.number().min(40).max(600).optional(), borderRadius: z.number().min(0).max(64).optional(), fill: z.boolean().optional() }).strict();
+const buttonProps = z.object({
+  label: safeText(100), action: buttonAction, style: z.enum(['primary', 'secondary', 'link']).optional(),
+  background: hexColor.optional(), color: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(),
+  fullWidth: z.boolean().optional(), size: z.enum(['normal', 'large']).optional(),
+}).strict();
 const fieldProps = z.object({ name: fieldName, label: safeText(150), placeholder: safeText(150).optional(), required: z.boolean().optional() }).strict();
 const dividerProps = z.object({}).strict();
 const spacerProps = z.object({ height: z.number().min(0).max(400) }).strict();
-const containerProps = z.object({ background: hexColor.optional(), borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional() }).strict();
-const columnsProps = z.object({ count: z.union([z.literal(2), z.literal(3)]) }).strict();
-const countdownProps = z.object({ endsAt: z.string().datetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
+/** On the root, background, backgroundEnd, color, borderRadius and font dress the whole pop-up (sdk/src/popupLook.ts), and
+ * only there width and edgeToEdge do something. */
+const containerProps = z.object({
+  background: hexColor.optional(), backgroundEnd: hexColor.optional(), color: hexColor.optional(),
+  borderRadius: z.number().min(0).max(64).optional(), padding: z.number().min(0).max(200).optional(),
+  align: z.enum(['left', 'center', 'right']).optional(), vertical: z.enum(['start', 'center', 'end']).optional(), font: z.enum(POPUP_FONT_NAMES).optional(),
+  width: z.enum(['narrow', 'normal', 'wide']).optional(), edgeToEdge: z.boolean().optional(),
+}).strict();
+const columnsProps = z.object({
+  count: z.union([z.literal(2), z.literal(3)]), gap: z.number().min(0).max(64).optional(),
+  ratio: z.enum(['equal', 'narrow_first', 'wide_first']).optional(), stackOnPhone: z.boolean().optional(),
+}).strict();
+const countdownProps = z.object({ endsAt: isoDatetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
 const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'), revealLabel: safeText(100).optional() }).strict();
-const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional() }).strict();
+/** `successWithoutPermission`: what is said instead when the email permission box was left empty, for example that no code will come. */
+const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional(), successWithoutPermission: safeText(300).optional() }).strict();
 const closeButtonProps = z.object({ ariaLabel: safeText(100).optional() }).strict();
 const consentCheckboxProps = z.object({ category: z.enum(CONSENT_CATEGORIES), label: safeText(300), required: z.boolean().optional() }).strict();
+/** The shop asks for permission to send marketing emails (PX-11, ADR-050). Its words are the evidence, so they are the shop's own.
+ * There is no `required` and no "ticked": permission must be free, and it is never assumed. */
+const emailPermissionProps = z.object({ label: safeText(300).refine((s) => s.trim().length > 0, 'say what the visitor agrees to') }).strict();
 /** Added in Phase 8C for the multi_step format (documented schema extension, phase8-popups-plan.md §4):
  * one `step` per screen of a multi-step campaign. The renderer shows exactly one step at a time, moved
  * between by `next_step`/`previous_step` button actions; a `step` outside a multi_step campaign's root
@@ -133,6 +162,7 @@ const popupNode: z.ZodType<PopupNode> = z.lazy(() => z.discriminatedUnion('type'
   z.object({ id: nodeId, type: z.literal('coupon_code'), props: couponProps, responsive, name: editorName }).strict(),
   z.object({ id: nodeId, type: z.literal('close_button'), props: closeButtonProps, responsive, name: editorName }).strict(),
   z.object({ id: nodeId, type: z.literal('consent_checkbox'), props: consentCheckboxProps, responsive, name: editorName }).strict(),
+  z.object({ id: nodeId, type: z.literal('email_permission'), props: emailPermissionProps, responsive, name: editorName }).strict(),
   // `children` is optional here (an absent key means "none"), matching this file's own `PopupNode` type
   // above and the editor's adapter (`craftSchema.ts`), which never serializes an empty container's
   // children as `[]` — only ever omits the key. A required array here would reject every saved campaign
@@ -153,7 +183,7 @@ export type PopupDesignDocument = z.infer<typeof popupDesignDocumentSchema>;
 export interface PopupDesignIssue { path: string; message: string }
 export type PopupDesignResult = { ok: true; document: PopupDesignDocument } | { ok: false; errors: PopupDesignIssue[] };
 
-const FORM_ALLOWED_CHILD_TYPES = new Set(['input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'button', 'text', 'heading']);
+const FORM_ALLOWED_CHILD_TYPES = new Set(['input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'email_permission', 'button', 'text', 'heading']);
 
 const pathOf = (p: Array<string | number>) => p.map((x) => (typeof x === 'number' ? `[${x}]` : `.${x}`)).join('').replace(/^\./, '') || '(root)';
 
@@ -179,7 +209,7 @@ export function emptyPopupDesignDocument(): PopupDesignDocument {
 export function validatePopupDesign(input: unknown): PopupDesignResult {
   const parsed = popupDesignDocumentSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
+    return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
   const errors: PopupDesignIssue[] = [];
   if (parsed.data.root.type !== 'container') errors.push({ path: 'root', message: 'the root component must be a container' });

@@ -1,4 +1,5 @@
-import { cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, type RenderContext } from './popupRender.js';
+import { PERMISSION_FIELD, cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, stepCount, type RenderContext } from './popupRender.js';
+import { panelDress } from './popupLook.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -28,6 +29,8 @@ export interface PlacementEvents {
   onDismiss: () => void;
   /** For `submit_form`, the outcome of sending the answers, or nothing when they are not sent (the previews). */
   onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => Promise<LeadOutcome> | undefined | void;
+  /** For `enable_push`: asks the browser for notifications. Absent in the previews, which show the success message. */
+  onEnablePush?: () => Promise<PushOptInOutcome>;
 }
 
 export interface CampaignInstance {
@@ -60,10 +63,27 @@ export interface CampaignInstance {
 export interface MountOptions {
   targetDocument?: Document;
   previewMode?: boolean;
+  /** A small picture of a pop-up on an admin screen: it must not take the keyboard away from that screen. */
+  leaveFocus?: boolean;
 }
 
 /** What became of a submitted form: `saved` is the server's own answer, `invalid` means it refused the values. */
 export type LeadOutcome = 'saved' | 'invalid' | 'failed';
+
+/** What became of a click on "Turn on notifications". `denied`: the visitor or the browser said no. `unanswered`: the
+ * browser's question was closed. `home_screen`: an iPhone or iPad, where the site must first be on the Home Screen. */
+export type PushOptInOutcome = 'subscribed' | 'denied' | 'unanswered' | 'home_screen' | 'failed';
+
+const PUSH_COPY = {
+  en: { subscribed: 'Notifications are on.', denied: "Notifications were not turned on. You can allow them for this site in your browser's settings.", unanswered: "Your browser's question was closed. Press the button to see it again.", failed: 'Notifications could not be turned on. Please try again.' },
+  tr: { subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', unanswered: 'Tarayıcınızın sorusu kapandı. Tekrar görmek için düğmeye basın.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
+};
+
+/** Safari shows Share itself, or keeps it behind ••• (iOS 26) or the button with lines (iOS 27, seen 2026-12-28). */
+const HOME_SCREEN_COPY = {
+  en: ['On an iPhone or iPad this takes three steps:', 'Tap Share in Safari. If you do not see it, first tap ••• or the button with lines (≡) beside the address.', 'Choose “Add to Home Screen”. If you do not see it, first tap “View More”.', 'Open the site from its new icon, and turn on notifications there.'],
+  tr: ['iPhone ve iPad’de bunun için üç adım gerekir:', 'Safari’de Paylaş düğmesine dokunun. Görünmüyorsa önce ••• düğmesine veya adresin yanındaki çizgili düğmeye (≡) dokunun.', '“Ana Ekrana Ekle”yi seçin. Görünmüyorsa önce aşağı ok düğmesine dokunun.', 'Siteyi yeni simgesinden açın ve bildirimleri orada açın.'],
+};
 
 /** The renderer's own words for a form, in the language of the page (`<html lang>`): Turkish or English. */
 const FORM_COPY = {
@@ -74,34 +94,61 @@ const FORM_COPY = {
 const MODAL_FORMATS = new Set<CampaignFormat>(['centered_modal', 'fullscreen_overlay', 'multi_step']);
 const Z = 2147482000;
 
-const CSS = `
+/** Also the style sheet of the editor's canvas (canvasCss.ts), so the editor and the website cannot drift apart. */
+export const POPUP_CSS = `
 :host { all: initial; }
-* { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+* { box-sizing: border-box; font-family: var(--ms-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); }
 .ms-overlay { position: fixed; inset: 0; z-index: ${Z}; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); }
 .ms-panel { background: #fff; color: #111; border-radius: 12px; padding: 24px; max-width: 480px; width: calc(100% - 32px); max-height: calc(100vh - 32px); overflow: auto; position: relative; }
+/* The window takes the focus so that the keyboard and a screen reader start in it. It is not a control, so no line around it. */
+.ms-panel:focus { outline: none; }
 .ms-panel.ms-fullscreen { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.ms-panel.ms-fullscreen:not(.ms-edge) { display: flex; }
+.ms-panel.ms-fullscreen:not(.ms-edge) > [data-ms-body] { width: 100%; max-width: 560px; margin: auto; }
 .ms-anchored { position: fixed; z-index: ${Z}; background: #fff; color: #111; border-radius: 12px; padding: 16px; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
-.ms-anchored.ms-slide-in { right: 16px; bottom: 16px; }
-.ms-anchored.ms-floating-notification { left: 16px; bottom: 16px; max-width: 320px; padding: 12px; }
+.ms-anchored.ms-slide-in { right: 16px; bottom: 16px; min-width: min(300px, calc(100vw - 32px)); }
+@media (max-width: 520px) { .ms-anchored.ms-slide-in { bottom: 72px; } }
+/* 72px: the consent control (banner.ts) keeps the bottom left corner. */
+.ms-anchored.ms-floating-notification { left: 16px; bottom: 72px; max-width: 320px; padding: 12px; }
+/* The cross has its own room: this box is only as wide as its words. */
+.ms-anchored.ms-floating-notification > [data-ms-body] { padding-right: 26px !important; }
 .ms-bar { position: fixed; left: 0; right: 0; z-index: ${Z}; background: #111; color: #fff; padding: 12px 44px 12px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+/* The words, the code and the button next to each other: a bar is one line where there is room for one. */
+.ms-bar > [data-ms-body] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; }
+.ms-bar > [data-ms-body] > * { margin-top: 4px !important; margin-bottom: 4px !important; }
 .ms-bar.ms-top { top: 0; }
 .ms-bar.ms-bottom { bottom: 0; }
-.ms-embedded { position: static; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
+.ms-embedded { position: relative; background: #fff; color: #111; border-radius: 12px; padding: 20px; border: 1px solid #e2e2e2; }
 .ms-fab { position: fixed; right: 16px; bottom: 16px; z-index: ${Z}; width: 56px; height: 56px; border-radius: 50%; background: #111; color: #fff; border: none; font-size: 20px; cursor: pointer; }
 .ms-close { position: absolute; top: 8px; right: 8px; border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; color: inherit; }
-.ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
+.ms-checkbox-row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 14px; line-height: 1.4; }
 .ms-coupon { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #999; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .ms-coupon code { font-weight: 700; letter-spacing: 1px; }
 button { cursor: pointer; }
+button[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .ms-c-button button, button.ms-c-button { background: #111; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; margin: 8px 0; }
+button.ms-c-button:has(+ button.ms-c-button), .ms-coupon:has(+ button.ms-c-button) { margin-right: 12px; }
 button.ms-style-secondary { background: #fff; color: #111; border: 1px solid #111; }
 button.ms-style-link { background: transparent; color: #111; border: none; padding: 10px 0; text-decoration: underline; }
 .ms-form-error { color: #b00020; font-size: 14px; margin: 8px 0; }
 .ms-bar .ms-form-error { color: #ffb4ab; }
 .ms-bar button.ms-c-button { background: #fff; color: #111; }
 .ms-bar button.ms-style-link { background: transparent; color: inherit; }
+.ms-dark button.ms-c-button, .ms-light button.ms-style-secondary { background: #fff; color: #111; }
+.ms-light button.ms-c-button:not(.ms-style-secondary) { background: #111; color: #fff; }
+.ms-dark button.ms-style-link, .ms-light button.ms-c-button.ms-style-link { background: transparent; color: inherit; }
+.ms-dark .ms-form-error { color: #ffb4ab; }
+.ms-light .ms-form-error { color: #b00020; }
+.ms-c-countdown { margin: 4px 0 14px; font-size: 24px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ms-bar .ms-c-countdown { font-size: 16px; }
 .ms-c-email_field, .ms-c-phone_field, .ms-c-input_field { display: block; margin: 8px 0; font-size: 14px; }
-.ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 8px; background: #fff; color: #111; font-size: 16px; }
+.ms-c-email_field input, .ms-c-phone_field input, .ms-c-input_field input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: var(--ms-field-radius, 8px); background: #fff; color: #111; font-size: 16px; }
+.ms-edge { padding: 0; overflow: hidden auto; }
+/* Over a picture or a coloured side the cross needs a ground of its own. */
+.ms-edge .ms-close { z-index: 1; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: rgba(255,255,255,0.9); color: #111; }
+.ms-c-home-screen { font-size: 14px; line-height: 1.45; text-align: left; margin: 8px 0; }
+.ms-c-home-screen p { margin: 0 0 6px; }
+.ms-c-home-screen ol { margin: 0; padding-left: 20px; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }
@@ -110,6 +157,8 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 @media (max-width: 480px) {
   .ms-anchored { left: 12px; right: 12px; max-width: none; }
   .ms-panel { width: calc(100% - 16px); }
+  .ms-stack { grid-template-columns: 1fr !important; }
+  .ms-stack .ms-fill { height: 160px !important; min-height: 0 !important; }
 }
 `;
 
@@ -170,7 +219,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   // The whole document's responsive-override CSS is computed once here, not per render: advanceStep
   // below only swaps the mounted step's body, never touches this <style> tag, so rules for steps not yet
   // visible must already be in place (Phase 8D.5B, popupRender.ts's collectResponsiveCss).
-  style.textContent = CSS + collectResponsiveCss(campaign.designDocument.root);
+  style.textContent = POPUP_CSS + collectResponsiveCss(campaign.designDocument.root);
   const root = shadow ?? (host as unknown as ShadowRoot);
   if (shadow) shadow.append(style);
   else host.append(style);
@@ -191,6 +240,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   };
 
   const ctx: RenderContext = {
+    language: targetDoc.documentElement.lang,
     onAction: (action, node, fields) => {
       const type = action.type;
       // Moving on needs this step's fields to be right, as submitting does: the last step sends all of them.
@@ -200,7 +250,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
         return;
       }
       void events.onAction(action, node, fields);
-      if (type === 'close') dismiss();
+      if (type === 'enable_push') enablePush(node);
+      else if (type === 'close') dismiss();
       else if (type === 'next_step' || type === 'previous_step') advanceStep(type === 'next_step' ? 1 : -1);
       else if (type === 'open_url' && typeof action.url === 'string' && !options.previewMode) {
         try {
@@ -217,7 +268,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
   /** What was typed in the steps already left, so the last one sends it and going back shows it again. */
   let answers: Record<string, string | boolean> = {};
   let submitting = false;
-  const copy = FORM_COPY[/^tr\b/i.test(targetDoc.documentElement.lang) ? 'tr' : 'en'];
+  const lang = /^tr\b/i.test(targetDoc.documentElement.lang) ? 'tr' : 'en';
+  const copy = FORM_COPY[lang];
 
   /**
    * Says "thank you" only once the answers are saved. When they are not, the form stays as the visitor filled it in,
@@ -226,10 +278,11 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
    */
   function submit(action: Record<string, unknown>, node: PopupNode, fields: Record<string, string | boolean>): void {
     if (submitting) return;
-    const outcome = events.onAction(action, node, { ...answers, ...fields });
+    const sent = { ...answers, ...fields };
+    const outcome = events.onAction(action, node, sent);
     const el = root.querySelector<HTMLElement>(`#ms-n-${cssEscape(node.id)}`);
     if (!outcome) {
-      showSuccess(el, node);
+      showSuccess(el, node, sent);
       return;
     }
     submitting = true;
@@ -239,24 +292,71 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       submitting = false;
       el?.removeAttribute('aria-busy');
       if (destroyed) return;
-      if (result === 'saved') { showSuccess(el, node); return; }
-      const error = document.createElement('p');
-      error.className = 'ms-form-error';
-      error.setAttribute('role', 'alert');
-      error.textContent = copy[result];
-      if (el?.tagName === 'FORM') el.append(error);
-      else el?.after(error);
+      if (result === 'saved') { showSuccess(el, node, sent); return; }
+      showError(el, copy[result]);
     });
   }
 
+  /** The button gives way to "Notifications are on" once this browser is subscribed; otherwise it stays, with a reason. */
+  function enablePush(node: PopupNode): void {
+    if (submitting) return;
+    const el = root.querySelector<HTMLElement>(`#ms-n-${cssEscape(node.id)}`);
+    if (!events.onEnablePush) {
+      showStatus(el, PUSH_COPY[lang].subscribed);
+      return;
+    }
+    submitting = true;
+    root.querySelector('.ms-form-error')?.remove();
+    el?.setAttribute('aria-busy', 'true');
+    void events.onEnablePush().catch((): PushOptInOutcome => 'failed').then((result) => {
+      submitting = false;
+      el?.removeAttribute('aria-busy');
+      if (destroyed) return;
+      if (result === 'subscribed') showStatus(el, PUSH_COPY[lang].subscribed);
+      else if (result === 'home_screen') showHomeScreenSteps(el);
+      else showError(el, PUSH_COPY[lang][result]);
+    });
+  }
+
+  function showError(el: HTMLElement | null, message: string): void {
+    const error = document.createElement('p');
+    error.className = 'ms-form-error';
+    error.setAttribute('role', 'alert');
+    error.textContent = message;
+    if (el?.tagName === 'FORM') el.append(error);
+    else el?.after(error);
+  }
+
   /** Replaces the form or, in a design without one, the button that sent the answers. */
-  function showSuccess(el: HTMLElement | null, node: PopupNode): void {
+  function showSuccess(el: HTMLElement | null, node: PopupNode, sent: Record<string, string | boolean>): void {
+    const own = (key: string): string => (typeof node.props[key] === 'string' ? (node.props[key] as string).trim() : '');
+    // Someone who did not agree to emails must not read that one is on its way.
+    showStatus(el, (sent[PERMISSION_FIELD] === false && own('successWithoutPermission')) || own('successMessage') || copy.saved);
+  }
+
+  function showHomeScreenSteps(el: HTMLElement | null): void {
+    const [intro, ...steps] = HOME_SCREEN_COPY[lang];
+    const box = document.createElement('div');
+    box.className = 'ms-c-home-screen';
+    box.setAttribute('role', 'status');
+    const first = document.createElement('p');
+    first.textContent = intro!;
+    const list = document.createElement('ol');
+    for (const step of steps) {
+      const item = document.createElement('li');
+      item.textContent = step;
+      list.append(item);
+    }
+    box.append(first, list);
+    el?.replaceWith(box);
+  }
+
+  function showStatus(el: HTMLElement | null, message: string): void {
     if (!el) return;
-    const own = typeof node.props.successMessage === 'string' ? node.props.successMessage.trim() : '';
     const msg = document.createElement('p');
     msg.className = 'ms-c-form-success';
     msg.setAttribute('role', 'status');
-    msg.textContent = own || copy.saved;
+    msg.textContent = message;
     el.replaceWith(msg);
   }
 
@@ -295,12 +395,17 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     // matter how far the visitor actually navigated, a real pre-existing defect this checkpoint's own
     // boundary-clamp regression test surfaced (not assumed, caught by the test actually asserting on it).
     const nav = panelEl.querySelector('.ms-step-nav');
-    if (nav) nav.textContent = `Step ${stepIndex + 1} of ${steps.length}`;
+    if (nav) nav.textContent = stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
   }
 
   function buildPanel(extraClass: string, roleDialog: boolean): HTMLElement {
     const panel = document.createElement('div');
-    panel.className = extraClass;
+    const dress = panelDress(campaign.designDocument.root.props, extraClass);
+    panel.className = dress.className;
+    for (const [name, value] of Object.entries(dress.style)) {
+      if (name.startsWith('--')) panel.style.setProperty(name, value);
+      else (panel.style as unknown as Record<string, string>)[name] = value;
+    }
     if (roleDialog) {
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-modal', 'true');
@@ -310,6 +415,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     }
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
+    // The panel has the gradient. The root's own would be a second one, in a smaller box.
+    if (dress.style.backgroundImage) body.style.background = 'transparent';
     panel.append(body);
     return panel;
   }
@@ -331,7 +438,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       if (steps.length > 1) {
         const nav = document.createElement('div');
         nav.className = 'ms-step-nav';
-        nav.textContent = `Step ${stepIndex + 1} of ${steps.length}`;
+        nav.textContent = stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
         panelEl.append(nav);
       }
       overlay.append(panelEl);
@@ -357,8 +464,9 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     case 'embedded_form': {
       const anchor = embeddedAnchor(targetDoc, campaign.campaignId);
       panelEl = buildPanel('ms-embedded', false);
+      root.append(panelEl);
+      // Without its place on this page it goes to the end of the page, like the others.
       if (anchor) { anchor.append(host); embedded = true; }
-      else root.append(panelEl); // documented fallback: no matching slot on this page (8E picks placement)
       break;
     }
     case 'floating_button': {
@@ -368,6 +476,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       fab.setAttribute('aria-label', 'Open');
       fab.textContent = '★';
       let expanded: HTMLElement | null = null;
+      let seen = false;
       fab.addEventListener('click', () => {
         if (expanded) { expanded.remove(); expanded = null; return; }
         lastFocus = targetDoc.activeElement;
@@ -377,6 +486,8 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
         keyHandler = trapFocus(expanded, dismiss);
         targetDoc.addEventListener('keydown', keyHandler, true);
         focusableIn(expanded)[0]?.focus();
+        if (!seen) events.onImpression(); // opening is the first time the visitor sees what it says
+        seen = true;
         events.onOpen();
       });
       root.append(fab);
@@ -393,7 +504,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     lastFocus = targetDoc.activeElement;
     keyHandler = trapFocus(panelEl, dismiss);
     targetDoc.addEventListener('keydown', keyHandler, true);
-    panelEl.focus();
+    if (!options.leaveFocus) panelEl.focus();
   }
   // Floating button starts collapsed: no impression until it's actually opened by the visitor.
   if (campaign.format !== 'floating_button') events.onImpression();

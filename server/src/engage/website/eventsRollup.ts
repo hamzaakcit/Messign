@@ -1,5 +1,5 @@
 import { withEngageScheduler, withEngageTenant } from '../db.js';
-import { logInfo } from '../log.js';
+import { logError, logInfo } from '../log.js';
 import { JOB_NAMES, registerJobHandler, scheduleJob } from '../../services/jobQueue.js';
 import { tracked } from '../ops/errors.js';
 
@@ -12,6 +12,11 @@ export interface RollupStats {
   failed: number;
 }
 
+export interface RollupOptions {
+  /** Narrows a run to some shops (tests running in parallel, whose shops may be deleted at any moment). */
+  onlyOrganizations?: string[];
+}
+
 /** Tests replace this to prove a later organization still commits after one fails. */
 export const eventsRollupDeps = { rollupOrganization };
 
@@ -22,11 +27,13 @@ export const eventsRollupDeps = { rollupOrganization };
  * bucket from every matching row and upserts it. Re-running this twice in a row changes nothing, since
  * the second run finds nothing newly received and so has no touched buckets to recompute.
  */
-export async function runEventsRollup(): Promise<RollupStats> {
+export async function runEventsRollup(opts: RollupOptions = {}): Promise<RollupStats> {
   const orgs = await withEngageScheduler(async (c) => {
     const r = await c.query<{ organization_id: string }>(
-      `SELECT organization_id FROM engage.website_events_rollup_work($1)`,
-      [ORG_BATCH],
+      // Narrowed from the whole list: the function takes its limit before this filter, in no particular order.
+      `SELECT organization_id FROM engage.website_events_rollup_work(CASE WHEN $2::uuid[] IS NULL THEN $1::int END)
+        WHERE $2::uuid[] IS NULL OR organization_id = ANY($2::uuid[])`,
+      [ORG_BATCH, opts.onlyOrganizations ?? null],
     );
     return r.rows.map((row) => row.organization_id);
   });
@@ -34,8 +41,9 @@ export async function runEventsRollup(): Promise<RollupStats> {
   for (const orgId of orgs) {
     try {
       stats.bucketsUpdated += await eventsRollupDeps.rollupOrganization(orgId);
-    } catch {
+    } catch (err) {
       stats.failed += 1;
+      logError('website events rollup: organization failed', { organizationId: orgId, ...reason(err) });
     }
   }
   if (stats.bucketsUpdated || stats.failed) {
@@ -45,6 +53,14 @@ export async function runEventsRollup(): Promise<RollupStats> {
   // failure count to the caller only after that full pass, matching runVisitorRetention's contract.
   if (stats.failed > 0) throw new Error(`website events rollup failed for ${stats.failed} organization(s)`);
   return stats;
+}
+
+/** What failed, in the database's own code and the rule's name. Not the message: that can quote a row. */
+function reason(err: unknown): { error: string; detail?: string } {
+  if (!(err instanceof Error)) return { error: 'non-error thrown' };
+  const { code, constraint } = err as { code?: unknown; constraint?: unknown };
+  const detail = [code, constraint].filter((x) => typeof x === 'string').join(' ');
+  return { error: err.name, ...(detail ? { detail } : {}) };
 }
 
 async function rollupOrganization(orgId: string): Promise<number> {

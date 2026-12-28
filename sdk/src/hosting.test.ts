@@ -73,10 +73,14 @@ function listen(): Promise<{ port: number; close: () => Promise<void> }> {
 }
 
 describe('static hosting', () => {
-  it('gives the loader a short cache and the hashed runtime an immutable cache in both Vercel configs', () => {
+  it('gives the loader a short cache and the hashed files an immutable cache in both Vercel configs', () => {
     for (const file of ['client/vercel.json', 'vercel.json']) {
       expect(headerValue(file, '/sdk/v1/loader.js', 'Cache-Control')).toBe('public, max-age=300, must-revalidate');
       expect(headerValue(file, '/sdk/v1/messign.(.*).js', 'Cache-Control')).toBe('public, max-age=31536000, immutable');
+      expect(headerValue(file, '/sdk/v1/messign-popups.(.*).js', 'Cache-Control')).toBe('public, max-age=31536000, immutable');
+      // The chunk with the fixed name must always be the newest one, so no rule may let a browser keep it.
+      const rules = vercelConfig(file).headers.filter((rule) => new RegExp(`^${rule.source.replace(/\.(?!\*)/g, '\\.')}$`).test('/sdk/v1/messign-popups.js'));
+      expect(rules.flatMap((rule) => rule.headers).map((header) => header.key)).not.toContain('Cache-Control');
       expect(headerValue(file, '/sdk/v1/loader.js', 'Content-Type')).toBeUndefined();
       expect(vercelConfig(file).rewrites).toEqual([
         { source: '/((?!sdk/).*)', destination: '/index.html' },

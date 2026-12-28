@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, issuesOf, maxUnits } from '../../utils/zod.js';
 
 /**
  * Segment definition, schema version 1 (WP-36). Pure: no database. A segment is one condition tree over a customer's
@@ -24,11 +24,10 @@ export type OrderMetric = (typeof ORDER_METRICS)[number];
 export const CONSENT_FIELDS = ['email', 'whatsapp'] as const;
 export const CONTACT_FIELDS = ['email', 'phone'] as const;
 
-const scalar = z.union([z.string().max(200), z.number().finite(), z.boolean()]);
-const attributeField = z.string().regex(/^attributes\.[A-Za-z_][A-Za-z0-9_]{0,63}$/);
-const orderField = z.string().regex(new RegExp(`^orders\\.(${ORDER_METRICS.join('|')})$`));
-const consentField = z.string().regex(new RegExp(`^consent\\.(${CONSENT_FIELDS.join('|')})$`));
-const contactField = z.string().regex(new RegExp(`^contact\\.(${CONTACT_FIELDS.join('|')})$`));
+const scalar = z.union([z.string().check(maxUnits(200)), z.number().finite(), z.boolean()]);
+// One pattern, not a union of four: zod 4 would explain a bad field name with another member of the condition union.
+const anyField = z.string().regex(new RegExp(
+  `^(attributes\\.[A-Za-z_][A-Za-z0-9_]{0,63}|orders\\.(${ORDER_METRICS.join('|')})|consent\\.(${CONSENT_FIELDS.join('|')})|contact\\.(${CONTACT_FIELDS.join('|')}))$`));
 
 export type SegmentCondition =
   | { field: string; op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains'; value: string | number | boolean }
@@ -38,7 +37,6 @@ export type SegmentCondition =
   | { any: SegmentCondition[] }
   | { not: SegmentCondition };
 
-const anyField = z.union([attributeField, orderField, consentField, contactField]);
 const condition: z.ZodType<SegmentCondition> = z.lazy(() => z.union([
   z.object({ field: anyField, op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains']), value: scalar }).strict(),
   z.object({ field: anyField, op: z.enum(['exists', 'not_exists']) }).strict(),
@@ -81,7 +79,7 @@ function problems(c: SegmentCondition, at: string, depth: number, out: SegmentIs
 
 export function validateSegmentDefinition(input: unknown): SegmentValidation {
   const parsed = definitionSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
+  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   const errors: SegmentIssue[] = [];
   problems(parsed.data.where, 'where', 1, errors);
   return errors.length ? { ok: false, errors } : { ok: true, definition: parsed.data };

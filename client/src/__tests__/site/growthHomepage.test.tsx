@@ -44,7 +44,7 @@ describe.each(['en', 'tr'])('growth homepage (%s)', (lang) => {
     const cards = [...container.querySelectorAll('.gc-bento > .gc-proof')];
     expect(cards).toHaveLength(4);
     expect(cards.map((card) => card.querySelector('.gc-proof-link a')?.getAttribute('href'))).toEqual([
-      `/${lang}/products/email`, `/${lang}/growth#experience`, `/${lang}/products/customer-journeys`, `/${lang}/products/customer-intelligence`,
+      `/${lang}/products/email`, `/${lang}/#experience`, `/${lang}/products/customer-journeys`, `/${lang}/products/customer-intelligence`,
     ]);
   });
 
@@ -68,7 +68,7 @@ describe.each(['en', 'tr'])('growth homepage (%s)', (lang) => {
 describe('growth homepage addresses', () => {
   it('moves an older ?lang= address to the language path', async () => {
     const { container } = await openHome('/growth?lang=tr');
-    expect(container.querySelector('a.gc-primary')?.getAttribute('href')).toBe('/tr/growth#experience');
+    expect(container.querySelector('a.gc-primary')?.getAttribute('href')).toBe('/tr/#experience');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('büyümeye');
   });
 

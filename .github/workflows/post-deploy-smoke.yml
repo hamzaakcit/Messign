@@ -17,6 +17,15 @@ on:
 permissions:
   contents: read
 
+# A newer deploy result replaces the checks of the older one. Most status events are not about the production server and
+# skip both jobs (which costs nothing); each gets a group of its own, or it would cancel the checks that matter.
+concurrency:
+  group: >-
+    post-deploy-${{ (github.event_name == 'workflow_dispatch' ||
+    (contains(github.event.context, 'server') && github.event.state != 'pending' &&
+    contains(github.event.branches.*.name, 'main'))) && (github.event.state || 'manual') || github.run_id }}
+  cancel-in-progress: true
+
 env:
   DEFAULT_API_URL: https://server-production-7283.up.railway.app
 
@@ -29,6 +38,7 @@ jobs:
       (github.event.state == 'failure' || github.event.state == 'error') &&
       contains(github.event.branches.*.name, 'main')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Report the failed deploy
         env:
@@ -49,6 +59,7 @@ jobs:
        github.event.state == 'success' &&
        contains(github.event.branches.*.name, 'main'))
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

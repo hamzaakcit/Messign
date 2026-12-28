@@ -1,3 +1,4 @@
+import { cloneElement } from 'react';
 import { Route } from 'react-router-dom';
 import { LOCALE_REGISTRY, publishedLocales, type LocaleEntry } from './i18n/locales';
 import { LOCALIZABLE_SECTIONS } from './i18n/paths';
@@ -29,13 +30,27 @@ function publicPageRoutes(): JSX.Element[] {
   ];
 }
 
-/** One route group per published locale: `/<segment>` and everything under it, rendered by the same page list. */
-export function publicLocaleRoutes(registry: readonly LocaleEntry[] = LOCALE_REGISTRY): JSX.Element[] {
-  return publishedLocales(registry).map((entry) => (
-    <Route key={`locale-${entry.id}`} path={`/${entry.segment}`}>
-      {publicPageRoutes()}
-    </Route>
-  ));
+/**
+ * One route group per published locale: `/<segment>` and everything under it, rendered by the same page list. A locale in
+ * `homeElsewhere` has its homepage routed by App.tsx, outside this shell.
+ */
+export function publicLocaleRoutes(
+  registry: readonly LocaleEntry[] = LOCALE_REGISTRY,
+  homeElsewhere: readonly LocaleEntry[] = [],
+): JSX.Element[] {
+  return publishedLocales(registry).map((entry) => {
+    if (!homeElsewhere.some((other) => other.id === entry.id)) {
+      return <Route key={`locale-${entry.id}`} path={`/${entry.segment}`}>{publicPageRoutes()}</Route>;
+    }
+    // No "/<segment>" route of its own here: it would match the homepage's address first and render an empty page.
+    return (
+      <Route key={`locale-${entry.id}`}>
+        {publicPageRoutes()
+          .filter((route) => !route.props.index)
+          .map((route) => cloneElement(route, { path: `/${entry.segment}/${route.props.path}` }))}
+      </Route>
+    );
+  });
 }
 
 /**

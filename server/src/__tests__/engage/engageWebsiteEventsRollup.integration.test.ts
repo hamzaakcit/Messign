@@ -3,7 +3,7 @@
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@127.0.0.1:5432/engage_scratch npx vitest run src/__tests__/engage/engageWebsiteEventsRollup.integration.test.ts
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
@@ -83,7 +83,7 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
     await seedEvent(t, shop.id, { name: 'page_view', visitorId: visitorB });
     await seedEvent(t, shop.id, { name: 'page_view', visitorId: visitorA }); // same visitor again
     await seedEvent(t, shop.id, { name: 'click', visitorId: visitorA });
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [t.org] });
     const rows = await statsRows(t, shop.id);
     const today = new Date().toISOString().slice(0, 10);
     expect(rows).toEqual(expect.arrayContaining([
@@ -96,9 +96,9 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
     const t = await tenant();
     const shop = await install(t);
     await seedEvent(t, shop.id, { name: 'search' });
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [t.org] });
     const first = await statsRows(t, shop.id);
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [t.org] });
     const second = await statsRows(t, shop.id);
     expect(second).toEqual(first);
   });
@@ -110,14 +110,14 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
     // A purchase whose own occurred_at is yesterday arrives (and is received) long ago: this run's
     // 2-hour touched window should not see it, so no bucket is created for it yet.
     await seedEvent(t, shop.id, { name: 'purchase', occurredAt: yesterday, receivedAt: new Date(yesterday.getTime() - 3 * 3_600_000) });
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [t.org] });
     const before = await statsRows(t, shop.id);
     expect(before.find((row) => row.event_name === 'purchase')).toBeUndefined();
     // A second purchase for the same (installation, day, name) is received now, backdated to yesterday
     // (a late or retried submission). Its own day is still not "recent", but the bucket must be
     // recounted anyway — and that recount finds both purchases, not just the new one.
     await seedEvent(t, shop.id, { name: 'purchase', occurredAt: yesterday, receivedAt: new Date() });
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [t.org] });
     const after = await statsRows(t, shop.id);
     expect(after.find((row) => row.event_name === 'purchase')?.event_count).toBe(2);
   });
@@ -133,11 +133,35 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
       if (orgId === a.org) throw new Error('boom');
       return real(orgId);
     };
-    await expect(runEventsRollup()).rejects.toThrow(/1 organization/);
+    await expect(runEventsRollup({ onlyOrganizations: [a.org, b.org] })).rejects.toThrow(/1 organization/);
     const rowsA = await statsRows(a, shopA.id);
     const rowsB = await statsRows(b, shopB.id);
     expect(rowsA).toEqual([]);
     expect(rowsB).toEqual([{ day: new Date().toISOString().slice(0, 10), event_name: 'click', event_count: 1, unique_visitors: 0 }]);
+  });
+
+  it('a shop deleted in the middle fails alone: the log says why in a code, and a run for other shops never meets it', async () => {
+    const [gone, other] = [await tenant(), await tenant()];
+    for (const t of [gone, other]) await seedEvent(t, (await install(t)).id, { name: 'click' });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const deleting = await f.admin.connect();
+    try {
+      await deleting.query('BEGIN');
+      await deleting.query('LOCK TABLE engage.events IN ROW EXCLUSIVE MODE'); // as deleteOrganizations does
+      const pid = (await deleting.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+      await deleting.query('DELETE FROM organizations WHERE id = $1', [gone.org]);
+      expect(await runEventsRollup({ onlyOrganizations: [other.org] })).toMatchObject({ organizations: 1, bucketsUpdated: 1, failed: 0 });
+      const run = expect(runEventsRollup({ onlyOrganizations: [gone.org] })).rejects.toThrow(/1 organization/);
+      // It has read the shop's events and waits for the delete, to know whether the shop still exists.
+      await vi.waitFor(async () => expect((await f.admin.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid])).rowCount).toBe(1), { timeout: 10_000 });
+      await deleting.query('COMMIT');
+      await run;
+      expect(errors.mock.calls.map((c) => c[1])).toContainEqual({ organizationId: gone.org, error: 'error', detail: expect.stringMatching(/^23503 website_event_daily_stats_\w+_fkey$/) });
+    } finally {
+      await deleting.query('ROLLBACK');
+      deleting.release();
+      errors.mockRestore();
+    }
   });
 
   it('keeps one tenant from reading another tenant\'s stats', async () => {
@@ -145,7 +169,7 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
     const b = await tenant();
     const shopA = await install(a);
     await seedEvent(a, shopA.id, { name: 'click' });
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [a.org, b.org] });
     const cross = await app.http(`/website/installations/${shopA.id}/events/stats`, { token: b.admin });
     expect(cross.status).toBe(404);
   });
@@ -154,7 +178,7 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
     const t = await tenant();
     const shop = await install(t);
     await seedEvent(t, shop.id, { name: 'page_view' });
-    await runEventsRollup();
+    await runEventsRollup({ onlyOrganizations: [t.org] });
     const today = new Date().toISOString().slice(0, 10);
 
     const defaultRange = await app.http(`/website/installations/${shop.id}/events/stats`, { token: t.admin, method: 'GET' });

@@ -40,11 +40,11 @@ type Props = {
   children: ReactNode;
 };
 
-/** The end of a page: the way into the prepared examples, how to get access, and sign in. */
-export function PageClose({ close }: { close: Omit<ProductPageContent['close'], 'experience'> & { experience?: string } }) {
+/** The end of a page: the way into the prepared examples, how to get access, and sign in. `to` names one example instead of the start page. */
+export function PageClose({ close, to }: { close: Omit<ProductPageContent['close'], 'experience'> & { experience?: string }; to?: string | null }) {
   const locale = useLocale();
   const resolve = useContext(LinkResolverContext);
-  const experience = close.experience && resolve('experience', locale);
+  const experience = close.experience && (to ?? resolve('experience', locale));
   const contact = resolve('contact', locale);
   return <div className="gc-pp-close">
     <h3>{close.title}</h3>

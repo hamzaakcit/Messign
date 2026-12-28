@@ -1,7 +1,7 @@
 /**
  * Fast QA critic: Gmail size, live asset HEAD checks, dark-mode meta, plain-text, and semantic alignment.
  */
-import { z } from 'zod';
+import { z } from '../../../utils/zod.js';
 import type { CompileEmailResult } from '../compiler/index.js';
 import type { CopyDeck, CreativeBrief } from '../schemas/index.js';
 import type { EmailAssetMap } from './visual-director.agent.js';

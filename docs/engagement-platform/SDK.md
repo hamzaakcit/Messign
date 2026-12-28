@@ -50,6 +50,22 @@ For the plain tag, put the publishable site key in `data-site-key`. The loader r
 
 The files are live on `www.messign.com` (checked 2026-12-24): a real SDK file is served as JavaScript and a missing `/sdk/` path returns 404.
 
+## Push notifications
+
+A shop needs three things, all in **Website → Setup** (ADR-035):
+
+1. The worker file at `https://<shop>/messign-push-sw.js`. It is the same file as `/sdk/v1/push-sw.js`, and it must come from the shop's own address. Since ADR-040 (2026-12-25) it also reports that the browser received a push and that it was closed. Since ADR-045 (2026-12-26) a button of a notification can open a page of its own. Since ADR-048 (2026-12-26) it also renews a subscription that the browser replaced. An older copy keeps working without the figures, opens the page of the notification for every button, and leaves renewing to the next visit; replace it to get all three.
+2. The consent bar, with a published policy that includes Essential and Website marketing.
+3. A pop-up with a "Turn on notifications" button, for example from the template "Push opt-in prompt". It shows only to visitors who accepted website marketing, in a browser that supports push, has not refused it and is not subscribed yet. A site can also call `Messign('pushSubscribe', { onResult })` from a button of its own.
+
+   Whoever closes such an offer is left alone by every pop-up for 14 days; the Push screen can change that. In Safari on an iPhone or iPad the pop-up shows the steps to add the site to the Home Screen, because Apple allows notifications only there. From iOS 26 that needs nothing from the site. For iOS 16.4 to 18 the page must link a manifest with `"display": "standalone"`, or have `<meta name="apple-mobile-web-app-capable" content="yes">`; without either the pop-up does not show there.
+
+The script reports how each attempt ended as the event `push_opt_in` (`step`, and `campaignId` for a pop-up), only for visitors who accepted analytics. It also checks a subscription once a week, and renews one that the browser or its push service has ended (ADR-048). Nothing is asked of the visitor.
+
+The server needs `WEBSITE_VISITOR_ISSUANCE=on` (a subscription belongs to a visitor), `ENGAGE_VAPID_SUBJECT` (to send) and `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` (to count clicks, and what browsers received).
+
+messign.com runs the same code on its public pages (`client/src/site/MessignOnSite.tsx`) when the build has `VITE_MESSIGN_SITE_KEY`. It never loads in the signed-in app.
+
 ## Pop-up forms
 
 A form's answers go to `POST /website/v1/popup-campaigns/:id/leads` as `{ submissionId, versionId, fields }`, plus `visitorToken` when the page has one. `submissionId` is a random id for one shown pop-up. It is not stored in the browser, and it does not follow the visitor.
@@ -100,7 +116,7 @@ The loader leaves an existing `Messign` function in place and appends its own `i
 
 ## Consent banner
 
-`Messign('consentBanner', options)` shows the consent bar and the preferences center for the installation's published policy. Nothing is shown when no policy is published. The page has to ask for it: the loader and `init` never do. A call before `init` is ignored, and so is a second call.
+`Messign('consentBanner', options)` shows the consent bar and the preferences center for the installation's published policy. Nothing is shown when no policy is published. The page has to ask for it: the loader and `init` never do. A call before `init` is ignored. A second call never adds a second bar; with a `locale` it changes the language of the bar that is there, for a site that switches language without reloading the page. When the policy was refused for now (429, a server error) or not reached, the bar asks again after about 2, 15 and 60 seconds.
 
 This snippet shows the bar in Turkish. The queue comes first, so the order of `init` and `consentBanner` does not depend on when the loader arrives. It replaces the plain install snippet, and it uses inline JavaScript.
 
@@ -130,11 +146,25 @@ Every option can be left out. A value that is not listed is ignored and the defa
 | `compact` | `true`, `false` | `false` |
 | `persistentControl` | `true`, `false`. Keeps a small button on the page after a choice, so a visitor can change it. | `true` |
 
-`locale` sets the language of the bar's own words: the buttons, the category names and purposes, the messages, and the names a screen reader announces. It does not translate the policy text, which is shown as the tenant wrote it, and it does not change what is sent or stored. The match is exact, so `'TR'` and `'tr-TR'` show English.
+`locale` sets the language of the bar's own words: the buttons, the category names and purposes, the messages, and the names a screen reader announces. It also picks the policy text in that language when the tenant wrote one per language (below). It translates nothing, and it does not change what is sent or stored. The match is exact, so `'TR'` and `'tr-TR'` show English.
 
 The bar does not follow `<html lang>`. A site that is marked as Turkish and does not pass `locale` keeps the English bar. A shop with pages in both languages can pass its own page language, for example `locale: document.documentElement.lang` where that is exactly `tr` or `en`.
 
-The words are in `sdk/src/bannerCopy.ts`. The Turkish text was reviewed by a native speaker on 2026-12-24.
+### A policy text per language
+
+In **Website → Consent policies**, "Write a Turkish and an English text" gives one box per language. Both are saved, published and hashed as one policy text with one version, each part under a line with only `[tr]` or `[en]` (ADR-036):
+
+```
+[tr]
+Seçiminizi bu tarayıcıda saklarız.
+
+[en]
+We keep your choice in this browser.
+```
+
+The bar and the preferences center show the part in the language of the bar, or the other part when that one is missing. A text without these lines is shown in every language, as before. The bar shows the first 300 characters; the preferences center shows all of it. Publishing a new version asks every visitor to choose again.
+
+The bar's words are in `sdk/src/bannerCopy.ts`. The Turkish text was reviewed by a native speaker on 2026-12-24.
 
 ## Test-browser enrollment
 

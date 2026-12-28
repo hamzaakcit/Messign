@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 import { WebsiteError } from './errors.js';
 import { getInstallation } from './installations.js';
 
@@ -106,7 +106,7 @@ export async function uploadWebsiteAsset(
   if (file.buffer.length > MAX_UPLOAD_BYTES) {
     throw new WebsiteError(400, `Images must be ${Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))}MB or smaller.`, 'invalid');
   }
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await sharp(file.buffer, { limitInputPixels: 40_000_000 }).metadata();
   } catch {

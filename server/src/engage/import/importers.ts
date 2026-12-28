@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { ERASED_CHANNELS, erasedAmong, holdErasures } from '../erasedIdentifiers.js';
 import { normalizeEmail, normalizePhone, type ConsentChannel } from '../profiles.js';
 import { CsvError, type CsvTable } from './csv.js';
 
@@ -37,9 +38,10 @@ export const emptyCounts = (): ImportCounts => ({
 export class ErrorSink {
   readonly errors: RowError[] = [];
   total = 0;
+  constructor(private readonly max: number = MAX_REPORTED_ERRORS) {}
   add(line: number, field: string, code: string, message: string): void {
     this.total++;
-    if (this.errors.length < MAX_REPORTED_ERRORS) this.errors.push({ line, field, code, message });
+    if (this.errors.length < this.max) this.errors.push({ line, field, code, message });
   }
   get truncated(): boolean { return this.total > this.errors.length; }
 }
@@ -81,7 +83,7 @@ function parseWhen(raw: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function parseProfileRows(table: CsvTable, sink: ErrorSink): ProfileRow[] {
+export function parseProfileRows(table: CsvTable, sink: ErrorSink, counts: ImportCounts = emptyCounts()): ProfileRow[] {
   requireColumns(table, ['external_id']);
   const col = indexOfColumns(table);
   const get = (cells: string[], name: string): string => (col.has(name) ? (cells[col.get(name)!] ?? '').trim() : '');
@@ -131,15 +133,17 @@ export function parseProfileRows(table: CsvTable, sink: ErrorSink): ProfileRow[]
         const when = recordedRaw ? parseWhen(recordedRaw) : null;
         if (!evidenceRef || !when) {
           sink.add(line, field, 'consent_evidence_missing', 'A grant needs consent_recorded_at (YYYY-MM-DD or ISO) and consent_evidence_ref; consent skipped');
+          counts.consents_skipped++;
           continue;
         }
-        if (when.getTime() > now + FUTURE_SKEW_MS) { sink.add(line, 'consent_recorded_at', 'consent_in_future', 'consent_recorded_at is in the future; consent skipped'); continue; }
+        if (when.getTime() > now + FUTURE_SKEW_MS) { sink.add(line, 'consent_recorded_at', 'consent_in_future', 'consent_recorded_at is in the future; consent skipped'); counts.consents_skipped++; continue; }
         row.consents.set(channel, { status: 'granted', recordedAt: when, evidence: { evidence_ref: evidenceRef.slice(0, 300), ...(ip ? { ip: ip.slice(0, 64) } : {}), recorded_at: when.toISOString() } });
       } else if (REVOKE.has(raw)) {
         const when = recordedRaw ? parseWhen(recordedRaw) : null;
         row.consents.set(channel, { status: 'revoked', recordedAt: when && when.getTime() <= now ? when : new Date(), evidence: evidenceRef ? { evidence_ref: evidenceRef.slice(0, 300) } : {} });
       } else {
         sink.add(line, field, 'invalid_consent_value', 'Use granted or revoked (also yes/no, evet/hayır, 1/0); consent skipped');
+        counts.consents_skipped++;
       }
     }
     out.push(row);
@@ -167,7 +171,18 @@ function mergeChunk(rows: ProfileRow[], counts: ImportCounts): ProfileRow[] {
 
 /** Writes one chunk of profiles inside the caller's tenant transaction. */
 export async function writeProfileChunk(c: PoolClient, orgId: string, chunk: ProfileRow[], counts: ImportCounts, sink: ErrorSink): Promise<void> {
-  const rows = mergeChunk(chunk, counts);
+  const merged = mergeChunk(chunk, counts);
+  if (merged.length === 0) return;
+  // Erased customers (WP-35) are known only by the hash of their customer ID: a store's file that still lists them must
+  // not bring them back.
+  await holdErasures(c, orgId);
+  const erased = await erasedAmong(c, orgId, 'external', merged.map((r) => r.externalId));
+  const rows = merged.filter((r) => !erased.has(r.externalId));
+  for (const r of merged) {
+    if (!erased.has(r.externalId)) continue;
+    sink.add(r.line, 'external_id', 'profile_erased', 'This profile was erased and cannot be imported into');
+    counts.rows_rejected++;
+  }
   if (rows.length === 0) return;
 
   const up = await c.query<{ id: string; external_id: string; inserted: boolean }>(
@@ -247,6 +262,15 @@ async function writeIdentifiers(c: PoolClient, orgId: string, live: Array<{ row:
       `INSERT INTO engage.identifiers (organization_id, profile_id, type, value_normalized)
        SELECT $1, t.profile_id, t.type, t.value FROM unnest($2::uuid[], $3::text[], $4::text[]) AS t(profile_id, type, value)`,
       [orgId, insert.map((x) => x.id), insert.map((x) => x.type), insert.map((x) => x.value)]);
+    // An address that was erased and is now on another customer stays blocked.
+    for (const type of ['email', 'phone'] as const) {
+      const back = [...await erasedAmong(c, orgId, type, insert.filter((x) => x.type === type).map((x) => x.value))];
+      if (back.length === 0) continue;
+      await c.query(
+        `INSERT INTO engage.suppressions (organization_id, channel, value_normalized, reason)
+         SELECT $1, ch, v, 'erased' FROM unnest($2::text[]) AS ch CROSS JOIN unnest($3::text[]) AS v
+         ON CONFLICT (organization_id, channel, value_normalized) DO NOTHING`, [orgId, ERASED_CHANNELS[type], back]);
+    }
   }
 }
 

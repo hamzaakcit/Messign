@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from './db.js';
 import { decryptSecrets, encryptSecrets, loadKeyring, rewrapDataKey, type Keyring } from './crypto.js';
+import { rewrapErasureKeyOn } from './erasedIdentifiers.js';
 import { looksLikeSecretKey } from './redact.js';
 
 export const CHANNELS = ['email', 'sms', 'whatsapp'] as const;
@@ -203,10 +204,19 @@ export async function disableAccount(organizationId: string, accountId: string):
  * decryption fails for any reason (wrong or missing key, tampering, a ciphertext from another tenant or row).
  */
 export async function loadAccountSecrets(organizationId: string, accountId: string, keyring: Keyring = loadKeyring()): Promise<{ account: AccountMeta; secrets: Record<string, string> }> {
-  const row = await withEngageTenant(organizationId, async (client) =>
-    (await client.query<MetaRow & { secret_ciphertext: Buffer; wrapped_data_key: Buffer; key_id: string }>(
-      `SELECT ${META_COLS}, secret_ciphertext, wrapped_data_key, key_id FROM engage.channel_accounts WHERE id = $1 AND status = 'active'`,
-      [accountId])).rows[0]);
+  return openAccount(organizationId, accountId, await withEngageTenant(organizationId, (client) => sealedAccountOn(client, accountId)), keyring);
+}
+
+export type SealedAccount = MetaRow & { secret_ciphertext: Buffer; wrapped_data_key: Buffer; key_id: string };
+
+/** loadAccountSecrets in two halves, for the dispatcher: the row is read in the transaction that claims the message... */
+export async function sealedAccountOn(client: PoolClient, accountId: string): Promise<SealedAccount | undefined> {
+  return (await client.query<SealedAccount>(
+    `SELECT ${META_COLS}, secret_ciphertext, wrapped_data_key, key_id FROM engage.channel_accounts WHERE id = $1 AND status = 'active'`, [accountId])).rows[0];
+}
+
+/** ...and opened after it. The same rules apply as for loadAccountSecrets. */
+export function openAccount(organizationId: string, accountId: string, row: SealedAccount | undefined, keyring: Keyring = loadKeyring()): { account: AccountMeta; secrets: Record<string, string> } {
   if (!row) throw new CredentialNotFoundError('Active account not found');
   const secrets = decryptSecrets(
     { secretCiphertext: row.secret_ciphertext, wrappedDataKey: row.wrapped_data_key, keyId: row.key_id },
@@ -223,6 +233,6 @@ export async function rewrapTenant(organizationId: string, keyring: Keyring = lo
       const next = rewrapDataKey({ secretCiphertext: r.secret_ciphertext, wrappedDataKey: r.wrapped_data_key, keyId: r.key_id }, { organizationId, accountId: r.id }, keyring);
       await client.query(`UPDATE engage.channel_accounts SET wrapped_data_key = $1, key_id = $2, rewrapped_at = now() WHERE id = $3`, [next.wrappedDataKey, next.keyId, r.id]);
     }
-    return rows.length;
+    return rows.length + await rewrapErasureKeyOn(client, organizationId, keyring);
   });
 }

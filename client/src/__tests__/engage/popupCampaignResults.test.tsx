@@ -31,6 +31,8 @@ function mockApi(handler: (url: string, method: string, body: string) => Respons
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? init.body : '';
     calls.push({ url, method, body });
+    // Its own tests are in signupCodes.test.tsx: here the pop-up has no form for an address, so the card is not there.
+    if (url.endsWith('/signup-code')) return json({ asks: { email: false, permission: false }, journey: null, entered: 0, codes: 0 });
     return handler(url, method, body);
   }) as typeof fetch;
 }
@@ -95,6 +97,7 @@ describe('CampaignResults', () => {
     expect(stats.textContent).toContain('40');
     expect(stats.textContent).toContain('10');
     expect(stats.textContent).toContain('5.0%');
+    expect(screen.getByTestId('popup-results-meaning').textContent).toContain('accepted analytics');
   });
 
   it('shows unique impressions as its own tile, separate from raw impressions', async () => {
@@ -285,9 +288,10 @@ describe('CampaignResults', () => {
     mockApi((url, method) => statsAndLeadsOk(url, method)
       ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/preview-link`) ? json({ url: 'https://shop.example/?messign_popup_preview=x&messign_popup_preview_token=y', expiresInSeconds: 900 }) : undefined)
       ?? json({}, 404));
-    const openedTabs: Array<{ location: { href: string }; close: () => void }> = [];
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {
-      const tab = { location: { href: '' }, close: vi.fn() };
+    const openedTabs: Array<{ location: { href: string }; opener: unknown; close: () => void }> = [];
+    const openSpy = vi.spyOn(window, 'open').mockImplementation((_url, _target, features) => {
+      if (/noopener|noreferrer/.test(features ?? '')) return null; // as browsers do: such a tab could never be pointed anywhere
+      const tab = { location: { href: '' }, opener: window, close: vi.fn() };
       openedTabs.push(tab);
       return tab as unknown as Window;
     });
@@ -295,6 +299,16 @@ describe('CampaignResults', () => {
     fireEvent.click(await screen.findByTestId('popup-preview-on-site'));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/preview-link'))).toBe(true));
     await waitFor(() => expect(openedTabs[0]?.location.href).toBe('https://shop.example/?messign_popup_preview=x&messign_popup_preview_token=y'));
+    expect(openedTabs[0]!.opener).toBeNull();
+    openSpy.mockRestore();
+  });
+
+  it('"Preview on site" says so when the browser blocks the new tab', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    render_(campaignWith({ status: 'draft' }));
+    fireEvent.click(await screen.findByTestId('popup-preview-on-site'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your browser blocked the new tab');
     openSpy.mockRestore();
   });
 
@@ -411,6 +425,25 @@ describe('CampaignResults', () => {
       expect(calls.some((c) => c.url.endsWith('/select-winner'))).toBe(false);
       fireEvent.click(screen.getByTestId(`popup-variant-select-winner-confirm-${challenger}`));
       await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith(`/variants/${challenger}/select-winner`))).toBe(true));
+    });
+
+    it('calls a variant better only when the figures show it, and says so before a winner is declared (PX-13)', async () => {
+      const challenger = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+      const two = campaignWith({ variants: [...campaign.variants, { ...campaign.variants[0]!, id: challenger, name: 'Challenger', position: 1 }] } as Partial<PopupCampaign>);
+      const answer = (clearWinner: string | null) => mockApi((url, method) => (url.endsWith('/stats')
+        ? json({ campaignId: campaign.id, impressions: 0, uniqueImpressions: 0, clicks: 0, dismissals: 0, leads: 0, conversions: 0, conversionRate: 0, variants: [], clearWinner, assistedLeadCount: 0, assistedByOtherCampaigns: [] })
+        : statsAndLeadsOk(url, method) ?? json({}, 404)));
+      answer(null);
+      const { unmount } = render_(two);
+      expect(await screen.findByTestId('popup-variant-verdict')).toHaveTextContent('Not enough data yet to say which variant is better.');
+      fireEvent.click(screen.getByTestId(`popup-variant-select-winner-open-${challenger}`));
+      expect(screen.getByTestId(`popup-variant-not-clear-${challenger}`)).toHaveTextContent('You can still choose it.');
+      unmount();
+      answer(challenger);
+      render_(two);
+      expect(await screen.findByTestId('popup-variant-verdict')).toHaveTextContent('"Challenger" is clearly better so far');
+      fireEvent.click(screen.getByTestId(`popup-variant-select-winner-open-${challenger}`));
+      expect(screen.queryByTestId(`popup-variant-not-clear-${challenger}`)).toBeNull();
     });
 
     it('a single-variant campaign never offers "Declare winner" on its own Control', async () => {

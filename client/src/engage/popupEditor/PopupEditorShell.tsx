@@ -10,7 +10,7 @@ import { CRAFT_RESOLVER } from './craftComponents';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
-import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
+import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, languageOf, type EditorViewport } from './FormatCanvas';
 import { StepStrip } from './StepStrip';
 import { StepIsolationProvider } from './stepIsolation';
 import { PopupPreview } from './PopupPreview';
@@ -615,6 +615,7 @@ function EditorInner({
         <PopupPreview
           format={draft.format}
           designDocument={previewDocument}
+          language={languageOf(previewDocument)}
           viewport={viewport}
           onViewportChange={onViewport}
           onClose={() => setPreviewDocument(null)}
@@ -641,7 +642,7 @@ function EditorInner({
         <div className="flex min-h-0 flex-1">
           <LeftSidebar targetContainerId={targetContainerId} />
           <div className="min-w-0 flex-1" data-testid="editor-canvas">
-            <FormatCanvas format={draft.format} viewport={viewport}>
+            <FormatCanvas format={draft.format} viewport={viewport} language={languageOf(draft.designDocument)} rootProps={nodes.ROOT?.data.props}>
               <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
             </FormatCanvas>
           </div>
