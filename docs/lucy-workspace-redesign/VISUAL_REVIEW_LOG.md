@@ -481,3 +481,8 @@ The Journey customer-source action no longer detours through Email work. A read-
 ## Sprint 06 mobile work destinations · 2026-12-29
 
 The previous mobile header hid the direct Customer destination; it was reachable only through contextual content. Email, Journey and Customers now remain visible at 320 and 390 px in English and Turkish without a second header row. The 320 px primary Email/Journey actions remain in the first viewport, and keyboard Tab follows the visible links. Source-matched captures and 24 layout measurements: `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_NAVIGATION_REVIEW.md`. The row is dense and the Paper direction has no final baseline approval; this is prototype evidence, not tenant integration or native accessibility validation.
+
+
+## Sprint 06 review and revision consistency · 2026-12-29
+
+Email’s “Back to Lucy” previously opened the editor. Both Email and Journey reviews also lacked an explicit correction path. The revised Paper prototype separates return and revision; a changed save appends v3/v4 in local prototype history instead of overwriting v2. The two comparison panes name the prior and current saved versions, while approval and execution remain blocked. EN/TR 1440/390/320 visual evidence and limits: `evidence/sprint-06/refine/study/decision-desk-v2/VERSION_REVIEW_REFINEMENT.md`. The mobile review remains long, and synthetic content, session-only state and automated checks do not meet the final visual baseline gate.

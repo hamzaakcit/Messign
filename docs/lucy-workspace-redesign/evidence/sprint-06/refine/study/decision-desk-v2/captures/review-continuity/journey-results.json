@@ -1,0 +1,68 @@
+[
+  {
+    "lang": "en",
+    "width": 1440,
+    "history": [
+      "24",
+      "48",
+      "24",
+      "48"
+    ],
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "history": [
+      "24",
+      "48",
+      "24",
+      "48"
+    ],
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "history": [
+      "24",
+      "48",
+      "24",
+      "48"
+    ],
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "history": [
+      "24",
+      "48",
+      "24",
+      "48"
+    ],
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "history": [
+      "24",
+      "48",
+      "24",
+      "48"
+    ],
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "history": [
+      "24",
+      "48",
+      "24",
+      "48"
+    ],
+    "overflow": false
+  }
+]

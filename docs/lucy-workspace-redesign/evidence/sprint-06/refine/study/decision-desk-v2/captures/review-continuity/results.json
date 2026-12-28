@@ -1,0 +1,56 @@
+[
+  {
+    "lang": "en",
+    "width": 1440,
+    "diff": 495.578125,
+    "revise": 510.578125,
+    "overflow": false,
+    "correction": "Your saved pieces are ready when you are.",
+    "versionCount": 4
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "diff": 483.515625,
+    "revise": 555.515625,
+    "overflow": false,
+    "correction": "Your saved pieces are ready when you are.",
+    "versionCount": 4
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "diff": 595.890625,
+    "revise": 683.890625,
+    "overflow": false,
+    "correction": "Your saved pieces are ready when you are.",
+    "versionCount": 4
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "diff": 495.578125,
+    "revise": 510.578125,
+    "overflow": false,
+    "correction": "Parçalarınız sizi bekliyor.",
+    "versionCount": 4
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "diff": 483.515625,
+    "revise": 571.515625,
+    "overflow": false,
+    "correction": "Parçalarınız sizi bekliyor.",
+    "versionCount": 4
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "diff": 635.84375,
+    "revise": 723.84375,
+    "overflow": false,
+    "correction": "Parçalarınız sizi bekliyor.",
+    "versionCount": 4
+  }
+]

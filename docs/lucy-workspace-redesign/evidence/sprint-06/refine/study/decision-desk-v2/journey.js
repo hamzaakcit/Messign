@@ -7,18 +7,21 @@ const copySuffix = compactCopy ? '' : '&copy=full';
 const ledger = q.get('route') !== 'columns';
 const routeSuffix = ledger ? '' : '&route=columns';
 const key = 'lucy-journey-study-v2';
-if (q.get('reset') === '1') sessionStorage.removeItem(key);
-const saved = sessionStorage.getItem(key) === '48';
+const versionsKey = 'lucy-journey-study-versions';
+if (q.get('reset') === '1') { sessionStorage.removeItem(key); sessionStorage.removeItem(versionsKey); }
+let versions = [];
+try { versions = JSON.parse(sessionStorage.getItem(versionsKey) || '[]'); } catch { versions = []; }
+if (!Array.isArray(versions) || !versions.every(v => v === '24' || v === '48')) versions = [];
+if (versions.length < 2 && sessionStorage.getItem(key) === '48') versions = ['24','48'];
+const saved = versions.length > 1;
+const currentVersion = saved ? versions.length : 1;
+const currentWait = saved ? versions.at(-1) : '24';
+const previousWait = saved ? versions.at(-2) : '24';
 let state = ['home', 'edit', 'review'].includes(q.get('state')) ? q.get('state') : 'home';
 const link = s => `journey.html?lang=${lang}&state=${s}${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
 if (state === 'review' && !saved) {
   state = 'home';
   history.replaceState(null, '', link('home'));
-}
-// This bounded v2 study has no v3 editor. Do not present a saved v2 as a fresh unsaved draft.
-if (state === 'edit' && saved) {
-  state = 'review';
-  history.replaceState(null, '', link('review'));
 }
 document.documentElement.lang = lang;
 document.body.className = `journey-study journey-${state}${ledger?' route-ledger':''}${plain?' plain':''}`;
@@ -96,22 +99,40 @@ if (compactCopy) Object.assign(t, lang === 'tr' ? {
   savedTitle:'Draft ready for review.',savedReason:'Draft: 48 hours. Active: 24 hours.',savedAction:'Compare versions'
 });
 const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
+const waitLabel = value => value === '48' ? t.alternative : t.secondTime;
+if (saved) {
+  t.saved = lang === 'tr' ? `TASLAK S${currentVersion} KAYDEDİLDİ · SİMÜLE` : `DRAFT V${currentVersion} SAVED · SIMULATED`;
+  t.savedTitle = lang === 'tr' ? `Taslak s${currentVersion} incelemeye hazır.` : `Draft v${currentVersion} ready for review.`;
+  t.savedReason = lang === 'tr' ? `Taslak ${waitLabel(currentWait)}. Aktif s1 hâlâ 24 saat.` : `Draft: ${waitLabel(currentWait)}. Active v1 remains at 24 hours.`;
+  t.savedAction = lang === 'tr' ? `Sürüm s${currentVersion}’ü incele` : `Review version v${currentVersion}`;
+  t.axisSaved = lang === 'tr' ? `Kayıtlı taslak s${currentVersion}` : `Saved draft v${currentVersion}`;
+  t.fixture = lang === 'tr' ? `Still Objects, zaman değerleri ve s${currentVersion} kurgusal prototip verileridir. Yolculuk değiştirilmedi veya etkinleştirilmedi.` : `Still Objects, the timing values and v${currentVersion} are fictional prototype fixtures. No journey was changed or activated.`;
+  t.after = lang === 'tr' ? `KAYITLI TASLAK S${currentVersion}` : `SAVED DRAFT V${currentVersion}`;
+  t.review = lang === 'tr' ? `Yolculuk taslağı s${currentVersion}’ü inceleyin.` : `Review journey draft v${currentVersion}.`;
+  t.editSub = lang === 'tr' ? `Kayıtlı s${currentVersion} üzerinde çalışıyorsunuz. Kaydetmek yeni sürüm oluşturur; aktif s1 değişmez.` : `You are revising saved v${currentVersion}. Saving creates a new version; active v1 stays unchanged.`;
+  t.save = lang === 'tr' ? 'Yeni taslak sürümü kaydet' : 'Save new draft version';
+  if (currentVersion > 2) {
+    t.before = lang === 'tr' ? `ÖNCEKİ TASLAK S${currentVersion-1}` : `PREVIOUS DRAFT V${currentVersion-1}`;
+    t.reviewSub = lang === 'tr' ? `${waitLabel(previousWait)} önceki; ${waitLabel(currentWait)} kayıtlı. Aktif s1: 24 saat.` : `${waitLabel(previousWait)} previous; ${waitLabel(currentWait)} saved. Active v1: 24 hours.`;
+  }
+}
+const reviseLabel = lang === 'tr' ? 'Taslak zamanını düzelt' : 'Revise draft timing';
 const customerLink = `customer.html?lang=${lang}&from=journey`;
 const workLabel = (full, short) => `<span class="nav-full">${full}</span><span class="nav-short">${short}</span>`;
 const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a href="${emailLink}">${workLabel(lang==='tr'?'E-posta işi':'Email work',lang==='tr'?'E-posta':'Email')}</a><a class="current" aria-current="page" href="${link('home')}">${workLabel(lang==='tr'?'Yolculuk işi':'Journey work',lang==='tr'?'Yolculuk':'Journey')}</a><a href="${customerLink}">${workLabel(t.nav[2],lang==='tr'?'Müşteri':'Customers')}</a></nav><span class="user">HA</span></header>`;
-const waitValue = saved ? t.alternative : t.secondTime;
+const waitValue = waitLabel(currentWait);
 function map(value, variant='draft', showOption=false) {
   const option = showOption ? `<div class="timing-possibility"><span>${t.draftOption}</span><strong>${t.alternative}</strong></div>` : '';
   const status = variant === 'active' ? t.active : saved ? t.saved : t.pending;
   return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${status}</span></div><ol class="route-track" role="list"><li class="route-node"><b aria-hidden="true">01</b><strong>${t.first}</strong></li><li class="route-node"><b aria-hidden="true">02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></li><li class="route-node"><b aria-hidden="true">03</b><strong>${t.email}</strong></li><li class="route-node selected-wait"><b aria-hidden="true">04 / ${t.selected}</b><span class="screen-reader-only">${t.selected}: </span><strong class="wait-value">${value}</strong><small>${t.second}</small></li><li class="route-node"><b aria-hidden="true">05</b><strong>${t.reminder}</strong></li></ol>${option}<div class="sheet-foot"><span>${t.end}</span><span>${t.earlyExit}</span></div></section>`;
 }
 const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div><a class="customer-record" href="${customerLink}">${t.customerRecord} ↗</a></section>`;
-const axis = `<div class="timing-axis"><span class="label">${t.axisLabel}</span><div class="axis-row"><span>${t.axisActive}</span><b>${t.secondTime}</b><i aria-hidden="true"></i></div><div class="axis-row candidate"><span>${saved?t.axisSaved:t.axisCandidate}</span><b>${t.alternative}</b><i aria-hidden="true"></i></div></div>`;
+const axis = `<div class="timing-axis"><span class="label">${t.axisLabel}</span><div class="axis-row"><span>${t.axisActive}</span><b>${t.secondTime}</b><i aria-hidden="true"></i></div><div class="axis-row candidate"><span>${saved?t.axisSaved:t.axisCandidate}</span><b>${saved?waitLabel(currentWait):t.alternative}</b><i aria-hidden="true"></i></div></div>`;
 const note = `<aside class="journey-lucy"><div class="lucy-top"><span class="spark">✳</span><span>LUCY / ${t.next}</span><span>JY-014 / 04</span></div><h2>${saved?t.savedTitle:t.question}</h2><p>${saved?t.savedReason:t.reason}</p>${compactCopy?'':`<p class="lucy-limit">${t.limit}</p>`}${saved?`<a href="${link('review')}" class="lucy-action">${t.savedAction} <b>↗</b></a>`:`<p class="journey-proposal">${t.proposal}</p><a href="${link('edit')}" class="lucy-action">${t.inspect} <b>↗</b></a>`}${axis}</aside>`;
 let content = '';
-if (state === 'home') content = `<main class="journey-main"><div class="journey-heading"><span class="label">${t.record} <span class="status-dot"></span> ${saved?t.saved:t.pending}</span><h1>${t.home}</h1><p>${t.task}</p><a class="primary" href="${link(saved?'review':'edit')}">${saved?t.savedAction:t.resume}<b>↗</b></a></div><div class="journey-work">${map(saved?t.alternative:t.secondTime,saved?'draft':'active',false)}${note}</div><div class="journey-support">${sources}<a href="${emailLink}" class="related-work"><span class="label">EM-204 / ${t.emailDraft}</span><strong>${t.openEmail}</strong><b>↗</b></a></div></main>`;
-if (state === 'edit') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.pending}</span><h1>${t.edit}</h1><p>${t.editSub}</p></div><div class="journey-work"><section class="timing-editor"><div class="sheet-head"><span>JY-014 / 04</span><span>${t.pending}</span></div><div class="timing-current"><span class="label">${t.current}</span><strong>${t.secondTime}</strong></div><fieldset><legend>${t.choose}</legend><label class="timing-choice"><input type="radio" name="timing" value="24" checked><span>${t.option24}</span></label><label class="timing-choice"><input type="radio" name="timing" value="48"><span>${t.option48}</span></label></fieldset><p class="screen-reader-only" id="timing-feedback" role="status" aria-live="polite">${t.feedbackOriginal}</p><p class="timing-limit">${t.limit}</p><button class="primary" id="save-journey" disabled>${t.save}<b>↗</b></button><p class="simulation">${t.fixture}</p></section><div class="journey-preview"><span class="label">${t.canvas} / ${t.pending}</span>${map(t.secondTime)}${compactCopy?'':`<div class="journey-reason"><span class="label">LUCY / ${t.next}</span><p>${t.reason}</p></div>`}</div></div>${sources}</main>`;
-if (state === 'review') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.saved}</span><h1>${t.review}</h1><p>${t.reviewSub}</p></div><div class="journey-review"><div class="timing-diff"><div><span class="label">${t.before}</span><strong>${t.secondTime}</strong><small>${t.second}</small></div><div><span class="label">${t.after}</span><strong>${t.alternative}</strong><small>${t.second}</small></div></div><p class="unchanged">${t.unchanged}</p><div class="approval"><span class="label">${t.saved}</span><div><button disabled>${t.approve}</button><p>${t.approveReason}</p></div><div><button disabled>${t.activate}</button><p>${t.activateReason}</p></div></div><details class="review-map"><summary>${t.openMap}<span aria-hidden="true">⌄</span></summary>${map(t.alternative)}</details></div>${sources}</main>`;
+if (state === 'home') content = `<main class="journey-main"><div class="journey-heading"><span class="label">${t.record} <span class="status-dot"></span> ${saved?t.saved:t.pending}</span><h1>${t.home}</h1><p>${t.task}</p><a class="primary" href="${link(saved?'review':'edit')}">${saved?t.savedAction:t.resume}<b>↗</b></a></div><div class="journey-work">${map(waitValue,saved?'draft':'active',false)}${note}</div><div class="journey-support">${sources}<a href="${emailLink}" class="related-work"><span class="label">EM-204 / ${t.emailDraft}</span><strong>${t.openEmail}</strong><b>↗</b></a></div></main>`;
+if (state === 'edit') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${saved?t.saved:t.pending}</span><h1>${t.edit}</h1><p>${t.editSub}</p></div><div class="journey-work"><section class="timing-editor"><div class="sheet-head"><span>JY-014 / 04</span><span>${saved?t.saved:t.pending}</span></div><div class="timing-current"><span class="label">${saved?(lang==='tr'?`Kayıtlı s${currentVersion} beklemesi`:`Saved v${currentVersion} wait`):t.current}</span><strong>${waitValue}</strong></div><fieldset><legend>${t.choose}</legend><label class="timing-choice"><input type="radio" name="timing" value="24" ${currentWait==='24'?'checked':''}><span>${t.option24}</span></label><label class="timing-choice"><input type="radio" name="timing" value="48" ${currentWait==='48'?'checked':''}><span>${t.option48}</span></label></fieldset><p class="screen-reader-only" id="timing-feedback" role="status" aria-live="polite">${saved?(lang==='tr'?`Kayıtlı s${currentVersion}: ${waitValue}. Kaydedilmemiş değişiklik yok.`:`Saved v${currentVersion}: ${waitValue}. No unsaved change.`):t.feedbackOriginal}</p><p class="timing-limit">${t.limit}</p><button class="primary" id="save-journey" disabled>${t.save}<b>↗</b></button><p class="simulation">${t.fixture}</p></section><div class="journey-preview"><span class="label">${t.canvas} / ${saved?t.saved:t.pending}</span>${map(waitValue)}${compactCopy?'':`<div class="journey-reason"><span class="label">LUCY / ${t.next}</span><p>${t.reason}</p></div>`}</div></div>${sources}</main>`;
+if (state === 'review') content = `<main class="journey-main journey-flow"><div class="journey-heading"><a class="back" href="${link('home')}">← ${t.back}</a><span class="label">${t.record} / ${t.saved}</span><h1>${t.review}</h1><p>${t.reviewSub}</p></div><div class="journey-review"><div class="timing-diff"><div><span class="label">${t.before}</span><strong>${waitLabel(previousWait)}</strong><small>${t.second}</small></div><div><span class="label">${t.after}</span><strong>${waitLabel(currentWait)}</strong><small>${t.second}</small></div></div><div class="unchanged review-meta"><span>${t.unchanged}</span><a class="revise-link" href="${link('edit')}">${reviseLabel} ↗</a></div><div class="approval"><span class="label">${t.saved}</span><div><button disabled>${t.approve}</button><p>${t.approveReason}</p></div><div><button disabled>${t.activate}</button><p>${t.activateReason}</p></div></div><details class="review-map"><summary>${t.openMap}<span aria-hidden="true">⌄</span></summary>${map(waitLabel(currentWait))}</details></div>${sources}</main>`;
 const leave = state === 'edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">JY-014 / ${t.unsaved}</span><h2 id="leave-title">${t.discardTitle}</h2><p id="leave-detail">${t.discardDetail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${t.stay}</button><button type="button" class="text-button" id="leave-discard">${t.discard}</button></div></section>` : '';
 document.getElementById('app').innerHTML = nav + content + `<footer>${t.fixture}</footer>` + leave;
 const reviewMap = document.querySelector('.review-map');
@@ -134,11 +155,11 @@ if (saveButton) {
   function update() {
     const value = document.querySelector('input[name="timing"]:checked').value;
     preview.textContent = value === '48' ? t.alternative : t.secondTime;
-    saveButton.disabled = value !== '48';
-    document.getElementById('timing-feedback').textContent = value === '48' ? t.feedbackChanged : t.feedbackOriginal;
-    document.querySelector('.journey-heading>.label').textContent = `${t.record} / ${value === '48' ? t.unsaved : t.pending}`;
-    document.querySelector('.timing-editor .sheet-head span:last-child').textContent = value === '48' ? t.unsaved : t.pending;
-    document.querySelector('.journey-preview>.label').textContent = `${t.canvas} / ${value === '48' ? t.unsaved : t.pending}`;
+    saveButton.disabled = value === currentWait;
+    document.getElementById('timing-feedback').textContent = value === currentWait ? (saved ? (lang === 'tr' ? `Kayıtlı s${currentVersion}: ${waitValue}. Kaydedilmemiş değişiklik yok.` : `Saved v${currentVersion}: ${waitValue}. No unsaved change.`) : t.feedbackOriginal) : (saved ? (lang === 'tr' ? `Yeni taslak: ${waitLabel(value)}; kaydedilmedi. Aktif s1: 24 saat.` : `New draft: ${waitLabel(value)}; not saved. Active v1: 24 hours.`) : t.feedbackChanged);
+    document.querySelector('.journey-heading>.label').textContent = `${t.record} / ${value !== currentWait ? t.unsaved : (saved?t.saved:t.pending)}`;
+    document.querySelector('.timing-editor .sheet-head span:last-child').textContent = value !== currentWait ? t.unsaved : (saved?t.saved:t.pending);
+    document.querySelector('.journey-preview>.label').textContent = `${t.canvas} / ${value !== currentWait ? t.unsaved : (saved?t.saved:t.pending)}`;
   }
   function close() {
     dialog.hidden = scrim.hidden = true;
@@ -147,9 +168,9 @@ if (saveButton) {
     lastNavigationTrigger.focus();
   }
   choices.forEach(input => input.addEventListener('change', update));
-  saveButton.addEventListener('click', () => { sessionStorage.setItem(key, '48'); location.href = link('review'); });
+  saveButton.addEventListener('click', () => { const value=document.querySelector('input[name="timing"]:checked').value; if(value===currentWait)return; const history=saved?versions.slice():['24']; history.push(value); sessionStorage.setItem(versionsKey,JSON.stringify(history)); sessionStorage.setItem(key,value); location.href=link('review'); });
   document.getElementById('app').querySelectorAll('a[href]').forEach(anchor => anchor.addEventListener('click', e => {
-    if (document.querySelector('input[name="timing"]:checked').value !== '48') return;
+    if (document.querySelector('input[name="timing"]:checked').value === currentWait) return;
     if (anchor.getAttribute('href').startsWith('#')) return;
     e.preventDefault();
     pendingHref = anchor.href;

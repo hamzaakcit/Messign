@@ -1,0 +1,74 @@
+const { chromium } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH, args:['--no-sandbox'] });
+  const out = path.join(__dirname, 'captures', 'review-continuity');
+  const axe = path.join(__dirname, '../render-tools/node_modules/axe-core/axe.min.js');
+  fs.mkdirSync(out, { recursive:true });
+  const results = [];
+  for (const lang of ['en','tr']) for (const width of [1440,390,320]) {
+    const height = width === 1440 ? 900 : 844;
+    const page = await browser.newPage({ viewport:{width,height}, reducedMotion:'reduce' });
+    const root = `file://${path.join(__dirname, 'index.html')}?mode=dossier&craft=spread&lang=${lang}&state=`;
+    await page.goto(root+'home');
+    await page.locator('.task .primary').click();
+    await page.locator('#use').click();
+    await page.locator('#save').click();
+    await page.waitForURL(/state=review/);
+    await page.evaluate(() => document.fonts.ready);
+    const initial = await page.locator('.diff>div+div p').innerText();
+    if (initial !== (lang==='tr' ? 'Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.' : 'Your saved pieces are here when you are.')) throw Error(`${lang}/${width}: saved line is not under review`);
+    if (!(await page.locator('.flow-head .back').getAttribute('href')).includes('state=home')) throw Error(`${lang}/${width}: Back to Lucy leads to an editor`);
+    const layout = await page.evaluate(() => ({ diff:document.querySelector('.diff').getBoundingClientRect().bottom, revise:document.querySelector('.revise-link').getBoundingClientRect().top, overflow:document.documentElement.scrollWidth>innerWidth }));
+    if (layout.overflow || layout.revise < layout.diff) throw Error(`${lang}/${width}: version comparison or layout regression`);
+    await page.screenshot({ path:path.join(out, `review-${lang}-${width}.png`), fullPage:width <= 390 });
+    await page.locator('.revise-link').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/state=edit/);
+    if (await page.locator('#edit-line').inputValue() !== initial || !await page.locator('#save').isDisabled()) throw Error(`${lang}/${width}: saved line did not reopen unchanged`);
+    const correction = lang==='tr' ? 'Parçalarınız sizi bekliyor.' : 'Your saved pieces are ready when you are.';
+    await page.locator('#edit-line').fill(correction);
+    if (await page.locator('#save').isDisabled()) throw Error(`${lang}/${width}: correction was not editable`);
+    await page.locator('.flow-head .back').click();
+    if (!await page.locator('.leave-dialog').isVisible()) throw Error(`${lang}/${width}: revision can be lost without a warning`);
+    await page.locator('#leave-stay').click();
+    if (await page.locator('#edit-line').inputValue() !== correction) throw Error(`${lang}/${width}: Stay lost the unsaved revision`);
+    await page.locator('#save').click();
+    await page.waitForURL(/state=review/);
+    if (await page.locator('.diff>div+div p').innerText() !== correction) throw Error(`${lang}/${width}: revised version not compared`);
+    await page.screenshot({ path:path.join(out, `review-v3-${lang}-${width}.png`), fullPage:width<=390 });
+    if (width !== 390) {
+      await page.addScriptTag({path:axe});
+      const violations=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}).then(r=>r.violations.map(v=>v.id)));
+      if (violations.length) throw Error(`${lang}/${width}: revised review accessibility ${violations}`);
+    }
+    await page.locator('.flow-head .back').click();
+    await page.waitForURL(/state=home/);
+    const current = width <= 760 ? '.mobile-focus .focus-current p' : '.preview-wrap .email-selected';
+    if (await page.locator(current).innerText() !== correction) throw Error(`${lang}/${width}: Lucy did not resume revised draft`);
+    await page.locator('.task .primary').click();
+    await page.waitForURL(/state=review/);
+    await page.locator('.revise-link').click();
+    await page.waitForURL(/state=edit/);
+    await page.locator('#keep').click();
+    if (await page.locator('#save').isDisabled() || !((await page.locator('#save').innerText()).replace(/\s+/g,' ').includes(lang==='tr'?'Yeni taslak sürümü kaydet':'Save new draft version'))) throw Error(`${lang}/${width}: restoring original does not create a new version`);
+    await page.screenshot({ path:path.join(out, `restore-${lang}-${width}.png`), fullPage:width <= 390 });
+    await page.locator('#save').click();
+    await page.waitForURL(/state=review/);
+    if (!(await page.locator('.flow-head h1').innerText()).includes(lang==='tr'?'s4':'v4')) throw Error(`${lang}/${width}: new version number absent`);
+    if (await page.locator('.diff>div:first-child p').innerText() !== correction || (await page.locator('.diff>div+div p').innerText()) !== (lang==='tr'?'Kaydettiğiniz parçalara tükenmeden önce yeniden göz atın.':'Take another look at your saved pieces before they are gone.')) throw Error(`${lang}/${width}: immutable predecessor or restored line is wrong`);
+    const versions = await page.evaluate(() => JSON.parse(sessionStorage.getItem('lucy-study-versions')));
+    if (versions.length !== 4 || versions[2] !== correction || versions[3] !== versions[0]) throw Error(`${lang}/${width}: version history was overwritten`);
+    await page.screenshot({ path:path.join(out, `review-v4-${lang}-${width}.png`), fullPage:width<=390 });
+    await page.locator('.flow-head .back').click();
+    await page.waitForURL(/state=home/);
+    if ((await page.locator(current).innerText()) !== versions[0] || !(await page.locator('.task .primary').getAttribute('href')).includes('state=review')) throw Error(`${lang}/${width}: Lucy did not resume latest saved version`);
+    results.push({lang,width,...layout,correction,versionCount:versions.length});
+    await page.close();
+  }
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));
+  await browser.close();
+  console.log(`${results.length} EN/TR review → revise → return → new-version loops passed`);
+})().catch(e=>{console.error(e);process.exit(1)});

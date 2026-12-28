@@ -69,7 +69,7 @@ const fs = require('fs');
       if (await page.locator('.journey-home .timing-possibility').count()) throw Error(`${lang}-${viewport}: saved draft still proposes its own wait as a possibility`);
       await check('saved-home');
       await page.goto(`${root}?lang=${lang}&state=edit`);
-      if (!page.url().includes('state=review')) throw Error(`${lang}-${viewport}: saved v2 reopened as an unsaved editor`);
+      if (!page.url().includes('state=edit') || !await page.locator('input[value="48"]').isChecked() || !await page.locator('#save-journey').isDisabled()) throw Error(`${lang}-${viewport}: saved v2 did not reopen unchanged`);
       await page.goto(`${root}?lang=${lang}&state=home`);
       await page.locator('.related-work').click();
       if (!page.url().includes('index.html') || !page.url().includes(`lang=${lang}`) || !page.url().includes('craft=spread')) throw Error(`${lang}-${viewport}: email work link lost context`);

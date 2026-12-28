@@ -388,3 +388,8 @@ The isolated Paper prototype now opens an independently reachable EN/TR syntheti
 ## Sprint 06 direct mobile work navigation · 2026-12-29
 
 The isolated Paper prototype now exposes Email, Journey and Customers in one compact EN/TR mobile header across all three surfaces. The synthetic Customer record is directly reachable without scrolling through the Email or Journey content. Twenty-four layout checks, 320 px keyboard order, 32 cross-work states, and existing navigation/accessibility regressions passed. Evidence: `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_NAVIGATION_REVIEW.md`. Native assistive technology, physical devices, independent comprehension and final visual baseline approval remain open. Sprint 07, production UI, merge and deployment remain paused.
+
+
+## Sprint 06 saved-draft review continuity · 2026-12-29
+
+In the isolated Artifact Desk / Paper prototype, Email Review’s Back to Lucy now returns to Home. Email and Journey Review expose an explicit path to revise a saved draft. A subsequent save creates a new simulated version while retaining earlier local snapshots; Review compares the latest two versions, and Home resumes the latest. EN/TR desktop/390/320 loops, unsaved-exit safeguards, axe samples and source-matched captures are in `evidence/sprint-06/refine/study/decision-desk-v2/VERSION_REVIEW_REFINEMENT.md`. This is browser-session prototype state only. Tenant persistence, native accessibility, first-time comprehension and final visual baseline approval remain open. Sprint 07, production UI, merge and deployment remain paused.

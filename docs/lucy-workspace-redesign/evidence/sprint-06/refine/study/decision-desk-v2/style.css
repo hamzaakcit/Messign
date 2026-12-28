@@ -235,6 +235,9 @@
 }
 
 /* Three direct work destinations remain visible without adding a mobile header row. */
+.review-meta{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.review-meta .revise-link{color:var(--blue);font:700 12px var(--sans);text-decoration:none;white-space:nowrap;min-height:28px;display:inline-flex;align-items:center}
+@media(max-width:760px){.review-meta{align-items:flex-start;flex-direction:column;gap:8px}.review-meta .revise-link{min-height:32px}}
 .header .work-nav .nav-short{display:none}
 .header .work-nav a{white-space:nowrap}
 .header .work-nav .current span{color:var(--blue)}
