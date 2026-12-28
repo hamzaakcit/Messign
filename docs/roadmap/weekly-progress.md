@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · Two small faults in pop-ups, seen on the iPhone (PX-14)
+- **Done:** (1) Once notifications are on, the pop-up no longer offers "Maybe later". In a design without a × that button becomes "Close". (2) The × of the privacy choices is inside its window, large enough for a finger, and stays in sight while scrolling. Before, it was in the corner of the screen. The window also no longer reaches under Safari's bars.
+- **Tests:** a new check in the engines of Chrome, Firefox and Safari, also at phone sizes (`npm run test:browsers`).
+- **Not done:** not yet seen again on the iPhone.
+- No migration, no new setting.
+
 ## 2026-12-28 · What a real iPhone showed (PX-14)
 - **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
 - **Done:** (1) The first press on "Turn on notifications" now brings iOS's question; before, a new visitor had to press twice (ADR-054). (2) The steps for "Add to Home Screen" name the buttons of iOS 26 and iOS 27. (3) messign.com has a phone icon, the short name "Messign" and a web app manifest, so notifications can also work there from iOS 16.4.

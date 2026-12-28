@@ -216,6 +216,23 @@ describe('a pop-up that offers notifications', () => {
     expect(mountedShadowRoot('c1')!.textContent).toContain('Notifications are on.');
   });
 
+  it.each([[true, null], [false, 'Close']])('takes "Maybe later" away after a yes (with a ×: %s), and keeps a way out', async (cross, left) => {
+    const whole = design as { root: PopupNode };
+    const later: PopupNode = { id: 'later', type: 'button', props: { label: 'Maybe later', action: { type: 'close' } }, children: [] };
+    const row: PopupNode = { id: 'row', type: 'container', props: {}, children: [later] };
+    const x: PopupNode = { id: 'x', type: 'close_button', props: {}, children: [] };
+    const root = { ...whole.root, children: [...(whole.root.children ?? []), row, ...(cross ? [x] : [])] };
+    const host = fakeHost([campaign({ designDocument: { ...whole, root } })]);
+    await initPopups(host);
+    const shadow = mountedShadowRoot('c1')!;
+    expect(shadow.querySelector('#ms-n-later')!.textContent).toBe('Maybe later');
+    await press();
+    expect(shadow.querySelector('#ms-n-later')?.textContent ?? null).toBe(left);
+    expect(shadow.querySelector('.ms-close') !== null).toBe(cross);
+    shadow.querySelector<HTMLButtonElement>(cross ? '.ms-close' : '#ms-n-later')!.click();
+    expect(mountedShadowRoot('c1')).toBeNull();
+  });
+
   it('keeps the button and gives a reason when the visitor says no', async () => {
     const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'denied' });
     await initPopups(host);
