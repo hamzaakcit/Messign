@@ -31,7 +31,7 @@ const t = {
     resume:'Resume timing work', back:'Back to Lucy', record:'WORK / 02 · JY-014',
     active:'ACTIVE V1 · REFERENCE', pending:'V2 IDEA · NOT SAVED', saved:'DRAFT V2 SAVED · SIMULATED',
     canvas:'Journey map', openMap:'Inspect complete journey map', selected:'SELECTED WAIT', first:'Cart updated', wait:'1 hour', email:'First reminder', second:'Second wait', reminder:'Second reminder',
-    firstTime:'First wait', secondTime:'24 hours', alternative:'48 hours', draftOption:'NOT SELECTED · POSSIBLE DRAFT WAIT', exit:'Purchase → exit',
+    firstTime:'First wait', secondTime:'24 hours', alternative:'48 hours', draftOption:'NOT SELECTED · POSSIBLE DRAFT WAIT', end:'After second reminder → end', earlyExit:'If purchased → exit early',
     next:'Decision / 02', question:'When should the second reminder wait?',
     reason:'Version 1 is active, but its results are not mature enough to compare a 24-hour and a 48-hour delay.',
     limit:'Lucy cannot claim that either timing will perform better.',
@@ -42,8 +42,8 @@ const t = {
     edit:'Choose a timing for draft v2.', editSub:'This changes only a proposed wait step. It does not activate or send the journey.',
     choose:'Draft timing', option24:'Keep 24 hours', option48:'Use 48 hours in the draft',
     noChange:'Choose a different wait to save a new version.', save:'Save draft version', unsaved:'UNSAVED LOCAL CHOICE', feedbackOriginal:'24 hours remains the draft wait. No unsaved change. Save is unavailable.', feedbackChanged:'48 hours selected for draft v2, not saved. Active v1 remains at 24 hours.',
-    discardTitle:'You have an unsaved timing choice', discardDetail:'Returning to Lucy discards the choice in this editor. Active v1 remains unchanged.',
-    stay:'Continue editing', discard:'Discard choice and return',
+    discardTitle:'You have an unsaved timing choice', discardDetail:'Leaving this editor discards the choice. Active v1 remains unchanged.',
+    stay:'Continue editing', discard:'Discard choice and leave',
     review:'Review journey draft v2.', reviewSub:'Compare the proposed wait with active v1 before any approval or activation.',
     before:'ACTIVE V1', after:'SAVED DRAFT V2', unchanged:'Cart event, first wait, email content and second reminder remain unchanged.',
     approve:'Approve draft', activate:'Activate journey', approveReason:'Approval permissions are not connected in this prototype.',
@@ -62,7 +62,7 @@ const t = {
     resume:'Zaman kararına dön', back:'Lucy’ye dön', record:'İŞ / 02 · JY-014',
     active:'AKTİF S1 · REFERANS', pending:'S2 FİKRİ · KAYITLI DEĞİL', saved:'TASLAK S2 KAYDEDİLDİ · SİMÜLE',
     canvas:'Yolculuk haritası', openMap:'Yolculuğun tamamını incele', selected:'SEÇİLİ BEKLEME', first:'Sepet güncellendi', wait:'1 saat', email:'İlk hatırlatma', second:'İkinci bekleme', reminder:'İkinci hatırlatma',
-    firstTime:'İlk bekleme', secondTime:'24 saat', alternative:'48 saat', draftOption:'SEÇİLMEDİ · OLASI TASLAK BEKLEME', exit:'Satın alma → çıkış',
+    firstTime:'İlk bekleme', secondTime:'24 saat', alternative:'48 saat', draftOption:'SEÇİLMEDİ · OLASI TASLAK BEKLEME', end:'İkinci hatırlatma sonrası → bitiş', earlyExit:'Satın alırsa → erken çıkış',
     next:'Karar / 02', question:'İkinci hatırlatma ne kadar beklemeli?',
     reason:'Sürüm 1 aktif, fakat 24 ve 48 saatlik beklemeyi karşılaştırmak için sonuçları henüz yeterince olgun değil.',
     limit:'Lucy hangi zamanın daha iyi sonuç vereceğini iddia edemez.',
@@ -73,8 +73,8 @@ const t = {
     edit:'Taslak s2 için bekleme seçin.', editSub:'Yalnızca önerilen bekleme adımı değişir. Yolculuk etkinleşmez veya mesaj göndermez.',
     choose:'Taslak zamanı', option24:'24 saati koru', option48:'Taslakta 48 saat kullan',
     noChange:'Yeni sürümü kaydetmek için farklı bir bekleme seçin.', save:'Taslak sürümü kaydet', unsaved:'KAYDEDİLMEMİŞ YEREL SEÇİM', feedbackOriginal:'Taslak bekleme 24 saat. Kaydedilmemiş değişiklik yok; Kaydet kullanılamaz.', feedbackChanged:'Taslak s2 için 48 saat seçildi, kaydedilmedi. Aktif s1 hâlâ 24 saat.',
-    discardTitle:'Kaydedilmemiş zaman seçimi var', discardDetail:'Lucy’ye dönerseniz editördeki seçim atılır. Aktif s1 değişmez.',
-    stay:'Düzenlemeye devam et', discard:'Seçimi at ve dön',
+    discardTitle:'Kaydedilmemiş zaman seçimi var', discardDetail:'Bu editörden ayrılırsanız seçiminiz atılır. Aktif s1 değişmez.',
+    stay:'Düzenlemeye devam et', discard:'Seçimi at ve ayrıl',
     review:'Yolculuk taslağı s2’yi inceleyin.', reviewSub:'Onay veya etkinleştirmeden önce önerilen beklemeyi aktif s1 ile karşılaştırın.',
     before:'AKTİF S1', after:'KAYITLI TASLAK S2', unchanged:'Sepet olayı, ilk bekleme, e-posta içeriği ve ikinci hatırlatma değişmedi.',
     approve:'Taslağı onayla', activate:'Yolculuğu etkinleştir', approveReason:'Bu prototipte onay yetkileri bağlı değil.',
@@ -101,7 +101,7 @@ const waitValue = saved ? t.alternative : t.secondTime;
 function map(value, variant='draft', showOption=false) {
   const option = showOption ? `<div class="timing-possibility"><span>${t.draftOption}</span><strong>${t.alternative}</strong></div>` : '';
   const status = variant === 'active' ? t.active : saved ? t.saved : t.pending;
-  return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${status}</span></div><ol class="route-track" role="list"><li class="route-node"><b aria-hidden="true">01</b><strong>${t.first}</strong></li><li class="route-node"><b aria-hidden="true">02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></li><li class="route-node"><b aria-hidden="true">03</b><strong>${t.email}</strong></li><li class="route-node selected-wait"><b aria-hidden="true">04 / ${t.selected}</b><span class="screen-reader-only">${t.selected}: </span><strong class="wait-value">${value}</strong><small>${t.second}</small></li><li class="route-node"><b aria-hidden="true">05</b><strong>${t.reminder}</strong></li></ol>${option}<div class="sheet-foot"><span>${t.exit}</span><span>${status}</span></div></section>`;
+  return `<section class="journey-sheet ${variant}" aria-label="${t.canvas}"><div class="sheet-head"><span>${t.canvas} / JY-014</span><span>${status}</span></div><ol class="route-track" role="list"><li class="route-node"><b aria-hidden="true">01</b><strong>${t.first}</strong></li><li class="route-node"><b aria-hidden="true">02</b><strong>${t.wait}</strong><small>${t.firstTime}</small></li><li class="route-node"><b aria-hidden="true">03</b><strong>${t.email}</strong></li><li class="route-node selected-wait"><b aria-hidden="true">04 / ${t.selected}</b><span class="screen-reader-only">${t.selected}: </span><strong class="wait-value">${value}</strong><small>${t.second}</small></li><li class="route-node"><b aria-hidden="true">05</b><strong>${t.reminder}</strong></li></ol>${option}<div class="sheet-foot"><span>${t.end}</span><span>${t.earlyExit}</span></div></section>`;
 }
 const sources = `<section class="journey-sources" aria-label="${t.source}"><span class="label">${t.source}</span><div><p><b>01</b> ${t.sourceA}</p><p><b>02</b> ${t.sourceB}</p><p><b>03</b> ${t.sourceC}</p></div><a class="customer-record" href="${emailLink}&inspect=customer">${t.customerRecord} ↗</a></section>`;
 const axis = `<div class="timing-axis"><span class="label">${t.axisLabel}</span><div class="axis-row"><span>${t.axisActive}</span><b>${t.secondTime}</b><i aria-hidden="true"></i></div><div class="axis-row candidate"><span>${saved?t.axisSaved:t.axisCandidate}</span><b>${t.alternative}</b><i aria-hidden="true"></i></div></div>`;
@@ -127,6 +127,8 @@ if (saveButton) {
   const dialog = document.querySelector('.leave-dialog');
   const scrim = document.querySelector('.leave-scrim');
   const background = [...document.getElementById('app').children].filter(el => el !== dialog && el !== scrim);
+  let pendingHref = link('home');
+  let lastNavigationTrigger = back;
   function update() {
     const value = document.querySelector('input[name="timing"]:checked').value;
     preview.textContent = value === '48' ? t.alternative : t.secondTime;
@@ -135,25 +137,28 @@ if (saveButton) {
     document.querySelector('.journey-heading>.label').textContent = `${t.record} / ${value === '48' ? t.unsaved : t.pending}`;
     document.querySelector('.timing-editor .sheet-head span:last-child').textContent = value === '48' ? t.unsaved : t.pending;
     document.querySelector('.journey-preview>.label').textContent = `${t.canvas} / ${value === '48' ? t.unsaved : t.pending}`;
-    document.querySelector('.journey-preview .sheet-foot span:last-child').textContent = value === '48' ? t.unsaved : t.pending;
   }
   function close() {
     dialog.hidden = scrim.hidden = true;
     background.forEach(el => el.inert = false);
     document.body.classList.remove('leave-open');
-    back.focus();
+    lastNavigationTrigger.focus();
   }
   choices.forEach(input => input.addEventListener('change', update));
   saveButton.addEventListener('click', () => { sessionStorage.setItem(key, '48'); location.href = link('review'); });
-  back.addEventListener('click', e => {
+  document.getElementById('app').querySelectorAll('a[href]').forEach(anchor => anchor.addEventListener('click', e => {
     if (document.querySelector('input[name="timing"]:checked').value !== '48') return;
-    e.preventDefault(); dialog.hidden = scrim.hidden = false;
+    if (anchor.getAttribute('href').startsWith('#')) return;
+    e.preventDefault();
+    pendingHref = anchor.href;
+    lastNavigationTrigger = anchor;
+    dialog.hidden = scrim.hidden = false;
     background.forEach(el => el.inert = true);
     document.body.classList.add('leave-open');
     document.getElementById('leave-stay').focus();
-  });
+  }));
   document.getElementById('leave-stay').addEventListener('click', close);
-  document.getElementById('leave-discard').addEventListener('click', () => { location.href = link('home'); });
+  document.getElementById('leave-discard').addEventListener('click', () => { location.href = pendingHref; });
   document.addEventListener('keydown', e => {
     if (dialog.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }

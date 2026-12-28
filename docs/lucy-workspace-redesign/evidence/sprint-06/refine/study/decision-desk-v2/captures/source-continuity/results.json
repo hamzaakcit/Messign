@@ -1,0 +1,170 @@
+[
+  {
+    "lang": "en",
+    "width": 1440,
+    "kind": "email",
+    "target": ".brand",
+    "destination": "index.html?mode=dossier&lang=en&state=home&craft=spread"
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "kind": "email",
+    "target": ".work-nav a:nth-child(2)",
+    "destination": "journey.html?lang=en&state=home"
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "kind": "email",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&lang=en&state=home&craft=spread"
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "kind": "journey",
+    "target": ".brand",
+    "destination": "journey.html?lang=en&state=home"
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "kind": "journey",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&craft=spread&lang=en&state=home"
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "kind": "journey",
+    "target": ".journey-sources .customer-record",
+    "destination": "index.html?mode=dossier&craft=spread&lang=en&state=home&inspect=customer"
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "kind": "email",
+    "target": ".brand",
+    "destination": "index.html?mode=dossier&lang=en&state=home&craft=spread"
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "kind": "email",
+    "target": ".work-nav a:nth-child(2)",
+    "destination": "journey.html?lang=en&state=home"
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "kind": "email",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&lang=en&state=home&craft=spread"
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "kind": "journey",
+    "target": ".brand",
+    "destination": "journey.html?lang=en&state=home"
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "kind": "journey",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&craft=spread&lang=en&state=home"
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "kind": "journey",
+    "target": ".journey-sources .customer-record",
+    "destination": "index.html?mode=dossier&craft=spread&lang=en&state=home&inspect=customer"
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "kind": "email",
+    "target": ".brand",
+    "destination": "index.html?mode=dossier&lang=tr&state=home&craft=spread"
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "kind": "email",
+    "target": ".work-nav a:nth-child(2)",
+    "destination": "journey.html?lang=tr&state=home"
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "kind": "email",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&lang=tr&state=home&craft=spread"
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "kind": "journey",
+    "target": ".brand",
+    "destination": "journey.html?lang=tr&state=home"
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "kind": "journey",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&craft=spread&lang=tr&state=home"
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "kind": "journey",
+    "target": ".journey-sources .customer-record",
+    "destination": "index.html?mode=dossier&craft=spread&lang=tr&state=home&inspect=customer"
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "kind": "email",
+    "target": ".brand",
+    "destination": "index.html?mode=dossier&lang=tr&state=home&craft=spread"
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "kind": "email",
+    "target": ".work-nav a:nth-child(2)",
+    "destination": "journey.html?lang=tr&state=home"
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "kind": "email",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&lang=tr&state=home&craft=spread"
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "kind": "journey",
+    "target": ".brand",
+    "destination": "journey.html?lang=tr&state=home"
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "kind": "journey",
+    "target": ".work-nav a:first-child",
+    "destination": "index.html?mode=dossier&craft=spread&lang=tr&state=home"
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "kind": "journey",
+    "target": ".journey-sources .customer-record",
+    "destination": "index.html?mode=dossier&craft=spread&lang=tr&state=home&inspect=customer"
+  }
+]

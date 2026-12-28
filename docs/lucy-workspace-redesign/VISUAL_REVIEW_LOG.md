@@ -468,3 +468,7 @@ The repeated small journey strip is removed from mobile email Home and Edit. Ind
 ## Sprint 06 timing semantics and visual comparison · 2026-12-28
 
 The prior Home could imply that draft v2 existed while displaying active v1's 24-hour wait. The revised Home labels active v1 as reference and the v2 decision as not saved. Selecting 48 hours updates the unsaved preview; Save creates the simulated saved-draft state. A desktop-only two-line ruler compares durations without a performance claim. EN/TR 1440/320 captures and test evidence are in `evidence/sprint-06/refine/study/decision-desk-v2/TIMING_DECISION_REVIEW.md`. This improves state truth and visual reading; it does not constitute founder final baseline approval or validate tenant persistence and execution.
+
+## Sprint 06 source and navigation continuity · 2026-12-29
+
+Audited fixture screenshots show a normally completed cart journey and two sandbox messages; the seed contains no buyers. The prototype footer now separates normal end from purchase-conditioned early exit. Dirty navigation from the email and journey editors asks before discarding and restores focus on Stay/Escape. See `evidence/sprint-06/refine/study/decision-desk-v2/SOURCE_CONTINUITY_REVIEW.md`. This resolves two prototype truth/continuity defects but does not validate tenant integration, human comprehension, real devices, or final baseline approval.

@@ -26,7 +26,7 @@ const recordText = lang === 'tr' ? {
   customer:'Müşteri sinyali', journey:'Yolculuk kaydı',
   customerRows:[['Olay','Sepet güncellendi'],['İzin','E-posta izni verildi'],['Mesaj izi','İki test mesajı kaydı'],['Gönderim kapısı','Kararlar ve durumlar kaydedildi']],
   customerNote:'Lucy bu kayıtları sepet ve izin bağlamı için kullanabilir. Stok durumu veya dönüşüm etkisi bu kayıtlardan çıkarılamaz.',
-  journeyRows:[['Durum','Sürüm 1 aktif'],['Akış','Sepet güncelleme → 1 sa → ilk e-posta → 24 sa → ikinci e-posta; satın alma çıkışa götürür'],['Sonuç','Yeterince olgun müşteri yok'],['Öneri','Sürüm 2 yalnızca bu prototipte taslak']],
+  journeyRows:[['Durum','Sürüm 1 aktif'],['Akış','Sepet güncelleme → 1 sa → ilk e-posta → 24 sa → ikinci e-posta → bitiş. Satın alma olursa erken çıkış.'],['Sonuç','Yeterince olgun müşteri yok'],['Öneri','Sürüm 2 yalnızca bu prototipte taslak']],
   journeyNote:'Aktif sürüm değişmez. Lucy öneriyi hazırlayabilir; onay ve etkinleştirme burada yapılmaz.',
   provenance:'SENARYO / DENETİME DAYALI ÖRNEK', simulated:'Bu ekran prototip rekonstrüksiyonudur; canlı müşteri kaydı değildir.'
 } : {
@@ -34,18 +34,18 @@ const recordText = lang === 'tr' ? {
   customer:'Customer signal', journey:'Journey record',
   customerRows:[['Event','Cart updated'],['Consent','Email permission granted'],['Message trail','Two sandbox message records'],['Send gate','Decisions and states recorded']],
   customerNote:'Lucy may use these records for cart and consent context. They do not establish stock availability or a conversion effect.',
-  journeyRows:[['State','Version 1 active'],['Path','Cart update → 1h → first email → 24h → second email; purchase exits'],['Results','Not enough mature customers'],['Proposal','Version 2 is a prototype draft only']],
+  journeyRows:[['State','Version 1 active'],['Path','Cart update → 1h → first email → 24h → second email → end. A purchase exits early.'],['Results','Not enough mature customers'],['Proposal','Version 2 is a prototype draft only']],
   journeyNote:'The active version stays untouched. Lucy may prepare a proposal; approval and activation do not occur here.',
   provenance:'SCENARIO / AUDIT-GROUNDED FIXTURE', simulated:'This is a prototype reconstruction, not a live customer record.'
 };
 const leaveText = lang === 'tr' ? {
   title:'Kaydedilmemiş düzenleme var',
-  detail:'Seçili satırda yaptığınız değişiklik yalnızca bu editörde. Lucy’ye dönerseniz bu değişiklik atılır; son kaydedilmiş taslak korunur.',
-  stay:'Düzenlemeye devam et', discard:'Değişikliği at ve Lucy’ye dön'
+  detail:'Seçili satırdaki değişiklik yalnızca bu editörde. Ayrılırsanız değişiklik atılır; son kaydedilmiş taslak korunur.',
+  stay:'Düzenlemeye devam et', discard:'Değişikliği at ve ayrıl'
 } : {
   title:'You have an unsaved edit',
-  detail:'The selected-line change exists only in this editor. Returning to Lucy will discard it; the last saved draft stays intact.',
-  stay:'Continue editing', discard:'Discard edit and return to Lucy'
+  detail:'The selected-line change exists only in this editor. Leaving discards it; the last saved draft stays intact.',
+  stay:'Continue editing', discard:'Discard edit and leave'
 };
 document.documentElement.lang = lang;
 const h = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -128,6 +128,8 @@ if(editField){
   const app=document.getElementById('app');
   const background=[...app.children].filter(el=>el!==leave&&el!==leaveScrim);
   let dirty=false;
+  let pendingHref=url('home');
+  let lastNavigationTrigger=back;
   const updateEdit=()=>{
     customLine=editField.value;
     dirty=editField.value!==persistedLine;
@@ -135,10 +137,19 @@ if(editField){
     document.querySelector('#save').disabled=!dirty;
     document.querySelector('.flow-head .label').textContent='EM-204 / '+(dirty?x.unsaved:(persistedSaved?x.saved:x.draft));
   };
-  const closeLeave=()=>{leave.hidden=true;leaveScrim.hidden=true;background.forEach(el=>el.inert=false);document.body.classList.remove('leave-open');back.focus()};
-  back.addEventListener('click',event=>{if(!dirty)return;event.preventDefault();leave.hidden=false;leaveScrim.hidden=false;background.forEach(el=>el.inert=true);document.body.classList.add('leave-open');document.querySelector('#leave-stay').focus()});
+  const closeLeave=()=>{leave.hidden=true;leaveScrim.hidden=true;background.forEach(el=>el.inert=false);document.body.classList.remove('leave-open');lastNavigationTrigger.focus()};
+  app.querySelectorAll('a[href]').forEach(anchor=>anchor.addEventListener('click',event=>{
+    if(!dirty || anchor.getAttribute('href').startsWith('#'))return;
+    event.preventDefault();
+    pendingHref=anchor.href;
+    lastNavigationTrigger=anchor;
+    leave.hidden=false;leaveScrim.hidden=false;
+    background.forEach(el=>el.inert=true);
+    document.body.classList.add('leave-open');
+    document.querySelector('#leave-stay').focus();
+  }));
   document.querySelector('#leave-stay').addEventListener('click',closeLeave);
-  document.querySelector('#leave-discard').addEventListener('click',()=>{location.href=url('home')});
+  document.querySelector('#leave-discard').addEventListener('click',()=>{location.href=pendingHref});
   document.addEventListener('keydown',event=>{
     if(leave.hidden)return;
     if(event.key==='Escape'){event.preventDefault();closeLeave()}

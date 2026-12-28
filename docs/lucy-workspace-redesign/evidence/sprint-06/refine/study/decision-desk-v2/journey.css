@@ -87,6 +87,7 @@
   .journey-lucy{padding:30px 22px}.journey-lucy h2{font-size:31px}.journey-sources>div{grid-template-columns:1fr;gap:7px}.journey-sources p b{display:inline;margin-right:8px;font-size:15px}
 }
 @media(max-width:760px){
+  .journey-study .sheet-foot{display:grid;grid-template-columns:1fr;gap:3px;justify-content:start;padding:9px 12px;text-align:left}
   .journey-study .journey-main{padding:15px 14px 34px}.journey-heading{display:block;padding:8px 0 17px}
   .journey-heading h1{font-size:clamp(29px,7.1vw,36px);margin:13px 0 6px}.journey-heading>p{font-size:12px;line-height:1.35}
   .journey-heading>.primary{margin-top:15px}.journey-work,.journey-support{display:flex;flex-direction:column;margin-top:14px}
