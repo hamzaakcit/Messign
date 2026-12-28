@@ -5,6 +5,7 @@ import { requireRole } from '../../middleware/reimbursementAuth.js';
 import { buildCtx } from './common.js';
 import { scheduleContentSchema } from '../../controllers/marketingToolsSchemas.js';
 import * as marketingToolsController from '../../controllers/marketingToolsController.js';
+import { issuesOf } from '../../utils/zod.js';
 
 const router = Router();
 
@@ -15,7 +16,7 @@ router.post('/schedule', requireRole('manager', 'admin'), async (req: Reimbursem
     if (!parsed.success) {
       res.status(400).json({
         success: false,
-        error: parsed.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+        error: issuesOf(parsed.error).map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
       });
       return;
     }

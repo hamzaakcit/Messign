@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createCustomerSchema } from '../../engage/customerEntry.js';
 import { describeIssues, trackSchema, triggerSchema, upsertSchema } from '../../engage/ingest.js';
@@ -239,5 +241,68 @@ describe('Lucy Studio brief', () => {
 
   it('a reel without shots says so', () => {
     expect(issues(lucyBriefSchema, { ...brief, channel: 'reel' })).toEqual([{ path: 'shots', message: 'Reels need three to six shot directions' }]);
+  });
+});
+
+describe('text length is counted in UTF-16 units, so an emoji is two', () => {
+  const ok = '👍'.repeat(100);
+  const long = `${ok}👍`;
+  const tooLong = (max: number) => `String must contain at most ${max} character(s)`;
+
+  it('ingestion', () => {
+    expect(issues(upsertSchema, { external_id: ok })).toEqual([]);
+    expect(issues(upsertSchema, { external_id: '👍' })).toEqual([]);
+    expect(issues(upsertSchema, { external_id: long })).toEqual([{ path: 'external_id', message: tooLong(200) }]);
+    expect(issues(triggerSchema, { external_id: 'c', idempotency_key: long })).toEqual([{ path: 'idempotency_key', message: tooLong(200) }]);
+    expect(issues(createCustomerSchema, { external_id: long })).toEqual([{ path: 'external_id', message: tooLong(200) }]);
+  });
+
+  it('journeys, segments and pop-ups', () => {
+    const push = (title: string) => ({ trigger: { type: 'push_subscribed', website: '123e4567-e89b-12d3-a456-426614174000' }, steps: [{ id: 'p', type: 'push', title }] });
+    expect(journeyErrors(push(ok))).toEqual([]);
+    expect(journeyErrors(push(long))).toEqual([{ path: 'steps[0].title', message: tooLong(200) }]);
+    expect(segmentErrors({ where: { field: 'attributes.a', op: 'eq', value: long } })).toEqual([{ path: 'where.value', message: tooLong(200) }]);
+    const heading = (text: string) => popup({ id: 'h', type: 'heading', props: { text, level: 1 } });
+    expect(popupErrors(heading('👍'.repeat(150)))).toEqual([]);
+    expect(popupErrors(heading('👍'.repeat(151)))).toEqual([{ path: 'root.children[0].props.text', message: tooLong(300) }]);
+  });
+});
+
+/**
+ * GHSA-mrhx-c7xc-m3w5: zod 3 checked every element of an array that was already over its limit, and kept one issue for
+ * each, so a 1 MB body cost about 280 MB of memory. One issue means no element was looked at.
+ */
+describe('an oversized array is refused without one issue per element', () => {
+  const wrong = Array.from({ length: 100_000 }, () => 5);
+  const atMost = (max: number) => `Array must contain at most ${max} element(s)`;
+
+  it.each([
+    ['events', trackSchema, { events: wrong }, 500],
+    ['consents', upsertSchema, { external_id: 'c', consents: wrong }, 8],
+  ] as const)('ingestion: %s', (_name, schema, body, max) => {
+    const r = schema.safeParse(body);
+    expect(r.success ? [] : r.error.issues.map((i) => i.message)).toHaveLength(1);
+    expect(issues(schema, body)[0]!.message).toBe(atMost(max));
+  });
+
+  it('journey, segment and pop-up definitions', () => {
+    expect(journeyErrors(journey({ steps: wrong }))).toEqual([{ path: 'steps', message: atMost(50) }]);
+    expect(journeyErrors(journey({ exit_when: wrong }))).toEqual([{ path: 'exit_when', message: atMost(10) }]);
+    expect(journeyErrors(journey({ steps: [{ id: 'b', type: 'branch', branches: wrong, otherwise: 'b' }] })))
+      .toEqual([{ path: 'steps[0].branches', message: atMost(10) }]);
+    expect(segmentErrors({ where: { all: wrong } })).toEqual([{ path: 'where.all', message: atMost(10) }]);
+    expect(segmentErrors({ where: { field: 'attributes.a', op: 'in', value: wrong } })).toEqual([{ path: 'where.value', message: atMost(50) }]);
+    expect(popupErrors(popup(...wrong))).toEqual([{ path: 'root.children', message: atMost(30) }]);
+  });
+});
+
+describe('utils/zod', () => {
+  it('every server module takes z from it, so the wording above is always installed', () => {
+    const root = join(__dirname, '../..');
+    const offenders = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !file.startsWith('__tests__') && file !== join('utils', 'zod.ts'))
+      .filter((file) => /(from |import\()['"]zod(\/[^'"]*)?['"]/.test(readFileSync(join(root, file), 'utf8')))
+      .map((file) => relative(root, join(root, file)));
+    expect(offenders).toEqual([]);
   });
 });

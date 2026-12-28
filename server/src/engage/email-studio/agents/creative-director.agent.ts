@@ -1,7 +1,7 @@
 /**
  * World-class creative director: turns a user brief into a validated CreativeBrief.
  */
-import { ZodError } from 'zod';
+import { ZodError, flattenIssues } from '../../../utils/zod.js';
 import { logWarn } from '../../log.js';
 import {
   CreativeBriefSchema,
@@ -111,7 +111,7 @@ export async function runCreativeDirectorAgent(input: CreativeDirectorInput): Pr
 
     const repairNotes =
       frontierError instanceof ZodError
-        ? JSON.stringify(frontierError.flatten(), null, 2)
+        ? JSON.stringify(flattenIssues(frontierError), null, 2)
         : frontierError instanceof Error
           ? frontierError.message
           : String(frontierError);

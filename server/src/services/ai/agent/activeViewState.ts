@@ -1,7 +1,7 @@
 /**
  * Versioned, size-capped view state from the client (AgentContext / hydration).
  */
-import { z } from 'zod';
+import { z, issuesOf } from '../../../utils/zod.js';
 
 const MAX_SERIALIZED_BYTES = 4096;
 
@@ -40,7 +40,7 @@ export function parseActiveViewState(raw: unknown): { ok: true; value: ActiveVie
   const withVersion = { ...o, version: o.version === 1 ? 1 : 1 };
   const parsed = ActiveViewStateSchemaV1.safeParse(withVersion);
   if (!parsed.success) {
-    const msg = parsed.error.issues.map((i) => i.path.join('.') || i.message).join('; ');
+    const msg = issuesOf(parsed.error).map((i) => i.path.join('.') || i.message).join('; ');
     return { ok: false, error: msg };
   }
   const ser = JSON.stringify(parsed.data);

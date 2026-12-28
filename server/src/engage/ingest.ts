@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { z } from 'zod';
+import { z, isoDatetime, issuesOf, maxUnits } from '../utils/zod.js';
 import { withEngageTenant } from './db.js';
 import {
   ProfileInputError, recordConsentOn, upsertProfileOn,
@@ -17,7 +17,7 @@ export const MAX_PROPERTIES_BYTES = 8_000;
 const FUTURE_SKEW_MS = 5 * 60_000;
 const MAX_AGE_MS = 399 * 24 * 3600_000;
 
-const externalId = z.string().min(1).max(200);
+const externalId = z.string().min(1).check(maxUnits(200));
 const jsonObject = z.record(z.string(), z.unknown());
 const sizeLimited = (max: number) => (v: Record<string, unknown>) => JSON.stringify(v).length <= max;
 
@@ -27,25 +27,25 @@ const consentSchema = z.object({
   // The tenant may not claim sources only Messign itself can observe (iys, unsubscribe_link, stop_keyword).
   source: z.enum(['api', 'web', 'import']).default('api'),
   evidence: jsonObject.optional(),
-  recorded_at: z.string().datetime({ offset: true }).optional(),
+  recorded_at: isoDatetime({ offset: true }).optional(),
 }).strict();
 
 export const upsertSchema = z.object({
   external_id: externalId,
-  identifiers: z.object({ email: z.string().max(320).nullable().optional(), phone: z.string().max(40).nullable().optional() }).strict().optional(),
+  identifiers: z.object({ email: z.string().check(maxUnits(320)).nullable().optional(), phone: z.string().check(maxUnits(40)).nullable().optional() }).strict().optional(),
   attributes: jsonObject.refine(sizeLimited(32_000), 'attributes are too large (max 32 KB)').optional(),
-  timezone: z.string().max(64).nullable().optional(),
-  locale: z.string().max(35).nullable().optional(),
+  timezone: z.string().check(maxUnits(64)).nullable().optional(),
+  locale: z.string().check(maxUnits(35)).nullable().optional(),
   consents: z.array(consentSchema).max(8).optional(),
   // Accepted for forward compatibility; profile upserts start no journeys yet (attribute triggers are WP-25).
   skip_triggers: z.boolean().optional(),
 }).strict();
 
 const eventSchema = z.object({
-  client_event_id: z.string().min(1).max(200),
+  client_event_id: z.string().min(1).check(maxUnits(200)),
   external_id: externalId,
   name: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'name must be lower_snake_case, up to 64 characters'),
-  occurred_at: z.string().datetime({ offset: true }),
+  occurred_at: isoDatetime({ offset: true }),
   properties: jsonObject.refine(sizeLimited(MAX_PROPERTIES_BYTES), `properties are too large (max ${MAX_PROPERTIES_BYTES} bytes)`).default({}),
 }).strict();
 
@@ -53,14 +53,14 @@ export const trackSchema = z.object({ events: z.array(eventSchema).min(1).max(MA
 
 export const triggerSchema = z.object({
   external_id: externalId,
-  idempotency_key: z.string().min(1).max(200),
+  idempotency_key: z.string().min(1).check(maxUnits(200)),
   payload: jsonObject.refine(sizeLimited(MAX_PROPERTIES_BYTES), 'payload is too large').default({}),
   create_if_missing: z.boolean().optional(),
 }).strict();
 
 /** Field paths and messages only. Never the offending value. */
 export function describeIssues(err: z.ZodError): Array<{ path: string; message: string }> {
-  return err.issues.slice(0, 20).map((i) => ({ path: i.path.join('.') || '(body)', message: i.message }));
+  return issuesOf(err).slice(0, 20).map((i) => ({ path: i.path.join('.') || '(body)', message: i.message }));
 }
 
 const reservedChecks: Record<string, (p: Record<string, unknown>) => string | null> = {

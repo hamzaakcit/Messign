@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { departmentSchema, employeeFormSchema } from '@/admin/utils/validation';
 import { makeLoginFormSchema } from '@/components/login/loginSchema';
 
@@ -58,5 +59,23 @@ describe('login form', () => {
     expect(login('').error?.issues.map((i) => i.message)).toEqual(['Email is required']);
     expect(login('nope', 'workspace').error?.issues.map((i) => i.message)).toContain('Enter a valid email');
     expect(shown(login('a@other.com', 'workspace'))).toEqual({ email: 'Only Messign company accounts (@messign.com) can sign in.' });
+  });
+});
+
+/** The way the screens use a schema: react-hook-form gets the parsed values, or one message for each field. */
+describe('through the form resolver', () => {
+  const resolve = (values: unknown) =>
+    zodResolver(employeeFormSchema)(values as never, undefined, { fields: {}, shouldUseNativeValidation: false });
+
+  it('hands over the values with their defaults', async () => {
+    const r = await resolve(employee);
+    expect(r.errors).toEqual({});
+    expect(r.values).toMatchObject({ ...employee, level: 1, welcomeEmail: true, socialLinks: {} });
+  });
+
+  it('puts the message on its field', async () => {
+    const r = await resolve({ ...employee, firstName: '', departmentId: '' });
+    expect(r.values).toEqual({});
+    expect(r.errors).toMatchObject({ firstName: { message: 'First name is required' }, departmentId: { message: 'Department is required' } });
   });
 });

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, isoDatetime, issuesOf, maxUnits } from '../../utils/zod.js';
 
 /**
  * Website pop-up campaign component schema, version 1 (Phase 8B, phase8-popups-plan.md §3.1/§3.3). Pure: no
@@ -35,17 +35,17 @@ const MAX_CHILDREN = 30;
 const nodeId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'must be 1-64 of a-z, 0-9 or -');
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb hex color');
 const fieldName = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'must be a lower_snake_case field name');
-const safeText = (max: number) => z.string().max(max);
+const safeText = (max: number) => z.string().check(maxUnits(max));
 
 function isSafeHttpUrl(value: string): boolean {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
 }
-const safeUrl = z.string().max(2000).refine(isSafeHttpUrl, 'must be an http(s) URL');
+const safeUrl = z.string().check(maxUnits(2000)).refine(isSafeHttpUrl, 'must be an http(s) URL');
 /** Images may be a site-relative asset path (no scheme to check) or an http(s) URL — never a data:/javascript: URL.
  * Empty is also allowed: the editor's own Image block default has no image chosen yet (a freshly-inserted block,
  * before the asset picker commits one), and the renderer (sdk/popupRender.ts's `renderImage`) already treats that
  * the same as any other unsafe value — no `src` attribute set — so there is nothing unsafe about saving it. */
-const imageSrc = z.string().max(2000).refine((v) => v === '' || v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
+const imageSrc = z.string().check(maxUnits(2000)).refine((v) => v === '' || v.startsWith('/') || isSafeHttpUrl(v), 'must be an http(s) URL or a site-relative asset path');
 
 const styleOverrides = z.object({
   hidden: z.boolean().optional(),
@@ -120,7 +120,7 @@ const columnsProps = z.object({
   count: z.union([z.literal(2), z.literal(3)]), gap: z.number().min(0).max(64).optional(),
   ratio: z.enum(['equal', 'narrow_first', 'wide_first']).optional(), stackOnPhone: z.boolean().optional(),
 }).strict();
-const countdownProps = z.object({ endsAt: z.string().datetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
+const countdownProps = z.object({ endsAt: isoDatetime(), expiredBehavior: z.enum(['hide', 'show_message']), expiredMessage: safeText(200).optional() }).strict();
 const couponProps = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'), revealLabel: safeText(100).optional() }).strict();
 /** `successWithoutPermission`: what is said instead when the email permission box was left empty, for example that no code will come. */
 const formProps = z.object({ submitAction: buttonAction, successMessage: safeText(300).optional(), successWithoutPermission: safeText(300).optional() }).strict();
@@ -209,7 +209,7 @@ export function emptyPopupDesignDocument(): PopupDesignDocument {
 export function validatePopupDesign(input: unknown): PopupDesignResult {
   const parsed = popupDesignDocumentSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
+    return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
   const errors: PopupDesignIssue[] = [];
   if (parsed.data.root.type !== 'container') errors.push({ path: 'root', message: 'the root component must be a container' });

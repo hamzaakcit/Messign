@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)
+- **Why:** it ended on 2027-01-04, and from that day every pull request would fail its security check. It was real: one 1 MB request could cost about 280 MB of server memory.
+- **Done:** zod 4 in server and client. API clients and the screens see the same error messages, defaults and accepted values as before. This was checked with 91 tests and with about 112,000 generated inputs run on both versions. The few differences are listed in section 7 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Found:** a deeply nested journey or segment condition can still use a lot of memory (423 MB for a 310 KB request; worse before this change). It needs its own fix: WP-31f, proposed.
+- **Owner steps:** merge PR 237 first, then this one, before 2027-01-04. After the merge, check that the server was redeployed.
+- **Not done:** the forms of the old CRM and employee screens were not clicked through in a browser.
+- No migration, no new setting.
+
 ## 2026-12-28 · 15 of 16 accepted security warnings fixed before they expire (WP-31c, WP-31d)
 - **Why:** all 16 entries in `audit-accepted.json` ended on 2027-01-04. From that day every pull request would fail its security check.
 - **Done:** puppeteer 26, sharp 0.35, adm-zip 0.6, react-router 7, a newer `ws`, and `image-size` 2 forced under `pptxgenjs`. PDFs, pictures and a slide deck were compared before and after: no visible difference. Details in section 6 of `docs/quality/wp-31-dependency-remediation.md`.
