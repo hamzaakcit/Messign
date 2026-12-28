@@ -302,7 +302,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     if (submitting) return;
     const el = root.querySelector<HTMLElement>(`#ms-n-${cssEscape(node.id)}`);
     if (!events.onEnablePush) {
-      showStatus(el, PUSH_COPY[lang].subscribed);
+      showSubscribed(el);
       return;
     }
     submitting = true;
@@ -312,7 +312,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       submitting = false;
       el?.removeAttribute('aria-busy');
       if (destroyed) return;
-      if (result === 'subscribed') showStatus(el, PUSH_COPY[lang].subscribed);
+      if (result === 'subscribed') showSubscribed(el);
       else if (result === 'home_screen') showHomeScreenSteps(el);
       else showError(el, PUSH_COPY[lang][result]);
     });
@@ -349,6 +349,20 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     }
     box.append(first, list);
     el?.replaceWith(box);
+  }
+
+  /** "Maybe later" makes no sense after a yes: it goes, or in a design without a × becomes "Close", so there is a way out. */
+  function showSubscribed(el: HTMLElement | null): void {
+    showStatus(el, PUSH_COPY[lang].subscribed);
+    const hasClose = root.querySelector('.ms-close') !== null;
+    const visit = (node: PopupNode): void => {
+      const action = node.props.action as { type?: unknown } | null | undefined;
+      const button = node.type === 'button' && action?.type === 'close' ? root.querySelector(`#ms-n-${cssEscape(node.id)}`) : null;
+      if (button && hasClose) button.remove();
+      else if (button) button.textContent = lang === 'tr' ? 'Kapat' : 'Close';
+      (node.children ?? []).forEach(visit);
+    };
+    visit(campaign.designDocument.root);
   }
 
   function showStatus(el: HTMLElement | null, message: string): void {

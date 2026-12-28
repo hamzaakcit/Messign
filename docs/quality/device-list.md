@@ -15,7 +15,7 @@ date and version in the row. If something fails, write what failed; do not delet
 | Owner's own browser on messign.com | not written down | yes | yes | not checked | 2026-12-27 | real campaign, before ADR-053 |
 | Safari | Mac | **not checked** | | | | steps below |
 | Safari, from the home screen | iPhone 17 **simulator**, iOS 27.3 | iOS asks its question; not answered | not checked | not checked | 2026-12-28 | by hand on www.messign.com; notes below |
-| Safari, from the home screen | a real iPhone, iOS 26 or later (exact version not written down) | yes, at the **second** press | yes (Apple's push service): the phone reported both, with the app open and swiped away | yes, the right page, from the one sent with the app swiped away (owner) | 2026-12-28 | two tests from Messign on www.messign.com, over 4G |
+| Safari, from the home screen | a real iPhone, iOS 26 or later (exact version not written down) | yes, at the **first** press since ADR-054 (2026-12-29); before, at the second | yes (Apple's push service): the phone reported both, with the app open and swiped away | yes, the right page, from the one sent with the app swiped away (owner) | 2026-12-28 | two tests from Messign on www.messign.com, over 4G |
 | Safari, from the home screen | iPad | **not checked** | | | | steps below |
 | Chrome | Android phone | **not checked** | | | | steps below |
 | Samsung Internet | Samsung phone | **not checked** | | | | steps below |
@@ -30,13 +30,13 @@ A simulator is not proof for a real iPhone. Seen on www.messign.com with iOS 27.
 - The first press on "Turn on notifications" failed ("Notifications were not turned on"), without a question. The second press showed
   the question of iOS. The real iPhone did the same, so this is a fault of ours, not of the simulator. Likely cause: a new visitor's ID
   was fetched from the server before the question, and by then iOS no longer counts the press. The check stopped at the question,
-  because the Mac ran out of disk space. **Changed in ADR-054; to be seen again on a real iPhone.**
+  because the Mac ran out of disk space. **Changed in ADR-054. Seen on the real iPhone on 2026-12-29: a new visitor pressed once, iOS asked, and the pop-up said "Notifications are on."**
 - **Our help text does not fit iOS 27.** It says to press "•••" when there is no Share button. Safari 27 has neither in its normal
   layout: Share is behind the button with lines, left of the address. In the Share list, "Add to Home Screen" is under "View More".
   **Changed the same day:** the text names both buttons and "View More".
 - **messign.com has no icon and no short name for a phone.** The icon is a plain "M", and its name is the title of the page. The
   question of iOS uses that long name too: "Messign: customer messages, approved before they run" Would Like to Send You Notifications.
-  **Changed the same day:** the logo and the name "Messign". An icon that is already on a home screen keeps its old look until it is added again.
+  **Changed the same day, seen on the real iPhone on 2026-12-29:** the logo and the name "Messign", also in the question of iOS. An icon that is already on a home screen keeps its old look until it is added again.
 
 ## Pop-ups, forms and the consent bar
 

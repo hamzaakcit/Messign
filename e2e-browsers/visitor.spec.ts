@@ -27,6 +27,27 @@ test('the consent bar fits, takes the answer and does not ask again', async ({ p
   await expect(buttons.first()).toBeHidden();
 });
 
+test('the × of the privacy choices stays inside its window, also after scrolling', async ({ page }, info) => {
+  await accept(page);
+  await page.goto(shop.origin);
+  await page.evaluate(() => { (window as unknown as { Messign: (name: string, options: unknown) => void }).Messign('consentBanner', { locale: 'tr' }); });
+  await page.getByRole('button', { name: /gizlilik|tercih/i }).first().click();
+  const panel = page.getByRole('dialog');
+  const cross = panel.getByRole('button', { name: 'Tercihleri kapat' });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  if (process.env.STEPS_SHOT) await page.screenshot({ path: `${process.env.STEPS_SHOT}-choices-${info.project.name}.png` });
+  for (const top of [0, 10_000]) {
+    await panel.evaluate((el, y) => { el.scrollTop = y; }, top);
+    const [window, button] = [(await panel.boundingBox())!, (await cross.boundingBox())!];
+    expect(button.width).toBeGreaterThanOrEqual(40);
+    expect(button.x + button.width).toBeLessThanOrEqual(window.x + window.width - 4);
+    expect(button.y).toBeGreaterThanOrEqual(window.y);
+    expect(button.y).toBeLessThan(window.y + 40);
+  }
+  await cross.click();
+  await expect(panel).toBeHidden();
+});
+
 test('a form in a pop-up can be filled in and sent', async ({ page }) => {
   const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => t.id === 'newsletter-signup')!;
   shop.campaign = { format: template.format, document: template.document };

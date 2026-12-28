@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · Two small faults in pop-ups, seen on the iPhone (PX-14)
+- **Done:** (1) Once notifications are on, the pop-up no longer offers "Maybe later". In a design without a × that button becomes "Close". (2) The × of the privacy choices is inside its window, large enough for a finger, and stays in sight while scrolling. Before, it was in the corner of the screen. The window also no longer reaches under Safari's bars.
+- **Tests:** a new check in the engines of Chrome, Firefox and Safari, also at phone sizes (`npm run test:browsers`).
+- **Not done:** not yet seen again on the iPhone.
+- No migration, no new setting.
+
 ## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)
 - **Why:** it ended on 2027-01-04, and from that day every pull request would fail its security check. It was real: one 1 MB request could cost about 280 MB of server memory.
 - **Done:** zod 4 in server and client. API clients and the screens see the same error messages, defaults and accepted values as before. This was checked with 91 tests and with about 112,000 generated inputs run on both versions. The few differences are listed in section 7 of `docs/quality/wp-31-dependency-remediation.md`.
@@ -13,8 +19,8 @@ Append one entry per session: date · session · WP · done · remaining · next
 ## 2026-12-28 · What a real iPhone showed (PX-14)
 - **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
 - **Done:** (1) The first press on "Turn on notifications" now brings iOS's question; before, a new visitor had to press twice (ADR-054). (2) The steps for "Add to Home Screen" name the buttons of iOS 26 and iOS 27. (3) messign.com has a phone icon, the short name "Messign" and a web app manifest, so notifications can also work there from iOS 16.4.
-- **Not done:** the first press is proved by tests that act like an iPhone, not yet by an iPhone. Safari on a Mac, iPad, Android and Windows are still not checked.
-- **Next:** once live, remove and add the icon on the iPhone and press once.
+- **Seen again on the iPhone, 2026-12-29:** one press, iOS asks with the name "Messign", and notifications are on. The new icon shows the logo.
+- **Not done:** Safari on a Mac, iPad, Android and Windows are still not checked.
 - No migration, no new setting.
 
 ## 2026-12-28 · 15 of 16 accepted security warnings fixed before they expire (WP-31c, WP-31d)
