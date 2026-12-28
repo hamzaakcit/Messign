@@ -15,7 +15,7 @@ date and version in the row. If something fails, write what failed; do not delet
 | Owner's own browser on messign.com | not written down | yes | yes | not checked | 2026-12-27 | real campaign, before ADR-053 |
 | Safari | Mac | **not checked** | | | | steps below |
 | Safari, from the home screen | iPhone 17 **simulator**, iOS 27.3 | iOS asks its question; not answered | not checked | not checked | 2026-12-28 | by hand on www.messign.com; notes below |
-| Safari, from the home screen | iPhone | **not checked** | | | | steps below |
+| Safari, from the home screen | a real iPhone, iOS 26 or later (exact version not written down) | yes, at the **second** press | not checked yet | not checked yet | 2026-12-28 | by hand on www.messign.com, through iPhone Mirroring |
 | Safari, from the home screen | iPad | **not checked** | | | | steps below |
 | Chrome | Android phone | **not checked** | | | | steps below |
 | Samsung Internet | Samsung phone | **not checked** | | | | steps below |
@@ -27,8 +27,10 @@ A simulator is not proof for a real iPhone. Seen on www.messign.com with iOS 27.
 
 - "Open as Web App" is on without any change by the visitor, and the icon opens the site without Safari's bars.
 - The home-screen app keeps its own storage: the consent bar and the pop-up appear there again.
-- The first press on "Turn on notifications" was refused at once, without a question; the simulator starts with its notification
-  service switched off. The second press showed the question of iOS. The check stopped there, because the Mac ran out of disk space.
+- The first press on "Turn on notifications" failed ("Notifications were not turned on"), without a question. The second press showed
+  the question of iOS. The real iPhone did the same, so this is a fault of ours, not of the simulator. Likely cause: a new visitor's ID
+  is fetched from the server before the question, and by then iOS no longer counts the press. The check stopped at the question,
+  because the Mac ran out of disk space.
 - **Our help text does not fit iOS 27.** It says to press "•••" when there is no Share button. Safari 27 has neither in its normal
   layout: Share is behind the button with lines, left of the address. In the Share list, "Add to Home Screen" is under "View More".
 - **messign.com has no icon and no short name for a phone.** The icon is a plain "M", and its name is the title of the page. The
@@ -48,7 +50,7 @@ consent bar. `npm run test:browsers`, about a minute and a half.
 | WebKit 26 | size of an iPhone 15 | all good | 2026-12-27 |
 | WebKit 26 | size of a small iPhone SE | all good | 2026-12-27 |
 | Safari 27 (iPhone 17 **simulator**, iOS 27.3) | iPhone 17 | consent bar and notification pop-up on messign.com good, in Safari and from the home screen; the 30 ready-made pop-ups not tried | 2026-12-28 |
-| Safari on a real iPhone | | **not checked** | |
+| Safari on a real iPhone | | consent bar, privacy choices and notification pop-up on messign.com good; the 30 ready-made pop-ups not tried | 2026-12-28 |
 | Chrome on a real Android phone | | **not checked** | |
 
 Only a real phone shows: the keyboard over a form, the browser's bars that come and go, the notch, and the system's own question.
