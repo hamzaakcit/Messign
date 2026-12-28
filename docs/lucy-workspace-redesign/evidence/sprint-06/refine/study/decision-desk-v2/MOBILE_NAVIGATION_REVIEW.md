@@ -4,7 +4,7 @@
 
 ## Change
 
-Email, Journey, and Customers now stay in the same header row on all three work surfaces. At 760 px and below the labels shorten, in English and Turkish, while the desktop labels retain their full work names. At 320 px the navigation type is 12 px, the active destination has a cobalt underline, and the header keeps its 61 px height. The customer record no longer requires scrolling to its contextual source link on a phone. The Email and Journey primary actions remain the main first-screen decisions; the header links are secondary navigation.
+Email, Journey, and Customers now stay in the same header row on all three work surfaces. At 760 px and below the labels shorten, in English and Turkish, while the desktop labels retain their full work names. At 320 px the navigation type is 12 px, the active destination has cobalt text and underline, and the header keeps its 61 px height. The customer record no longer requires scrolling to its contextual source link on a phone. The Email and Journey primary actions remain the main first-screen decisions; the header links are secondary navigation.
 
 This pass changes only the local prototype. The linked customer record remains a synthetic read-only reconstruction, not a live tenant route. Existing contextual links and unsaved-edit navigation safeguards remain.
 

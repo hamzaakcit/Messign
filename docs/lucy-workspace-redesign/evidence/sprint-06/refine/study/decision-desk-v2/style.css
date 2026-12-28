@@ -237,6 +237,7 @@
 /* Three direct work destinations remain visible without adding a mobile header row. */
 .header .work-nav .nav-short{display:none}
 .header .work-nav a{white-space:nowrap}
+.header .work-nav .current span{color:var(--blue)}
 @media(max-width:760px){
   .header .work-nav .nav-full{display:none}
   .header .work-nav .nav-short{display:inline}
