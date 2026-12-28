@@ -177,7 +177,7 @@ button.ms-btn[disabled] { opacity: 0.6; cursor: default; }
   box-shadow: 0 20px 60px rgba(0,0,0,0.35);
   max-width: 560px;
   width: 100%;
-  max-height: calc(100vh - 48px);
+  max-height: 100%;
   overflow-y: auto;
   padding: 22px;
 }
@@ -208,16 +208,21 @@ button.ms-btn[disabled] { opacity: 0.6; cursor: default; }
 .ms-cat .ms-cat-state { font-size: 12px; color: var(--ms-muted); margin-left: 6px; font-weight: 400; }
 .ms-footer { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .ms-close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  background: transparent;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  float: right;
+  width: 40px;
+  height: 40px;
+  margin: -10px -10px 0 8px;
+  background: var(--ms-bg);
   border: none;
-  font-size: 18px;
+  border-radius: 10px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
   color: var(--ms-muted);
-  padding: 6px;
+  padding: 0;
 }
 .ms-close:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .ms-status { font-size: 13px; margin-top: 10px; }
