@@ -47,7 +47,9 @@ import {
   type VisitorIssued,
 } from './schema.js';
 import { bannerLocaleOf, mountConsentBanner, parseBannerOptions, type BannerHost } from './banner.js';
-import { detectPushSupport, urlBase64ToUint8Array } from './pushSupport.js';
+import { clearPushRecord, readPushRecord, renewPush, RETRY_MS, writePushRecord } from './pushRecord.js';
+import { findPushPlaces, registerPushWorker, type PushSubscriptionLike, type ServiceWorkerContainerLike, type ServiceWorkerRegistrationLike } from './pushRegistration.js';
+import { detectPushSupport, homeScreenAppWorks, urlBase64ToUint8Array } from './pushSupport.js';
 import type { LeadOutcome, PushOptInOutcome } from './popupPlacement.js';
 import type { FetchCampaignsOutcome, FetchPreviewOutcome, PopupFrequencyState, PopupHost, PreviewPopupHost } from './popup.js';
 
@@ -86,6 +88,7 @@ const PUSH_CONFIG_PATH = '/api/engage/website/v1/push/config';
 const PUSH_SUBSCRIBE_PATH = '/api/engage/website/v1/push/subscribe';
 const PUSH_UNSUBSCRIBE_PATH = '/api/engage/website/v1/push/unsubscribe';
 const PUSH_STATUS_PATH = '/api/engage/website/v1/push/status';
+const PUSH_RENEW_PATH = '/api/engage/website/v1/push/renew';
 const POPUP_CAMPAIGNS_PATH = '/api/engage/website/v1/popup-campaigns';
 const popupLeadsPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/leads`;
 const popupPreviewPath = (campaignId: string): string => `${POPUP_CAMPAIGNS_PATH}/${encodeURIComponent(campaignId)}/preview`;
@@ -107,9 +110,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * keyId.sig, as popupPreviewToken.ts on the server issues it; popupPreviewToken.test.ts holds the two together) — the server is the one that actually verifies the signature and expiry; this just avoids a
  * wasted network round trip for an obviously-garbage query string. */
 const PREVIEW_TOKEN_SHAPE_RE = /^(?:[0-9a-f-]{36}\.){4}[0-9]{1,20}\.[a-z0-9_-]{1,16}\.[A-Za-z0-9_-]{16,64}$/i;
-/** Where the tenant is asked to host the service worker file, at their own origin's root — a Web Push
- * platform requirement (architecture doc §15, decision 3), not a path this SDK can choose on their behalf. */
-const PUSH_SW_PATH = '/messign-push-sw.js';
 const TIMEOUT_MS = 8000;
 const MAX_ATTEMPTS = 3;
 const MAX_QUEUED_EVENTS = 100;
@@ -310,6 +310,9 @@ function hold(body: ResolveBody): void {
   memory.current = body;
   const current = memory.current;
   debug('resolved', { audience: current.audience, mode: current.mode, environment: current.environment });
+  if (activeSiteKey && activePrefix) {
+    pushKept = keepPushSubscription(activeSiteKey, activePrefix).then((result) => { if (result) debug('push kept', { result }); }, () => debug('push check failed'));
+  }
 }
 
 async function resolveWithRetry(siteKey: string, browserId: string | null): Promise<Outcome> {
@@ -629,6 +632,28 @@ function recordPopupImpression(siteKey: string, campaignId: string): void {
 /** Permanent (until storage is cleared) — `suppressAfterDismiss`/`suppressAfterConversion` in `popup.ts`. */
 function recordPopupSuppression(siteKey: string, campaignId: string): void {
   writeFrequencyRecord(siteKey, campaignId, { ...readFrequencyRecord(siteKey, campaignId), suppressed: true });
+}
+
+/** When the visitor last closed an offer of notifications, whichever pop-up it was in (PX-08, ADR-048). The time is kept and
+ * not the end of the pause, so a shop that changes the pause changes it for everyone. */
+const pushRestKey = (siteKey: string): string => `msdk:v1:popup:pushrest:${siteKey}`;
+let pushAskAgainDays = 14;
+
+function restPush(siteKey: string): void {
+  try {
+    store()?.setItem(pushRestKey(siteKey), String(Date.now()));
+  } catch {
+    /* best effort only */
+  }
+}
+
+function pushResting(siteKey: string): boolean {
+  try {
+    const at = Number(store()?.getItem(pushRestKey(siteKey)) ?? '0');
+    return at > 0 && Date.now() - at < pushAskAgainDays * 86_400_000;
+  } catch {
+    return false;
+  }
 }
 
 /** Phase 8J A/B testing: this visitor's stable `[0, 1)` bucket fraction per `(siteKey, campaignId)`,
@@ -1406,35 +1431,48 @@ function buildPopupHost(siteKey: string): PopupHost {
     submitLead: (campaignId, versionId, fields, submissionId) => submitPopupLead(siteKey, campaignId, versionId, fields, submissionId),
     newSubmissionId: () => newCreationId() ?? '',
     canOfferPush: () => canOfferPush(siteKey),
-    enablePush: () => enablePushFromPopup(siteKey),
+    enablePush: (campaignId) => enablePushFromPopup(siteKey, campaignId),
+    restPush: () => restPush(siteKey),
+    pushResting: () => pushResting(siteKey),
   };
 }
 
 /**
- * Whether a pop-up that offers notifications makes sense for this browser: they are supported and not refused, this
- * browser is not subscribed yet, and the visitor has allowed marketing. Without that last choice the click could only
+ * Whether a pop-up that offers notifications makes sense for this browser: they are supported and not refused, or the site
+ * can become an app on this iPhone; it is not subscribed yet; no offer was closed lately; and the visitor has allowed
+ * marketing. Without that last choice the click could only
  * fail, and asking for it is the consent bar's work. Reads only; never asks for permission.
  */
 async function canOfferPush(siteKey: string): Promise<boolean> {
   try {
+    if (pushResting(siteKey)) return false;
     const host = pushHost();
-    if (detectPushSupport() !== 'supported' || (host.Notification?.permission ?? 'denied') === 'denied') return false;
+    const support = detectPushSupport();
+    if (support === 'unsupported' || (support === 'supported' && (host.Notification?.permission ?? 'denied') === 'denied')) return false;
     const origin = pageOrigin();
     if (!origin || !activePrefix) return false;
     if (!(await marketingConsent(siteKey, origin, activePrefix))) return false;
-    const registration = await host.navigator?.serviceWorker?.getRegistration(PUSH_SW_PATH);
-    return !(registration && await registration.pushManager.getSubscription());
+    if (support === 'needs_home_screen_install') return await homeScreenAppWorks();
+    const worker = host.navigator?.serviceWorker;
+    return !(worker && await (await findPushPlaces(worker)).ours?.pushManager.getSubscription());
   } catch {
     return false;
   }
 }
 
-async function enablePushFromPopup(siteKey: string): Promise<PushOptInOutcome> {
+async function enablePushFromPopup(siteKey: string, campaignId: string): Promise<PushOptInOutcome> {
   const prefix = activePrefix;
-  const result = prefix ? await runPushSubscribe(siteKey, prefix).catch((): PushSubscribeOutcome => 'error') : 'error';
+  const result = prefix ? await pushSubscribeAndReport(siteKey, prefix, campaignId) : 'error';
   debug('popup push', { result });
-  if (result === 'subscribed') return 'subscribed';
-  return result === 'permission_denied' ? 'denied' : 'failed';
+  switch (result) {
+    case 'subscribed': return 'subscribed';
+    case 'needs_home_screen_install': return 'home_screen';
+    case 'permission_denied': return 'denied';
+    case 'unanswered':
+      restPush(siteKey);
+      return 'unanswered';
+    default: return 'failed';
+  }
 }
 
 /** Preview-on-site host: just the one network call, plus `debug` — no storage read/write of any kind,
@@ -1537,6 +1575,7 @@ async function fetchPopupCampaigns(siteKey: string): Promise<FetchCampaignsOutco
     }
     const parsed = await readJson(response);
     const body = parsePopupCampaignsBody(parsed);
+    if (body) pushAskAgainDays = body.pushAskAgainDays;
     return body ? { kind: 'ok', campaigns: body.campaigns } : { kind: 'unavailable' };
   } catch (err) {
     return { kind: isAbort(err) ? 'unavailable' : 'network' };
@@ -1718,6 +1757,7 @@ async function withdrawEssential(
     return;
   }
   if (heldToken.length < 0) return;
+  void pushKept.then(clearPushRecord);
   const pending: ConsentPending = {
     requestId,
     policyVersion: policy.version,
@@ -2261,6 +2301,8 @@ async function postEvents(
 type PushSubscribeOutcome =
   | 'subscribed' | 'unsupported' | 'needs_home_screen_install'
   | 'permission_denied' | 'consent_required' | 'visitor_required' | 'test_mode' | 'error';
+/** Two ends that a page hears as `permission_denied` and `error`, told apart for the shop's figures. */
+type PushAttempt = PushSubscribeOutcome | 'unanswered' | 'worker_file';
 type PushUnsubscribeOutcome = 'unsubscribed' | 'not_subscribed' | 'unsupported' | 'error';
 interface PushStatusResult {
   supported: 'supported' | 'needs_home_screen_install' | 'unsupported';
@@ -2269,23 +2311,6 @@ interface PushStatusResult {
   eligible: boolean;
 }
 
-interface PushSubscriptionLike {
-  endpoint: string;
-  toJSON(): { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-  unsubscribe(): Promise<boolean>;
-}
-interface PushManagerLike {
-  getSubscription(): Promise<PushSubscriptionLike | null>;
-  subscribe(options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }): Promise<PushSubscriptionLike>;
-}
-interface ServiceWorkerRegistrationLike {
-  pushManager: PushManagerLike;
-}
-interface ServiceWorkerContainerLike {
-  register(url: string): Promise<ServiceWorkerRegistrationLike>;
-  ready?: Promise<ServiceWorkerRegistrationLike>;
-  getRegistration(url?: string): Promise<ServiceWorkerRegistrationLike | undefined>;
-}
 interface NotificationLike {
   permission: 'default' | 'granted' | 'denied';
   requestPermission(): Promise<'default' | 'granted' | 'denied'>;
@@ -2329,14 +2354,23 @@ function onPushSubscribe(payload: unknown): void {
 }
 
 async function pushSubscribeTurn(siteKey: string, prefix: string, onResult: ((result: PushSubscribeOutcome) => void) | undefined): Promise<void> {
-  let result: PushSubscribeOutcome;
-  try {
-    result = await runPushSubscribe(siteKey, prefix);
-  } catch {
-    result = 'error';
-  }
+  const result = await pushSubscribeAndReport(siteKey, prefix);
   debug('pushSubscribe', { result });
-  reportPush(onResult, result);
+  reportPush(onResult, result === 'unanswered' ? 'permission_denied' : result === 'worker_file' ? 'error' : result);
+}
+
+/** How an attempt is counted (server: pushOptIn.ts). The others never reach the browser's question. */
+const OPT_IN_STEP: Partial<Record<PushAttempt, string>> = {
+  subscribed: 'subscribed', permission_denied: 'refused', unanswered: 'unanswered', needs_home_screen_install: 'home_screen',
+  worker_file: 'no_file', error: 'failed', visitor_required: 'failed',
+};
+
+/** Never rejects. `campaignId`: the pop-up whose button was pressed; without one it was the page's own button. */
+async function pushSubscribeAndReport(siteKey: string, prefix: string, campaignId?: string): Promise<PushAttempt> {
+  const result = await runPushSubscribe(siteKey, prefix).catch((): PushAttempt => 'error');
+  const step = OPT_IN_STEP[result];
+  if (step) void enqueueEvent('push_opt_in', 'analytics', { step, ...(campaignId ? { campaignId } : {}) });
+  return result;
 }
 
 /** The browser's current choice, when it allows both the visitor id and marketing under the published policy. */
@@ -2344,12 +2378,25 @@ async function marketingConsent(siteKey: string, origin: string, prefix: string)
   const policy = await loadEventsPolicy(siteKey);
   if (policy.kind !== 'published') return null;
   const slot = readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix));
-  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
-  if (record?.decisions.essential !== 'granted' || record.decisions.website_marketing !== 'granted') return null;
+  if (slot.kind !== 'record') return null;
+  const record = alignConsent(slot.record, policy.policy.version);
+  if (!marketingGranted({ kind: 'record', record })) return null;
   return { clientConsentId: record.clientConsentId, policyVersion: policy.policy.version };
 }
 
-async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSubscribeOutcome> {
+/** The stored choice as it is, which can be about an older policy: `marketingConsent` has the last word. */
+const marketingGranted = (slot: ConsentSlot): boolean =>
+  slot.kind === 'record' && slot.record.decisions.essential === 'granted' && slot.record.decisions.website_marketing === 'granted';
+
+/** What `visitorTurn` would not change: no visitor here, whatever the server says. */
+function noVisitorPossible(key: string): boolean {
+  const read = readCurrent(key);
+  if (read.kind !== 'record') return read.kind !== 'empty';
+  const { record } = read;
+  return record.state === 'withdrawn' || record.state === 'blocked' || (record.state === 'disabled' && record.until > Date.now());
+}
+
+async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAttempt> {
   const support = detectPushSupport();
   if (support !== 'supported') return support;
   // The server refuses this browser too. Stopping here keeps the one permission prompt for when the site is live.
@@ -2358,51 +2405,53 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSu
   const origin = pageOrigin();
   if (!origin) return 'error';
 
+  const host = pushHost();
+  const notification = host.Notification;
+  const serviceWorker = host.navigator?.serviceWorker;
+  if (!notification || !serviceWorker) return 'unsupported';
+
+  // Up to the question nothing may wait, least of all for the server: Safari on an iPhone shows its question only while
+  // the press counts, and answers "denied" by itself afterwards. So first only what this browser holds is looked at.
+  if (!marketingGranted(readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix)))) return 'consent_required';
+  const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  if (noVisitorPossible(visitorKey)) return 'visitor_required';
+  if (notification.permission === 'default') {
+    try {
+      await notification.requestPermission();
+    } catch {
+      return 'error';
+    }
+  }
+  // Not the answer itself: that is also "denied" when no question was shown.
+  if (notification.permission !== 'granted') return notification.permission === 'denied' ? 'permission_denied' : 'unanswered';
+
   const consent = await marketingConsent(siteKey, origin, prefix);
   if (!consent) return 'consent_required';
 
-  // A subscription belongs to a visitor. The visitor has allowed that storage and asked for this, so create one if the
-  // page never did. This comes before the permission prompt: a prompt that cannot lead to a subscription is wasted.
-  const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  // A subscription belongs to a visitor. The visitor has allowed that storage and said yes, so create one if the page never did.
   if (!currentVisitorToken(visitorKey)) {
     await withConsentLock(consentStorageKey(SDK_MAJOR, origin, prefix), () => withVisitorLock(visitorKey, () => visitorTurn(siteKey, visitorKey, origin, prefix)));
   }
   const visitorToken = currentVisitorToken(visitorKey);
   if (!visitorToken) return 'visitor_required';
 
-  const host = pushHost();
-  const notification = host.Notification;
-  const serviceWorker = host.navigator?.serviceWorker;
-  if (!notification || !serviceWorker) return 'unsupported';
-
-  let permission = notification.permission;
-  if (permission === 'default') {
-    try {
-      permission = await notification.requestPermission();
-    } catch {
-      return 'error';
-    }
-  }
-  if (permission !== 'granted') return 'permission_denied';
-
   let registration: ServiceWorkerRegistrationLike;
   try {
-    registration = await serviceWorker.register(PUSH_SW_PATH);
-    if (serviceWorker.ready) registration = await serviceWorker.ready;
+    // Who subscribed before PX-14 keeps the place they have, as long as it is still ours.
+    const { ours } = await findPushPlaces(serviceWorker);
+    registration = ours?.active && await ours.pushManager.getSubscription() ? ours : await registerPushWorker(serviceWorker);
   } catch {
-    return 'error';
+    return 'worker_file';
   }
 
   let subscription: PushSubscriptionLike | null;
+  let timeZone: string | undefined;
   try {
     subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
-      const config = await fetchPushConfig(siteKey);
-      if (config.type !== 'ok') return 'error';
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(config.body.publicKey),
-      });
+      const fresh = await subscribeBrowser(siteKey, registration);
+      if (!fresh) return 'error';
+      ({ subscription, timeZone } = fresh);
     }
   } catch {
     return 'error';
@@ -2416,8 +2465,95 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushSu
     policyVersion: consent.policyVersion,
     visitorToken,
     subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
+    ...(timeZone ? { timeZone } : {}),
   });
-  return outcome.type === 'ok' ? 'subscribed' : 'error';
+  if (outcome.type !== 'ok') return 'error';
+  if (outcome.body.renewToken) await keepPushRecord(siteKey, outcome.body.renewToken, json.endpoint);
+  return 'subscribed';
+}
+
+/** A new subscription from the browser. It shows no question once permission is granted. */
+async function subscribeBrowser(siteKey: string, registration: ServiceWorkerRegistrationLike): Promise<{ subscription: PushSubscriptionLike; timeZone?: string } | null> {
+  const config = await fetchPushConfig(siteKey);
+  if (config.type !== 'ok') return null;
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(config.body.publicKey),
+  });
+  return { subscription, ...(config.body.timeZone ? { timeZone: browserTimeZone() } : {}) };
+}
+
+/** An empty token: there is nothing to renew, and the server is not asked again before a week has passed. */
+const keepPushRecord = (siteKey: string, token: string, endpoint: string): Promise<void> => writePushRecord({
+  v: 1, renewUrl: `${API_ORIGIN}${PUSH_RENEW_PATH}`, siteKey, token, endpoint, checkedAt: Date.now(),
+});
+
+/** Ends with the check below. Unsubscribing and withdrawing wait for it, or it could write the record back after them. */
+let pushKept: Promise<void> = Promise.resolve();
+const PUSH_CHECK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Once per page, for a browser that has allowed notifications (PX-08, ADR-048). A browser can replace or drop its
+ * subscription, and a push service can end one, without the visitor doing anything. Then this puts a new one in its place on
+ * the server. It never shows a question and never brings back someone who unsubscribed: that takes the record away.
+ * Most pages stop at the first lines, without a request.
+ */
+async function keepPushSubscription(siteKey: string, prefix: string): Promise<string | null> {
+  const host = pushHost();
+  if (host.Notification?.permission !== 'granted' || detectPushSupport() !== 'supported' || memory.current?.audience === 'none') return null;
+  const origin = pageOrigin();
+  const worker = host.navigator?.serviceWorker;
+  if (!origin || !worker) return null;
+  const held = await readPushRecord();
+  let record = held?.siteKey === siteKey ? held : null;
+  if (record?.retryAt && Date.now() < record.retryAt) return null;
+  const { ours, shops } = await findPushPlaces(worker);
+  // The shop's own worker took the place we had at "/", and shows nothing of ours: move to a place of our own.
+  const lost = !ours && record?.token ? await shops?.pushManager.getSubscription() ?? null : null;
+  const moving = !!lost && lost.endpoint === record?.endpoint;
+  if (!ours && !moving) return null;
+  if (moving && !(await marketingConsent(siteKey, origin, prefix))) return null;
+  const registration = ours ?? await registerPushWorker(worker);
+  if (moving) await lost.unsubscribe();
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription && !record?.token) return null;
+  const known = !!record && subscription?.endpoint === record.endpoint;
+  if (known && Date.now() - record!.checkedAt < PUSH_CHECK_MS) return null;
+  const consent = await marketingConsent(siteKey, origin, prefix);
+  if (!consent) return null;
+
+  // The address the server knows, or a browser that subscribed before there was a record: does the server still have it?
+  if (subscription && (known || !record?.token)) {
+    const visitorToken = currentVisitorToken(visitorStorageKey(SDK_MAJOR, origin, prefix));
+    if (!visitorToken) return null;
+    const { endpoint } = subscription;
+    const status = await postPushStatus(siteKey, { visitorToken, endpoint, clientConsentId: consent.clientConsentId });
+    if (status.type !== 'ok') {
+      if (record) await writePushRecord({ ...record, retryAt: Date.now() + RETRY_MS });
+      return 'later';
+    }
+    const { subscribed, renewToken = '' } = status.body;
+    await keepPushRecord(siteKey, renewToken, endpoint);
+    if (subscribed || !renewToken) return subscribed ? 'checked' : 'ended';
+    // The push service has ended this address. Only a new one helps.
+    record = await readPushRecord();
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  if (!record?.token) return null;
+  try {
+    subscription ??= (await subscribeBrowser(siteKey, registration))?.subscription ?? null;
+  } catch { /* the browser wants a click for it, or its push service is away */ }
+  return renewPush(record, subscription?.toJSON() ?? {});
+}
+
+/** "Europe/Istanbul": so that no notification arrives at night. */
+function browserTimeZone(): string | undefined {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function onPushUnsubscribe(payload: unknown): void {
@@ -2445,9 +2581,10 @@ async function runPushUnsubscribe(siteKey: string, prefix: string): Promise<Push
   const serviceWorker = pushHost().navigator?.serviceWorker;
   if (!serviceWorker) return 'unsupported';
 
-  let registration: ServiceWorkerRegistrationLike | undefined;
+  await pushKept; // it may be moving the subscription just now
+  let registration: ServiceWorkerRegistrationLike | null;
   try {
-    registration = await serviceWorker.getRegistration(PUSH_SW_PATH);
+    registration = (await findPushPlaces(serviceWorker)).ours;
   } catch {
     return 'error';
   }
@@ -2462,6 +2599,7 @@ async function runPushUnsubscribe(siteKey: string, prefix: string): Promise<Push
   if (!subscription) return 'not_subscribed';
 
   const endpoint = subscription.endpoint;
+  await clearPushRecord(); // before the browser's own part, or the next page would subscribe it again
   try {
     await subscription.unsubscribe();
   } catch {
@@ -2507,8 +2645,7 @@ async function runPushStatus(siteKey: string, prefix: string): Promise<PushStatu
   let subscription: PushSubscriptionLike | null = null;
   if (origin && serviceWorker) {
     try {
-      const registration = await serviceWorker.getRegistration(PUSH_SW_PATH);
-      subscription = registration ? await registration.pushManager.getSubscription() : null;
+      subscription = await (await findPushPlaces(serviceWorker)).ours?.pushManager.getSubscription() ?? null;
     } catch {
       subscription = null;
     }
@@ -2559,7 +2696,7 @@ type PushSubscribeFetch =
 
 async function postPushSubscribe(siteKey: string, body: {
   clientConsentId: string; policyVersion: number; visitorToken: string;
-  subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } }; timeZone?: string;
 }): Promise<PushSubscribeFetch> {
   const host = globalThis as Host;
   if (typeof host.fetch !== 'function') return { type: 'network' };

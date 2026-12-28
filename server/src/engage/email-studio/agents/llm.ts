@@ -1,7 +1,7 @@
 /**
  * Shared LLM helpers for Email Studio agents — always via services/ai/gateway (ADR-002 allowlist).
  */
-import { z } from 'zod';
+import { z } from '../../../utils/zod.js';
 import {
   callModelSafe,
   generateResponse,
@@ -87,7 +87,7 @@ export async function callStudioJsonViaLlmGateway<T>(options: {
   systemPrompt: string;
   userMessage: string;
   tenantId: string;
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
+  schema: z.ZodType<T>;
   maxTokens?: number;
   temperature?: number;
 }): Promise<T> {
@@ -111,7 +111,7 @@ export async function callStudioJson<T>(options: {
   systemPrompt: string;
   userMessage: string;
   tenantId: string;
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
+  schema: z.ZodType<T>;
   maxTokens?: number;
   temperature?: number;
 }): Promise<T> {

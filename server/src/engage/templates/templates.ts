@@ -198,6 +198,8 @@ export interface TemplatedMessageInput {
   payload?: Record<string, unknown>;
   maxAttempts?: number;
   ttlSeconds?: number;
+  /** See CreateMessageInput.bulk. */
+  bulk?: boolean;
 }
 
 /**
@@ -239,7 +241,7 @@ export async function createTemplatedMessageOn(c: Tx, orgId: string, input: Temp
     : { ...trace, render_error: { code: rendered.errors[0]!.code, variables: rendered.errors.map((e) => e.variable).filter(Boolean) } };
   return createMessageOn(c, orgId, {
     profileId: input.profileId, channel: 'email', purpose: input.purpose, channelAccountId: input.channelAccountId,
-    idempotencyKey: input.idempotencyKey, content, maxAttempts: input.maxAttempts, ttlSeconds: input.ttlSeconds,
+    idempotencyKey: input.idempotencyKey, content, maxAttempts: input.maxAttempts, bulk: input.bulk, ttlSeconds: input.ttlSeconds,
     // The request as asked ("latest" stays "latest"), so a retry after a new version is published is still the same request.
     requestBasis: { template: input.templateId, version: input.version ?? 'latest', payload },
   });

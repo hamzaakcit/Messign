@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { z } from 'zod';
+import { z, maxUnits } from '../../utils/zod.js';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
 import { WebsiteError } from './errors.js';
@@ -13,7 +13,7 @@ import { POPUP_FONT_NAMES, type PopupDesignDocument, type PopupNode } from './po
  */
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).transform((v) => v.toLowerCase());
-const picture = z.string().trim().max(1000).refine((v) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } }).nullable();
+const picture = z.string().trim().check(maxUnits(1000)).refine((v) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } }).nullable();
 const brandLook = z.object({
   background: color, text: color, accent: color, button: color, buttonText: color,
   corners: z.enum(['square', 'soft', 'round']),

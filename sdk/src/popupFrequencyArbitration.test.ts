@@ -49,6 +49,7 @@ interface TestHost extends PopupHost {
   events: Array<{ name: string; properties: Record<string, unknown> }>;
   suppressions: string[];
   impressions: string[];
+  rests: number[];
   submittedLeads: Array<{ campaignId: string; versionId: string; fields: Record<string, string | boolean>; submissionId: string }>;
   setState: (campaignId: string, state: PopupFrequencyState) => void;
 }
@@ -56,6 +57,8 @@ interface TestHost extends PopupHost {
 function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 'saved', push: { offer?: boolean; outcome?: PushOptInOutcome } = {}): TestHost {
   let submissions = 0;
   const events: TestHost['events'] = [];
+  const rests: number[] = [];
+  let resting = false;
   const suppressions: string[] = [];
   const impressions: string[] = [];
   const submittedLeads: TestHost['submittedLeads'] = [];
@@ -82,6 +85,9 @@ function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 
     newSubmissionId: () => `submission-${++submissions}`,
     canOfferPush: async () => push.offer ?? true,
     enablePush: async () => push.outcome ?? 'subscribed',
+    restPush: () => { resting = true; rests.push(Date.now()); },
+    pushResting: () => resting,
+    rests,
     setState: (campaignId, state) => { states.set(campaignId, state); },
   };
 }
@@ -217,6 +223,76 @@ describe('a pop-up that offers notifications', () => {
     expect(names(host)).toEqual(['popup_impression', 'popup_click']);
     expect(mountedShadowRoot('c1')!.querySelector('button')).not.toBeNull();
     expect(mountedShadowRoot('c1')!.querySelector('[role=alert]')?.textContent).toContain('not turned on');
+  });
+});
+
+describe('leaving a visitor alone after an offer of notifications (ADR-048)', () => {
+  const design = designWithButtonAction({ type: 'enable_push' });
+  const closeOffer = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+
+  it('starts when the offer is closed, and not when another pop-up is', async () => {
+    const offer = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(offer);
+    await closeOffer();
+    expect(offer.events.map((e) => e.name)).toContain('popup_dismiss');
+    expect(offer.rests).toHaveLength(1);
+
+    document.body.innerHTML = '';
+    resetPopupsForTests();
+    const other = fakeHost([campaign({})]);
+    await initPopups(other);
+    await closeOffer();
+    expect(other.events.map((e) => e.name)).toContain('popup_dismiss');
+    expect(other.rests).toHaveLength(0);
+  });
+
+  it('does not start for someone who subscribed and then closed it', async () => {
+    const host = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.click();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await closeOffer();
+    expect(host.rests).toHaveLength(0);
+  });
+
+  it('works with the script of a page from before there was a pause', async () => {
+    const host = fakeHost([campaign({ designDocument: design })]);
+    delete host.restPush;
+    delete host.pushResting;
+    await initPopups(host);
+    expect(mountedShadowRoot('c1')).not.toBeNull();
+    await closeOffer();
+    expect(mountedShadowRoot('c1')).toBeNull();
+  });
+
+  it('also stops an offer that was waiting for its moment', async () => {
+    const host = fakeHost([campaign({ designDocument: design, trigger: { type: 'delay', afterSeconds: 0.05 } })]);
+    await initPopups(host);
+    host.restPush!();
+    await new Promise((resolve) => { setTimeout(resolve, 120); });
+    expect(mountedShadowRoot('c1')).toBeNull();
+  });
+
+  it('shows an iPhone visitor the three steps in place of the button', async () => {
+    const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'home_screen' });
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.click();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    const steps = mountedShadowRoot('c1')!.querySelector('.ms-c-home-screen')!;
+    expect(steps.getAttribute('role')).toBe('status');
+    expect(steps.querySelectorAll('li')).toHaveLength(3);
+    expect(steps.textContent).toContain('Add to Home Screen');
+    for (const button of ['Share', '•••', '≡', 'View More']) expect(steps.textContent).toContain(button);
+    expect(host.events.map((e) => e.name)).toEqual(['popup_impression', 'popup_click']);
+  });
+
+  it('keeps the button when the browser\'s question was closed', async () => {
+    const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'unanswered' });
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.click();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(mountedShadowRoot('c1')!.querySelector('button')).not.toBeNull();
+    expect(mountedShadowRoot('c1')!.querySelector('[role=alert]')?.textContent).toContain('question was closed');
   });
 });
 

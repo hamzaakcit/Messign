@@ -7,7 +7,7 @@ import { categoryGranted, publishedConsentVersion } from './consent.js';
 import { WebsiteError } from './errors.js';
 import { allowPushTestSendInstall } from './limits.js';
 import {
-  MAX_ACTIONS, TITLE_MAX, BODY_MAX, assertReady, isHttpsUrl, isNonEmptyString, isSameOrigin,
+  MAX_ACTIONS, TITLE_MAX, BODY_MAX, assertOwnPages, assertReady, isNonEmptyString,
   loadInstallationOrigin, validateActions, validateUrl, type PushAction,
 } from './pushCampaigns.js';
 import { issueClickToken } from './pushClickToken.js';
@@ -102,7 +102,7 @@ async function startTest(c: PoolClient, orgId: string, installationId: string, s
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function validateContent(raw: SendTestPushInput): { title: string; body: string | null; iconUrl: string | null; imageUrl: string | null; destinationUrl: string | null; actions: PushAction[] } {
+export function validateContent(raw: Omit<SendTestPushInput, 'subscriptionId'>): { title: string; body: string | null; iconUrl: string | null; imageUrl: string | null; destinationUrl: string | null; actions: PushAction[] } {
   if (!isNonEmptyString(raw.title, TITLE_MAX)) throw new WebsiteError(400, 'Invalid title', 'invalid');
   let body: string | null = null;
   if (raw.body !== undefined && raw.body !== null) {
@@ -130,9 +130,7 @@ export async function sendTestPushNotification(orgId: string, installationId: st
     const hold = await webPushHold(c, orgId, 'test');
     if (hold) throw new WebsiteError(409, WEB_PUSH_HOLD_MESSAGE[hold], hold);
     const origin = await loadInstallationOrigin(c, orgId, installationId);
-    if (content.destinationUrl && !isSameOrigin(content.destinationUrl, origin)) {
-      throw new WebsiteError(400, "destinationUrl must be on the installation's own origin", 'cross_origin_destination');
-    }
+    assertOwnPages(origin, content.destinationUrl, content.actions);
     await assertReady(c, orgId, installationId);
 
     const sub = await loadSubscription(c, orgId, installationId, raw.subscriptionId as string);

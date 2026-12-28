@@ -33,6 +33,7 @@ const ticketSchema = z.object({
 });
 
 type TicketFormValues = z.infer<typeof ticketSchema>;
+type FormInput = z.input<typeof ticketSchema>;
 
 interface TicketCreatePanelProps {
   onCreated: (ticket: SupportTicket) => void;
@@ -68,7 +69,7 @@ export function TicketCreatePanel({ onCreated, onCancel }: TicketCreatePanelProp
     setValue,
     watch,
     formState: { errors },
-  } = useForm<TicketFormValues>({
+  } = useForm<FormInput, unknown, TicketFormValues>({
     resolver: zodResolver(ticketSchema),
     defaultValues: {
       subject: '',
@@ -85,7 +86,7 @@ export function TicketCreatePanel({ onCreated, onCancel }: TicketCreatePanelProp
     },
   });
 
-  const watchedTags = watch('tags');
+  const watchedTags = watch('tags') ?? [];
 
   useEffect(() => {
     if (!userId) return;

@@ -100,6 +100,7 @@ Spacer.craft = { displayName: 'Spacer', props: { height: 16 }, rules: rulesForCo
 
 const Countdown: UserComponent<{ endsAt?: string; expiredBehavior?: string; expiredMessage?: string }> = (props) => {
   const drawn = useDrawn('countdown', props);
+  const { language } = useCanvas();
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -108,7 +109,7 @@ const Countdown: UserComponent<{ endsAt?: string; expiredBehavior?: string; expi
   const left = Date.parse(props.endsAt ?? '') - now;
   // Once it is over the website shows the message or nothing. Here the component has to stay in sight.
   const over = props.expiredBehavior === 'show_message' ? props.expiredMessage || 'Offer expired' : '00:00:00';
-  return <div {...drawn} role="timer" aria-live="off">{left > 0 ? formatCountdown(left) : over}</div>;
+  return <div {...drawn} role="timer" aria-live="off">{left > 0 ? formatCountdown(left, language) : over}</div>;
 };
 Countdown.craft = { displayName: 'Countdown', props: { endsAt: new Date(Date.now() + 3600_000).toISOString(), expiredBehavior: 'hide' }, rules: rulesForComponentType() };
 
@@ -124,6 +125,11 @@ const ConsentCheckbox: UserComponent<{ label?: string; category?: string }> = (p
   <label {...useDrawn('consent_checkbox', props, 'ms-checkbox-row')} onClick={stay}><input type="checkbox" {...inert} /><span>{props.label ?? 'I agree to receive marketing messages'}</span></label>
 );
 ConsentCheckbox.craft = { displayName: 'Consent Checkbox', props: { category: 'website_marketing', label: 'I agree to receive marketing messages' }, rules: rulesForComponentType() };
+
+const EmailPermission: UserComponent<{ label?: string }> = (props) => (
+  <label {...useDrawn('email_permission', props, 'ms-checkbox-row')} onClick={stay}><input type="checkbox" {...inert} /><span>{props.label ?? 'I want to receive marketing emails'}</span></label>
+);
+EmailPermission.craft = { displayName: 'Email Permission', props: { label: 'I want to receive marketing emails' }, rules: rulesForComponentType() };
 
 const Container: UserComponent<{ children?: React.ReactNode; background?: string; color?: string; borderRadius?: number; padding?: number }> = (props) => {
   const { id } = useNode();
@@ -199,6 +205,7 @@ export const CRAFT_RESOLVER: Record<string, UserComponent> = {
   coupon_code: CouponCode,
   close_button: CloseButton,
   consent_checkbox: ConsentCheckbox,
+  email_permission: EmailPermission,
   container: Container,
   columns: Columns,
   form: FormComponent,

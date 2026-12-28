@@ -1,5 +1,5 @@
 /**
- * Property registry (Phase 8D.3B/C/F). Covers all 18 component types the schema defines — see
+ * Property registry (Phase 8D.3B/C/F). Covers all 19 component types the schema defines — see
  * phase-8d3a-architecture-audit.md §2/§3 for the full inventory and the reasoning behind this shape.
  *
  * This is a data table describing *how* an already-schema-valid property is edited — it has no authority
@@ -60,6 +60,8 @@ export interface PropertyFieldDef {
    * value — e.g. `countdown.expiredMessage` only makes sense once `expiredBehavior` is `show_message`.
    * Purely a display filter; never affects what is read, written or validated. */
   visibleWhen?: { key: string; equals: unknown };
+  /** One sentence under the control, for what the label cannot say. */
+  hint?: string;
   /** Only the outermost container does something with it. */
   rootOnly?: boolean;
 }
@@ -187,11 +189,20 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
   close_button: [
     { key: 'ariaLabel', label: 'Accessible label', group: 'content', optional: true, default: 'Close', control: { kind: 'text', maxLength: 100, placeholder: 'Close' } },
   ],
+  // The only box that lets the shop email someone (ADR-050). No "required" and no "ticked" here, on purpose.
+  email_permission: [
+    {
+      key: 'label', label: 'What the visitor agrees to', group: 'content', optional: false, default: 'I want to receive marketing emails',
+      hint: 'These words are kept with each permission. The box is never ticked for the visitor, and the form can be sent without it.',
+      control: { kind: 'multiline', maxLength: 300 },
+    },
+  ],
   // `category` options mirror CONSENT_CATEGORIES in server/src/engage/website/popupSchema.ts by hand,
   // same convention as every other constraint in this file.
   consent_checkbox: [
     {
       key: 'category', label: 'Consent category', group: 'content', optional: false, default: 'website_marketing',
+      hint: 'Kept with the answer only. To be allowed to email someone, use an Email Permission box.',
       control: {
         kind: 'select',
         options: [
@@ -219,6 +230,10 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     { key: 'submitAction', label: 'On submit', group: 'content', optional: false, control: { kind: 'action' }, default: { type: 'submit_form' } },
     // Shown in place of the form once the answers are saved. Left empty, the pop-up shows its own short thank-you.
     { key: 'successMessage', label: 'Thank-you message', group: 'content', optional: true, default: '', control: { kind: 'multiline', maxLength: 300 } },
+    {
+      key: 'successWithoutPermission', label: 'Thank-you without email permission', group: 'content', optional: true, default: '',
+      hint: 'Shown when the Email Permission box was left empty: no code is on its way then.', control: { kind: 'multiline', maxLength: 300 },
+    },
   ],
   step: [
     { key: 'title', label: 'Step title', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },

@@ -56,7 +56,7 @@ database it works on:
 |---|---|
 | `engage:provision` | `DATABASE_ADMIN_URL` |
 | `engage:add-account`, `engage:kill-switch-drill`, `engage:simulate-carts -- --dispatch` | `ENGAGE_DATABASE_URL`, and the server's own `ENGAGE_MASTER_KEY` and `ENGAGE_MASTER_KEY_ID`. The first two commands can ask for the key at a hidden prompt (`--ask-master-key`): wait for each question before you type or paste. The last two also need `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PUBLIC_API_URL` |
-| `engage:import`, `engage:allowlist`, `engage:simulate-carts -- --install` | `ENGAGE_DATABASE_URL` |
+| `engage:import`, `engage:allowlist`, `engage:api-key`, `engage:simulate-carts -- --install` | `ENGAGE_DATABASE_URL` |
 
 A remote database is refused unless the operator allows it for that one command: `docs/runbooks/release-and-rollback.md`, "Credential isolation". Coding
 agents never do this.
@@ -77,7 +77,7 @@ date; the rest is the same day.
 | 9 | WhatsApp (if used): `whatsapp-waba.md` | Settings > WhatsApp checklist green; `waba_verified` recorded |
 | 9a | Operator sets `SEND_MODE=sandbox`, `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PUBLIC_API_URL` on the server. The tenant presses **Turn sending on**: a rehearsal needs the switch on as well, and in sandbox only allow-listed addresses receive anything | The Sending card says "Server mode: sandbox" and "Sending is on" |
 | 9b | Content (tenant admin): **Templates** (name, key, subject, text; the unsubscribe link must stay in, and the starter text is English), **Segments** (for example "has email consent"). A key is typed by hand: lower-case letters, digits and hyphens | One template and one segment saved; the segment's count looks right |
-| 9c | Cart reminder, if used: the operator runs `npm run engage:simulate-carts -- --org <uuid> --install`, which adds two templates and a **draft** journey; the tenant reads and edits the texts, then presses **Approve** and **Activate** on the **Journeys** tab. The shop's events: `shop-events.md` | The journey is active and names its approver; a test event starts it |
+| 9c | Cart reminder, if used: the operator runs `npm run engage:simulate-carts -- --org <uuid> --install`, which adds two templates and a **draft** journey; the tenant reads and edits the texts, then presses **Approve** and **Activate** on the **Journeys** tab. The operator creates the key for the shop's server: `npm run engage:api-key -- create --org <uuid> --name "Shop backend"`. The shop's events: `shop-events.md` | The journey is active and names its approver; `engage:api-key -- list` shows the key as used; a test event starts the journey |
 | 9d | Website, if used: `website-setup.md` | The consent bar and one pop-up show on the shop's site |
 | 10 | Rehearsal in `SEND_MODE=sandbox` to the staff allow-list (Phase A of the pilot design): one campaign, one unsubscribe, one STOP. The operator puts the staff addresses on the sandbox allow-list: `npm run engage:allowlist -- add --org <uuid> --channel email --value <address> --label staff` (a terminal script; there is no Settings screen for it) | Messages arrive only to allow-listed inboxes; the unsubscribe blocks the next send. Customers who are not on the list show as blocked (`not_allowlisted`), and the ops check warns `gate_denials_spike` for the same reason: both are expected in a rehearsal |
 | 11 | Pilot success criteria and holdout agreed (B7, D-08, D-11) | Written down and signed off by both sides |
@@ -87,5 +87,6 @@ date; the rest is the same day.
 Gate 3 of the pilot gate list ("`send_enabled` set through readiness checks; `SEND_MODE=live` only in the pilot environment") is step 13. Gates 4 to 8
 are evidenced on synthetic tenants (`docs/quality/e2e-report-wp30.md`, `docs/quality/business-start-dry-run-wp34.md`) and are re-run, not re-argued, per tenant.
 
-**How long a campaign takes.** The server hands out at most 200 messages a minute, for all tenants together: 5,000 customers take about 25 minutes, 100,000
-more than 8 hours. A message waits at most 24 hours. Plan the first large campaign with this, and tell the operator before sending it.
+**How long a campaign takes.** The account's own limit decides. The server sends for about 50 seconds of every minute, so at 14 messages a second 5,000 customers take
+about 7 minutes and 100,000 about 2 hours 25 minutes. An SES account without `max_per_second` sends only 1 a second: 5,000 customers take over 1.5 hours and 100,000 do not fit
+in the 24 hours a message waits. Enter the real figure before the first large campaign (`docs/onboarding/dns-and-email.md`). Other tenants' campaigns do not hold this one up in a queue; they share the server's speed.

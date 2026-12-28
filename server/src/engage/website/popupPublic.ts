@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
+import { requestJourneyTick } from '../journeys/journeyJob.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
@@ -178,7 +179,7 @@ interface RequestContext {
  * the first one it is able to mount. Which variant within a campaign a given visitor sees is a client-side
  * decision (the SDK's `pickVariant`, from this same `variants` array) — the server's job here is only to
  * say which variants are currently in play and in what relative proportion. */
-async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<EligibleCampaign[]> {
+async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<{ eligible: EligibleCampaign[]; pushAskAgainDays: number }> {
   return withEngageTenant(site.organizationId, async (c) => {
     const visitor = ctx.visitorToken ? await resolvePopupVisitor(c, site, ctx.visitorToken) : null;
     const r = await c.query<{
@@ -234,7 +235,9 @@ async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): P
       if (campaign.variants.length === 0) continue;
       if (await evaluateAudienceRuleForRequest(campaign.audienceRule, audienceCtx)) eligible.push(campaign);
     }
-    return eligible;
+    const inst = await c.query<{ days: number }>(
+      `SELECT push_ask_again_days AS days FROM engage.website_installations WHERE organization_id = $1 AND id = $2`, [site.organizationId, site.installationId]);
+    return { eligible, pushAskAgainDays: inst.rows[0]!.days };
   });
 }
 
@@ -264,8 +267,8 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
       visitorToken: rawVisitorToken && looksLikeVisitorToken(rawVisitorToken) ? rawVisitorToken : null,
     };
 
-    const rows = await loadEligibleCampaigns(site, ctx);
-    const campaigns = rows.map((row) => ({
+    const { eligible, pushAskAgainDays } = await loadEligibleCampaigns(site, ctx);
+    const campaigns = eligible.map((row) => ({
       campaignId: row.campaignId,
       trigger: row.trigger,
       frequencyCaps: row.frequencyCaps,
@@ -276,7 +279,7 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
         variantId: v.variantId, trafficWeight: v.trafficWeight, versionId: v.versionId, format: v.format, designDocument: stripDesignDocumentNames(v.designDocument),
       })),
     }));
-    send(res, { status: 200, body: { campaigns } });
+    send(res, { status: 200, body: { campaigns, pushAskAgainDays } });
   } catch (err) {
     logInfo('website popup campaigns fetch', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
@@ -406,6 +409,7 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     const spec = leadSpecFor(live.document);
     const validated = validateLeadFields(spec, rawFields as Record<string, unknown>);
     const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, submitter, validated);
+    if (result.started) requestJourneyTick();
     send(res, { status: 200, body: { leadId: result.leadId, created: result.created } });
   } catch (err) {
     if (err instanceof WebsiteError) return void send(res, codeReply(err.status, err.message, err.code));

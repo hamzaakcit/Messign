@@ -39,6 +39,81 @@ async function openSetup(page: Page): Promise<void> {
   await page.getByRole('button', { name: /New shop/ }).click();
 }
 
+/** Eight browsers that were offered notifications by this shop's pop-up, as if its button turned them on. */
+async function seedOptIn(host: string): Promise<void> {
+  const db = new pg.Client({ connectionString: process.env.ENGAGE_E2E_ADMIN_URL });
+  await db.connect();
+  try {
+    const { rows: [v] } = await db.query(
+      `SELECT v.organization_id AS org, i.id AS site, v.campaign_id AS campaign, v.id AS version FROM engage.website_popup_campaign_versions v
+         JOIN engage.website_popup_campaigns k ON k.id = v.campaign_id JOIN engage.website_installations i ON i.id = k.installation_id
+        WHERE i.origin = $1 AND v.published_at IS NOT NULL LIMIT 1`, [`https://${host}`]);
+    await db.query(
+      `INSERT INTO engage.website_popup_campaign_versions
+       SELECT (jsonb_populate_record(v, jsonb_build_object('id', $2::uuid, 'version', v.version + 100, 'superseded_at', now(),
+                'design_document', '{"root":{"action":{"type":"enable_push"}}}'::jsonb))).* FROM engage.website_popup_campaign_versions v WHERE v.id = $1`,
+      [v.version, '7a1c2c2e-7b1a-4e3a-9c2d-00000000e2e1']);
+    const steps = ['', '', '', 'subscribed', 'subscribed', 'refused', 'unanswered', 'home_screen'];
+    for (const step of steps) {
+      await db.query(
+        `INSERT INTO engage.website_events (organization_id, installation_id, client_consent_id, client_event_id, name, category, policy_version, properties, occurred_at)
+         SELECT $1, $2, b.id, 'seed-' || gen_random_uuid(), e.name, 'analytics', 1, e.properties, now()
+           FROM (SELECT gen_random_uuid() AS id) b, (VALUES ('popup_impression', jsonb_build_object('campaignId', $3::text, 'versionId', $4::text)),
+             ('push_opt_in', jsonb_build_object('campaignId', $3::text, 'step', $5::text))) AS e(name, properties)
+          WHERE e.name = 'popup_impression' OR $5::text <> ''`,
+        [v.org, v.site, v.campaign, '7a1c2c2e-7b1a-4e3a-9c2d-00000000e2e1', step]);
+    }
+  } finally { await db.end(); }
+}
+
+/** Pictures for a person to look at: the composer with two texts as a shop with subscribers sees it. This site has none. */
+async function pushTestShots(page: Page): Promise<void> {
+  const shot = (name: string) => page.getByTestId('push-new-campaign').screenshot({ path: process.env.SETUP_SHOT!.replace('.png', `-${name}.png`) });
+  const estimate = '**/push-audience-estimate';
+  await page.route(estimate, (r) => r.fulfill({ json: { estimate: 2400, atLimit: 0, quiet: 0 } }));
+  await page.getByTestId('push-test-percent').selectOption('30');
+  await page.waitForTimeout(11_000); // the count is asked for again after ten seconds
+  await page.getByTestId('push-submit').click();
+  await expect(page.getByTestId('push-confirm-test')).toBeVisible();
+  const window = page.viewportSize()!;
+  await page.setViewportSize({ width: 1500, height: 2600 });
+  await shot('push-two-texts');
+  await page.setViewportSize({ width: 390, height: 3600 });
+  await shot('push-two-texts-phone');
+  await page.setViewportSize(window);
+  await page.getByTestId('push-confirm-back').click();
+  await page.unroute(estimate);
+}
+
+/** The same for the results of three campaigns: waiting, a clear winner, and not enough data. */
+async function pushResultShots(page: Page): Promise<void> {
+  const list = '**/push-campaigns**';
+  const f = (sent: number, clicked: number) => ({ sent, clicked });
+  const of = (n: number, name: string, test: object, sendCounts: object, over: object = {}) => ({
+    id: `11111111-1111-4111-8111-00000000000${n}`, name, title: 'Yeni ürünler geldi', body: 'Kış koleksiyonu mağazada.', iconUrl: null, imageUrl: null, destinationUrl: null, actions: [],
+    audienceRule: { all: true }, status: 'completed', scheduledAt: '2026-12-27T07:00:00.000Z', timezone: 'UTC', visitorTime: false, createdAt: '2026-12-27T07:00:00.000Z', sendCounts,
+    clicks: { totalClicks: 0, uniqueClickedSends: 0, clickThroughRate: null, byAction: {} }, receipts: { received: 0, closed: 0 }, heldReason: null, expiredSends: 0, limitedSends: 0, quietSends: 0,
+    test: { title: 'Bu hafta 40 yeni ürün', body: 'İlk siz görün.', percent: 50, waitHours: 4, a: f(600, 24), b: f(600, 51), rest: { waiting: 0, a: f(0, 0), b: f(0, 0) }, decidesAt: null, decidedAt: '2026-12-27T11:01:00.000Z', result: null, laterWinner: null, ...test } , ...over });
+  const all = [
+    of(1, 'Waiting', { decidedAt: null, decidesAt: new Date(Date.now() + 7_200_000).toISOString(), rest: { waiting: 1200, a: f(0, 0), b: f(0, 0) } }, { queued: 1200, sending: 0, accepted: 1125, failed: 0, clicked: 75 }, { status: 'scheduled' }),
+    of(2, 'Clear', { result: { winner: 'b', a: f(600, 22), b: f(600, 48) }, rest: { waiting: 0, a: f(0, 0), b: f(1190, 98) } }, { queued: 0, sending: 0, accepted: 2217, failed: 10, clicked: 173 }),
+    of(3, 'Open', { a: f(60, 4), b: f(60, 7), result: { winner: null, a: f(60, 4), b: f(60, 6) }, rest: { waiting: 0, a: f(60, 3), b: f(60, 5) } }, { queued: 0, sending: 0, accepted: 221, failed: 0, clicked: 19 }),
+  ];
+  await page.route(list, (r) => r.fulfill({ json: /push-campaigns\/[0-9a-f]/.test(r.request().url()) ? all.find((c) => r.request().url().includes(c.id)) : { campaigns: all } }));
+  await page.reload();
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-area-push').click();
+  await page.getByRole('button', { name: /New shop/ }).click();
+  for (const [i, c] of all.entries()) {
+    const row = page.getByTestId(`push-campaign-${c.id}`);
+    await row.getByRole('button').first().click();
+    await expect(row.getByTestId('push-test-outcome')).toBeVisible();
+    await page.waitForTimeout(700);
+    await row.screenshot({ path: process.env.SETUP_SHOT!.replace('.png', `-push-result-${i + 1}.png`) });
+  }
+  await page.unroute(list);
+}
+
 test.use({ actionTimeout: 15_000 });
 test('a new website can be added and turned on, tested in one browser, and then taken live for every visitor', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -206,14 +281,14 @@ test('a new website can be added and turned on, tested in one browser, and then 
     const { installations } = await fetchAPI('/engage/website/installations') as { installations: Array<{ id: string; label: string }> };
     const base = `/engage/website/installations/${installations.find((i) => i.label === 'New shop')!.id}/popup-campaigns`;
     const { campaigns } = await fetchAPI(base) as { campaigns: Array<{ id: string }> };
-    return ((await fetchAPI(`${base}/${campaigns[0]!.id}/leads`)).leads as Array<{ fields: unknown }>).map((l) => l.fields);
+    return ((await fetchAPI(`${base}/${campaigns[0]!.id}/leads`)).leads as Array<{ fields: unknown; emailPermission: unknown }>).map((l) => [l.fields, l.emailPermission]);
   });
-  expect(leads).toEqual([{ email: 'visitor@example.com', consent_website_marketing: true }]);
+  expect(leads).toEqual([[{ email: 'visitor@example.com' }, 'given']]);
 
   // When it opens and how often can be changed on the live campaign, and the server keeps it.
   await page.getByTestId('website-area-popups').click();
   await page.getByTestId(/^popup-results-open-/).click();
-  await expect(page.getByTestId('popup-display-summary')).toHaveText('When the page opens · everyone · times per visit: 1');
+  await expect(page.getByTestId('popup-display-summary')).toHaveText('When the page opens · everyone · once per visit');
   await page.getByTestId('popup-display-edit').click();
   await page.getByTestId('popup-display-trigger').selectOption('delay');
   await page.getByTestId('popup-display-number').fill('5');
@@ -222,7 +297,141 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByLabel('Page address').fill(`https://${host}/*`);
   if (process.env.SETUP_SHOT) await page.getByTestId('popup-results').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-rules.png') });
   await page.getByTestId('popup-display-save').click();
-  await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · times per visit: 1');
+  await expect(page.getByTestId('popup-display-summary')).toHaveText('After some time on the page (seconds: 5) · a chosen audience · once per visit');
+
+  // Whoever signs up gets a code of their own by email: the codes and the drafts are made right here (PX-11).
+  await expect(page.getByTestId(/^popup-lead-permission-/)).toHaveText('Can be emailed: ticked the box');
+  await page.getByTestId('signup-code-set-up').click();
+  await page.getByTestId('code-list-name').fill('Newsletter 10%');
+  await page.getByTestId('code-list-codes').fill(Array.from({ length: 40 }, (_, i) => `HOSGELDIN-${1000 + i}`).join('\n'));
+  if (process.env.SETUP_SHOT) await page.getByTestId('signup-code').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes-new.png') });
+  await page.getByTestId('code-list-save').click();
+  await expect(page.getByTestId('signup-code-list')).toContainText('Newsletter 10%: 40 left, each code works for 14 days');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('signup-code').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes.png') });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('signup-code').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes-phone.png') });
+    await page.setViewportSize(size);
+  }
+  await page.getByTestId('signup-code-save').click();
+  await expect(page.getByTestId('signup-code-state')).toHaveText('Not running');
+  if (process.env.SETUP_SHOT) await page.getByTestId('popup-results').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes-ready.png') });
+
+  // A push notification is kept as a draft, opens again as it was, and is not offered to nobody (this site has no subscribers).
+  await page.getByTestId('website-area-push').click();
+  await expect(page.getByTestId('push-opt-in-empty')).toBeVisible();
+  await page.getByTestId('push-ask-again-edit').click();
+  await page.getByTestId('push-ask-again-days').fill('30');
+  await page.getByTestId('push-ask-again-save').click();
+  await expect(page.getByTestId('push-ask-again-summary')).toContainText('not asked again for 30 days');
+  await seedOptIn(host);
+  await page.getByTestId('push-opt-in-days').selectOption('7');
+  await expect(page.getByTestId('push-opt-in-steps')).toContainText('Saw the offer8');
+  await expect(page.getByTestId('push-opt-in-steps')).toContainText('Subscribed2 · 25%');
+  await expect(page.getByTestId('push-opt-in-drops').locator('li').first()).toContainText('Did not press the button');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('push-opt-in').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-opt-in.png') });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('push-opt-in').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-opt-in-phone.png') });
+    await page.setViewportSize(size);
+  }
+  // The welcome push is one button away, with a text to start from (PX-09).
+  await expect(page.getByTestId('push-welcome-state')).toHaveText('Off');
+  await page.getByTestId('push-welcome-edit').click();
+  await page.getByTestId('push-welcome-page').fill('yeni');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome.png') });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-phone.png') });
+    await page.setViewportSize(size);
+  }
+  await page.getByTestId('push-welcome-save').click();
+  await expect(page.getByTestId('push-welcome-state')).toHaveText('On');
+  if (process.env.SETUP_SHOT) await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-on.png') });
+  await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 09:00');
+  await page.getByTestId('push-limits-edit').click();
+  await page.getByTestId('push-quiet-end').fill('08:30');
+  await page.getByTestId('push-weekly-max').fill('2');
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-limits.png') });
+  await page.getByTestId('push-limits-save').click();
+  await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 08:30, on each visitor\'s own clock · at most 2 a week');
+  await page.getByTestId('push-new').click();
+  await page.getByTestId('push-title').fill('Yeni ürünler geldi');
+  await page.getByTestId('push-page').fill('yeni');
+  await expect(page.getByTestId('push-page-opens')).toHaveText(`Opens https://${host}/yeni`);
+  await page.getByTestId('push-add-button').click();
+  await page.getByTestId('push-button-label-0').fill('Ayakkabılar');
+  await page.getByTestId('push-button-page-0').fill('/ayakkabi');
+  await page.getByTestId('push-save-draft').click();
+  await expect(page.getByTestId('push-saved')).toBeVisible();
+  await page.getByTestId('push-later').click();
+  await page.getByTestId('push-visitor-time').check();
+  if (process.env.SETUP_SHOT) await page.getByTestId('push-new-campaign').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-later.png') });
+  await page.getByTestId('push-now').click();
+  // A second text for a part of the subscribers (PX-13) is kept with the draft.
+  await page.getByTestId('push-test-add').click();
+  await page.getByTestId('push-test-title-b').fill('Bu hafta 40 yeni ürün');
+  await page.getByTestId('push-test-body-b').fill('İlk siz görün.');
+  await page.getByTestId('push-show-b').click();
+  if (process.env.SETUP_SHOT) await pushTestShots(page);
+  await page.getByTestId('push-save-draft').click();
+  await expect(page.getByTestId('push-saved')).toBeVisible();
+  await page.getByTestId('push-submit').click();
+  await expect(page.getByTestId('push-confirm')).toContainText('Nobody would get this now.');
+  await page.getByTestId('push-confirm-back').click();
+  await page.getByTestId('push-close').click();
+  await page.getByTestId(/^push-campaign-/).getByRole('button').click();
+  await expect(page.getByTestId('push-title')).toHaveValue('Yeni ürünler geldi');
+  await expect(page.getByTestId('push-button-page-0')).toHaveValue('/ayakkabi');
+  await expect(page.getByTestId('push-test-title-b')).toHaveValue('Bu hafta 40 yeni ürün');
+  await page.getByTestId('push-delete').click();
+  await page.getByTestId('push-delete-confirm').click();
+  await expect(page.getByText('No push campaigns yet.')).toBeVisible();
+
+  if (process.env.SETUP_SHOT) await pushResultShots(page);
+
+  // The code journey is an ordinary one too: it opens in the editor with its pop-up and its list, and its codes are under Journeys.
+  await page.getByTestId('hub-tab-journeys').click();
+  await page.getByRole('button', { name: 'Kayıt kodu' }).click();
+  await page.getByTestId('hub-panel').getByRole('button', { name: 'New version', exact: true }).click();
+  await expect(page.getByTestId('trigger-popup').locator('option:checked')).toHaveText('Welcome');
+  await expect(page.getByTestId('step-1-list').locator('option:checked')).toContainText('Newsletter 10%');
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByText('The journey is valid.')).toBeVisible();
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes-journey.png') });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('journey-editor')).toHaveCount(0);
+  await page.getByTestId('open-code-lists').click();
+  await expect(page.getByTestId('code-lists')).toContainText('0 given · 40 left');
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes-lists.png') });
+  await page.keyboard.press('Escape');
+
+  // It is an ordinary journey: a second push is added in Journeys, and the Push screen then leaves the text to Journeys.
+  await page.getByTestId('hub-tab-journeys').click();
+  await page.getByRole('button', { name: `Welcome push: ${host}` }).click();
+  const journey = page.getByTestId('hub-panel');
+  await expect(journey.getByTestId('version-1').getByTestId('status-active')).toBeVisible();
+  await expect(journey.getByTestId('push-journey-results')).toContainText('Nobody has subscribed');
+  if (process.env.SETUP_SHOT) await page.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-journey.png') });
+  await journey.getByRole('button', { name: 'New version', exact: true }).click();
+  await page.getByTestId('add-delay').click();
+  await page.getByTestId('add-push').click();
+  await page.getByTestId('step-2-push-title').fill('Ilk siparişinize hazır mısınız?');
+  await page.getByTestId('step-2-push-page').fill('/kampanya');
+  await expect(page.getByTestId('step-2-push-page-opens')).toHaveText(`Opens https://${host}/kampanya`);
+  if (process.env.SETUP_SHOT) await page.getByTestId('step-2').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-push-step.png') });
+  await page.getByTestId('save-journey').click();
+  await journey.getByTestId('approve-2').click();
+  await journey.getByTestId('activate-2').click();
+  await expect(journey.getByTestId('version-2').getByTestId('status-active')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-area-push').click();
+  await page.getByRole('button', { name: /New shop/ }).click();
+  await expect(page.getByTestId('push-welcome-journeys')).toBeVisible();
 
   // The look of the website: saved by hand here (the test site is not on the internet), then a new pop-up starts with it.
   await openSetup(page);

@@ -1,6 +1,8 @@
 import { createHash } from 'crypto';
+import { beforeCodeEndsOn, codePayloadOn, giveCodeOn } from '../codes/codes.js';
 import { withEngageScheduler, withEngageTenant } from '../db.js';
 import { errorFields, logError } from '../log.js';
+import { dispatchingStopped } from '../messaging/dispatcher.js';
 import { canonical } from '../messaging/messages.js';
 import { upsertProfileOn } from '../profiles.js';
 import { createTemplatedMessageOn } from '../templates/templates.js';
@@ -9,8 +11,10 @@ import { customerChannelsOn } from './channels.js';
 import { matches, type ConditionContext } from './conditions.js';
 import { defaultNext, readsChannels, type JourneyDefinition, type JourneyStep } from './definition.js';
 import { enroll } from './enroll.js';
+import { queueStepPush } from './pushJourney.js';
 import { runSegmentSchedule } from '../segments/runs.js';
 import { runDateSchedule } from './dateTrigger.js';
+import { drain, TICK_CONCURRENCY, workInLanes, type Lane } from './tickLanes.js';
 
 export { drawCohort } from './enroll.js';
 
@@ -21,13 +25,18 @@ export { drawCohort } from './enroll.js';
  *     -> processTriggerOutbox: enroll the profile in every active journey the event starts, wake its running ones
  *   POST /v1/journeys/:key/trigger
  *     -> triggerApiJourney: enroll once per idempotency key
+ *   a browser subscribes to push (PX-09)
+ *     -> startPushJourneys (pushJourney.ts): enroll that browser, which is no customer
+ *   someone sends the form of a pop-up (PX-11)
+ *     -> startPopupJourneys (popupJourney.ts): enroll the customer that the answer belongs to
  *   due enrollment (next_run_at <= now)
  *     -> runEnrollment: exit check, then steps until one has to wait or the journey ends
  *
  * Enrolling (WP-17) applies the re-entry rule and draws the cohort once: treatment, or holdout (the definition's
  * holdout_percent, default 10). A message step creates the message in the same transaction as the step, with the
  * idempotency key journey:<enrollment>:<step>; a holdout enrollment records the step as held out and gets no message.
- * The message is then sent by the dispatcher, through the send gate, like any other message.
+ * The message is then sent by the dispatcher, through the send gate, like any other message. A push step queues a push the
+ * same way, for the push dispatcher.
  *
  * Every function here does its work in one tenant transaction and holds the row lock of what it works on
  * (FOR UPDATE SKIP LOCKED), so two workers never act on the same enrollment, and a crash rolls back to the last
@@ -44,6 +53,9 @@ const KEY_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const MAX_TRIGGER_AGE_MS = 24 * 3600_000;
 /** A run that fails unexpectedly is tried again this much later. */
 export const RETRY_DELAY_MS = 5 * 60_000;
+/** While a code list is empty, whoever waits for a code is tried again this often, for this long after they began to wait. */
+export const CODE_RETRY_MS = 60 * 60_000;
+export const CODE_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
 const MAX_EVENTS_SCANNED = 500;
 
 export class JourneyTriggerError extends Error {
@@ -111,6 +123,31 @@ export async function processTriggerOutbox(orgId: string, outboxId: string, now:
   });
 }
 
+/**
+ * Closes, in one statement, the waiting events that concern no journey: no active journey starts with an event of that name,
+ * and no journey the customer is in ends on one or waits for one. On a shop's website that is nearly every event (each
+ * product looked at), and handling them one by one would hold up everybody's journeys. Returns the ids it closed; the others
+ * go to processTriggerOutbox.
+ */
+export async function closeIdleTriggers(orgId: string, outboxIds: readonly string[]): Promise<Set<string>> {
+  return withEngageTenant(orgId, async (c) => new Set((await c.query<{ id: string }>(
+    // MATERIALIZED: found once. On a young database, without statistics, Postgres would look for them again for each event.
+    `WITH idle AS MATERIALIZED (
+        SELECT o.id FROM engage.trigger_outbox o
+          JOIN engage.events e ON e.organization_id = o.organization_id AND e.id = o.event_id AND e.occurred_at = o.occurred_at
+         WHERE o.organization_id = $1 AND o.id = ANY($2::bigint[]) AND o.status = 'pending'
+           AND NOT EXISTS (SELECT 1 FROM engage.enrollments en JOIN engage.journey_versions v ON v.organization_id = en.organization_id AND v.id = en.journey_version_id
+                            WHERE en.organization_id = $1 AND en.profile_id = e.profile_id AND en.status = 'active'
+                              AND (v.definition->'exit_when' @> jsonb_build_array(jsonb_build_object('event', e.name))
+                                OR v.definition->'steps' @> jsonb_build_array(jsonb_build_object('type', 'wait_until', 'event', e.name))))
+           AND NOT EXISTS (SELECT 1 FROM engage.journey_versions v WHERE v.organization_id = $1 AND ${ACTIVE_VERSION}
+                              AND v.definition->'trigger'->>'type' = 'event' AND v.definition->'trigger'->>'event' = e.name)
+           FOR UPDATE OF o SKIP LOCKED)
+      UPDATE engage.trigger_outbox SET status = 'done', processed_at = now()
+       WHERE organization_id = $1 AND id IN (SELECT id FROM idle)
+      RETURNING id`, [orgId, outboxIds])).rows.map((r) => String(r.id))));
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // API triggers
 // ---------------------------------------------------------------------------------------------------------------
@@ -176,13 +213,15 @@ export async function triggerApiJourney(orgId: string, journeyKey: string, input
 
 export type RunResult =
   | { status: 'skipped' }
-  | { status: 'waiting'; step: string; until: Date }
-  | { status: 'completed' | 'exited' | 'failed'; reason: string };
+  | { status: 'waiting'; step: string; until: Date; pushes?: number }
+  | { status: 'completed' | 'exited' | 'failed'; reason: string; pushes?: number };
 
 interface EnrollmentRow {
-  id: string; journey_id: string; profile_id: string; trigger_kind: 'event' | 'api' | 'segment' | 'date'; trigger_key: string;
-  payload: Record<string, unknown>; entered_at: Date; current_step: string; cohort: 'treatment' | 'holdout';
-  definition: JourneyDefinition; attributes: Record<string, unknown>; erased_at: Date | null; journey_running: boolean;
+  id: string; journey_id: string; journey_version_id: string; trigger_kind: string; trigger_key: string;
+  /** A customer, or a browser that subscribed to push. */
+  profile_id: string | null; visitor_id: string | null;
+  payload: Record<string, unknown>; entered_at: Date; current_step: string; cohort: 'treatment' | 'holdout'; is_bulk: boolean;
+  definition: JourneyDefinition; attributes: Record<string, unknown> | null; erased_at: Date | null; journey_running: boolean;
 }
 
 interface StepRow { status: 'started' | 'done'; started_at: Date; wake_at: Date | null; next_step: string | null }
@@ -190,13 +229,13 @@ interface StepRow { status: 'started' | 'done'; started_at: Date; wake_at: Date 
 export async function runEnrollment(orgId: string, enrollmentId: string, now: Date = new Date()): Promise<RunResult> {
   return withEngageTenant(orgId, async (c) => {
     const e = (await c.query<EnrollmentRow>(
-      `SELECT e.id, e.journey_id, e.profile_id, e.trigger_kind, e.trigger_key, e.payload, e.entered_at, e.current_step, e.cohort,
+      `SELECT e.id, e.journey_id, e.journey_version_id, e.profile_id, e.visitor_id, e.trigger_kind, e.trigger_key, e.payload, e.entered_at, e.current_step, e.cohort, e.is_bulk,
               v.definition, p.attributes, p.erased_at,
               EXISTS (SELECT 1 FROM engage.journey_versions a WHERE a.organization_id = e.organization_id AND a.journey_id = e.journey_id
                          AND a.activated_at IS NOT NULL AND a.deactivated_at IS NULL) AS journey_running
          FROM engage.enrollments e
          JOIN engage.journey_versions v ON v.organization_id = e.organization_id AND v.id = e.journey_version_id
-         JOIN engage.profiles p ON p.organization_id = e.organization_id AND p.id = e.profile_id
+         LEFT JOIN engage.profiles p ON p.organization_id = e.organization_id AND p.id = e.profile_id
         WHERE e.organization_id = $1 AND e.id = $2 AND e.status = 'active'
         FOR UPDATE OF e SKIP LOCKED`, [orgId, enrollmentId])).rows[0];
     if (!e) return { status: 'skipped' };
@@ -207,18 +246,20 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
     const base: ConditionContext = { attributes: e.attributes ?? {}, payload: e.payload ?? {} };
     let current: string | null = e.current_step;
     let last = e.current_step;
+    let pushes = 0;
+    const pushed = () => (pushes ? { pushes } : {});
 
     const end = async (status: 'completed' | 'exited' | 'failed', reason: string): Promise<RunResult> => {
       await c.query(
         `UPDATE engage.enrollments SET status = $3, end_reason = $4, ended_at = $5, current_step = $6, updated_at = now()
           WHERE organization_id = $1 AND id = $2`, [orgId, e.id, status, reason, now, last]);
-      return { status, reason };
+      return { status, reason, ...pushed() };
     };
     const wait = async (step: string, until: Date): Promise<RunResult> => {
       await c.query(
         `UPDATE engage.enrollments SET current_step = $3, next_run_at = $4, updated_at = now() WHERE organization_id = $1 AND id = $2`,
         [orgId, e.id, step, until]);
-      return { status: 'waiting', step, until };
+      return { status: 'waiting', step, until, ...pushed() };
     };
     const eventsSince = (names: string[], from: Date, to: Date | null) => c.query<{ name: string; properties: Record<string, unknown> }>(
       `SELECT name, properties FROM engage.events
@@ -258,7 +299,9 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         // after the cart changed); later steps count from when the previous one finished.
         const startedAt = i === 0 ? new Date(Math.min(e.entered_at.getTime(), now.getTime())) : now;
         const minutes = step.type === 'delay' ? step.minutes : step.type === 'wait_until' ? step.timeout_minutes : null;
-        const wakeAt = minutes === null ? null : new Date(startedAt.getTime() + minutes * 60_000);
+        const list = step.type === 'wait_code_end' && e.cohort === 'treatment' ? await currentCodeList(c, orgId, e) : null;
+        const wakeAt = step.type === 'wait_code_end' ? list && await beforeCodeEndsOn(c, orgId, list, e.profile_id!, step.days_before, step.at_local_time)
+          : minutes === null ? null : new Date(startedAt.getTime() + minutes * 60_000);
         s = (await c.query<StepRow>(
           `INSERT INTO engage.enrollment_steps (organization_id, enrollment_id, step_id, step_type, started_at, wake_at)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING status, started_at, wake_at, next_step`,
@@ -278,7 +321,7 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
       if (step.type === 'branch') {
         // Branches are tried in order on the profile's attributes and the enrollment's payload, and, when a condition asks, the
         // customer's channels as they are now (WP-40b); the first match wins.
-        if (step.branches.some((b) => readsChannels(b.when))) Object.assign(base, await customerChannelsOn(c, orgId, e.profile_id));
+        if (step.branches.some((b) => readsChannels(b.when))) Object.assign(base, await customerChannelsOn(c, orgId, e.profile_id!)); // validateDefinition: a browser's journey has no branches
         const hit = step.branches.find((b) => matches(b.when, base));
         await done(hit ? 'matched' : 'otherwise', hit ? hit.next : step.otherwise);
         continue;
@@ -294,8 +337,37 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         await done('queued', defaultNext(def.steps, i), msg.messageId);
         continue;
       }
+      if (step.type === 'push') {
+        const outcome = await queueStepPush(c, orgId, { versionId: e.journey_version_id, visitorId: e.visitor_id! }, step);
+        if (outcome === 'queued') pushes += 1;
+        await done(outcome, defaultNext(def.steps, i));
+        continue;
+      }
       if (step.type === 'delay') {
         if (now < s.wake_at!) return wait(step.id, s.wake_at!);
+        await done('elapsed', defaultNext(def.steps, i));
+        continue;
+      }
+      if (step.type === 'code') {
+        if (e.cohort === 'holdout') { await done('held_out', defaultNext(def.steps, i)); continue; }
+        const given = await giveCodeOn(c, orgId, step.list, e.profile_id!, now);
+        if (given === 'none_left') {
+          // The shop can still add codes: whoever was promised one gets it then.
+          if (now.getTime() - s.started_at.getTime() < CODE_GIVE_UP_MS) return wait(step.id, new Date(now.getTime() + CODE_RETRY_MS));
+          await done('none_left', null);
+          return end('failed', 'no_codes_left');
+        }
+        await done(given, given === 'ended' ? null : defaultNext(def.steps, i));
+        if (given === 'ended') return end('exited', 'code_ended');
+        continue;
+      }
+      if (step.type === 'wait_code_end') {
+        if (e.cohort === 'holdout') { await done('held_out', defaultNext(def.steps, i)); continue; }
+        if (!s.wake_at || s.wake_at <= s.started_at) {
+          await done('too_late', null);
+          return end('exited', 'too_late_for_reminder');
+        }
+        if (now < s.wake_at) return wait(step.id, s.wake_at);
         await done('elapsed', defaultNext(def.steps, i));
         continue;
       }
@@ -318,6 +390,16 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
 
 type MessageStep = Extract<JourneyStep, { type: 'message' }>;
 
+/** The list of the last code step that this enrollment went through. */
+async function currentCodeList(c: Tx, orgId: string, e: EnrollmentRow): Promise<string | null> {
+  if (!e.definition.steps.some((s) => s.type === 'code')) return null;
+  const stepId = (await c.query<{ step_id: string }>(
+    `SELECT step_id FROM engage.enrollment_steps WHERE organization_id = $1 AND enrollment_id = $2 AND step_type = 'code' AND status = 'done' AND outcome IN ('given', 'already_given')
+      ORDER BY id DESC LIMIT 1`, [orgId, e.id])).rows[0]?.step_id;
+  const step = e.definition.steps.find((s) => s.id === stepId);
+  return step?.type === 'code' ? step.list : null;
+}
+
 /**
  * Creates the message of a message step, in the run's transaction. The idempotency key is the enrollment and the step,
  * so even a step whose recording was lost could not create a second message. The account is the tenant's one active
@@ -331,9 +413,11 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
     `SELECT id FROM engage.channel_accounts WHERE organization_id = $1 AND channel = $2 AND status = 'active' ORDER BY created_at LIMIT 2`, [orgId, channel])).rows;
   if (accounts.length === 0) return { failed: `no_${channel}_account` };
   if (accounts.length > 1) return { failed: `${channel}_account_ambiguous` };
+  const list = await currentCodeList(c, orgId, e);
+  const payload = list ? { ...e.payload, ...await codePayloadOn(c, orgId, list, e.profile_id!) } : e.payload;
   const input = {
-    profileId: e.profile_id, templateId: t.id, version: step.template_version, purpose: step.purpose,
-    channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload: e.payload,
+    profileId: e.profile_id!, templateId: t.id, version: step.template_version, purpose: step.purpose,
+    channelAccountId: accounts[0]!.id, idempotencyKey: `journey:${e.id}:${step.id}`, payload, bulk: e.is_bulk,
   };
   const { message } = channel === 'whatsapp' ? await createWhatsappTemplatedMessageOn(c, orgId, input) : await createTemplatedMessageOn(c, orgId, input);
   return { messageId: message.id };
@@ -343,9 +427,11 @@ async function createStepMessage(c: Tx, orgId: string, e: EnrollmentRow, step: M
 // The tick: find work across tenants (ids only), do each piece in its tenant
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface TickSummary { triggers: number; enrolled: number; runs: number; segmentRuns: number; dateRuns: number; errors: number }
+export interface TickSummary { triggers: number; enrolled: number; runs: number; pushes: number; segmentRuns: number; dateRuns: number; errors: number }
 export interface TickOptions {
   now?: () => Date; batch?: number; budgetMs?: number;
+  /** Pieces of work at once, so also database connections. */
+  concurrency?: number;
   /** Only these tenants (tests and tools on their own tenants). The scheduled tick passes nothing: every tenant. */
   onlyOrganizations?: string[];
 }
@@ -356,71 +442,128 @@ async function deferEnrollment(orgId: string, id: string, until: Date): Promise<
     [orgId, id, until])).catch(() => undefined);
 }
 
+/** How many new events of a shop are looked at together; those that concern no journey are closed in one statement. */
+const EVENTS_AT_ONCE = 200;
+/** How long a work list is asked for: the most shops that one look can find. */
+const SHOPS_LISTED = 200;
+/** How many customers of a shop are taken at a time: the most that a new cart reminder can be behind in its own shop. */
+const CUSTOMERS_AT_ONCE = 25;
+
+/**
+ * One tick for every shop (WP-45, ADR-052): several customers at once, and the shops take turns (tickLanes.ts). Within a shop,
+ * what a single customer waits for goes before a campaign to many. It ends when nothing is due, when the time is up, or when
+ * the server shuts down (stopDispatching); what has begun is finished.
+ */
 export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummary> {
   const clock = opts.now ?? (() => new Date());
-  const batch = opts.batch ?? 200;
+  const batch = opts.batch ?? EVENTS_AT_ONCE;
+  const concurrency = opts.concurrency ?? TICK_CONCURRENCY;
+  const only = opts.onlyOrganizations ?? null;
   const stopAt = Date.now() + (opts.budgetMs ?? 45_000);
-  const summary: TickSummary = { triggers: 0, enrolled: 0, runs: 0, segmentRuns: 0, dateRuns: 0, errors: 0 };
+  const stopped = () => dispatchingStopped() || Date.now() >= stopAt;
+  const summary: TickSummary = { triggers: 0, enrolled: 0, runs: 0, pushes: 0, segmentRuns: 0, dateRuns: 0, errors: 0 };
+  const failed = (what: string, fields: Record<string, unknown>, err: unknown): void => {
+    summary.errors++;
+    logError(what, { ...fields, ...errorFields(err) });
+  };
+  /** The shops in one of the work lists. The lists take turns between shops, so every shop is near the top. */
+  const shopsIn = async (text: string, params: unknown[]) => (await withEngageScheduler((c) => c.query<{ organization_id: string }>(
+    `SELECT DISTINCT organization_id FROM ${text}`, params))).rows.map((r) => r.organization_id);
 
-  for (;;) {
-    const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; outbox_id: string }>(
-      'SELECT organization_id, outbox_id FROM engage.pending_trigger_work($1, $2::uuid[])', [batch, opts.onlyOrganizations ?? null]))).rows;
-    let progressed = 0;
-    for (const w of work) {
+  /** Events of one customer are handled one after the other, as they came in; those of different customers side by side. */
+  const handleEvents = async (lane: Lane): Promise<void> => {
+    const orgId = lane.shop;
+    for (let more = true; more && !stopped();) {
+      const work = await lane.turn(() => withEngageTenant(orgId, async (c) => (await c.query<{ id: string; profile_id: string | null }>(
+        `SELECT o.id, e.profile_id FROM engage.trigger_outbox o
+           LEFT JOIN engage.events e ON e.organization_id = o.organization_id AND e.id = o.event_id AND e.occurred_at = o.occurred_at
+          WHERE o.organization_id = $1 AND o.status = 'pending' AND o.id <> ALL ($2::bigint[]) ORDER BY o.id LIMIT $3`, [orgId, [...lane.tried], batch])).rows));
+      if (!work.length) return;
+      more = work.length === batch;
+      let idle = new Set<string>();
       try {
-        const r = await processTriggerOutbox(w.organization_id, String(w.outbox_id), clock());
-        if (r.status !== 'skipped') { progressed++; summary.triggers++; summary.enrolled += r.enrolled; }
-      } catch (err) {
-        summary.errors++;
-        logError('journey trigger failed', { organizationId: w.organization_id, outboxId: String(w.outbox_id), ...errorFields(err) });
+        idle = await lane.turn(() => closeIdleTriggers(orgId, work.map((w) => String(w.id))));
+      } catch (err) { failed('closing idle triggers failed', { organizationId: orgId }, err); }
+      if (idle.size) { summary.triggers += idle.size; lane.did(); }
+      const customers = new Map<string, string[]>();
+      for (const w of work) {
+        const id = String(w.id);
+        if (idle.has(id)) continue;
+        const who = w.profile_id ?? `event ${id}`;
+        customers.set(who, [...customers.get(who) ?? [], id]);
       }
+      await inParallel([...customers.values()], concurrency, async (ids) => {
+        for (const id of ids) {
+          await lane.turn(async () => {
+            if (stopped()) return;
+            try {
+              const r = await processTriggerOutbox(orgId, id, clock());
+              if (r.status === 'skipped') { lane.tried.add(id); return; }
+              summary.triggers++; summary.enrolled += r.enrolled; lane.did();
+            } catch (err) {
+              lane.tried.add(id);
+              failed('journey trigger failed', { organizationId: orgId, outboxId: id }, err);
+            }
+          });
+        }
+      });
     }
-    if (work.length < batch || progressed === 0 || Date.now() > stopAt) break;
-  }
+  };
 
-  // Scheduled segment runs enroll before the due enrollments are run, so a new enrollment can start in this tick.
-  const segmentWork = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
-    'SELECT organization_id, journey_id FROM engage.due_segment_work($1::uuid[])', [opts.onlyOrganizations ?? null]))).rows;
-  for (const w of segmentWork) {
-    try {
-      const r = await runSegmentSchedule(w.organization_id, w.journey_id, clock());
-      if (r.status === 'done' || r.status === 'failed') { summary.segmentRuns++; summary.enrolled += r.enrolled; }
-    } catch (err) {
-      summary.errors++;
-      logError('segment run failed', { organizationId: w.organization_id, journeyId: w.journey_id, ...errorFields(err) });
-    }
-  }
-
-  // Date-attribute runs (WP-25) the same way: once per local day, before the due enrollments.
-  const dateWork = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
-    'SELECT organization_id, journey_id FROM engage.due_date_work($1::uuid[])', [opts.onlyOrganizations ?? null]))).rows;
-  for (const w of dateWork) {
-    try {
-      const r = await runDateSchedule(w.organization_id, w.journey_id, clock());
-      if (r.status === 'done' || r.status === 'failed') { summary.dateRuns++; summary.enrolled += r.enrolled; }
-    } catch (err) {
-      summary.errors++;
-      logError('date run failed', { organizationId: w.organization_id, journeyId: w.journey_id, ...errorFields(err) });
-    }
-  }
-
-  for (;;) {
-    const now = clock();
-    const work = (await withEngageScheduler((c) => c.query<{ organization_id: string; enrollment_id: string }>(
-      'SELECT organization_id, enrollment_id FROM engage.due_enrollment_work($1, $2, $3::uuid[])', [batch, now, opts.onlyOrganizations ?? null]))).rows;
-    let progressed = 0;
-    for (const w of work) {
+  const runCustomers = (lane: Lane): Promise<void> => drain(lane, {
+    concurrency, stopped,
+    take: (except) => withEngageTenant(lane.shop, async (c) => (await c.query<{ id: string }>(
+      `SELECT e.id FROM (VALUES (false), (true)) AS b(bulk) CROSS JOIN LATERAL (
+         SELECT id, next_run_at FROM engage.enrollments
+          WHERE organization_id = $1 AND status = 'active' AND is_bulk = b.bulk AND next_run_at <= $2 AND id <> ALL ($3::uuid[])
+          ORDER BY next_run_at LIMIT $4) e
+        ORDER BY b.bulk, e.next_run_at LIMIT $4`, [lane.shop, clock(), except, Math.min(batch, CUSTOMERS_AT_ONCE)])).rows.map((r) => r.id)),
+    one: async (id) => {
+      const w = { organization_id: lane.shop, enrollment_id: id };
       try {
         const r = await runEnrollment(w.organization_id, w.enrollment_id, clock());
-        if (r.status !== 'skipped') { progressed++; summary.runs++; }
+        if (r.status === 'skipped') { lane.tried.add(id); return; }
+        summary.runs++; summary.pushes += r.pushes ?? 0; lane.did();
       } catch (err) {
-        summary.errors++;
-        logError('journey run failed', { organizationId: w.organization_id, enrollmentId: w.enrollment_id, ...errorFields(err) });
+        lane.tried.add(id);
+        failed('journey run failed', { organizationId: w.organization_id, enrollmentId: w.enrollment_id }, err);
         await deferEnrollment(w.organization_id, w.enrollment_id, new Date(clock().getTime() + RETRY_DELAY_MS));
       }
+    },
+  });
+
+  // Scheduled segments and date-attribute runs (WP-25): looked at once, at the start. A large audience is enrolled chunk by
+  // chunk, one turn each; when the time is up the next tick goes on where this one stopped.
+  type Schedule = { kind: 'segment' | 'date'; journeyId: string };
+  let schedules: Map<string, Schedule[]> | null = null;
+  const scheduledShops = async (): Promise<string[]> => {
+    if (schedules) return [];
+    schedules = new Map();
+    for (const kind of ['segment', 'date'] as const) {
+      const rows = (await withEngageScheduler((c) => c.query<{ organization_id: string; journey_id: string }>(
+        `SELECT organization_id, journey_id FROM engage.due_${kind}_work($1::uuid[])`, [only]))).rows;
+      for (const w of rows) schedules.set(w.organization_id, [...schedules.get(w.organization_id) ?? [], { kind, journeyId: w.journey_id }]);
     }
-    if (work.length < batch || progressed === 0 || Date.now() > stopAt) break;
-  }
+    return [...schedules.keys()];
+  };
+  const runSchedules = async (lane: Lane): Promise<void> => {
+    for (const { kind, journeyId } of schedules?.get(lane.shop) ?? []) {
+      if (stopped()) return;
+      try {
+        const how = { turn: lane.turn, stopped };
+        const r = kind === 'segment' ? await runSegmentSchedule(lane.shop, journeyId, clock(), how) : await runDateSchedule(lane.shop, journeyId, clock(), how);
+        if (r.status !== 'done' && r.status !== 'failed') continue;
+        if (kind === 'segment') summary.segmentRuns++; else summary.dateRuns++;
+        summary.enrolled += r.enrolled; lane.did();
+      } catch (err) { failed(`${kind} run failed`, { organizationId: lane.shop, journeyId }, err); }
+    }
+  };
+
+  await workInLanes([
+    { name: 'events', shops: () => shopsIn('engage.pending_trigger_work($1, $2::uuid[])', [SHOPS_LISTED, only]), work: handleEvents },
+    { name: 'schedules', shops: scheduledShops, work: runSchedules },
+    { name: 'customers', shops: () => shopsIn('engage.due_enrollment_work($1, $2, $3::uuid[])', [SHOPS_LISTED, clock(), only]), work: runCustomers },
+  ], { concurrency, stopped, failed: (kind, shop, err) => failed('journey tick: work broke off', { kind, organizationId: shop }, err) });
   return summary;
 }
 

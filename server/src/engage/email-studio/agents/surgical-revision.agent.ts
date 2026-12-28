@@ -2,7 +2,7 @@
  * Surgical revision: minimal delta across brief, copy, visuals, and TSX with self-healing compile.
  * Prefers deterministic URL/palette patches; falls back to LLM only when needed.
  */
-import { z, ZodError } from 'zod';
+import { z, ZodError, flattenIssues } from '../../../utils/zod.js';
 import { logWarn } from '../../log.js';
 import {
   CopyDeckSchema,
@@ -178,7 +178,7 @@ async function planSurgicalRevision(input: SurgicalRevisionInput): Promise<Revis
       tier: 'complex',
       systemPrompt,
       userMessage: JSON.stringify(basePayload),
-      schema: RevisionPlanSchema as z.ZodType<RevisionPlan, z.ZodTypeDef, unknown>,
+      schema: RevisionPlanSchema as z.ZodType<RevisionPlan>,
       tenantId: input.tenantId,
       maxTokens: 10000,
       temperature: 0.2,
@@ -186,7 +186,7 @@ async function planSurgicalRevision(input: SurgicalRevisionInput): Promise<Revis
   } catch (firstError) {
     const repairNotes =
       firstError instanceof ZodError
-        ? JSON.stringify(firstError.flatten(), null, 2)
+        ? JSON.stringify(flattenIssues(firstError), null, 2)
         : firstError instanceof Error
           ? firstError.message
           : String(firstError);
@@ -202,7 +202,7 @@ Preserve untouched brief/copy fields. Enums must match the CreativeBrief and Cop
         ...basePayload,
         repairNotes,
       }),
-      schema: RevisionPlanSchema as z.ZodType<RevisionPlan, z.ZodTypeDef, unknown>,
+      schema: RevisionPlanSchema as z.ZodType<RevisionPlan>,
       tenantId: input.tenantId,
       maxTokens: 12000,
       temperature: 0.15,
@@ -234,7 +234,7 @@ Prefer the smallest possible replacements. Do not rewrite the whole file.`,
       previousError: lastError || undefined,
       tsxExcerpt: tsxSource.length > 14000 ? `${tsxSource.slice(0, 14000)}\n/* …truncated… */` : tsxSource,
     }),
-    schema: TsxPatchSchema as z.ZodType<z.infer<typeof TsxPatchSchema>, z.ZodTypeDef, unknown>,
+    schema: TsxPatchSchema as z.ZodType<z.infer<typeof TsxPatchSchema>>,
     tenantId,
     maxTokens: 4000,
     temperature: 0.1,

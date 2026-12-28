@@ -2,7 +2,7 @@
  * JSON shape for Marketing V2 Strategy Planner output (Deliverable 3 §3.1).
  * Used when wiring `emit_marketing_strategy_plan` (or equivalent) before the Sub-Orchestrator dispatches.
  */
-import { z } from 'zod';
+import { z } from '../../../../utils/zod.js';
 
 export const strategyRoutingEnum = z.enum([
   'CONTENT_STRATEGIST',

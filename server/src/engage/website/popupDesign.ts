@@ -3,7 +3,7 @@ import { paletteOf, type BrandLook } from './brandLook.js';
 import { DEFAULT_LOOK, dress, type PopupPalette } from './popupDress.js';
 import { POPUP_SCHEMA_VERSION, type PopupDesignDocument, type PopupFormat, type PopupNode } from './popupSchema.js';
 import {
-  button, checkboxField, closeAction, closeButton, columns, consentCheckbox, container, countdown, couponCode, emailField, form, heading, idGen, image, inputField, nextStepAction, phoneField, rootContainer, spacer, step, text,
+  button, checkboxField, closeAction, closeButton, columns, consentCheckbox, container, countdown, couponCode, emailField, emailPermission, form, heading, idGen, image, inputField, nextStepAction, phoneField, rootContainer, spacer, step, text,
   type ButtonAction,
 } from './popupTemplateBuilders.js';
 
@@ -141,9 +141,9 @@ export function designPopup<F extends DesignFormat>(content: DesignContent<F>, p
       ...fields.map((field) => (field === 'email' ? emailField(id(), 'email', fixed.email)
         : field === 'phone' ? phoneField(id(), 'phone', fixed.phone) : inputField(id(), 'first_name', fixed.first_name))),
     ];
-    if (fields.some((field) => field !== 'first_name')) {
-      inputs.push(consentCheckbox(id(), 'website_marketing', fields.includes('phone') ? fixed.consent.other : fixed.consent.email));
-    }
+    // With an address the box is a real permission to send emails there (ADR-050). There is none for a phone number yet.
+    if (fields.includes('email')) inputs.push(emailPermission(id(), fixed.consent.email));
+    else if (fields.includes('phone')) inputs.push(consentCheckbox(id(), 'website_marketing', fixed.consent.other));
     // The code is what the visitor gets for answering, so it comes after the form.
     const success = content.coupon && !content.success.includes(content.coupon) ? `${content.success} ${fixed.code}: ${content.coupon}`.trim() : content.success;
     // A label is read from the left, also in a centred pop-up.

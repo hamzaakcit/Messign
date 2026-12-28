@@ -14,11 +14,11 @@ import { ROOT_NODE, type Node, type NodeHelpersType, type NodeRules } from '@cra
  *
  * | Type (craft.rules key)                                                                      | Root-eligible | Has children | Allowed child types |
  * |----------------------------------------------------------------------------------------------|---------------|--------------|----------------------|
- * | `container`                                                                                   | **yes — the only one** | yes | any of the 18 |
- * | `columns`                                                                                      | no            | yes          | any of the 18 |
- * | `step`                                                                                         | no            | yes          | any of the 18 |
- * | `form`                                                                                         | no            | yes          | `input_field`, `email_field`, `phone_field`, `checkbox`, `consent_checkbox`, `button`, `text`, `heading` only (`FORM_ALLOWED_CHILD_TYPES`) — every other type, containers included, is rejected |
- * | `heading`, `text`, `image`, `button`, `input_field`, `email_field`, `phone_field`, `checkbox`, `divider`, `spacer`, `countdown`, `coupon_code`, `close_button`, `consent_checkbox` (14 leaves) | no | no (not `isCanvas`) | n/a |
+ * | `container`                                                                                   | **yes — the only one** | yes | any of the 19 |
+ * | `columns`                                                                                      | no            | yes          | any of the 19 |
+ * | `step`                                                                                         | no            | yes          | any of the 19 |
+ * | `form`                                                                                         | no            | yes          | `input_field`, `email_field`, `phone_field`, `checkbox`, `consent_checkbox`, `email_permission`, `button`, `text`, `heading` only (`FORM_ALLOWED_CHILD_TYPES`) — every other type, containers included, is rejected |
+ * | `heading`, `text`, `image`, `button`, `input_field`, `email_field`, `phone_field`, `checkbox`, `divider`, `spacer`, `countdown`, `coupon_code`, `close_button`, `consent_checkbox`, `email_permission` (15 leaves) | no | no (not `isCanvas`) | n/a |
  *
  * Global caps, independent of type (`popupSchema.ts`'s own constants): `MAX_NODES` = 300 total nodes in
  * the whole document, `MAX_NODE_DEPTH` = 10 nesting levels (root counts as depth 1, matching
@@ -73,7 +73,7 @@ const MAX_NODE_DEPTH = 10;
 const MAX_CHILDREN = 30;
 const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step']);
 const FORM_ALLOWED_CHILD_TYPES = new Set([
-  'input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'button', 'text', 'heading',
+  'input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'email_permission', 'button', 'text', 'heading',
 ]);
 
 /**

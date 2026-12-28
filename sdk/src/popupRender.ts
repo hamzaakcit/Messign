@@ -92,6 +92,7 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
     case 'coupon_code': el = renderCoupon(node); break;
     case 'close_button': el = renderCloseButton(node, ctx); break;
     case 'consent_checkbox': el = renderConsentCheckbox(node); break;
+    case 'email_permission': el = renderEmailPermission(node); break;
     case 'container': case 'columns': case 'form': case 'step': el = renderContainer(node, ctx); break;
     default: return renderUnsupported(node);
   }
@@ -255,6 +256,12 @@ function renderConsentCheckbox(node: PopupNode): HTMLElement {
   text.textContent = str(node.props.label);
   wrap.append(input, text);
   return wrap;
+}
+/** Permission to send marketing emails (PX-11). Never ticked and never required, whatever the document says. The name is the
+ * server's `PERMISSION_FIELD` (popupLeads.ts). */
+export const PERMISSION_FIELD = 'permission_email';
+function renderEmailPermission(node: PopupNode): HTMLElement {
+  return renderCheckbox({ ...node, props: { name: PERMISSION_FIELD, label: node.props.label } });
 }
 function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
   const tag = node.type === 'form' ? 'form' : 'div';

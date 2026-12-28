@@ -49,6 +49,9 @@ export function pushUnsubscribeIpLimit(): number { return cap(process.env.ENGAGE
 export function pushUnsubscribeInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_UNSUBSCRIBE_PER_INSTALL_MIN, 60); }
 export function pushStatusIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_STATUS_PER_IP, 60); }
 export function pushStatusInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_STATUS_PER_INSTALL_MIN, 120); }
+// Its own room, so that many renewals at once do not stop new subscribers. One refused here is tried again by the page.
+export function pushRenewIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_RENEW_PER_IP, 60); }
+export function pushRenewInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_PUSH_RENEW_PER_INSTALL_MIN, 300); }
 // A click's token already proves it was legitimately issued (pushClickToken.ts) — this cap exists only to
 // bound how many click requests one IP can throw at the public, site-key-free endpoint, not to bound clicks
 // by a real subscriber.
@@ -172,6 +175,14 @@ export function allowPushStatusIp(ip: string): boolean {
 
 export function allowPushStatusInstall(installationId: string): boolean {
   return allow(`push-status-inst:${installationId}`, pushStatusInstallMinuteLimit());
+}
+
+export function allowPushRenewIp(ip: string): boolean {
+  return allow(`push-renew:${ip}`, pushRenewIpLimit());
+}
+
+export function allowPushRenewInstall(installationId: string): boolean {
+  return allow(`push-renew-inst:${installationId}`, pushRenewInstallMinuteLimit());
 }
 
 export function allowPushClickIp(ip: string): boolean {

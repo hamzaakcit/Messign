@@ -21,10 +21,10 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | 5. Visitor subscribes | Pop-up button asks the browser | How many saw, clicked, allowed or refused; help on iPhone, where the site must first be on the home screen | PX-08 |
 | 6. Write a push | A form with "Icon URL", "Image URL" and "Action id" | AI writing, picture picker, real previews, drafts, a question before sending to everyone | PX-06 |
 | 7. Send | At once or at a set time | Quiet hours; a limit per person per week; the visitor's own time zone | PX-07 |
-| 8. Follow up | Nothing: a journey sends only email and WhatsApp | Welcome push, cart reminder, a form answer that starts a journey | PX-09, 10, 11 |
+| 8. Follow up | A welcome push, or several, for each new subscriber | Cart reminder, a form answer that starts a journey | PX-10, 11 |
 | 9. Measure | Accepted, clicks | Received and closed; one line from pop-up to order | PX-02, 12 |
 | 10. Improve | A/B test for pop-ups, winner picked by hand | A/B test for push; advice that says when a result means something | PX-13 |
-| 11. Every device | Tested in Chrome on a Mac | Safari, Firefox, Android, iPhone, Windows on real devices | PX-14 |
+| 11. Every device | Real push seen in Chrome and Firefox on a Mac; pop-ups checked in three engines and at phone sizes (`docs/quality/device-list.md`) | Safari, Android, iPhone, Windows on real devices | PX-14 |
 
 ## 3. Work packages
 
@@ -40,22 +40,22 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 ### Stage B: a proper push tool
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
-| PX-06 | Push composer | Write with AI, pick the icon and picture from the library, buttons with a label and a page, previews for Mac, Windows, Android and iPhone, drafts, and "Send to 1,240 people?" before it goes | Nobody types an image address or an "action id" | small |
+| PX-06 | Push composer | Write with AI, pick the icon and picture from the library, buttons with a label and a page, previews for Mac, Windows, Android and iPhone, drafts, and "Send to 1,240 people?" before it goes | Nobody types an image address or an "action id" | no |
 | PX-07 | Respect the visitor | Quiet hours, a weekly limit per person across all push campaigns, sending in the visitor's time zone | A campaign cannot pass the limit, and the screen says how many were held back | yes |
-| PX-08 | More and healthier subscribers | Figures for each opt-in step, asking again after a pause, iPhone home-screen steps, renewing a subscription the browser replaced (`pushsubscriptionchange`) | The screen shows where people drop out | small |
+| PX-08 (done, ADR-048) | More and healthier subscribers | Figures for each opt-in step, asking again after a pause, iPhone home-screen steps, renewing a subscription the browser replaced (`pushsubscriptionchange`) | The screen shows where people drop out | small |
 
 ### Stage C: the journey runs by itself
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
-| PX-09 | Push inside Journeys | "Send a push" as a step next to email and WhatsApp, through the same send gate; a welcome push ready to switch on | A new subscriber gets the welcome push without anybody doing anything | yes |
+| PX-09 (done, ADR-049) | Push inside Journeys | "Send a push" as a step of a journey that starts with a subscription, through the same send gate; a welcome push ready to switch on. Not in a customer's journey: ADR-049 says why | A new subscriber gets the welcome push without anybody doing anything | yes |
 | PX-10 | Cart and product reminders | Reminder after a cart is left, stopped by an order; back in stock and price drop where the shop sends product data | An order cancels the reminder | likely |
-| PX-11 | Pop-up answers start a journey | A form answer starts a journey; one discount code per person instead of one for all | Subscribe on a pop-up, get the code by email, get a reminder before it ends | yes |
+| PX-11 (done, ADR-050) | Pop-up answers start a journey | A form answer starts a journey; one discount code per person instead of one for all | Subscribe on a pop-up, get the code by email, get a reminder before it ends | yes |
 
 ### Stage D: measure and improve
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
 | PX-12 | One line from pop-up to order | Seen, subscribed, push shown, clicked, ordered, with the definition of each number. Revenue only where the shop sends a reliable order event | Each number can be traced to its events | likely |
-| PX-13 | A/B test for push, honest advice | Two texts for a part, the better one for the rest; "not enough data yet" where that is true | No winner is named on chance | yes |
+| PX-13 (done, ADR-051) | A/B test for push, honest advice | Two texts for a part, the better one for the rest; "not enough data yet" where that is true | No winner is named on chance | yes |
 | PX-14 | Real devices | A checked list for each browser and phone, kept up to date | Every "supported" in the documents has a date and a device | no |
 
 **Order:** PX-01, 02, 03, 04, 05, then 06 to 08, 09 to 11, 12 to 14. PX-02 may move ahead of anything if a pilot shop starts sending push. PX-10 and PX-12 wait for a shop that sends cart and order events.
@@ -64,6 +64,6 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 Every send passes the send gate, consent is read right before each send, no personal data goes to a model, AI makes drafts only, a design is data and never HTML or script, and nothing here is a statement about any law. A new design setting must be harmless for a browser that still has the previous Messign files (ADR-028, point 7).
 
 ## 5. Decisions for Hamza
-1. Quiet hours and the weekly limit (PX-07). Proposal: 22:00 to 09:00 and three pushes a week per person, changeable per website.
+1. Quiet hours and the weekly limit (PX-07): built as proposed, 22:00 to 09:00 and three pushes a week per subscriber, changeable per website (ADR-046).
 2. AI pictures (PX-04) cost money per picture. Proposal: within the existing monthly AI budget, off until a shop turns it on.
 3. The four open questions in `docs/quality/popup-push-security-review.md` are still open. Number 4, traffic limits, must be settled before a shop the size of Kitapyurdu goes live.

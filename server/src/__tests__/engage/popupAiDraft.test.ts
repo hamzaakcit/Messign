@@ -68,11 +68,14 @@ describe('building the design', () => {
       }
     }
   });
-  it('puts our own, unticked consent checkbox next to a contact field, and none next to a name alone', () => {
-    const consent = (fields: Idea['fields']) => all(buildDesign(idea({ fields }), 'tr', null).document.root).find((n) => n.type === 'consent_checkbox');
-    expect(consent(['email'])?.props).toEqual({ category: 'website_marketing', label: 'Pazarlama e-postaları almak istiyorum', required: true });
-    expect(consent(['email', 'phone'])?.props.label).toBe('Pazarlama mesajları almak istiyorum');
-    expect(consent(['first_name'])).toBeUndefined();
+  it('asks for permission in our own words next to an address, and for nothing next to a name alone', () => {
+    const boxes = (fields: Idea['fields']) => all(buildDesign(idea({ fields }), 'tr', null).document.root)
+      .filter((n) => n.type === 'consent_checkbox' || n.type === 'email_permission').map((n) => [n.type, n.props]);
+    const email = ['email_permission', { label: 'Pazarlama e-postaları almak istiyorum' }];
+    expect(boxes(['email'])).toEqual([email]);
+    expect(boxes(['email', 'phone'])).toEqual([email]);
+    expect(boxes(['phone'])).toEqual([['consent_checkbox', { category: 'website_marketing', label: 'Pazarlama mesajları almak istiyorum', required: true }]]);
+    expect(boxes(['first_name'])).toEqual([]);
   });
   it('a bar with a form becomes a window', () => {
     expect(buildDesign(idea({ format: 'top_announcement_bar' }), 'tr', null).format).toBe('centered_modal');

@@ -1,4 +1,4 @@
-import { definitionToForm, describeStep, emptyForm, formToDefinition, newStep, parseValue, whatsappOrEmailSteps } from '@/engage/journeyForm';
+import { STEP_TYPES, definitionToForm, describeStep, emptyForm, formToDefinition, newStep, stepFits, parseValue, whatsappOrEmailSteps } from '@/engage/journeyForm';
 
 const cart = {
   trigger: { type: 'event', event: 'cart_updated', filter: { field: 'event.total', op: 'gte', value: 100 } },
@@ -130,5 +130,53 @@ describe('WhatsApp steps (WP-40b)', () => {
       { id: 'email-1', type: 'message', channel: 'email', template: '', purpose: 'marketing', next: 'done-1' },
       { id: 'done-1', type: 'exit' },
     ]);
+  });
+});
+
+describe('a journey for new push subscribers (PX-09)', () => {
+  const website = '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f';
+  const stored = {
+    trigger: { type: 'push_subscribed', website }, exit_when: [], re_entry: 'never', holdout_percent: 0,
+    steps: [
+      { id: 'hello', type: 'push', title: 'Merhaba', body: 'Iyi ki geldiniz', url: 'https://shop.example/yeni', icon: 'https://cdn.example/i.png', image: 'https://cdn.example/p.png', next: 'wait' },
+      { id: 'wait', type: 'delay', minutes: 1440 },
+      { id: 'again', type: 'push', title: 'Ilk siparis' },
+    ],
+  };
+  it('round-trips', () => {
+    const r = definitionToForm(stored);
+    expect(r.ok && formToDefinition(r.form, 'https://shop.example')).toEqual(stored);
+    expect(r.ok && describeStep(r.form.steps[0]!)).toBe('Send push "Merhaba", opens https://shop.example/yeni');
+  });
+  it('takes a page as people write it, and sends one of another website as typed for the server to refuse', () => {
+    const f = { ...emptyForm(), trigger: { ...emptyForm().trigger, type: 'push_subscribed' as const, website }, exitEvents: ['order_completed'], steps: [{ ...newStep('push', []), id: 'p', title: ' T ', page: 'yeni' }] };
+    expect(formToDefinition(f, 'https://shop.example')).toEqual({
+      trigger: { type: 'push_subscribed', website }, exit_when: [], re_entry: 'never', holdout_percent: 0, steps: [{ id: 'p', type: 'push', title: 'T', url: 'https://shop.example/yeni' }] });
+    const elsewhere = { ...f, steps: [{ ...f.steps[0]!, page: 'https://other.example/x' }] };
+    expect((formToDefinition(elsewhere, 'https://shop.example').steps as Array<{ url: string }>)[0]!.url).toBe('https://other.example/x');
+  });
+  it('knows which steps fit which journey', () => {
+    expect(STEP_TYPES.filter((t) => stepFits(t, 'push_subscribed'))).toEqual(['delay', 'push', 'exit']);
+    expect(STEP_TYPES.filter((t) => stepFits(t, 'event'))).toEqual(['delay', 'wait_until', 'branch', 'message', 'code', 'wait_code_end', 'exit']);
+  });
+});
+
+describe('a journey for pop-up answers (PX-11)', () => {
+  const id = (n: number) => `6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6${n}`;
+  const stored = {
+    trigger: { type: 'popup_answered', website: id(1), popup: id(2) }, exit_when: [{ event: 'order_completed' }], re_entry: 'never', holdout_percent: 0,
+    steps: [
+      { id: 'give', type: 'code', list: id(3) },
+      { id: 'mail', type: 'message', channel: 'email', template: 'signup-code', purpose: 'marketing' },
+      { id: 'wait', type: 'wait_code_end', days_before: 2, at_local_time: '10:00', next: 'remind' },
+      { id: 'remind', type: 'message', channel: 'email', template: 'signup-code-reminder', purpose: 'marketing' },
+    ],
+  };
+  it('round-trips, and never has a holdout', () => {
+    const r = definitionToForm(stored);
+    expect(r.ok && formToDefinition(r.form)).toEqual(stored);
+    expect(r.ok && formToDefinition({ ...r.form, holdoutPercent: '10' }).holdout_percent).toBe(0);
+    expect(r.ok && describeStep(r.form.steps[2]!)).toBe('Wait until 2 day(s) before the code ends, 10:00');
+    expect(newStep('wait_code_end', []).id).toBe('wait-code-end-1');
   });
 });

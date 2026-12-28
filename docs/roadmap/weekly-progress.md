@@ -2,6 +2,144 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)
+- **Why:** it ended on 2027-01-04, and from that day every pull request would fail its security check. It was real: one 1 MB request could cost about 280 MB of server memory.
+- **Done:** zod 4 in server and client. API clients and the screens see the same error messages, defaults and accepted values as before. This was checked with 91 tests and with about 112,000 generated inputs run on both versions. The few differences are listed in section 7 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Found:** a deeply nested journey or segment condition can still use a lot of memory (423 MB for a 310 KB request; worse before this change). It needs its own fix: WP-31f, proposed.
+- **Owner steps:** merge this pull request before 2027-01-04 (PR 237 is already merged). After the merge, check that the server was redeployed.
+- **Not done:** the forms of the old CRM and employee screens were not clicked through in a browser.
+- No migration, no new setting.
+
+## 2026-12-28 · What a real iPhone showed (PX-14)
+- **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
+- **Done:** (1) The first press on "Turn on notifications" now brings iOS's question; before, a new visitor had to press twice (ADR-054). (2) The steps for "Add to Home Screen" name the buttons of iOS 26 and iOS 27. (3) messign.com has a phone icon, the short name "Messign" and a web app manifest, so notifications can also work there from iOS 16.4.
+- **Not done:** the first press is proved by tests that act like an iPhone, not yet by an iPhone. Safari on a Mac, iPad, Android and Windows are still not checked.
+- **Next:** once live, remove and add the icon on the iPhone and press once.
+- No migration, no new setting.
+
+## 2026-12-28 · 15 of 16 accepted security warnings fixed before they expire (WP-31c, WP-31d)
+- **Why:** all 16 entries in `audit-accepted.json` ended on 2027-01-04. From that day every pull request would fail its security check.
+- **Done:** puppeteer 26, sharp 0.35, adm-zip 0.6, react-router 7, a newer `ws`, and `image-size` 2 forced under `pptxgenjs`. PDFs, pictures and a slide deck were compared before and after: no visible difference. Details in section 6 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Left:** zod (WP-31a). It is real: one 1 MB request from a signed-in user or an API key can cost about 280 MB of memory. It needs its own session.
+- **Owner steps:** migrate zod before 2027-01-04, or approve a new date (2027-01-31 proposed). Check that the Railway build uses Node 22.12 or newer (`engines` now says so). After the merge, check that the server was redeployed. Have a look at one PDF of each kind.
+- **Not done:** PDFs not tried on the Linux server.
+- No migration, no new setting.
+
+## 2026-12-27 · Notifications work next to a shop's own service worker, and a dated device list (PX-14)
+- **Why:** the documents called browsers supported that nobody had tried.
+- **Found:** on a shop with a service worker of its own (an app, another push tool), Messign and the shop pushed each other out. The push service took our notification, and no visitor saw it.
+- **Done (ADR-053):** Messign's notification file has its own place, so both work. A subscriber who was lost this way is moved on the next visit. Tried with real notifications in Chrome 159 and Firefox 146 on a Mac: `npm run push:real`. All 30 ready-made pop-ups, a form and the consent bar pass in the engines of Chrome, Firefox and Safari, and at Android and iPhone sizes: `npm run test:browsers`. `docs/quality/device-list.md` says what was seen, where and when.
+- **Owner step:** the five-minute steps in that list on Safari, an iPhone, an Android phone and Windows.
+- **Not done:** those devices. The two commands are not part of CI: one needs the network, the other two more browsers.
+- No migration, no new setting.
+
+## 2026-12-27 · The journey report names no result by chance (WP-21, after PX-13)
+- **Why:** the report said "The journey helped" for 3 orders of 10 against 0 of 10, which chance alone brings one time in five.
+- **Done (ADR-051, ADR-014):** "helped" and "did worse" now come from the exact test, and only when chance would bring such a difference less than 1 time in 100. Otherwise the report says "Not enough data yet". The 95% interval stays, as information. The results of a campaign with a held-back share use the same report.
+- **Good to know:** a report that named a result before can now say "Not enough data yet". The figures are the same, only the bar is higher.
+- **Open:** the pilot's success threshold in `90-day-roadmap.md` still says "95% interval excludes 0". That was agreed as a goal, so it was not changed here.
+- No migration, no new setting.
+
+## 2026-12-27 · Two texts in one push, and no winner by chance (PX-13)
+- **Why:** nobody could find out which text works better, and the pop-up test showed percentages without saying whether they mean anything.
+- **Done (ADR-051):** a push can carry a second text. Part of the audience gets one or the other by lot, and some hours later the rest gets the better one. If the figures do not show a better one, the screen says "not enough data" and the rest gets both. Before sending, the composer says how big a difference a test of that size can show. "Write with AI" can fill both texts. Pop-up results now say whether a variant is clearly better, also before a winner is declared.
+- **Found:** the journey report's check (WP-21) calls 3 of 10 against 0 of 10 a difference. PX-13 uses an exact test; the report still has the old one.
+- **Owner step:** migration 180 before the merge.
+- **Not done:** not tried with a real push service or a real audience.
+- Next: PX-14 (real phones and browsers). PX-10 and PX-12 wait for a shop that sends cart and order events.
+
+## 2026-12-27 · A pop-up sign-up gets a code by email, and a reminder (PX-11, WP-43)
+- **Why:** a pop-up collected addresses the shop could not email, without saying so, and showed the same code to everybody.
+- **Done (ADR-050):** a new form box asks for permission to send marketing emails; the words, the pop-up version and the time are kept. Each sign-up says whether it can be emailed, or why not. The shop puts in its own single-use codes, and each customer gets one. One button on the pop-up's results prepares the emails and the journey as drafts: the code, then a reminder some days before it ends; an order stops it. Journeys have a new start, "Someone sends the form of a pop-up", and two new steps.
+- **Owner step:** migration 179 before the merge, after 178.
+- **Open:** the legal check of the box and the conditional code (D-19). Published pop-ups need the new box added before they give permission. Messign does not report new permissions to İYS.
+- **Not done:** no email was sent through a real provider; no shop has checked a code.
+- Next: PX-13 or PX-14 (PX-10 and PX-12 wait for a shop that sends cart and order events).
+
+## 2026-12-27 · One shop's campaign no longer holds up another shop's cart reminders (WP-45)
+- **Why:** the journey tick handled one customer after another. A campaign to a whole large shop kept it busy for about an hour, and new carts of every other shop waited for their turn.
+- **Done (ADR-052):** the tick works on 4 customers at once, and shops take turns. Inside a shop, a cart reminder goes before a campaign, also when the campaign is already running. New events come in while the tick works, instead of waiting for the next one. When the server shuts down, the tick finishes what it has begun and starts nothing new.
+- **Measured** (`docs/quality/journey-tick-wp45.md`): a campaign to 82,669 customers is through in 13 minutes with the database about 1.7 ms away (was 66, calculated), and in 3 with the database beside it. Another shop's new cart is picked up after about half a second (was over half a minute). Nobody got the campaign twice.
+- **Owner step:** migration 181 (one index, one function), before or after the deploy: the old and the new server both run with and without it. The engage role now uses up to 16 connections per server (was 10), so up to 32 during a deploy; the hosted database must allow that.
+- **Not done:** nothing measured on Railway, and two servers under load only tested, not measured. Sending is now what decides when a large campaign is finished: about 1 hour 45 minutes at 14 a second.
+- Next: WP-44, or PX-13 / PX-14.
+
+## 2026-12-27 · Every new subscriber can get a welcome push (PX-09)
+- **Why:** someone who turned notifications on heard nothing until the next campaign, and a journey could not push.
+- **Done (ADR-049):** a card on the Push screen switches on a welcome push, with a Turkish or English text to start from. In Journeys there is a new start, "Someone subscribes to notifications", and a step "Send a push", so it can become several pushes with days between them. Quiet hours, the weekly limit, consent and the send switches count as for a campaign. The journey shows how far each push came.
+- **Different from the roadmap:** a push step works only in a journey that starts with a subscription, not next to email and WhatsApp in a customer's journey. Which browser is a customer's is known only from an address someone typed in a form, so a stranger could get notifications about that customer.
+- **Owner step:** migration 178 before the merge.
+- **Not done:** not tried with a real push service; subscribers from before it is switched on get no welcome.
+- Next: PX-11 (PX-10 waits for a shop that sends cart and order events).
+
+## 2026-12-27 · The İYS test that failed now and then (WP-31e, fifth cause)
+- **Why:** "an imported opt-out that was already older than the limit ... is history" failed once in a full run: the opt-out stayed pending.
+- **Cause, a mistake in the test and not in the product:** the test's clock is cut to whole milliseconds, the database stamps the opt-out in microseconds. When both fell in the same millisecond, the opt-out looked not due yet and the push left it for the next run. Repeating the same steps 1,500 times missed 604; with the corrected clock 0 of 3,000.
+- **Fixed:** the clock of this test file is rounded up, never down. This covers every test in the file that reports opt-outs.
+- **On the live site:** an opt-out recorded in the very same millisecond as a run waits for the next run, ten minutes later. The limit is three business days, so nothing was changed there.
+- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other causes are fixed in pull request 229.
+- No migration, no new setting.
+
+## 2026-12-26 · How a shop with 100,000 customers behaves, and what breaks first (WP-32)
+- **Why:** the likely first shop is large, and nothing had been tried at that size.
+- **Done:** two scripts fill and measure a throwaway local database (`npm run engage:load-fill`, `engage:load-bench`): 100,000 customers, a million events, 50,000 of them in a journey, two small shops beside it. Report: `docs/quality/performance-baseline-wp32.md`.
+- **Fixed on the way:** starting a campaign to 83,000 customers takes 8 seconds (was 78). The customer list opens in 5 ms (was 275). 500 events are stored in one statement. One website carries about twice as many page views. A product view no longer wakes every journey its customer is in.
+- **What breaks first:** the journey tick. A campaign to a whole large shop keeps it busy for about an hour (calculated), and other shops' cart reminders wait behind it. Proposed as WP-45, before the first large shop. WP-44, 46 and 47 are smaller.
+- **Correct:** in everything that was run, nobody was written to twice and nobody without consent was.
+- **Owner steps:** migration 176 (two indexes; before or after the deploy, both servers run with and without it). Before a large shop goes live: the website limits from the report, checked against the shop's analytics.
+- **Not done:** nothing measured on Railway or with a real provider.
+
+## 2026-12-26 · Where visitors stop on the way to notifications, and subscriptions that stay alive (PX-08)
+- **Why:** the Push screen said nothing about those who did not subscribe, two pop-ups could ask the same visitor, an iPhone got no offer, and a subscription that the browser replaced was lost.
+- **Done (ADR-048):** a new card on the Push screen shows who saw the offer, pressed the button and subscribed, and where the others stopped, per pop-up. After closing an offer a visitor is left alone by every pop-up for 14 days (can be changed). On an iPhone or iPad the pop-up shows the steps for the Home Screen, only where they help. A replaced or ended subscription renews itself, in the background or at the next visit.
+- **Owner step:** migration 177 before the merge. Shops with their own copy of `messign-push-sw.js` should replace it; an older one keeps working.
+- **Not done:** not tried on a real iPhone, and no real browser has replaced its subscription in a test (PX-14). Refusals from before today were not reported, so those browsers show as "nothing more was reported".
+- **Found, not fixed:** a campaign that already waits for the end of the quiet hours keeps waiting when quiet hours are switched off.
+- Next: PX-09.
+
+## 2026-12-27 · Server tests that failed now and then (WP-31e)
+- **Why:** server tests failed now and then without a mistake in the change being tested, so a red run said little.
+- **Causes and fixes:**
+  1. The events rollup test also handled shops of other test files, which were being deleted at that moment. It now handles only its own (`onlyOrganizations`). The rollup also logs why a shop failed: the database's code and the rule's name, no data.
+  2. Migration 111 changes a role, and roles belong to the whole Postgres server. Two test files doing that at once failed. They now take turns (`helpers/roleLock.ts`). No migration file was changed.
+  3. The push "too fast" test, and emptied push tables that Postgres planned badly for: fixed in PR 226, together with a push campaign that slowed down up to half a second too late.
+- **Checked:** the three test files six times beside 40 others without a failure; the full server suite on fresh databases.
+- No migration, no new setting.
+
+## 2026-12-26 · Push campaigns reach a big audience in minutes (after PX-07)
+- **Why:** push went out at 50 per shop per minute, one at a time. 1,240 subscribers took 25 minutes, and of an audience above about 72,000 the rest was dropped as a day late.
+- **Done (ADR-047):** the server now sends for 50 of every 60 seconds, up to 100 at a time, and shares its time between the shops. Consent, quiet hours and the weekly limit are still decided right before each send.
+- **Measured (local, stand-in for the push service):** 100,000 subscribers all got theirs in 157 seconds of sending, so a little over 3 minutes in real time. None was dropped, none went out twice. The old job sent 50 in a run. Numbers: `docs/quality/push-pace.md`.
+- **Found and fixed:** a server that stopped in the middle of a campaign made up to 50 people get it twice. Now nobody gets it twice; after a crash up to 100 may get nothing, and the campaign counts them under "Not sent".
+- **Changed:** after pausing, cancelling or switching off, up to 100 notifications that are already on their way still leave (before: up to 50 after a pause, 1 after a switch).
+- **Owner step:** migration 175 before the merge, after 174. The live server runs unchanged on it.
+- **Not done:** not tried on Railway or with real push services.
+
+## 2026-12-26 · Push leaves people in peace: quiet hours and a weekly limit (PX-07)
+- **Why:** a campaign went out at any hour, and nothing stopped ten in a week. People then block notifications for good.
+- **Done (ADR-046):** nothing arrives from 22:00 to 09:00 on the visitor's own clock, and one subscriber gets at most three campaigns in seven days. Both can be changed per website on the Push screen. Before sending, the screen says how many are left out and how many get it in the morning; the campaign shows both afterwards. A scheduled campaign can go out at the same hour on each visitor's own clock.
+- **Found and fixed, in a pull request of its own:** when several visitors arrived at the same moment and one turned notifications on, requests ended with a 500. Eight at once: most failed. Now none.
+- **Owner step:** migration 174 before the merge.
+- **Found, not fixed:** push goes out at 50 per shop per minute, and what is a day late is dropped. An audience above about 72,000 would not be reached in full.
+- **Not done:** subscribers from before today have no time zone of their own; for them the shop's counts.
+
+## 2026-12-26 · A push composer instead of a form (PX-06)
+- **Why:** the form asked for picture addresses and an "action id", sent to everyone without a question, and could not keep an unfinished text.
+- **Done (ADR-045):** write with AI (three texts to choose from), icon and picture from the library, up to two buttons with a label and a page of their own, previews for Mac, Windows, Android and iPhone that leave out what the device leaves out, drafts, and "Send to 1,240 subscribers now?" before anything goes.
+- **Worker file:** a button opens its own page only with the current `messign-push-sw.js`. An older one opens the page of the notification.
+- **Also:** the countdown in the pop-up editor says "5 gün" for a Turkish pop-up, and the settings line of a pop-up says "not again for 3 days" instead of "4320 minutes apart".
+- **Not done:** the AI texts are not tried with the real model yet, and the notification itself is not tried on real devices with the new buttons.
+- No migration, no new setting. Next: PX-07 (quiet hours and a weekly limit; needs a decision and a migration).
+
+## 2026-12-26 · Sending is faster and shared fairly between shops (WP-42)
+- **Why:** all shops together sent at most 200 messages a minute, so 100,000 took over 8 hours and one shop's campaign delayed another shop's cart reminder.
+- **Done (ADR-044):** the server now sends for 50 of every 60 seconds and shares its time between the shops. Transactional messages go first, then journeys, then campaigns. Each account has its own speed limit. Numbers: `docs/quality/sending-pace-wp42.md`.
+- **Measured:** a cart reminder behind 2,000 campaign messages leaves after 0.03 seconds instead of about 10 minutes. At SES's 14 a second, 100,000 messages need about 2.5 hours (calculated).
+- **Found and fixed:** a shop with sending off and 200 or more waiting messages stopped sending for every other shop. A message could go out twice when writing down its result failed.
+- **Changed:** when a kill switch is pressed, up to 6 messages already being handed over still leave (before: 1).
+- **Owner steps:** migration 173 before the merge; the live server runs unchanged on it. Then `max_per_second` on every real SES account: without it, it sends 1 a second.
+- **Not done:** no test on Railway or with a real provider; WP-32 (performance baseline) is still to do.
+
 ## 2026-12-26 · Templates you can see, in Turkish and English (PX-05)
 - **Why:** the gallery was a list of texts. The templates behind it were plain, English only, opened for everyone on every page, and their buttons led to example.com.
 - **Done (ADR-043):** every card draws the real pop-up in the shop's own look, on a computer or a phone. All 20 are redrawn, and 10 are new for shopping days in Türkiye, the next one first. Each brings a moment, an audience and limits that fit its goal, in words on the card, and says what is only an example.
@@ -9,6 +147,13 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Checked:** all 30 in both languages at three screen widths in a real browser: nothing cut off, nothing under the close cross.
 - **Not done:** photographs in templates (needs a licence decision).
 - No migration, no new setting. Next: PX-06 (push composer).
+
+## 2026-12-26 · API keys for a shop without hand-made HTTP (WP-41)
+- **Why:** a shop needs a key to send cart and order events. Making one was the only step of the onboarding kit that needed a hand-made HTTP call.
+- **Done:** `npm run engage:api-key -- create|list|revoke --org <uuid>`, from the operator's terminal. A new key is shown once; the list never shows a key; a revoked key is refused from its next request on. The audit log names the script. The HTTP call still works and uses the same code.
+- **Kit:** `shop-events.md` section 1 and checklist step 9c use the script, and say how to change a key.
+- **Not done, on purpose:** a Settings screen. A shop's admin still asks the operator for a key.
+- No migration, no new setting.
 
 ## 2026-12-26 · The editor shows the pop-up as visitors see it
 - **Why:** after "Use this design" the editor cut the pop-up off at the right, showed 00:00:00 for the countdown, put form fields on one line and the close cross at the bottom. Only the preview was right.

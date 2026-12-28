@@ -53,6 +53,7 @@ export const DISPLAY_NAMES: Record<string, string> = {
   input_field: 'Input Field', email_field: 'Email Field', phone_field: 'Phone Field',
   checkbox: 'Checkbox', divider: 'Divider', spacer: 'Spacer', countdown: 'Countdown',
   coupon_code: 'Coupon Code', close_button: 'Close Button', consent_checkbox: 'Consent Checkbox',
+  email_permission: 'Email Permission',
   container: 'Container', columns: 'Columns', form: 'Form', step: 'Step',
 };
 export const UNKNOWN_RESOLVED_NAME = 'unknown';

@@ -33,7 +33,8 @@ describe.skipIf(!adminUrl)('website push subscriptions (real Postgres, HTTP)', (
     const id = String(created.json.id);
     await f.admin.query(
       `UPDATE engage.website_installations
-          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days',
+              push_quiet_start = NULL, push_quiet_end = NULL -- or these tests fail at night
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
     expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);
@@ -306,7 +307,7 @@ describe.skipIf(!adminUrl)('website push subscriptions (real Postgres, HTTP)', (
 
       await call('POST', '/push/subscribe', inst.origin, inst.siteKey, { clientConsentId, policyVersion: inst.version, visitorToken, subscription: subscribeBody({ endpoint }) });
       const afterSub = await call('POST', '/push/status', inst.origin, inst.siteKey, { visitorToken, endpoint, clientConsentId });
-      expect(afterSub.json).toEqual({ eligible: true, subscribed: true });
+      expect(afterSub.json).toEqual({ eligible: true, subscribed: true, renewToken: expect.any(String) });
     });
 
     it('is not eligible once marketing consent is withdrawn, even if still subscribed', async () => {
@@ -318,7 +319,7 @@ describe.skipIf(!adminUrl)('website push subscriptions (real Postgres, HTTP)', (
       const withdrawn = await call('POST', '/consent', inst.origin, inst.siteKey, { requestId: randomUUID(), clientConsentId, policyVersion: inst.version, choices: [{ category: 'website_marketing', decision: 'withdrawn' }] });
       expect(withdrawn.status).toBe(200);
       const status = await call('POST', '/push/status', inst.origin, inst.siteKey, { visitorToken, endpoint, clientConsentId });
-      expect(status.json).toEqual({ eligible: false, subscribed: true });
+      expect(status.json).toEqual({ eligible: false, subscribed: true, renewToken: expect.any(String) });
     });
 
     it('reports not eligible and not subscribed for an unknown visitor', async () => {

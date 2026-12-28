@@ -7,7 +7,7 @@
  * {@link runMarketingOrchestration} / {@link executeContentWorkflow} in
  * `marketingAgentOrchestrator.ts` — not this module.
  */
-import { z } from 'zod';
+import { z, issuesOf } from '../../../utils/zod.js';
 import { generateResponse, LLMGatewayError, LLM_TIER } from '../llmGateway.js';
 import { MARKETING_SUB_ORCHESTRATOR_JSON_SYSTEM_PROMPT } from '../../../modules/marketing/prompts/marketingSubOrchestratorJsonPrompt.js';
 
@@ -23,7 +23,7 @@ export type MarketingRouteEnum = z.infer<typeof marketingRouteEnum>;
 export const marketingRouteOutputSchema = z.object({
   route: marketingRouteEnum,
   reasoning: z.string(),
-  extracted_parameters: z.record(z.unknown()).default({}),
+  extracted_parameters: z.record(z.string(), z.unknown()).default({}),
 });
 
 export type MarketingRouteOutput = z.infer<typeof marketingRouteOutputSchema>;
@@ -177,7 +177,7 @@ export async function routeMarketingRequest(
 
   const validated = marketingRouteOutputSchema.safeParse(parsed);
   if (!validated.success) {
-    const detail = validated.error.errors.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ');
+    const detail = issuesOf(validated.error).map((x) => `${x.path.join('.')}: ${x.message}`).join('; ');
     return safeFailure('Router output failed validation', 'validation_error', new Error(detail));
   }
 

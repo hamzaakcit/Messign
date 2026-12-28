@@ -1,7 +1,7 @@
 /**
  * Creative brief, copy deck, and generation input contracts for AI Email Studio.
  */
-import { z } from 'zod';
+import { z, webUrl } from '../../../utils/zod.js';
 
 export const AestheticDirectionEnum = z.enum([
   'editorial-luxury',
@@ -105,7 +105,7 @@ export const CopyDeckSchema = z.object({
 
 export const EmailManualContextSchema = z.object({
   brandName: z.string().min(1).max(120).optional(),
-  logoUrl: z.string().url().optional(),
+  logoUrl: webUrl().optional(),
   primaryColor: HexColor.optional(),
   productDetails: z.string().max(4000).optional(),
   offerDetails: z.string().max(4000).optional(),
@@ -113,12 +113,12 @@ export const EmailManualContextSchema = z.object({
 });
 
 export const EmailGenerationInputSchema = z.object({
-  organizationId: z.string().uuid(),
+  organizationId: z.guid(),
   projectId: z.string().min(1).max(64),
   userPrompt: z.string().trim().min(12).max(8000),
   manualContext: EmailManualContextSchema.optional(),
   /** Raw brand/product payload for CampaignContextResolver (manual / future commerce APIs). */
-  brandContextRaw: z.record(z.unknown()).optional(),
+  brandContextRaw: z.record(z.string(), z.unknown()).optional(),
   contextSource: z.enum(['manual', 'tg_max', 'ikas', 'ideasoft']).optional(),
   tenantId: z.string().min(1).optional(),
   /** Customer-facing copy locale. Art direction prompts stay English. */

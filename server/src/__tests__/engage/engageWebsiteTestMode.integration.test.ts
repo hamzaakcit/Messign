@@ -222,7 +222,7 @@ describe.skipIf(!adminUrl)('website test mode (real Postgres, HTTP)', () => {
     try {
       for (const [path, method] of [
         ['/popup-campaigns', 'GET, POST'], [`/popup-campaigns/${randomUUID()}/preview?token=x`, 'GET'], [`/popup-campaigns/${randomUUID()}/leads`, 'POST'],
-        ['/push/config', 'GET'], ['/push/subscribe', 'POST'],
+        ['/push/config', 'GET'], ['/push/subscribe', 'POST'], ['/push/renew', 'POST'],
       ] as const) {
         const r = await preflight(path);
         expect(r.headers.get('access-control-allow-origin'), path).toBe(s.origin);

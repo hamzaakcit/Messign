@@ -1,5 +1,5 @@
 import { withEngageTenant } from '../db.js';
-import { enroll } from '../journeys/enroll.js';
+import { enrollMany } from '../journeys/enroll.js';
 import type { JourneyDefinition } from '../journeys/definition.js';
 import { buildSegmentQuery } from './compile.js';
 import type { SegmentDefinition } from './definition.js';
@@ -47,13 +47,20 @@ export async function latestDueSlot(c: Tx, a: { everyDays: number; atLocalTime: 
   return r.rows[0]?.slot ?? null;
 }
 
+/** How a journey tick runs a schedule (journeys/tickLanes.ts): each transaction in its turn, and between two chunks it may be asked to stop. */
+export interface ScheduleTurns { turn?: <T>(fn: () => Promise<T>) => Promise<T>; stopped?: () => boolean }
+/** Gives a run that is not finished back, so the next tick goes on with it at once instead of when the claim is too old. */
+export const releaseRun = (orgId: string, table: 'segment_runs' | 'date_runs', runId: string): Promise<unknown> => withEngageTenant(orgId, (c) => c.query(
+  `UPDATE engage.${table} SET claimed_at = clock_timestamp() - ${LEASE} WHERE organization_id = $1 AND id = $2 AND status = 'running'`, [orgId, runId]));
+
 interface Claim { runId: string; versionId: string; segmentDef: SegmentDefinition; segmentKey: string; segmentVersion: number; journeyDef: JourneyDefinition }
 
-export async function runSegmentSchedule(orgId: string, journeyId: string, now: Date = new Date(), opts: { chunk?: number; maxRun?: number; onChunk?: (chunkDone: { matched: number }) => Promise<void> } = {}): Promise<SegmentRunResult> {
+export async function runSegmentSchedule(orgId: string, journeyId: string, now: Date = new Date(), opts: { chunk?: number; maxRun?: number; onChunk?: (chunkDone: { matched: number }) => Promise<void> } & ScheduleTurns = {}): Promise<SegmentRunResult> {
+  const turn = opts.turn ?? ((fn) => fn());
   const chunk = opts.chunk ?? SEGMENT_CHUNK;
   const maxRun = opts.maxRun ?? MAX_SEGMENT_RUN;
   // 1. Is a run due, and is it ours to do?
-  const claimed = await withEngageTenant(orgId, async (c): Promise<SegmentRunResult | (Claim & { slot: Date })> => {
+  const claimed = await turn(() => withEngageTenant(orgId, async (c): Promise<SegmentRunResult | (Claim & { slot: Date })> => {
     const active = await loadActive(c, orgId, journeyId);
     const t = active?.definition.trigger;
     if (!active || !t || t.type !== 'segment') return { status: 'not_segment' };
@@ -79,13 +86,14 @@ export async function runSegmentSchedule(orgId: string, journeyId: string, now: 
       versionId = ex.journey_version_id;
     }
     return { runId, versionId, segmentDef: sv.definition, segmentKey: t.segment, segmentVersion: t.segment_version, journeyDef: active.definition, slot };
-  });
+  }));
   if ('status' in claimed) return claimed;
 
   // 2. Chunk by chunk; each chunk is one transaction that holds the run row.
   const keyOf = (profileId: string) => `segment:${claimed.slot.toISOString()}:${profileId}`;
   for (;;) {
-    const step = await withEngageTenant(orgId, async (c) => {
+    if (opts.stopped?.()) { await releaseRun(orgId, 'segment_runs', claimed.runId); return { status: 'in_progress' }; }
+    const step = await turn(() => withEngageTenant(orgId, async (c) => {
       const run = (await c.query<{ status: string; last_profile_id: string | null; matched: number; journey_version_id: string }>(
         `SELECT status, last_profile_id, matched, journey_version_id FROM engage.segment_runs WHERE organization_id = $1 AND id = $2 FOR UPDATE`, [orgId, claimed.runId])).rows[0]!;
       if (run.status !== 'running') return { done: true as const, matched: run.matched };
@@ -98,14 +106,11 @@ export async function runSegmentSchedule(orgId: string, journeyId: string, now: 
       const limit = Math.min(chunk, maxRun - run.matched);
       const q = buildSegmentQuery(claimed.segmentDef, orgId, claimed.slot, { mode: 'ids', afterId: run.last_profile_id, limit: Math.max(limit, 1) });
       const ids = limit > 0 ? (await c.query<{ id: string }>(q.text, q.params)).rows.map((r) => r.id) : [];
-      let enrolled = 0; let skipped = 0;
-      for (const profileId of ids) {
-        const out = await enroll(c, orgId, {
-          journeyId, versionId: run.journey_version_id, profileId, kind: 'segment', key: keyOf(profileId), requestHash: null,
-          payload: { segment: claimed.segmentKey, segment_version: claimed.segmentVersion }, enteredAt: claimed.slot, definition: claimed.journeyDef, now,
-        });
-        if ('id' in out) enrolled++; else skipped++;
-      }
+      const enrolled = await enrollMany(c, orgId, {
+        journeyId, versionId: run.journey_version_id, kind: 'segment', requestHash: null,
+        payload: { segment: claimed.segmentKey, segment_version: claimed.segmentVersion }, enteredAt: claimed.slot, definition: claimed.journeyDef, now, bulk: true,
+      }, ids, keyOf);
+      const skipped = ids.length - enrolled;
       const last = ids.at(-1) ?? null;
       const reachedCap = run.matched + ids.length >= maxRun;
       // At the cap the run ends; it is truncated only if more customers matched than it enrolled.
@@ -122,7 +127,7 @@ export async function runSegmentSchedule(orgId: string, journeyId: string, now: 
           WHERE organization_id = $1 AND id = $2`,
         [orgId, claimed.runId, ids.length, enrolled, skipped, last, finished, truncated]);
       return { done: finished, matched: run.matched + ids.length };
-    });
+    }));
     if (step.done) break;
     await opts.onChunk?.({ matched: step.matched });
   }

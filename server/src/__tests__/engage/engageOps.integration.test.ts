@@ -195,6 +195,22 @@ describe.skipIf(!adminUrl)('ops monitoring: the alert drill (real Postgres, HTTP
     await f.admin.query(`UPDATE engage.messages SET status = 'sent' WHERE organization_id = $1 AND id = $2`, [t.org, waiting.id]); // undo the hand edit
   });
 
+  it('a long campaign that is moving is not an alert; one that stands still is, and a late reminder always is', async () => {
+    const t = await tenant();
+    const acct = await waAccount(t);
+    const late = async (id: string, priority: number) => f.admin.query(
+      `UPDATE engage.messages SET status = 'queued', send_priority = $3, next_attempt_at = now() - interval '20 minutes' WHERE organization_id = $1 AND id = $2`, [t.org, id, priority]);
+    const m = await dispatchOne(t, acct); // the gate let it through just now: sending moves
+    const other = await dispatchOne(t, acct);
+    await late(other.id, 2);
+    const overdue = async (now?: Date) => (await SN.takeSnapshot(t.org, DEFAULT_THRESHOLDS, now)).queue.overdue;
+    expect(await overdue()).toBe(0);
+    expect(await overdue(new Date(Date.now() + 30 * 60_000))).toBe(1); // half an hour later nothing more was let through
+    await late(m.id, 1);
+    expect(await overdue()).toBe(1);
+    await f.admin.query(`UPDATE engage.messages SET status = 'sent' WHERE organization_id = $1`, [t.org]); // undo the hand edit
+  });
+
   it('while sending is off for the tenant, waiting messages are not an alert', async () => {
     const t = await tenant();
     const acct = await waAccount(t);

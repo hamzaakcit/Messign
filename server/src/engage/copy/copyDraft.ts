@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { AiBudgetExceededError, generateText } from '../../services/ai/gateway.js';
 import { withEngageTenant } from '../db.js';
 import { errorFields, logError, logInfo } from '../log.js';

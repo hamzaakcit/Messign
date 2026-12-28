@@ -305,7 +305,8 @@ export async function getWebsiteEventsStats(installationId: string, range: { fro
   return fetchAPI<EventsStatsView>(`/engage/website/installations/${encodeURIComponent(installationId)}/events/stats${qs ? `?${qs}` : ''}`);
 }
 
-export interface PushAction { action: string; title: string }
+/** `url`: the page this button opens. Without one it opens the notification's page. */
+export interface PushAction { action: string; title: string; url?: string }
 
 export type AudienceRule =
   | { all: true }
@@ -335,6 +336,27 @@ export interface PushClickMetrics {
   byAction: Record<string, number>;
 }
 
+/** Clicks of the notifications that went out. */
+export interface PushTestFigures { sent: number; clicked: number }
+
+/** Two texts in one campaign (PX-13). `a` and `b` are the test itself, `rest` is who waited for its result. */
+export interface PushTest {
+  title: string;
+  body: string | null;
+  percent: number;
+  waitHours: number;
+  a: PushTestFigures;
+  b: PushTestFigures;
+  rest: { waiting: number; a: PushTestFigures; b: PushTestFigures };
+  /** When the clicks are compared. Null while the test is still going out, and once they were or the campaign stopped. */
+  decidesAt: string | null;
+  decidedAt: string | null;
+  /** `winner` null: the figures did not show a better text. */
+  result: { winner: 'a' | 'b' | null; a: PushTestFigures; b: PushTestFigures } | null;
+  /** No winner then, but everything sent by now shows one. */
+  laterWinner: 'a' | 'b' | null;
+}
+
 export interface PushCampaign {
   id: string;
   name: string;
@@ -350,13 +372,22 @@ export interface PushCampaign {
   heldReason: 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_disabled' | 'website_off' | 'website_unverified' | 'website_test_mode' | null;
   /** Sends dropped, never attempted, because they were more than 24 hours overdue. */
   expiredSends: number;
-  scheduledAt: string;
+  /** Null only for a draft without a time. */
+  scheduledAt: string | null;
   timezone: string;
+  /** The hour is meant on each visitor's own clock. */
+  visitorTime: boolean;
+  /** Left out: these subscribers already got as many campaigns that week as the website allows. */
+  limitedSends: number;
+  /** Waiting for the end of the visitor's quiet hours. */
+  quietSends: number;
   createdAt: string;
   sendCounts: PushSendCounts;
   clicks: PushClickMetrics;
   /** What browsers reported: `received` means the browser got it and was told to show it, not that anyone saw it. */
   receipts: { received: number; closed: number };
+  /** Null, or missing from an older server: one text. */
+  test?: PushTest | null;
 }
 
 export interface CreatePushCampaignInput {
@@ -370,6 +401,10 @@ export interface CreatePushCampaignInput {
   audienceRule?: AudienceRule;
   scheduledAt?: string;
   timezone?: string;
+  /** `scheduledAt` is an hour in `timezone`, and each visitor gets it at that hour on their own clock. */
+  visitorTime?: boolean;
+  /** A second text for a part of the audience. Left out: one text. */
+  test?: { title: string; body?: string; percent: number; waitHours: number };
   idempotencyKey?: string;
 }
 
@@ -384,23 +419,101 @@ export async function getPushCampaign(installationId: string, campaignId: string
   return fetchAPI<PushCampaign>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns/${encodeURIComponent(campaignId)}`);
 }
 
-/** Creates and immediately schedules a campaign — the audience is resolved and sends are queued in the
- * same call. `recipientsQueued` is how many subscriptions actually matched. */
-export async function createPushCampaign(installationId: string, input: CreatePushCampaignInput): Promise<{ campaign: PushCampaign; recipientsQueued: number }> {
-  return fetchAPI<{ campaign: PushCampaign; recipientsQueued: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns`, {
+const pushCampaignPath = (installationId: string, campaignId = '', tail = ''): string => (
+  `/engage/website/installations/${encodeURIComponent(installationId)}/push-campaigns${campaignId && `/${encodeURIComponent(campaignId)}`}${tail}`);
+
+/** Keeps the content as a draft, a new one or `draftId`. Nothing is sent. */
+export async function savePushDraft(installationId: string, input: CreatePushCampaignInput, draftId: string | null): Promise<PushCampaign> {
+  if (draftId) return fetchAPI<PushCampaign>(pushCampaignPath(installationId, draftId), { method: 'PUT', body: JSON.stringify(input) });
+  const made = await fetchAPI<{ campaign: PushCampaign }>(pushCampaignPath(installationId), { method: 'POST', body: JSON.stringify({ ...input, draft: true }) });
+  return made.campaign;
+}
+
+export async function deletePushDraft(installationId: string, draftId: string): Promise<void> {
+  await fetchAPI(pushCampaignPath(installationId, draftId), { method: 'DELETE' });
+}
+
+/** Sends a draft, or schedules it when it has a time. The server does this once per draft. */
+export async function sendPushDraft(installationId: string, draftId: string): Promise<{ campaign: PushCampaign; recipientsQueued: number }> {
+  return fetchAPI<{ campaign: PushCampaign; recipientsQueued: number }>(pushCampaignPath(installationId, draftId, '/send'), { method: 'POST', body: JSON.stringify({}) });
+}
+
+export interface PushText { name: string; title: string; body: string; buttons: string[] }
+
+/** Texts to choose from, written by the AI from a description. Nothing is saved. */
+export async function proposePushTexts(installationId: string, input: { brief: string; language: 'tr' | 'en' }): Promise<{ versions: PushText[]; leftOut: number }> {
+  return fetchAPI<{ versions: PushText[]; leftOut: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-ai-texts`, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 }
 
+/** `atLimit`: how many of them are left out by the weekly limit. `quiet`: how many of the others get it after their quiet hours. */
+export interface PushEstimate { estimate: number; atLimit: number; quiet: number }
+
 /** How many active subscriptions a rule currently matches — a live count, not a snapshot, meant to be
  * shown before creating (and, for an unscheduled campaign, immediately sending) it. */
-export async function estimatePushAudience(installationId: string, audienceRule?: AudienceRule): Promise<number> {
-  const body = await fetchAPI<{ estimate: number }>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
+export async function estimatePushAudience(
+  installationId: string, input: Pick<CreatePushCampaignInput, 'audienceRule' | 'scheduledAt' | 'timezone' | 'visitorTime'>,
+): Promise<PushEstimate> {
+  return fetchAPI<PushEstimate>(`/engage/website/installations/${encodeURIComponent(installationId)}/push-audience-estimate`, {
     method: 'POST',
-    body: JSON.stringify({ audienceRule }),
+    body: JSON.stringify(input),
   });
-  return body.estimate;
+}
+
+/** Quiet hours and the weekly limit of one website's push campaigns. `timeZone` is used for visitors whose own is not known. */
+export interface PushLimits { quietHours: { start: string; end: string } | null; weeklyMax: number | null; timeZone: string }
+
+const pushLimitsPath = (installationId: string): string => `/engage/website/installations/${encodeURIComponent(installationId)}/push-limits`;
+export const pushLimitsKey = (installationId: string): string[] => ['engage', 'website', 'push-limits', installationId];
+export async function getPushLimits(installationId: string): Promise<PushLimits> {
+  return fetchAPI<PushLimits>(pushLimitsPath(installationId));
+}
+export async function savePushLimits(installationId: string, limits: Omit<PushLimits, 'timeZone'>): Promise<PushLimits> {
+  return fetchAPI<PushLimits>(pushLimitsPath(installationId), { method: 'PUT', body: JSON.stringify(limits) });
+}
+
+export interface PushOptInSteps {
+  shown: number;
+  pressed: number;
+  ends: Record<'subscribed' | 'refused' | 'unanswered' | 'home_screen' | 'no_file' | 'failed' | 'unknown', number>;
+}
+export interface PushOptIn {
+  days: number;
+  askAgainDays: number;
+  subscribers: { now: number; added: number; ended: number; renewed: number };
+  total: PushOptInSteps;
+  popups: Array<PushOptInSteps & { campaignId: string; name: string }>;
+  ownButton: PushOptInSteps | null;
+}
+const pushOptInPath = (installationId: string): string => `/engage/website/installations/${encodeURIComponent(installationId)}/push-opt-in`;
+/** Without `days`: every period of this website. */
+export const pushOptInKey = (installationId: string, days?: number): Array<string | number> => ['engage', 'website', 'push-opt-in', installationId, ...(days ? [days] : [])];
+export async function getPushOptIn(installationId: string, days: number): Promise<PushOptIn> {
+  return fetchAPI<PushOptIn>(`${pushOptInPath(installationId)}?days=${days}`);
+}
+/** The push that every new subscriber gets (PX-09). */
+export interface WelcomePush {
+  on: boolean;
+  journeyId: string | null;
+  content: { title: string; body: string | null; destinationUrl: string | null; iconUrl: string | null; imageUrl: string | null } | null;
+  /** False once someone made more of it in Journeys: then its text is changed there. */
+  simple: boolean;
+  results: { waiting: number; sent: number; received: number; clicked: number; notSent: number };
+  heldReason: PushCampaign['heldReason'];
+}
+export const welcomePushKey = (installationId: string) => ['engage', 'website', 'push-welcome', installationId] as const;
+const welcomePushPath = (installationId: string) => `/engage/website/installations/${encodeURIComponent(installationId)}/push-welcome`;
+export const getWelcomePush = (installationId: string): Promise<WelcomePush> => fetchAPI<WelcomePush>(welcomePushPath(installationId));
+/** Switches it on with this text, or changes the text of the one that is on. */
+export const saveWelcomePush = (installationId: string, content: Omit<SendTestPushInput, 'subscriptionId'>): Promise<WelcomePush> =>
+  fetchAPI<WelcomePush>(welcomePushPath(installationId), { method: 'PUT', body: JSON.stringify(content) });
+export const stopWelcomePush = (installationId: string): Promise<WelcomePush> =>
+  fetchAPI<WelcomePush>(`${welcomePushPath(installationId)}/stop`, { method: 'POST', body: JSON.stringify({}) });
+
+export async function savePushAskAgain(installationId: string, askAgainDays: number): Promise<{ askAgainDays: number }> {
+  return fetchAPI<{ askAgainDays: number }>(pushOptInPath(installationId), { method: 'PUT', body: JSON.stringify({ askAgainDays }) });
 }
 
 /** Stops every send still queued. One already sent, failed, or clicked is left as it is. */
@@ -749,18 +862,32 @@ export interface PopupCampaignStats {
   conversions: number;
   conversionRate: number;
   variants: PopupVariantStats[];
+  /** The variant that is clearly better than every other one, by its conversion rate. Null: the figures do not show one. */
+  clearWinner?: string | null;
   /** How many of this campaign's own leads were submitted by a visitor who saw a different campaign's
    * pop-up first (a raw touch count, not a revenue or weighted-credit model — see the file header). */
   assistedLeadCount: number;
   assistedByOtherCampaigns: PopupCampaignAssist[];
 }
+/** What became of a form's email permission box (PX-11). Null: the form had none. */
+export type EmailPermission = 'given' | 'already_given' | 'not_ticked' | 'no_address' | 'unsubscribed';
 export interface PopupLead {
   id: string;
   versionId: string;
   profileId: string;
   fields: Record<string, string | boolean>;
   createdAt: string;
+  emailPermission: EmailPermission | null;
 }
+/** The journey that sends a discount code to whoever answers a pop-up. `asks`: what its form asks for. */
+export interface SignupCode { asks: { email: boolean; permission: boolean }; journey: { id: string; running: boolean } | null; entered: number; codes: number }
+export const signupCodeKey = (installationId: string, campaignId: string) => ['engage', 'website', 'popup-campaigns', installationId, campaignId, 'signup-code'] as const;
+const signupCodePath = (installationId: string, campaignId: string) =>
+  `/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/signup-code`;
+export const getSignupCode = (installationId: string, campaignId: string): Promise<SignupCode> => fetchAPI<SignupCode>(signupCodePath(installationId, campaignId));
+/** Makes the emails that are missing and the journey, as drafts. */
+export const setUpSignupCode = (installationId: string, campaignId: string, input: { listId: string; reminderDays: number | null }): Promise<SignupCode> =>
+  fetchAPI<SignupCode>(signupCodePath(installationId, campaignId), { method: 'POST', body: JSON.stringify(input) });
 
 export interface PopupStatsDay {
   date: string;

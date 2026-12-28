@@ -54,12 +54,12 @@ describe('the ready-made pop-ups', () => {
     }
   });
 
-  it('an address is only asked for with consent, in the language of the pop-up', () => {
+  it('an address is only asked for next to the box that asks for permission to email it, in the language of the pop-up', () => {
     for (const t of both) {
       const all = nodes(t.document.root);
-      if (all.some((n) => n.type === 'email_field' || n.type === 'phone_field')) {
-        expect(all.find((n) => n.type === 'consent_checkbox')?.props, t.id).toMatchObject({ category: 'website_marketing', required: true });
-      }
+      const asks = (type: string) => all.some((n) => n.type === type);
+      expect(asks('email_permission'), t.id).toBe(asks('email_field'));
+      if (asks('phone_field') && !asks('email_field')) expect(all.find((n) => n.type === 'consent_checkbox')?.props, t.id).toMatchObject({ category: 'website_marketing', required: true });
       const words = JSON.stringify(t.document);
       if (t.language === 'tr') expect(words, t.id).not.toMatch(/Close|Email address|I want to|Your code/);
       else expect(words, t.id).not.toMatch(/[ığşİĞŞ]/);

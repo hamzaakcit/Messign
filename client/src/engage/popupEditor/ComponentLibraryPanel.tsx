@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import {
-  CheckSquare, ChevronDown, ClipboardList, Columns3, Heading, Image, Layers, Mail, Minus,
+  CheckSquare, ChevronDown, ClipboardList, Columns3, Heading, Image, Layers, Mail, MailCheck, Minus,
   MousePointerClick, MoveVertical, Phone, Search, ShieldCheck, Square, TextCursorInput, Ticket, Timer, Type, X,
 } from 'lucide-react';
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, generateNodeId, type LibraryItem } from './componentLibrary';
@@ -25,7 +25,7 @@ import { canInsertComponentType } from './structuralRules';
  * the exact same icon for a given schema type, rather than maintaining a second lookup by hand. */
 export const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Square, Columns3, MoveVertical, Minus, Heading, Type, Image, MousePointerClick, X, Timer, Ticket,
-  ClipboardList, TextCursorInput, Mail, Phone, CheckSquare, ShieldCheck, Layers,
+  ClipboardList, TextCursorInput, Mail, MailCheck, Phone, CheckSquare, ShieldCheck, Layers,
 };
 
 function freshNode(query: ReturnType<typeof useEditor>['query'], item: LibraryItem, id: string) {

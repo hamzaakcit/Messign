@@ -6,6 +6,7 @@ import * as campaignDal from '../../dal/marketing/campaigns.js';
 import { buildCtx, parseDateRange, parsePositiveInt, parseSort } from './common.js';
 import { createCampaignToolSchema, campaignBudgetAllocateSchema } from '../../controllers/marketingToolsSchemas.js';
 import * as marketingToolsController from '../../controllers/marketingToolsController.js';
+import { issuesOf } from '../../utils/zod.js';
 
 const router = Router();
 
@@ -15,7 +16,7 @@ router.post('/', async (req: ReimbursementRequest, res: Response) => {
     if (!parsed.success) {
       res.status(400).json({
         success: false,
-        error: parsed.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+        error: issuesOf(parsed.error).map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
       });
       return;
     }
@@ -87,7 +88,7 @@ router.patch(
       if (!parsed.success) {
         res.status(400).json({
           success: false,
-          error: parsed.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+          error: issuesOf(parsed.error).map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
         });
         return;
       }

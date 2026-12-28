@@ -121,6 +121,8 @@ describe.skipIf(!adminUrl)('journey messages, branch, re-entry and holdout (real
       expect(await E.runEnrollment(t.org, id, at(61))).toEqual({ status: 'completed', reason: 'end' });
       const [m] = await messages(t);
       expect(m).toMatchObject({ idempotency_key: `journey:${id}:remind`, purpose: 'marketing', status: 'queued' });
+      // Started by one customer, so it goes before campaigns (2) and after transactional messages (0).
+      expect((await sql(t.org, 'SELECT send_priority FROM engage.messages')).rows).toEqual([{ send_priority: 1 }]);
       expect(m.content).toMatchObject({ subject: 'Sepetiniz bekliyor' });
       expect(m.content.html).toContain('Merhaba Ayşe, sepetiniz (c-42) duruyor.');
       expect(await ledger(t, id)).toMatchObject([{ step_id: 'wait', outcome: 'elapsed' }, { step_id: 'remind', status: 'done', outcome: 'queued', message_id: m.id }]);
