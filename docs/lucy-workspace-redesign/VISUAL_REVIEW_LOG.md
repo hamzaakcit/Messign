@@ -486,3 +486,7 @@ The previous mobile header hid the direct Customer destination; it was reachable
 ## Sprint 06 review and revision consistency · 2026-12-29
 
 Email’s “Back to Lucy” previously opened the editor. Both Email and Journey reviews also lacked an explicit correction path. The revised Paper prototype separates return and revision; a changed save appends v3/v4 in local prototype history instead of overwriting v2. The two comparison panes name the prior and current saved versions, while approval and execution remain blocked. EN/TR 1440/390/320 visual evidence and limits: `evidence/sprint-06/refine/study/decision-desk-v2/VERSION_REVIEW_REFINEMENT.md`. The mobile review remains long, and synthetic content, session-only state and automated checks do not meet the final visual baseline gate.
+
+## Sprint 06 review comprehension · 2026-12-29
+
+The latest-versus-prior saved Email line now marks changed words, while the mobile full-email artifact opens by keyboard on demand. EN/TR 320/390 collapsed and expanded captures and desktop states are in `evidence/sprint-06/refine/study/decision-desk-v2/captures/review-focus/`; measurements and caveats are in `REVIEW_COMPREHENSION_REVIEW.md`. This reduces repetition but the 320 px review remains vertically long. Automated checks do not establish native screen-reader or first-time comprehension, and the owner visual baseline gate stays open.

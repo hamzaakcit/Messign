@@ -1,0 +1,146 @@
+[
+  {
+    "lang": "en",
+    "width": 1440,
+    "open": true,
+    "summaryVisible": false,
+    "previewTop": 333.578125,
+    "approvalTop": 630.578125,
+    "diffTop": 333.578125,
+    "bodyHeight": 1089,
+    "overflow": false,
+    "marks": [
+      "here",
+      "ready"
+    ],
+    "expandedHeight": 1089,
+    "collapseSavings": 0,
+    "axeViolations": 0
+  },
+  {
+    "lang": "en",
+    "width": 768,
+    "open": true,
+    "summaryVisible": false,
+    "previewTop": 323.609375,
+    "approvalTop": 808.421875,
+    "diffTop": 347.609375,
+    "bodyHeight": 1329,
+    "overflow": false,
+    "marks": [
+      "here",
+      "ready"
+    ],
+    "expandedHeight": 1329,
+    "collapseSavings": 0,
+    "axeViolations": 0
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "open": false,
+    "summaryVisible": true,
+    "previewTop": 632.890625,
+    "approvalTop": 696.890625,
+    "diffTop": 279.453125,
+    "bodyHeight": 1357,
+    "overflow": false,
+    "marks": [
+      "here",
+      "ready"
+    ],
+    "expandedHeight": 1760,
+    "collapseSavings": 403,
+    "axeViolations": 0
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "open": false,
+    "summaryVisible": true,
+    "previewTop": 785.578125,
+    "approvalTop": 849.578125,
+    "diffTop": 307.328125,
+    "bodyHeight": 1537,
+    "overflow": false,
+    "marks": [
+      "here",
+      "ready"
+    ],
+    "expandedHeight": 1957,
+    "collapseSavings": 420,
+    "axeViolations": 0
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "open": true,
+    "summaryVisible": false,
+    "previewTop": 333.578125,
+    "approvalTop": 630.578125,
+    "diffTop": 333.578125,
+    "bodyHeight": 1089,
+    "overflow": false,
+    "marks": [
+      "Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.",
+      "Parçalarınız sizi bekliyor."
+    ],
+    "expandedHeight": 1089,
+    "collapseSavings": 0,
+    "axeViolations": 0
+  },
+  {
+    "lang": "tr",
+    "width": 768,
+    "open": true,
+    "summaryVisible": false,
+    "previewTop": 323.609375,
+    "approvalTop": 777.703125,
+    "diffTop": 347.609375,
+    "bodyHeight": 1251,
+    "overflow": false,
+    "marks": [
+      "Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.",
+      "Parçalarınız sizi bekliyor."
+    ],
+    "expandedHeight": 1251,
+    "collapseSavings": 0,
+    "axeViolations": 0
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "open": false,
+    "summaryVisible": true,
+    "previewTop": 697.515625,
+    "approvalTop": 761.515625,
+    "diffTop": 279.453125,
+    "bodyHeight": 1421,
+    "overflow": false,
+    "marks": [
+      "Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.",
+      "Parçalarınız sizi bekliyor."
+    ],
+    "expandedHeight": 1825,
+    "collapseSavings": 404,
+    "axeViolations": 0
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "open": false,
+    "summaryVisible": true,
+    "previewTop": 801.21875,
+    "approvalTop": 865.21875,
+    "diffTop": 347.28125,
+    "bodyHeight": 1552,
+    "overflow": false,
+    "marks": [
+      "Kaydettiğiniz parçalar, siz hazır olduğunuzda burada.",
+      "Parçalarınız sizi bekliyor."
+    ],
+    "expandedHeight": 1956,
+    "collapseSavings": 404,
+    "axeViolations": 0
+  }
+]

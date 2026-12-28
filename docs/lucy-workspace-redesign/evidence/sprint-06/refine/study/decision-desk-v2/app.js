@@ -67,6 +67,16 @@ const leaveText = lang === 'tr' ? {
 };
 document.documentElement.lang = lang;
 const h = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const changedWords = (before, after) => {
+  const a = before.match(/\S+\s*/g) || [];
+  const b = after.match(/\S+\s*/g) || [];
+  let start = 0;
+  while (start < Math.min(a.length,b.length) && a[start] === b[start]) start++;
+  let endA = a.length, endB = b.length;
+  while (endA > start && endB > start && a[endA-1] === b[endB-1]) { endA--; endB--; }
+  const render = (tokens, end) => h(tokens.slice(0,start).join('')) + (end > start ? `<mark class="diff-change">${h(tokens.slice(start,end).join(''))}</mark>` : '') + h(tokens.slice(end).join(''));
+  return [render(a,endA), render(b,endB)];
+};
 const url = s => `?mode=${mode}&lang=${lang}&state=${s}${craft==='spread'?'&craft=spread':''}${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
 // A bare review URL cannot invent a saved version in this synthetic session.
 if (state === 'review' && !saved) {
@@ -75,6 +85,7 @@ if (state === 'review' && !saved) {
 }
 document.body.className = `mode-${mode} state-${state} craft-${craft}${plain?' plain':''}`;
 const line = () => customLine || (choice === 'suggested' ? x.line : x.original);
+const [priorMarkup, currentMarkup] = changedWords(previousLine, line());
 const savedCopy = lang==='tr' ? {
   title:'Taslak sürüm 2 incelemeye hazır',
   reason:'İlk satır taslakta değişti. Sürüm 1 karşılaştırma için duruyor; mesaj gönderilmedi.',
@@ -114,13 +125,20 @@ if(state==='home') {
   content=`<main class="home-grid">${task}${mode==='dossier'?mobileFocus:''}${craft==='spread'?preview+lucy:lucy+preview}<div class="signals">${signal}</div><div class="journey-wrap">${journey}</div>${next}</main>`;
 }
 if(state==='edit') content=`<main class="flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${saved?x.saved:x.unsaved}</span><h1>${x.editor}</h1><p>${x.editorSub}</p></div><div class="flow-grid"><div class="flow-left"><div class="editor-panel"><div class="editor-top"><span class="label">EM-204 / LINE 01</span><span>${x.draft}</span></div><span class="current-label">${x.current}</span><div class="old-line">${saved ? h(line()) : x.original}</div>${saved ? '' : `<div class="editor-suggestion"><span class="label">${x.proposal}</span><strong>${x.line}</strong></div>`}<label for="edit-line">${x.proposed}</label><textarea id="edit-line" rows="3">${h(line())}</textarea><div class="editor-actions">${saved ? '' : `<button id="use" class="secondary-button">${x.use}</button>`}<button id="save" class="primary" disabled>${x.save}<b>↗</b></button><button id="keep" class="text-button">${x.keep}</button></div><p class="simulation">${x.fiction}</p></div>${journey}<div class="edit-context">${signal}</div></div><div class="flow-right">${craft==='spread'?(compactCopy?email():email()+`<div class="lucy-edit">${lucy}</div>`):`<div class="lucy-edit">${lucy}</div>`+email()}</div></div></main>`;
-if(state==='review') content=`<main class="flow review-flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${x.saved}</span><h1>${x.review}</h1><p>${x.reviewSub}</p></div><div class="review-grid"><div class="review-main">${craft==='spread'?'':journey}<div class="diff"><div><span class="label">${x.before}</span><p>${h(previousLine)}</p></div><div><span class="label">${x.after}</span><p>${h(line())}</p></div></div><div class="unchanged review-meta"><span>${x.unchanged}</span><a class="revise-link" href="${url('edit')}">${x.revise} ↗</a></div>${craft==='spread'?(compactCopy?`<details class="related-journey"><summary>${lang==='tr'?'Yolculuk değişmedi · İncele':'Journey unchanged · Inspect'}<span aria-hidden="true">⌄</span></summary>${journey}</details>`:journey):''}<div class="approval"><span class="label">${x.permission}</span><div><button disabled>${x.approve}</button><p>${craft==='spread'?x.blockedApprove:x.blocked}</p></div><div><button disabled>${x.schedule}</button><p>${craft==='spread'?x.blockedSchedule:x.blocked}</p></div><div><button disabled>${x.send}</button><p>${craft==='spread'?x.blockedSend:x.blocked}</p></div></div></div><aside class="review-side">${email(true)}${next}</aside></div></main>`;
+if(state==='review') content=`<main class="flow review-flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${x.saved}</span><h1>${x.review}</h1><p>${x.reviewSub}</p></div><div class="review-grid"><div class="review-main">${craft==='spread'?'':journey}<div class="diff"><div><span class="label">${x.before}</span><p>${priorMarkup}</p></div><div><span class="label">${x.after}</span><p>${currentMarkup}</p></div></div><div class="unchanged review-meta"><span>${x.unchanged}</span><a class="revise-link" href="${url('edit')}">${x.revise} ↗</a></div>${craft==='spread'?(compactCopy?`<details class="related-journey"><summary>${lang==='tr'?'Yolculuk değişmedi · İncele':'Journey unchanged · Inspect'}<span aria-hidden="true">⌄</span></summary>${journey}</details>`:journey):''}<div class="approval"><span class="label">${x.permission}</span><div><button disabled>${x.approve}</button><p>${craft==='spread'?x.blockedApprove:x.blocked}</p></div><div><button disabled>${x.schedule}</button><p>${craft==='spread'?x.blockedSchedule:x.blocked}</p></div><div><button disabled>${x.send}</button><p>${craft==='spread'?x.blockedSend:x.blocked}</p></div></div></div><aside class="review-side">${craft==='spread'?`<details class="review-preview"><summary>${x.fullEmail}<span aria-hidden="true">⌄</span></summary>${email(true)}</details>`:email(true)}${next}</aside></div></main>`;
 const leaveMarkup=state==='edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">EM-204 / ${x.unsaved}</span><h2 id="leave-title">${leaveText.title}</h2><p id="leave-detail">${leaveText.detail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${leaveText.stay}</button><button type="button" class="text-button" id="leave-discard">${leaveText.discard}</button></div></section>` : '';
 document.getElementById('app').innerHTML=nav+content+`<footer id="sources">${source}<p>${x.fiction}</p></footer>${leaveMarkup}<div class="inspector-scrim" hidden></div><aside class="inspector" role="dialog" aria-modal="true" aria-labelledby="inspector-title" hidden><div class="inspector-head"><span class="label">${recordText.provenance}</span><button type="button" class="inspector-close">← ${recordText.close}</button></div><div class="inspector-body"><span class="inspector-number">01 / 02</span><h2 id="inspector-title"></h2><p class="inspector-fixture">${recordText.fixture}</p><dl class="inspector-rows"></dl><div class="inspector-conclusion"><span class="label">LUCY / ${x.decision}</span><p class="inspector-note"></p></div><p class="inspector-disclaimer">${recordText.simulated}</p></div></aside>`;
 const fullDraft=document.querySelector('.full-draft');
 if(fullDraft){
   const desktop=matchMedia('(min-width:761px)');
   const matchLayout=event=>{fullDraft.open=event.matches};
+  matchLayout(desktop);
+  desktop.addEventListener('change',matchLayout);
+}
+const reviewPreview=document.querySelector('.review-preview');
+if(reviewPreview){
+  const desktop=matchMedia('(min-width:761px)');
+  const matchLayout=event=>{reviewPreview.open=event.matches};
   matchLayout(desktop);
   desktop.addEventListener('change',matchLayout);
 }
