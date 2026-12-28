@@ -3,14 +3,15 @@
  * ENGAGE_TEST_ADMIN_URL, so the role needs CREATEDB and CREATE EXTENSION. The baseline needs pgvector: use Postgres 17
  * with pgvector (CI: pgvector/pgvector:pg17). Without pgvector the cases skip with a note.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { randomUUID } from 'crypto';
 import pg from 'pg';
 import { BASELINE, baselineTables, listMigrationFiles, runMigrations, sha256File } from '../../migrations/runner.js';
+import { migrateInTurn, withRoleLock } from '../engage/helpers/roleLock.js';
+import { dropAbandonedScratch, scratchName } from './scratchDatabases.js';
 
 const adminUrl = process.env.ENGAGE_TEST_ADMIN_URL;
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
@@ -67,7 +68,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
 
   const urlFor = (db: string) => { const u = new URL(adminUrl!); u.pathname = `/${db}`; return u.toString(); };
   async function newDb(): Promise<string> {
-    const name = `mig_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const name = scratchName();
     await admin.query(`CREATE DATABASE ${name}`);
     created.push(name);
     return name;
@@ -86,18 +87,23 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
   const quiet = { log: () => undefined };
 
   beforeAll(async () => {
+    await dropAbandonedScratch(admin, adminUrl!);
     const r = await admin.query(`SELECT 1 FROM pg_available_extensions WHERE name = 'vector'`);
     vectorOk = (r.rowCount ?? 0) > 0;
   });
   beforeEach(({ skip }) => { skip(!vectorOk, 'pgvector is not installed in this Postgres (use Postgres 17 + pgvector)'); });
-  afterAll(async () => {
-    for (const db of created) await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`).catch(() => undefined);
-    await admin.end();
+  // After each test, not at the end: a killed run then leaves one database behind instead of all of them.
+  afterEach(async () => {
+    for (const db of created.splice(0)) {
+      await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`)
+        .catch((error: Error) => console.warn(`could not drop ${db}: ${error.message}`));
+    }
   });
+  afterAll(async () => { await admin.end(); });
 
   it('applies the baseline then later migrations to an empty database, and a second run does nothing', async () => {
     const db = await newDb();
-    const first = await runMigrations({ connectionString: urlFor(db), ...quiet });
+    const first = await migrateInTurn({ connectionString: urlFor(db), ...quiet });
     expect(first.adoptedBaseline).toBe(false);
     expect(first.applied).toEqual(listMigrationFiles(MIGRATIONS));
     const rows = await q<{ filename: string }>(db, 'SELECT filename FROM public.schema_migrations ORDER BY filename');
@@ -105,7 +111,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     const engageTables = (await q<{ tablename: string }>(db, `SELECT tablename FROM pg_tables WHERE schemaname = 'engage'`)).map((r) => r.tablename);
     expect(engageTables).toEqual(expect.arrayContaining(['api_keys', 'tenant_readiness', 'tenant_settings']));
     expect((await q<{ search_path: string }>(db, 'SHOW search_path'))[0]!.search_path).toContain('public');
-    const second = await runMigrations({ connectionString: urlFor(db), ...quiet });
+    const second = await migrateInTurn({ connectionString: urlFor(db), ...quiet });
     expect(second).toEqual({ applied: [], adoptedBaseline: false });
   }, 60_000);
 
@@ -113,7 +119,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     const db = await newDb();
     const dir = baselineOnlyDir();
     try {
-      await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+      await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
       expect(await fingerprint(db)).toEqual(LIVE_FINGERPRINT);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }, 60_000);
@@ -122,11 +128,11 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     const db = await newDb();
     const dir = baselineOnlyDir();
     try {
-      await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+      await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
       await q(db, `DELETE FROM public.schema_migrations; INSERT INTO public.schema_migrations (filename) VALUES ('001_base_schema.sql'), ('109_calibration_snapshots.sql')`);
     } finally { rmSync(dir, { recursive: true, force: true }); }
     const before = await fingerprint(db);
-    const res = await runMigrations({ connectionString: urlFor(db), ...quiet });
+    const res = await migrateInTurn({ connectionString: urlFor(db), ...quiet });
     expect(res.adoptedBaseline).toBe(true);
     expect(res.applied).toEqual(listMigrationFiles(MIGRATIONS).filter((f) => f !== BASELINE));
     const after = await fingerprint(db);
@@ -150,9 +156,9 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
   it('refuses an existing database that is behind the baseline, and writes nothing', async () => {
     const db = await newDb();
     const dir = baselineOnlyDir();
-    try { await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet }); } finally { rmSync(dir, { recursive: true, force: true }); }
+    try { await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet }); } finally { rmSync(dir, { recursive: true, force: true }); }
     await q(db, 'DELETE FROM public.schema_migrations; DROP TABLE public.game_scores CASCADE; DROP TABLE public.marketing_content_calendar CASCADE');
-    await expect(runMigrations({ connectionString: urlFor(db), ...quiet })).rejects.toThrow(/behind the baseline \(2 of 230 missing/);
+    await expect(migrateInTurn({ connectionString: urlFor(db), ...quiet })).rejects.toThrow(/behind the baseline \(2 of 230 missing/);
     expect((await q(db, 'SELECT 1 FROM public.schema_migrations')).length).toBe(0);
     expect((await q(db, `SELECT 1 FROM pg_namespace WHERE nspname = 'engage'`)).length).toBe(0);
   }, 60_000);
@@ -162,7 +168,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     const dir = baselineOnlyDir();
     writeFileSync(join(dir, '001_bad.sql'), 'CREATE TABLE public.half_done (id int);\nSELECT 1/0;');
     try {
-      await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow(/division by zero/);
+      await expect(migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow(/division by zero/);
       expect((await q(db, `SELECT 1 FROM pg_tables WHERE tablename = 'half_done'`)).length).toBe(0);
       const names = (await q<{ filename: string }>(db, 'SELECT filename FROM public.schema_migrations')).map((r) => r.filename);
       expect(names).toEqual([BASELINE]);
@@ -175,7 +181,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
     // Succeeds on its own, but renames the bookkeeping table so the runner cannot record it.
     writeFileSync(join(dir, '001_breaks_recording.sql'), 'ALTER TABLE public.schema_migrations RENAME TO schema_migrations_moved;');
     try {
-      await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow();
+      await expect(migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow();
       const tables = (await q<{ tablename: string }>(db, `SELECT tablename FROM pg_tables WHERE tablename LIKE 'schema_migrations%'`)).map((r) => r.tablename);
       expect(tables).toEqual(['schema_migrations']);
     } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -183,10 +189,11 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
 
   it('two runners started together apply each migration exactly once', async () => {
     const db = await newDb();
-    const [a, b] = await Promise.all([
+    // The two run against each other, and only against each other: no other test file changes the role meanwhile.
+    const [a, b] = await withRoleLock(urlFor(db), () => Promise.all([
       runMigrations({ connectionString: urlFor(db), ...quiet }),
       runMigrations({ connectionString: urlFor(db), ...quiet }),
-    ]);
+    ]));
     expect([...a.applied, ...b.applied].sort()).toEqual(listMigrationFiles(MIGRATIONS));
   }, 90_000);
 
@@ -203,7 +210,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const db = await newDb();
       const dir = withExtraMigration('001_add_checksum_column.sql', 'ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum CHAR(64);');
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+        await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
       } finally { rmSync(dir, { recursive: true, force: true }); }
       const rows = await q<{ filename: string; checksum: string | null }>(db, 'SELECT filename, checksum FROM public.schema_migrations ORDER BY filename');
       // The baseline and the column-adding migration ran before the column existed for their own insert
@@ -219,11 +226,11 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const sql = 'ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum CHAR(64);';
       const dir = withExtraMigration('001_add_checksum_column.sql', sql);
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+        await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
         // Tamper with the file on disk after it was applied and recorded.
         writeFileSync(join(dir, '001_add_checksum_column.sql'), sql + '\n-- tampered after being applied');
         writeFileSync(join(dir, '002_new_pending.sql'), 'CREATE TABLE public.should_never_exist (id int);');
-        await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow(
+        await expect(migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet })).rejects.toThrow(
           /Migration integrity check failed: 001_add_checksum_column\.sql/,
         );
         // The pending migration after the tampered one must never have run.
@@ -235,7 +242,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const db = await newDb();
       const dir = baselineOnlyDir();
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+        await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
       } finally { rmSync(dir, { recursive: true, force: true }); }
       const before = await q<{ filename: string; }>(db, 'SELECT filename FROM public.schema_migrations');
       expect(before.length).toBeGreaterThan(0);
@@ -243,7 +250,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       // baseline was recorded before any checksum column existed on this fresh database.
       const dir2 = baselineOnlyDir();
       try {
-        await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: dir2, ...quiet })).resolves.toEqual({ applied: [], adoptedBaseline: false });
+        await expect(migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir2, ...quiet })).resolves.toEqual({ applied: [], adoptedBaseline: false });
       } finally { rmSync(dir2, { recursive: true, force: true }); }
     }, 60_000);
   });
@@ -296,7 +303,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       // exactly this way, by CI failing once main added migrations past 155.
       const dir = buildDir(Infinity);
       try {
-        const result = await runMigrations({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
+        const result = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dir, ...quiet });
         expect(result.applied).toEqual(allRealFiles());
         expect((await q(db, `SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'schema_migrations'`)).length).toBe(1);
       } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -307,9 +314,9 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const dirTo140 = buildDir(140);
       const dirFull = buildDir(155); // deliberately capped at 155 — this test is specifically about that range
       try {
-        const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo140, ...quiet });
+        const first = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirTo140, ...quiet });
         expect(first.applied).toEqual(allRealFiles().filter((f) => numberOf(f) <= 140));
-        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        const second = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
         // Bounded to match dirFull's own cap (<=155), not left open-ended — main may have since gained
         // migrations past 155 (unrelated, already-merged PRs) that dirFull never copied in.
         expect(second.applied).toEqual(allRealFiles().filter((f) => numberOf(f) > 140 && numberOf(f) <= 155));
@@ -321,8 +328,8 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const dirTo153 = buildDir(153);
       const dirFull = buildDir(155);
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
-        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
+        const second = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
         expect(second.applied).toEqual([M154, M155]);
         // 154 applies in the same run as 155, which is the migration that adds the checksum column —
         // the column does not exist yet at the moment 154 itself runs, so (like the "incident shape" case
@@ -338,9 +345,9 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const dirTo154 = buildDir(153, { [M154]: SYNTHETIC_154 });
       const dirFull = buildDir(155, { [M154]: SYNTHETIC_154 });
       try {
-        const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo154, ...quiet });
+        const first = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirTo154, ...quiet });
         expect(first.applied).toEqual(expect.arrayContaining([M154]));
-        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        const second = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
         expect(second.applied).toEqual([M155]);
         const row = (await q<{ checksum: string | null }>(db, 'SELECT checksum FROM public.schema_migrations WHERE filename = $1', [M154]))[0];
         // 154 was applied before the checksum column existed on this database, so it is NULL — expected,
@@ -354,10 +361,10 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const dirWithout154 = buildDir(155, {}, new Set([M154])); // simulates 153, 155 — no 154 yet
       const dirWith154 = buildDir(155, { [M154]: SYNTHETIC_154 }); // "the feature branch merges in" later
       try {
-        const first = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirWithout154, ...quiet });
+        const first = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirWithout154, ...quiet });
         expect(first.applied).not.toContain(M154);
         expect(first.applied).toContain(M155);
-        const second = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirWith154, ...quiet });
+        const second = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirWith154, ...quiet });
         expect(second.applied).toEqual([M154]);
         // 154 now applies after the checksum column already exists, so — unlike the previous scenario — it
         // gets a real checksum, recorded from the moment it was actually applied on this database.
@@ -370,7 +377,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const db = await newDb();
       const dirFull = buildDir(155, { [M154]: SYNTHETIC_154 });
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
         // Tamper with a "historical" (pre-checksum) migration file — 141, applied with a NULL checksum.
         const tamperedDir = buildDir(155, { [M154]: SYNTHETIC_154 });
         const file141 = allRealFiles().find((f) => numberOf(f) === 141)!;
@@ -380,7 +387,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
           // a real, documented limitation (docs/runbooks/incident-2026-12-02-migration-checksums.md), not a
           // false sense of safety — the integrity check only ever compares against a checksum that was
           // actually recorded, and none exists yet for 141 on this database.
-          await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: tamperedDir, ...quiet })).resolves.toMatchObject({ applied: [] });
+          await expect(migrateInTurn({ connectionString: urlFor(db), migrationsDir: tamperedDir, ...quiet })).resolves.toMatchObject({ applied: [] });
         } finally { rmSync(tamperedDir, { recursive: true, force: true }); }
 
         // Now backfill 141's checksum from the (untampered) file, exactly as the runbook's reconciliation
@@ -390,7 +397,7 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
         const tamperedDir2 = buildDir(155, { [M154]: SYNTHETIC_154 });
         writeFileSync(join(tamperedDir2, file141), knownGoodSql + '\n-- tampered after backfill');
         try {
-          await expect(runMigrations({ connectionString: urlFor(db), migrationsDir: tamperedDir2, ...quiet })).rejects.toThrow(
+          await expect(migrateInTurn({ connectionString: urlFor(db), migrationsDir: tamperedDir2, ...quiet })).rejects.toThrow(
             new RegExp(`Migration integrity check failed: ${file141.replace('.', '\\.')}`),
           );
         } finally { rmSync(tamperedDir2, { recursive: true, force: true }); }
@@ -408,8 +415,8 @@ describe.skipIf(!adminUrl)('migration runner (real Postgres)', () => {
       const dirTo153 = buildDir(153);
       const dirFull = buildDir(155);
       try {
-        await runMigrations({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
-        const merged = await runMigrations({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
+        await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirTo153, ...quiet });
+        const merged = await migrateInTurn({ connectionString: urlFor(db), migrationsDir: dirFull, ...quiet });
         expect(merged.applied).toEqual([M154, M155]);
         const engageTables = (await q<{ tablename: string }>(db, `SELECT tablename FROM pg_tables WHERE schemaname = 'engage'`)).map((r) => r.tablename);
         expect(engageTables).toContain('website_popup_campaigns');

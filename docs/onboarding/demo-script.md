@@ -24,7 +24,8 @@ npm run engage:simulate-carts -- --org <org uuid> --install
 Then in the app (sign in as the demo admin, `/marketing`): Settings > Sender name = `Demo Kitap` (it **must equal the account's From name**, or every message is denied
 with `sender_identity_mismatch`; that is part of the story), and a rate card and a budget cap for email. The sandbox allow-list is an operator script (`npm run engage:allowlist -- add --org <uuid> --channel email --value <address>`), not a screen; the cart
 simulator allow-lists its own synthetic customers, and the imported customers are not on it, so the demo shows them blocked as `not_allowlisted`, which is the point.
-Set `SEND_MODE=sandbox` on the server and `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PUBLIC_API_URL` (unsubscribe links).
+Set `SEND_MODE=sandbox` on the server and `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PUBLIC_API_URL` (unsubscribe links), and restart it. Then press **Turn sending on** in Settings, and
+**Approve** and **Activate** on the journey (Journeys tab). The commands with `--dispatch` need the same two addresses and the master key in your terminal too; see section C of `onboarding-checklist.md`.
 
 ## The story
 
@@ -40,6 +41,6 @@ Set `SEND_MODE=sandbox` on the server and `ENGAGE_PUBLIC_APP_URL` and `ENGAGE_PU
 
 ## After the demo
 
-- Say what is **not** in the product yet: SMS (waits for the operator's documents), erasure and export tooling (WP-35), real-time cart events from the shop's own site unless it integrates (B8).
+- Say what is **not** in the product yet: SMS (waits for the operator's documents), real-time cart events from the shop's own site unless it integrates (B8).
 - Say what the tenant needs to do next: `onboarding-checklist.md`, and the paperwork that sets the date (`tenant-agreements.md`, `sms-baslik-iys.md`).
 - Do not describe any of this as compliant with any law; the agreements and the classification of messages are for the tenant's and Messign's advisers **[LC]**.

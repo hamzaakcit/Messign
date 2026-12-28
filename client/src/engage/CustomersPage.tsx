@@ -8,7 +8,7 @@ import { Button } from './ui';
 export const formatTime = (v: string | null): string => (v ? new Date(v).toLocaleString() : '—');
 
 function ConsentBadge({ c }: { c: CustomerListItem }): JSX.Element {
-  if (c.erased) return <span className="rounded bg-app-muted/20 px-2 py-0.5 text-xs text-app-muted">erased</span>;
+  if (c.erased) return <span className="rounded bg-app-muted/20 px-2 py-0.5 text-xs text-app-muted">deleted</span>;
   if (c.suppressed) return <span className="rounded bg-red-500/15 px-2 py-0.5 text-xs text-red-600">suppressed</span>;
   if (c.emailConsent === 'granted') return <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-700">granted</span>;
   if (c.emailConsent === 'revoked') return <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700">revoked</span>;
@@ -75,7 +75,7 @@ export function CustomersSection({ onOpen, onNew }: { onOpen: (id: string) => vo
                     tabIndex={0}
                     className="cursor-pointer border-t border-app-border hover:bg-app-muted/10 focus:bg-app-muted/10 focus:outline-none"
                   >
-                    <td className="px-3 py-2 font-mono text-xs text-app-text">{c.externalId}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-app-text">{c.erased ? <span className="font-sans text-app-muted">Deleted customer</span> : c.externalId}</td>
                     <td className="px-3 py-2 text-app-text">{c.email ?? <span className="text-app-muted">—</span>}</td>
                     <td className="px-3 py-2"><ConsentBadge c={c} /></td>
                     <td className="hidden px-3 py-2 text-app-muted sm:table-cell">{formatTime(c.lastEventAt)}</td>

@@ -35,6 +35,7 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
           SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+    expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);
     const key = await app.http(`/website/installations/${id}/keys`, { token: t.admin, body: {} });
     expect(key.status).toBe(201);
     return { origin, id, siteKey: String(key.json.siteKey) };
@@ -181,6 +182,25 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
     const campaigns = r.json.campaigns as Array<Record<string, unknown>>;
     expect(campaigns[0]!.frequencyCaps).toEqual({ maxImpressionsPerSession: 1, cooldownMinutes: 30 });
     expect(campaigns[0]!.priority).toBe(750);
+  });
+
+  it('reads the page address, referrer and visitor from a POST body, so none of them is in the address', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { audienceRule: { and: [{ current_page: { pattern: '*/cart*' } }, { referrer: { pattern: '*google*' } }] } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+    const post = async (body: unknown) => {
+      const r = await fetch(`${app.baseUrl}/website/v1/popup-campaigns`, {
+        method: 'POST', headers: { origin: inst.origin, 'x-site-key': inst.siteKey, 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      return { status: r.status, ids: ((await r.json()) as { campaigns?: Array<{ campaignId: string }> }).campaigns?.map((c) => c.campaignId) };
+    };
+    // Two addresses at the longest length that is still read: more than the 4kb other small calls may send.
+    const long = (start: string) => start + 'x'.repeat(2000 - start.length);
+    expect(await post({ url: long('https://shop.example.com/cart?'), referrer: long('https://www.google.com/?') })).toEqual({ status: 200, ids: [campaignId] });
+    expect(await post({ url: 'https://shop.example.com/', referrer: 'https://www.google.com/' })).toEqual({ status: 200, ids: [] });
+    expect(await post({})).toEqual({ status: 200, ids: [] });
+    expect((await post({ pad: 'x'.repeat(40_000) })).status).toBe(413);
   });
 
   it('orders eligible campaigns highest-priority first (Phase 8G arbitration)', async () => {

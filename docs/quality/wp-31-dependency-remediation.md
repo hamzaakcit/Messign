@@ -222,3 +222,73 @@ clean re-run of the full suite. This is consistent with resource contention on t
 scratch Postgres database (`wp31_scratch`) under parallel workers, not a product defect in any of
 the tests themselves or in WP-31's changes. Tracked as its own backlog item, WP-31e, since it is a
 test-infrastructure concern independent of this PR's product code.
+
+## 6. Second pass (2026-12-28): 15 of the 16 accepted advisories fixed
+
+All 16 entries in `audit-accepted.json` had `reviewBy: 2027-01-04`. Sections 1–5 above are the state of 2026-12-05.
+
+| Package | From → to | What we found | Result |
+|---|---|---|---|
+| puppeteer | 24.43.1 → 26.3.0 | 26 no longer uses `extract-zip` or `basic-ftp`. Needs Node 22.12 or newer. | 3 advisories gone |
+| sharp | 0.34.5 → 0.35.6 | Reachable (uploaded pictures). One type name changed in `website/assets.ts`; none of the removed options are used. | 3 gone |
+| adm-zip | 0.5.18 → 0.6.1 | Reachable (`.pptx` uploads). Ships its own types, so the hand-written declaration was deleted. | 5 gone |
+| image-size (through pptxgenjs) | 1.2.1 → 2.0.4, by `overrides` | `pptxgenjs` 4.0.1 declares it and never loads it (no mention in its `dist/`), so a new major version cannot break anything. `npm ls` calls it "invalid", as it does the older overrides. | 2 gone |
+| react-router-dom | 6.30.6 → 7.18.8 | Only route matching in the browser. No relative link sits inside a `*` route, which is what version 7 resolves differently. | 1 gone |
+| ws (through socket.io-client) | 8.21.3 → 8.23.4 | `engine.io-client` 6.6.9 now asks for a fixed `ws`. A lockfile update. | 1 gone |
+| zod | 3.25.76, unchanged | See below. | 1 still accepted |
+
+`npm audit --omit=dev` after this: 1 high (zod), 4 moderate (was 12).
+
+**Checked before and after** (same inputs, database mocked, old versions installed beside the new ones):
+
+- Invoice, finance invoice and report PDF: the rendered pages are identical to the pixel. Knowledge-base export: 0.2% of pixels differ, at the same layout and text.
+- The cast `'networkidle0' as 'load'` hides no change of behaviour. Puppeteer 26 still maps `networkidle0` at run time, and with a picture delayed by 1.5 s both versions waited for it. The code is unchanged.
+- Six picture operations (lock-up and logo stamps with SVG text, two JPEG flattenings, two crops): identical to the pixel.
+- A deck written by `pptxgenjs` gives the same text when the knowledge base reads it back.
+- Not checked: the PDFs on the Linux server (this was a Mac), and a person has not looked at them.
+
+**The server also needs `yauzl`.** Puppeteer 24 unpacked the downloaded browser with its own code. Version 26 calls the system `unzip`, which Railway's Nixpacks build image does not list. A failed download only prints a warning, so the build would pass and the browser would be missing. `yauzl` is the fallback `@puppeteer/browsers` supports, and it is now a server dependency. Checked with `unzip` hidden from the path. Not checked: whether PDF export works on Railway at all, before or after.
+
+**zod, why it is not done here.** `GHSA-mrhx-c7xc-m3w5` is fixed only in 4.6.6. Moving the 36 importing files to the version 4 API gives 49 type errors (measured with `zod/v4`, then undone). The errors are the small part: the messages and defaults of the public ingestion API can change and have to be checked. It stays WP-31a.
+
+- Measured: an array of 500,000 wrong elements (a 1 MB body) gives 500,001 issues and about 280 MB of extra memory per request. `.max()` on the array does not stop it in version 3. With 4.6.7 the same input gives one issue and no extra memory.
+- Who can send it: a signed-in user or an API key (ingestion, journey, segment and pop-up definitions). Unauthenticated website routes are capped at 32 KB, about 20 MB of memory.
+- **Do not** satisfy the gate by importing `zod/v3` from version 4.6.7. It behaves like today's version (measured), so only the warning would go away.
+- An unfinished migration from 2026-11-24, on a much older base, lies uncommitted in the worktree `gifted-mcnulty-892843`. It has two useful tests (error messages, OpenAPI against the schemas).
+- Proposed: `reviewBy: 2027-01-31`, for the owner to approve. The date in `audit-accepted.json` is unchanged until then.
+
+## 7. zod 3 → 4 (2026-12-28, WP-31a): no accepted advisory left
+
+`zod` 3.25.76 → 4.6.7 in `server` and `client` (one copy in the tree; puppeteer's `chromium-bidi` already used 4.6.7), `@hookform/resolvers` 3.10.0 → 5.9.2, `react-hook-form` 7.71.1 → 7.94.0. `audit-accepted.json` is empty. `npm audit --omit=dev`: 0 high (was 1), the same 5 moderate.
+
+**The advisory.** zod 4.6.6 checks an array's `.max()` before it reads an element. Measured with a 1 MB body of 500,000 wrong elements: 3.25 gave 500,001 issues and 293 MB of extra memory, 4.6.7 gives 1 issue and no measurable memory. `engageValidationBehaviour` holds this for every capped array of ingestion, journeys, segments and pop-ups.
+
+**What keeps behaviour as it was** (`server/src/utils/zod.ts`; every server module takes `z` from it, and a test enforces that):
+
+| zod 4 changed | Kept by |
+|---|---|
+| Every default message | A global error map with the 3.25 wording |
+| Also measures a value of the wrong type (`external_id: []` gave two issues) | `issuesOf`, which every reader of issues uses (`error.errors` is gone in 4) |
+| "Invalid input" for a union with several members of the right shape, which hid the explanation of a bad journey condition | `issuesOf` |
+| `.datetime()` requires seconds, and a colon in the offset | `isoDatetime` (3.25's pattern) |
+| `.url()` trims the text and returns the trimmed one | `webUrl` (a copy of it in the client) |
+| `.uuid()` refuses ids that are not RFC 9562 | `z.guid()` |
+| String limits count code points, so an emoji is 1 (was 2) | `maxUnits`, on the ingestion, customer, journey, segment, pop-up, brand look and website admin schemas |
+| A `z.unknown()` key must be present | `.optional()` on the one such key (a new pop-up variant's name) |
+
+The segment field name was a union of four patterns and is now one pattern, for the same reason as the second union row.
+
+**How it was compared.** 85 cases of messages, defaults and accepted inputs were committed and passed on 3.25 before the upgrade, and pass unchanged after it. A throwaway harness built 112,571 inputs from the definitions of 120 schemas (including the tool arguments) and recorded the result of each on both versions. Among inputs that JSON can carry and that have no number beyond 2^53, no input refused before is accepted now.
+
+**What differs, on purpose or accepted:**
+
+- An array over its limit reports that, and no longer also lists errors inside it.
+- A number that is not whole gets "Expected integer, received float" only; 3.25 could add "greater than or equal to 1".
+- Integers beyond 2^53 and `1e400` (read as Infinity) are now refused. Some fields without an upper bound took them before (for example a journey's `template_version`, which the service then could not find, or a campaign budget). Their messages differ too.
+- Outside the schemas in the table, string limits count code points: AI output, tool arguments, the old marketing routes and Email Studio let emoji text be up to twice as long, and a one-emoji Email Studio title is now too short.
+- Client forms: the three default messages a form can show (name and job title length) are now written in the schema.
+
+**Not done.** The OpenAPI-against-schemas test of the unfinished 2026-11-24 attempt was not ported: it reads limits from zod's JSON Schema export, which does not see `maxUnits`. `openapi.ts` did not change.
+
+**Found, not fixed (backlog WP-31f):** journey and segment conditions nest, and the depth limit (4) is checked only after zod has read the whole tree. Measured with a copy of the condition schema, every leaf wrong, ten per level: a 30 KB body costs 695 MB of extra memory on 3.25 and 63 MB on 4.6.7; a 310 KB body ran 3.25 out of a 2 GB heap and costs 423 MB on 4.6.7. `/api/engage` takes bodies up to 1 MB. Only a signed-in shop user reaches these routes. The arrays each stay within their limits, so the fix above does not cover it.
+

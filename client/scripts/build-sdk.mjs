@@ -77,6 +77,8 @@ const runtimeName = `messign.${hash}.js`;
 const loader = loaderSource(runtimeName);
 fs.writeFileSync(path.join(outDir, runtimeName), js);
 fs.writeFileSync(path.join(outDir, popupChunkName), popupChunkJs);
+// The same file under a fixed name, for a runtime whose own chunk a newer deploy has removed.
+fs.writeFileSync(path.join(outDir, 'messign-popups.js'), popupChunkJs);
 fs.writeFileSync(path.join(outDir, 'loader.js'), loader);
 
 // The service worker (Phase 7b) is not loaded by the loader above — the tenant copies it to their own
@@ -105,6 +107,8 @@ if (workerJs.includes('sourceMappingURL')) {
   throw new Error('Refusing to write a service worker that references a source map');
 }
 fs.writeFileSync(path.join(outDir, 'push-sw.js'), workerJs);
+// messign.com is a Messign website too, so its own root has the copy every shop hosts (client/src/site/MessignOnSite.tsx).
+if (!dev) fs.writeFileSync(path.join(repo, 'client', 'public', 'messign-push-sw.js'), workerJs);
 
 const gzipSize = (text) => zlib.gzipSync(Buffer.from(text)).length;
 console.log(JSON.stringify({

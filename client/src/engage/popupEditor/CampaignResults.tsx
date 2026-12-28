@@ -5,8 +5,10 @@ import {
   getPopupCampaignTimeseries, listPopupLeads,
   pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant, schedulePopupCampaign, selectPopupVariantWinner,
   unschedulePopupCampaign, updatePopupVariant,
-  type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
+  type EmailPermission, type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
+import { PopupDisplaySettings } from './PopupDisplaySettings';
+import { SignupCodeCard } from './SignupCodeCard';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
 
 /**
@@ -29,6 +31,11 @@ function StatTile({ label, value }: { label: string; value: string }): JSX.Eleme
       <p className="mt-1 text-xl font-semibold text-app-text">{value}</p>
     </div>
   );
+}
+
+/** No rate without an impression to divide by. */
+export function conversionText(stats: { impressions: number; conversionRate: number }): string {
+  return stats.impressions > 0 ? `${(stats.conversionRate * 100).toFixed(1)}%` : '—';
 }
 
 function fieldSummary(fields: Record<string, string | boolean>): string {
@@ -98,16 +105,19 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
   });
   // Opens a blank tab synchronously, in the same click handler tick, so the browser's popup blocker sees a
   // direct user gesture rather than a tab opened after an awaited fetch resolves; the link URL is filled in
-  // once the mutation returns.
+  // once the mutation returns. Not with 'noopener': the browser then returns null, and the tab stays blank for ever.
+  // The link back to this page is cut by hand instead.
   const preview = useMutation({
     mutationFn: async () => {
-      const tab = window.open('', '_blank', 'noopener,noreferrer');
+      const tab = window.open('', '_blank');
+      if (!tab) throw new Error('Your browser blocked the new tab. Allow pop-ups for this page, then try again.');
       try {
+        tab.opener = null;
         const { url } = await createPopupPreviewLink(installation.id, campaign.id);
-        if (tab) tab.location.href = url;
+        tab.location.href = url;
         return url;
       } catch (err) {
-        tab?.close();
+        tab.close();
         throw err;
       }
     },
@@ -193,8 +203,10 @@ const VARIANT_STATUS_STYLE: Record<PopupVariant['status'], string> = {
 /** One row of the A/B experiment (Phase 8J): this variant's own design-edit entry point, traffic-weight
  * editor, pause/resume, "declare winner", and its own slice of the campaign's stats, if any have come in
  * yet (a brand-new variant has none). */
-function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
+function VariantRow({ installation, campaign, variant, stats, better, onEditDesign }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; variant: PopupVariant; stats: PopupVariantStats | undefined;
+  /** Whether the figures show that this one is better than the others. Undefined: not known. */
+  better: boolean | undefined;
   onEditDesign: () => void;
 }): JSX.Element {
   const qc = useQueryClient();
@@ -234,7 +246,7 @@ function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
           <StatTile label="Unique" value={stats.uniqueImpressions.toLocaleString()} />
           <StatTile label="Clicks" value={stats.clicks.toLocaleString()} />
           <StatTile label="Leads" value={stats.leads.toLocaleString()} />
-          <StatTile label="Conversion rate" value={`${(stats.conversionRate * 100).toFixed(1)}%`} />
+          <StatTile label="Conversion rate" value={conversionText(stats)} />
         </div>
       )}
 
@@ -276,6 +288,7 @@ function VariantRow({ installation, campaign, variant, stats, onEditDesign }: {
         <div role="group" aria-labelledby={`winner-title-${variant.id}`} className="space-y-2 rounded-md border border-primary-500/40 bg-primary-500/5 p-3">
           <p id={`winner-title-${variant.id}`} className="text-sm font-medium text-app-text">Make "{variant.name}" the sole winner?</p>
           <p className="text-sm text-app-text">It will receive all traffic going forward; every other variant stops serving (its own stats stay on record).</p>
+          {better === false && <p className="text-sm text-app-text" data-testid={`popup-variant-not-clear-${variant.id}`}>The figures do not show that this one is better. You can still choose it.</p>}
           <div className="flex flex-wrap gap-2">
             <Button kind="primary" onClick={() => selectWinner.mutate()} disabled={selectWinner.isPending} testId={`popup-variant-select-winner-confirm-${variant.id}`}>
               {selectWinner.isPending ? 'Confirming…' : 'Yes, declare winner'}
@@ -366,12 +379,14 @@ function AddVariantForm({ installation, campaign, onDone }: { installation: Webs
 /** Phase 8J — the A/B experiment's arms: one row per variant (design, traffic weight, status, its own
  * stats slice), plus a way to add a new one. Always rendered, even for a single-variant (Control-only)
  * campaign, so "add a variant" is always one click away. */
-function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: {
-  installation: WebsiteInstallation; campaign: PopupCampaign; variantStats: PopupVariantStats[] | undefined;
+function VariantsPanel({ installation, campaign, variantStats, clearWinner, onEditVariant }: {
+  installation: WebsiteInstallation; campaign: PopupCampaign; variantStats: PopupVariantStats[] | undefined; clearWinner: string | null | undefined;
   onEditVariant: (variantId?: string) => void;
 }): JSX.Element {
   const [adding, setAdding] = useState(false);
   const sorted = [...campaign.variants].sort((a, b) => a.position - b.position);
+  const judged = clearWinner !== undefined && sorted.length > 1;
+  const best = sorted.find((v) => v.id === clearWinner);
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
@@ -379,11 +394,18 @@ function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: 
         {!adding && <Button onClick={() => setAdding(true)} testId="popup-variant-new-open">Add variant</Button>}
       </div>
       {adding && <AddVariantForm installation={installation} campaign={campaign} onDone={() => setAdding(false)} />}
+      {judged && !sorted.some((v) => v.isWinner) && (
+        <p className="text-sm text-app-text" data-testid="popup-variant-verdict">
+          {best ? `"${best.name}" is clearly better so far: a difference like this hardly ever comes from chance.`
+            : 'Not enough data yet to say which variant is better. The differences you see can be chance.'}
+        </p>
+      )}
       <div className="space-y-2">
         {sorted.map((variant) => (
           <VariantRow
             key={variant.id} installation={installation} campaign={campaign} variant={variant}
             stats={variantStats?.find((v) => v.variantId === variant.id)}
+            better={judged ? clearWinner === variant.id : undefined}
             onEditDesign={() => onEditVariant(variant.position === 0 ? undefined : variant.id)}
           />
         ))}
@@ -391,6 +413,15 @@ function VariantsPanel({ installation, campaign, variantStats, onEditVariant }: 
     </div>
   );
 }
+
+/** Whether this sign-up can be emailed, or plainly why not. */
+const PERMISSION_TEXT: Record<EmailPermission, string> = {
+  given: 'Can be emailed: ticked the box',
+  already_given: 'Can be emailed: had agreed before',
+  not_ticked: 'No emails: left the box empty',
+  no_address: "No emails: not this customer's own address",
+  unsubscribed: 'No emails: this address unsubscribed or cannot be reached',
+};
 
 export function CampaignResults({ installation, campaign, onClose, onEditVariant }: {
   installation: WebsiteInstallation; campaign: PopupCampaign; onClose: () => void; onEditVariant: (variantId?: string) => void;
@@ -412,18 +443,25 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
       </div>
 
       <CampaignLifecycle installation={installation} campaign={campaign} />
+      <PopupDisplaySettings installation={installation} campaign={campaign} />
+      <SignupCodeCard installation={installation} campaign={campaign} />
 
       {stats.isPending && <div className="h-16 animate-pulse rounded-lg bg-app-muted/15" aria-busy="true" data-testid="popup-results-stats-loading" />}
       {stats.isError && <ErrorLine error={stats.error} />}
       {stats.data && (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="popup-results-stats">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="popup-results-stats">
             <StatTile label="Impressions" value={stats.data.impressions.toLocaleString()} />
             <StatTile label="Unique impressions" value={stats.data.uniqueImpressions.toLocaleString()} />
             <StatTile label="Clicks" value={stats.data.clicks.toLocaleString()} />
+            <StatTile label="Closed" value={(stats.data.dismissals ?? 0).toLocaleString()} />
             <StatTile label="Leads" value={stats.data.leads.toLocaleString()} />
-            <StatTile label="Conversion rate" value={`${(stats.data.conversionRate * 100).toFixed(1)}%`} />
+            <StatTile label="Conversion rate" value={conversionText(stats.data)} />
           </div>
+          <p className="text-xs text-app-muted" data-testid="popup-results-meaning">
+            Leads are all saved forms. Everything else counts only visitors who accepted analytics, and unique impressions only those your website recognises.
+            The conversion rate is how many of the counted impressions ended in a saved form.
+          </p>
           {stats.data.assistedLeadCount > 0 && (
             <p className="text-xs text-app-muted" data-testid="popup-results-assists">
               {stats.data.assistedLeadCount} of these leads had also seen another pop-up first
@@ -436,10 +474,13 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
         </>
       )}
 
-      <VariantsPanel installation={installation} campaign={campaign} variantStats={stats.data?.variants} onEditVariant={onEditVariant} />
+      <VariantsPanel installation={installation} campaign={campaign} variantStats={stats.data?.variants} clearWinner={stats.data?.clearWinner} onEditVariant={onEditVariant} />
 
       <div>
         <p className="mb-2 text-xs font-medium text-app-muted">Captured leads</p>
+        {leads.data && leads.data.some((lead) => !lead.emailPermission) && (
+          <p className="mb-2 text-xs text-app-muted" data-testid="popup-results-no-permission">Where nothing is said about emails, the form did not ask for permission, so it gave you none.</p>
+        )}
         {leads.isPending && (
           <div className="space-y-2" aria-busy="true" data-testid="popup-results-leads-loading">
             {Array.from({ length: 2 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-app-muted/15" />)}
@@ -451,7 +492,10 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
           <div className="max-h-80 space-y-1 overflow-y-auto" data-testid="popup-results-leads">
             {leads.data.map((lead) => (
               <div key={lead.id} className="flex items-center justify-between gap-3 rounded border border-app-border px-2 py-1.5 text-xs" data-testid={`popup-lead-${lead.id}`}>
-                <span className="min-w-0 truncate text-app-text">{fieldSummary(lead.fields)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-app-text">{fieldSummary(lead.fields)}</span>
+                  {lead.emailPermission && <span className="block text-app-muted" data-testid={`popup-lead-permission-${lead.id}`}>{PERMISSION_TEXT[lead.emailPermission]}</span>}
+                </span>
                 <span className="shrink-0 text-app-muted">{formatTime(lead.createdAt)}</span>
               </div>
             ))}

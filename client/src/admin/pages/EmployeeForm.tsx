@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft } from 'lucide-react';
 import { Button, Input, Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
-import { employeeFormSchema, type EmployeeFormValues } from '@/admin/utils/validation';
+import { employeeFormSchema, type EmployeeFormInput, type EmployeeFormValues } from '@/admin/utils/validation';
 import { useAuthStore } from '@/stores/authStore';
 import { useQuery } from '@/admin/hooks/useAdminQuery';
 import { adminAPI } from '@/lib/api';
@@ -12,7 +12,7 @@ import type { Employee } from '@/admin/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-const defaultValues: Partial<EmployeeFormValues> = {
+const defaultValues: Partial<EmployeeFormInput> = {
   firstName: '',
   lastName: '',
   email: '',
@@ -64,7 +64,7 @@ export function EmployeeForm() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<EmployeeFormValues>({
+  } = useForm<EmployeeFormInput, unknown, EmployeeFormValues>({
     resolver: zodResolver(employeeFormSchema),
     defaultValues,
   });

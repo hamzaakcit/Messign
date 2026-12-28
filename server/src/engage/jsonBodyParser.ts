@@ -1,6 +1,6 @@
 import express, { type RequestHandler } from 'express';
 import type { IncomingMessage } from 'http';
-import { isWebsiteEventsPath, isWebsitePublicPath } from './website/publicCors.js';
+import { isWebsiteEventsPath, isWebsitePopupPath, isWebsitePublicPath } from './website/publicCors.js';
 
 /**
  * The server's JSON body parser, with one exception: provider webhooks. A provider proves itself with a signature over the
@@ -20,12 +20,13 @@ export function appJsonParser(): RequestHandler {
     limit: '1mb',
     type: (req) => isJsonRequest(req) && !isWebhook(req) && !isPublicWebsite(req),
   });
-  // resolve/visitors/consent are a single small object; events is a batch, so it gets its own, still
-  // bounded, limit rather than sharing the 4kb meant for the others.
-  const resolve = express.json({ limit: '4kb', type: (req) => isJsonRequest(req) && isPublicWebsite(req) && !isWebsiteEventsPath(req.url) });
+  // resolve/visitors/consent are a single small object; events is a batch, and a pop-up sends a form's answers or two
+  // page addresses, so those get their own, still bounded, limits rather than sharing the 4kb meant for the others.
+  const resolve = express.json({ limit: '4kb', type: (req) => isJsonRequest(req) && isPublicWebsite(req) && !isWebsiteEventsPath(req.url) && !isWebsitePopupPath(req.url) });
   const events = express.json({ limit: '16kb', type: (req) => isJsonRequest(req) && isWebsiteEventsPath(req.url) });
+  const popup = express.json({ limit: '32kb', type: (req) => isJsonRequest(req) && isWebsitePopupPath(req.url) });
   return (req, res, next) => {
-    const parser = isWebsiteEventsPath(req.url) ? events : isPublicWebsite(req) ? resolve : standard;
+    const parser = isWebsitePopupPath(req.url) ? popup : isWebsiteEventsPath(req.url) ? events : isPublicWebsite(req) ? resolve : standard;
     return parser(req, res, (err) => {
       if (err && (err as { status?: number; type?: string }).status === 413) {
         res.status(413).json({ error: 'Payload too large' });

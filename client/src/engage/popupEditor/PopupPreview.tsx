@@ -22,10 +22,8 @@ import { VIEWPORT_WIDTH, type EditorViewport } from './FormatCanvas';
  * `previewMode: true` is the one SDK-level change this required (`popupPlacement.ts`) — it suppresses the
  * one real external side effect `mountCampaign` can trigger on its own initiative, `open_url`'s actual
  * navigation, so clicking a button here never navigates the admin's own tab or opens a real external one.
- * `submit_form` needs no such flag: it is already a true no-op in this engine (no lead-capture network
- * call happens inside `mountCampaign` itself — see popupPlacement.ts's own comment on `MountOptions`), and
- * this component supplies its own `onAction`, never the production site's, so even once Phase 8H's real
- * lead-capture wiring exists elsewhere it is simply unreachable from here.
+ * `submit_form` needs no such flag: `mountCampaign` sends nothing itself. This component supplies its own
+ * `onAction`, which returns no outcome, so the form shows its thank-you message and nothing is sent.
  */
 
 interface Notice { id: number; text: string; }
@@ -33,13 +31,15 @@ interface Notice { id: number; text: string; }
 const VIEWPORT_ICON: Record<EditorViewport, typeof Monitor> = { desktop: Monitor, tablet: Tablet, mobile: Smartphone };
 
 export function PopupPreview({
-  format, designDocument, viewport, onViewportChange, onClose,
+  format, designDocument, viewport, onViewportChange, onClose, language = 'en',
 }: {
   format: CampaignFormat;
   designDocument: PopupDesignDocument;
   viewport: EditorViewport;
   onViewportChange: (v: EditorViewport) => void;
   onClose: () => void;
+  /** Of the page it would open on (PopupThumbnail.tsx). */
+  language?: 'tr' | 'en';
 }): JSX.Element {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const instanceRef = useRef<CampaignInstance | null>(null);
@@ -70,17 +70,23 @@ export function PopupPreview({
       instanceRef.current = mountCampaign(campaign, {
         onImpression: () => {},
         onOpen: () => {},
-        onDismiss: () => onCloseRef.current(),
+        // Only the visitor's own close closes the preview, not the cleanup below (React's StrictMode runs it once on opening).
+        onDismiss: () => { if (!cancelled) onCloseRef.current(); },
         onAction: (action) => {
           if (action.type === 'open_url' && typeof action.url === 'string') {
             notify(`Would open ${action.url} (preview — navigation is disabled)`);
           } else if (action.type === 'submit_form') {
             notify('Form would submit here (preview only — nothing was sent)');
+          } else if (action.type === 'enable_push') {
+            notify('The browser would ask to allow notifications here (preview only)');
           }
         },
       }, { previewMode: true, targetDocument: doc });
     }
-    if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') mount();
+    // Until the frame's own page has loaded it holds an empty about:blank, which also says 'complete': a pop-up put there
+    // is thrown away with it a moment later.
+    const loaded = iframe.contentDocument;
+    if (loaded && loaded.URL === 'about:srcdoc' && loaded.readyState === 'complete') mount();
     else iframe.addEventListener('load', mount, { once: true });
     return () => {
       cancelled = true;
@@ -129,8 +135,8 @@ export function PopupPreview({
           ref={iframeRef}
           title="Campaign preview"
           data-testid="preview-frame"
-          srcDoc="<!DOCTYPE html><html><head><meta charset=&quot;utf-8&quot;></head><body style=&quot;margin:0&quot;></body></html>"
-          style={{ width: VIEWPORT_WIDTH[viewport], height: 720, maxWidth: '100%' }}
+          srcDoc={`<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8"></head><body style="margin:0"></body></html>`}
+          style={{ width: VIEWPORT_WIDTH[viewport], height: 'min(720px, calc(100vh - 7.5rem))', maxWidth: '100%', boxSizing: 'content-box' }}
           className="rounded-lg border border-app-border bg-white shadow-xl"
         />
       </div>

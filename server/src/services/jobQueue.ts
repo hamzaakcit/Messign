@@ -20,6 +20,8 @@ export const JOB_NAMES = {
   ENGAGE_IMPORT: 'engage/import',
   /** Engage journey executor tick (WP-16): drains the trigger outbox and runs due enrollments. */
   ENGAGE_JOURNEY_TICK: 'engage/journey-tick',
+  /** Engage: the dispatcher (WP-42): sends due messages through the send gate for most of each minute. */
+  ENGAGE_DISPATCH: 'engage/dispatch',
   /** Engage: create the coming days' event partitions ahead of time (hourly). */
   ENGAGE_PARTITIONS: 'engage/partition-maintenance',
   /** Engage: look again at the SPF, DKIM and DMARC records of tenants whose email domain item is set (hourly). */
@@ -35,6 +37,8 @@ export const JOB_NAMES = {
   ENGAGE_WEBSITE_EVENTS_ROLLUP: 'engage/website-events-rollup',
   /** Engage: deliver queued website push notifications (every minute). */
   ENGAGE_WEBSITE_PUSH_DISPATCH: 'engage/website-push-dispatch',
+  /** Engage: look again at the domain proof of websites whose verification closes soon, and extend it when it is still there (hourly). */
+  ENGAGE_WEBSITE_VERIFICATION_RENEWAL: 'engage/website-verification-renewal',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];

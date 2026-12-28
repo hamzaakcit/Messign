@@ -64,8 +64,10 @@ export async function takeSnapshot(orgId: string, t: Thresholds, now: Date = new
          FROM engage.send_decisions WHERE organization_id = $1 AND decision = 'deny' AND created_at >= $3 GROUP BY code`, [orgId, windowStart, baselineStart])).rows;
     const settings = (await c.query<{ send_enabled: boolean }>(`SELECT send_enabled FROM engage.tenant_settings WHERE organization_id = $1`, [orgId])).rows[0];
     const overdue = (await c.query<{ n: string; oldest: string | null }>(
+      // A campaign may take hours (its account's own limit); its messages are late only when none of the shop's has been let through lately.
       `SELECT count(*) AS n, extract(epoch FROM ($2::timestamptz - min(next_attempt_at))) AS oldest FROM engage.messages
-        WHERE organization_id = $1 AND status = 'queued' AND next_attempt_at < $3`, [orgId, now, overdueCutoff])).rows[0]!;
+        WHERE organization_id = $1 AND status = 'queued' AND next_attempt_at < $3
+          AND (send_priority < 2 OR NOT EXISTS (SELECT 1 FROM engage.messages r WHERE r.organization_id = $1 AND r.gate_allowed_at >= $3))`, [orgId, now, overdueCutoff])).rows[0]!;
     const stale = (await c.query<{ n: string }>(
       `SELECT count(*) AS n FROM engage.messages WHERE organization_id = $1 AND status = 'sending' AND claimed_at < $2`, [orgId, staleCutoff])).rows[0]!;
     const outbox = (await c.query<{ pending: string; oldest: string | null; failed: string }>(

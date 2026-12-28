@@ -105,12 +105,23 @@ export function parseAudienceRule(
   return null;
 }
 
-/** `*` becomes a wildcard matching any run of characters, everything else literal — the browser-side
- * equivalent of `globToLike` below, compiled to a `RegExp` instead of a SQL LIKE pattern since this runs
- * against request context (current URL / referrer) in plain JS, never in a WHERE clause. */
-function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, (ch) => (ch === '*' ? '.*' : `\\${ch}`));
-  return new RegExp(`^${escaped}$`);
+/** `*` matches any run of characters, everything else is literal: `globToLike` below for request context (current
+ * URL / referrer), which never reaches a WHERE clause. The pieces between the `*`s are looked for left to right, so
+ * the time grows with the length of the address. A `RegExp` of the same pattern backtracks: a few `*`s and a long
+ * address, which any caller can send, would hold up the whole server. */
+export function globMatches(pattern: string, value: string): boolean {
+  const pieces = pattern.split('*');
+  const first = pieces.shift()!;
+  if (pieces.length === 0) return value === pattern;
+  const last = pieces.pop()!;
+  if (!value.startsWith(first)) return false;
+  let from = first.length;
+  for (const piece of pieces) {
+    const at = value.indexOf(piece, from);
+    if (at === -1) return false;
+    from = at + piece.length;
+  }
+  return value.length - last.length >= from && value.endsWith(last);
 }
 
 export interface PopupAudienceContext {
@@ -128,7 +139,7 @@ export interface PopupAudienceContext {
 }
 
 /**
- * Evaluates an `AudienceRule` for one in-flight `GET /popup-campaigns` request — the popup-serving
+ * Evaluates an `AudienceRule` for one in-flight `/popup-campaigns` request — the popup-serving
  * counterpart to `compileAudienceRule` (which only push sends use). Async because the historical-event
  * leaves need a database round trip; everything else resolves synchronously from `ctx`.
  */
@@ -164,11 +175,11 @@ export async function evaluateAudienceRuleForRequest(rule: AudienceRule, ctx: Po
   }
   if ('current_page' in rule) {
     if (!ctx.currentUrl) return false;
-    return globToRegExp(rule.current_page.pattern).test(ctx.currentUrl);
+    return globMatches(rule.current_page.pattern, ctx.currentUrl);
   }
   if ('referrer' in rule) {
     if (!ctx.referrer) return false;
-    return globToRegExp(rule.referrer.pattern).test(ctx.referrer);
+    return globMatches(rule.referrer.pattern, ctx.referrer);
   }
   return ctx.device === rule.device.type;
 }

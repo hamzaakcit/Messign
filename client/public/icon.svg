@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="198" y1="352" x2="158" y2="376"><stop stop-color="#0fefdc"/><stop offset="1" stop-color="#14e8bd"/></linearGradient>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="196" y1="282" x2="255" y2="358"><stop stop-color="#08fbe0"/><stop offset=".35" stop-color="#0df0f0"/><stop offset="1" stop-color="#41aaff"/></linearGradient>
+    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="247" y1="272" x2="318" y2="358"><stop stop-color="#33b9ff"/><stop offset=".45" stop-color="#5f8cff"/><stop offset="1" stop-color="#b03cfc"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#fff"/>
+  <g transform="translate(256 256) scale(1.84) translate(-240 -315.5)">
+    <path d="M179.5 305l21 48.5a23 23 0 1 1-42 0z" fill="url(#a)"/>
+    <path d="M211.5 276l31 88" stroke="url(#b)" stroke-width="40" stroke-linecap="round"/>
+    <path d="M269 267.5l35.5 96.5" stroke="url(#c)" stroke-width="40" stroke-linecap="round"/>
+  </g>
+</svg>

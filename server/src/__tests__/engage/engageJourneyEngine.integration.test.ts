@@ -386,6 +386,88 @@ describe.skipIf(!adminUrl)('journey executor (real Postgres, non-bypass role)', 
     for (const e of await states()) expect(e).toMatchObject({ status: 'completed', end_reason: 'exit_step' });
   }, 90_000);
 
+  it('events that concern no journey are closed together; a trigger, and an event of somebody in a journey, are still handled (WP-32)', async () => {
+    const c = await journey(cartJourney({ steps: [{ id: 'look', type: 'wait_until', event: 'product_viewed', timeout_minutes: 600, on_timeout: 'exit' }, { id: 'finish', type: 'exit' }] }));
+    const seen = { product_id: 'p1' };
+    const inside = await enrolled(c);
+    await E.runJourneyTick({ now: () => at(1), onlyOrganizations: [c.org] });
+    const stranger = await person(c.org);
+    const newCart = await person(c.org);
+    const leaver = await enrolled(c);
+    const idle = [await track(c.org, stranger, 'product_viewed', 2, seen), await track(c.org, stranger, 'checkout_started', 3),
+      await track(c.org, inside.ext, 'checkout_started', 3)]; // in the journey, but the journey looks at no such event
+    const matters = [await track(c.org, inside.ext, 'product_viewed', 2, seen), await track(c.org, newCart, 'cart_updated', 2), await track(c.org, leaver.ext, 'order_completed', 2)];
+    expect([...await E.closeIdleTriggers(c.org, [...idle, ...matters])].sort()).toEqual([...idle].sort());
+    expect((await E.closeIdleTriggers(c.org, [...idle, ...matters])).size).toBe(0);
+    const s = await E.runJourneyTick({ now: () => at(3), onlyOrganizations: [c.org] });
+    expect(s).toMatchObject({ triggers: 3, enrolled: 1, errors: 0 });
+    expect((await enrollments(c.org)).map((e) => e.status)).toEqual(['completed', 'exited', 'active']);
+    expect((await sql(c.org, `SELECT count(*)::int AS n FROM engage.trigger_outbox WHERE status <> 'done'`)).rows[0].n).toBe(0);
+    // Another tenant's ids are not closed.
+    const other = await track(c.org, stranger, 'product_viewed', 4, seen);
+    expect((await E.closeIdleTriggers(f.B.organization.id, [other])).size).toBe(0);
+  });
+
+  it('a flood of events leaves time for the customers whose wait is over (WP-32)', async () => {
+    const c = await journey(cartJourney());
+    for (let i = 0; i < 4; i++) await enrolled(c);
+    for (let i = 0; i < 60; i++) await track(c.org, await person(c.org), 'cart_updated', 0);
+    // Every look at the clock takes 40 ms, so the 60 events alone need more than the whole budget.
+    const slowClock = () => { const until = Date.now() + 40; while (Date.now() < until) { /* busy */ } return at(61); };
+    const s = await E.runJourneyTick({ now: slowClock, batch: 1, budgetMs: 1500, onlyOrganizations: [c.org] });
+    expect(s.triggers).toBeLessThan(60);
+    expect(s.runs).toBeGreaterThan(1); // without the split: one round, at the very end
+  }, 30_000);
+
+  it('time that the waiting customers do not need goes back to the events (WP-32)', async () => {
+    // Carts the journey's filter refuses: each is looked at, nobody is enrolled, so nobody's wait can be over.
+    const c = await journey(cartJourney({ trigger: { type: 'event', event: 'cart_updated', filter: { field: 'event.cart_id', op: 'eq', value: 'another' } } }));
+    for (let i = 0; i < 30; i++) await track(c.org, await person(c.org), 'cart_updated', 0);
+    // 100 ms an event: half of the budget is enough for at most 13, all of it for about 22.
+    const slowClock = () => { const until = Date.now() + 100; while (Date.now() < until) { /* busy */ } return at(0); };
+    const s = await E.runJourneyTick({ now: slowClock, batch: 1, budgetMs: 2400, onlyOrganizations: [c.org] });
+    expect(s).toMatchObject({ enrolled: 0, runs: 0, errors: 0 });
+    expect(s.triggers).toBeGreaterThan(13);
+  }, 30_000);
+
+  describe('enrolling a whole chunk at once (WP-32)', () => {
+    const many = async (c: Ctx, ids: string[], key: string, def: Record<string, unknown> = {}) => {
+      const { enrollMany } = await import('../../engage/journeys/enroll.js');
+      const versionId = (await sql(c.org, `SELECT id FROM engage.journey_versions WHERE journey_id = $1`, [c.journeyId])).rows[0].id as string;
+      return f.engage.withEngageTenant(c.org, (tx) => enrollMany(tx, c.org, {
+        journeyId: c.journeyId, versionId, kind: 'segment', requestHash: null, payload: { from: key }, enteredAt: at(0), now: at(0), bulk: true,
+        definition: { ...cartJourney(), holdout_percent: 0, ...def } as never,
+      }, ids, (id) => `${key}:${id}`));
+    };
+    const profileIds = async (org: string, n: number) => {
+      const out: string[] = [];
+      for (let i = 0; i < n; i++) out.push((await sql(org, `SELECT id FROM engage.profiles WHERE external_id = $1`, [await person(org)])).rows[0].id as string);
+      return out.sort();
+    };
+
+    it('keeps the re-entry rule: nobody twice at a time, back only after the end and only when the journey allows it', async () => {
+      const c = await journey(cartJourney());
+      const ids = await profileIds(c.org, 4);
+      expect(await many(c, ids.slice(0, 2), 'one', { re_entry: 'after_exit' })).toBe(2);
+      expect(await many(c, ids, 'two', { re_entry: 'after_exit' })).toBe(2); // the first two are still in it
+      await sql(c.org, `UPDATE engage.enrollments SET status = 'completed', end_reason = 'end', ended_at = now() WHERE profile_id = $1`, [ids[0]]);
+      expect(await many(c, ids, 'three', { re_entry: 'never' })).toBe(0);
+      expect(await many(c, ids, 'three', { re_entry: 'after_exit' })).toBe(1);
+      expect(await many(c, [], 'four')).toBe(0);
+      const rows = (await sql(c.org, `SELECT trigger_key, payload, is_bulk, current_step, cohort FROM engage.enrollments WHERE profile_id = $1 ORDER BY created_at`, [ids[0]])).rows;
+      expect(rows).toEqual(['one', 'three'].map((k) => ({ trigger_key: `${k}:${ids[0]}`, payload: { from: k }, is_bulk: true, current_step: 'wait', cohort: 'treatment' })));
+    });
+
+    it('two runs at the same moment enroll each customer once, and the holdout is drawn for each customer', async () => {
+      const c = await journey(cartJourney());
+      const ids = await profileIds(c.org, 60);
+      const [a, b] = await Promise.all([many(c, ids, 'a', { holdout_percent: 50 }), many(c, ids, 'b', { holdout_percent: 50 })]);
+      expect(a + b).toBe(60);
+      const cohorts = (await sql(c.org, `SELECT cohort, count(*)::int AS n FROM engage.enrollments GROUP BY cohort`)).rows;
+      expect(cohorts).toHaveLength(2); // all 60 alike has a chance of 2 in 2^60
+    });
+  });
+
   describe('database guards', () => {
     it('an ended enrollment and a finished step cannot change; nothing can be deleted', async () => {
       const c = await journey(cartJourney());

@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WebsiteLook } from './WebsiteLook';
 import {
-  activateWebsite, checkWebsiteVerification, createWebsiteInstallation, disableWebsite, getWebsiteSetup, issueWebsiteChallenge,
-  issueWebsiteSiteKey, type WebsiteChallenge, type WebsiteEnvironment, type WebsiteInstallation, type WebsiteSetupDetail,
+  activateWebsite, addTestBrowser, checkWebsiteVerification, createWebsiteInstallation, disableWebsite, getWebsiteSetup, issueWebsiteChallenge,
+  issueWebsiteSiteKey, listTestBrowsers, removeTestBrowser, setWebsiteMode, type WebsiteChallenge, type WebsiteEnvironment, type WebsiteInstallation, type WebsiteSetupDetail,
 } from './websiteApi';
 import { Button, Card, ErrorLine, Field, Select, TextInput, formatTime } from './ui';
 
-/** Adding a website and taking it live: address, proof of ownership, site code, on/off. */
+/** Adding a website and taking it live: address, proof of ownership, site code, on/off, test or live. */
 
 const RENEW_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -27,20 +28,35 @@ export function originFrom(input: string): string | null {
   }
 }
 
+/** The languages of the consent bar's own words, as the SDK knows them (`sdk/src/bannerCopy.ts`), or no bar. */
+export type ConsentBarChoice = 'none' | 'en' | 'tr';
+const CONSENT_BAR_OPTIONS: ReadonlyArray<{ value: ConsentBarChoice; label: string }> = [
+  { value: 'none', label: 'Do not show it' }, { value: 'en', label: 'Show it in English' }, { value: 'tr', label: 'Show it in Turkish' },
+];
+
+/** The line that shows the consent bar. The runtime ignores it before `init`. */
+export const consentBarLine = (locale: 'en' | 'tr'): string => `Messign('consentBanner', { locale: '${locale}' });`;
+
 /**
- * The code a shop pastes. `init` has to be queued before `popups`, because the runtime ignores `popups` until a site
- * key is active, and the loader queues its own `init` last. So the key goes in the inline part, not on the loader tag.
+ * The code a shop pastes. `init` has to be queued before `consentBanner` and `popups`, because the runtime ignores both
+ * until a site key is active, and the loader queues its own `init` last. So the key goes in the inline part, not on the
+ * loader tag.
  */
-export function siteSnippet(siteKey: string, environment: WebsiteEnvironment): string {
+export function siteSnippet(siteKey: string, environment: WebsiteEnvironment, consentBar: ConsentBarChoice = 'none'): string {
   const loader = environment === 'development' ? 'http://127.0.0.1:3000/sdk/v1-dev/loader.js' : 'https://www.messign.com/sdk/v1/loader.js';
   return `<script>
   window.Messign = window.Messign || function () {
     (Messign.q = Messign.q || []).push(arguments);
   };
-  Messign('init', { siteKey: '${siteKey}' });
+  Messign('init', { siteKey: '${siteKey}' });${consentBar === 'none' ? '' : `\n  ${consentBarLine(consentBar)}`}
   Messign('popups');
 </script>
 <script async src="${loader}"></script>`;
+}
+
+/** Opening this once makes that browser a test browser. The id sits after the #, so it is not sent to the shop's server. */
+export function testBrowserLink(origin: string, browserId: string): string {
+  return `${origin}/#messign_test_browser=${browserId}`;
 }
 
 const CHECK_MESSAGE: Record<string, string> = {
@@ -69,6 +85,8 @@ const ERROR_MESSAGE: Record<string, string> = {
   challenge_missing: 'Create a code first.',
   challenge_expired: 'That code has expired. Create a new one.',
   verification_required: 'Prove you own the domain first.',
+  not_active: 'Turn the website on first.',
+  disabled: 'Turn the website on first.',
   origin_active_elsewhere: 'This website is already turned on in another Messign account.',
 };
 function SetupError({ error }: { error: unknown }): JSX.Element | null {
@@ -93,14 +111,14 @@ function CopyBlock({ label, value, testId }: { label: string; value: string; tes
   );
 }
 
-function Confirm({ text, action, onConfirm, onCancel, pending, testId }: {
-  text: string; action: string; onConfirm: () => void; onCancel: () => void; pending: boolean; testId: string;
+function Confirm({ text, action, onConfirm, onCancel, pending, testId, kind = 'danger' }: {
+  text: string; action: string; onConfirm: () => void; onCancel: () => void; pending: boolean; testId: string; kind?: 'danger' | 'primary';
 }): JSX.Element {
   return (
     <div role="group" aria-label={action} className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
       <p className="text-sm text-app-text">{text}</p>
       <div className="flex flex-wrap gap-2">
-        <Button kind="danger" onClick={onConfirm} disabled={pending} testId={testId}>{action}</Button>
+        <Button kind={kind} onClick={onConfirm} disabled={pending} testId={testId}>{action}</Button>
         <Button onClick={onCancel} disabled={pending}>Cancel</Button>
       </div>
     </div>
@@ -174,6 +192,17 @@ function useNow(): number {
 }
 const isAfter = (value: string | null, now: number): boolean => value !== null && new Date(value).getTime() > now;
 
+const PROOF: Record<'dns' | 'file', string> = { dns: 'DNS record', file: 'file on the site' };
+/** What keeps a verified website verified. Renewal starts 14 days before the end, so inside the last 7 it has not worked for a week. */
+function renewalText(site: WebsiteSetupDetail, soon: boolean): string {
+  const lapse = 'or pop-ups stop showing and push campaigns wait';
+  if (!site.verificationMethod) return `Verify again before then, ${lapse}.`;
+  if (site.status === 'disabled') return 'Messign does not renew this while the website is off.';
+  const proof = PROOF[site.verificationMethod];
+  if (soon) return `Messign has not been able to renew this. Make sure the ${proof} is in place as it was, and Messign checks again within a few hours, or verify again with a new code. Do this before then, ${lapse}.`;
+  return `Messign renews this by itself as long as the ${proof} stays in place, so do not remove it.`;
+}
+
 function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; verified: boolean; now: number }): JSX.Element {
   const qc = useQueryClient();
   const [method, setMethod] = useState<'dns' | 'file'>('dns');
@@ -191,7 +220,7 @@ function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; veri
       <div className="space-y-3" data-testid="setup-ownership">
         {verified && (
           <p className={`text-sm ${renewSoon ? 'text-amber-800' : 'text-app-text'}`} data-testid="setup-verified-until">
-            Verified until {formatTime(site.verificationExpiresAt)}. Verify again before then, or pop-ups stop showing and you cannot create push campaigns.
+            Verified until {formatTime(site.verificationExpiresAt)}. {renewalText(site, renewSoon)}
           </p>
         )}
         {!verified && !pendingCode && (
@@ -218,12 +247,12 @@ function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; veri
                 <CopyBlock label="File content" value={challenge.challengeToken} testId="setup-file-content" />
               </>
             )}
-            <p className="text-xs text-app-muted">The code works until {formatTime(challenge.expiresAt)} and is shown only once.</p>
+            <p className="text-xs text-app-muted">Check the code before {formatTime(challenge.expiresAt)}. It is shown only once. Leave it in place after it passes: Messign looks for it again to keep the website verified.</p>
           </div>
         )}
         {!challenge && pendingCode && (
           <div className="space-y-2" data-testid="setup-code-pending">
-            <p className="text-sm text-app-text">A code was created earlier and works until {formatTime(site.challengeExpiresAt)}. If it is already in place, check it now. If you no longer have it, create a new one.</p>
+            <p className="text-sm text-app-text">A code was created earlier and can be checked until {formatTime(site.challengeExpiresAt)}. If it is already in place, check it now. If you no longer have it, create a new one.</p>
             <Field label="Where did you put it?">
               <Select value={method} onChange={(m) => { check.reset(); setMethod(m); }} testId="setup-method" options={[{ value: 'dns', label: 'DNS record' }, { value: 'file', label: 'File on the site' }]} />
             </Field>
@@ -242,9 +271,48 @@ function OwnershipStep({ site, verified, now }: { site: WebsiteSetupDetail; veri
   );
 }
 
+/** Only changes the text of the code on screen. It never asks the server for anything, so the site key stays as it is. */
+function ConsentBarField({ value, onChange }: { value: ConsentBarChoice; onChange: (v: ConsentBarChoice) => void }): JSX.Element {
+  return (
+    <div className="space-y-1" data-testid="setup-consent-bar">
+      <Field label="Consent bar">
+        <Select value={value} onChange={onChange} testId="setup-consent-bar-choice" options={CONSENT_BAR_OPTIONS} />
+      </Field>
+      <p className="text-xs text-app-muted">
+        The bar asks visitors for their privacy choices. It shows nothing until you publish a policy in Consent policies. After that, every visitor sees it while the website is on, in test mode too. The language is for the bar's own words; your policy text is shown as you wrote it.
+      </p>
+    </div>
+  );
+}
+
+/** A browser accepts a push worker only from the site itself, so this one file cannot come from Messign's own address. */
+function PushFile({ origin }: { origin: string }): JSX.Element {
+  return (
+    <section aria-labelledby="setup-push-title" className="space-y-2 border-t border-app-border pt-3" data-testid="setup-push">
+      <h4 id="setup-push-title" className="text-sm font-medium text-app-text">Push notifications <span className="font-normal text-app-muted">(optional)</span></h4>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-app-text">
+        <li>
+          <a href="/sdk/v1/push-sw.js" download="messign-push-sw.js" className="font-medium text-app-text underline" data-testid="setup-push-download">Download the notification file</a>{' '}
+          and put it on your site, so that it opens at <code className="break-all text-xs">{origin}/messign-push-sw.js</code>.
+        </li>
+        <li>Show the consent bar, and publish a policy that includes Essential and Website marketing.</li>
+        <li>Turn on a pop-up made from the template &ldquo;Push opt-in prompt&rdquo;. Visitors who accepted website marketing see it, and its button asks their browser for permission.</li>
+      </ol>
+      <div className="space-y-1 text-xs text-app-muted" data-testid="setup-push-iphone">
+        <p>
+          <strong className="font-medium text-app-text">iPhone and iPad:</strong> Apple allows notifications only for a site that was added to the Home Screen. The pop-up shows visitors the steps. From iOS 26 this needs nothing from you.
+          For iOS 16.4 to 18 your pages must also link a web app manifest with <code>&quot;display&quot;: &quot;standalone&quot;</code>. Without one, the pop-up does not appear there, because the icon would only open Safari.
+        </p>
+        <p>Your site already has the notification file? Download it again and replace it: the new one keeps a subscription alive when the browser changes it.</p>
+      </div>
+    </section>
+  );
+}
+
 function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
   const qc = useQueryClient();
   const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [consentBar, setConsentBar] = useState<ConsentBarChoice>('none');
   const [confirming, setConfirming] = useState(false);
   const active = site.keys.find((k) => k.revokedAt === null) ?? null;
   const issue = useMutation({
@@ -262,9 +330,10 @@ function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
         {siteKey && (
           <>
             <p className="text-sm text-app-text">Paste this before <code className="text-xs">&lt;/head&gt;</code> on every page. <strong>Copy it now:</strong> it is shown only once.</p>
-            <CopyBlock label="Site code" value={siteSnippet(siteKey, site.environment)} testId="setup-snippet" />
+            <ConsentBarField value={consentBar} onChange={setConsentBar} />
+            <CopyBlock label="Site code" value={siteSnippet(siteKey, site.environment, consentBar)} testId="setup-snippet" />
             <p className="text-xs text-app-muted">
-              This shows pop-ups. Saving what people type into a pop-up form also needs visitor tracking, which is set up separately.
+              This shows pop-ups{consentBar === 'none' ? '' : ' and the consent bar'}.
               If the site has a Content Security Policy, it must allow this inline script, www.messign.com and the Messign API.
             </p>
           </>
@@ -274,6 +343,18 @@ function SiteCodeStep({ site }: { site: WebsiteSetupDetail }): JSX.Element {
             Site key <code className="font-mono text-xs text-app-text">{active.prefix}…</code>, created {formatTime(active.createdAt)}. {active.lastUsedAt ? `Last seen on the site ${formatTime(active.lastUsedAt)}.` : 'Not seen on the site yet.'}
           </p>
         )}
+        {active && !siteKey && (
+          <>
+            <ConsentBarField value={consentBar} onChange={setConsentBar} />
+            {consentBar !== 'none' && (
+              <>
+                <p className="text-sm text-app-text">Add this line right after the <code className="text-xs">init</code> line in the code already on your site. If there is a <code className="text-xs">consentBanner</code> line, replace it. You do not need a new key.</p>
+                <CopyBlock label="Line to add" value={consentBarLine(consentBar)} testId="setup-consent-bar-line" />
+              </>
+            )}
+          </>
+        )}
+        <PushFile origin={site.origin} />
         <SetupError error={issue.error} />
         {confirming ? (
           <Confirm text="The code now on your site stops working straight away, until you paste the new one." action="Replace the code" testId="setup-key-confirm"
@@ -300,13 +381,13 @@ function SwitchStep({ site, verified }: { site: WebsiteSetupDetail; verified: bo
     <Card title="3. Turn the website on" actions={<StepState done={on && verified}>{on ? (verified ? 'On' : 'Paused until verified') : 'Off'}</StepState>}>
       <div className="space-y-3" data-testid="setup-switch">
         <p className="text-sm text-app-text">
-          {on ? 'Pop-ups you activate can now show to every visitor of this site.'
-            : 'While it is off, no pop-ups show on the site. Once it is on, pop-ups you activate can show to every visitor.'}
+          {on ? 'Messign is working on this site. Step 4 decides who sees the pop-ups you activate.'
+            : 'While it is off, no pop-ups show on the site and push campaigns wait. It starts in test mode, so visitors see no pop-ups until you go live.'}
         </p>
         {!on && !verified && <p className="text-sm text-app-muted">Finish step 1 to turn it on.</p>}
         <SetupError error={change.error} />
         {confirming ? (
-          <Confirm text="Pop-ups stop on this site, and you cannot create push campaigns, until you turn it on again. Push messages already queued still go out, so pause those campaigns in Push first." action="Turn off" testId="setup-off-confirm"
+          <Confirm text="Pop-ups stop on this site and push campaigns wait, including messages already queued, until you turn it on again. It then starts in test mode, so you will need to go live again." action="Turn off" testId="setup-off-confirm"
             onConfirm={() => change.mutate()} onCancel={() => setConfirming(false)} pending={change.isPending} />
         ) : (
           <Button kind={on ? 'secondary' : 'primary'} disabled={change.isPending || (!on && !verified)} testId={on ? 'setup-turn-off' : 'setup-turn-on'}
@@ -314,6 +395,86 @@ function SwitchStep({ site, verified }: { site: WebsiteSetupDetail; verified: bo
             {on ? 'Turn off' : 'Turn on'}
           </Button>
         )}
+      </div>
+    </Card>
+  );
+}
+
+function TestBrowsers({ site }: { site: WebsiteSetupDetail }): JSX.Element {
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [link, setLink] = useState<string | null>(null);
+  const queryKey = ['engage', 'website', 'test-browsers', site.id];
+  const list = useQuery({ queryKey, queryFn: () => listTestBrowsers(site.id) });
+  const refresh = (): Promise<void> => qc.invalidateQueries({ queryKey });
+  const add = useMutation({
+    mutationFn: () => addTestBrowser(site.id, name.trim()),
+    onSuccess: async (browserId) => { setLink(testBrowserLink(site.origin, browserId)); setName(''); await refresh(); },
+  });
+  const remove = useMutation({ mutationFn: (enrollmentId: string) => removeTestBrowser(site.id, enrollmentId), onSuccess: async () => { setLink(null); await refresh(); } });
+  const browsers = (list.data ?? []).filter((b) => b.revokedAt === null);
+  const submit = (e: FormEvent): void => { e.preventDefault(); if (!add.isPending) add.mutate(); };
+  return (
+    <section aria-labelledby="setup-browsers-title" className="space-y-3 border-t border-app-border pt-3" data-testid="setup-test-browsers">
+      <h4 id="setup-browsers-title" className="text-sm font-medium text-app-text">Test browsers</h4>
+      <p className="text-sm text-app-muted">Create a link and open it in the browser you want to test with, on a computer or a phone. After that, that browser sees your active pop-ups on the site. What you type into a form there is saved like any other answer.</p>
+      {browsers.length > 0 && (
+        <ul className="divide-y divide-app-border rounded-md border border-app-border">
+          {browsers.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+              <span className="text-app-text">{b.label ?? 'Test browser'} <span className="text-xs text-app-muted">added {formatTime(b.createdAt)}</span></span>
+              <Button onClick={() => remove.mutate(b.id)} disabled={remove.isPending}>Remove{' '}<span className="sr-only">{b.label ?? 'test browser'}</span></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {link && (
+        <div className="space-y-1">
+          <CopyBlock label="Test browser link" value={link} testId="setup-browser-link" />
+          <p className="text-xs text-app-muted"><strong>Copy it now:</strong> it is shown only once. The site code from step 2 must be on the site. Any browser that opens this link becomes a test browser, so share it only with people who test.</p>
+        </div>
+      )}
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+        <Field label="Name" hint="Optional">
+          <TextInput value={name} onChange={setName} placeholder="My phone" testId="setup-browser-name" />
+        </Field>
+        <Button type="submit" disabled={add.isPending} testId="setup-browser-add">{add.isPending ? 'Creating…' : 'Create a link'}</Button>
+      </form>
+      <SetupError error={add.error ?? remove.error ?? list.error} />
+    </section>
+  );
+}
+
+function LiveStep({ site, verified }: { site: WebsiteSetupDetail; verified: boolean }): JSX.Element {
+  const qc = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const live = site.mode === 'live';
+  const ready = site.status === 'active' && verified;
+  const change = useMutation({
+    mutationFn: () => setWebsiteMode(site.id, live ? 'test' : 'live'),
+    onSuccess: async () => { setConfirming(false); await qc.invalidateQueries({ queryKey: ['engage', 'website'] }); },
+  });
+  return (
+    <Card title="4. Test, then go live" actions={<StepState done={live && ready}>{live ? (ready ? 'Live' : 'Paused until verified') : 'Test mode'}</StepState>}>
+      <div className="space-y-3" data-testid="setup-mode">
+        <p className="text-sm text-app-text">
+          {live ? 'Every visitor of this site can see the pop-ups you activate, and push campaigns go out to subscribers.'
+            : 'In test mode only your test browsers see the pop-ups you activate or can subscribe to push. Other visitors do not see them, and push campaigns wait.'}
+        </p>
+        {!live && !ready && <p className="text-sm text-app-muted">Finish steps 1 and 3 to go live.</p>}
+        <SetupError error={change.error} />
+        {confirming ? (live ? (
+          <Confirm text="Pop-ups disappear for visitors and show only in your test browsers. Push campaigns wait, and messages more than 24 hours overdue when you go live again are not sent." action="Back to test mode" testId="setup-test-confirm"
+            onConfirm={() => change.mutate()} onCancel={() => setConfirming(false)} pending={change.isPending} />
+        ) : (
+          <Confirm kind="primary" text={`Every visitor of ${site.origin} will see the pop-ups that are active now and any you activate later. Push campaigns that are waiting start to go out.`} action="Go live" testId="setup-live-confirm"
+            onConfirm={() => change.mutate()} onCancel={() => setConfirming(false)} pending={change.isPending} />
+        )) : (
+          <Button kind={live ? 'secondary' : 'primary'} disabled={change.isPending || (!live && !ready)} testId={live ? 'setup-go-test' : 'setup-go-live'} onClick={() => setConfirming(true)}>
+            {live ? 'Back to test mode' : 'Go live'}
+          </Button>
+        )}
+        {!live && <TestBrowsers site={site} />}
       </div>
     </Card>
   );
@@ -337,6 +498,8 @@ export function WebsiteSetup({ id }: { id: string }): JSX.Element {
       <OwnershipStep site={q.data} verified={verified} now={now} />
       <SiteCodeStep site={q.data} />
       <SwitchStep site={q.data} verified={verified} />
+      <LiveStep key={q.data.mode} site={q.data} verified={verified} />
+      <WebsiteLook key={q.data.id} id={q.data.id} />
     </div>
   );
 }

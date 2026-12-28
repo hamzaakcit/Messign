@@ -1,3 +1,4 @@
+import { popupNodeStyle } from './popupLook.js';
 import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 
 /**
@@ -9,6 +10,8 @@ import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, 
  */
 
 export interface RenderContext {
+  /** The language of the page, as its `<html lang>` gives it. For the few words that no design contains. */
+  language?: string;
   /** Called for a button/close-button/form click, never for navigation itself — the caller decides what
    * `open_url`, `close`, `next_step`, `previous_step` and `submit_form` actually do. `fields` is only ever
    * populated for a `submit_form` action (Phase 8H) — the submitted form's own field/checkbox values,
@@ -22,7 +25,7 @@ export interface RenderContext {
  * exist, not what was filled in). A checkbox contributes its checked state; anything else contributes its
  * trimmed string value, and only when non-empty, since an untouched optional field is "not answered", not
  * an empty string the server would otherwise have to tell apart from a real blank submission. */
-function collectFormFields(formEl: HTMLElement): Record<string, string | boolean> {
+export function collectFormFields(formEl: HTMLElement): Record<string, string | boolean> {
   const values: Record<string, string | boolean> = {};
   for (const input of Array.from(formEl.querySelectorAll<HTMLInputElement>('input[name]'))) {
     const name = input.name;
@@ -32,6 +35,25 @@ function collectFormFields(formEl: HTMLElement): Record<string, string | boolean
     if (value.length > 0) values[name] = value;
   }
   return values;
+}
+
+/** The browser's own check of every field under `root`: shows its message at the first field that is not right and
+ * answers false. A `<form>` gets this for free only from a native submit, which our buttons never make. */
+export function fieldsAreValid(root: HTMLElement): boolean {
+  return Array.from(root.querySelectorAll<HTMLInputElement>('input')).every((input) => input.reportValidity());
+}
+
+/** The form node each rendered `<form>` came from, so a button inside it can submit as that form. */
+const formNodes = new WeakMap<Element, PopupNode>();
+
+/**
+ * A "Submit form" button. It submits what was typed: the fields of the form it sits in or, in a design without one,
+ * of its step or of the whole pop-up. The form's own node is passed on, since that is what carries `successMessage`.
+ */
+function submitFromButton(btn: HTMLElement, action: Record<string, unknown>, node: PopupNode, ctx: RenderContext): void {
+  const scope = btn.closest<HTMLElement>('form') ?? btn.closest<HTMLElement>('[data-ms-step], [data-ms-body]');
+  if (scope && !fieldsAreValid(scope)) return;
+  ctx.onAction(action, (scope && formNodes.get(scope)) ?? node, scope ? collectFormFields(scope) : {});
 }
 
 function str(value: unknown, fallback = ''): string {
@@ -66,10 +88,11 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
     case 'checkbox': el = renderCheckbox(node); break;
     case 'divider': el = renderDivider(); break;
     case 'spacer': el = renderSpacer(node); break;
-    case 'countdown': el = renderCountdown(node); break;
+    case 'countdown': el = renderCountdown(node, ctx.language); break;
     case 'coupon_code': el = renderCoupon(node); break;
     case 'close_button': el = renderCloseButton(node, ctx); break;
     case 'consent_checkbox': el = renderConsentCheckbox(node); break;
+    case 'email_permission': el = renderEmailPermission(node); break;
     case 'container': case 'columns': case 'form': case 'step': el = renderContainer(node, ctx); break;
     default: return renderUnsupported(node);
   }
@@ -83,12 +106,10 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
  * spacing, backgrounds, borders and alignment") — a plain, bounded style map, never a raw CSS string from
  * the document, so there is no CSS-injection surface here. */
 function applyBaseStyle(el: HTMLElement, node: PopupNode): void {
-  const p = node.props;
-  if (typeof p.align === 'string' && ['left', 'center', 'right'].includes(p.align)) el.style.textAlign = p.align;
-  if (typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color)) el.style.color = p.color;
-  if (typeof p.background === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.background)) el.style.backgroundColor = p.background;
-  if (typeof p.borderRadius === 'number') el.style.borderRadius = `${clampPx(p.borderRadius, 64)}px`;
-  if (typeof p.padding === 'number') el.style.padding = `${clampPx(p.padding, 200)}px`;
+  for (const [name, value] of Object.entries(popupNodeStyle(node.type, node.props))) {
+    if (name.startsWith('--')) el.style.setProperty(name, value);
+    else (el.style as unknown as Record<string, string>)[name] = value;
+  }
 }
 function clampPx(value: number, max: number): number {
   return Math.max(0, Math.min(max, value));
@@ -114,6 +135,7 @@ function renderImage(node: PopupNode): HTMLElement {
   img.decoding = 'async';
   if (node.props.objectFit === 'cover' || node.props.objectFit === 'contain') img.style.objectFit = node.props.objectFit;
   img.style.maxWidth = '100%';
+  if (node.props.fill === true) img.classList.add('ms-fill');
   return img;
 }
 function renderButton(node: PopupNode, ctx: RenderContext): HTMLElement {
@@ -125,7 +147,9 @@ function renderButton(node: PopupNode, ctx: RenderContext): HTMLElement {
   if (node.props.style === 'secondary' || node.props.style === 'link') btn.classList.add(`ms-style-${node.props.style}`);
   const action = node.props.action;
   btn.addEventListener('click', () => {
-    if (action && typeof action === 'object' && !Array.isArray(action)) ctx.onAction(action as Record<string, unknown>, node);
+    if (!action || typeof action !== 'object' || Array.isArray(action)) return;
+    if ((action as Record<string, unknown>).type === 'submit_form') submitFromButton(btn, action as Record<string, unknown>, node, ctx);
+    else ctx.onAction(action as Record<string, unknown>, node);
   });
   return btn;
 }
@@ -163,7 +187,7 @@ function renderSpacer(node: PopupNode): HTMLElement {
   div.setAttribute('aria-hidden', 'true');
   return div;
 }
-function renderCountdown(node: PopupNode): HTMLElement {
+function renderCountdown(node: PopupNode, language?: string): HTMLElement {
   const el = document.createElement('div');
   el.setAttribute('role', 'timer');
   el.setAttribute('aria-live', 'off'); // a running countdown must not spam a screen reader every second
@@ -176,7 +200,7 @@ function renderCountdown(node: PopupNode): HTMLElement {
       else el.style.display = 'none';
       return;
     }
-    el.textContent = formatCountdown(remainingMs);
+    el.textContent = formatCountdown(remainingMs, language);
   };
   tick();
   const timer = window.setInterval(tick, 1000);
@@ -185,14 +209,17 @@ function renderCountdown(node: PopupNode): HTMLElement {
   (el as HTMLElement & { __msCleanup?: () => void }).__msCleanup = () => window.clearInterval(timer);
   return el;
 }
-function formatCountdown(ms: number): string {
+const isTurkish = (language: string): boolean => /^tr\b/i.test(language);
+export const stepCount = (step: number, of: number, language: string): string => (isTurkish(language) ? `Adım ${step} / ${of}` : `Step ${step} of ${of}`);
+export function formatCountdown(ms: number, language = document.documentElement.lang): string {
   const totalSeconds = Math.floor(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return days > 0 ? `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  const day = isTurkish(language) ? ' gün' : 'd';
+  return days > 0 ? `${days}${day} ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 function renderCoupon(node: PopupNode): HTMLElement {
   const el = document.createElement('div');
@@ -230,10 +257,17 @@ function renderConsentCheckbox(node: PopupNode): HTMLElement {
   wrap.append(input, text);
   return wrap;
 }
+/** Permission to send marketing emails (PX-11). Never ticked and never required, whatever the document says. The name is the
+ * server's `PERMISSION_FIELD` (popupLeads.ts). */
+export const PERMISSION_FIELD = 'permission_email';
+function renderEmailPermission(node: PopupNode): HTMLElement {
+  return renderCheckbox({ ...node, props: { name: PERMISSION_FIELD, label: node.props.label } });
+}
 function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
   const tag = node.type === 'form' ? 'form' : 'div';
   const el = document.createElement(tag);
   if (tag === 'form') {
+    formNodes.set(el, node);
     (el as HTMLFormElement).addEventListener('submit', (e) => {
       e.preventDefault(); // never a real HTTP submission - the caller decides what submitAction does
       const action = node.props.submitAction;
@@ -243,12 +277,7 @@ function renderContainer(node: PopupNode, ctx: RenderContext): HTMLElement {
       }
     });
   }
-  if (node.type === 'columns') {
-    const count = num(node.props.count, 2);
-    el.style.display = 'grid';
-    el.style.gridTemplateColumns = `repeat(${Math.min(3, Math.max(2, Math.round(count)))}, 1fr)`;
-    el.style.gap = '12px';
-  }
+  if (node.props.stackOnPhone === true && node.type === 'columns') el.classList.add('ms-stack');
   if (node.type === 'step') el.setAttribute('data-ms-step', '1');
   for (const child of node.children ?? []) el.append(renderNode(child, ctx));
   return el;

@@ -53,9 +53,10 @@ const SETTINGS_NOT_READY = {
   rateCards: [],
   channelAccounts: [],
 };
+/** Everything is set up and only the switch itself is off: the server still lists that as a problem (readinessOn). */
 const READY = {
   ...SETTINGS_NOT_READY,
-  readiness: { sendMode: 'sandbox', ready: true, problems: [] },
+  readiness: { sendMode: 'sandbox', ready: false, problems: [{ code: 'tenant_send_disabled', message: 'Sending is not enabled for this organization yet.' }] },
   channelAccounts: [{ id: 'a1', channel: 'email', provider: 'ses', mode: 'test', label: 'SES sandbox', hint: 'AKIA…1234', status: 'active', createdAt: '2026-11-10T10:00:00Z', disabledAt: null }],
   budgetCaps: [{ channel: 'email', monthlyCapMinor: 500000, currency: 'TRY', updatedAt: '2026-11-10T10:00:00Z' }],
   rateCards: [{ channel: 'email', category: 'marketing', route: 'default', unitCostMinor: 12, currency: 'TRY', effectiveFrom: '2026-11-10T10:00:00Z' }],
@@ -142,6 +143,7 @@ describe('engage settings (WP-22)', () => {
     });
     renderHub();
     await openSettings();
+    expect(screen.queryByText('Sending cannot be turned on yet:')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('settings-send-on'));
     await waitFor(() => expect(screen.getByTestId('settings-send-state')).toHaveTextContent('Sending is on'));
     expect(sent('PUT', '/engage/settings/send-enabled')).toEqual([expect.objectContaining({ body: { enabled: true } })]);
@@ -151,7 +153,7 @@ describe('engage settings (WP-22)', () => {
     mockApi((url, method) => {
       const l = lists(url, method);
       if (l) return l;
-      if (url.endsWith('/engage/settings') && method === 'GET') return json({ ...READY, readiness: { sendMode: 'sandbox', ready: true, problems: [] } });
+      if (url.endsWith('/engage/settings') && method === 'GET') return json(READY);
       if (url.endsWith('/engage/settings/send-enabled')) return json({
         error: 'Sending cannot be turned on until these are fixed',
         problems: [{ code: 'readiness_missing', message: 'Readiness items not recorded yet: dpa_signed.' }],
@@ -374,6 +376,23 @@ describe('needs attention', () => {
     expect(lost).toHaveTextContent('Live email sending is blocked');
     expect(within(card).getByTestId('attention-iys_sync')).toHaveTextContent('2 opt-outs have waited over a day to be reported to İYS');
     expect(within(card).getAllByRole('listitem').map((li) => li.getAttribute('data-testid'))).toEqual(['attention-email_domain_lost', 'attention-iys_sync']);
+  });
+
+  it('says which website is losing its domain proof, why, and what to do', async () => {
+    const site = (subject: string, severity: string, data: Record<string, unknown>) =>
+      ({ code: 'website_verification_lapsing', subject, severity, since: null, data: { origin: `https://${subject}.example`, method: 'dns', expiresAt: '2026-12-30T08:00:00Z', closed: false, ...data } });
+    iysApi({ attention: [
+      site('closed', 'critical', { reason: 'absent', closed: true }), site('gone', 'warning', { reason: 'absent' }),
+      site('file', 'warning', { reason: 'http_503', method: 'file' }), site('job', 'warning', { reason: 'not_checked' }), site('old', 'warning', { reason: 'no_proof', method: null }),
+    ] });
+    renderHub();
+    const items = await within(await openSettings()).findAllByTestId('attention-website_verification_lapsing');
+    expect(items).toHaveLength(5);
+    expect(items[0]).toHaveTextContent(/Pop-ups are off on closed\.example.*has expired: the DNS record is gone.*verify again with a new code/);
+    expect(items[1]).toHaveTextContent(/Pop-ups on gone\.example are about to stop.*because the DNS record is gone\. Put the DNS record back as it was/);
+    expect(items[2]).toHaveTextContent(/because the site answered with error 503\. Put the file back/);
+    expect(items[3]).toHaveTextContent(/The automatic renewal has not run/);
+    expect(items[4]).toHaveTextContent(/cannot renew this proof by itself/);
   });
 
   it('a warning alone gives an amber dot', async () => {

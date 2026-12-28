@@ -33,7 +33,9 @@ npm run engage:add-account -- --org <tenant org uuid> --channel email --provider
   --secret access_key_id --secret secret_access_key --ask-master-key
 ```
 
+- **`max_per_second` is how fast this account may send.** Take "Maximum send rate" from the SES console (Account dashboard) and add `--config max_per_second=<n>`. Without it Messign sends 1 a second, the rate of a new SES account. When AWS raises it, rotate the account with the new figure. If the same AWS account also sends for other systems, enter less.
 - **`from_name` must equal the tenant's sender name** (Settings > Sender name). The gate compares the two after trimming and collapsing spaces, case-sensitively; a difference denies every message with `sender_identity_mismatch`. If either side is empty there is no mismatch (the message carries no name), but a template signed with `{{sender_name}}` is then refused to render: set both.
+- A rehearsal without an ESP: `--provider mock --mode test --secret webhook_secret`, with the same `from_name`. Nothing leaves the server, and the domain check in Settings does not work, because a mock account has no From address.
 - `--mode test` for sandbox, `--mode live` for the pilot environment. One active email account per tenant.
 - To change the From name later, rotate the account with the new `config.from_name` (the webhook URL keeps working).
 - The tenant never types an access key into the browser.

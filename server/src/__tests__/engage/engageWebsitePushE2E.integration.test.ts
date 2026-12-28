@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, type DOMWindow } from 'jsdom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { takePushDispatchTurn } from './helpers/pushDispatchTurn.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { decryptPushSubscription } from '../../engage/crypto.js';
@@ -146,7 +147,8 @@ function openPage(origin: string, siteKey: string, runtime: string, pushEndpoint
           return currentSubscription;
         },
       };
-      const registration = { pushManager };
+      // Messign's own place on the shop's site, with its notification file running there (ADR-053).
+      const registration = { pushManager, scope: `${window.location.origin}/messign-push/`, active: { scriptURL: `${window.location.origin}/messign-push-sw.js`, state: 'activated' } };
       Object.defineProperty(window.navigator, 'serviceWorker', {
         configurable: true,
         value: {
@@ -185,6 +187,7 @@ function messign(page: Page): (...args: unknown[]) => void {
 }
 
 describe.skipIf(!adminUrl)('website push, end to end across the whole stack (real Postgres, real HTTP, the real SDK bundle)', () => {
+  takePushDispatchTurn();
   let f: TenancyFixture;
   let app: TestApp;
   let runtime: string;
@@ -209,9 +212,11 @@ describe.skipIf(!adminUrl)('website push, end to end across the whole stack (rea
     const id = String(created.json.id);
     await f.admin.query(
       `UPDATE engage.website_installations
-          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days',
+              push_quiet_start = NULL, push_quiet_end = NULL -- or these tests fail at night
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+    expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);
     const key = await app.http(`/website/installations/${id}/keys`, { token: t.admin, body: {} });
     expect(key.status).toBe(201);
     const draft = await app.http(`/website/installations/${id}/consent-policy`, {

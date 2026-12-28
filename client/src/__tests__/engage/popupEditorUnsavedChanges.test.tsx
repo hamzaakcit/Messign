@@ -404,6 +404,43 @@ describe('popup editor: debounced autosave (8D.6A)', () => {
     }
   });
 
+  it('does not save a second time after a manual Save already stored the edit', async () => {
+    saveMock.mockResolvedValue({ ...draft(), version: 2, revision: 2 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+      fireEvent.click(screen.getByTestId('toolbar-save'));
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'));
+
+      await advance(5_000); // the timer the edit started runs out here
+      expect(saveMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('save-status')).toHaveTextContent('Saved');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not save an edit that was undone, and does not offer it back later', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderShell(vi.fn(), vi.fn());
+      await insertHeading();
+      await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Unsaved changes'));
+      expect(localStorage.length).toBe(1);
+      await waitFor(() => expect(screen.getByTestId('toolbar-undo')).toBeEnabled());
+      fireEvent.click(screen.getByTestId('toolbar-undo'));
+      await waitFor(() => expect(screen.queryByTestId('save-status')).toBeNull());
+
+      await advance(5_000);
+      expect(saveMock).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('never autosaves while a save is already in flight, and picks up the edit made meanwhile once it resolves', async () => {
     // The same "document A saved, document B still dirty" scenario as the manual-save test above, but
     // reached purely through the autosave timer with no Save-button click at all.

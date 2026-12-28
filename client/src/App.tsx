@@ -9,8 +9,8 @@ import { ReimbursementProvider } from '@/contexts/ReimbursementContext';
 import { LoginPage } from '@/pages/LoginPage';
 import { SignUpPage } from '@/pages/SignUpPage';
 import { UnsubscribePage } from '@/engage/UnsubscribePage';
+import { MessignOnSite } from '@/site/MessignOnSite';
 import { SiteShell } from '@/site/SiteShell';
-import { HomePage } from '@/site/HomePage';
 import { EngagePage } from '@/site/EngagePage';
 import { InfrastructurePage } from '@/site/InfrastructurePage';
 import { DevelopersPage } from '@/site/DevelopersPage';
@@ -20,11 +20,29 @@ import { SolutionPage } from '@/site/SolutionPage';
 import { SiteNotFound } from '@/site/NotFoundPage';
 import { publicLocaleRoutes, unavailableLocaleRoutes } from '@/site/PublicLocaleRoutes';
 import { LOCALE_REGISTRY } from '@/site/i18n/locales';
+import { experiencePaths } from '@/site/growth/experiencePaths';
+import { solutionPaths } from '@/site/growth/solutionPaths';
+import { GROWTH_LOCALES } from '@/site/growth/locales';
 import { skipsDevLoginScreen } from '@/site/paths';
+import { PublicReleaseRoutes } from '@/site/release/PublicReleaseRoutes';
+import { RELEASE_ENABLED, publicResponse } from '@/site/release/request';
 import { ForcePasswordChangePage } from '@/pages/ForcePasswordChangePage';
 import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/productSurface';
 import { useEffectiveSurface } from '@/lib/useEffectiveSurface';
 import { SurfaceGate } from '@/engage/SurfaceGate';
+
+const GrowthRedirect = lazy(() => import('@/site/growth/GrowthRedirect').then((m) => ({ default: m.GrowthRedirect })));
+const GrowthPage = lazy(() => import('@/site/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
+const SolutionsPage = lazy(() => import('@/site/growth/SolutionsPage').then((m) => ({ default: m.SolutionsPage })));
+const LucyStudioPage = lazy(() => import('@/site/growth/LucyStudioPage').then((m) => ({ default: m.LucyStudioPage })));
+const EmailMarketingPage = lazy(() => import('@/site/growth/EmailMarketingPage').then((m) => ({ default: m.EmailMarketingPage })));
+const WhatsappPage = lazy(() => import('@/site/growth/WhatsappPage').then((m) => ({ default: m.WhatsappPage })));
+const SmsPage = lazy(() => import('@/site/growth/SmsPage').then((m) => ({ default: m.SmsPage })));
+const WebPushPage = lazy(() => import('@/site/growth/WebPushPage').then((m) => ({ default: m.WebPushPage })));
+const OnSitePage = lazy(() => import('@/site/growth/OnSitePage').then((m) => ({ default: m.OnSitePage })));
+const JourneysPage = lazy(() => import('@/site/growth/JourneysPage').then((m) => ({ default: m.JourneysPage })));
+const IntelligencePage = lazy(() => import('@/site/growth/IntelligencePage').then((m) => ({ default: m.IntelligencePage })));
+const ExperiencePage = lazy(() => import('@/site/growth/ExperiencePage').then((m) => ({ default: m.ExperiencePage })));
 
 const AdminLayout = lazy(() => import('@/admin/layouts/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const AdminDashboard = lazy(() => import('@/admin/pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -154,6 +172,10 @@ function App() {
 
   const showLoginWhileDevSignsIn = import.meta.env.DEV && !devAutoLoginAttempted && !isAuthenticated;
 
+  if (RELEASE_ENABLED && publicResponse(location.pathname).kind !== 'outside') {
+    return <PublicReleaseRoutes isAuthenticated={isAuthenticated} />;
+  }
+
   if (!appReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-app">
@@ -162,36 +184,61 @@ function App() {
     );
   }
 
-  if (showLoginWhileDevSignsIn && !skipsDevLoginScreen(location.pathname)) {
+  // At /login the router renders the same page itself. Showing a separate one here would replace it when the background
+  // sign-in fails, and lose whatever was already typed.
+  if (showLoginWhileDevSignsIn && location.pathname !== '/login' && !skipsDevLoginScreen(location.pathname)) {
     return <LoginPage />;
   }
 
   return (
     <>
       {user && <NotificationSocketSubscriber />}
+      <MessignOnSite />
       <Routes>
-        <Route element={<SiteShell />}>
-          <Route path="/" element={<HomePage />} />
+        <Route element={<SiteShell isAuthenticated={isAuthenticated} />}>
           <Route path="/engage" element={<EngagePage />} />
           <Route path="/infrastructure" element={<InfrastructurePage />} />
           <Route path="/solutions/:slug" element={<SolutionPage />} />
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/company" element={<CompanyPage />} />
           <Route path="/contact" element={<ContactPage />} />
-          {/* Public not-found: the public address spaces and the bare solutions address. Workspace paths are not listed here. */}
+          {/* Public not-found: the public address spaces. Workspace paths are not listed here. */}
           <Route path="/not-found" element={<SiteNotFound />} />
-          <Route path="/solutions" element={<SiteNotFound />} />
           <Route path="/engage/*" element={<SiteNotFound />} />
           <Route path="/developers/*" element={<SiteNotFound />} />
           <Route path="/company/*" element={<SiteNotFound />} />
           <Route path="/contact/*" element={<SiteNotFound />} />
           <Route path="/infrastructure/*" element={<SiteNotFound />} />
           {/* Locale-aware addresses: one route group per published locale, and the reserved locales (see PublicLocaleRoutes.tsx). */}
-          {publicLocaleRoutes(LOCALE_REGISTRY)}
+          {publicLocaleRoutes(LOCALE_REGISTRY, GROWTH_LOCALES)}
           {unavailableLocaleRoutes(LOCALE_REGISTRY)}
         </Route>
         <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        {['/growth', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/growth`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><GrowthRedirect /></Suspense>} />)}
+        {['/', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><GrowthPage isAuthenticated={isAuthenticated} /></Suspense>} />)}
+        {['/lucy-studio', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/lucy-studio`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><LucyStudioPage /></Suspense>} />)}
+        {['/products/email', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/email`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><EmailMarketingPage /></Suspense>} />)}
+        {['/products/whatsapp', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/whatsapp`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><WhatsappPage /></Suspense>} />)}
+        {['/products/sms', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/sms`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><SmsPage /></Suspense>} />)}
+        {['/products/web-push', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/web-push`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><WebPushPage /></Suspense>} />)}
+        {['/products/on-site-marketing', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/on-site-marketing`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><OnSitePage /></Suspense>} />)}
+        {['/products/customer-journeys', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-journeys`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><JourneysPage /></Suspense>} />)}
+        {['/products/customer-intelligence', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/products/customer-intelligence`)].map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><IntelligencePage /></Suspense>} />)}
+        {experiencePaths.flatMap((page) => [`/${page}`, ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/${page}`)]).map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><ExperiencePage /></Suspense>} />)}
+        {solutionPaths.flatMap((page) => [`/${page}`, ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/${page}`)]).map((path) =>
+          <Route key={path} path={path} element={<Suspense fallback={null}><SolutionsPage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />

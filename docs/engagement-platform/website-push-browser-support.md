@@ -2,7 +2,7 @@
 
 For an engineer integrating the Messign website SDK's push commands
 (`Messign('pushSubscribe' | 'pushUnsubscribe' | 'pushStatus', { onResult })`). This describes what actually
-happens in each browser, verified against the SDK's own detection code (`sdk/src/pushSupport.ts`'s
+happens in each browser, checked against the SDK's own detection code (`sdk/src/pushSupport.ts`'s
 `detectPushSupport()`), not written from general knowledge of the Web Push spec. If this doc and the code
 ever disagree, trust the code and tell us — this file is a description of it, not the other way round.
 
@@ -10,21 +10,26 @@ Web Push (the underlying browser API this SDK uses) needs three things together:
 `PushManager` API, and the `Notification` API. A browser that is missing any one of them cannot receive push
 at all, and no amount of configuration on your side changes that.
 
-## Supported today
+## Which browsers
 
-| Browser | Platform | Support |
-|---|---|---|
-| Chrome, Edge, Firefox | Windows, macOS, Linux | Full. No special handling. |
-| Chrome, Firefox | Android | Full, by the same Push/Notification APIs as desktop. (Verified against the spec and vendor docs, not against real device traffic — see "Not verified" below.) |
-| Safari | macOS (Safari 16+) | Full, treated the same as the other desktop browsers. |
-| Safari | iOS / iPadOS, 16.4+ | **Only once the site has been added to the Home Screen.** Regular tabs in mobile Safari, even on 16.4+, cannot receive push. See below. |
+"Seen" means a real notification on a real device, with a date in `docs/quality/device-list.md`. "By the vendor's documents" means nobody
+has tried it with Messign yet.
 
-## Not supported, full stop
+| Browser | Platform | Support | Seen |
+|---|---|---|---|
+| Chrome | macOS | Yes | 2026-12-27, Mac, Chrome 159 |
+| Firefox | macOS | Yes | 2026-12-27, Mac, Firefox 146 |
+| Safari 16+ | macOS | By the vendor's documents | not yet |
+| Chrome, Edge, Firefox | Windows, Linux | By the vendor's documents | not yet |
+| Chrome, Firefox, Samsung Internet | Android | By the vendor's documents | not yet |
+| Safari | iOS / iPadOS 16.4+ | By Apple's documents, **only once the site is on the Home Screen**. A normal tab cannot receive push. | not yet |
+
+## Not supported
 
 | Browser | Platform | Why |
 |---|---|---|
 | Safari | iOS / iPadOS, below 16.4 | Apple did not ship Web Push on iOS before 16.4. No workaround exists, Home Screen install included. |
-| Chrome, Firefox, Edge, or any other browser app | iOS / iPadOS, any version | Every browser on iOS — regardless of its own name or engine on other platforms — runs on Apple's WebKit and Apple's own Safari UI restrictions. None of them expose `PushManager`, ever. "Use Chrome instead of Safari" is not a fix on iOS. |
+| A tab of Chrome, Firefox, Edge or another browser | iOS / iPadOS | They use Apple's engine, and a normal tab has no push. Since 16.4 Apple lets other browsers add a site to the Home Screen too, and it then opens as the same kind of web app (webkit.org/blog/13878). Messign gives the steps only in Safari and answers `unsupported` elsewhere; we have not tried the other way. |
 | Any browser | Any OS | An in-app / WebView browser (a link opened inside Instagram, an email client, etc.) never has a real Service Worker scope to register against. Treat these the same as "unsupported" — there is no detection trick that turns one into a real browser tab. |
 
 The practical takeaway for a Turkish e-commerce site: a visitor on an iPhone who opens your site from Instagram's
@@ -43,7 +48,8 @@ prompts for permission on page load). `onResult` receives one of:
 | `unsupported` | No path to push on this browser at all (any non-Safari iOS browser, an in-app browser, an old desktop browser). | Hide or disable the subscribe control; don't show a generic error. |
 | `permission_denied` | The visitor's own browser-level notification permission is denied. | A message to re-enable it in browser settings — the SDK cannot re-prompt. |
 | `consent_required` | Messign's own `website_marketing` consent is not currently granted. | Show your consent banner/preference center; this is independent of the browser permission above. |
-| `visitor_required` | No visitor identity is stored yet (consent was granted but the visitor record hasn't landed). Rare in practice once `init` has run. | Retry shortly, or treat like `error`. |
+| `visitor_required` | No visitor could be created. `pushSubscribe` creates one itself after consent, so this means the server refused (`WEBSITE_VISITOR_ISSUANCE` is not `on`) or could not be reached. | Retry shortly, or treat like `error`. |
+| `test_mode` | The website is in test mode and this browser is not a test browser. No permission prompt was shown. | Nothing, or hide the control. It works for everyone once the website is live. |
 | `error` | Something else failed (network, the server, an unexpected browser rejection). | A generic retry message. |
 
 `Messign('pushStatus', { onResult })` reports the same `supported` value (`'supported' | 'needs_home_screen_install' | 'unsupported'`) up front, plus the live browser `permission` and whether an active subscription already exists — useful for deciding whether to show a subscribe button at all before the visitor clicks anything.
@@ -61,6 +67,10 @@ share of traffic) needs their own iOS-version check on top of this result — th
 precise enough for that one edge. This is a real, named limitation of the current detector, not an oversight
 to design around silently.
 
+Since PX-08 (ADR-048) pop-ups do look at the version: `homeScreenAppWorks` reads it from Safari's own part of the user agent, and
+checks up to iOS 18 that the site is set up as an app. A pop-up that offers notifications does not show where the steps would not help.
+`pushSubscribe` from a shop's own button still answers `needs_home_screen_install` in every case.
+
 ## What this SDK does not promise
 
 - **Identical rendering.** Chrome, Firefox and Safari each render notification icon, image and action buttons
@@ -70,13 +80,15 @@ to design around silently.
   (a 200/201 from FCM, Mozilla's push service, or Apple's). Whether the visitor's device actually displayed
   the notification — the OS was off, Do Not Disturb was on, the browser was uninstalled — is never knowable
   from the server side. This is a limit of the Web Push protocol itself, not a Messign gap.
-- **Click tracking.** Not built yet (tracked separately in the architecture doc). A delivered count is
-  available; a click count is not, today.
+- **Click tracking.** Clicks are counted (7.1), and so are "reached the browser" and "closed" (ADR-040), with a current
+  worker file. None of it says that a person saw the notification.
 
-## Not verified against real traffic
+## Next to a shop's own service worker
 
-Everything above about Safari/iOS behavior is checked against Apple's own published developer documentation
-and current public sources, and the desktop/Android behavior is well-established, spec-level support — but
-none of it has been run against real visitor devices on a live Kitapyurdu or Lilyana installation yet (this
-platform is still in local development with no live tenants). Treat the Android row, in particular, as
-"should work, by the spec" rather than "seen working," until a real pilot proves it.
+Messign's file works in its own place, `/messign-push/`, so a shop's own service worker (an app, offline pages, another push tool) stays
+as it is (ADR-053, tried in real Chrome and Firefox on 2026-12-27). The file itself is still at `/messign-push-sw.js`.
+
+## What was really seen
+
+`docs/quality/device-list.md` has the dates, the devices and the steps for the ones that are missing. No real shop's visitors have
+received a push yet; messign.com is the only live site.

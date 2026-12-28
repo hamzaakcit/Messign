@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'crypto';
 import pg from 'pg';
-import { runMigrations } from '../../migrations/runner.js';
+import { migrateInTurn } from '../engage/helpers/roleLock.js';
 
 const adminUrl = process.env.ENGAGE_TEST_ADMIN_URL;
 
@@ -82,7 +82,7 @@ describe.skipIf(!adminUrl)('AI metering and budget (real Postgres)', () => {
     process.env.ANTHROPIC_API_KEY = 'test-anthropic-key';
     process.env.OPENAI_API_KEY = 'test-openai-key';
     delete process.env.LITELLM_URL;
-    await runMigrations({ connectionString: adminUrl!, log: () => undefined });
+    await migrateInTurn({ connectionString: adminUrl!, log: () => undefined });
     pool = new pg.Pool({ connectionString: adminUrl, max: 3 });
     for (const m of ['log', 'info', 'warn', 'error'] as const) spies.push(vi.spyOn(console, m).mockImplementation(() => undefined));
     metering = await import('../../services/ai/metering.js');

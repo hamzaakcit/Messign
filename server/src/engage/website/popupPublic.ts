@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
+import { requestJourneyTick } from '../journeys/journeyJob.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
@@ -17,6 +18,7 @@ import {
   classifyDevice, evaluateAudienceRuleForRequest, globToLike, type AudienceRule, type DeviceType, type PopupAudienceContext,
 } from './pushAudience.js';
 import { setWebsiteCors } from './publicCors.js';
+import { requestAudience } from './siteAudience.js';
 import { WebsiteError } from './errors.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
 import { stripEditorOnlyFields, type PopupNode } from './popupSchema.js';
@@ -36,7 +38,9 @@ function stripDesignDocumentNames(value: unknown): unknown {
 }
 
 /**
- * GET /api/engage/website/v1/popup-campaigns (Phase 8C, extended in Phase 8G). Interactions (impressions,
+ * POST /api/engage/website/v1/popup-campaigns (Phase 8C, extended in Phase 8G). A read, but the page address and the
+ * visitor token belong in the body: a query string ends up in access logs. GET with the same names in the query still
+ * answers copies of the script from before that change. Interactions (impressions,
  * clicks, dismissals, opens, step transitions) all reuse the existing generic events pipeline from the SDK
  * side (`popup.ts`'s `reportEvent` → `enqueueEvent` → POST /events), per "do not introduce a parallel
  * analytics system without architectural justification." There is nothing else for the server to do for
@@ -175,7 +179,7 @@ interface RequestContext {
  * the first one it is able to mount. Which variant within a campaign a given visitor sees is a client-side
  * decision (the SDK's `pickVariant`, from this same `variants` array) — the server's job here is only to
  * say which variants are currently in play and in what relative proportion. */
-async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<EligibleCampaign[]> {
+async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): Promise<{ eligible: EligibleCampaign[]; pushAskAgainDays: number }> {
   return withEngageTenant(site.organizationId, async (c) => {
     const visitor = ctx.visitorToken ? await resolvePopupVisitor(c, site, ctx.visitorToken) : null;
     const r = await c.query<{
@@ -231,7 +235,9 @@ async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): P
       if (campaign.variants.length === 0) continue;
       if (await evaluateAudienceRuleForRequest(campaign.audienceRule, audienceCtx)) eligible.push(campaign);
     }
-    return eligible;
+    const inst = await c.query<{ days: number }>(
+      `SELECT push_ask_again_days AS days FROM engage.website_installations WHERE organization_id = $1 AND id = $2`, [site.organizationId, site.installationId]);
+    return { eligible, pushAskAgainDays: inst.rows[0]!.days };
   });
 }
 
@@ -249,16 +255,20 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
     if (gate) return void send(res, gate);
     if (!allowPopupFetchInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
-    const rawVisitorToken = typeof req.query.visitorToken === 'string' ? req.query.visitorToken : undefined;
+    // In test mode only an enrolled test browser is served. Nothing to show is an ordinary answer, not an error.
+    if (await requestAudience(site, req) === 'none') return void send(res, { status: 200, body: { campaigns: [] } });
+
+    const sent = (req.method === 'POST' ? req.body ?? {} : req.query) as { url?: unknown; referrer?: unknown; visitorToken?: unknown };
+    const rawVisitorToken = typeof sent.visitorToken === 'string' ? sent.visitorToken : undefined;
     const ctx: RequestContext = {
-      currentUrl: sanitizeContextString(req.query.url),
-      referrer: sanitizeContextString(req.query.referrer),
+      currentUrl: sanitizeContextString(sent.url),
+      referrer: sanitizeContextString(sent.referrer),
       device: classifyDevice(req.header('user-agent')),
       visitorToken: rawVisitorToken && looksLikeVisitorToken(rawVisitorToken) ? rawVisitorToken : null,
     };
 
-    const rows = await loadEligibleCampaigns(site, ctx);
-    const campaigns = rows.map((row) => ({
+    const { eligible, pushAskAgainDays } = await loadEligibleCampaigns(site, ctx);
+    const campaigns = eligible.map((row) => ({
       campaignId: row.campaignId,
       trigger: row.trigger,
       frequencyCaps: row.frequencyCaps,
@@ -269,7 +279,7 @@ export async function handleFetchPopupCampaigns(req: Request, res: Response): Pr
         variantId: v.variantId, trafficWeight: v.trafficWeight, versionId: v.versionId, format: v.format, designDocument: stripDesignDocumentNames(v.designDocument),
       })),
     }));
-    send(res, { status: 200, body: { campaigns } });
+    send(res, { status: 200, body: { campaigns, pushAskAgainDays } });
   } catch (err) {
     logInfo('website popup campaigns fetch', { result: 'error' });
     if (!res.headersSent) send(res, codeReply(500, 'Request failed', 'error'));
@@ -307,7 +317,8 @@ async function loadPreviewDraft(
  * requires `token` to verify against this exact campaign/organization/installation — the SDK on the real
  * page has no admin session, only this token, minted a moment ago by `createPopupPreviewLink`
  * (popupCampaigns.ts) from the dashboard. Always serves the current draft, whatever `status` the campaign
- * is in — eligibility, trigger, audience and frequency caps are all deliberately bypassed; this is a
+ * is in and whatever mode the website is in — eligibility, trigger, audience, test-browser enrollment and
+ * frequency caps are all deliberately bypassed; this is a
  * design-fidelity check, not a dry run of real serving logic (that logic already has its own tests).
  */
 export async function handleFetchPopupPreview(req: Request, res: Response): Promise<void> {
@@ -368,11 +379,20 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     if (gate) return void send(res, gate);
     if (!allowPopupLeadInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
-    const body = (req.body ?? {}) as { visitorToken?: unknown; versionId?: unknown; fields?: unknown };
+    // Same audience as the fetch: whoever is not shown a pop-up cannot answer one. A test browser's answer is saved like
+    // any other, so the whole path, up to the customer record, can be checked before going live.
+    if (await requestAudience(site, req) === 'none') return void send(res, codeReply(403, 'This website is in test mode', 'test_mode'));
+
+    const body = (req.body ?? {}) as { visitorToken?: unknown; submissionId?: unknown; versionId?: unknown; fields?: unknown };
     const rawVisitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
-    if (!looksLikeVisitorToken(rawVisitorToken)) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
-    const visitor = await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken));
-    if (!visitor) return void send(res, codeReply(400, 'A visitor token is required', 'visitor_required'));
+    const visitor = looksLikeVisitorToken(rawVisitorToken)
+      ? await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken))
+      : null;
+    // Most pages have no visitor token, and one can expire or be withdrawn. The answers are saved either way: then the
+    // submission id is what keeps a retry from saving them twice.
+    const submissionId = typeof body.submissionId === 'string' && UUID_RE.test(body.submissionId) ? body.submissionId.toLowerCase() : null;
+    const submitter = visitor ? { visitorId: visitor.id } : submissionId ? { submissionId } : null;
+    if (!submitter) return void send(res, codeReply(400, 'A submission id is required', 'submission_required'));
 
     if (typeof body.versionId !== 'string' || !UUID_RE.test(body.versionId)) {
       return void send(res, codeReply(400, 'A versionId is required', 'invalid'));
@@ -388,7 +408,8 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
 
     const spec = leadSpecFor(live.document);
     const validated = validateLeadFields(spec, rawFields as Record<string, unknown>);
-    const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, visitor.id, validated);
+    const result = await recordPopupLead(site.organizationId, site.installationId, campaignId, live.versionId, submitter, validated);
+    if (result.started) requestJourneyTick();
     send(res, { status: 200, body: { leadId: result.leadId, created: result.created } });
   } catch (err) {
     if (err instanceof WebsiteError) return void send(res, codeReply(err.status, err.message, err.code));

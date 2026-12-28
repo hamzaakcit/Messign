@@ -2,12 +2,340 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)
+- **Why:** it ended on 2027-01-04, and from that day every pull request would fail its security check. It was real: one 1 MB request could cost about 280 MB of server memory.
+- **Done:** zod 4 in server and client. API clients and the screens see the same error messages, defaults and accepted values as before. This was checked with 91 tests and with about 112,000 generated inputs run on both versions. The few differences are listed in section 7 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Found:** a deeply nested journey or segment condition can still use a lot of memory (423 MB for a 310 KB request; worse before this change). It needs its own fix: WP-31f, proposed.
+- **Owner steps:** merge this pull request before 2027-01-04 (PR 237 is already merged). After the merge, check that the server was redeployed.
+- **Not done:** the forms of the old CRM and employee screens were not clicked through in a browser.
+- No migration, no new setting.
+
+## 2026-12-28 · What a real iPhone showed (PX-14)
+- **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
+- **Done:** (1) The first press on "Turn on notifications" now brings iOS's question; before, a new visitor had to press twice (ADR-054). (2) The steps for "Add to Home Screen" name the buttons of iOS 26 and iOS 27. (3) messign.com has a phone icon, the short name "Messign" and a web app manifest, so notifications can also work there from iOS 16.4.
+- **Not done:** the first press is proved by tests that act like an iPhone, not yet by an iPhone. Safari on a Mac, iPad, Android and Windows are still not checked.
+- **Next:** once live, remove and add the icon on the iPhone and press once.
+- No migration, no new setting.
+
+## 2026-12-28 · 15 of 16 accepted security warnings fixed before they expire (WP-31c, WP-31d)
+- **Why:** all 16 entries in `audit-accepted.json` ended on 2027-01-04. From that day every pull request would fail its security check.
+- **Done:** puppeteer 26, sharp 0.35, adm-zip 0.6, react-router 7, a newer `ws`, and `image-size` 2 forced under `pptxgenjs`. PDFs, pictures and a slide deck were compared before and after: no visible difference. Details in section 6 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Left:** zod (WP-31a). It is real: one 1 MB request from a signed-in user or an API key can cost about 280 MB of memory. It needs its own session.
+- **Owner steps:** migrate zod before 2027-01-04, or approve a new date (2027-01-31 proposed). Check that the Railway build uses Node 22.12 or newer (`engines` now says so). After the merge, check that the server was redeployed. Have a look at one PDF of each kind.
+- **Not done:** PDFs not tried on the Linux server.
+- No migration, no new setting.
+
+## 2026-12-27 · Notifications work next to a shop's own service worker, and a dated device list (PX-14)
+- **Why:** the documents called browsers supported that nobody had tried.
+- **Found:** on a shop with a service worker of its own (an app, another push tool), Messign and the shop pushed each other out. The push service took our notification, and no visitor saw it.
+- **Done (ADR-053):** Messign's notification file has its own place, so both work. A subscriber who was lost this way is moved on the next visit. Tried with real notifications in Chrome 159 and Firefox 146 on a Mac: `npm run push:real`. All 30 ready-made pop-ups, a form and the consent bar pass in the engines of Chrome, Firefox and Safari, and at Android and iPhone sizes: `npm run test:browsers`. `docs/quality/device-list.md` says what was seen, where and when.
+- **Owner step:** the five-minute steps in that list on Safari, an iPhone, an Android phone and Windows.
+- **Not done:** those devices. The two commands are not part of CI: one needs the network, the other two more browsers.
+- No migration, no new setting.
+
+## 2026-12-27 · The journey report names no result by chance (WP-21, after PX-13)
+- **Why:** the report said "The journey helped" for 3 orders of 10 against 0 of 10, which chance alone brings one time in five.
+- **Done (ADR-051, ADR-014):** "helped" and "did worse" now come from the exact test, and only when chance would bring such a difference less than 1 time in 100. Otherwise the report says "Not enough data yet". The 95% interval stays, as information. The results of a campaign with a held-back share use the same report.
+- **Good to know:** a report that named a result before can now say "Not enough data yet". The figures are the same, only the bar is higher.
+- **Open:** the pilot's success threshold in `90-day-roadmap.md` still says "95% interval excludes 0". That was agreed as a goal, so it was not changed here.
+- No migration, no new setting.
+
+## 2026-12-27 · Two texts in one push, and no winner by chance (PX-13)
+- **Why:** nobody could find out which text works better, and the pop-up test showed percentages without saying whether they mean anything.
+- **Done (ADR-051):** a push can carry a second text. Part of the audience gets one or the other by lot, and some hours later the rest gets the better one. If the figures do not show a better one, the screen says "not enough data" and the rest gets both. Before sending, the composer says how big a difference a test of that size can show. "Write with AI" can fill both texts. Pop-up results now say whether a variant is clearly better, also before a winner is declared.
+- **Found:** the journey report's check (WP-21) calls 3 of 10 against 0 of 10 a difference. PX-13 uses an exact test; the report still has the old one.
+- **Owner step:** migration 180 before the merge.
+- **Not done:** not tried with a real push service or a real audience.
+- Next: PX-14 (real phones and browsers). PX-10 and PX-12 wait for a shop that sends cart and order events.
+
+## 2026-12-27 · A pop-up sign-up gets a code by email, and a reminder (PX-11, WP-43)
+- **Why:** a pop-up collected addresses the shop could not email, without saying so, and showed the same code to everybody.
+- **Done (ADR-050):** a new form box asks for permission to send marketing emails; the words, the pop-up version and the time are kept. Each sign-up says whether it can be emailed, or why not. The shop puts in its own single-use codes, and each customer gets one. One button on the pop-up's results prepares the emails and the journey as drafts: the code, then a reminder some days before it ends; an order stops it. Journeys have a new start, "Someone sends the form of a pop-up", and two new steps.
+- **Owner step:** migration 179 before the merge, after 178.
+- **Open:** the legal check of the box and the conditional code (D-19). Published pop-ups need the new box added before they give permission. Messign does not report new permissions to İYS.
+- **Not done:** no email was sent through a real provider; no shop has checked a code.
+- Next: PX-13 or PX-14 (PX-10 and PX-12 wait for a shop that sends cart and order events).
+
+## 2026-12-27 · One shop's campaign no longer holds up another shop's cart reminders (WP-45)
+- **Why:** the journey tick handled one customer after another. A campaign to a whole large shop kept it busy for about an hour, and new carts of every other shop waited for their turn.
+- **Done (ADR-052):** the tick works on 4 customers at once, and shops take turns. Inside a shop, a cart reminder goes before a campaign, also when the campaign is already running. New events come in while the tick works, instead of waiting for the next one. When the server shuts down, the tick finishes what it has begun and starts nothing new.
+- **Measured** (`docs/quality/journey-tick-wp45.md`): a campaign to 82,669 customers is through in 13 minutes with the database about 1.7 ms away (was 66, calculated), and in 3 with the database beside it. Another shop's new cart is picked up after about half a second (was over half a minute). Nobody got the campaign twice.
+- **Owner step:** migration 181 (one index, one function), before or after the deploy: the old and the new server both run with and without it. The engage role now uses up to 16 connections per server (was 10), so up to 32 during a deploy; the hosted database must allow that.
+- **Not done:** nothing measured on Railway, and two servers under load only tested, not measured. Sending is now what decides when a large campaign is finished: about 1 hour 45 minutes at 14 a second.
+- Next: WP-44, or PX-13 / PX-14.
+
+## 2026-12-27 · Every new subscriber can get a welcome push (PX-09)
+- **Why:** someone who turned notifications on heard nothing until the next campaign, and a journey could not push.
+- **Done (ADR-049):** a card on the Push screen switches on a welcome push, with a Turkish or English text to start from. In Journeys there is a new start, "Someone subscribes to notifications", and a step "Send a push", so it can become several pushes with days between them. Quiet hours, the weekly limit, consent and the send switches count as for a campaign. The journey shows how far each push came.
+- **Different from the roadmap:** a push step works only in a journey that starts with a subscription, not next to email and WhatsApp in a customer's journey. Which browser is a customer's is known only from an address someone typed in a form, so a stranger could get notifications about that customer.
+- **Owner step:** migration 178 before the merge.
+- **Not done:** not tried with a real push service; subscribers from before it is switched on get no welcome.
+- Next: PX-11 (PX-10 waits for a shop that sends cart and order events).
+
+## 2026-12-27 · The İYS test that failed now and then (WP-31e, fifth cause)
+- **Why:** "an imported opt-out that was already older than the limit ... is history" failed once in a full run: the opt-out stayed pending.
+- **Cause, a mistake in the test and not in the product:** the test's clock is cut to whole milliseconds, the database stamps the opt-out in microseconds. When both fell in the same millisecond, the opt-out looked not due yet and the push left it for the next run. Repeating the same steps 1,500 times missed 604; with the corrected clock 0 of 3,000.
+- **Fixed:** the clock of this test file is rounded up, never down. This covers every test in the file that reports opt-outs.
+- **On the live site:** an opt-out recorded in the very same millisecond as a run waits for the next run, ten minutes later. The limit is three business days, so nothing was changed there.
+- **Checked:** the file 12 times beside 45 other engage files, without a failure. In the full server suite it passed, but the push test for "too fast" failed; pull request 226 has fixed that since. The other causes are fixed in pull request 229.
+- No migration, no new setting.
+
+## 2026-12-26 · How a shop with 100,000 customers behaves, and what breaks first (WP-32)
+- **Why:** the likely first shop is large, and nothing had been tried at that size.
+- **Done:** two scripts fill and measure a throwaway local database (`npm run engage:load-fill`, `engage:load-bench`): 100,000 customers, a million events, 50,000 of them in a journey, two small shops beside it. Report: `docs/quality/performance-baseline-wp32.md`.
+- **Fixed on the way:** starting a campaign to 83,000 customers takes 8 seconds (was 78). The customer list opens in 5 ms (was 275). 500 events are stored in one statement. One website carries about twice as many page views. A product view no longer wakes every journey its customer is in.
+- **What breaks first:** the journey tick. A campaign to a whole large shop keeps it busy for about an hour (calculated), and other shops' cart reminders wait behind it. Proposed as WP-45, before the first large shop. WP-44, 46 and 47 are smaller.
+- **Correct:** in everything that was run, nobody was written to twice and nobody without consent was.
+- **Owner steps:** migration 176 (two indexes; before or after the deploy, both servers run with and without it). Before a large shop goes live: the website limits from the report, checked against the shop's analytics.
+- **Not done:** nothing measured on Railway or with a real provider.
+
+## 2026-12-26 · Where visitors stop on the way to notifications, and subscriptions that stay alive (PX-08)
+- **Why:** the Push screen said nothing about those who did not subscribe, two pop-ups could ask the same visitor, an iPhone got no offer, and a subscription that the browser replaced was lost.
+- **Done (ADR-048):** a new card on the Push screen shows who saw the offer, pressed the button and subscribed, and where the others stopped, per pop-up. After closing an offer a visitor is left alone by every pop-up for 14 days (can be changed). On an iPhone or iPad the pop-up shows the steps for the Home Screen, only where they help. A replaced or ended subscription renews itself, in the background or at the next visit.
+- **Owner step:** migration 177 before the merge. Shops with their own copy of `messign-push-sw.js` should replace it; an older one keeps working.
+- **Not done:** not tried on a real iPhone, and no real browser has replaced its subscription in a test (PX-14). Refusals from before today were not reported, so those browsers show as "nothing more was reported".
+- **Found, not fixed:** a campaign that already waits for the end of the quiet hours keeps waiting when quiet hours are switched off.
+- Next: PX-09.
+
+## 2026-12-27 · Server tests that failed now and then (WP-31e)
+- **Why:** server tests failed now and then without a mistake in the change being tested, so a red run said little.
+- **Causes and fixes:**
+  1. The events rollup test also handled shops of other test files, which were being deleted at that moment. It now handles only its own (`onlyOrganizations`). The rollup also logs why a shop failed: the database's code and the rule's name, no data.
+  2. Migration 111 changes a role, and roles belong to the whole Postgres server. Two test files doing that at once failed. They now take turns (`helpers/roleLock.ts`). No migration file was changed.
+  3. The push "too fast" test, and emptied push tables that Postgres planned badly for: fixed in PR 226, together with a push campaign that slowed down up to half a second too late.
+- **Checked:** the three test files six times beside 40 others without a failure; the full server suite on fresh databases.
+- No migration, no new setting.
+
+## 2026-12-26 · Push campaigns reach a big audience in minutes (after PX-07)
+- **Why:** push went out at 50 per shop per minute, one at a time. 1,240 subscribers took 25 minutes, and of an audience above about 72,000 the rest was dropped as a day late.
+- **Done (ADR-047):** the server now sends for 50 of every 60 seconds, up to 100 at a time, and shares its time between the shops. Consent, quiet hours and the weekly limit are still decided right before each send.
+- **Measured (local, stand-in for the push service):** 100,000 subscribers all got theirs in 157 seconds of sending, so a little over 3 minutes in real time. None was dropped, none went out twice. The old job sent 50 in a run. Numbers: `docs/quality/push-pace.md`.
+- **Found and fixed:** a server that stopped in the middle of a campaign made up to 50 people get it twice. Now nobody gets it twice; after a crash up to 100 may get nothing, and the campaign counts them under "Not sent".
+- **Changed:** after pausing, cancelling or switching off, up to 100 notifications that are already on their way still leave (before: up to 50 after a pause, 1 after a switch).
+- **Owner step:** migration 175 before the merge, after 174. The live server runs unchanged on it.
+- **Not done:** not tried on Railway or with real push services.
+
+## 2026-12-26 · Push leaves people in peace: quiet hours and a weekly limit (PX-07)
+- **Why:** a campaign went out at any hour, and nothing stopped ten in a week. People then block notifications for good.
+- **Done (ADR-046):** nothing arrives from 22:00 to 09:00 on the visitor's own clock, and one subscriber gets at most three campaigns in seven days. Both can be changed per website on the Push screen. Before sending, the screen says how many are left out and how many get it in the morning; the campaign shows both afterwards. A scheduled campaign can go out at the same hour on each visitor's own clock.
+- **Found and fixed, in a pull request of its own:** when several visitors arrived at the same moment and one turned notifications on, requests ended with a 500. Eight at once: most failed. Now none.
+- **Owner step:** migration 174 before the merge.
+- **Found, not fixed:** push goes out at 50 per shop per minute, and what is a day late is dropped. An audience above about 72,000 would not be reached in full.
+- **Not done:** subscribers from before today have no time zone of their own; for them the shop's counts.
+
+## 2026-12-26 · A push composer instead of a form (PX-06)
+- **Why:** the form asked for picture addresses and an "action id", sent to everyone without a question, and could not keep an unfinished text.
+- **Done (ADR-045):** write with AI (three texts to choose from), icon and picture from the library, up to two buttons with a label and a page of their own, previews for Mac, Windows, Android and iPhone that leave out what the device leaves out, drafts, and "Send to 1,240 subscribers now?" before anything goes.
+- **Worker file:** a button opens its own page only with the current `messign-push-sw.js`. An older one opens the page of the notification.
+- **Also:** the countdown in the pop-up editor says "5 gün" for a Turkish pop-up, and the settings line of a pop-up says "not again for 3 days" instead of "4320 minutes apart".
+- **Not done:** the AI texts are not tried with the real model yet, and the notification itself is not tried on real devices with the new buttons.
+- No migration, no new setting. Next: PX-07 (quiet hours and a weekly limit; needs a decision and a migration).
+
+## 2026-12-26 · Sending is faster and shared fairly between shops (WP-42)
+- **Why:** all shops together sent at most 200 messages a minute, so 100,000 took over 8 hours and one shop's campaign delayed another shop's cart reminder.
+- **Done (ADR-044):** the server now sends for 50 of every 60 seconds and shares its time between the shops. Transactional messages go first, then journeys, then campaigns. Each account has its own speed limit. Numbers: `docs/quality/sending-pace-wp42.md`.
+- **Measured:** a cart reminder behind 2,000 campaign messages leaves after 0.03 seconds instead of about 10 minutes. At SES's 14 a second, 100,000 messages need about 2.5 hours (calculated).
+- **Found and fixed:** a shop with sending off and 200 or more waiting messages stopped sending for every other shop. A message could go out twice when writing down its result failed.
+- **Changed:** when a kill switch is pressed, up to 6 messages already being handed over still leave (before: 1).
+- **Owner steps:** migration 173 before the merge; the live server runs unchanged on it. Then `max_per_second` on every real SES account: without it, it sends 1 a second.
+- **Not done:** no test on Railway or with a real provider; WP-32 (performance baseline) is still to do.
+
+## 2026-12-26 · Templates you can see, in Turkish and English (PX-05)
+- **Why:** the gallery was a list of texts. The templates behind it were plain, English only, opened for everyone on every page, and their buttons led to example.com.
+- **Done (ADR-043):** every card draws the real pop-up in the shop's own look, on a computer or a phone. All 20 are redrawn, and 10 are new for shopping days in Türkiye, the next one first. Each brings a moment, an audience and limits that fit its goal, in words on the card, and says what is only an example.
+- **Fixed on shop sites:** an embedded form in the place the shop made for it stayed empty, since the first version. "Step 1 of 2" is now "Adım 1 / 2" on Turkish pages. A full-screen pop-up has a readable column instead of fields as wide as the screen. A small corner box is at least 300 pixels wide, so its title stays clear of the close cross.
+- **Checked:** all 30 in both languages at three screen widths in a real browser: nothing cut off, nothing under the close cross.
+- **Not done:** photographs in templates (needs a licence decision).
+- No migration, no new setting. Next: PX-06 (push composer).
+
+## 2026-12-26 · API keys for a shop without hand-made HTTP (WP-41)
+- **Why:** a shop needs a key to send cart and order events. Making one was the only step of the onboarding kit that needed a hand-made HTTP call.
+- **Done:** `npm run engage:api-key -- create|list|revoke --org <uuid>`, from the operator's terminal. A new key is shown once; the list never shows a key; a revoked key is refused from its next request on. The audit log names the script. The HTTP call still works and uses the same code.
+- **Kit:** `shop-events.md` section 1 and checklist step 9c use the script, and say how to change a key.
+- **Not done, on purpose:** a Settings screen. A shop's admin still asks the operator for a key.
+- No migration, no new setting.
+
+## 2026-12-26 · The editor shows the pop-up as visitors see it
+- **Why:** after "Use this design" the editor cut the pop-up off at the right, showed 00:00:00 for the countdown, put form fields on one line and the close cross at the bottom. Only the preview was right.
+- **Done:** the editor's canvas uses the website's own style sheet for pop-ups, so the two cannot drift apart. The page is drawn smaller when the window is narrow, so nothing is cut off. A selected part has a blue frame. Settings for phone and tablet show in those views; a part hidden there stays faintly visible.
+- **Checked:** a browser test compares every part of a pop-up with all components, in five formats, on computer and phone, between the editor and the preview: the same place and size within 1.5 pixels.
+- **Also:** the phone in the preview was 2 pixels too narrow. The close cross of an embedded form now stays in the form on shop sites.
+- **PX-04 tried live with the real AI:** three different designs in under three seconds, and three changes in words did what they asked for.
+- No migration, no new setting.
+
+## 2026-12-26 · AI makes three pop-ups to choose from, and changes them in words (PX-04)
+- **Why:** "Write with AI" gave one design, take it or start again. Without an offer in the description it was plain text on one colour.
+- **Done (ADR-042):** one description gives three different designs next to each other, for computer and phone. A person picks one and says what to change ("make it darker", "add a countdown until 31 December"), can undo each change, and only "Use this design" saves it as a draft.
+- **Designs:** a new layout where the main colour fills the pop-up; without an offer the title stands on the coloured part; a running countdown in the language of the page.
+- **Also fixed on shop sites:** in the small corner box the close cross lay on top of the title.
+- **Not done:** pictures made by AI, which wait for the owner's budget decision.
+- No migration, no new setting. Next: PX-05 (templates).
+
+## 2026-12-25 · Business-start dry run: is the kit enough? (WP-34)
+- **Why:** before a real shop starts, somebody who has never seen the code must be able to set one up with the kit alone.
+- **Done:** a new synthetic shop was set up from zero on a local database, up to a campaign, an unsubscribe, a consent bar in two languages and a pop-up. Nothing was sent to anyone. Times, evidence for pilot gates 4 to 8 and what is left: `docs/quality/business-start-dry-run-wp34.md`.
+- **The kit was not enough; now it is, for email.** New parts for shop events and for the website; order of steps, variables and limits corrected.
+- **Fixed, found on the way:** "Turn sending on" could never be pressed, so no shop could start; the cart simulator failed every message; the import did not count skipped consents.
+- **Good to know:** all shops together send at most 200 messages a minute, and a pop-up sign-up gives no permission to send email.
+- **Proposed:** WP-41 (API keys without hand-made HTTP), WP-42 (sending pace), WP-43 (from sign-up to email permission).
+- **Also:** WP-31b (xlsx to ExcelJS) was already done; the backlog says so now.
+- **Owner steps:** time the kill switch on Railway; a real domain and email account; the push checklist on real devices.
+- No migration, no new setting.
+
+## 2026-12-25 · New pop-ups start in the shop's own look (PX-03)
+- **Why:** every new pop-up started plain, and "Write with AI" had to be told the brand each time.
+- **Done (ADR-041):** Website → Setup has "Your look". It reads the home page and proposes colours, font, corners, logo and icon; a person checks and saves them. Blank pop-ups, templates and "Write with AI" start with it, new push campaigns with the icon. A brief that describes another look still wins. Pop-ups that exist do not change.
+- **Found and fixed:** proving a domain with the file could not work on Node 20 or newer, for any website. The DNS way was not affected. Nobody had reported it.
+- **Owner step, before the merge:** migration 172. It adds one empty column; the live server runs unchanged on it.
+- **Tried on real home pages:** Kitapyurdu, D&R, Idefix, Trendyol, Madame Coco, Penti and messign.com gave usable colours. Lilyana's page gave none, and logos are often missing: both can be filled in by hand.
+- **Not done:** templates only take the colours, font and corners; their layouts are PX-05. The AI's choices with a saved look are not tried with the real model yet.
+
+## 2026-12-25 · Push says what reached the browser, and helps when nobody saw it (PX-02)
+- **Why:** "Accepted 100%" read as "seen" while the Mac hid the notification.
+- **Done (ADR-040):** the notification file reports "received" and "closed". A campaign shows Sent, Reached the browser, Clicked, Closed without a click. After a test the screen follows the browser, asks "Did you see it?", and explains what to switch on for Mac, Windows, Android and iPhone.
+- **Not claimed:** that a person saw it. No browser can report that.
+- **Owner step, before the merge:** migration 171. It adds two small tables; the live server runs unchanged on it.
+- **Shops** that host the notification file must replace it to get the new figures. messign.com gets it with the deploy.
+- **Checked:** the notification file in real Chromium: silent without permission and with an older server, one report with the new one. Not on Safari, Firefox or real phones (PX-14).
+
+## 2026-12-25 · Plan for pop-ups and push, and AI pop-ups that look designed (PX-01)
+- **Plan:** `popup-push-journey-roadmap.md`, 14 packages from making a pop-up to measuring an order.
+- **"The push is not received":** it was. Google accepted it and Chrome on the Mac held it as shown; the Mac most likely hides Chrome's notifications. Our screen gives no hint of that: PX-02.
+- **Done, PX-01 (ADR-039):** pop-ups can have a coloured side or band, a picture, gradients, four fonts, text sizes and full-width buttons, all changeable in the editor. "Write with AI" chooses a layout, a large offer line, a font and colours, and takes a picture from the library. Text that could not be read is corrected.
+- **Also changes published pop-ups:** announcement bars use one line where there is room, and a window has no blue focus line around it.
+- **Checked:** ten sample designs in a real browser at computer and phone size. Then on messign.com with the real AI model: two descriptions gave two different designs, readable on computer and phone.
+- No migration, no new setting. Next: PX-02 (needs a migration).
+
+## 2026-12-25 · Request limits count each visitor, and the consent bar tries again
+- **Why:** on messign.com the consent bar and the pop-ups went missing after about twenty quick page views. All visitors shared the same few counters, because the server counted Railway's address instead of theirs. Sign-in tries were shared the same way.
+- **Done:** every limit per address uses the visitor's own address (ADR-038). The reads each page view makes have more room. The bar asks again after a refusal instead of staying away for that page.
+- **Check after the deploy:** one computer uses one counter, and a made-up `X-Real-IP` does not change it.
+- **Before a large shop goes live:** set the limits per website from measured traffic, the daily resolve limit too.
+- No migration, no new setting.
+
+## 2026-12-25 · Pop-ups keep working right after a site update (WP 8P)
+- **Why:** after a deploy that changed the pop-up code, a visitor who had been on the site in the last five minutes saw no pop-ups: the browser still had the old Messign file, which asked for a pop-up file that was gone. Every shop with Messign was affected.
+- **Done:** browsers keep the pop-up file as they keep the main one, and the site code falls back to the current pop-up file under a fixed name (ADR-028, point 7).
+- **Good to know:** the deploy that brings this fix can still have the gap once, because the files browsers hold now do not know the fallback.
+- No server change, no migration, no new setting.
+
+## 2026-12-25 · AI chooses the look of a pop-up too (WP 8O)
+- **Why:** "Write with AI" ignored "Porsche design": every draft was the same white window with a black button.
+- **Done:** the AI picks colours and corners when the description mentions a look, a style or a brand (ADR-037). Text that could not be read becomes black or white. Without such a wish the pop-up stays plain.
+- **By hand too:** a button has a colour, text colour and corner radius in the editor. A background on the root component now fills the whole pop-up instead of a box inside a white frame.
+- **Tried on messign.com with the real model:** "Porsche design" gave a black pop-up with white text, a red button and square corners.
+- No migration, no new setting.
+
+## 2026-12-25 · Consent bar in the visitor's language
+- **Why:** on the English pages of messign.com the consent bar showed only Turkish text, and it stayed Turkish when a visitor changed the language from the menu.
+- **Done:** a consent policy can hold a Turkish and an English text, published as one version (ADR-036). The bar shows the one in its language and follows the language menu. It cuts at 300 characters instead of 240, so neither messign.com text is cut.
+- **Owner step, after the deploy:** on the Messign website, publish the policy again with one text per language. Until then the bar shows the old text. Every visitor is asked to choose again, notification subscribers too. No migration and no server change.
+
+## 2026-12-25 · messign.com live; the pop-up faults found on the way (WP 8N)
+- **Live:** messign.com runs Messign: consent bar, a Turkish and an English push opt-in pop-up, and a real push received in Chrome. Set up by hand in the app; nothing in the repo.
+- **Fixed, all found by using it:**
+  - "Write with AI" failed whenever the model chose "after some time" (`trigger.afterSeconds is required`). The moments the AI can choose are now checked by the compiler against what a campaign accepts, and each one has a test.
+  - "Preview on site" never worked: the tab stayed blank (`noopener` makes `window.open` return null), and the site code ignored the link since A/B variants added a part to its token. A test now holds the server's token against the site code's check.
+  - Text typed in the editor was lost when a layer or the canvas was clicked straight after: Chrome leaves the focus in the field when something draggable is pressed.
+  - The editor's canvas showed white text on white in the dark theme, and dark buttons on a dark bar.
+  - The editor's preview was taller than the window, so a pop-up at the bottom was out of sight. It could also open empty: the pop-up was put into the frame before the frame's page had loaded.
+  - Two buttons next to each other touched, on the website too.
+- No migration, no new setting.
+
+## 2026-12-25 · Public site · Sprint 09, Solutions (first slice)
+- **Done:** a Solutions overview, three industry pages (e-commerce, fashion, beauty) and two goal pages (cart recovery, retention), in English and Turkish, noindex. One switch changes brand, picture, messages and automations together. The Experience Center has a fourth sample, a fictional knitwear brand.
+- **No server change and no migration.** Notes, claims and evidence: `docs/public-site/review/sprint-09/README.md`.
+- **Remaining:** retail, electronics, home, travel; acquisition, conversion, loyalty, social growth. They need pictures first (listed in the notes).
+- **Needs a person:** native read of the Turkish text; screen reader, real phone and Safari.
+
+## 2026-12-25 · Pop-ups and push, ready to run on messign.com (WP 8M)
+- **Why:** no shop could collect push subscribers without programming: the "Push opt-in prompt" template had no button that did anything, and no screen said what push needs.
+- **Done:** a pop-up button "Turn on notifications" (ADR-035), a real button in that template, and the push steps with the file to download in Website → Setup. messign.com can run Messign on its own public pages: it loads once the Vercel build has `VITE_MESSIGN_SITE_KEY`, and never in the signed-in app.
+- **Walked with real Chrome and a real push** on a local server: add the website, publish the consent policy, go live, accept in the bar, subscribe from the pop-up; the test notification and the campaign both arrived. The domain proof was set in the database; clicking the notification, Safari, Firefox and phones are not tried.
+- **Fixed, found on the walk:** the consent bar stayed open over the page after "Accept all"; its round button covered pop-ups in the bottom left corner; a push campaign said "Scheduled" for ever, now "Completed" when nothing is left to send.
+- **Owner steps:** four server variables and one Vercel variable (`server/.env.example`, `docs/engagement-platform/SDK.md`), the domain proof and the consent text. No migration.
+
+## 2026-12-24 · Deleting and downloading one customer's data (WP-35)
+- **Done:** on a customer's page, an admin can download everything stored about them as one file, or delete it. Deleting takes typing the customer ID (ADR-034, migration 170).
+- **After a deletion:** no engage table holds anything that says who it was. A test searches every table for the person's addresses, name, IP address, page views and form answers. Consent and message records stay without the person.
+- **Never messaged again:** the address stays blocked if it comes back by import, API or form. The customer ID is refused, so the shop's next export does not bring the person back.
+- **Good to know:** events leave with the person, so past order and conversion figures go down a little. Backups keep deleted data until they expire; after a restore, newer deletions must be repeated (runbook).
+- **For the owner and a lawyer [LC]:** which consent evidence may stay; whether a person who returns should get order messages again (today: no, and it cannot be lifted).
+- **Owner steps, in this order:** apply migration 170, then deploy.
+
+## 2026-12-24 · Pop-ups written by AI, as drafts (WP 8K)
+- **Done:** "Write with AI" in Website → Pop-ups. A description in Turkish or English becomes a draft campaign that opens in the editor. The model writes the words; our code builds the design, with our consent text and a close button (ADR-033).
+- **Refused, with the reason on screen:** answers with a number, discount code or web address that the description does not have, or with personal data. Nothing is saved then.
+- **Not verified:** the tests use a stand-in for the model. How good the Turkish texts are, and how often an answer is refused, needs a try with the real model.
+
+## 2026-12-24 · Security review of pop-ups and push (WP 8L)
+- **Fixed seven findings**, listed in `docs/quality/popup-push-security-review.md`. The two that matter most: a page-address rule with several `*` could freeze the server for every shop, and one visitor who had sent a form stopped the nightly deletion of old visitors (migration 169).
+- **Open for the owner:** a customer record from a form without a consent checkbox; what the browser keeps before consent; whole page addresses in events; request limits before a large shop goes live.
+- **Deploy note:** the shop script now asks for pop-ups with a POST. If the script is live a few minutes before the server, no pop-up shows in between.
+
+## 2026-12-24 · Pop-up analytics count the right things (WP 8J)
+- **Fixed:** closing a pop-up with the × counted as a click. The conversion rate divided saved forms from everyone by impressions from visitors who accepted analytics, so it could pass 100%; it now compares the same visitors, with a `popup_convert` event the SDK reports after the save. A floating button never counted an impression. Days are UTC days whatever the database's time zone.
+- **Added:** closed pop-ups as a figure, and one line in Results that says what each figure counts.
+- **Good to know:** forms saved before this have no `popup_convert` event, so they stay in Leads and drop out of the conversion rate.
+- **Not built, as planned:** attributed revenue. It needs a purchase event a real shop sends reliably.
+
+## 2026-12-24 · The engage browser tests run in CI
+- **Why:** nothing ran `e2e-engage` on a pull request, so a test broken by a label change stayed broken for a month (entry below).
+- **Done:** a CI job, "Engage browser tests (Playwright)", runs the whole suite on every pull request and on main, against its own throwaway Postgres and Redis. Locally: `npm run e2e:engage` with `ENGAGE_E2E_ADMIN_URL` set to a throwaway local database, and Redis on `localhost:6379`.
+- **When it fails:** traces and screenshots are kept for 7 days as `engage-e2e-results`. They contain the test admin's password, which is generated per run and useless once the job's database is gone.
+- **Found, not fixed:** when Redis is unreachable, the server waits forever at startup instead of falling back or exiting, and `/api/health` hangs instead of reporting an error. The first CI run failed on this.
+- **Open:** a red job does not block the merge button, because GitHub's current plan has no required checks for this private repo; look at it before merging. The older `e2e/` specs still do not run in CI.
+
+## 2026-12-24 · Pop-ups checked against the plan: when, who and how often (WP 8E-8G follow-up)
+- **Why:** triggers, audiences, frequency limits and priority all worked on the server, but no screen set them. Every pop-up opened on every page load, for everyone, without a limit, also after it was closed. The "Exit-intent offer" template opened on page load.
+- **Done:** "When, who and how often" in a campaign's Results (`PopupDisplaySettings.tsx`, over the existing settings route). New campaigns start with once per visit and never again after the form is sent; bars, embedded forms and the floating button stay until they are closed. Existing campaigns keep what they have. Push and pop-ups share one audience form (`audienceBuilder.tsx`).
+- **Also fixed, found by drawing all 20 templates at phone and computer size:** in the black bars, the button and the close button were black on black; the bar templates and the multi-step template had no close button; form fields were cramped next to their label. An announcement bar or an embedded form kept every other pop-up away; now each only takes its own place. An embedded form shows the code that places it in the page.
+- **Good to know:** "has been here before" and conditions about past visits need the website to recognise visitors (`Messign('visitor')`, after consent). Limits are kept in the visitor's browser, not on the server as the plan first said.
+- **Open:** a countdown and buttons cannot be centred in the editor; the "Push opt-in" template explains notifications but cannot turn them on.
+
+## 2026-12-24 · Pop-up form answers are no longer lost (WP-8H follow-up)
+- **Why:** visitors saw "thank you" while nothing was saved. Four causes: (1) the submit button, which every ready-made form template uses, sent an empty form (only the Enter key sent the answers); (2) a page without a visitor token sent nothing, and the code from Setup never asks for one; (3) an answer the server refused, or a lost connection, was ignored; (4) a multi-step pop-up sent only its last step.
+- **Done:** the button sends the filled-in form after checking it. Answers are saved without a visitor token, once per submission (migration 169 makes the visitor optional). The visitor is thanked only after the save; otherwise the form stays, says so, and can be sent again. Multi-step pop-ups keep and send every step. The form's thank-you message can be edited in the pop-up editor.
+- **Also fixed, in the same migration:** one visitor who had sent a form stopped the nightly deletion of every old visitor of that organization, also of those who withdrew their consent. Now the visitor is deleted and the answers stay without the link.
+- **Verified:** `e2e-engage/website-setup.spec.ts` fills in the newsletter template on a shop page with the exact code from Setup, fails once, tries again, and finds the answers in the results.
+- **Owner steps, in this order:** apply migration 169, then deploy. The other way round, answers without a visitor are refused until the migration runs (the visitor is told, nothing is lost silently).
+
+## 2026-12-24 · Consent bar in the site code of Website → Setup
+- **Why:** the consent bar had no place in the app. Its code was only in the SDK docs, so a tenant admin could publish a consent policy that no visitor ever saw.
+- **Done:** step 2 of Setup has a Consent bar choice: not shown (default), English or Turkish. It adds the `consentBanner` line after `init` in the code on screen, and asks the server for nothing, so the site key stays. A site that already has the code gets the one line to add, without a new key. The screen says that the bar shows nothing until a policy is published, and that it then shows to every visitor, in test mode too. Two sentences in steps 3 and 4 said visitors see "nothing" in test mode; they now speak of pop-ups. No migration, no server change.
+- **Remaining:** the screen offers the language only. Placement, theme and accent are still added by hand (`SDK.md`).
+
+## 2026-12-24 · The engage browser tests pass again
+- **Why:** `e2e-engage/journey-builder.spec.ts` ("send an email to a segment now") failed on every run since WP-40b (2026-11-23) and was noted as a flake. The campaign wizard was right: WP-40b put "Email: " or "WhatsApp: " before each template name, and the test still looked for the name without it.
+- **Done:** the test uses the current label, and a client unit test (which CI runs) now checks it. Also fixed a second, occasional failure: in local development only, the background demo sign-in could replace the sign-in page and clear what was typed. The suite now builds the website SDK itself, so it runs from a clean checkout.
+- **Open:** CI does not run `e2e-engage`, which is why this went unnoticed for a month.
+
+## 2026-12-24 · WP 8D.11 · Test mode is enforced, and a website that is off holds its pushes
+- **Done:** a website in test mode serves pop-ups, takes form answers and accepts push subscriptions only from an enrolled test browser (`siteAudience.ts`, one decision in `audience.ts`). Push campaigns wait while their website is off, unverified or in test mode (`pushHold.ts`, ADR-004). Setup has a Test/Live step with a confirmation, and creates test-browser links. The preview link works in both modes.
+- **Decided by Hamza:** websites that work today are set to live (migration 168), and test mode holds push campaigns.
+- **Also fixed:** a shop's own page could not load "Preview on site" or save a pop-up form's answers, because the CORS preflight knew only `/popup-campaigns` itself and not the two routes under it.
+- **Also fixed:** the pop-up editor saved the same draft again two seconds after a manual Save (or after an undo). A second tab opened in between got a "Save conflict" nobody caused.
+- **Owner steps, in this order:** apply migrations 167 and 168, then deploy. The other way round, pop-ups are hidden on every existing site until the migration runs. A site turned on between the two starts in test mode and needs Go live.
+- **Good to know:** a test browser's impressions and form answers count in the campaign's statistics and leads.
+- **Still open:** a pop-up form drops answers silently when the page has no visitor token.
+
+## 2026-12-24 · Website domain proof renews itself (WP-8D.10)
+- **Done:** a passed domain check opened a 30-day window that nothing renewed, so every pop-up went off after a month. The proof that passed is now remembered (hash and method, migration 167) and an hourly job looks for it again from 14 days before the window closes. It extends the window only when the proof is still there; a failed check changes nothing; a closed window is never reopened (ADR-032).
+- **Admin sees:** Settings "Needs attention" from 7 days before the end when renewal has not worked, critical once the window has closed; Website > Setup says to leave the record in place instead of verifying again every month.
+- **On deploy:** migration 167 must run before the new server code. It also remembers the proof of windows open today, unless a newer code was created since; those need one more check by hand.
+- **Open:** no email to the tenant about a lapsing proof (same gap as ADR-020, point 9).
+
+## 2026-12-24 · Consent bar in Turkish
+- **Done:** the website consent bar and preferences center can be shown in Turkish with `Messign('consentBanner', { locale: 'tr' })`. All of its words are in one catalog (`sdk/src/bannerCopy.ts`). English stays the default, an unknown value shows English, and `<html lang>` is not followed, so no existing site changes by itself. Options are documented in `docs/engagement-platform/SDK.md`. No migration; what is sent and stored is unchanged.
+- **Reviewed:** a native speaker approved the Turkish text on 2026-12-24.
+- **Remaining:** the site code in **Website → Setup** shows pop-ups only, not the consent bar, so there was no banner snippet to extend.
+
 ## 2026-12-24 · WP 8D.9 · "Add website" and Setup screen
 - **Why:** on the live site the Website tab said "No website installations yet." with no way to add one, so pop-ups, push and consent policies could not be opened by anyone. The admin API was complete; no screen called it.
 - **Done:** an Add website form and a Setup area (`WebsiteSetup.tsx`): domain proof by DNS or file, the site code, turn on/off. Server: `GET /website/installations` also returns the server's `environment`; issuing a code also returns the DNS name, DNS value and file address; a verification file may end with a newline. No migration.
 - **Verified:** a browser test goes from Add website to a pop-up on a shop page that carries the exact code the screen shows (`e2e-engage/website-setup.spec.ts`).
 - **Needs on the server:** `ENGAGE_WEBSITE_ENVIRONMENT=production`. Without it the screen says adding websites is not switched on.
-- **Found, not fixed:** (1) an installation's test mode does not hide pop-ups from visitors, so the screen has no test/live switch; (2) turning a website off does not stop push messages that are already queued; (3) domain proof lasts 30 days, nothing renews it or warns by email, and pop-ups stop when it lapses; (4) a pop-up form drops answers silently when the page has no visitor token.
+- **Found, not fixed (1 and 2 fixed in WP 8D.11, 3 in WP-8D.10):** (1) an installation's test mode does not hide pop-ups from visitors, so the screen has no test/live switch; (2) turning a website off does not stop push messages that are already queued; (3) domain proof lasts 30 days, nothing renews it or warns by email, and pop-ups stop when it lapses; (4) a pop-up form drops answers silently when the page has no visitor token.
 
 ## 2026-12-22 · Web push obeys the send switches
 - **Done:** web push sent regardless of `SEND_MODE` and the tenant's sending switch. Both paths (campaign dispatch and test send) now ask `webPushHold` (ADR-004, "Web push under the gate's switches"). Held campaigns show why in the Push tab; sends more than 24 hours overdue are dropped as `expired`. No migration.
@@ -1694,7 +2022,6 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Verified:** server `tsc --noEmit` clean; server tests 933 passed / 9 skipped; client tests 556 passed, run with Postgres and Redis unreachable to match CI. `sendModeGate.test.ts` covers all 5 adapters. CI went red on the first push (3 tests needed a live Postgres/Redis, the A1 env-dependent failures); those tests now mock the dependency. The first local "green" only held because local Postgres and Redis were running.
 - **Not done (explicitly out of scope — later WPs):** the `messign_engage` non-bypass role + pool itself (WP-04); the full send gate with `send_decisions`/consent/suppression (WP-11); `db:diagnose-rls` left as-is (diagnostic tool, not a pass/fail check).
 - **Next:** WP-02 (repo cleanup + `PRODUCT_SURFACE` flag + CLAUDE.md refresh + README).
-
 
 ## 2026-11-07 · Founder decisions recorded
 - **Approved:** D-01, D-02, D-09, D-10, D-11 (10%), D-12. **Pending:** D-03 (entity), D-04 (hosting). D-05 = sandbox testing only. D-08 = default pilot design added to the roadmap. Kitapyurdu/Lilyana are prospects only.

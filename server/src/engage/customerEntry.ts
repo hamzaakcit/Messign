@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, maxUnits } from '../utils/zod.js';
 import { upsertFromApi, upsertSchema } from './ingest.js';
 import { findProfileByExternalId, ProfileInputError, type ProfileView } from './profiles.js';
 
@@ -10,12 +10,12 @@ import { findProfileByExternalId, ProfileInputError, type ProfileView } from './
  */
 
 export const createCustomerSchema = z.object({
-  external_id: z.string().trim().min(1, 'Enter a customer ID').max(200),
-  email: z.string().trim().max(320).nullable().optional(),
-  phone: z.string().trim().max(40).nullable().optional(),
+  external_id: z.string().trim().min(1, 'Enter a customer ID').check(maxUnits(200)),
+  email: z.string().trim().check(maxUnits(320)).nullable().optional(),
+  phone: z.string().trim().check(maxUnits(40)).nullable().optional(),
   email_consent: z.boolean().default(false),
   whatsapp_consent: z.boolean().default(false),
-  consent_note: z.string().trim().max(500).nullable().optional(),
+  consent_note: z.string().trim().check(maxUnits(500)).nullable().optional(),
 }).strict();
 
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;

@@ -28,7 +28,7 @@ export interface PopupDesignDocument { schemaVersion: string; root: PopupNode }
 // `step` was added in Phase 8C for the multi_step format (server-side ADR-027 extension).
 export const LEAF_TYPES = new Set([
   'heading', 'text', 'image', 'button', 'input_field', 'email_field', 'phone_field', 'checkbox',
-  'divider', 'spacer', 'countdown', 'coupon_code', 'close_button', 'consent_checkbox',
+  'divider', 'spacer', 'countdown', 'coupon_code', 'close_button', 'consent_checkbox', 'email_permission',
 ]);
 export const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step']);
 const MAX_NODES = 300;

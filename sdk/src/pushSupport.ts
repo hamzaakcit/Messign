@@ -52,6 +52,39 @@ export function detectPushSupport(host: SupportHost = globalThis as SupportHost)
   return hasCore ? 'supported' : 'unsupported';
 }
 
+/** What `homeScreenAppWorks` looks at in the page. */
+interface PageHost extends SupportHost {
+  document?: { querySelector(selector: string): { getAttribute(name: string): string | null } | null; baseURI?: string };
+  fetch?: (url: string, init?: { signal?: AbortSignal }) => Promise<{ json(): Promise<unknown> }>;
+}
+
+/**
+ * For a browser that `needs_home_screen_install`: whether adding this site to the Home Screen gives an app that can get
+ * notifications. That takes iOS 16.4. Up to iOS 18 the site must also say that it is an app, in its manifest or a meta tag:
+ * without that the icon only opens Safari, and the visitor did it for nothing. From iOS 26 every site opens as an app.
+ * Safari keeps its own version in the user agent; the one of iOS stands still at 18.
+ */
+export async function homeScreenAppWorks(host: PageHost = globalThis as unknown as PageHost): Promise<boolean> {
+  const version = /Version\/(\d+)\.(\d+)/.exec(host.navigator?.userAgent ?? '');
+  const major = Number(version?.[1] ?? 0);
+  if (major >= 26) return true;
+  if (major < 16 || (major === 16 && Number(version?.[2]) < 4)) return false;
+  const page = host.document;
+  if (page?.querySelector('meta[name="apple-mobile-web-app-capable"]')?.getAttribute('content')?.trim().toLowerCase() === 'yes') return true;
+  const href = page?.querySelector('link[rel~="manifest"]')?.getAttribute('href');
+  if (!href || !host.fetch) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const manifest = await (await host.fetch(new URL(href, page?.baseURI).href, { signal: controller.signal })).json() as { display?: unknown } | null;
+    return manifest?.display === 'standalone' || manifest?.display === 'fullscreen';
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** RFC 4648 §5 base64url, as the VAPID public key is published, decoded to the raw bytes
  * `PushManager.subscribe`'s `applicationServerKey` needs. */
 export function urlBase64ToUint8Array(base64url: string): Uint8Array {

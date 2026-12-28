@@ -1,14 +1,14 @@
 import type { Request, Response } from 'express';
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { logInfo } from '../log.js';
-import { audienceFor, verificationOpen } from './audience.js';
+import { verificationOpen } from './audience.js';
 import { processWebsiteEnvironment } from './environment.js';
-import { enrollmentActive } from './enrollments.js';
 import { markVerificationExpired } from './installations.js';
 import { allowInstallMinute, allowResolveIp, clientIp, noteKeyFailure, resolveInstallDayLimit } from './limits.js';
 import { consumeResolveQuota, utcDay } from './quota.js';
 import { setWebsiteCors } from './publicCors.js';
 import { authenticateSiteKey } from './authenticate.js';
+import { siteAudience } from './siteAudience.js';
 import { looksLikeBrowserId } from './tokens.js';
 
 const bodySchema = z.object({
@@ -100,19 +100,7 @@ async function resolveWebsite(req: Request, res: Response): Promise<void> {
     res.status(429).json({ error: 'Rate limit exceeded', code: 'quota_exceeded' });
     return;
   }
-  const enrolled = site.mode === 'test' && parsed.data.browserId
-    ? await enrollmentActive(site.organizationId, site.installationId, parsed.data.browserId)
-    : false;
-  const audience = audienceFor({
-    status: site.status,
-    mode: site.mode,
-    environment: site.environment,
-    processEnvironment: processEnv,
-    verificationExpiresAt: site.verificationExpiresAt,
-    enrolled,
-    campaignMode: site.mode,
-    now,
-  });
+  const audience = await siteAudience(site, parsed.data.browserId, now);
   logInfo('website resolve', { installationId: site.installationId, result: audience });
   res.status(200).json({
     installationId: site.installationId,

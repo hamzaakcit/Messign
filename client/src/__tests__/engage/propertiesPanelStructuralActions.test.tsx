@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Editor, Frame, useEditor, type SerializedNodes } from '@craftjs/core';
 import { CRAFT_RESOLVER } from '../../engage/popupEditor/craftComponents.js';
 import { popupDocumentToCraftNodes } from '../../engage/popupEditor/craftSchema.js';
+import { LayersPanel } from '../../engage/popupEditor/LayersPanel.js';
 import { PropertiesPanel } from '../../engage/popupEditor/PropertiesPanel.js';
 import type { PopupDesignDocument, PopupNode } from '../../../../sdk/src/popupSchema.js';
 
@@ -77,5 +78,34 @@ describe('PropertiesPanel: Duplicate/Delete header buttons (8D.4D)', () => {
     await waitFor(() => expect(screen.getByTestId('properties-name')).toBeInTheDocument());
     expect(screen.queryByLabelText('Duplicate component')).toBeNull();
     expect(screen.queryByLabelText('Delete component')).toBeNull();
+  });
+});
+
+describe('PropertiesPanel: typing, then choosing another component', () => {
+  it('keeps the text when another layer is pressed while the field still has the focus', async () => {
+    const root: PopupNode = {
+      id: 'root', type: 'container', props: {},
+      children: [{ id: 'h1', type: 'heading', props: { text: 'Old heading', level: 1 } }, { id: 't1', type: 'text', props: { text: 'Old text' } }],
+    };
+    let query: ReturnType<typeof useEditor>['query'] | undefined;
+    render(
+      <Editor resolver={CRAFT_RESOLVER}>
+        <Frame data={popupDocumentToCraftNodes({ schemaVersion: 'popup-v1', root })} />
+        <LayersPanel />
+        <PropertiesPanel installationId="11111111-1111-1111-1111-111111111111" />
+        <SelectOnMount id="h1" />
+        <Capture onReady={(q) => { query = q; }} />
+      </Editor>,
+    );
+    const field = await screen.findByTestId('prop-heading-text');
+    field.focus();
+    fireEvent.change(field, { target: { value: 'New heading' } });
+    // As in Chrome: the layer is draggable, so the press does not take the focus away from the field.
+    const layer = screen.getByText(/Old text/, { selector: '[role="treeitem"] *' });
+    fireEvent.mouseDown(layer);
+    fireEvent.click(layer);
+    await waitFor(() => expect(screen.getByTestId('prop-text-text')).toHaveValue('Old text'));
+    expect(query!.node('h1').get().data.props.text).toBe('New heading');
+    expect(query!.node('t1').get().data.props.text).toBe('Old text');
   });
 });

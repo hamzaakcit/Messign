@@ -6,12 +6,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { takePushDispatchTurn } from './helpers/pushDispatchTurn.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { pushDispatchDeps, runPushDispatch } from '../../engage/website/pushDispatch.js';
-import { verifyClickToken } from '../../engage/website/pushClickToken.js';
+import { issueClickToken, verifyClickToken } from '../../engage/website/pushClickToken.js';
 
 describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
+  takePushDispatchTurn();
   let f: TenancyFixture;
   let app: TestApp;
   const master = randomBytes(32).toString('hex');
@@ -38,9 +40,11 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
     const id = String(created.json.id);
     await f.admin.query(
       `UPDATE engage.website_installations
-          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days'
+          SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days',
+              push_quiet_start = NULL, push_quiet_end = NULL -- or these tests fail at night
         WHERE organization_id = $1 AND id = $2`, [t.org, id]);
     expect((await app.http(`/website/installations/${id}/activate`, { token: t.admin, body: {} })).status).toBe(200);
+    expect((await app.http(`/website/installations/${id}/mode`, { token: t.admin, method: 'PUT', body: { mode: 'live' } })).status).toBe(200);
     const key = await app.http(`/website/installations/${id}/keys`, { token: t.admin, body: {} });
     expect(key.status).toBe(201);
     const draft = await app.http(`/website/installations/${id}/consent-policy`, {
@@ -177,6 +181,26 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
       expect(await pushClickedEventCount(t.org, inst.id)).toBe(1); // never double-counted
     });
 
+    it('a click after marketing consent was withdrawn is counted, but nothing more is recorded about the visitor', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const sub = await subscribe(inst);
+      const created = await campaign(t, inst);
+      const sendId = await sendIdFor((created.json.campaign as Record<string, unknown>).id as string, sub.subscriptionId);
+      let payload: Record<string, unknown> = {};
+      let timeout: number | undefined;
+      pushDispatchDeps.sendWebPush = async (_sub, body, options) => { payload = JSON.parse(String(body)); timeout = options.timeout; return { statusCode: 201, body: '', headers: {} }; };
+      await runPushDispatch();
+      expect(timeout).toBe(10_000); // a push service that never answers must not hold up the rest
+      await call('POST', '/consent', inst.origin, inst.siteKey, {
+        requestId: randomUUID(), clientConsentId: sub.clientConsentId, policyVersion: inst.version,
+        choices: [{ category: 'website_marketing', decision: 'withdrawn' }],
+      });
+      expect((await clickCall({ token: payload.clickToken })).json).toEqual({ ok: true });
+      expect((await sendRow(sendId)).status).toBe('clicked');
+      expect(await pushClickedEventCount(t.org, inst.id)).toBe(0);
+    });
+
     it('records which action button was clicked, and drops an action id that is not one of the campaign\'s own', async () => {
       const t = await tenant();
       const inst = await install(t);
@@ -254,6 +278,66 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
     });
   });
 
+  describe('receipts', () => {
+    it('takes "received" while the dispatcher still holds the batch, and counts received, closed and clicked apart', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const closes = await subscribe(inst);
+      const clicks = await subscribe(inst);
+      await subscribe(inst); // never reports anything
+      const created = await campaign(t, inst);
+      const campaignId = (created.json.campaign as Record<string, unknown>).id as string;
+
+      const tokens: Record<string, string> = {};
+      const early: Array<Record<string, unknown>> = [];
+      pushDispatchDeps.sendWebPush = async (s, body) => {
+        const p = JSON.parse(String(body)) as { clickToken: string; receipts: boolean };
+        tokens[s.endpoint] = p.clickToken;
+        if (s.endpoint === closes.endpoint) {
+          expect(p.receipts).toBe(true);
+          // The transaction that claimed this send is waiting for this very call: a report that needed its row would hang.
+          const r = await Promise.race([clickCall({ token: p.clickToken, event: 'received' }), new Promise<null>((done) => { setTimeout(() => done(null), 3000); })]);
+          early.push(r?.json ?? { hung: true });
+        }
+        return { statusCode: 201, body: '', headers: {} };
+      };
+      await runPushDispatch();
+      expect(early).toEqual([{ ok: true }]);
+
+      await clickCall({ token: tokens[closes.endpoint], event: 'closed' });
+      await clickCall({ token: tokens[closes.endpoint], event: 'closed' });
+      await clickCall({ token: tokens[clicks.endpoint] }); // an older worker file: a click and nothing else
+      await clickCall({ token: tokens[clicks.endpoint], event: 'closed' });
+
+      const view = await app.http(`/website/installations/${inst.id}/push-campaigns/${campaignId}`, { token: t.admin, method: 'GET' });
+      expect(view.json.sendCounts).toEqual({ queued: 0, sending: 0, accepted: 2, failed: 0, clicked: 1 });
+      expect(view.json.receipts).toEqual({ received: 2, closed: 1 });
+    });
+
+    it('refuses an unknown event and a token of no send, and keeps its limit apart from clicks', async () => {
+      const t = await tenant();
+      const inst = await install(t);
+      const sub = await subscribe(inst);
+      const created = await campaign(t, inst);
+      const sendId = await sendIdFor((created.json.campaign as Record<string, unknown>).id as string, sub.subscriptionId);
+      let token71 = '';
+      pushDispatchDeps.sendWebPush = async (_s, body) => { token71 = (JSON.parse(String(body)) as { clickToken: string }).clickToken; return { statusCode: 201, body: '', headers: {} }; };
+      await runPushDispatch();
+      expect((await clickCall({ token: token71, event: 'opened' })).status).toBe(400);
+      expect((await clickCall({ token: issueClickToken(randomUUID(), t.org), event: 'received' })).status).toBe(400);
+      expect((await sendRow(sendId)).status).toBe('accepted'); // neither became a click
+      vi.stubEnv('ENGAGE_WEBSITE_PUSH_RECEIPT_PER_IP', '1');
+      try {
+        clearWebsiteLimits();
+        expect((await clickCall({ token: token71, event: 'received' })).status).toBe(200);
+        expect((await clickCall({ token: token71, event: 'received' })).status).toBe(429);
+        expect((await clickCall({ token: token71 })).status).toBe(200);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+  });
+
   describe('campaign click metrics', () => {
     it('reports total clicks, unique clicked sends, CTR over accepted sends, and the per-action breakdown', async () => {
       const t = await tenant();
@@ -298,14 +382,44 @@ describe.skipIf(!adminUrl)('website push 7.1 (real Postgres, HTTP)', () => {
         token: t.admin, body: { subscriptionId: sub.subscriptionId, title: 'Hello there' },
       });
       expect(r.status).toBe(200);
-      expect(r.json).toEqual({ status: 'accepted' });
+      expect(r.json).toEqual({ status: 'accepted', testId: expect.any(String) });
       expect(payload.title).toBe('[Test] Hello there');
-      expect(payload.clickEndpoint).toBeUndefined(); // test sends carry no click attribution
 
       const sends = await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_push_sends WHERE subscription_id = $1`, [sub.subscriptionId]);
       expect((sends.rows[0] as { n: number }).n).toBe(0);
       const events = await f.engage.withEngageTenant(t.org, (c) => c.query(`SELECT count(*)::int AS n FROM engage.website_events WHERE installation_id = $1 AND name LIKE 'push_%'`, [inst.id]));
       expect((events.rows[0] as { n: number }).n).toBe(0);
+    });
+
+    it('follows one test: the browser\'s report can arrive before the send has returned, and no campaign figure moves', async () => {
+      const t = await tenant();
+      const other = await tenant();
+      const inst = await install(t);
+      const sub = await subscribe(inst);
+      let early: { status: number; json: Record<string, unknown> } | null = null;
+      let token71 = '';
+      pushDispatchDeps.sendWebPush = async (_s, body) => {
+        const p = JSON.parse(String(body)) as { clickToken: string; receipts: boolean };
+        expect(p.receipts).toBe(true);
+        token71 = p.clickToken;
+        early = await clickCall({ token: p.clickToken, event: 'received' });
+        return { statusCode: 201, body: '', headers: {} };
+      };
+      const sent = await app.http(`/website/installations/${inst.id}/push-test-send`, { token: t.admin, body: { subscriptionId: sub.subscriptionId, title: 'Hello' } });
+      expect(early).toEqual({ status: 200, json: { ok: true } });
+      const progress = (who: Tn) => app.http(`/website/installations/${inst.id}/push-tests/${String(sent.json.testId)}`, { token: who.admin, method: 'GET' });
+      expect((await progress(t)).json).toEqual({ receivedAt: expect.any(String), clickedAt: null, closedAt: null });
+      expect((await progress(other)).status).toBe(404);
+
+      expect((await clickCall({ token: token71 })).json).toEqual({ ok: true });
+      expect((await clickCall({ token: token71, event: 'closed' })).json).toEqual({ ok: true });
+      expect((await progress(t)).json).toEqual({ receivedAt: expect.any(String), clickedAt: expect.any(String), closedAt: null }); // a close after a click is no dismissal
+      expect(await pushClickedEventCount(t.org, inst.id)).toBe(0);
+
+      await f.admin.query(`UPDATE engage.website_push_tests SET created_at = now() - interval '8 days' WHERE id = $1`, [sent.json.testId]);
+      pushDispatchDeps.sendWebPush = async () => ({ statusCode: 201, body: '', headers: {} });
+      await app.http(`/website/installations/${inst.id}/push-test-send`, { token: t.admin, body: { subscriptionId: sub.subscriptionId, title: 'Again' } });
+      expect((await progress(t)).status).toBe(404); // old tests are removed
     });
 
     it('refuses a test send once marketing consent is withdrawn', async () => {

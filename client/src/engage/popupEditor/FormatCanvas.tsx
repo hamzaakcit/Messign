@@ -1,35 +1,35 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ROOT_NODE, useEditor } from '@craftjs/core';
+import { panelDress } from '../../../../sdk/src/popupLook.js';
+import { stepCount } from '../../../../sdk/src/popupRender.js';
 import type { PopupFormat } from '../websiteApi';
+import { CANVAS_CSS } from './canvasCss';
+import { useStepIsolation } from './stepIsolation';
 
 /**
- * Format-aware canvas framing (Phase 8D.2, requirement §5): the editing surface reflects where and how
- * the selected format actually appears, instead of showing every campaign as a centered modal. This is
- * editor chrome only — a simulated "page" to design against — never the real renderer; the production
- * placement CSS (overlay, bars, slide-in, focus trap, …) lives in `popupPlacement.ts` and is what 8D.7's
- * shared-renderer preview will show pixel-for-picture-accurate. Full responsive behavior (breakpoint-
- * specific property overrides) is 8D.5 — the viewport width toggle here only resizes the simulated page,
- * a real and useful approximation that doesn't reach into the schema's `responsive` overrides yet.
+ * The simulated page of the editor (Phase 8D.2): the pop-up where and as the chosen format shows it, dressed by the
+ * website's own style sheet (canvasCss.ts). It is still not the website: the preview (8D.7) is, with the real renderer.
  *
- * `VIEWPORT_WIDTH` is a *logical* page width for all three modes, deliberately independent of how much room
- * the three-panel editor shell actually has free (Phase 8D.3 Finalization §7): a laptop-width window with
- * the component library and property inspector both open can leave less than 768px for this canvas even in
- * "desktop" mode, and the simulated page must not silently shrink to fit that — a shrunk page that renders
- * "desktop" no larger than "tablet", or "tablet" the same as "mobile", defeats the entire point of the
- * toggle. That is also why "desktop" has a fixed width here (1100) rather than `'100%'` of the available
- * canvas: a fill-to-container width is exactly the kind of workspace-dependent sizing the other two modes
- * deliberately avoid, and on a narrow-enough window it can resolve smaller than "tablet"'s fixed 768,
- * putting the three modes out of order. `flex-shrink-0` on the simulated page is what enforces the fixed
- * width in every mode: the page keeps its logical width exactly, and the surrounding `overflow-auto`
- * scrolls to reveal the rest when the workspace is narrower than that. Centering is done with `mx-auto` on
- * the child, not `justify-center` on the parent, specifically so that case scrolls correctly — a flex
- * parent's `justify-content: center` clips the *start* of a child wider than it once centered, leaving no
- * way to scroll back to see the clipped edge; `margin: auto` on the child instead collapses to its minimum
- * (effectively `flex-start`) once the child no longer fits, so the whole logical page stays reachable by
- * scrolling right, never cut off on the left.
+ * The page has a fixed width per view and does not shrink with the space between the two side panels, or "desktop" could
+ * end up narrower than "tablet" (Phase 8D.3 Finalization §7). When that space is too small, the whole page is drawn
+ * smaller instead, like a drawing that is zoomed out, so the pop-up is never cut off. Below half size it scrolls.
  */
 
 export type EditorViewport = 'desktop' | 'tablet' | 'mobile';
+/** What the components need to know of the canvas: it is not a window of its own, so `@media` cannot tell them. */
+interface CanvasFacts { viewport: EditorViewport; format?: PopupFormat; language: 'tr' | 'en' }
+const Canvas = createContext<CanvasFacts>({ viewport: 'desktop', language: 'en' });
+export const useCanvas = (): CanvasFacts => useContext(Canvas);
+/** The website adds a few words of its own ("5 gün", "Adım 1 / 2") in the language of its page. The editor does not know
+ * that page, so it goes by the pop-up's own words. */
+export const languageOf = (design: unknown): 'tr' | 'en' => (/[ğışĞİŞ]/.test(JSON.stringify(design)) ? 'tr' : 'en');
+/** The window of the preview. */
 export const VIEWPORT_WIDTH: Record<EditorViewport, number> = { desktop: 1100, tablet: 768, mobile: 375 };
+/** The simulated page: "desktop" has the least width that is clearly a computer and holds the widest pop-up. */
+const PAGE_WIDTH: Record<EditorViewport, number> = { desktop: 900, tablet: 768, mobile: 375 };
+const PAGE_MIN_HEIGHT = 600;
+const ROOM_AROUND = 32;
+const MIN_SCALE = 0.5;
 
 /** Phase 8D.4C: auto-scroll this scroll container — never the window — while a native Craft.js drag's
  * pointer nears an edge. `dragover` fires repeatedly for the whole duration of a drag (unlike `dragenter`),
@@ -48,22 +48,58 @@ function autoScrollOnDragOver(e: React.DragEvent<HTMLDivElement>): void {
   else if (rect.right - e.clientX < AUTO_SCROLL_EDGE_PX) el.scrollLeft += AUTO_SCROLL_STEP_PX;
 }
 
-export function FormatCanvas({ format, viewport, children }: { format: PopupFormat; viewport: EditorViewport; children: ReactNode }): JSX.Element {
-  const width = VIEWPORT_WIDTH[viewport];
+/** The size of an element, kept up to date. Null where it cannot be measured (tests without a layout). */
+function useSize<T extends HTMLElement>(): [React.RefObject<T>, { width: number; height: number } | null] {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    // clientWidth and offsetHeight do not know of the scale, unlike getBoundingClientRect.
+    const measure = (): void => setSize((old) => {
+      const next = { width: el.clientWidth, height: el.offsetHeight };
+      return next.width === 0 || (old && old.width === next.width && old.height === next.height) ? old : next;
+    });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, size];
+}
+
+export function FormatCanvas({ format, viewport, language = 'en', rootProps = {}, children }: {
+  format: PopupFormat; viewport: EditorViewport; language?: 'tr' | 'en'; rootProps?: Record<string, unknown>; children: ReactNode;
+}): JSX.Element {
+  const width = PAGE_WIDTH[viewport];
+  const [canvasRef, canvas] = useSize<HTMLDivElement>();
+  const [pageRef, page] = useSize<HTMLDivElement>();
+  // One scale for "desktop" and "tablet", so that one stays wider than the other. A phone fits as it is.
+  const scale = canvas && viewport !== 'mobile' ? Math.min(1, Math.max(MIN_SCALE, (canvas.width - ROOM_AROUND) / PAGE_WIDTH.desktop)) : 1;
+  const minHeight = canvas ? Math.max(PAGE_MIN_HEIGHT, Math.floor((canvas.height - ROOM_AROUND) / scale)) : PAGE_MIN_HEIGHT;
   return (
     <div
+      ref={canvasRef}
       data-testid="format-canvas"
       onDragOver={autoScrollOnDragOver}
-      className="flex h-full items-start overflow-auto bg-[repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6_10px,#e5e7eb_10px,#e5e7eb_20px)] p-8"
+      className="flex h-full items-start overflow-auto bg-[repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6_10px,#e5e7eb_10px,#e5e7eb_20px)] p-4"
     >
-      <div
-        data-testid="simulated-page"
-        data-viewport={viewport}
-        style={{ width, maxWidth: width }}
-        className="relative mx-auto min-h-[600px] shrink-0 rounded-md border border-app-border bg-white shadow-sm"
-      >
-        <PageChrome />
-        <FormatFrame format={format}>{children}</FormatFrame>
+      <style>{CANVAS_CSS}</style>
+      {/* Takes the room of the page as it is drawn; the scale of a transform does not change what an element takes up.
+          Centred with a margin and not by the parent, or a page wider than the canvas could not be scrolled to its start. */}
+      <div className="mx-auto shrink-0" style={{ width: width * scale, ...(page ? { height: page.height * scale } : {}) }}>
+        <div
+          ref={pageRef}
+          data-testid="simulated-page"
+          data-viewport={viewport}
+          style={{ width, minHeight, color: '#111', ...(scale < 1 ? { transform: `scale(${scale})`, transformOrigin: '0 0' } : {}) }}
+          className={`ms-canvas relative rounded-md bg-white shadow-sm ring-1 ring-app-border ${viewport === 'mobile' ? 'ms-phone' : ''}`}
+        >
+          <PageChrome />
+          <Canvas.Provider value={{ viewport, format, language }}>
+            <FormatFrame format={format} rootProps={rootProps}>{children}</FormatFrame>
+          </Canvas.Provider>
+        </div>
       </div>
     </div>
   );
@@ -71,7 +107,7 @@ export function FormatCanvas({ format, viewport, children }: { format: PopupForm
 
 function PageChrome(): JSX.Element {
   return (
-    <div aria-hidden="true" className="space-y-2 p-6 opacity-30">
+    <div aria-hidden="true" className="absolute inset-x-0 top-0 space-y-2 p-6 opacity-30">
       <div className="h-4 w-1/3 rounded bg-gray-300" />
       <div className="h-3 w-full rounded bg-gray-200" />
       <div className="h-3 w-5/6 rounded bg-gray-200" />
@@ -80,55 +116,42 @@ function PageChrome(): JSX.Element {
   );
 }
 
-function FormatFrame({ format, children }: { format: PopupFormat; children: ReactNode }): JSX.Element {
-  switch (format) {
-    case 'centered_modal':
-    case 'fullscreen_overlay':
-    case 'multi_step':
-      return (
-        <div data-testid={`format-frame-${format}`} className="absolute inset-0 flex items-center justify-center rounded-md bg-black/30">
-          <div className={format === 'fullscreen_overlay' ? 'h-full w-full bg-white' : 'max-w-sm rounded-lg bg-white p-4 shadow-xl'}>{children}</div>
-        </div>
-      );
-    case 'slide_in':
-      return (
-        <div data-testid="format-frame-slide_in" className="absolute bottom-4 right-4 max-w-xs rounded-lg bg-white p-4 shadow-xl ring-1 ring-app-border">
-          {children}
-        </div>
-      );
-    case 'floating_notification':
-      return (
-        <div data-testid="format-frame-floating_notification" className="absolute bottom-4 left-4 max-w-[260px] rounded-lg bg-white p-3 shadow-xl ring-1 ring-app-border">
-          {children}
-        </div>
-      );
-    case 'top_announcement_bar':
-      return (
-        <div data-testid="format-frame-top_announcement_bar" className="absolute inset-x-0 top-0 bg-gray-900 p-3 text-white">
-          {children}
-        </div>
-      );
-    case 'bottom_announcement_bar':
-      return (
-        <div data-testid="format-frame-bottom_announcement_bar" className="absolute inset-x-0 bottom-0 bg-gray-900 p-3 text-white">
-          {children}
-        </div>
-      );
-    case 'embedded_form':
-      return (
-        <div data-testid="format-frame-embedded_form" className="relative mx-6 my-10 rounded-lg border border-dashed border-app-border p-4">
-          {children}
-        </div>
-      );
-    case 'floating_button':
-      return (
-        <div data-testid="format-frame-floating_button" className="absolute bottom-4 right-4 rounded-full bg-white p-3 shadow-xl ring-1 ring-app-border">
-          {children}
-        </div>
-      );
-    default:
-      return <div data-testid="format-frame-unknown">{children}</div>;
+/** The class each format has on the website (popupPlacement.ts). A floating button shows what it opens. */
+const FRAME_CLASS: Partial<Record<PopupFormat, string>> = {
+  slide_in: 'ms-anchored ms-slide-in',
+  floating_notification: 'ms-anchored ms-floating-notification',
+  top_announcement_bar: 'ms-bar ms-top',
+  bottom_announcement_bar: 'ms-bar ms-bottom',
+  embedded_form: 'ms-embedded',
+  floating_button: 'ms-anchored ms-slide-in',
+};
+
+/** "Step 1 of 2", which the website puts under the steps. */
+function StepCount(): JSX.Element | null {
+  const { activeStepId } = useStepIsolation();
+  const { language } = useCanvas();
+  const { steps } = useEditor((state) => ({
+    steps: (state.nodes[ROOT_NODE]?.data.nodes ?? []).filter((id) => (state.nodes[id]?.data.custom as { msType?: string } | undefined)?.msType === 'step').join(' '),
+  }));
+  const ids = steps.split(' ');
+  return ids.length > 1 ? <div className="ms-step-nav">{stepCount(Math.max(0, ids.indexOf(activeStepId ?? '')) + 1, ids.length, language)}</div> : null;
+}
+
+function FormatFrame({ format, rootProps, children }: { format: PopupFormat; rootProps: Record<string, unknown>; children: ReactNode }): JSX.Element {
+  const dressed = (panelClass: string): { className: string; style: CSSProperties } => {
+    const { className, style } = panelDress(rootProps, panelClass);
+    return { className: `ms-doc ${className}`, style: style as CSSProperties };
+  };
+  if (format === 'centered_modal' || format === 'fullscreen_overlay' || format === 'multi_step') {
+    return (
+      <div data-testid={`format-frame-${format}`} className="ms-overlay">
+        <div data-testid="format-panel" {...dressed(format === 'fullscreen_overlay' ? 'ms-panel ms-fullscreen' : 'ms-panel')}>{children}{format === 'multi_step' && <StepCount />}</div>
+      </div>
+    );
   }
+  const panelClass = FRAME_CLASS[format];
+  if (!panelClass) return <div data-testid="format-frame-unknown">{children}</div>;
+  return <div data-testid={`format-frame-${format}`} {...dressed(panelClass)}>{children}</div>;
 }
 
 export const CAMPAIGN_FORMAT_LABELS: Record<PopupFormat, string> = {

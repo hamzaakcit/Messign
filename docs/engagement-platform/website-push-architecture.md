@@ -257,7 +257,8 @@ target — never arbitrary) so the service worker never has to sanitize it at cl
 carries only the visitor's existing `mvi_` token (never a push subscription id or endpoint) in the same
 header convention `track` already uses, so there is nothing new to leak in a URL. No payload field is ever
 `eval`'d or injected as HTML/script — the service worker only ever reads `title`/`body`/`icon`/`url` as
-plain strings into `registration.showNotification()`.
+plain strings into `registration.showNotification()`. Since ADR-045 a button may carry a page of its own, checked the same
+way on the server; the worker opens it only when it is on the site's own origin.
 
 ## 9. Browser compatibility (researched, not assumed)
 
@@ -345,7 +346,8 @@ slices — order is a judgment call, not a dependency chain except where noted:
   account id — no new crypto needed there either.
 - **The service-worker path is fixed at `/messign-push-sw.js`**, the tenant's own origin root. The SDK's
   `pushSubscribe` command always registers that exact path; there is no per-installation configuration for
-  it, to keep the one new onboarding step (copy one file, at one fixed name) as small as it can be.
+  it, to keep the one new onboarding step (copy one file, at one fixed name) as small as it can be. **Since PX-14 (2026-12-27) it is
+  registered for `/messign-push/`, not for the whole site,** so that a shop's own service worker keeps its place: ADR-053.
 - **7b's service worker scope was deliberately cut at `install`/`activate`/`push`/`notificationclick`.**
   `pushsubscriptionchange` (proactive renewal when the browser invalidates a subscription behind the scenes)
   and click-analytics (`push_clicked` into `website_events`) both need the service worker to carry
@@ -355,7 +357,7 @@ slices — order is a judgment call, not a dependency chain except where noted:
   against actual sent notifications rather than guessed at. This is not a correctness gap for 7b: 7c's own
   planned delivery loop already treats a `410`/`404` from the push service as the authoritative "this
   subscription is dead" signal, so a missed proactive renewal degrades to "the next send attempt cleans it
-  up," not silent data corruption.
+  up," not silent data corruption. **Since PX-08 (2026-12-26) renewal is built:** ADR-048.
 - **The subscribe/unsubscribe/status commands are awaitable** (`Messign('pushSubscribe', { onResult })`),
   the first commands in this SDK with a result a host page can react to — a plain fire-and-forget queue
   entry isn't enough for a "Subscribe to notifications" button that needs to show its own success/denied/
@@ -363,6 +365,10 @@ slices — order is a judgment call, not a dependency chain except where noted:
   not a new transport.
 
 ## 14b. 7c additions (2026-11-30)
+
+> **Since ADR-047 (2026-12-26)** the dispatcher works differently from what sections 14b, 14f and the reviews below say:
+> `takeHandful` and `recordResults` (`pushHandful.ts`) replace `claimDueSends` and `processSend`, `engage.due_push_lanes`
+> replaces `website_push_dispatch_work`, and a send that a crashed server had handed over is closed, not sent again.
 
 - **Delivery landed:** `server/src/engage/website/pushDispatch.ts`, a pg-boss job (every minute —
   `services/jobQueue.ts`'s `ENGAGE_WEBSITE_PUSH_DISPATCH`) that claims due rows from the new
@@ -455,7 +461,7 @@ slices — order is a judgment call, not a dependency chain except where noted:
   restore-check timeout, unrelated to anything this phase changed. Server typecheck clean.
 - **Not done:** `push_clicked` (§14b, still deferred), 7e (the campaign builder + reporting dashboard UI),
   pause/resume, and campaign scheduling in a tenant's own local time (`scheduledAt` is accepted as an
-  absolute timestamp; `timezone` is stored for display only, not used in any conversion math this phase).
+  absolute timestamp; `timezone` was stored for display only; since ADR-046 it is the zone of the hour when a campaign goes out on each visitor's own clock).
 
 ## 14d. 7e additions (2026-11-30)
 
@@ -694,8 +700,8 @@ ADR-004, "Web push under the gate's switches". Quiet hours and frequency caps ar
   installation exists to run it against — see `website-push-pilot-checklist.md`.
 - **The iOS-version blind spot in `detectPushSupport()`** (§14e, written up in the browser-support doc):
   a pre-16.4 iPhone in Safari gets the same `needs_home_screen_install` result as a 16.4+ one, even though
-  installing won't help on the older OS. A real precision gap on a shrinking edge case, not scheduled as a
-  fix.
+  installing won't help on the older OS. Pop-ups no longer have this gap: since PX-08 they read Safari's
+  version (`homeScreenAppWorks`). A shop's own button still gets the plain result.
 - **Click tracking's rendering fidelity**: the server records that a click happened and, when the click came
   from an action button, which one — it cannot know whether the browser actually rendered that action button
   at all (Safari drops some fields; `website-push-browser-support.md`'s "what this SDK does not promise"). A

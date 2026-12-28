@@ -34,6 +34,7 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
   { type: 'email_field', label: 'Email Field', category: 'Forms', icon: 'Mail', isCanvas: false, defaultProps: { name: 'email', label: 'Email Field' } },
   { type: 'phone_field', label: 'Phone Field', category: 'Forms', icon: 'Phone', isCanvas: false, defaultProps: { name: 'phone', label: 'Phone Field' } },
   { type: 'checkbox', label: 'Checkbox', category: 'Forms', icon: 'CheckSquare', isCanvas: false, defaultProps: { name: 'opt_in', label: 'Checkbox' } },
+  { type: 'email_permission', label: 'Email Permission', category: 'Forms', icon: 'MailCheck', isCanvas: false, defaultProps: { label: 'I want to receive marketing emails' } },
   { type: 'consent_checkbox', label: 'Consent Checkbox', category: 'Forms', icon: 'ShieldCheck', isCanvas: false, defaultProps: { category: 'website_marketing', label: 'I agree to receive marketing messages' } },
   { type: 'step', label: 'Step', category: 'Multi-step', icon: 'Layers', isCanvas: true, defaultProps: { title: 'Step' } },
 ];

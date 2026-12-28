@@ -3,6 +3,7 @@ import {
   initPopups, isWithinFrequencyCaps, resetPopupsForTests,
   type EligibleCampaignWire, type FetchCampaignsOutcome, type PopupFrequencyState, type PopupHost,
 } from './popup.js';
+import type { LeadOutcome, PushOptInOutcome } from './popupPlacement.js';
 import { POPUP_SCHEMA_VERSION, type PopupNode } from './popupSchema.js';
 
 /**
@@ -48,12 +49,16 @@ interface TestHost extends PopupHost {
   events: Array<{ name: string; properties: Record<string, unknown> }>;
   suppressions: string[];
   impressions: string[];
-  submittedLeads: Array<{ campaignId: string; versionId: string; fields: Record<string, string | boolean> }>;
+  rests: number[];
+  submittedLeads: Array<{ campaignId: string; versionId: string; fields: Record<string, string | boolean>; submissionId: string }>;
   setState: (campaignId: string, state: PopupFrequencyState) => void;
 }
 
-function fakeHost(campaigns: EligibleCampaignWire[]): TestHost {
+function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 'saved', push: { offer?: boolean; outcome?: PushOptInOutcome } = {}): TestHost {
+  let submissions = 0;
   const events: TestHost['events'] = [];
+  const rests: number[] = [];
+  let resting = false;
   const suppressions: string[] = [];
   const impressions: string[] = [];
   const submittedLeads: TestHost['submittedLeads'] = [];
@@ -73,7 +78,16 @@ function fakeHost(campaigns: EligibleCampaignWire[]): TestHost {
     recordImpression: (campaignId) => { impressions.push(campaignId); },
     recordSuppression: (campaignId) => { suppressions.push(campaignId); },
     getVariantAssignment: () => 0,
-    submitLead: (campaignId, versionId, fields) => { submittedLeads.push({ campaignId, versionId, fields }); },
+    submitLead: async (campaignId, versionId, fields, submissionId) => {
+      submittedLeads.push({ campaignId, versionId, fields, submissionId });
+      return leadOutcome;
+    },
+    newSubmissionId: () => `submission-${++submissions}`,
+    canOfferPush: async () => push.offer ?? true,
+    enablePush: async () => push.outcome ?? 'subscribed',
+    restPush: () => { resting = true; rests.push(Date.now()); },
+    pushResting: () => resting,
+    rests,
     setState: (campaignId, state) => { states.set(campaignId, state); },
   };
 }
@@ -164,6 +178,162 @@ describe('initPopups arbitration', () => {
   });
 });
 
+describe('initPopups places', () => {
+  const visible = (...ids: string[]) => ids.filter((id) => mountedShadowRoot(id) !== null);
+
+  it('a bar or a form inside the page does not keep a window away, and two pop-ups never share a place', async () => {
+    await initPopups(fakeHost([
+      campaign({ campaignId: 'bar', format: 'top_announcement_bar' }),
+      campaign({ campaignId: 'bar2', format: 'top_announcement_bar' }),
+      campaign({ campaignId: 'form', format: 'embedded_form' }),
+      campaign({ campaignId: 'form2', format: 'embedded_form' }),
+      campaign({ campaignId: 'modal', format: 'centered_modal' }),
+      campaign({ campaignId: 'slide', format: 'slide_in' }),
+    ]));
+    expect(visible('bar', 'bar2', 'form', 'form2', 'modal', 'slide')).toEqual(['bar', 'form', 'form2', 'modal']);
+  });
+});
+
+describe('a pop-up that offers notifications', () => {
+  const design = designWithButtonAction({ type: 'enable_push' });
+  const names = (host: TestHost) => host.events.map((e) => e.name);
+  const press = async () => { mountedShadowRoot('c1')!.querySelector('button')!.click(); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+
+  it('does not show where the button could not work, and leaves other pop-ups alone', async () => {
+    const host = fakeHost([campaign({ designDocument: design }), campaign({ campaignId: 'c2' })], 'saved', { offer: false });
+    await initPopups(host);
+    expect(mountedShadowRoot('c1')).toBeNull();
+    expect(mountedShadowRoot('c2')).not.toBeNull();
+  });
+
+  it('is a conversion once this browser is subscribed, and says so in place of the button', async () => {
+    const host = fakeHost([campaign({ designDocument: design, frequencyCaps: { suppressAfterConversion: true } })]);
+    await initPopups(host);
+    await press();
+    expect(names(host)).toEqual(['popup_impression', 'popup_click', 'popup_convert']);
+    expect(host.suppressions).toEqual(['c1']);
+    expect(mountedShadowRoot('c1')!.querySelector('button')).toBeNull();
+    expect(mountedShadowRoot('c1')!.textContent).toContain('Notifications are on.');
+  });
+
+  it('keeps the button and gives a reason when the visitor says no', async () => {
+    const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'denied' });
+    await initPopups(host);
+    await press();
+    expect(names(host)).toEqual(['popup_impression', 'popup_click']);
+    expect(mountedShadowRoot('c1')!.querySelector('button')).not.toBeNull();
+    expect(mountedShadowRoot('c1')!.querySelector('[role=alert]')?.textContent).toContain('not turned on');
+  });
+});
+
+describe('leaving a visitor alone after an offer of notifications (ADR-048)', () => {
+  const design = designWithButtonAction({ type: 'enable_push' });
+  const closeOffer = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+
+  it('starts when the offer is closed, and not when another pop-up is', async () => {
+    const offer = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(offer);
+    await closeOffer();
+    expect(offer.events.map((e) => e.name)).toContain('popup_dismiss');
+    expect(offer.rests).toHaveLength(1);
+
+    document.body.innerHTML = '';
+    resetPopupsForTests();
+    const other = fakeHost([campaign({})]);
+    await initPopups(other);
+    await closeOffer();
+    expect(other.events.map((e) => e.name)).toContain('popup_dismiss');
+    expect(other.rests).toHaveLength(0);
+  });
+
+  it('does not start for someone who subscribed and then closed it', async () => {
+    const host = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.click();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await closeOffer();
+    expect(host.rests).toHaveLength(0);
+  });
+
+  it('works with the script of a page from before there was a pause', async () => {
+    const host = fakeHost([campaign({ designDocument: design })]);
+    delete host.restPush;
+    delete host.pushResting;
+    await initPopups(host);
+    expect(mountedShadowRoot('c1')).not.toBeNull();
+    await closeOffer();
+    expect(mountedShadowRoot('c1')).toBeNull();
+  });
+
+  it('also stops an offer that was waiting for its moment', async () => {
+    const host = fakeHost([campaign({ designDocument: design, trigger: { type: 'delay', afterSeconds: 0.05 } })]);
+    await initPopups(host);
+    host.restPush!();
+    await new Promise((resolve) => { setTimeout(resolve, 120); });
+    expect(mountedShadowRoot('c1')).toBeNull();
+  });
+
+  it('shows an iPhone visitor the three steps in place of the button', async () => {
+    const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'home_screen' });
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.click();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    const steps = mountedShadowRoot('c1')!.querySelector('.ms-c-home-screen')!;
+    expect(steps.getAttribute('role')).toBe('status');
+    expect(steps.querySelectorAll('li')).toHaveLength(3);
+    expect(steps.textContent).toContain('Add to Home Screen');
+    for (const button of ['Share', '•••', '≡', 'View More']) expect(steps.textContent).toContain(button);
+    expect(host.events.map((e) => e.name)).toEqual(['popup_impression', 'popup_click']);
+  });
+
+  it('keeps the button when the browser\'s question was closed', async () => {
+    const host = fakeHost([campaign({ designDocument: design })], 'saved', { outcome: 'unanswered' });
+    await initPopups(host);
+    mountedShadowRoot('c1')!.querySelector('button')!.click();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(mountedShadowRoot('c1')!.querySelector('button')).not.toBeNull();
+    expect(mountedShadowRoot('c1')!.querySelector('[role=alert]')?.textContent).toContain('question was closed');
+  });
+});
+
+describe('initPopups reported events', () => {
+  const names = (host: TestHost) => host.events.map((e) => e.name);
+  const click = async () => { mountedShadowRoot('c1')!.querySelector('button')!.click(); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+
+  it('closing is a dismissal, not a click', async () => {
+    const host = fakeHost([campaign({})]);
+    await initPopups(host);
+    await click();
+    expect(names(host)).toEqual(['popup_impression', 'popup_dismiss']);
+  });
+
+  it('a conversion is reported once the answers are saved, and not when they are not', async () => {
+    const design = designWithButtonAction({ type: 'submit_form' });
+    const saved = fakeHost([campaign({ designDocument: design })]);
+    await initPopups(saved);
+    await click();
+    expect(names(saved)).toEqual(['popup_impression', 'popup_click', 'popup_convert']);
+    expect(saved.events[2]!.properties).toEqual({ campaignId: 'c1', versionId: 'v1', variantId: 'var1' });
+
+    document.body.innerHTML = '';
+    resetPopupsForTests();
+    const failed = fakeHost([campaign({ designDocument: design })], 'failed');
+    await initPopups(failed);
+    await click();
+    expect(names(failed)).toEqual(['popup_impression', 'popup_click']);
+  });
+
+  it('a floating button counts one impression, when it is first opened', async () => {
+    const host = fakeHost([campaign({ format: 'floating_button' })]);
+    await initPopups(host);
+    expect(names(host)).toEqual([]);
+    const button = mountedShadowRoot('c1')!.querySelector<HTMLButtonElement>('.ms-fab')!;
+    button.click(); button.click(); button.click();
+    expect(names(host)).toEqual(['popup_impression', 'popup_open', 'popup_open']);
+    expect(host.impressions).toEqual(['c1']);
+  });
+});
+
 describe('initPopups suppression on dismiss/conversion', () => {
   it('records suppression on dismiss when suppressAfterDismiss is set', async () => {
     const host = fakeHost([campaign({ frequencyCaps: { suppressAfterDismiss: true }, designDocument: designWithButtonAction({ type: 'close' }) })]);
@@ -179,10 +349,21 @@ describe('initPopups suppression on dismiss/conversion', () => {
     expect(host.suppressions).toEqual([]);
   });
 
+  it('does not record suppression when the answers were not saved, and a retry keeps the same submission id', async () => {
+    const host = fakeHost([campaign({ frequencyCaps: { suppressAfterConversion: true }, designDocument: designWithButtonAction({ type: 'submit_form' }) })], 'failed');
+    await initPopups(host);
+    const click = async () => { mountedShadowRoot('c1')!.querySelector('button')!.click(); await new Promise((resolve) => { setTimeout(resolve, 0); }); };
+    await click();
+    await click();
+    expect(host.suppressions).toEqual([]);
+    expect(host.submittedLeads.map((l) => l.submissionId)).toEqual(['submission-1', 'submission-1']);
+  });
+
   it('records suppression on a submit_form action when suppressAfterConversion is set', async () => {
     const host = fakeHost([campaign({ frequencyCaps: { suppressAfterConversion: true }, designDocument: designWithButtonAction({ type: 'submit_form' }) })]);
     await initPopups(host);
     mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
     expect(host.suppressions).toEqual(['c1']);
     // Dispatching submit_form on a plain button (not a form) never dismisses on its own — the campaign
     // stays mounted, popupPlacement.ts only sets the flag (and Phase 8H still attempts a lead submission).
@@ -224,7 +405,7 @@ describe('Phase 8J: initPopups picks a variant per this visitor\'s stable assign
     host.getVariantAssignment = () => 0.5; // control has 0 weight, so any fraction lands on challenger
     await initPopups(host);
     mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
-    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v-challenger', fields: {} }]);
+    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v-challenger', fields: {}, submissionId: 'submission-1' }]);
     const impression = host.events.find((e) => e.name === 'popup_impression');
     expect(impression?.properties).toMatchObject({ campaignId: 'c1', versionId: 'v-challenger', variantId: 'challenger' });
   });
@@ -254,14 +435,14 @@ describe('Phase 8H: initPopups submits a real lead on submit_form', () => {
     const root = mountedShadowRoot('c1')!;
     (root.querySelector('input[name="email"]') as HTMLInputElement).value = 'shopper@example.com';
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v1', fields: { email: 'shopper@example.com' } }]);
+    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v1', fields: { email: 'shopper@example.com' }, submissionId: 'submission-1' }]);
   });
 
   it('still calls host.submitLead (with an empty fields object) for a submit_form action with no form fields', async () => {
     const host = fakeHost([campaign({ designDocument: designWithButtonAction({ type: 'submit_form' }) })]);
     await initPopups(host);
     mountedShadowRoot('c1')!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
-    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v1', fields: {} }]);
+    expect(host.submittedLeads).toEqual([{ campaignId: 'c1', versionId: 'v1', fields: {}, submissionId: 'submission-1' }]);
   });
 
   it('never calls host.submitLead for a non-submit_form action', async () => {

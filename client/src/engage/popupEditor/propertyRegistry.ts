@@ -1,5 +1,5 @@
 /**
- * Property registry (Phase 8D.3B/C/F). Covers all 18 component types the schema defines — see
+ * Property registry (Phase 8D.3B/C/F). Covers all 19 component types the schema defines — see
  * phase-8d3a-architecture-audit.md §2/§3 for the full inventory and the reasoning behind this shape.
  *
  * This is a data table describing *how* an already-schema-valid property is edited — it has no authority
@@ -60,9 +60,20 @@ export interface PropertyFieldDef {
    * value — e.g. `countdown.expiredMessage` only makes sense once `expiredBehavior` is `show_message`.
    * Purely a display filter; never affects what is read, written or validated. */
   visibleWhen?: { key: string; equals: unknown };
+  /** One sentence under the control, for what the label cannot say. */
+  hint?: string;
+  /** Only the outermost container does something with it. */
+  rootOnly?: boolean;
 }
 
 const ALIGN_OPTIONS = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }] as const;
+const typography = (size: number): PropertyFieldDef[] => [
+  { key: 'fontSize', label: 'Text size (px)', group: 'style', optional: true, control: { kind: 'number', min: 8, max: 96 }, default: size },
+  {
+    key: 'weight', label: 'Weight', group: 'style', optional: true, default: undefined,
+    control: { kind: 'segmented', options: [{ value: 'normal', label: 'Normal' }, { value: 'medium', label: 'Medium' }, { value: 'bold', label: 'Bold' }, { value: 'heavy', label: 'Heavy' }] },
+  },
+];
 const FIELD_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const FIELD_NAME_HINT = 'Lowercase letters, numbers and underscores only, starting with a letter.';
 
@@ -87,11 +98,18 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    ...typography(24),
   ],
   text: [
     { key: 'text', label: 'Text', group: 'content', optional: false, control: { kind: 'multiline', maxLength: 2000 }, default: 'Text' },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    ...typography(16),
+    {
+      key: 'variant', label: 'Kind of text', group: 'style', optional: true, default: 'normal',
+      control: { kind: 'select', options: [{ value: 'normal', label: 'Normal' }, { value: 'eyebrow', label: 'Small line above a title' }, { value: 'badge', label: 'Label' }, { value: 'small', label: 'Small print' }] },
+    },
+    { key: 'background', label: 'Label color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined, visibleWhen: { key: 'variant', equals: 'badge' } },
   ],
   image: [
     { key: 'src', label: 'Image', group: 'content', optional: false, control: { kind: 'image' }, default: '' },
@@ -100,6 +118,9 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'objectFit', label: 'Fit', group: 'style', optional: true, default: 'cover',
       control: { kind: 'select', options: [{ value: 'cover', label: 'Cover (crop to fill)' }, { value: 'contain', label: 'Contain (show whole image)' }] },
     },
+    { key: 'fill', label: 'Fill its side of the pop-up', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
+    { key: 'height', label: 'Height (px)', group: 'layout', optional: true, control: { kind: 'number', min: 40, max: 600 }, default: 200 },
+    { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
   ],
   button: [
     { key: 'label', label: 'Label', group: 'content', optional: false, control: { kind: 'text', maxLength: 100 }, default: 'Button' },
@@ -108,13 +129,34 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'style', label: 'Style', group: 'style', optional: true, default: 'primary',
       control: { kind: 'segmented', options: [{ value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'link', label: 'Link' }] },
     },
+    { key: 'background', label: 'Button color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 8 },
+    { key: 'size', label: 'Size', group: 'style', optional: true, default: 'normal', control: { kind: 'segmented', options: [{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }] } },
+    { key: 'fullWidth', label: 'Full width', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
   ],
   spacer: [
     { key: 'height', label: 'Height (px)', group: 'layout', optional: false, control: { kind: 'number', min: 0, max: 400 }, default: 16 },
   ],
   container: [
     { key: 'background', label: 'Background color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'backgroundEnd', label: 'Second background color (gradient)', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    {
+      key: 'font', label: 'Font', group: 'style', optional: true, default: 'modern',
+      control: { kind: 'select', options: [{ value: 'modern', label: 'Modern' }, { value: 'elegant', label: 'Elegant' }, { value: 'friendly', label: 'Friendly' }, { value: 'condensed', label: 'Condensed' }] },
+    },
+    { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
+    {
+      key: 'width', label: 'Pop-up width', group: 'layout', optional: true, default: 'normal', rootOnly: true,
+      control: { kind: 'segmented', options: [{ value: 'narrow', label: 'Narrow' }, { value: 'normal', label: 'Normal' }, { value: 'wide', label: 'Wide' }] },
+    },
+    { key: 'edgeToEdge', label: 'Content reaches the edge', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false, rootOnly: true },
+    {
+      key: 'vertical', label: 'Vertical position', group: 'layout', optional: true, default: 'start',
+      control: { kind: 'segmented', options: [{ value: 'start', label: 'Top' }, { value: 'center', label: 'Middle' }, { value: 'end', label: 'Bottom' }] },
+    },
     { key: 'padding', label: 'Padding (px)', group: 'layout', optional: true, control: { kind: 'number', min: 0, max: 200 }, default: 0 },
   ],
 
@@ -147,11 +189,20 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
   close_button: [
     { key: 'ariaLabel', label: 'Accessible label', group: 'content', optional: true, default: 'Close', control: { kind: 'text', maxLength: 100, placeholder: 'Close' } },
   ],
+  // The only box that lets the shop email someone (ADR-050). No "required" and no "ticked" here, on purpose.
+  email_permission: [
+    {
+      key: 'label', label: 'What the visitor agrees to', group: 'content', optional: false, default: 'I want to receive marketing emails',
+      hint: 'These words are kept with each permission. The box is never ticked for the visitor, and the form can be sent without it.',
+      control: { kind: 'multiline', maxLength: 300 },
+    },
+  ],
   // `category` options mirror CONSENT_CATEGORIES in server/src/engage/website/popupSchema.ts by hand,
   // same convention as every other constraint in this file.
   consent_checkbox: [
     {
       key: 'category', label: 'Consent category', group: 'content', optional: false, default: 'website_marketing',
+      hint: 'Kept with the answer only. To be allowed to email someone, use an Email Permission box.',
       control: {
         kind: 'select',
         options: [
@@ -168,16 +219,21 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'count', label: 'Columns', group: 'layout', optional: false, default: 2,
       control: { kind: 'select', numeric: true, options: [{ value: '2', label: '2 columns' }, { value: '3', label: '3 columns' }] },
     },
+    {
+      key: 'ratio', label: 'Sizes', group: 'layout', optional: true, default: 'equal', visibleWhen: { key: 'count', equals: 2 },
+      control: { kind: 'select', options: [{ value: 'equal', label: 'Equal' }, { value: 'narrow_first', label: 'First narrow, second wide' }, { value: 'wide_first', label: 'First wide, second narrow' }] },
+    },
+    { key: 'gap', label: 'Space between (px)', group: 'layout', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 12 },
+    { key: 'stackOnPhone', label: 'Below each other on a phone', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
   ],
   form: [
     { key: 'submitAction', label: 'On submit', group: 'content', optional: false, control: { kind: 'action' }, default: { type: 'submit_form' } },
-    // successMessage is left out of the inspector on purpose: it is only ever meaningful after a real
-    // form submission, and the lead-capture backend that would make submit_form actually submit
-    // anything is Phase 8H, not yet built. sdk/src/popupPlacement.ts's onAction handler leaves
-    // submit_form as a deliberate no-op until then. The schema field itself is unchanged (formProps in
-    // server/src/engage/website/popupSchema.ts) and a document saved before this change that already has
-    // a successMessage value keeps it untouched - this only removes the (currently non-functional) editor
-    // control for it. Re-add once a submission actually exists to be successful.
+    // Shown in place of the form once the answers are saved. Left empty, the pop-up shows its own short thank-you.
+    { key: 'successMessage', label: 'Thank-you message', group: 'content', optional: true, default: '', control: { kind: 'multiline', maxLength: 300 } },
+    {
+      key: 'successWithoutPermission', label: 'Thank-you without email permission', group: 'content', optional: true, default: '',
+      hint: 'Shown when the Email Permission box was left empty: no code is on its way then.', control: { kind: 'multiline', maxLength: 300 },
+    },
   ],
   step: [
     { key: 'title', label: 'Step title', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },

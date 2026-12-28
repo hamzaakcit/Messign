@@ -121,7 +121,7 @@ test('send an email to a segment now: check who would receive it, confirm, send,
   // The wizard: nothing is sent until the audience was checked and the admin confirmed.
   await page.getByTestId('hub-new-campaign').click();
   await page.getByLabel('Campaign name').fill(`Autumn ${suffix}`);
-  await page.getByTestId('campaign-template').selectOption({ label: `Promo ${suffix} (promo-${suffix})` });
+  await page.getByTestId('campaign-template').selectOption({ label: `Email: Promo ${suffix} (promo-${suffix})` });
   await page.getByTestId('campaign-segment').selectOption({ label: `Consenting ${suffix} (consenting-${suffix})` });
   await expect(page.getByTestId('send-campaign')).toHaveCount(0);
   await page.getByTestId('check-campaign').click();

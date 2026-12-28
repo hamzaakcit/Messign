@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test';
+import { listPopupTemplates } from '../server/src/engage/website/popupTemplates.js';
+import { accepted, openShop, type Shop } from './shop.js';
+
+/** What a visitor does, in every browser and phone size: the consent bar, a form, and notifications next to a shop's own service worker. */
+let shop: Shop;
+test.beforeEach(async () => { shop = await openShop(); });
+test.afterEach(async () => { await shop.close(); });
+
+const accept = (page: Page): Promise<void> => page.addInitScript(({ key, value }) => { localStorage.setItem(key, value); }, accepted(shop));
+
+test('the consent bar fits, takes the answer and does not ask again', async ({ page }) => {
+  await page.goto(shop.origin);
+  const bar = (): Promise<void> => page.evaluate(() => { (window as unknown as { Messign: (name: string, options: unknown) => void }).Messign('consentBanner', { locale: 'tr' }); });
+  await bar();
+  const buttons = page.getByRole('button').filter({ hasText: /kabul|reddet/i });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await buttons.filter({ hasText: /kabul/i }).first().click();
+  await expect.poll(() => shop.calls.filter((c) => c.path === '/consent').length).toBe(1);
+  await expect(buttons.first()).toBeHidden();
+  await page.reload();
+  await bar();
+  await page.waitForTimeout(1000);
+  await expect(buttons.first()).toBeHidden();
+});
+
+test('a form in a pop-up can be filled in and sent', async ({ page }) => {
+  const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => t.id === 'newsletter-signup')!;
+  shop.campaign = { format: template.format, document: template.document };
+  await accept(page);
+  await page.goto(shop.origin);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('ziyaretci@example.com');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Abone ol' }).click();
+  await expect.poll(() => shop.calls.filter((c) => c.path.endsWith('/leads')).length).toBe(1);
+  expect(JSON.stringify(shop.calls.find((c) => c.path.endsWith('/leads'))!.body)).toContain('ziyaretci@example.com');
+});
+
+test('an iPhone visitor reads all the steps to the home screen', async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith('iphone'), 'only an iPhone needs them');
+  const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => JSON.stringify(t.document).includes('enable_push'))!;
+  shop.campaign = { format: template.format, document: template.document };
+  shop.head = '<meta name="apple-mobile-web-app-capable" content="yes">';
+  await accept(page);
+  await page.goto(shop.origin);
+  const label = /"label":"([^"]+)","action":\{"type":"enable_push"/.exec(JSON.stringify(template.document))?.[1] ?? 'no such button';
+  await page.locator('[data-messign-popup]').getByRole('button', { name: label }).click();
+  const steps = page.locator('.ms-c-home-screen');
+  await expect(steps.locator('li')).toHaveCount(3);
+  for (const step of await steps.locator('li').all()) await expect(step).toBeInViewport({ ratio: 1 });
+  if (process.env.STEPS_SHOT) await page.screenshot({ path: `${process.env.STEPS_SHOT}-${info.project.name}.png` });
+});
+
+test("notifications leave the shop's own service worker alone", async ({ page, context, browserName }, info) => {
+  test.skip(info.project.name.startsWith('iphone'), 'an iPhone has them only for a site on its home screen');
+  if (browserName === 'chromium') await context.grantPermissions(['notifications'], { origin: shop.origin });
+  await accept(page);
+  // No push service here (`npm run push:real` uses the real ones): the browser's subscription is played, the rest is real.
+  await page.addInitScript(() => {
+    const store = 'played-subscription';
+    const make = (): unknown => ({ endpoint: 'https://push.example/1', expirationTime: null, options: {}, unsubscribe: async () => true, getKey: () => new ArrayBuffer(16), toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } }) });
+    const manager = { subscribe: async () => { localStorage.setItem(store, '1'); return make(); }, getSubscription: async () => (localStorage.getItem(store) ? make() : null) };
+    if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() { /* played */ } });
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { configurable: true, get: () => manager });
+    Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'granted', requestPermission: async () => 'granted' } });
+  });
+  const places = (): Promise<string[]> => page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.register('/shop-worker.js');
+    while (!reg.active) await new Promise((r) => { setTimeout(r, 50); });
+    await new Promise((r) => { setTimeout(r, 500); });
+    return (await navigator.serviceWorker.getRegistrations()).map((r) => `${new URL(r.scope).pathname} ${new URL(r.active?.scriptURL ?? 'none:').pathname}`).sort();
+  });
+  await page.goto(shop.origin);
+  expect(await places()).toEqual(['/ /shop-worker.js']);
+  await page.click('#push');
+  await expect(page).toHaveTitle('push: subscribed');
+  const both = ['/ /shop-worker.js', '/messign-push/ /messign-push-sw.js'];
+  expect(await places()).toEqual(both);
+  await page.goto(`${shop.origin}/next`);
+  expect(await places()).toEqual(both);
+});

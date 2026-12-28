@@ -82,6 +82,20 @@ export const SEEDERS: Record<string, Seeder> = {
       [org, `seed-${org}-${Math.random()}`, DUMMY]);
   },
   messages: async (c, org) => { await seedMessage(c, org); },
+  // Written only by the trigger on messages: an allowed message with a cost makes its row.
+  spend_buckets: async (c, org) => {
+    const p = await seedProfile(c, org);
+    await c.query(
+      `INSERT INTO engage.messages (organization_id, profile_id, channel, purpose, channel_account_id, provider, idempotency_key, request_hash, content, gate_allowed_at, cost_estimate_minor, currency)
+       SELECT $1, $2, a.channel, 'marketing', a.id, 'mock', $3, repeat('0', 64), '{}'::jsonb, now(), 1, 'TRY'
+         FROM engage.channel_accounts a WHERE a.organization_id = $1 AND a.channel = 'email' LIMIT 1`, [org, p, `seed-${Math.random()}`]);
+  },
+  account_pace: async (c, org) => {
+    const a = await c.query<{ id: string }>(
+      `INSERT INTO engage.channel_accounts (organization_id, channel, provider, mode, label, secret_ciphertext, wrapped_data_key, key_id, secret_fingerprint)
+       VALUES ($1, 'email', 'mock', 'test', $2, $3, $3, 'k1', 'seed') RETURNING id`, [org, `pace-${org}-${Math.random()}`, DUMMY]);
+    await c.query('INSERT INTO engage.account_pace (organization_id, channel_account_id) VALUES ($1, $2)', [org, a.rows[0]!.id]);
+  },
   message_events: async (c, org) => {
     const m = await seedMessage(c, org);
     // The event trigger insists on a tenant context (the other seeders are only checked by RLS, which the admin bypasses).
@@ -201,6 +215,14 @@ export const SEEDERS: Record<string, Seeder> = {
   },
   whatsapp_template_checks: async (c, org) => {
     await c.query(`INSERT INTO engage.whatsapp_template_checks (organization_id, last_attempt_at) VALUES ($1, now())`, [org]);
+  },
+  erasure_keys: async (c, org) => {
+    await c.query(`INSERT INTO engage.erasure_keys (organization_id, secret_ciphertext, wrapped_data_key, key_id) VALUES ($1, $2, $2, 'k1')`, [org, DUMMY]);
+  },
+  // The engage role only reads this table; engage.erase_profile (migration 170) writes it.
+  erased_identifiers: async (c, org) => {
+    const id = await seedProfile(c, org);
+    await c.query(`INSERT INTO engage.erased_identifiers (organization_id, type, value_hash, profile_id) VALUES ($1, 'email', $2, $3)`, [org, randomHash(), id]);
   },
   // audit_log has no direct writes for the engage role: its one writer is the definer function (migration 158), which checks the tenant.
   audit_log: async (c, org) => {
@@ -390,6 +412,18 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, $3)`,
       [org, campaign.rows[0]!.id, sub.rows[0]!.id]);
   },
+  website_push_receipts: async (c, org) => {
+    await SEEDERS.website_push_sends!(c, org);
+    await c.query(
+      `INSERT INTO engage.website_push_receipts (send_id, organization_id)
+       SELECT id, organization_id FROM engage.website_push_sends WHERE organization_id = $1 LIMIT 1`, [org]);
+  },
+  website_push_tests: async (c, org) => {
+    await SEEDERS.website_push_subscriptions!(c, org);
+    await c.query(
+      `INSERT INTO engage.website_push_tests (organization_id, subscription_id)
+       SELECT organization_id, id FROM engage.website_push_subscriptions WHERE organization_id = $1 LIMIT 1`, [org]);
+  },
   website_popup_campaigns: async (c, org) => {
     const id = await seedWebsiteInstallation(c, org);
     await c.query(
@@ -450,7 +484,17 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [org, id, campaign.rows[0]!.id, version.rows[0]!.id, visitor.rows[0]!.id, profile]);
   },
+  code_lists: async (c, org) => { await seedCodeList(c, org); },
+  discount_codes: async (c, org) => {
+    await c.query(
+      `INSERT INTO engage.discount_codes (organization_id, list_id, code) VALUES ($1, $2, $3)`,
+      [org, await seedCodeList(c, org), `SEED-${Math.random().toString(36).slice(2, 12)}`]);
+  },
 };
+
+async function seedCodeList(c: pg.PoolClient, org: string): Promise<string> {
+  return (await c.query<{ id: string }>(`INSERT INTO engage.code_lists (organization_id, name) VALUES ($1, 'seed') RETURNING id`, [org])).rows[0]!.id;
+}
 
 /** Publishes one draft so child rows can reference a real version. The caller is the migration owner. */
 async function seedPublishedConsent(c: pg.PoolClient, org: string): Promise<{ installationId: string; version: number }> {

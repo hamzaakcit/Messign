@@ -70,8 +70,9 @@ function grantedConsentRecord(): Record<string, unknown> {
  * inserted, so by the time `boot()` flushes the queue (and so by the time `maybeStartPopupPreview` runs
  * right after it), `started`/`activeSiteKey` are already set. Every other test calls `init(page)` itself,
  * later, by design (it wants to control exactly when `init` fires), so this stays opt-in.
+ * `missing`: pop-up files the server no longer has.
  */
-function open(handler: (call: Call) => Response | Promise<Response>, url = `${ORIGIN}/products`, autoInit = false): Page {
+function open(handler: (call: Call) => Response | Promise<Response>, url = `${ORIGIN}/products`, autoInit = false, missing: RegExp | null = null): Page {
   const { loader, runtime, popupChunk } = built();
   const calls: Call[] = [];
   const tag = autoInit ? `<script data-site-key="${SITE}">__LOADER__</script>` : '<script>__LOADER__</script>';
@@ -108,8 +109,13 @@ function open(handler: (call: Call) => Response | Promise<Response>, url = `${OR
         }
         if (isElement(node) && node.getAttribute('data-messign-popup-chunk') === '1') {
           const result = original.call(this, node) as T;
+          const name = new URL((node as unknown as HTMLScriptElement).src).pathname.split('/').pop()!;
+          if (missing?.test(name)) {
+            globalThis.setTimeout(() => (node as unknown as HTMLScriptElement).onerror?.(new window.Event('error')), 0);
+            return result;
+          }
           const inline = window.document.createElement('script');
-          inline.textContent = popupChunk;
+          inline.textContent = name === 'messign-popups.js' ? fs.readFileSync(path.join(sdkDir, name), 'utf8') : popupChunk;
           original.call(window.document.body, inline);
           (node as unknown as HTMLScriptElement).onload?.(new window.Event('load'));
           return result;
@@ -198,6 +204,38 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     expect(shadow?.querySelector('[role="dialog"]')).not.toBeNull();
     expect(shadow?.textContent).toContain('Get 15% off');
     await until(() => page.calls.some((c) => pathOf(c) === EVENTS && bodyOf(c).events && JSON.stringify(bodyOf(c)).includes('popup_impression')), 'impression reported');
+  });
+
+  const chunkNames = (page: Page): string[] =>
+    [...page.window.document.querySelectorAll<HTMLScriptElement>('[data-messign-popup-chunk]')].map((el) => el.src.split('/').pop()!);
+
+  it('loads only its own chunk while that is there', async () => {
+    const page = open(baseHandler([campaignWire()]));
+    init(page);
+    messign(page.window)('popups');
+    await until(() => popupHost(page) !== null, 'popup host mounted');
+    expect(chunkNames(page)).toEqual([expect.stringMatching(/^messign-popups\.[a-f0-9]{10}\.js$/)]);
+  });
+
+  it('still shows a pop-up when a newer deploy has removed its chunk, with the current one', async () => {
+    const page = open(baseHandler([campaignWire()]), undefined, false, /^messign-popups\.[a-f0-9]+\.js$/);
+    init(page);
+    messign(page.window)('popups');
+    messign(page.window)('popups'); // asked again while the first file is still on its way
+    await until(() => popupHost(page) !== null, 'popup host mounted');
+    expect(chunkNames(page)).toEqual([expect.stringMatching(/^messign-popups\.[a-f0-9]{10}\.js$/), 'messign-popups.js']);
+    expect(page.window.document.querySelectorAll('[data-messign-popup]')).toHaveLength(1);
+  });
+
+  it('gives up quietly when neither chunk can be loaded', async () => {
+    const page = open(baseHandler([campaignWire()]), undefined, false, /./);
+    init(page);
+    messign(page.window)('popups');
+    await until(() => chunkNames(page).length === 2, 'both files tried');
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    messign(page.window)('popups');
+    expect(chunkNames(page)).toHaveLength(2);
+    expect(popupHost(page)).toBeNull();
   });
 
   it('does not report analytics when no consent decision has been made, but still renders the campaign', async () => {
@@ -404,16 +442,17 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     await until(() => popupHost(page) !== null, 'mounted after the named track event fired');
   });
 
-  it('Phase 8G: sends the current page URL and referrer as query params on the campaigns request', async () => {
+  it('Phase 8G: sends the current page URL and the visitor token in the body of the campaigns request, never in its address', async () => {
     const page = open(baseHandler([campaignWire()]));
     page.window.localStorage.setItem(CONSENT_KEY, JSON.stringify(grantedConsentRecord()));
+    page.window.localStorage.setItem(VISITOR_KEY, JSON.stringify({ v: 1, state: 'stored', creationId: CLIENT, visitorToken: VISITOR_TOKEN, expiresAt: '2099-01-01T00:00:00.000Z' }));
     init(page);
     await until(() => page.calls.some((c) => pathOf(c) === RESOLVE), 'resolve');
     messign(page.window)('popups');
     await until(() => page.calls.some((c) => pathOf(c) === POPUP_CAMPAIGNS), 'campaigns fetched');
     const call = page.calls.find((c) => pathOf(c) === POPUP_CAMPAIGNS)!;
-    const url = new URL(call.url);
-    expect(url.searchParams.get('url')).toBe(`${ORIGIN}/products`);
+    expect(new URL(call.url).search).toBe('');
+    expect(bodyOf(call)).toMatchObject({ url: `${ORIGIN}/products`, visitorToken: VISITOR_TOKEN });
   });
 
   it('Phase 8G arbitration: only the first (highest-priority) of two simultaneously eligible page_load campaigns mounts', async () => {
@@ -472,9 +511,9 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     const input = shadow.querySelector<HTMLInputElement>('input[name="email"]')!;
     input.value = 'shopper@example.com';
     shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
-    // The successMessage swap is optimistic (synchronous, popupPlacement.ts) — no network wait needed for it.
-    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks for signing up!');
     await until(() => page.calls.some((c) => pathOf(c) === popupLeadsPath('c1')), 'lead submitted');
+    await until(() => shadow.querySelector('.ms-c-form-success') !== null, 'thanked');
+    expect(shadow.querySelector('.ms-c-form-success')?.textContent).toBe('Thanks for signing up!');
     const call = page.calls.find((c) => pathOf(c) === popupLeadsPath('c1'))!;
     const body = bodyOf(call);
     expect(body.fields).toEqual({ email: 'shopper@example.com' });
@@ -482,7 +521,7 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     expect(body.visitorToken).toBe(VISITOR_TOKEN);
   });
 
-  it('Phase 8H: does not post to the leads endpoint when there is no resolved visitor token', async () => {
+  it('Phase 8H: posts the answers without a visitor token when the page has none, with a submission id instead', async () => {
     const withForm = campaignWire({
       designDocument: {
         schemaVersion: 'popup-v1',
@@ -501,8 +540,11 @@ describe('website pop-up campaigns (real built runtime + popup chunk, JSDOM)', (
     await until(() => popupHost(page) !== null, 'mounted');
     const shadow = shadowOf(popupHost(page))!;
     shadow.querySelector('form')!.dispatchEvent(new page.window.Event('submit', { cancelable: true, bubbles: true }));
-    await new Promise((resolve) => { setTimeout(resolve, 80); });
-    expect(page.calls.some((c) => pathOf(c) === popupLeadsPath('c1'))).toBe(false);
+    await until(() => page.calls.some((c) => pathOf(c) === popupLeadsPath('c1')), 'lead submitted');
+    const body = bodyOf(page.calls.find((c) => pathOf(c) === popupLeadsPath('c1'))!);
+    expect(body).not.toHaveProperty('visitorToken');
+    expect(body.submissionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    await until(() => shadow.querySelector('.ms-c-form-success') !== null, 'thanked');
   });
 });
 
@@ -577,7 +619,7 @@ describe('Phase 8J: A/B testing variant assignment (real built runtime + popup c
 // (popupPreviewToken.ts); here the mock server accepts whatever shape-valid token the client sends, since
 // this suite is testing the SDK's own behavior around the preview, not the token scheme itself.
 const PREVIEW_CAMPAIGN = '33333333-3333-4333-8333-333333333333';
-const PREVIEW_TOKEN = `${PREVIEW_CAMPAIGN}.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.9999999999999.k1.${'a'.repeat(32)}`;
+const PREVIEW_TOKEN = `${PREVIEW_CAMPAIGN}.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.44444444-4444-4444-8444-444444444444.9999999999999.k1.${'a'.repeat(32)}`;
 const previewPath = (campaignId: string): string => `/api/engage/website/v1/popup-campaigns/${campaignId}/preview`;
 function previewUrl(campaignId = PREVIEW_CAMPAIGN, token = PREVIEW_TOKEN): string {
   return `${ORIGIN}/products?messign_popup_preview=${campaignId}&messign_popup_preview_token=${encodeURIComponent(token)}`;

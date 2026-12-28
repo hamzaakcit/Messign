@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import type { ZodTypeAny, z } from 'zod';
+import type { z } from '../utils/zod.js';
 import { requireApiKey, requireScope } from './middleware/auth.js';
 import { ingestRateLimit } from './rateLimit.js';
 import { describeIssues, trackEvents, trackSchema, triggerSchema, upsertFromApi, upsertSchema } from './ingest.js';
@@ -18,7 +18,7 @@ export const v1Router = Router();
 
 const ingest = [requireApiKey, ingestRateLimit, requireScope('ingest')];
 
-function parse<S extends ZodTypeAny>(schema: S, body: unknown, res: Response): z.infer<S> | null {
+function parse<S extends z.ZodType>(schema: S, body: unknown, res: Response): z.infer<S> | null {
   const r = schema.safeParse(body ?? {});
   if (r.success) return r.data;
   res.status(400).json({ error: 'Invalid request', issues: describeIssues(r.error) });

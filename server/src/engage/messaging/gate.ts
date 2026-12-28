@@ -4,6 +4,7 @@ import { effectiveCategory, getTemplateStatusOn, isSendableStatus, mappingProble
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import type { Channel } from '../credentials.js';
+import { isErasedOn } from '../erasedIdentifiers.js';
 import { describeError, logError } from '../log.js';
 import { sanitizeDisplayName } from './sesAdapter.js';
 
@@ -225,7 +226,8 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
     // Address-level: applies to every purpose and to every profile that ever holds this address.
     const sup = await c.query(
       `SELECT 1 FROM engage.suppressions WHERE organization_id = $1 AND channel = $2 AND value_normalized = $3`, [orgId, m.channel, to]);
-    if (sup.rowCount) reasons.push({ rule: 'suppression', code: 'suppressed' });
+    // An erased person's address is known only by its hash (WP-35); asked here too, so no path that stores an address can miss it.
+    if (sup.rowCount || await isErasedOn(c, orgId, CHANNEL_IDENTIFIER[m.channel], to)) reasons.push({ rule: 'suppression', code: 'suppressed' });
   }
 
   if (marketing) {
@@ -266,11 +268,14 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
     if (card.currency !== cap.currency) {
       reasons.push({ rule: 'budget', code: 'currency_mismatch' });
     } else {
+      // The month's sum is kept per quarter of an hour (migration 173). This message's own reservation, on a retry, is taken out.
       const spent = BigInt((await c.query<{ s: string }>(
-        `SELECT COALESCE(sum(cost_estimate_minor), 0)::text AS s FROM engage.messages
-          WHERE organization_id = $1 AND channel = $2 AND id <> $3 AND currency = $4
-            AND gate_allowed_at >= (date_trunc('month', $5::timestamptz AT TIME ZONE $6) AT TIME ZONE $6)
-            AND NOT (status = 'blocked' OR (status = 'failed' AND provider_message_id IS NULL))`,
+        `WITH month AS (SELECT date_trunc('month', $5::timestamptz AT TIME ZONE $6) AT TIME ZONE $6 AS starts)
+         SELECT (COALESCE((SELECT sum(b.amount_minor) FROM engage.spend_buckets b
+                            WHERE b.organization_id = $1 AND b.channel = $2 AND b.currency = $4 AND b.bucket >= month.starts), 0)
+               - COALESCE((SELECT engage.message_spend(o.gate_allowed_at, o.status, o.provider_message_id, o.cost_estimate_minor) FROM engage.messages o
+                            WHERE o.organization_id = $1 AND o.id = $3 AND o.currency = $4 AND o.gate_allowed_at >= month.starts), 0))::text AS s
+           FROM month`,
         [orgId, m.channel, m.id, cap.currency, now, settings.timezone])).rows[0]!.s);
       const estimate = BigInt(card.unit_cost_minor);
       if (spent + estimate > BigInt(cap.monthly_cap_minor)) {

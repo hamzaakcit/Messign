@@ -188,12 +188,12 @@ async function installationGate(site: ResolvedSite): Promise<Reply | null> {
 }
 
 /**
- * One transaction. The installation row lock matches consent.ts's recordSubmission, so a publish
- * racing a batch of events cannot interleave with either.
+ * One transaction. The shared lock on the installation row keeps out consent.ts's recordSubmission and a policy publish,
+ * which lock it for themselves, but not other visitors' events: a shop's page views must not wait for each other.
  */
 async function recordEvents(c: PoolClient, site: ResolvedSite, submission: Submission): Promise<Reply> {
   await c.query(
-    `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR UPDATE`,
+    `SELECT 1 FROM engage.website_installations WHERE organization_id = $1 AND id = $2 FOR SHARE`,
     [site.organizationId, site.installationId],
   );
   const published = await publishedConsentVersion(c, site.organizationId, site.installationId);
@@ -225,11 +225,13 @@ async function recordEvents(c: PoolClient, site: ResolvedSite, submission: Submi
   }
 
   if (toInsert.length > 0) {
-    const allowed = await consumeEventQuotaOn(c, site.organizationId, site.installationId, utcDay(), toInsert.length, eventsInstallDayLimit());
-    if (!allowed) throw new EventsFailure(429, 'Rate limit exceeded', 'quota_exceeded');
-    for (const event of toInsert) {
+    // In the order of their ids, so two requests with the same events never wait for each other in a circle.
+    for (const event of [...toInsert].sort((a, b) => (a.clientEventId < b.clientEventId ? -1 : 1))) {
       await insertOne(c, site, submission.clientConsentId, visitorId, published, event);
     }
+    // Last, because all of a website's events count on one row and wait for it. Over the cap, everything above is rolled back.
+    const allowed = await consumeEventQuotaOn(c, site.organizationId, site.installationId, utcDay(), toInsert.length, eventsInstallDayLimit());
+    if (!allowed) throw new EventsFailure(429, 'Rate limit exceeded', 'quota_exceeded');
   }
 
   return { status: 200, body: { results: outcomes } };

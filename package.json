@@ -4,10 +4,7 @@
   "private": true,
   "description": "Gamified Digital Workspace for Messign",
   "engines": {
-    "node": ">=20"
-  },
-  "overrides": {
-    "lodash": "4.18.1"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "node scripts/kill-dev-ports.cjs && concurrently -k \"npm run dev:server\" \"npx wait-on -t 120000 http://127.0.0.1:3001/api/health && npm run dev:client\"",
@@ -24,6 +21,9 @@
     "type-check": "npm run type-check --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "e2e:marketing": "playwright test -c playwright.marketing.config.ts",
+    "e2e:engage": "playwright test -c playwright.engage.config.ts",
+    "test:browsers": "node client/scripts/build-sdk.mjs && playwright test -c playwright.browsers.config.ts",
+    "push:real": "node client/scripts/build-sdk.mjs && tsx e2e-browsers/real-push.ts",
     "e2e:public": "playwright test -c playwright.public.config.ts",
     "db:seed": "npm run db:seed --workspace=server",
     "db:setup": "npm run db:setup --workspace=server",
@@ -51,7 +51,11 @@
     "readdir-glob": {
       "minimatch": "^11.0.13"
     },
-    "domutils": "^4.1.0"
+    "domutils": "^4.1.0",
+    "lodash": "4.18.1",
+    "pptxgenjs": {
+      "image-size": "~2.0.4"
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
@@ -63,7 +67,7 @@
     "kill-port": "^2.0.1",
     "wait-on": "^8.0.1",
     "typescript": "^5.3.3",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "@fal-ai/client": "^1.9.5"
   }
 }

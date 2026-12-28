@@ -5,6 +5,7 @@ import {
   type ConsentCategory, type ConsentPolicyVersion, type ConsentPolicyView, type WebsiteInstallation,
 } from './websiteApi';
 import { Button, ErrorLine, formatTime } from './ui';
+import { joinPolicyText, splitPolicyText } from '../../../sdk/src/policyLanguages';
 
 /** Draft and publish flow for one installation's website consent policy. */
 
@@ -49,6 +50,22 @@ function ordered(categories: readonly string[]): ConsentCategory[] {
 
 function canon(policyText: string, categories: readonly ConsentCategory[]): string {
   return JSON.stringify({ policyText, categories: ordered(categories) });
+}
+
+/** The two languages of the consent bar, in the order the published text keeps them. */
+const LANGUAGES = [{ id: 'tr', label: 'Turkish text' }, { id: 'en', label: 'English text' }] as const;
+type LanguageTexts = Record<(typeof LANGUAGES)[number]['id'], string>;
+
+/** What the editor holds: one text for everyone, or one per language. Both are saved as one policy text. */
+type EditorText = string | LanguageTexts;
+
+function editorTextOf(policyText: string): EditorText {
+  const parts = splitPolicyText(policyText);
+  return parts?.tr !== undefined && parts.en !== undefined ? { tr: parts.tr, en: parts.en } : policyText;
+}
+
+function policyTextOf(value: EditorText): string {
+  return typeof value === 'string' ? value : joinPolicyText(value);
 }
 
 function draftOf(view: ConsentPolicyView): { policyText: string; categories: ConsentCategory[] } {
@@ -169,6 +186,35 @@ function VersionHistory({ view, selectedId, onSelect }: {
   );
 }
 
+function PolicyTextBox({ id, testId, label, lang, rows, value, invalid, onChange }: {
+  id: string;
+  testId: string;
+  label: string;
+  lang?: string;
+  rows: number;
+  value: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+}): JSX.Element {
+  return (
+    <label className="mt-4 block text-sm" htmlFor={id}>
+      <span className="font-medium text-app-text">{label}</span>
+      <textarea
+        id={id}
+        lang={lang}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        maxLength={TEXT_MAX}
+        rows={rows}
+        aria-describedby="consent-char-count"
+        aria-invalid={invalid}
+        data-testid={testId}
+        className={`input-theme mt-1 w-full resize-y text-sm ${rows > 10 ? 'min-h-48' : 'min-h-32'}`}
+      />
+    </label>
+  );
+}
+
 /**
  * Edits the working draft for one installation and publishes it through the consent policy endpoint.
  * Published and retired versions stay read-only. The subject count is omitted because the policy response does not include one.
@@ -181,7 +227,8 @@ export function ConsentPolicies({ installation, onDirtyChange }: {
   const queryKey = ['engage', 'website', 'consent-policy', installation.id] as const;
   const query = useQuery({ queryKey, queryFn: () => getConsentPolicy(installation.id) });
   const hydrated = useRef(false);
-  const [text, setText] = useState('');
+  const [editor, setEditor] = useState<EditorText>('');
+  const text = policyTextOf(editor);
   const [categories, setCategories] = useState<ConsentCategory[]>([]);
   const [baseline, setBaseline] = useState(canon('', []));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -190,9 +237,9 @@ export function ConsentPolicies({ installation, onDirtyChange }: {
 
   function adopt(view: ConsentPolicyView): void {
     const next = draftOf(view);
-    setText(next.policyText);
+    setEditor(editorTextOf(next.policyText));
     setCategories(next.categories);
-    setBaseline(canon(next.policyText, next.categories));
+    setBaseline(canon(policyTextOf(editorTextOf(next.policyText)), next.categories));
   }
 
   useEffect(() => {
@@ -260,14 +307,18 @@ export function ConsentPolicies({ installation, onDirtyChange }: {
   const view = query.data;
   const name = installationName(installation.label, installation.origin);
   const tooLong = text.length > TEXT_MAX;
+  const missing = typeof editor === 'string' ? [] : LANGUAGES.filter((language) => editor[language.id].trim() === '');
+  const empty = typeof editor === 'string' ? editor.trim() === '' : missing.length === LANGUAGES.length;
   const publishReason = tooLong
     ? `Policy text must be ${TEXT_MAX.toLocaleString()} characters or fewer.`
     : dirty
       ? 'Save the draft before publishing.'
       : !view.draft
         ? 'Save a draft before publishing.'
-        : text.trim().length === 0
+        : empty
           ? 'Add policy text before publishing.'
+          : missing.length > 0
+            ? `Add the ${missing[0].label} before publishing.`
           : categories.length === 0
             ? 'Choose at least one category before publishing.'
             : null;
@@ -288,26 +339,44 @@ export function ConsentPolicies({ installation, onDirtyChange }: {
             {dirty && <p role="status" data-testid="consent-unsaved" className="text-sm text-amber-800">Unsaved changes</p>}
           </div>
           <p className="mt-2 text-sm text-app-muted">{view.draft ? 'Only this draft can be edited. Published and retired versions stay as they were.' : 'Nothing is saved for this installation yet. Write the policy, then create the draft.'}</p>
-          <label className="mt-4 block text-sm" htmlFor="consent-policy-text">
-            <span className="font-medium text-app-text">Policy text</span>
-            <textarea
-              id="consent-policy-text"
-              value={text}
-              onChange={(event) => { setText(event.target.value); setNotice(null); }}
-              maxLength={TEXT_MAX}
-              rows={12}
-              aria-describedby="consent-char-count"
-              aria-invalid={tooLong}
-              data-testid="consent-text"
-              className="input-theme mt-1 min-h-48 w-full resize-y text-sm"
+          <label className="mt-4 flex gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={typeof editor !== 'string'}
+              onChange={() => {
+                // Going back to one text keeps every word, one language after the other.
+                setEditor(typeof editor === 'string' ? { tr: '', en: editor } : [editor.tr, editor.en].map((part) => part.trim()).filter(Boolean).join('\n\n'));
+                setNotice(null);
+              }}
+              data-testid="consent-per-language"
             />
+            <span>
+              <span className="font-medium text-app-text">Write a Turkish and an English text</span>
+              <span className="mt-1 block text-app-muted">Visitors read the one in the language of the consent bar. Both are published together as one version.</span>
+            </span>
           </label>
+          {typeof editor === 'string' ? (
+            <PolicyTextBox id="consent-policy-text" testId="consent-text" label="Policy text" rows={12} value={editor} invalid={tooLong} onChange={(value) => { setEditor(value); setNotice(null); }} />
+          ) : LANGUAGES.map((language) => (
+            <PolicyTextBox
+              key={language.id}
+              id={`consent-policy-text-${language.id}`}
+              testId={`consent-text-${language.id}`}
+              label={language.label}
+              lang={language.id}
+              rows={7}
+              value={editor[language.id]}
+              invalid={tooLong}
+              onChange={(value) => { setEditor({ ...editor, [language.id]: value }); setNotice(null); }}
+            />
+          ))}
           <p id="consent-char-count" data-testid="consent-char-count" className="mt-1 text-xs text-app-muted">{text.length.toLocaleString()} / {TEXT_MAX.toLocaleString()}</p>
-          {text.trim().length === 0 && <p className="mt-2 text-sm text-app-muted" data-testid="consent-text-empty">Add the policy text visitors will read before publishing.</p>}
+          {empty && <p className="mt-2 text-sm text-app-muted" data-testid="consent-text-empty">Add the policy text visitors will read before publishing.</p>}
           {tooLong && <p role="alert" data-testid="consent-text-error" className="mt-2 text-sm text-red-600">Policy text must be {TEXT_MAX.toLocaleString()} characters or fewer.</p>}
           {!view.draft && view.published && (
             <div className="mt-3">
-              <Button onClick={() => { setText(view.published?.policyText ?? ''); setCategories(ordered(view.published?.categories ?? [])); setNotice(null); }} testId="consent-copy-published">
+              <Button onClick={() => { setEditor(editorTextOf(view.published?.policyText ?? '')); setCategories(ordered(view.published?.categories ?? [])); setNotice(null); }} testId="consent-copy-published">
                 Start a draft from the published version
               </Button>
             </div>
@@ -354,7 +423,14 @@ export function ConsentPolicies({ installation, onDirtyChange }: {
           <h3 id="consent-preview-title" className="text-sm font-semibold uppercase tracking-wide text-app-muted">Visitor preview</h3>
           <p className="mt-2 text-sm text-app-muted">A plain reading of the draft text. This is not the public banner.</p>
           <div data-testid="consent-preview" className="mt-3 min-h-48 whitespace-pre-wrap rounded-md border border-app-border p-4 text-sm text-app-text">
-            {text.trim() ? text : <span className="text-app-muted">Policy text will appear here.</span>}
+            {empty && <span className="text-app-muted">Policy text will appear here.</span>}
+            {!empty && typeof editor === 'string' && editor}
+            {!empty && typeof editor !== 'string' && LANGUAGES.map((language) => (
+              <div key={language.id} className="mb-3 last:mb-0">
+                <p className="text-xs font-medium text-app-muted">{language.label}</p>
+                <p lang={language.id}>{editor[language.id]}</p>
+              </div>
+            ))}
           </div>
           <ul className="mt-3 space-y-1 text-sm text-app-text">
             {CATEGORIES.filter((category) => categories.includes(category.id)).map((category) => <li key={category.id}>{category.title}</li>)}

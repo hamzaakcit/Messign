@@ -10,7 +10,7 @@ import { CRAFT_RESOLVER } from './craftComponents';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
-import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, type EditorViewport } from './FormatCanvas';
+import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, languageOf, type EditorViewport } from './FormatCanvas';
 import { StepStrip } from './StepStrip';
 import { StepIsolationProvider } from './stepIsolation';
 import { PopupPreview } from './PopupPreview';
@@ -560,6 +560,12 @@ function EditorInner({
   // actually fires it already sees whatever `saveState` was current as of the last render before then.
   const triggerAutosave = useDebouncedCallback(() => {
     if (saveState === 'saving' || saveState === 'conflict') return;
+    // Nothing left to save: a manual Save already stored the edit, or it was undone. Saving again would only move the
+    // draft's revision, and another tab that had just opened the draft would get a conflict nobody caused.
+    if (!dirty) {
+      clearRecoverySnapshot(recoveryKey); // an undone edit must not be offered back the next time the editor opens
+      return;
+    }
     save.mutate();
   }, AUTOSAVE_DEBOUNCE_MS);
 
@@ -609,6 +615,7 @@ function EditorInner({
         <PopupPreview
           format={draft.format}
           designDocument={previewDocument}
+          language={languageOf(previewDocument)}
           viewport={viewport}
           onViewportChange={onViewport}
           onClose={() => setPreviewDocument(null)}
@@ -635,7 +642,7 @@ function EditorInner({
         <div className="flex min-h-0 flex-1">
           <LeftSidebar targetContainerId={targetContainerId} />
           <div className="min-w-0 flex-1" data-testid="editor-canvas">
-            <FormatCanvas format={draft.format} viewport={viewport}>
+            <FormatCanvas format={draft.format} viewport={viewport} language={languageOf(draft.designDocument)} rootProps={nodes.ROOT?.data.props}>
               <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
             </FormatCanvas>
           </div>

@@ -2,7 +2,7 @@
  * TypeScript row shapes for marketing context compiler tables (see migration `072_marketing_context_compiler_tables.sql`).
  * The app uses PostgreSQL via `pg`; these types mirror table columns for compile-time safety in services.
  */
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 
 export const marketingFeatureStatusSchema = z.enum([
   'shipped',
@@ -15,8 +15,8 @@ export const marketingFeatureStatusSchema = z.enum([
 export const marketingBrandExampleFormatSchema = z.enum(['blog', 'email', 'social', 'other']).nullable();
 
 export const marketingProductTruthRowSchema = z.object({
-  id: z.string().uuid(),
-  workspace_id: z.string().uuid(),
+  id: z.guid(),
+  workspace_id: z.guid(),
   feature_name: z.string(),
   description: z.string().nullable(),
   status: marketingFeatureStatusSchema,
@@ -25,14 +25,14 @@ export const marketingProductTruthRowSchema = z.object({
 });
 
 export const marketingApprovedClaimRowSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   claim: z.string(),
   proof_point: z.string().nullable(),
   context_tags: z.array(z.string()).nullable(),
 });
 
 export const marketingBlockedClaimRowSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   blocked_claim: z.string(),
   reason: z.string().nullable(),
 });
