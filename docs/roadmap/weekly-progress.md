@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-28 · 15 of 16 accepted security warnings fixed before they expire (WP-31c, WP-31d)
+- **Why:** all 16 entries in `audit-accepted.json` ended on 2027-01-04. From that day every pull request would fail its security check.
+- **Done:** puppeteer 26, sharp 0.35, adm-zip 0.6, react-router 7, a newer `ws`, and `image-size` 2 forced under `pptxgenjs`. PDFs, pictures and a slide deck were compared before and after: no visible difference. Details in section 6 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Left:** zod (WP-31a). It is real: one 1 MB request from a signed-in user or an API key can cost about 280 MB of memory. It needs its own session.
+- **Owner steps:** migrate zod before 2027-01-04, or approve a new date (2027-01-31 proposed). Check that the Railway build uses Node 22.12 or newer (`engines` now says so). After the merge, check that the server was redeployed. Have a look at one PDF of each kind.
+- **Not done:** PDFs not tried on the Linux server.
+- No migration, no new setting.
+
 ## 2026-12-27 · Notifications work next to a shop's own service worker, and a dated device list (PX-14)
 - **Why:** the documents called browsers supported that nobody had tried.
 - **Found:** on a shop with a service worker of its own (an app, another push tool), Messign and the shop pushed each other out. The push service took our notification, and no visitor saw it.

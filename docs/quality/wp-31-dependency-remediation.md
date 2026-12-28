@@ -222,3 +222,36 @@ clean re-run of the full suite. This is consistent with resource contention on t
 scratch Postgres database (`wp31_scratch`) under parallel workers, not a product defect in any of
 the tests themselves or in WP-31's changes. Tracked as its own backlog item, WP-31e, since it is a
 test-infrastructure concern independent of this PR's product code.
+
+## 6. Second pass (2026-12-28): 15 of the 16 accepted advisories fixed
+
+All 16 entries in `audit-accepted.json` had `reviewBy: 2027-01-04`. Sections 1–5 above are the state of 2026-12-05.
+
+| Package | From → to | What we found | Result |
+|---|---|---|---|
+| puppeteer | 24.43.1 → 26.3.0 | 26 no longer uses `extract-zip` or `basic-ftp`. Needs Node 22.12 or newer. | 3 advisories gone |
+| sharp | 0.34.5 → 0.35.6 | Reachable (uploaded pictures). One type name changed in `website/assets.ts`; none of the removed options are used. | 3 gone |
+| adm-zip | 0.5.18 → 0.6.1 | Reachable (`.pptx` uploads). Ships its own types, so the hand-written declaration was deleted. | 5 gone |
+| image-size (through pptxgenjs) | 1.2.1 → 2.0.4, by `overrides` | `pptxgenjs` 4.0.1 declares it and never loads it (no mention in its `dist/`), so a new major version cannot break anything. `npm ls` calls it "invalid", as it does the older overrides. | 2 gone |
+| react-router-dom | 6.30.6 → 7.18.8 | Only route matching in the browser. No relative link sits inside a `*` route, which is what version 7 resolves differently. | 1 gone |
+| ws (through socket.io-client) | 8.21.3 → 8.23.4 | `engine.io-client` 6.6.9 now asks for a fixed `ws`. A lockfile update. | 1 gone |
+| zod | 3.25.76, unchanged | See below. | 1 still accepted |
+
+`npm audit --omit=dev` after this: 1 high (zod), 4 moderate (was 12).
+
+**Checked before and after** (same inputs, database mocked, old versions installed beside the new ones):
+
+- Invoice, finance invoice and report PDF: the rendered pages are identical to the pixel. Knowledge-base export: 0.2% of pixels differ, at the same layout and text.
+- The cast `'networkidle0' as 'load'` hides no change of behaviour. Puppeteer 26 still maps `networkidle0` at run time, and with a picture delayed by 1.5 s both versions waited for it. The code is unchanged.
+- Six picture operations (lock-up and logo stamps with SVG text, two JPEG flattenings, two crops): identical to the pixel.
+- A deck written by `pptxgenjs` gives the same text when the knowledge base reads it back.
+- Not checked: the PDFs on the Linux server (this was a Mac), and a person has not looked at them.
+
+**zod, why it is not done here.** `GHSA-mrhx-c7xc-m3w5` is fixed only in 4.6.6. Moving the 36 importing files to the version 4 API gives 49 type errors (measured with `zod/v4`, then undone). The errors are the small part: the messages and defaults of the public ingestion API can change and have to be checked. It stays WP-31a.
+
+- Measured: an array of 500,000 wrong elements (a 1 MB body) gives 500,001 issues and about 280 MB of extra memory per request. `.max()` on the array does not stop it in version 3. With 4.6.7 the same input gives one issue and no extra memory.
+- Who can send it: a signed-in user or an API key (ingestion, journey, segment and pop-up definitions). Unauthenticated website routes are capped at 32 KB, about 20 MB of memory.
+- **Do not** satisfy the gate by importing `zod/v3` from version 4.6.7. It behaves like today's version (measured), so only the warning would go away.
+- An unfinished migration from 2026-11-24, on a much older base, lies uncommitted in the worktree `gifted-mcnulty-892843`. It has two useful tests (error messages, OpenAPI against the schemas).
+- Proposed: `reviewBy: 2027-01-31`, for the owner to approve. The date in `audit-accepted.json` is unchanged until then.
+
