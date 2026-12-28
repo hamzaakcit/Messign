@@ -26,7 +26,7 @@ const fs = require('fs');
     await nav.locator('a').nth(1).click();
     if (!page.url().includes('journey.html') || !page.url().includes(`lang=${lang}`)) throw Error(`${lang}: journey switch failed`);
     await check('journey-home');
-    await (width === 320 ? page.locator('.journey-sources .customer-record') : page.locator('.work-nav a').nth(2)).click();
+    await page.locator('.work-nav a').nth(2).click();
     if (!page.url().includes('customer.html') || !await page.locator('.customer-trail').isVisible()) throw Error(`${lang}: independent customer record did not open from journey`);
     await check('customer-record');
     await page.locator('.customer-heading .back').click();

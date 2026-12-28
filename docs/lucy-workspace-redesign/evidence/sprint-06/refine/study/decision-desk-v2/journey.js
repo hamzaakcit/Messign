@@ -97,7 +97,8 @@ if (compactCopy) Object.assign(t, lang === 'tr' ? {
 });
 const emailLink = `index.html?mode=dossier&craft=spread&lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}`;
 const customerLink = `customer.html?lang=${lang}&from=journey`;
-const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a href="${emailLink}">${lang==='tr'?'E-posta işi':'Email work'}</a><a class="current" aria-current="page" href="${link('home')}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><a href="${customerLink}">${t.nav[2]}</a></nav><span class="user">HA</span></header>`;
+const workLabel = (full, short) => `<span class="nav-full">${full}</span><span class="nav-short">${short}</span>`;
+const nav = `<div class="study-tag">${t.banner}</div><header class="header"><a class="brand" href="${link('home')}"><span class="brand-icon">✦</span><span>messign</span></a><nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a href="${emailLink}">${workLabel(lang==='tr'?'E-posta işi':'Email work',lang==='tr'?'E-posta':'Email')}</a><a class="current" aria-current="page" href="${link('home')}">${workLabel(lang==='tr'?'Yolculuk işi':'Journey work',lang==='tr'?'Yolculuk':'Journey')}</a><a href="${customerLink}">${workLabel(t.nav[2],lang==='tr'?'Müşteri':'Customers')}</a></nav><span class="user">HA</span></header>`;
 const waitValue = saved ? t.alternative : t.secondTime;
 function map(value, variant='draft', showOption=false) {
   const option = showOption ? `<div class="timing-possibility"><span>${t.draftOption}</span><strong>${t.alternative}</strong></div>` : '';

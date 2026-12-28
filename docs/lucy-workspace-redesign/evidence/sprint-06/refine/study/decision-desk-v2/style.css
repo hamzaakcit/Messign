@@ -233,3 +233,20 @@
   .craft-spread.state-review .related-journey .steps i{display:inline-block;min-width:24px;margin:0;color:var(--blue)}
   .craft-spread.state-review .related-journey .steps span:not(:last-child):after{display:none}
 }
+
+/* Three direct work destinations remain visible without adding a mobile header row. */
+.header .work-nav .nav-short{display:none}
+.header .work-nav a{white-space:nowrap}
+@media(max-width:760px){
+  .header .work-nav .nav-full{display:none}
+  .header .work-nav .nav-short{display:inline}
+  .craft-spread .header nav.work-nav a:nth-child(3),
+  .journey-study .header nav.work-nav a:nth-child(3),
+  .customer-study .header nav.work-nav a:not(.current){display:inline}
+  .header .work-nav{gap:8px;font-size:12px}
+}
+@media(max-width:360px){
+  .header{gap:8px;padding:0 12px}
+  .brand{gap:6px;font-size:17px}
+  .header .work-nav{gap:7px;font-size:12px}
+}

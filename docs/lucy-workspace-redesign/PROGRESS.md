@@ -383,3 +383,8 @@ The isolated Paper prototype now distinguishes normal completion after the secon
 ## Sprint 06 direct customer record · 2026-12-29
 
 The isolated Paper prototype now opens an independently reachable EN/TR synthetic customer record from Email and Journey work. It distinguishes the active journey configuration from a completed fixture enrollment, two sandbox messages, consent, and inference limits. Direct links, returns and unsaved-edit navigation were verified. Evidence: `evidence/sprint-06/refine/study/decision-desk-v2/DIRECT_RECORD_REVIEW.md`. This does not establish live tenant integration, real creative content, human comprehension or native accessibility. Final Sprint 06 visual approval and Sprint 07 remain paused; production UI, merge and deployment are unchanged.
+
+
+## Sprint 06 direct mobile work navigation · 2026-12-29
+
+The isolated Paper prototype now exposes Email, Journey and Customers in one compact EN/TR mobile header across all three surfaces. The synthetic Customer record is directly reachable without scrolling through the Email or Journey content. Twenty-four layout checks, 320 px keyboard order, 32 cross-work states, and existing navigation/accessibility regressions passed. Evidence: `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_NAVIGATION_REVIEW.md`. Native assistive technology, physical devices, independent comprehension and final visual baseline approval remain open. Sprint 07, production UI, merge and deployment remain paused.

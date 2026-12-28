@@ -476,3 +476,8 @@ Audited fixture screenshots show a normally completed cart journey and two sandb
 ## Sprint 06 direct record access · 2026-12-29
 
 The Journey customer-source action no longer detours through Email work. A read-only customer record opens directly, returns to its originating work area, and visibly separates fixture facts from inference limits. EN/TR desktop/mobile evidence and tests are in `evidence/sprint-06/refine/study/decision-desk-v2/DIRECT_RECORD_REVIEW.md`. It is a prototype reconstruction from the throwaway tenant, not tenant API integration or final owner baseline acceptance.
+
+
+## Sprint 06 mobile work destinations · 2026-12-29
+
+The previous mobile header hid the direct Customer destination; it was reachable only through contextual content. Email, Journey and Customers now remain visible at 320 and 390 px in English and Turkish without a second header row. The 320 px primary Email/Journey actions remain in the first viewport, and keyboard Tab follows the visible links. Source-matched captures and 24 layout measurements: `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_NAVIGATION_REVIEW.md`. The row is dense and the Paper direction has no final baseline approval; this is prototype evidence, not tenant integration or native accessibility validation.
