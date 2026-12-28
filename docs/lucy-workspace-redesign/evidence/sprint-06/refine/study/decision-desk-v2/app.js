@@ -73,9 +73,10 @@ if (compactCopy) Object.assign(savedCopy, lang === 'tr' ? {
 } : {
   title:'Draft v2 saved.',reason:'The first line changed. Nothing was sent.',limit:'Approval and sending are separate.'
 });
-const source = `<div class="sources"><span>${x.notes}</span><a href="#evidence">01 ${x.source1}</a><a href="#evidence">02 ${x.source2}</a><span>03 ${x.source3}</span></div>`;
+const customerUrl = `customer.html?lang=${lang}&from=email`;
+const source = `<div class="sources"><span>${x.notes}</span><a href="#evidence">01 ${x.source1}</a><a href="#evidence">02 ${x.source2}</a><span>03 ${x.source3}</span><a href="${customerUrl}">${lang==='tr'?'Müşteri kaydını aç':'Open customer record'} ↗</a></div>`;
 const workspaceNav = craft==='spread'
-  ? `<nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a class="current" aria-current="page" href="${url('home')}">${lang==='tr'?'E-posta işi':'Email work'}</a><a href="journey.html?lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><button type="button" data-inspect="customer">${x.nav[2]}</button></nav>`
+  ? `<nav class="work-nav" aria-label="${lang==='tr'?'Çalışma alanı':'Workspace'}"><a class="current" aria-current="page" href="${url('home')}">${lang==='tr'?'E-posta işi':'Email work'}</a><a href="journey.html?lang=${lang}&state=home${plain?'&plain=1':''}${copySuffix}${routeSuffix}">${lang==='tr'?'Yolculuk işi':'Journey work'}</a><a href="${customerUrl}">${x.nav[2]}</a></nav>`
   : `<nav aria-label="Workspace"><a class="current" href="${url('home')}">${x.nav[0]}</a><span>${x.nav[1]}</span><button type="button" data-inspect="customer">${x.nav[2]}</button><button type="button" data-inspect="journey">${x.nav[3]}</button></nav>`;
 const nav = `<div class="study-tag">${x.study}</div><header class="header"><a class="brand" href="${url('home')}"><span class="brand-icon">✦</span><span>messign</span></a>${workspaceNav}<span class="user">HA</span></header>`;
 const signal = `<div class="signal" id="evidence"><div class="signal-mark">01</div><div><span class="label">${x.customer}</span><strong>${x.customerDetail}</strong><button type="button" data-inspect="customer">${x.open} ↗</button></div></div><div class="signal"><div class="signal-mark">02</div><div><span class="label">${x.journeySignal}</span><strong>${x.journeyDetail}</strong><button type="button" data-inspect="journey">${x.open} ↗</button></div></div>`;

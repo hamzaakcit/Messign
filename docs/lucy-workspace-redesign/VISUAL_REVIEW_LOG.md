@@ -472,3 +472,7 @@ The prior Home could imply that draft v2 existed while displaying active v1's 24
 ## Sprint 06 source and navigation continuity · 2026-12-29
 
 Audited fixture screenshots show a normally completed cart journey and two sandbox messages; the seed contains no buyers. The prototype footer now separates normal end from purchase-conditioned early exit. Dirty navigation from the email and journey editors asks before discarding and restores focus on Stay/Escape. See `evidence/sprint-06/refine/study/decision-desk-v2/SOURCE_CONTINUITY_REVIEW.md`. This resolves two prototype truth/continuity defects but does not validate tenant integration, human comprehension, real devices, or final baseline approval.
+
+## Sprint 06 direct record access · 2026-12-29
+
+The Journey customer-source action no longer detours through Email work. A read-only customer record opens directly, returns to its originating work area, and visibly separates fixture facts from inference limits. EN/TR desktop/mobile evidence and tests are in `evidence/sprint-06/refine/study/decision-desk-v2/DIRECT_RECORD_REVIEW.md`. It is a prototype reconstruction from the throwaway tenant, not tenant API integration or final owner baseline acceptance.

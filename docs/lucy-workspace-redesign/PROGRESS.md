@@ -379,3 +379,7 @@ In the isolated Paper journey, the unmade v2 timing choice is no longer presente
 ## Sprint 06 source and continuity correction · 2026-12-29
 
 The isolated Paper prototype now distinguishes normal completion after the second reminder from a conditional early purchase exit, matching the audited tenant fixture and journey definition. Unsaved email and timing edits are guarded when navigating via in-prototype links, not only Back to Lucy. EN/TR desktop/320 captures, 24 navigation paths, responsive checks and limits: `evidence/sprint-06/refine/study/decision-desk-v2/SOURCE_CONTINUITY_REVIEW.md`. Browser refresh/history, durable persistence, representative creative content, first-time comprehension, native accessibility and final visual approval remain open. Sprint 07, production UI, merge and deployment remain paused.
+
+## Sprint 06 direct customer record · 2026-12-29
+
+The isolated Paper prototype now opens an independently reachable EN/TR synthetic customer record from Email and Journey work. It distinguishes the active journey configuration from a completed fixture enrollment, two sandbox messages, consent, and inference limits. Direct links, returns and unsaved-edit navigation were verified. Evidence: `evidence/sprint-06/refine/study/decision-desk-v2/DIRECT_RECORD_REVIEW.md`. This does not establish live tenant integration, real creative content, human comprehension or native accessibility. Final Sprint 06 visual approval and Sprint 07 remain paused; production UI, merge and deployment are unchanged.

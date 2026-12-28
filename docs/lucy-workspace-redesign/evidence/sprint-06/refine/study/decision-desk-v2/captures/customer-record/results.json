@@ -1,0 +1,306 @@
+[
+  {
+    "lang": "en",
+    "width": 1440,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 266
+    },
+    "consent": {
+      "top": 254,
+      "bottom": 292
+    },
+    "trail": {
+      "top": 421,
+      "bottom": 474
+    },
+    "height": 944
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 266
+    },
+    "consent": {
+      "top": 254,
+      "bottom": 292
+    },
+    "trail": {
+      "top": 421,
+      "bottom": 474
+    },
+    "height": 944
+  },
+  {
+    "lang": "en",
+    "width": 768,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 250
+    },
+    "consent": {
+      "top": 238,
+      "bottom": 276
+    },
+    "trail": {
+      "top": 405,
+      "bottom": 458
+    },
+    "height": 965
+  },
+  {
+    "lang": "en",
+    "width": 768,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 250
+    },
+    "consent": {
+      "top": 238,
+      "bottom": 276
+    },
+    "trail": {
+      "top": 405,
+      "bottom": 458
+    },
+    "height": 965
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 168,
+      "bottom": 204
+    },
+    "consent": {
+      "top": 259,
+      "bottom": 291
+    },
+    "trail": {
+      "top": 378,
+      "bottom": 418
+    },
+    "height": 1244
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 168,
+      "bottom": 204
+    },
+    "consent": {
+      "top": 259,
+      "bottom": 291
+    },
+    "trail": {
+      "top": 378,
+      "bottom": 418
+    },
+    "height": 1244
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 173,
+      "bottom": 209
+    },
+    "consent": {
+      "top": 264,
+      "bottom": 297
+    },
+    "trail": {
+      "top": 398,
+      "bottom": 438
+    },
+    "height": 1279
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 173,
+      "bottom": 209
+    },
+    "consent": {
+      "top": 264,
+      "bottom": 297
+    },
+    "trail": {
+      "top": 398,
+      "bottom": 438
+    },
+    "height": 1279
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 266
+    },
+    "consent": {
+      "top": 254,
+      "bottom": 292
+    },
+    "trail": {
+      "top": 421,
+      "bottom": 474
+    },
+    "height": 944
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 266
+    },
+    "consent": {
+      "top": 254,
+      "bottom": 292
+    },
+    "trail": {
+      "top": 421,
+      "bottom": 474
+    },
+    "height": 944
+  },
+  {
+    "lang": "tr",
+    "width": 768,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 250
+    },
+    "consent": {
+      "top": 238,
+      "bottom": 276
+    },
+    "trail": {
+      "top": 405,
+      "bottom": 458
+    },
+    "height": 965
+  },
+  {
+    "lang": "tr",
+    "width": 768,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 210,
+      "bottom": 250
+    },
+    "consent": {
+      "top": 238,
+      "bottom": 276
+    },
+    "trail": {
+      "top": 405,
+      "bottom": 458
+    },
+    "height": 965
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 168,
+      "bottom": 204
+    },
+    "consent": {
+      "top": 242,
+      "bottom": 274
+    },
+    "trail": {
+      "top": 361,
+      "bottom": 401
+    },
+    "height": 1211
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 168,
+      "bottom": 204
+    },
+    "consent": {
+      "top": 242,
+      "bottom": 274
+    },
+    "trail": {
+      "top": 361,
+      "bottom": 401
+    },
+    "height": 1211
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "from": "email",
+    "overflow": false,
+    "title": {
+      "top": 173,
+      "bottom": 209
+    },
+    "consent": {
+      "top": 264,
+      "bottom": 297
+    },
+    "trail": {
+      "top": 398,
+      "bottom": 438
+    },
+    "height": 1279
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "from": "journey",
+    "overflow": false,
+    "title": {
+      "top": 173,
+      "bottom": 209
+    },
+    "consent": {
+      "top": 264,
+      "bottom": 297
+    },
+    "trail": {
+      "top": 398,
+      "bottom": 438
+    },
+    "height": 1279
+  }
+]

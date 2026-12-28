@@ -14,7 +14,7 @@ const fs = require('fs');
     const email = `${root}?mode=dossier&craft=spread&lang=${lang}&state=edit`;
     const journey = `file://${path.join(__dirname, 'journey.html')}?lang=${lang}&state=edit&reset=1`;
     for (const [kind, start, change, targets, field] of [
-      ['email', email, async () => page.locator('#use').click(), ['.brand', '.work-nav a:nth-child(2)', '.work-nav a:first-child'], '#edit-line'],
+      ['email', email, async () => page.locator('#use').click(), ['.brand', '.work-nav a:nth-child(2)', width === 320 ? 'footer .sources a:last-child' : '.work-nav a:nth-child(3)', '.work-nav a:first-child'], '#edit-line'],
       ['journey', journey, async () => page.locator('input[value="48"]').check(), ['.brand', '.work-nav a:first-child', '.journey-sources .customer-record'], '.journey-preview .wait-value']
     ]) {
       for (const target of targets) {
@@ -32,7 +32,7 @@ const fs = require('fs');
         await trigger.click();
         await page.locator('#leave-discard').click();
         if (page.url().includes('state=edit') && !page.url().includes('inspect=customer')) throw Error(`${lang}/${width}/${kind}/${target}: discard did not navigate`);
-        if (target.includes('customer-record') && !await page.locator('.inspector').isVisible()) throw Error(`${lang}/${width}: customer record destination did not open`);
+        if (target.includes('customer-record') && (!page.url().includes('customer.html') || !await page.locator('.customer-trail').isVisible())) throw Error(`${lang}/${width}: customer record destination did not open`);
         results.push({ lang, width, kind, target, destination: page.url().split('/').at(-1) });
       }
     }
