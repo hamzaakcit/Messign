@@ -14,11 +14,25 @@ date and version in the row. If something fails, write what failed; do not delet
 | Firefox 146 | Mac, macOS 26.6 | yes | yes (Mozilla's push service) | not checked by hand | 2026-12-27 | `npm run push:real` (Playwright's build of Firefox), also next to a shop's own service worker |
 | Owner's own browser on messign.com | not written down | yes | yes | not checked | 2026-12-27 | real campaign, before ADR-053 |
 | Safari | Mac | **not checked** | | | | steps below |
+| Safari, from the home screen | iPhone 17 **simulator**, iOS 27.3 | iOS asks its question; not answered | not checked | not checked | 2026-12-28 | by hand on www.messign.com; notes below |
 | Safari, from the home screen | iPhone | **not checked** | | | | steps below |
 | Safari, from the home screen | iPad | **not checked** | | | | steps below |
 | Chrome | Android phone | **not checked** | | | | steps below |
 | Samsung Internet | Samsung phone | **not checked** | | | | steps below |
 | Chrome, Edge | Windows | **not checked** | | | | steps below |
+
+### iPhone simulator, 2026-12-28
+
+A simulator is not proof for a real iPhone. Seen on www.messign.com with iOS 27.3:
+
+- "Open as Web App" is on without any change by the visitor, and the icon opens the site without Safari's bars.
+- The home-screen app keeps its own storage: the consent bar and the pop-up appear there again.
+- The first press on "Turn on notifications" was refused at once, without a question; the simulator starts with its notification
+  service switched off. The second press showed the question of iOS. The check stopped there, because the Mac ran out of disk space.
+- **Our help text does not fit iOS 27.** It says to press "•••" when there is no Share button. Safari 27 has neither in its normal
+  layout: Share is behind the button with lines, left of the address. In the Share list, "Add to Home Screen" is under "View More".
+- **messign.com has no icon and no short name for a phone.** The icon is a plain "M", and its name is the title of the page. The
+  question of iOS uses that long name too: "Messign: customer messages, approved before they run" Would Like to Send You Notifications.
 
 ## Pop-ups, forms and the consent bar
 
@@ -33,6 +47,7 @@ consent bar. `npm run test:browsers`, about a minute and a half.
 | Chromium 145 | size of a Pixel 7 | all good | 2026-12-27 |
 | WebKit 26 | size of an iPhone 15 | all good | 2026-12-27 |
 | WebKit 26 | size of a small iPhone SE | all good | 2026-12-27 |
+| Safari 27 (iPhone 17 **simulator**, iOS 27.3) | iPhone 17 | consent bar and notification pop-up on messign.com good, in Safari and from the home screen; the 30 ready-made pop-ups not tried | 2026-12-28 |
 | Safari on a real iPhone | | **not checked** | |
 | Chrome on a real Android phone | | **not checked** | |
 
