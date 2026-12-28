@@ -8,6 +8,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Found:** a deeply nested journey or segment condition can still use a lot of memory (423 MB for a 310 KB request; worse before this change). It needs its own fix: WP-31f, proposed.
 - **Owner steps:** merge this pull request before 2027-01-04 (PR 237 is already merged). After the merge, check that the server was redeployed.
 - **Not done:** the forms of the old CRM and employee screens were not clicked through in a browser.
+- No migration, no new setting.
 
 ## 2026-12-28 · What a real iPhone showed (PX-14)
 - **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
