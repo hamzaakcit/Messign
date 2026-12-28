@@ -464,3 +464,7 @@ The candidate's active-route drawing omitted a one-hour wait and purchase exit a
 ## Sprint 06 mobile context refinement · 2026-12-28
 
 The repeated small journey strip is removed from mobile email Home and Edit. Independent journey access, inspectable signals, and an expandable five-step route on Review remain. Same-source measurements show 119–131 px less Home and 137–148 px less Edit page height at 320–390 px in both languages. Open Review uses a vertical sequence. See `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_CONTEXT_REVIEW.md`. The primary email decision stays in the first viewport; the secondary journey link remains below it. No final visual approval.
+
+## Sprint 06 timing semantics and visual comparison · 2026-12-28
+
+The prior Home could imply that draft v2 existed while displaying active v1's 24-hour wait. The revised Home labels active v1 as reference and the v2 decision as not saved. Selecting 48 hours updates the unsaved preview; Save creates the simulated saved-draft state. A desktop-only two-line ruler compares durations without a performance claim. EN/TR 1440/320 captures and test evidence are in `evidence/sprint-06/refine/study/decision-desk-v2/TIMING_DECISION_REVIEW.md`. This improves state truth and visual reading; it does not constitute founder final baseline approval or validate tenant persistence and execution.

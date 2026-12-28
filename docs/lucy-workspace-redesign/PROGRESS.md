@@ -371,3 +371,7 @@ The isolated Paper scenario was checked against the 00B.1 throwaway tenant audit
 ## Sprint 06 mobile context pass · 2026-12-28
 
 The isolated Paper email removes a repeated miniature journey strip on mobile Home and Edit; Review retains an on-demand five-step vertical route. EN/TR 320 and 390 px measurements, browser captures, and candid limits are in `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_CONTEXT_REVIEW.md`. The final visual baseline, real tenant content, independent comprehension, and native accessibility remain open. Sprint 07, production UI, merge, and deployment remain paused.
+
+## Sprint 06 timing decision truth · 2026-12-28
+
+In the isolated Paper journey, the unmade v2 timing choice is no longer presented as a saved draft. Home shows active v1 as the reference; Edit marks a selected 48-hour change unsaved; after Save, Home and Review identify saved draft v2 while active v1 remains at 24 hours. The desktop Lucy panel shows a duration-only comparison. EN/TR captures, browser and accessibility checks, and open limits: `evidence/sprint-06/refine/study/decision-desk-v2/TIMING_DECISION_REVIEW.md`. Final visual baseline, real tenant creative content, first-time comprehension, and native accessibility remain open. Sprint 07, production UI, merge, and deployment remain paused.
