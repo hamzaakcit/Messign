@@ -367,3 +367,7 @@ The default isolated Paper journey now uses a single numbered ledger for steps 0
 ## Sprint 06 source-boundary correction · 2026-12-28
 
 The isolated Paper scenario was checked against the 00B.1 throwaway tenant audit and the cart-abandonment seed/definition. Journey v1 now shows the one-hour and 24-hour waits, both reminder emails and purchase exit; the hypothetical 48-hour draft and separate fictional email draft remain distinct. The source panel no longer implies that tenant Lucy already inspects those records. Fresh EN/TR captures and limits: `evidence/sprint-06/refine/study/decision-desk-v2/SOURCE_BOUNDARY_REVIEW.md`. Browser flow and automated accessibility checks passed. Representative sanitized tenant creative content, independent comprehension and native accessibility remain open; Sprint 07, production UI, merge and deployment remain paused.
+
+## Sprint 06 mobile context pass · 2026-12-28
+
+The isolated Paper email removes a repeated miniature journey strip on mobile Home and Edit; Review retains an on-demand five-step vertical route. EN/TR 320 and 390 px measurements, browser captures, and candid limits are in `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_CONTEXT_REVIEW.md`. The final visual baseline, real tenant content, independent comprehension, and native accessibility remain open. Sprint 07, production UI, merge, and deployment remain paused.

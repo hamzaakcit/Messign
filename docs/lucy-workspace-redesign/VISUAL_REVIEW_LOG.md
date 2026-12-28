@@ -460,3 +460,7 @@ The two-column 01–03 / 04–05 map could resemble parallel paths. The single-l
 ## Sprint 06 scenario provenance · 2026-12-28
 
 The candidate's active-route drawing omitted a one-hour wait and purchase exit and called the first reminder an email draft. This was inconsistent with the audited cart-abandonment fixture. The corrected five-step route and related-work label are source-matched, while JY-014, EM-204, Still Objects and the 48-hour v2 remain expressly synthetic. See `evidence/sprint-06/refine/study/decision-desk-v2/SOURCE_BOUNDARY_REVIEW.md`. This improves truthfulness of the visual story; it does not establish live tenant integration, real creative data or founder baseline approval.
+
+## Sprint 06 mobile context refinement · 2026-12-28
+
+The repeated small journey strip is removed from mobile email Home and Edit. Independent journey access, inspectable signals, and an expandable five-step route on Review remain. Same-source measurements show 119–131 px less Home and 137–148 px less Edit page height at 320–390 px in both languages. Open Review uses a vertical sequence. See `evidence/sprint-06/refine/study/decision-desk-v2/MOBILE_CONTEXT_REVIEW.md`. The primary email decision stays in the first viewport; the secondary journey link remains below it. No final visual approval.

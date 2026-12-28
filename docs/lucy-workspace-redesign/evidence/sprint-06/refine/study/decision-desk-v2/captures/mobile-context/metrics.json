@@ -1,0 +1,150 @@
+[
+  {
+    "lang": "en",
+    "width": 320,
+    "state": "home",
+    "oldHeight": 1308,
+    "newHeight": 1177,
+    "savedPx": 131,
+    "secondaryTop": 977
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "state": "edit",
+    "oldHeight": 2013,
+    "newHeight": 1865,
+    "savedPx": 148
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "state": "review",
+    "newHeight": 2103,
+    "stepTops": [
+      794,
+      833,
+      872,
+      911,
+      950
+    ],
+    "stepWidths": [
+      238,
+      238,
+      238,
+      238,
+      238
+    ]
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "state": "home",
+    "oldHeight": 1216,
+    "newHeight": 1097,
+    "savedPx": 119,
+    "secondaryTop": 910
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "state": "edit",
+    "oldHeight": 1868,
+    "newHeight": 1731,
+    "savedPx": 137
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "state": "review",
+    "newHeight": 1933,
+    "stepTops": [
+      652,
+      691,
+      730,
+      769,
+      808
+    ],
+    "stepWidths": [
+      308,
+      308,
+      308,
+      308,
+      308
+    ]
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "state": "home",
+    "oldHeight": 1325,
+    "newHeight": 1194,
+    "savedPx": 131,
+    "secondaryTop": 994
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "state": "edit",
+    "oldHeight": 2039,
+    "newHeight": 1891,
+    "savedPx": 148
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "state": "review",
+    "newHeight": 2160,
+    "stepTops": [
+      834,
+      873,
+      912,
+      951,
+      990
+    ],
+    "stepWidths": [
+      238,
+      238,
+      238,
+      238,
+      238
+    ]
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "state": "home",
+    "oldHeight": 1237,
+    "newHeight": 1118,
+    "savedPx": 119,
+    "secondaryTop": 931
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "state": "edit",
+    "oldHeight": 1876,
+    "newHeight": 1739,
+    "savedPx": 137
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "state": "review",
+    "newHeight": 1989,
+    "stepTops": [
+      707,
+      746,
+      785,
+      824,
+      863
+    ],
+    "stepWidths": [
+      308,
+      308,
+      308,
+      308,
+      308
+    ]
+  }
+]

@@ -225,3 +225,11 @@
 .editor-panel .current-label{display:block;margin:19px 0 8px;font:11px var(--mono);color:#45615e}
 
 .craft-spread .steps span{width:20%}
+@media(max-width:760px){
+  .craft-spread.state-home .journey-wrap,
+  .craft-spread.state-edit .flow-left>.journey{display:none}
+  .craft-spread.state-review .related-journey .steps{display:grid;grid-template-columns:1fr;margin:0 14px 14px;border-bottom:0}
+  .craft-spread.state-review .related-journey .steps span{display:flex;align-items:baseline;gap:12px;width:auto;min-height:39px;padding:8px 3px;border-bottom:1px solid var(--line);font-size:12px}
+  .craft-spread.state-review .related-journey .steps i{display:inline-block;min-width:24px;margin:0;color:var(--blue)}
+  .craft-spread.state-review .related-journey .steps span:not(:last-child):after{display:none}
+}
