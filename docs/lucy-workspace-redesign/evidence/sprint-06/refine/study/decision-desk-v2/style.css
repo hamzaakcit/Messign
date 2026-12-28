@@ -223,3 +223,5 @@
 .craft-spread.state-review .related-journey .journey{border-top:1px solid var(--line)}
 @media(max-width:760px){.craft-spread.state-review .related-journey{order:2;margin:0}.craft-spread.state-review .review-main>.approval{order:3}}
 .editor-panel .current-label{display:block;margin:19px 0 8px;font:11px var(--mono);color:#45615e}
+
+.craft-spread .steps span{width:20%}

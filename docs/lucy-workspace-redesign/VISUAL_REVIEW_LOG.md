@@ -456,3 +456,7 @@ The owner requested less text across the experience. In the selected Artifact De
 ## Sprint 06 journey sequence visual comparison · 2026-12-27
 
 The two-column 01–03 / 04–05 map could resemble parallel paths. The single-ledger candidate shows one vertical route on desktop and a compact 01–03 then 04 then 05 sequence on mobile. At 320 × 844 the timing review action remains visible (EN 782 px; TR 795 px). `route=columns` retains the prior composition for direct comparison. The ordered list is exposed in Chromium's accessibility tree, but human first-time comprehension and screen-reader use are untested. Paired images, measured boundaries and candid critique: `evidence/sprint-06/refine/study/decision-desk-v2/ROUTE_LEDGER_REVIEW.md`. This is not final founder visual approval.
+
+## Sprint 06 scenario provenance · 2026-12-28
+
+The candidate's active-route drawing omitted a one-hour wait and purchase exit and called the first reminder an email draft. This was inconsistent with the audited cart-abandonment fixture. The corrected five-step route and related-work label are source-matched, while JY-014, EM-204, Still Objects and the 48-hour v2 remain expressly synthetic. See `evidence/sprint-06/refine/study/decision-desk-v2/SOURCE_BOUNDARY_REVIEW.md`. This improves truthfulness of the visual story; it does not establish live tenant integration, real creative data or founder baseline approval.
