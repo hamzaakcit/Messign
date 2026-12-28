@@ -45,7 +45,7 @@
       ]
     },
     {
-      "source": "/vite.svg",
+      "source": "/(icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|site.webmanifest)",
       "headers": [
         {
           "key": "Cache-Control",

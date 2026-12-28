@@ -40,6 +40,21 @@ test('a form in a pop-up can be filled in and sent', async ({ page }) => {
   expect(JSON.stringify(shop.calls.find((c) => c.path.endsWith('/leads'))!.body)).toContain('ziyaretci@example.com');
 });
 
+test('an iPhone visitor reads all the steps to the home screen', async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith('iphone'), 'only an iPhone needs them');
+  const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => JSON.stringify(t.document).includes('enable_push'))!;
+  shop.campaign = { format: template.format, document: template.document };
+  shop.head = '<meta name="apple-mobile-web-app-capable" content="yes">';
+  await accept(page);
+  await page.goto(shop.origin);
+  const label = /"label":"([^"]+)","action":\{"type":"enable_push"/.exec(JSON.stringify(template.document))?.[1] ?? 'no such button';
+  await page.locator('[data-messign-popup]').getByRole('button', { name: label }).click();
+  const steps = page.locator('.ms-c-home-screen');
+  await expect(steps.locator('li')).toHaveCount(3);
+  for (const step of await steps.locator('li').all()) await expect(step).toBeInViewport({ ratio: 1 });
+  if (process.env.STEPS_SHOT) await page.screenshot({ path: `${process.env.STEPS_SHOT}-${info.project.name}.png` });
+});
+
 test("notifications leave the shop's own service worker alone", async ({ page, context, browserName }, info) => {
   test.skip(info.project.name.startsWith('iphone'), 'an iPhone has them only for a site on its home screen');
   if (browserName === 'chromium') await context.grantPermissions(['notifications'], { origin: shop.origin });
