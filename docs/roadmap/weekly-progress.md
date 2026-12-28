@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-28 · What a real iPhone showed (PX-14)
+- **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
+- **Done:** (1) The first press on "Turn on notifications" now brings iOS's question; before, a new visitor had to press twice (ADR-054). (2) The steps for "Add to Home Screen" name the buttons of iOS 26 and iOS 27. (3) messign.com has a phone icon, the short name "Messign" and a web app manifest, so notifications can also work there from iOS 16.4.
+- **Not done:** the first press is proved by tests that act like an iPhone, not yet by an iPhone. Safari on a Mac, iPad, Android and Windows are still not checked.
+- **Next:** once live, remove and add the icon on the iPhone and press once.
+- No migration, no new setting.
+
 ## 2026-12-27 · Notifications work next to a shop's own service worker, and a dated device list (PX-14)
 - **Why:** the documents called browsers supported that nobody had tried.
 - **Found:** on a shop with a service worker of its own (an app, another push tool), Messign and the shop pushed each other out. The push service took our notification, and no visitor saw it.

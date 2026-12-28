@@ -282,6 +282,7 @@ describe('leaving a visitor alone after an offer of notifications (ADR-048)', ()
     expect(steps.getAttribute('role')).toBe('status');
     expect(steps.querySelectorAll('li')).toHaveLength(3);
     expect(steps.textContent).toContain('Add to Home Screen');
+    for (const button of ['Share', '•••', '≡', 'View More']) expect(steps.textContent).toContain(button);
     expect(host.events.map((e) => e.name)).toEqual(['popup_impression', 'popup_click']);
   });
 

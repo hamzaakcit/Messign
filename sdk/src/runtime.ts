@@ -2378,9 +2378,22 @@ async function marketingConsent(siteKey: string, origin: string, prefix: string)
   const policy = await loadEventsPolicy(siteKey);
   if (policy.kind !== 'published') return null;
   const slot = readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix));
-  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.policy.version) : null;
-  if (record?.decisions.essential !== 'granted' || record.decisions.website_marketing !== 'granted') return null;
+  if (slot.kind !== 'record') return null;
+  const record = alignConsent(slot.record, policy.policy.version);
+  if (!marketingGranted({ kind: 'record', record })) return null;
   return { clientConsentId: record.clientConsentId, policyVersion: policy.policy.version };
+}
+
+/** The stored choice as it is, which can be about an older policy: `marketingConsent` has the last word. */
+const marketingGranted = (slot: ConsentSlot): boolean =>
+  slot.kind === 'record' && slot.record.decisions.essential === 'granted' && slot.record.decisions.website_marketing === 'granted';
+
+/** What `visitorTurn` would not change: no visitor here, whatever the server says. */
+function noVisitorPossible(key: string): boolean {
+  const read = readCurrent(key);
+  if (read.kind !== 'record') return read.kind !== 'empty';
+  const { record } = read;
+  return record.state === 'withdrawn' || record.state === 'blocked' || (record.state === 'disabled' && record.until > Date.now());
 }
 
 async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAttempt> {
@@ -2392,32 +2405,35 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAt
   const origin = pageOrigin();
   if (!origin) return 'error';
 
-  const consent = await marketingConsent(siteKey, origin, prefix);
-  if (!consent) return 'consent_required';
-
-  // A subscription belongs to a visitor. The visitor has allowed that storage and asked for this, so create one if the
-  // page never did. This comes before the permission prompt: a prompt that cannot lead to a subscription is wasted.
-  const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
-  if (!currentVisitorToken(visitorKey)) {
-    await withConsentLock(consentStorageKey(SDK_MAJOR, origin, prefix), () => withVisitorLock(visitorKey, () => visitorTurn(siteKey, visitorKey, origin, prefix)));
-  }
-  const visitorToken = currentVisitorToken(visitorKey);
-  if (!visitorToken) return 'visitor_required';
-
   const host = pushHost();
   const notification = host.Notification;
   const serviceWorker = host.navigator?.serviceWorker;
   if (!notification || !serviceWorker) return 'unsupported';
 
-  let permission = notification.permission;
-  if (permission === 'default') {
+  // Up to the question nothing may wait, least of all for the server: Safari on an iPhone shows its question only while
+  // the press counts, and answers "denied" by itself afterwards. So first only what this browser holds is looked at.
+  if (!marketingGranted(readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix)))) return 'consent_required';
+  const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  if (noVisitorPossible(visitorKey)) return 'visitor_required';
+  if (notification.permission === 'default') {
     try {
-      permission = await notification.requestPermission();
+      await notification.requestPermission();
     } catch {
       return 'error';
     }
   }
-  if (permission !== 'granted') return permission === 'denied' ? 'permission_denied' : 'unanswered';
+  // Not the answer itself: that is also "denied" when no question was shown.
+  if (notification.permission !== 'granted') return notification.permission === 'denied' ? 'permission_denied' : 'unanswered';
+
+  const consent = await marketingConsent(siteKey, origin, prefix);
+  if (!consent) return 'consent_required';
+
+  // A subscription belongs to a visitor. The visitor has allowed that storage and said yes, so create one if the page never did.
+  if (!currentVisitorToken(visitorKey)) {
+    await withConsentLock(consentStorageKey(SDK_MAJOR, origin, prefix), () => withVisitorLock(visitorKey, () => visitorTurn(siteKey, visitorKey, origin, prefix)));
+  }
+  const visitorToken = currentVisitorToken(visitorKey);
+  if (!visitorToken) return 'visitor_required';
 
   let registration: ServiceWorkerRegistrationLike;
   try {

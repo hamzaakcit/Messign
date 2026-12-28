@@ -90,6 +90,8 @@ interface OpenOptions {
   hash?: string;
   /** What the browser answers when the visitor is asked. Default: `permission`, or 'granted'. */
   answer?: 'default' | 'granted' | 'denied';
+  /** As Safari on an iPhone: a question that comes later than the press is not shown, and the page hears "denied". */
+  onlyInPress?: boolean;
   /** The file is registered from an earlier visit, with or without a subscription. */
   registered?: boolean;
   /** Cache Storage: what survives from one page to the next. */
@@ -164,16 +166,16 @@ function open(options: OpenOptions): Page {
         });
       }
       if (!options.noNotification) {
-        Object.defineProperty(window, 'Notification', {
-          configurable: true,
-          value: {
-            permission: options.permission ?? 'default',
-            requestPermission: () => {
-              probes.permission += 1;
-              return Promise.resolve(options.answer ?? options.permission ?? 'granted');
-            },
+        const notification = {
+          permission: options.permission ?? 'default',
+          requestPermission: () => {
+            if (options.onlyInPress && !press.on) return Promise.resolve('denied');
+            probes.permission += 1;
+            notification.permission = options.answer ?? options.permission ?? 'granted';
+            return Promise.resolve(notification.permission);
           },
-        });
+        };
+        Object.defineProperty(window, 'Notification', { configurable: true, value: notification });
       }
       Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() { /* stub */ } });
 
@@ -218,9 +220,13 @@ function storeVisitor(page: Page, token = `mvi_${'a'.repeat(43)}`): void {
   }));
 }
 
+/** Whether a press is going on: for `onlyInPress`. */
+const press = { on: false };
 function pushSubscribe(page: Page): Promise<unknown> {
   return new Promise((resolve) => {
+    press.on = true;
     messign(page.window)('pushSubscribe', { onResult: resolve });
+    press.on = false;
   });
 }
 function pushUnsubscribe(page: Page): Promise<unknown> {
@@ -333,22 +339,58 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     expect(page.probes).toMatchObject({ register: 0, permission: 0 });
   });
 
-  it('creates the visitor the browser has allowed, when the page never did, before asking for permission', async () => {
-    const token = `mvi_${'c'.repeat(43)}`;
-    const page = open({ handler: (call) => (pathOf(call).endsWith('/visitors') ? json(201, { visitorToken: token, expiresAt: EXPIRES, creationId: bodyOf(call).creationId }) : defaultHandler(call)) });
+  const TOKEN = `mvi_${'c'.repeat(43)}`;
+  const issuing = (call: Call): Response => (pathOf(call).endsWith('/visitors')
+    ? json(201, { visitorToken: TOKEN, expiresAt: EXPIRES, creationId: bodyOf(call).creationId }) : defaultHandler(call));
+
+  it('asks inside the press, before any request: later, an iPhone shows no question', async () => {
+    const page = open({ handler: issuing, onlyInPress: true });
     grantConsent(page);
     await boot(page);
-    expect(await pushSubscribe(page)).toBe('subscribed');
-    expect(bodyOf(page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!).visitorToken).toBe(token);
+    expect(await pushSubscribe(page)).toBe('subscribed'); // at the first press of a new visitor
+    expect(page.probes.permission).toBe(1);
+    expect(bodyOf(page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!).visitorToken).toBe(TOKEN);
   });
 
-  it('refuses to subscribe when no visitor can be created, without a wasted permission prompt', async () => {
-    const page = open({ handler: defaultHandler });
+  it.each(['denied', 'default'] as const)('creates no visitor for who does not allow notifications (%s)', async (answer) => {
+    const page = open({ handler: issuing, answer });
     grantConsent(page);
     await boot(page);
-    const result = await pushSubscribe(page);
-    expect(result).toBe('visitor_required');
+    expect(await pushSubscribe(page)).toBe('permission_denied');
+    expect(page.calls.some((call) => pathOf(call).endsWith('/visitors'))).toBe(false);
+  });
+
+  it('tells a question that was never shown from a refusal: the browser still says "default"', async () => {
+    const page = open({ handler: (call) => (pathOf(call).endsWith('/events') ? json(200, { results: [] }) : defaultHandler(call)), onlyInPress: true });
+    grantConsent(page, { essential: 'granted', website_marketing: 'granted', analytics: 'granted' });
+    storeVisitor(page);
+    await boot(page);
+    await new Promise((resolve) => { messign(page.window)('pushSubscribe', { onResult: resolve }); }); // not in a press
+    page.window.document.defaultView!.dispatchEvent(new page.window.Event('pagehide'));
+    await until(() => page.calls.some((call) => pathOf(call).endsWith('/events')));
+    const events = bodyOf(page.calls.find((call) => pathOf(call).endsWith('/events'))!).events as Array<{ name: string; properties: { step?: string } }>;
+    expect(events.find((e) => e.name === 'push_opt_in')?.properties.step).toBe('unanswered');
+  });
+
+  it('does not ask when the browser holds that no visitor can be created', async () => {
+    const page = open({ handler: defaultHandler });
+    grantConsent(page);
+    page.window.localStorage.setItem(VISITOR_KEY, JSON.stringify({ v: 1, state: 'blocked' }));
+    await boot(page);
+    expect(await pushSubscribe(page)).toBe('visitor_required');
     expect(page.probes).toMatchObject({ register: 0, permission: 0 });
+  });
+
+  it('says so when the server creates no visitor after the question; the next press needs no question', async () => {
+    let issue = false;
+    const page = open({ handler: (call) => (issue ? issuing(call) : defaultHandler(call)) });
+    grantConsent(page);
+    await boot(page);
+    expect(await pushSubscribe(page)).toBe('visitor_required');
+    expect(page.probes).toMatchObject({ register: 0, permission: 1 });
+    issue = true;
+    expect(await pushSubscribe(page)).toBe('subscribed');
+    expect(page.probes.permission).toBe(1);
   });
 
   it('reports permission_denied without ever calling the server', async () => {

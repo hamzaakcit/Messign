@@ -79,9 +79,10 @@ const PUSH_COPY = {
   tr: { subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', unanswered: 'Tarayıcınızın sorusu kapandı. Tekrar görmek için düğmeye basın.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
 };
 
+/** Safari shows Share itself, or keeps it behind ••• (iOS 26) or the button with lines (iOS 27, seen 2026-12-28). */
 const HOME_SCREEN_COPY = {
-  en: ['On an iPhone or iPad this takes three steps:', 'Tap Share in Safari. If you do not see it, tap ••• first.', 'Choose “Add to Home Screen”.', 'Open the site from its new icon, and turn on notifications there.'],
-  tr: ['iPhone ve iPad’de bunun için üç adım gerekir:', 'Safari’de Paylaş düğmesine dokunun. Görünmüyorsa önce ••• düğmesine dokunun.', '“Ana Ekrana Ekle”yi seçin.', 'Siteyi yeni simgesinden açın ve bildirimleri orada açın.'],
+  en: ['On an iPhone or iPad this takes three steps:', 'Tap Share in Safari. If you do not see it, first tap ••• or the button with lines (≡) beside the address.', 'Choose “Add to Home Screen”. If you do not see it, first tap “View More”.', 'Open the site from its new icon, and turn on notifications there.'],
+  tr: ['iPhone ve iPad’de bunun için üç adım gerekir:', 'Safari’de Paylaş düğmesine dokunun. Görünmüyorsa önce ••• düğmesine veya adresin yanındaki çizgili düğmeye (≡) dokunun.', '“Ana Ekrana Ekle”yi seçin. Görünmüyorsa önce aşağı ok düğmesine dokunun.', 'Siteyi yeni simgesinden açın ve bildirimleri orada açın.'],
 };
 
 /** The renderer's own words for a form, in the language of the page (`<html lang>`): Turkish or English. */
