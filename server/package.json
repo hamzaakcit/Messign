@@ -107,6 +107,7 @@
     "speakeasy": "^2.0.0",
     "uuid": "^9.0.1",
     "web-push": "^4.0.0",
+    "yauzl": "^3.4.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {

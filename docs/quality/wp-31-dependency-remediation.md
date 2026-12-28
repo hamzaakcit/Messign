@@ -247,6 +247,8 @@ All 16 entries in `audit-accepted.json` had `reviewBy: 2027-01-04`. Sections 1â€
 - A deck written by `pptxgenjs` gives the same text when the knowledge base reads it back.
 - Not checked: the PDFs on the Linux server (this was a Mac), and a person has not looked at them.
 
+**The server also needs `yauzl`.** Puppeteer 24 unpacked the downloaded browser with its own code. Version 26 calls the system `unzip`, which Railway's Nixpacks build image does not list. A failed download only prints a warning, so the build would pass and the browser would be missing. `yauzl` is the fallback `@puppeteer/browsers` supports, and it is now a server dependency. Checked with `unzip` hidden from the path. Not checked: whether PDF export works on Railway at all, before or after.
+
 **zod, why it is not done here.** `GHSA-mrhx-c7xc-m3w5` is fixed only in 4.6.6. Moving the 36 importing files to the version 4 API gives 49 type errors (measured with `zod/v4`, then undone). The errors are the small part: the messages and defaults of the public ingestion API can change and have to be checked. It stays WP-31a.
 
 - Measured: an array of 500,000 wrong elements (a 1 MB body) gives 500,001 issues and about 280 MB of extra memory per request. `.max()` on the array does not stop it in version 3. With 4.6.7 the same input gives one issue and no extra memory.
