@@ -1,9 +1,9 @@
-import { z } from 'zod';
+import { z, issuesOf } from '../../utils/zod.js';
 
 const sectionSchema = z.object({
   type: z.string().min(1),
   order: z.number(),
-  content: z.record(z.unknown()),
+  content: z.record(z.string(), z.unknown()),
 });
 
 const manifestSchema = z.object({
@@ -133,7 +133,7 @@ export function parseAndValidateEmailManifestDraft(
   if (!parsed.success) {
     return {
       ok: false,
-      errors: parsed.error.errors.map((e) => `${e.path.join('.') || 'manifest'}: ${e.message}`),
+      errors: issuesOf(parsed.error).map((e) => `${e.path.join('.') || 'manifest'}: ${e.message}`),
     };
   }
   // Quick copy quality scan — non-blocking, logging only

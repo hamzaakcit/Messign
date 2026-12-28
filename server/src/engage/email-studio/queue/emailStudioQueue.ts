@@ -3,7 +3,7 @@
  */
 import { Queue } from 'bullmq';
 import type { ConnectionOptions } from 'bullmq';
-import { z } from 'zod';
+import { z } from '../../../utils/zod.js';
 import { logWarn } from '../../log.js';
 import { redisConnection } from '../../../queue/connection.js';
 
@@ -13,11 +13,11 @@ export const EMAIL_STUDIO_QUEUE_NAME = 'engage-ai-email-studio';
 
 export const EmailStudioJobPayloadSchema = z.object({
   jobType: z.enum(['full_generation', 'surgical_revision']),
-  organizationId: z.string().uuid(),
+  organizationId: z.guid(),
   userId: z.string().min(1),
-  projectId: z.string().uuid(),
+  projectId: z.guid(),
   prompt: z.string().trim().min(12).max(8000),
-  brandContext: z.record(z.unknown()).optional(),
+  brandContext: z.record(z.string(), z.unknown()).optional(),
   /** Customer-facing copy locale (system prompts stay English). */
   language: z.enum(['en', 'tr']).optional(),
   parentVersion: z.number().int().positive().optional(),

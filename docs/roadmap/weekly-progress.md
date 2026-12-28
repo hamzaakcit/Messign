@@ -8,6 +8,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done:** not yet seen again on the iPhone.
 - No migration, no new setting.
 
+## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)
+- **Why:** it ended on 2027-01-04, and from that day every pull request would fail its security check. It was real: one 1 MB request could cost about 280 MB of server memory.
+- **Done:** zod 4 in server and client. API clients and the screens see the same error messages, defaults and accepted values as before. This was checked with 91 tests and with about 112,000 generated inputs run on both versions. The few differences are listed in section 7 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Found:** a deeply nested journey or segment condition can still use a lot of memory (423 MB for a 310 KB request; worse before this change). It needs its own fix: WP-31f, proposed.
+- **Owner steps:** merge this pull request before 2027-01-04 (PR 237 is already merged). After the merge, check that the server was redeployed.
+- **Not done:** the forms of the old CRM and employee screens were not clicked through in a browser.
+- No migration, no new setting.
+
 ## 2026-12-28 · What a real iPhone showed (PX-14)
 - **Seen on the owner's iPhone:** Messign on the home screen gets notifications, with the app open and swiped away, and a press opens the right page. Three things were wrong.
 - **Done:** (1) The first press on "Turn on notifications" now brings iOS's question; before, a new visitor had to press twice (ADR-054). (2) The steps for "Add to Home Screen" name the buttons of iOS 26 and iOS 27. (3) messign.com has a phone icon, the short name "Messign" and a web app manifest, so notifications can also work there from iOS 16.4.

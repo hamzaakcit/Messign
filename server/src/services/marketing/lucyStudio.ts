@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { containsPersonalData } from '../../engage/copy/personalData.js';
 import { AiEmailRepository } from '../../engage/email-studio/aiEmailRepository.js';
 import { enqueueEmailStudioJob } from '../../engage/email-studio/queue/emailStudioQueue.js';
@@ -155,7 +155,7 @@ export const lucyBriefSchema = z.object({
   ),
 }).superRefine((brief, ctx) => {
   if (brief.channel === 'reel' && !brief.shots) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['shots'], message: 'Reels need three to six shot directions' });
+    ctx.addIssue({ code: 'custom', path: ['shots'], message: 'Reels need three to six shot directions' });
   }
 });
 
@@ -191,7 +191,7 @@ export const lucyTurnSchema = z.object({
 
 export const lucyDraftSchema = z.object({
   shop: shopKey,
-  requestId: z.string().uuid(),
+  requestId: z.guid(),
   brief: lucyBriefSchema,
 });
 

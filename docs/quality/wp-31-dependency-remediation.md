@@ -257,3 +257,38 @@ All 16 entries in `audit-accepted.json` had `reviewBy: 2027-01-04`. Sections 1�
 - An unfinished migration from 2026-11-24, on a much older base, lies uncommitted in the worktree `gifted-mcnulty-892843`. It has two useful tests (error messages, OpenAPI against the schemas).
 - Proposed: `reviewBy: 2027-01-31`, for the owner to approve. The date in `audit-accepted.json` is unchanged until then.
 
+## 7. zod 3 → 4 (2026-12-28, WP-31a): no accepted advisory left
+
+`zod` 3.25.76 → 4.6.7 in `server` and `client` (one copy in the tree; puppeteer's `chromium-bidi` already used 4.6.7), `@hookform/resolvers` 3.10.0 → 5.9.2, `react-hook-form` 7.71.1 → 7.94.0. `audit-accepted.json` is empty. `npm audit --omit=dev`: 0 high (was 1), the same 5 moderate.
+
+**The advisory.** zod 4.6.6 checks an array's `.max()` before it reads an element. Measured with a 1 MB body of 500,000 wrong elements: 3.25 gave 500,001 issues and 293 MB of extra memory, 4.6.7 gives 1 issue and no measurable memory. `engageValidationBehaviour` holds this for every capped array of ingestion, journeys, segments and pop-ups.
+
+**What keeps behaviour as it was** (`server/src/utils/zod.ts`; every server module takes `z` from it, and a test enforces that):
+
+| zod 4 changed | Kept by |
+|---|---|
+| Every default message | A global error map with the 3.25 wording |
+| Also measures a value of the wrong type (`external_id: []` gave two issues) | `issuesOf`, which every reader of issues uses (`error.errors` is gone in 4) |
+| "Invalid input" for a union with several members of the right shape, which hid the explanation of a bad journey condition | `issuesOf` |
+| `.datetime()` requires seconds, and a colon in the offset | `isoDatetime` (3.25's pattern) |
+| `.url()` trims the text and returns the trimmed one | `webUrl` (a copy of it in the client) |
+| `.uuid()` refuses ids that are not RFC 9562 | `z.guid()` |
+| String limits count code points, so an emoji is 1 (was 2) | `maxUnits`, on the ingestion, customer, journey, segment, pop-up, brand look and website admin schemas |
+| A `z.unknown()` key must be present | `.optional()` on the one such key (a new pop-up variant's name) |
+
+The segment field name was a union of four patterns and is now one pattern, for the same reason as the second union row.
+
+**How it was compared.** 85 cases of messages, defaults and accepted inputs were committed and passed on 3.25 before the upgrade, and pass unchanged after it. A throwaway harness built 112,571 inputs from the definitions of 120 schemas (including the tool arguments) and recorded the result of each on both versions. Among inputs that JSON can carry and that have no number beyond 2^53, no input refused before is accepted now.
+
+**What differs, on purpose or accepted:**
+
+- An array over its limit reports that, and no longer also lists errors inside it.
+- A number that is not whole gets "Expected integer, received float" only; 3.25 could add "greater than or equal to 1".
+- Integers beyond 2^53 and `1e400` (read as Infinity) are now refused. Some fields without an upper bound took them before (for example a journey's `template_version`, which the service then could not find, or a campaign budget). Their messages differ too.
+- Outside the schemas in the table, string limits count code points: AI output, tool arguments, the old marketing routes and Email Studio let emoji text be up to twice as long, and a one-emoji Email Studio title is now too short.
+- Client forms: the three default messages a form can show (name and job title length) are now written in the schema.
+
+**Not done.** The OpenAPI-against-schemas test of the unfinished 2026-11-24 attempt was not ported: it reads limits from zod's JSON Schema export, which does not see `maxUnits`. `openapi.ts` did not change.
+
+**Found, not fixed (backlog WP-31f):** journey and segment conditions nest, and the depth limit (4) is checked only after zod has read the whole tree. Measured with a copy of the condition schema, every leaf wrong, ten per level: a 30 KB body costs 695 MB of extra memory on 3.25 and 63 MB on 4.6.7; a 310 KB body ran 3.25 out of a 2 GB heap and costs 423 MB on 4.6.7. `/api/engage` takes bodies up to 1 MB. Only a signed-in shop user reaches these routes. The arrays each stay within their limits, so the fix above does not cover it.
+

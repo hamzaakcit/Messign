@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, issuesOf, maxUnits } from '../../utils/zod.js';
 
 /**
  * Journey definition, schema version 1 (WP-15, target-state D). Pure: no database. The service checks what needs the
@@ -55,7 +55,7 @@ const attributeName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, 'must be
 const field = z.string().regex(
   /^((attributes|event|payload)\.[A-Za-z_][A-Za-z0-9_]{0,63}|(consent|reachable)\.(email|sms|whatsapp))$/,
   'must be attributes.<name>, event.<name>, payload.<name>, consent.<channel> or reachable.<channel>');
-const scalar = z.union([z.string().max(200), z.number().finite(), z.boolean()]);
+const scalar = z.union([z.string().check(maxUnits(200)), z.number().finite(), z.boolean()]);
 
 export type Condition =
   | { field: string; op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains'; value: string | number | boolean }
@@ -90,11 +90,11 @@ const trigger = z.discriminatedUnion('type', [
     offset_days: z.number().int().min(-365).max(365),
     at_local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM'),
   }).strict(),
-  z.object({ type: z.literal('push_subscribed'), website: z.string().uuid('must be the id of a website') }).strict(),
-  z.object({ type: z.literal('popup_answered'), website: z.string().uuid('must be the id of a website'), popup: z.string().uuid('must be the id of a pop-up') }).strict(),
+  z.object({ type: z.literal('push_subscribed'), website: z.string().check(z.guid('must be the id of a website')) }).strict(),
+  z.object({ type: z.literal('popup_answered'), website: z.string().check(z.guid('must be the id of a website')), popup: z.string().check(z.guid('must be the id of a pop-up')) }).strict(),
 ]);
 
-const page = z.string().min(1).max(2000);
+const page = z.string().min(1).check(maxUnits(2000));
 const next = stepId.optional();
 const step = z.discriminatedUnion('type', [
   z.object({ id: stepId, type: z.literal('delay'), minutes: z.number().int().min(1).max(MINUTES_PER_YEAR), next }).strict(),
@@ -112,10 +112,10 @@ const step = z.discriminatedUnion('type', [
   }).strict(),
   // The text is in the definition, so what a person approved is what goes out. The same lengths as a push campaign's.
   z.object({
-    id: stepId, type: z.literal('push'), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(2000).optional(),
+    id: stepId, type: z.literal('push'), title: z.string().trim().min(1).check(maxUnits(200)), body: z.string().trim().min(1).check(maxUnits(2000)).optional(),
     url: page.optional(), icon: page.optional(), image: page.optional(), next,
   }).strict(),
-  z.object({ id: stepId, type: z.literal('code'), list: z.string().uuid('must be the id of a code list'), next }).strict(),
+  z.object({ id: stepId, type: z.literal('code'), list: z.string().check(z.guid('must be the id of a code list')), next }).strict(),
   z.object({
     id: stepId, type: z.literal('wait_code_end'), days_before: z.number().int().min(0).max(60),
     at_local_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM'), next,
@@ -177,7 +177,7 @@ export function successors(steps: readonly JourneyStep[], index: number): string
 export function validateDefinition(input: unknown): DefinitionResult {
   const parsed = definitionSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, errors: parsed.error.issues.slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
+    return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
   const forBrowser = parsed.data.trigger.type === 'push_subscribed';
   const forAnswer = parsed.data.trigger.type === 'popup_answered';

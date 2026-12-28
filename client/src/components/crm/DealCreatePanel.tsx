@@ -27,6 +27,7 @@ const dealSchema = z.object({
 });
 
 type DealFormValues = z.infer<typeof dealSchema>;
+type FormInput = z.input<typeof dealSchema>;
 
 interface DealCreatePanelProps {
   pipelineId: string;
@@ -64,7 +65,7 @@ export function DealCreatePanel({ pipelineId, stages, onCreated, onCancel }: Dea
 
   const firstStage = stages.find(s => !s.is_won && !s.is_lost) ?? stages[0];
 
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<DealFormValues>({
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<FormInput, unknown, DealFormValues>({
     resolver: zodResolver(dealSchema),
     defaultValues: {
       title: '',
@@ -83,7 +84,7 @@ export function DealCreatePanel({ pipelineId, stages, onCreated, onCancel }: Dea
 
   const watchedPipelineId = watch('pipeline_id');
   const watchedStageId = watch('stage_id');
-  const watchedTags = watch('tags');
+  const watchedTags = watch('tags') ?? [];
 
   // Fetch pipelines on mount
   useEffect(() => {
