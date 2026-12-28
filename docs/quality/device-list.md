@@ -15,7 +15,7 @@ date and version in the row. If something fails, write what failed; do not delet
 | Owner's own browser on messign.com | not written down | yes | yes | not checked | 2026-12-27 | real campaign, before ADR-053 |
 | Safari | Mac | **not checked** | | | | steps below |
 | Safari, from the home screen | iPhone 17 **simulator**, iOS 27.3 | iOS asks its question; not answered | not checked | not checked | 2026-12-28 | by hand on www.messign.com; notes below |
-| Safari, from the home screen | a real iPhone, iOS 26 or later (exact version not written down) | yes, at the **first** press since ADR-054 (2026-12-29); before, at the second | yes (Apple's push service): the phone reported both, with the app open and swiped away | yes, the right page, from the one sent with the app swiped away (owner) | 2026-12-28 | two tests from Messign on www.messign.com, over 4G |
+| Safari, from the home screen | a real iPhone, iOS 26 or later (exact version not written down) | yes, at the **first** press since ADR-054 (2026-12-29); before, at the second | yes (Apple's push service): the phone reported both, with the app open and swiped away | yes, the right page, from the one sent with the app swiped away (owner) | 2026-12-28, again 2026-12-29 | tests from Messign on www.messign.com, two over 4G and one over Wi-Fi |
 | Safari, from the home screen | iPad | **not checked** | | | | steps below |
 | Chrome | Android phone | **not checked** | | | | steps below |
 | Samsung Internet | Samsung phone | **not checked** | | | | steps below |

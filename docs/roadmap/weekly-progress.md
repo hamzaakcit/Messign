@@ -5,7 +5,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 ## 2026-12-29 · Two small faults in pop-ups, seen on the iPhone (PX-14)
 - **Done:** (1) Once notifications are on, the pop-up no longer offers "Maybe later". In a design without a × that button becomes "Close". (2) The × of the privacy choices is inside its window, large enough for a finger, and stays in sight while scrolling. Before, it was in the corner of the screen. The window also no longer reaches under Safari's bars.
 - **Tests:** a new check in the engines of Chrome, Firefox and Safari, also at phone sizes (`npm run test:browsers`).
-- **Seen on the iPhone, 2026-12-29:** both. After "Allow", "Notifications are on." took between 10 and 25 seconds; an hour before it took less than 6. The cause is not known.
+- **Seen on the iPhone, 2026-12-29:** both. After "Allow", "Notifications are on." took between 10 and 25 seconds; an hour before it took less than 6. The cause is not known. A test notification arrived, and a tap opened the right page (owner).
 - No migration, no new setting.
 
 ## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)
