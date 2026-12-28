@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { z } from 'zod';
+import { z, isoDatetime, maxUnits } from '../../utils/zod.js';
 import { errorFields, logError } from '../log.js';
 import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
 import { WEBSITE_ENVIRONMENTS, processWebsiteEnvironment } from './environment.js';
@@ -93,8 +93,9 @@ const checkBody = z.object({ method: z.enum(['dns', 'file']) }).strict();
 const enrollBody = z.object({ label: z.string().optional() }).strict();
 
 const rollbackBody = z.object({ version: z.number().int().min(1).max(100000), variantId: z.string().optional() }).strict();
-const scheduleBody = z.object({ scheduledAt: z.string().datetime(), endsAt: z.string().datetime().optional() }).strict();
-const createVariantBody = z.object({ name: z.unknown() }).strict();
+const scheduleBody = z.object({ scheduledAt: isoDatetime(), endsAt: isoDatetime().optional() }).strict();
+// `.optional()`: a missing name gets the service's own answer (zod 4 would otherwise require the key).
+const createVariantBody = z.object({ name: z.unknown().optional() }).strict();
 const updateVariantBody = z.object({ name: z.unknown().optional(), trafficWeight: z.unknown().optional() }).strict();
 
 /** Phase 8J: an optional `variantId` a caller may pass to scope a version-editing call to one variant
@@ -107,7 +108,7 @@ function optionalVariantId(raw: unknown): string | undefined {
 }
 
 const consentDraftBody = z.object({
-  policyText: z.string().max(20_000),
+  policyText: z.string().check(maxUnits(20_000)),
   categories: z.array(z.enum(CONSENT_CATEGORIES)).max(CONSENT_CATEGORIES.length),
 }).strict();
 

@@ -14,6 +14,8 @@ const ENGAGE = join(SRC, 'engage');
 const ALLOWED_OUTSIDE = [
   /^config\/productSurface$/,
   /^utils\/jwt$/,
+  // The server's one zod, configured to keep zod 3's messages (WP-31a). A library wrapper: no database, no Company-OS.
+  /^utils\/zod$/,
   /^middleware\/authMiddleware$/,
   /^services\/ai\/gateway$/,
   /^services\/jobQueue$/,

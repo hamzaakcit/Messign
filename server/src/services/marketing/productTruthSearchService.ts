@@ -2,7 +2,7 @@
  * Multi-table product truth search for Content Strategist (`marketing:product_truth_lookup`).
  * Workspace-scoped (workspace_id = organization id), parallel queries, ILIKE + optional pg_trgm (`%`).
  */
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { query } from '../../db/index.js';
 
 /** Open fields for LLM tool args (toolArgSchemas uses `.passthrough()` on this). */

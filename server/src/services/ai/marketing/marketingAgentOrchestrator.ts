@@ -5,7 +5,7 @@
  * Composes {@link runMarketingRouteDecision} and {@link runMarketingMiniLoop} from
  * `marketingAgentFlow.ts` with explicit validation (Zod), retries, and telemetry.
  */
-import { z } from 'zod';
+import { z, issuesOf } from '../../../utils/zod.js';
 import type { AgentContext, ToolObservation } from '../agents/types.js';
 import type { DoraRequestContext } from '../dora/types.js';
 import type { ToolContext } from '../types.js';
@@ -180,11 +180,11 @@ const complianceParsedSchema = z
 function validateGatekeeperResult<T>(
   label: 'product_truth' | 'brand_voice' | 'compliance',
   raw: unknown,
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  schema: z.ZodType<T>,
 ): { ok: true; value: T } | { ok: false; error: string } {
   const r = schema.safeParse(raw);
   if (!r.success) {
-    const msg = r.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
+    const msg = issuesOf(r.error).map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
     log(`zod_reject_${label}`, { error: msg });
     return { ok: false, error: msg };
   }

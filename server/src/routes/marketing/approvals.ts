@@ -5,6 +5,7 @@ import { requireRole } from '../../middleware/reimbursementAuth.js';
 import { buildCtx } from './common.js';
 import { assignApprovalSchema, submitReviewSchema } from '../../controllers/marketingToolsSchemas.js';
 import * as marketingToolsController from '../../controllers/marketingToolsController.js';
+import { issuesOf } from '../../utils/zod.js';
 
 const router = Router();
 
@@ -36,7 +37,7 @@ router.post('/', requireRole('manager', 'admin'), async (req: ReimbursementReque
     if (!parsed.success) {
       res.status(400).json({
         success: false,
-        error: parsed.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+        error: issuesOf(parsed.error).map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
       });
       return;
     }
@@ -61,7 +62,7 @@ router.post('/:id/review', requireRole('manager', 'admin'), async (req: Reimburs
     if (!parsed.success) {
       res.status(400).json({
         success: false,
-        error: parsed.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+        error: issuesOf(parsed.error).map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
       });
       return;
     }

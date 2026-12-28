@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { containsPersonalData } from './personalData.js';
 
 const brief = z.string().trim().min(1).max(1800);

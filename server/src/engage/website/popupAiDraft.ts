@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '../../utils/zod.js';
 import { COPY_LANGUAGES, type CopyLanguage } from '../copy/copyDraft.js';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
