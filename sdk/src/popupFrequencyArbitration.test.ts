@@ -54,7 +54,7 @@ interface TestHost extends PopupHost {
   setState: (campaignId: string, state: PopupFrequencyState) => void;
 }
 
-function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 'saved', push: { offer?: boolean; outcome?: PushOptInOutcome } = {}): TestHost {
+function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 'saved', push: { offer?: boolean; outcome?: PushOptInOutcome; wait?: { yes: Promise<void>; done: Promise<void> } } = {}): TestHost {
   let submissions = 0;
   const events: TestHost['events'] = [];
   const rests: number[] = [];
@@ -84,7 +84,7 @@ function fakeHost(campaigns: EligibleCampaignWire[], leadOutcome: LeadOutcome = 
     },
     newSubmissionId: () => `submission-${++submissions}`,
     canOfferPush: async () => push.offer ?? true,
-    enablePush: async () => push.outcome ?? 'subscribed',
+    enablePush: async (_id, onAllowed) => { if (push.wait) { await push.wait.yes; onAllowed?.(); await push.wait.done; } return push.outcome ?? 'subscribed'; },
     restPush: () => { resting = true; rests.push(Date.now()); },
     pushResting: () => resting,
     rests,
@@ -231,6 +231,24 @@ describe('a pop-up that offers notifications', () => {
     expect(shadow.querySelector('.ms-close') !== null).toBe(cross);
     shadow.querySelector<HTMLButtonElement>(cross ? '.ms-close' : '#ms-n-later')!.click();
     expect(mountedShadowRoot('c1')).toBeNull();
+  });
+
+  it.each(['subscribed', 'failed'] as const)('says that it is working only after the yes, and no longer once it %s', async (outcome) => {
+    let yes = (): void => {}; let done = (): void => {};
+    const wait = { yes: new Promise<void>((r) => { yes = r; }), done: new Promise<void>((r) => { done = r; }) };
+    await initPopups(fakeHost([campaign({ designDocument: design })], 'saved', { outcome, wait }));
+    const button = (): HTMLButtonElement | null => mountedShadowRoot('c1')!.querySelector('button');
+    const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+    const label = button()!.textContent;
+    await press();
+    expect(button()!.textContent).toBe(label); // the browser's question is still open
+    yes();
+    await settle();
+    expect(button()!.textContent).toBe('Turning on…');
+    expect(button()!.getAttribute('aria-busy')).toBe('true');
+    done();
+    await settle();
+    expect(button()?.textContent ?? null).toBe(outcome === 'subscribed' ? null : label);
   });
 
   it('keeps the button and gives a reason when the visitor says no', async () => {

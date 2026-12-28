@@ -76,19 +76,41 @@ test('an iPhone visitor reads all the steps to the home screen', async ({ page }
   if (process.env.STEPS_SHOT) await page.screenshot({ path: `${process.env.STEPS_SHOT}-${info.project.name}.png` });
 });
 
+/** No push service here (`npm run push:real` uses the real ones): the browser's subscription is played, the rest is real. */
+async function playPush(page: Page, answersAfterMs = 0): Promise<void> {
+  await page.addInitScript((wait) => {
+    const store = 'played-subscription';
+    const make = (): unknown => ({ endpoint: 'https://push.example/1', expirationTime: null, options: {}, unsubscribe: async () => true, getKey: () => new ArrayBuffer(16), toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } }) });
+    const manager = { subscribe: async () => { await new Promise((r) => { setTimeout(r, wait); }); localStorage.setItem(store, '1'); return make(); }, getSubscription: async () => (localStorage.getItem(store) ? make() : null) };
+    if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() { /* played */ } });
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { configurable: true, get: () => manager });
+    Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'granted', requestPermission: async () => 'granted' } });
+  }, answersAfterMs);
+}
+
+test('a pop-up says that it is turning notifications on while the push service is slow', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('iphone'), 'an iPhone has them only for a site on its home screen');
+  const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => JSON.stringify(t.document).includes('enable_push'))!;
+  shop.campaign = { format: template.format, document: template.document };
+  await accept(page);
+  await playPush(page, 1500);
+  await page.goto(shop.origin);
+  const label = /"label":"([^"]+)","action":\{"type":"enable_push"/.exec(JSON.stringify(template.document))?.[1] ?? 'no such button';
+  const popup = page.locator('[data-messign-popup]');
+  await popup.getByRole('button', { name: label }).click();
+  const waiting = popup.getByRole('button', { name: 'Açılıyor…' });
+  await expect(waiting).toBeVisible();
+  await expect(waiting).toHaveAttribute('aria-busy', 'true');
+  if (process.env.WAIT_SHOT) await page.screenshot({ path: `${process.env.WAIT_SHOT}-${info.project.name}.png` });
+  await expect(popup.getByText('Bildirimler açıldı.')).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+});
+
 test("notifications leave the shop's own service worker alone", async ({ page, context, browserName }, info) => {
   test.skip(info.project.name.startsWith('iphone'), 'an iPhone has them only for a site on its home screen');
   if (browserName === 'chromium') await context.grantPermissions(['notifications'], { origin: shop.origin });
   await accept(page);
-  // No push service here (`npm run push:real` uses the real ones): the browser's subscription is played, the rest is real.
-  await page.addInitScript(() => {
-    const store = 'played-subscription';
-    const make = (): unknown => ({ endpoint: 'https://push.example/1', expirationTime: null, options: {}, unsubscribe: async () => true, getKey: () => new ArrayBuffer(16), toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } }) });
-    const manager = { subscribe: async () => { localStorage.setItem(store, '1'); return make(); }, getSubscription: async () => (localStorage.getItem(store) ? make() : null) };
-    if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() { /* played */ } });
-    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { configurable: true, get: () => manager });
-    Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'granted', requestPermission: async () => 'granted' } });
-  });
+  await playPush(page);
   const places = (): Promise<string[]> => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.register('/shop-worker.js');
     while (!reg.active) await new Promise((r) => { setTimeout(r, 50); });

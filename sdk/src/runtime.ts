@@ -1431,7 +1431,7 @@ function buildPopupHost(siteKey: string): PopupHost {
     submitLead: (campaignId, versionId, fields, submissionId) => submitPopupLead(siteKey, campaignId, versionId, fields, submissionId),
     newSubmissionId: () => newCreationId() ?? '',
     canOfferPush: () => canOfferPush(siteKey),
-    enablePush: (campaignId) => enablePushFromPopup(siteKey, campaignId),
+    enablePush: (campaignId, onAllowed) => enablePushFromPopup(siteKey, campaignId, onAllowed),
     restPush: () => restPush(siteKey),
     pushResting: () => pushResting(siteKey),
   };
@@ -1460,9 +1460,9 @@ async function canOfferPush(siteKey: string): Promise<boolean> {
   }
 }
 
-async function enablePushFromPopup(siteKey: string, campaignId: string): Promise<PushOptInOutcome> {
+async function enablePushFromPopup(siteKey: string, campaignId: string, onAllowed?: () => void): Promise<PushOptInOutcome> {
   const prefix = activePrefix;
-  const result = prefix ? await pushSubscribeAndReport(siteKey, prefix, campaignId) : 'error';
+  const result = prefix ? await pushSubscribeAndReport(siteKey, prefix, campaignId, onAllowed) : 'error';
   debug('popup push', { result });
   switch (result) {
     case 'subscribed': return 'subscribed';
@@ -2366,8 +2366,8 @@ const OPT_IN_STEP: Partial<Record<PushAttempt, string>> = {
 };
 
 /** Never rejects. `campaignId`: the pop-up whose button was pressed; without one it was the page's own button. */
-async function pushSubscribeAndReport(siteKey: string, prefix: string, campaignId?: string): Promise<PushAttempt> {
-  const result = await runPushSubscribe(siteKey, prefix).catch((): PushAttempt => 'error');
+async function pushSubscribeAndReport(siteKey: string, prefix: string, campaignId?: string, onAllowed?: () => void): Promise<PushAttempt> {
+  const result = await runPushSubscribe(siteKey, prefix, onAllowed).catch((): PushAttempt => 'error');
   const step = OPT_IN_STEP[result];
   if (step) void enqueueEvent('push_opt_in', 'analytics', { step, ...(campaignId ? { campaignId } : {}) });
   return result;
@@ -2396,7 +2396,8 @@ function noVisitorPossible(key: string): boolean {
   return record.state === 'withdrawn' || record.state === 'blocked' || (record.state === 'disabled' && record.until > Date.now());
 }
 
-async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAttempt> {
+/** `onAllowed`: the browser allows notifications, and what follows can take many seconds (its push service answers when it wants). */
+async function runPushSubscribe(siteKey: string, prefix: string, onAllowed?: () => void): Promise<PushAttempt> {
   const support = detectPushSupport();
   if (support !== 'supported') return support;
   // The server refuses this browser too. Stopping here keeps the one permission prompt for when the site is live.
@@ -2415,7 +2416,8 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAt
   if (!marketingGranted(readConsentSlot(consentStorageKey(SDK_MAJOR, origin, prefix)))) return 'consent_required';
   const visitorKey = visitorStorageKey(SDK_MAJOR, origin, prefix);
   if (noVisitorPossible(visitorKey)) return 'visitor_required';
-  if (notification.permission === 'default') {
+  const asked = notification.permission === 'default';
+  if (asked) {
     try {
       await notification.requestPermission();
     } catch {
@@ -2425,8 +2427,15 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAt
   // Not the answer itself: that is also "denied" when no question was shown.
   if (notification.permission !== 'granted') return notification.permission === 'denied' ? 'permission_denied' : 'unanswered';
 
+  onAllowed?.();
+
+  // The visitor is waiting now, so what does not need an earlier answer goes at the same time: the site's public key beside
+  // the policy, and the browser's worker beside the visitor. Neither of the two rejects. Who was not asked just now may be
+  // subscribed already, and then the key is not needed.
+  const early = asked ? fetchPushConfig(siteKey) : null;
   const consent = await marketingConsent(siteKey, origin, prefix);
   if (!consent) return 'consent_required';
+  const place = pushPlaceForNew(serviceWorker).catch(() => null);
 
   // A subscription belongs to a visitor. The visitor has allowed that storage and said yes, so create one if the page never did.
   if (!currentVisitorToken(visitorKey)) {
@@ -2435,21 +2444,15 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAt
   const visitorToken = currentVisitorToken(visitorKey);
   if (!visitorToken) return 'visitor_required';
 
-  let registration: ServiceWorkerRegistrationLike;
-  try {
-    // Who subscribed before PX-14 keeps the place they have, as long as it is still ours.
-    const { ours } = await findPushPlaces(serviceWorker);
-    registration = ours?.active && await ours.pushManager.getSubscription() ? ours : await registerPushWorker(serviceWorker);
-  } catch {
-    return 'worker_file';
-  }
+  const registration = await place;
+  if (!registration) return 'worker_file';
 
   let subscription: PushSubscriptionLike | null;
   let timeZone: string | undefined;
   try {
     subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
-      const fresh = await subscribeBrowser(siteKey, registration);
+      const fresh = await subscribeBrowser(registration, early ?? fetchPushConfig(siteKey));
       if (!fresh) return 'error';
       ({ subscription, timeZone } = fresh);
     }
@@ -2472,9 +2475,15 @@ async function runPushSubscribe(siteKey: string, prefix: string): Promise<PushAt
   return 'subscribed';
 }
 
+/** Who subscribed before PX-14 keeps the place they have, as long as it is still ours. */
+async function pushPlaceForNew(serviceWorker: ServiceWorkerContainerLike): Promise<ServiceWorkerRegistrationLike> {
+  const { ours } = await findPushPlaces(serviceWorker);
+  return ours?.active && await ours.pushManager.getSubscription() ? ours : registerPushWorker(serviceWorker);
+}
+
 /** A new subscription from the browser. It shows no question once permission is granted. */
-async function subscribeBrowser(siteKey: string, registration: ServiceWorkerRegistrationLike): Promise<{ subscription: PushSubscriptionLike; timeZone?: string } | null> {
-  const config = await fetchPushConfig(siteKey);
+async function subscribeBrowser(registration: ServiceWorkerRegistrationLike, answer: Promise<PushConfigFetch>): Promise<{ subscription: PushSubscriptionLike; timeZone?: string } | null> {
+  const config = await answer;
   if (config.type !== 'ok') return null;
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
@@ -2542,7 +2551,7 @@ async function keepPushSubscription(siteKey: string, prefix: string): Promise<st
   }
   if (!record?.token) return null;
   try {
-    subscription ??= (await subscribeBrowser(siteKey, registration))?.subscription ?? null;
+    subscription ??= (await subscribeBrowser(registration, fetchPushConfig(siteKey)))?.subscription ?? null;
   } catch { /* the browser wants a click for it, or its push service is away */ }
   return renewPush(record, subscription?.toJSON() ?? {});
 }
@@ -2711,6 +2720,8 @@ async function postPushSubscribe(siteKey: string, body: {
       cache: 'no-store',
       body: JSON.stringify(body),
       signal: controller.signal,
+      // Arrives also when the visitor leaves now. Otherwise only the browser would know of this subscription.
+      keepalive: true,
     });
     const parsed = await readJson(response);
     if (response.status !== 200) return { type: 'http', status: response.status, code: errorCode(parsed) };

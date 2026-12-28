@@ -88,8 +88,9 @@ export interface PopupHost extends TriggerHost {
   newSubmissionId(): string;
   /** Whether a pop-up with an `enable_push` button can lead anywhere for this browser now. Never asks for permission. */
   canOfferPush(): Promise<boolean>;
-  /** The visitor pressed that button. Never rejects. */
-  enablePush(campaignId: string): Promise<PushOptInOutcome>;
+  /** The visitor pressed that button. Never rejects. `onAllowed`: they said yes, and the rest can take a while. A page that
+   * still runs an older script never calls it. */
+  enablePush(campaignId: string, onAllowed?: () => void): Promise<PushOptInOutcome>;
   /** The visitor closed an offer of notifications: no pop-up of this site offers them again for a while (ADR-048).
    * Both are missing when the page still runs a script from before PX-08 with this newer file (ADR-028, point 7). */
   restPush?(): void;
@@ -249,7 +250,7 @@ async function refresh(host: PopupHost): Promise<void> {
               return outcome;
             });
           },
-          onEnablePush: () => host.enablePush(wire.campaignId).then((outcome) => {
+          onEnablePush: (onAllowed) => host.enablePush(wire.campaignId, onAllowed).then((outcome) => {
             if (outcome === 'subscribed') {
               subscribed = true;
               host.reportEvent('popup_convert', 'analytics', attribution);
