@@ -223,6 +223,8 @@
 .craft-spread.state-review .related-journey .journey{border-top:1px solid var(--line)}
 @media(max-width:760px){.craft-spread.state-review .related-journey{order:2;margin:0}.craft-spread.state-review .review-main>.approval{order:3}}
 .editor-panel .current-label{display:block;margin:19px 0 8px;font:11px var(--mono);color:#45615e}
+.editor-panel .edit-error{margin:7px 0 0;color:#8c342e;font:600 12px/1.4 var(--sans)}
+.editor-panel textarea[aria-invalid="true"]{outline:2px solid #8c342e;outline-offset:2px}
 
 .craft-spread .steps span{width:20%}
 @media(max-width:760px){
@@ -242,6 +244,28 @@
 .diff>div:first-child .diff-change{background:#e0e6e2;border-bottom:2px solid #647e77}
 .diff>div+div .diff-change{background:#d3dfff;border-bottom:2px solid var(--blue)}
 .craft-spread .review-preview>summary{display:none}
+@media(min-width:761px) and (max-width:1000px){
+  .craft-spread.state-edit .flow-grid{grid-template-columns:minmax(0,58%) minmax(0,42%);gap:0}
+  .craft-spread.state-edit .editor-panel{margin:0;padding:20px;border-right:0}
+  .craft-spread.state-edit .flow-right{border:1px solid var(--line);border-top:4px solid var(--blue);background:var(--white);padding:0 12px 16px;display:block}
+  .craft-spread.state-edit .flow-right .email{border:0;box-shadow:none;max-width:none;margin:0}
+  .craft-spread.state-edit .flow-right .email-art{height:115px}
+  .craft-spread.state-edit .flow-right .email-copy{padding:13px}
+  .craft-spread.state-edit .flow-right .email-copy h3{font-size:23px}
+  .craft-spread.state-review .review-grid{display:flex;flex-direction:column;gap:16px}
+  .craft-spread.state-review .review-main,.craft-spread.state-review .review-side{display:contents}
+  .craft-spread.state-review .review-main>.diff{order:0;margin:0}
+  .craft-spread.state-review .review-main>.unchanged{order:1}
+  .craft-spread.state-review .review-main>.related-journey{order:2;margin:0}
+  .craft-spread.state-review .review-preview{order:3;border:1px solid var(--line);background:var(--white)}
+  .craft-spread.state-review .review-preview>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;padding:13px 17px;color:var(--blue);font:700 12px var(--sans);list-style:none}
+  .craft-spread.state-review .review-preview>summary::-webkit-details-marker{display:none}
+  .craft-spread.state-review .review-preview>summary span{font-size:19px;line-height:1}
+  .craft-spread.state-review .review-preview[open]>summary span{transform:rotate(180deg)}
+  .craft-spread.state-review .review-preview .email{border:0;border-top:1px solid var(--line);box-shadow:none}
+  .craft-spread.state-review .review-main>.approval{order:4;margin:0}
+  .craft-spread.state-review .review-side>.next{order:5;margin:0}
+}
 @media(max-width:760px){
   .craft-spread.state-review .review-side{display:contents}
   .craft-spread.state-review .review-preview{order:3;border:1px solid var(--line);background:var(--white)}

@@ -490,3 +490,7 @@ Email’s “Back to Lucy” previously opened the editor. Both Email and Journe
 ## Sprint 06 review comprehension · 2026-12-29
 
 The latest-versus-prior saved Email line now marks changed words, while the mobile full-email artifact opens by keyboard on demand. EN/TR 320/390 collapsed and expanded captures and desktop states are in `evidence/sprint-06/refine/study/decision-desk-v2/captures/review-focus/`; measurements and caveats are in `REVIEW_COMPREHENSION_REVIEW.md`. This reduces repetition but the 320 px review remains vertically long. Automated checks do not establish native screen-reader or first-time comprehension, and the owner visual baseline gate stays open.
+
+## Sprint 06 closing candidate · 2026-12-29
+
+The selected Paper direction is presented as a cohesive Home → Editor → saved Review system. The closing pass prevented whitespace-only version saves, aligned the 768 px editor/artifact, and let tablet Review use the full comparison width. EN/TR desktop, tablet, mobile and 320 px evidence, tests and candid remaining limits are in `evidence/sprint-06/refine/study/decision-desk-v2/SPRINT_06_FINAL_BASELINE_CANDIDATE.md`. The visual baseline still requires the founder's explicit review; Sprint 07 is not authorized by these tests.

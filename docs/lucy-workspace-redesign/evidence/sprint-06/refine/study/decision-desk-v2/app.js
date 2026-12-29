@@ -84,7 +84,7 @@ if (state === 'review' && !saved) {
   history.replaceState(null, '', url('home'));
 }
 document.body.className = `mode-${mode} state-${state} craft-${craft}${plain?' plain':''}`;
-const line = () => customLine || (choice === 'suggested' ? x.line : x.original);
+const line = () => customLine !== null ? customLine : (choice === 'suggested' ? x.line : x.original);
 const [priorMarkup, currentMarkup] = changedWords(previousLine, line());
 const savedCopy = lang==='tr' ? {
   title:'Taslak sürüm 2 incelemeye hazır',
@@ -124,7 +124,7 @@ if(state==='home') {
   const preview=craft==='spread' ? `<div class="preview-wrap"><details class="full-draft"><summary>${x.fullEmail}<span aria-hidden="true">⌄</span></summary>${previewBody}</details></div>` : `<div class="preview-wrap">${previewBody}</div>`;
   content=`<main class="home-grid">${task}${mode==='dossier'?mobileFocus:''}${craft==='spread'?preview+lucy:lucy+preview}<div class="signals">${signal}</div><div class="journey-wrap">${journey}</div>${next}</main>`;
 }
-if(state==='edit') content=`<main class="flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${saved?x.saved:x.unsaved}</span><h1>${x.editor}</h1><p>${x.editorSub}</p></div><div class="flow-grid"><div class="flow-left"><div class="editor-panel"><div class="editor-top"><span class="label">EM-204 / LINE 01</span><span>${x.draft}</span></div><span class="current-label">${x.current}</span><div class="old-line">${saved ? h(line()) : x.original}</div>${saved ? '' : `<div class="editor-suggestion"><span class="label">${x.proposal}</span><strong>${x.line}</strong></div>`}<label for="edit-line">${x.proposed}</label><textarea id="edit-line" rows="3">${h(line())}</textarea><div class="editor-actions">${saved ? '' : `<button id="use" class="secondary-button">${x.use}</button>`}<button id="save" class="primary" disabled>${x.save}<b>↗</b></button><button id="keep" class="text-button">${x.keep}</button></div><p class="simulation">${x.fiction}</p></div>${journey}<div class="edit-context">${signal}</div></div><div class="flow-right">${craft==='spread'?(compactCopy?email():email()+`<div class="lucy-edit">${lucy}</div>`):`<div class="lucy-edit">${lucy}</div>`+email()}</div></div></main>`;
+if(state==='edit') content=`<main class="flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${saved?x.saved:x.unsaved}</span><h1>${x.editor}</h1><p>${x.editorSub}</p></div><div class="flow-grid"><div class="flow-left"><div class="editor-panel"><div class="editor-top"><span class="label">EM-204 / LINE 01</span><span>${x.draft}</span></div><span class="current-label">${x.current}</span><div class="old-line">${saved ? h(line()) : x.original}</div>${saved ? '' : `<div class="editor-suggestion"><span class="label">${x.proposal}</span><strong>${x.line}</strong></div>`}<label for="edit-line">${x.proposed}</label><textarea id="edit-line" rows="3" aria-describedby="edit-error">${h(line())}</textarea><p id="edit-error" class="edit-error" role="status" hidden>${lang==='tr'?'Kaydetmek için bir satır yazın.':'Write a line before saving.'}</p><div class="editor-actions">${saved ? '' : `<button id="use" class="secondary-button">${x.use}</button>`}<button id="save" class="primary" disabled>${x.save}<b>↗</b></button><button id="keep" class="text-button">${x.keep}</button></div><p class="simulation">${x.fiction}</p></div>${journey}<div class="edit-context">${signal}</div></div><div class="flow-right">${craft==='spread'?(compactCopy?email():email()+`<div class="lucy-edit">${lucy}</div>`):`<div class="lucy-edit">${lucy}</div>`+email()}</div></div></main>`;
 if(state==='review') content=`<main class="flow review-flow"><div class="flow-head"><a href="${url('home')}" class="back">← ${x.back}</a><span class="label">EM-204 / ${x.saved}</span><h1>${x.review}</h1><p>${x.reviewSub}</p></div><div class="review-grid"><div class="review-main">${craft==='spread'?'':journey}<div class="diff"><div><span class="label">${x.before}</span><p>${priorMarkup}</p></div><div><span class="label">${x.after}</span><p>${currentMarkup}</p></div></div><div class="unchanged review-meta"><span>${x.unchanged}</span><a class="revise-link" href="${url('edit')}">${x.revise} ↗</a></div>${craft==='spread'?(compactCopy?`<details class="related-journey"><summary>${lang==='tr'?'Yolculuk değişmedi · İncele':'Journey unchanged · Inspect'}<span aria-hidden="true">⌄</span></summary>${journey}</details>`:journey):''}<div class="approval"><span class="label">${x.permission}</span><div><button disabled>${x.approve}</button><p>${craft==='spread'?x.blockedApprove:x.blocked}</p></div><div><button disabled>${x.schedule}</button><p>${craft==='spread'?x.blockedSchedule:x.blocked}</p></div><div><button disabled>${x.send}</button><p>${craft==='spread'?x.blockedSend:x.blocked}</p></div></div></div><aside class="review-side">${craft==='spread'?`<details class="review-preview"><summary>${x.fullEmail}<span aria-hidden="true">⌄</span></summary>${email(true)}</details>`:email(true)}${next}</aside></div></main>`;
 const leaveMarkup=state==='edit' ? `<div class="leave-scrim" hidden></div><section class="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-detail" hidden><span class="label">EM-204 / ${x.unsaved}</span><h2 id="leave-title">${leaveText.title}</h2><p id="leave-detail">${leaveText.detail}</p><div class="leave-actions"><button type="button" class="secondary-button" id="leave-stay">${leaveText.stay}</button><button type="button" class="text-button" id="leave-discard">${leaveText.discard}</button></div></section>` : '';
 document.getElementById('app').innerHTML=nav+content+`<footer id="sources">${source}<p>${x.fiction}</p></footer>${leaveMarkup}<div class="inspector-scrim" hidden></div><aside class="inspector" role="dialog" aria-modal="true" aria-labelledby="inspector-title" hidden><div class="inspector-head"><span class="label">${recordText.provenance}</span><button type="button" class="inspector-close">← ${recordText.close}</button></div><div class="inspector-body"><span class="inspector-number">01 / 02</span><h2 id="inspector-title"></h2><p class="inspector-fixture">${recordText.fixture}</p><dl class="inspector-rows"></dl><div class="inspector-conclusion"><span class="label">LUCY / ${x.decision}</span><p class="inspector-note"></p></div><p class="inspector-disclaimer">${recordText.simulated}</p></div></aside>`;
@@ -137,7 +137,7 @@ if(fullDraft){
 }
 const reviewPreview=document.querySelector('.review-preview');
 if(reviewPreview){
-  const desktop=matchMedia('(min-width:761px)');
+  const desktop=matchMedia('(min-width:1001px)');
   const matchLayout=event=>{reviewPreview.open=event.matches};
   matchLayout(desktop);
   desktop.addEventListener('change',matchLayout);
@@ -173,7 +173,11 @@ if(editField){
     customLine=editField.value;
     dirty=editField.value!==persistedLine;
     document.querySelector('.email-selected').textContent=editField.value;
-    document.querySelector('#save').disabled=!dirty;
+    const blank=!editField.value.trim();
+    const error=document.querySelector('#edit-error');
+    error.hidden=!blank;
+    editField.setAttribute('aria-invalid',String(blank));
+    document.querySelector('#save').disabled=!dirty||blank;
     document.querySelector('.flow-head .label').textContent='EM-204 / '+(dirty?x.unsaved:(persistedSaved?x.saved:x.draft));
   };
   const closeLeave=()=>{leave.hidden=true;leaveScrim.hidden=true;background.forEach(el=>el.inert=false);document.body.classList.remove('leave-open');lastNavigationTrigger.focus()};
@@ -201,5 +205,5 @@ if(editField){
   document.querySelector('#use')?.addEventListener('click',()=>{choice='suggested';editField.value=x.line;updateEdit()});
   editField.addEventListener('input',updateEdit);
   document.querySelector('#keep').addEventListener('click',()=>{choice='original';editField.value=x.original;updateEdit()});
-  document.querySelector('#save').addEventListener('click',()=>{if(!dirty)return;const history=persistedSaved?savedVersions.slice():[x.original];history.push(editField.value);sessionStorage.setItem('lucy-study-versions',JSON.stringify(history));sessionStorage.setItem('lucy-study-choice',choice);sessionStorage.setItem('lucy-study-line',editField.value);sessionStorage.setItem('lucy-study-saved','yes');location.href=url('review')});
+  document.querySelector('#save').addEventListener('click',()=>{if(!dirty||!editField.value.trim())return;const history=persistedSaved?savedVersions.slice():[x.original];history.push(editField.value);sessionStorage.setItem('lucy-study-versions',JSON.stringify(history));sessionStorage.setItem('lucy-study-choice',choice);sessionStorage.setItem('lucy-study-line',editField.value);sessionStorage.setItem('lucy-study-saved','yes');location.href=url('review')});
 }

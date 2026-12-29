@@ -17,7 +17,7 @@ const fs = require('fs');
     await page.close();
   }
   for (const lang of ['en', 'tr']) {
-    for (const [width, height, label] of [[1440, 900, 'desktop'], [768, 900, 'tablet'], [390, 844, 'mobile'], [320, 844, 'narrow']]) {
+    for (const [width, height, label] of [[1440, 900, 'desktop'], [1280, 800, 'wide'], [768, 1024, 'tablet-tall'], [768, 900, 'tablet'], [390, 844, 'mobile'], [320, 844, 'narrow']]) {
       for (const state of ['home', 'edit', 'review']) {
         const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
         if (state === 'review') {

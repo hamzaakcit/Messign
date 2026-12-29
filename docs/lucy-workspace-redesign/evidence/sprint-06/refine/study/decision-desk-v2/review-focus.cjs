@@ -8,14 +8,24 @@ const path = require('path');
   fs.mkdirSync(output,{recursive:true});
   const axePath = path.join(__dirname,'../render-tools/node_modules/axe-core/axe.min.js');
   const results = [];
-  for (const lang of ['en','tr']) for (const width of [1440,768,390,320]) {
+  for (const lang of ['en','tr']) for (const width of [1440,1001,1000,768,390,320]) {
     const page = await browser.newPage({viewport:{width,height:width>=768?900:844},reducedMotion:'reduce'});
     await page.goto(`file://${path.join(__dirname,'index.html')}?mode=dossier&craft=spread&lang=${lang}&state=home`);
     await page.locator('.task .primary').click();
     await page.locator('#use').click();
     await page.locator('#save').click();
     await page.locator('.revise-link').click();
+    await page.locator('#edit-line').fill('   ');
+    if (!await page.locator('#save').isDisabled() || !await page.locator('#edit-error').isVisible() || await page.locator('#edit-line').getAttribute('aria-invalid')!=='true') throw Error(`${lang}/${width}: a blank line can be saved or its reason is hidden`);
+    if ((await page.evaluate(()=>JSON.parse(sessionStorage.getItem('lucy-study-versions')))).length!==2) throw Error(`${lang}/${width}: blank edit changed saved history`);
+    if ([1440,320].includes(width)) {
+      await page.addScriptTag({path:axePath});
+      const invalidViolations=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}).then(r=>r.violations.map(v=>v.id)));
+      if (invalidViolations.length) throw Error(`${lang}/${width}: blank editor accessibility ${invalidViolations.join(', ')}`);
+    }
+    if (width===320) await page.screenshot({path:path.join(output,`blank-${lang}-${width}.png`),fullPage:false});
     await page.locator('#edit-line').fill(lang==='tr'?'Parçalarınız sizi bekliyor.':'Your saved pieces are ready when you are.');
+    if (await page.locator('#save').isDisabled() || await page.locator('#edit-error').isVisible() || await page.locator('#edit-line').getAttribute('aria-invalid')!=='false') throw Error(`${lang}/${width}: valid revision did not recover`);
     await page.locator('#save').click();
     await page.waitForURL(/state=review/);
     await page.evaluate(() => document.fonts.ready);
@@ -31,10 +41,10 @@ const path = require('path');
         marks:[...diff.querySelectorAll('mark')].map(el=>el.textContent.trim())};
     });
     if (initial.overflow || initial.marks.length!==2 || initial.marks.some(mark=>!mark)) throw Error(`${lang}/${width}: diff or overflow`);
-    const mobile=width<=760;
+    const mobile=width<=1000;
     if (initial.open===mobile || initial.summaryVisible!==mobile) throw Error(`${lang}/${width}: unexpected preview disclosure state`);
     if (mobile && !(initial.diffTop<initial.previewTop && initial.previewTop<initial.approvalTop)) throw Error(`${lang}/${width}: review order is wrong`);
-    if (width===1440 || width===320 || width===390) await page.screenshot({path:path.join(output,`review-${lang}-${width}-collapsed.png`),fullPage:mobile});
+    if (![1001,1000].includes(width)) await page.screenshot({path:path.join(output,`review-${lang}-${width}-collapsed.png`),fullPage:mobile});
     let expandedHeight=initial.bodyHeight;
     if (mobile) {
       await page.locator('.review-preview summary').focus();
@@ -43,7 +53,7 @@ const path = require('path');
       if (!(await page.locator('.review-preview .email-selected').innerText()).includes(lang==='tr'?'Parçalarınız sizi bekliyor.':'Your saved pieces are ready when you are.')) throw Error(`${lang}/${width}: preview is not latest saved version`);
       expandedHeight=await page.evaluate(()=>document.body.scrollHeight);
       if (expandedHeight-initial.bodyHeight<100) throw Error(`${lang}/${width}: preview did not reduce mobile page length`);
-      if (width===320 || width===390) await page.screenshot({path:path.join(output,`review-${lang}-${width}-expanded.png`),fullPage:true});
+      if (width<=768) await page.screenshot({path:path.join(output,`review-${lang}-${width}-expanded.png`),fullPage:true});
       await page.keyboard.press('Enter');
       if (await page.locator('.review-preview').evaluate(el=>el.open)) throw Error(`${lang}/${width}: Enter did not close preview`);
     }

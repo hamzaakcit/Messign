@@ -15,8 +15,8 @@
       "right": 790
     },
     "decision": {
-      "top": 532,
-      "bottom": 629,
+      "top": 489,
+      "bottom": 585,
       "left": 856,
       "right": 1354
     },
@@ -26,7 +26,8 @@
       "left": 1215,
       "right": 1395
     },
-    "bodyHeight": 1093
+    "fullDraftOpen": true,
+    "bodyHeight": 1092
   },
   {
     "name": "spread-en-edit-desktop.png",
@@ -35,7 +36,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1243
+    "fullDraftOpen": null,
+    "bodyHeight": 1216
   },
   {
     "name": "spread-en-review-desktop.png",
@@ -44,7 +46,108 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1126
+    "fullDraftOpen": null,
+    "bodyHeight": 1089
+  },
+  {
+    "name": "spread-en-home-wide.png",
+    "overflow": false,
+    "task": {
+      "top": 127,
+      "bottom": 239,
+      "left": 40,
+      "right": 1240
+    },
+    "selectedLine": {
+      "top": 594,
+      "bottom": 641,
+      "left": 66,
+      "right": 699
+    },
+    "decision": {
+      "top": 478,
+      "bottom": 566,
+      "left": 765,
+      "right": 1199
+    },
+    "action": {
+      "top": 155,
+      "bottom": 210,
+      "left": 1060,
+      "right": 1240
+    },
+    "fullDraftOpen": true,
+    "bodyHeight": 1082
+  },
+  {
+    "name": "spread-en-edit-wide.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1210
+  },
+  {
+    "name": "spread-en-review-wide.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1084
+  },
+  {
+    "name": "spread-en-home-tablet-tall.png",
+    "overflow": false,
+    "task": {
+      "top": 131,
+      "bottom": 271,
+      "left": 24,
+      "right": 744
+    },
+    "selectedLine": {
+      "top": 616,
+      "bottom": 672,
+      "left": 48,
+      "right": 361
+    },
+    "decision": {
+      "top": 461,
+      "bottom": 564,
+      "left": 427,
+      "right": 715
+    },
+    "action": {
+      "top": 198,
+      "bottom": 253,
+      "left": 395,
+      "right": 568
+    },
+    "fullDraftOpen": true,
+    "bodyHeight": 1246
+  },
+  {
+    "name": "spread-en-edit-tablet-tall.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1453
+  },
+  {
+    "name": "spread-en-review-tablet-tall.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1345
   },
   {
     "name": "spread-en-home-tablet.png",
@@ -62,8 +165,8 @@
       "right": 361
     },
     "decision": {
-      "top": 508,
-      "bottom": 611,
+      "top": 461,
+      "bottom": 564,
       "left": 427,
       "right": 715
     },
@@ -73,7 +176,8 @@
       "left": 395,
       "right": 568
     },
-    "bodyHeight": 1290
+    "fullDraftOpen": true,
+    "bodyHeight": 1246
   },
   {
     "name": "spread-en-edit-tablet.png",
@@ -82,7 +186,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1560
+    "fullDraftOpen": null,
+    "bodyHeight": 1453
   },
   {
     "name": "spread-en-review-tablet.png",
@@ -91,7 +196,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1507
+    "fullDraftOpen": null,
+    "bodyHeight": 1345
   },
   {
     "name": "spread-en-home-mobile.png",
@@ -109,18 +215,19 @@
       "right": 362
     },
     "decision": {
-      "top": 601,
-      "bottom": 622,
+      "top": 568,
+      "bottom": 588,
       "left": 28,
       "right": 362
     },
     "action": {
-      "top": 631,
-      "bottom": 658,
+      "top": 597,
+      "bottom": 624,
       "left": 28,
       "right": 362
     },
-    "bodyHeight": 1667
+    "fullDraftOpen": false,
+    "bodyHeight": 1119
   },
   {
     "name": "spread-en-edit-mobile.png",
@@ -129,7 +236,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1873
+    "fullDraftOpen": null,
+    "bodyHeight": 1735
   },
   {
     "name": "spread-en-review-mobile.png",
@@ -138,7 +246,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1771
+    "fullDraftOpen": null,
+    "bodyHeight": 1405
   },
   {
     "name": "spread-en-home-narrow.png",
@@ -156,18 +265,19 @@
       "right": 292
     },
     "decision": {
-      "top": 642,
-      "bottom": 683,
+      "top": 608,
+      "bottom": 649,
       "left": 28,
       "right": 292
     },
     "action": {
-      "top": 692,
-      "bottom": 719,
+      "top": 658,
+      "bottom": 685,
       "left": 28,
       "right": 292
     },
-    "bodyHeight": 1738
+    "fullDraftOpen": false,
+    "bodyHeight": 1199
   },
   {
     "name": "spread-en-edit-narrow.png",
@@ -176,7 +286,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 2042
+    "fullDraftOpen": null,
+    "bodyHeight": 1870
   },
   {
     "name": "spread-en-review-narrow.png",
@@ -185,7 +296,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1923
+    "fullDraftOpen": null,
+    "bodyHeight": 1561
   },
   {
     "name": "spread-tr-home-desktop.png",
@@ -203,8 +315,8 @@
       "right": 790
     },
     "decision": {
-      "top": 576,
-      "bottom": 673,
+      "top": 489,
+      "bottom": 585,
       "left": 856,
       "right": 1354
     },
@@ -214,7 +326,8 @@
       "left": 1215,
       "right": 1395
     },
-    "bodyHeight": 1095
+    "fullDraftOpen": true,
+    "bodyHeight": 1092
   },
   {
     "name": "spread-tr-edit-desktop.png",
@@ -223,7 +336,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1248
+    "fullDraftOpen": null,
+    "bodyHeight": 1216
   },
   {
     "name": "spread-tr-review-desktop.png",
@@ -232,7 +346,108 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1126
+    "fullDraftOpen": null,
+    "bodyHeight": 1089
+  },
+  {
+    "name": "spread-tr-home-wide.png",
+    "overflow": false,
+    "task": {
+      "top": 127,
+      "bottom": 239,
+      "left": 40,
+      "right": 1240
+    },
+    "selectedLine": {
+      "top": 594,
+      "bottom": 641,
+      "left": 66,
+      "right": 699
+    },
+    "decision": {
+      "top": 478,
+      "bottom": 566,
+      "left": 765,
+      "right": 1199
+    },
+    "action": {
+      "top": 155,
+      "bottom": 210,
+      "left": 1060,
+      "right": 1240
+    },
+    "fullDraftOpen": true,
+    "bodyHeight": 1096
+  },
+  {
+    "name": "spread-tr-edit-wide.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1210
+  },
+  {
+    "name": "spread-tr-review-wide.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1084
+  },
+  {
+    "name": "spread-tr-home-tablet-tall.png",
+    "overflow": false,
+    "task": {
+      "top": 131,
+      "bottom": 271,
+      "left": 24,
+      "right": 744
+    },
+    "selectedLine": {
+      "top": 616,
+      "bottom": 672,
+      "left": 48,
+      "right": 361
+    },
+    "decision": {
+      "top": 441,
+      "bottom": 603,
+      "left": 427,
+      "right": 715
+    },
+    "action": {
+      "top": 198,
+      "bottom": 253,
+      "left": 395,
+      "right": 521
+    },
+    "fullDraftOpen": true,
+    "bodyHeight": 1289
+  },
+  {
+    "name": "spread-tr-edit-tablet-tall.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1440
+  },
+  {
+    "name": "spread-tr-review-tablet-tall.png",
+    "overflow": false,
+    "task": null,
+    "selectedLine": null,
+    "decision": null,
+    "action": null,
+    "fullDraftOpen": null,
+    "bodyHeight": 1345
   },
   {
     "name": "spread-tr-home-tablet.png",
@@ -250,8 +465,8 @@
       "right": 361
     },
     "decision": {
-      "top": 508,
-      "bottom": 670,
+      "top": 441,
+      "bottom": 603,
       "left": 427,
       "right": 715
     },
@@ -261,7 +476,8 @@
       "left": 395,
       "right": 521
     },
-    "bodyHeight": 1352
+    "fullDraftOpen": true,
+    "bodyHeight": 1289
   },
   {
     "name": "spread-tr-edit-tablet.png",
@@ -270,7 +486,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1561
+    "fullDraftOpen": null,
+    "bodyHeight": 1440
   },
   {
     "name": "spread-tr-review-tablet.png",
@@ -279,7 +496,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1305
+    "fullDraftOpen": null,
+    "bodyHeight": 1345
   },
   {
     "name": "spread-tr-home-mobile.png",
@@ -297,18 +515,19 @@
       "right": 362
     },
     "decision": {
-      "top": 601,
-      "bottom": 642,
+      "top": 568,
+      "bottom": 608,
       "left": 28,
       "right": 362
     },
     "action": {
-      "top": 651,
-      "bottom": 678,
+      "top": 617,
+      "bottom": 644,
       "left": 28,
       "right": 362
     },
-    "bodyHeight": 1688
+    "fullDraftOpen": false,
+    "bodyHeight": 1139
   },
   {
     "name": "spread-tr-edit-mobile.png",
@@ -317,7 +536,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1882
+    "fullDraftOpen": null,
+    "bodyHeight": 1743
   },
   {
     "name": "spread-tr-review-mobile.png",
@@ -326,7 +546,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1828
+    "fullDraftOpen": null,
+    "bodyHeight": 1421
   },
   {
     "name": "spread-tr-home-narrow.png",
@@ -344,18 +565,19 @@
       "right": 292
     },
     "decision": {
-      "top": 645,
-      "bottom": 686,
+      "top": 612,
+      "bottom": 652,
       "left": 28,
       "right": 292
     },
     "action": {
-      "top": 695,
-      "bottom": 722,
+      "top": 661,
+      "bottom": 688,
       "left": 28,
       "right": 292
     },
-    "bodyHeight": 1756
+    "fullDraftOpen": false,
+    "bodyHeight": 1216
   },
   {
     "name": "spread-tr-edit-narrow.png",
@@ -364,7 +586,8 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 2063
+    "fullDraftOpen": null,
+    "bodyHeight": 1912
   },
   {
     "name": "spread-tr-review-narrow.png",
@@ -373,6 +596,7 @@
     "selectedLine": null,
     "decision": null,
     "action": null,
-    "bodyHeight": 1981
+    "fullDraftOpen": null,
+    "bodyHeight": 1601
   }
 ]
