@@ -210,3 +210,7 @@ After the final Artifact Desk / Paper EN/TR Home, Editor and Review package was 
 ## Sprint 07 visual baseline and Sprint 08 design authorization — 2026-12-29
 
 After the refined Lucy Home review, the founder replied “ok devam” to the proposed continuation. Record Sprint 07's Artifact Desk / Paper Home as a **design baseline** and authorize Sprint 08 Intelligent Composer & Conversation design in an isolated prototype. This does not approve production UI, tenant persistence, operational permissions, PR merge, external execution or release. Physical-device, native screen-reader, real zoom, representative tenant content and participant comprehension remain later gates. Sprint 08 visual approval is separate.
+
+## Sprint 08 design baseline and Sprint 09 design authorization — 2026-12-29
+
+After the Sprint 08 EN/TR composer visual review and its explicit open design gate, the founder replied “Devam”. Record the fixed-fixture composer and conversation as a **design baseline for progression** and authorize Sprint 09 Adaptive Workspace Architecture design in an isolated prototype. This is not approval of arbitrary AI behavior, tenant-safe persistence, editor integration, production UI, PR merge or external execution. Native accessibility, devices, real zoom, tenant content and user comprehension remain open. Sprint 09 visual acceptance is separate.

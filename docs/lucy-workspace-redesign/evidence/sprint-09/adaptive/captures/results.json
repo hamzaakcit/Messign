@@ -1,0 +1,338 @@
+[
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "desk",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "quick": 376.515625,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "desk",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "quick": 407.953125,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "desk",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "quick": 408.4375,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "desk",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "quick": 425.96875,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "focus",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "focus",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "focus",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "email",
+    "mode": "focus",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "desk",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "quick": 376.515625,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "desk",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "quick": 407.953125,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "desk",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "quick": 408.4375,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "desk",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "quick": 425.96875,
+    "focus": false
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "focus",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "focus",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "focus",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "en",
+    "task": "journey",
+    "mode": "focus",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "en",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "desk",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "quick": 376.515625,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "desk",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "quick": 407.953125,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "desk",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "quick": 408.4375,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "desk",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "quick": 425.96875,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "focus",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "focus",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "focus",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "email",
+    "mode": "focus",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "desk",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "quick": 376.515625,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "desk",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "quick": 407.953125,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "desk",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "quick": 408.4375,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "desk",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "quick": 425.96875,
+    "focus": false
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "focus",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "focus",
+    "width": 768,
+    "height": 900,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "focus",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  },
+  {
+    "lang": "tr",
+    "task": "journey",
+    "mode": "focus",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "language": "tr",
+    "focus": true
+  }
+]
