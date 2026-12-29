@@ -1,10 +1,10 @@
 # Progress
 
 **Updated:** 2026-12-29
-**Sprint:** 10 — Creative Studios & Editors
+**Sprint:** 11 — Engagement & Social Management
 **Phase:** Isolated design prototype and visual review
 **Sprint status:** CANDIDATE — OWNER VISUAL REVIEW OPEN
-**Next sprint:** Sprint 11 has not started.
+**Next sprint:** Sprint 12 has not started.
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
 
@@ -433,3 +433,7 @@ The founder's “Devam” after the Sprint 08 visual review authorized Sprint 09
 ## Sprint 09 design progression and Sprint 10 creative candidate · 2026-12-29
 
 The founder's “Devam” after the adaptive study accepted Sprint 09 as a design baseline for progression and authorized Sprint 10 design. Four synthetic Still Objects artifacts now share a Paper workspace and Lucy context. Email first-line and Social caption edits have independent browser-local versions; Image is a crop study without file save; Reel is a static cover and shot package with no timeline. A mobile edit jump was added after visual inspection. EN/TR browser QA passed 32 layouts, 16 selected axe views, and two version/continuity flows. See `planning/SPRINT_10_EXECUTIVE_REPORT.md` and `evidence/sprint-10/creative/`. Sprint 10 owner visual review is open. No production editor, tenant persistence, provider action, merge or deployment; Sprint 11 has not started.
+
+## Sprint 10 progression and Sprint 11 engagement candidate · 2026-12-29
+
+The founder's “Devam” after the Creative Studios review accepted Sprint 10 as a design baseline for progression and authorized Sprint 11 design. A fictional Still Objects project now offers direct Campaigns, Journeys and Social records, one Lucy return context, and an explicitly unavailable Inbox. Campaign audience expansion from a previously approved V4 scope is unsaved at entry; local Save, review and Reviewer approval remain distinct. Material edits reset approval. Schedule, Send, Activate and Publish are blocked with reasons. The role switch and state are browser-local simulations only. EN/TR browser QA passed 40 layouts, 20 selected axe views and two permission/review/recovery flows. Early modal-contaminated captures were rejected and recaptured from the correct destinations. See `evidence/sprint-11/engagement/`. Sprint 11 owner visual review remains open. No production UI, tenant records, provider action, merge or deployment. Sprint 12 has not started.

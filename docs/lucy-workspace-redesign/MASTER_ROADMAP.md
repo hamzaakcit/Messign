@@ -2,7 +2,7 @@
 
 **Project:** Lucy Workspace Redesign
 **Baseline:** Accepted 00D product scope, consolidated by Sprint 00E.
-**Current sprint:** 10 — Creative Studios & Editors; isolated design candidate for owner review
+**Current sprint:** 11 — Engagement & Social Management; isolated design candidate for owner review
 **Advance rule:** The owner accepted the Sprint 06 visual baseline and Sprint 07 Home design baseline, and authorized Sprint 08 design on 2026-12-29. Production integration, merge and release remain separate gates.
 
 Detailed contracts: [planning/SPRINT_DELIVERY_CONTRACTS.md](./planning/SPRINT_DELIVERY_CONTRACTS.md).
@@ -22,8 +22,8 @@ Tracks: [planning/DESIGN_ENGINEERING_TRACKS.md](./planning/DESIGN_ENGINEERING_TR
 | 07 | Lucy Home Experience | Design baseline accepted on 2026-12-29 with evidence limits |
 | 08 | Intelligent Composer & Conversation | Design baseline accepted for progression on 2026-12-29 with evidence limits |
 | 09 | Adaptive Workspace Architecture | Design baseline accepted for progression on 2026-12-29 with evidence limits |
-| 10 | Creative Studios & Editors | Isolated design candidate; owner visual review open |
-| 11 | Engagement & Social Management | Pending |
+| 10 | Creative Studios & Editors | Design baseline accepted for progression on 2026-12-29 with evidence limits |
+| 11 | Engagement & Social Management | Isolated design candidate; owner visual review open |
 | 12 | Brand Intelligence, Projects & Personalization | Pending |
 | 13 | Frontend Integration & Quality Engineering | Pending |
 | 14 | Final Quality Gate & Production Release | Pending |
@@ -53,3 +53,5 @@ Sprint 07's refined Home candidate was accepted for design progression on 2026-1
 Sprint 08's composer design baseline was accepted for progression on 2026-12-29. Sprint 09 explores mode continuity and task isolation. Production implementation still requires tenant-scoped persistence, permissions and editor isolation; Sprint 10 remains pending.
 
 Sprint 09's adaptive workspace study was accepted for design progression by the founder's “Devam” on 2026-12-29. Sprint 10 explores four distinct creative artifacts; Email and Social have browser-local text versions, while Image and Reel remain labeled future editors. Production editor integration, tenant persistence and external actions are not approved. Sprint 11 remains pending.
+
+Sprint 10's creative study was accepted for design progression by the founder's “Devam” on 2026-12-29. Sprint 11 explores Campaigns, Journeys and Social as direct records, with explicit draft/review/approval and unavailable external actions. Inbox remains future. No production execution or provider verification is authorized. Sprint 12 remains pending.
