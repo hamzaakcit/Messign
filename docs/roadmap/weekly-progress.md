@@ -2,6 +2,18 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-30 · Pop-ups with AI: questions instead of an empty field, and one piece at a time (PX-15)
+- **Why:** the result depended on how well a marketer writes a description, every change touched the whole design, and nobody looked it over before it went live.
+- **Done (ADR-060):** a few questions write the description, with Turkish shopping days; free text stays. AI can rewrite only the headline, a text or the button, and the server refuses the change if anything else moved. Another picture needs no AI. Every step can be opened again. In the editor: "Rewrite with AI", a design check and the versions published before. "Surprise me" gives three ideas. Drafts can take the tone of pop-ups the shop published, without their offers.
+- **Honest limits in the screens:** a cart reminder stays closed until the website reports carts. "Surprise me" makes three requests on the monthly AI budget. The design check is advice and never blocks.
+- **Days:** 11.11, Black Friday and Cyber Monday added. "Çılgın Pazartesi" left out: no shop found that uses the name.
+- **Tests:** server 3,759, client 2,134 and SDK 399 passed on fresh databases, before a last small fix whose own tests passed after it. Type-checks clean. Used in a real browser at computer and phone width.
+- **Not verified:** the real AI model. A local stand-in answered, so how good the new texts are is not known yet.
+- **Not done:** AI steps are not kept after saving; that needs a new table. The editor itself is still made for a computer.
+- **Owner step:** none. No migration, no new setting.
+- **Remaining / next:** merge after the owner's yes. PX-16 to PX-19 wait for the owner.
+- **Blockers:** none.
+
 ## 2026-12-29 · One busy shop no longer uses up another's website requests (WP-47)
 - **Why:** the website limits were one number for every shop and each server process counted for itself. Also found: the per-address limits, and the general engage limit of 600 a minute per address, counted all shops together, so one shop could get another's visitors refused.
 - **Done (ADR-058):** counted in Redis, so a second process does not double them. Each website has its own counts, also per address. A large shop gets its own numbers from one variable. A refused request says how long to wait, and the script waits quietly instead of asking again every few seconds.

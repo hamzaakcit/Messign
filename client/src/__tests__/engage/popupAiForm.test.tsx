@@ -95,7 +95,7 @@ describe('PopupAiForm', () => {
   });
 
   it('every refusal has its own words', () => {
-    const texts = ['number_not_in_brief', 'coupon_not_in_brief', 'link_not_allowed', 'markup_not_allowed', 'output_not_valid', 'more_than_the_piece', 'personal_data:email'].map(aiProblemText);
+    const texts = ['number_not_in_brief', 'coupon_not_in_brief', 'coupon_missing', 'link_not_allowed', 'markup_not_allowed', 'output_not_valid', 'more_than_the_piece', 'personal_data:email'].map(aiProblemText);
     expect(new Set(texts).size).toBe(texts.length);
   });
 });

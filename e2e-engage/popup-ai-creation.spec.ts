@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import http from 'http';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import pg from 'pg';
 
 /**
@@ -10,8 +10,8 @@ import pg from 'pg';
  */
 interface Seed { email: string; password: string; installationId: string; organizationId: string }
 const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
-const shot = async (page: Page, name: string): Promise<void> => {
-  if (process.env.AI_SHOT) await page.screenshot({ path: process.env.AI_SHOT.replace('.png', `-${name}.png`), fullPage: true });
+const shot = async (part: Locator, name: string): Promise<void> => {
+  if (process.env.AI_SHOT) await part.screenshot({ path: process.env.AI_SHOT.replace('.png', `-${name}.png`) });
 };
 
 const LOOKS = [
@@ -29,7 +29,7 @@ function answer(system: string, user: string): object {
   if (system.includes('You rewrite one text')) return { text: `Hoş geldiniz ${'!'.repeat(n % 3)}`.trim(), look: LOOKS[2], button: 'BUTTON MOVED' };
   const percent = /(\d+)% off/.exec(user)?.[1];
   return {
-    name: `Fikir ${n}`, format: 'centered_modal', trigger: 'exit_intent', layout: ['side_panel', 'solid', 'top_band'][n % 3], eyebrow: 'Size özel', highlight: percent ? `%${percent}` : '',
+    name: `Fikir ${'ABC'[n % 3]}`, format: 'centered_modal', trigger: 'exit_intent', layout: ['side_panel', 'solid', 'top_band'][n % 3], eyebrow: 'Size özel', highlight: percent ? `%${percent}` : '',
     heading: percent ? 'İlk siparişinize özel indirim' : 'Yeni ürünlerimizle tanışın', text: 'Sizin için seçtiklerimize göz atın.', button: 'Hemen göz at', note: '', success: '', ends_at: null,
     fields: [], coupon: /The code is (\w+)\./.exec(user)?.[1] ?? null, look: LOOKS[n % 3],
   };
@@ -85,11 +85,13 @@ test('from the questions to a published design, with one piece changed at a time
   await page.getByTestId('popup-ai-day').selectOption('valentines-day');
   await page.getByTestId('popup-ai-audience').selectOption('new');
   await expect(page.getByTestId('popup-ai-guided-text')).toContainText('The code is YENI10.');
-  await shot(page, 'questions');
+  await shot(page.getByTestId('popup-ai-form'), 'questions');
   const before = await campaigns();
   asked.length = 0;
   await page.getByTestId('popup-ai-create').click();
   await expect(picture(page, 1).getByText('İlk siparişinize özel indirim')).toBeVisible();
+  // The button was at the end of a long form. The versions start where the marketer is looking.
+  await expect(page.getByTestId('popup-ai-version-1')).toBeInViewport();
   expect(asked).toHaveLength(3);
   expect(asked[0]).toContain('Sevgililer Günü');
 
@@ -101,7 +103,7 @@ test('from the questions to a published design, with one piece changed at a time
   await expect(picture(page, 1).getByText('YENI10')).toBeVisible();
   await expect(page.getByTestId('popup-ai-step-2')).toHaveAttribute('aria-current', 'step');
   await expect(page.getByTestId('design-check-ok')).toBeVisible();
-  await shot(page, 'versions');
+  await shot(page.getByTestId('popup-ai-versions'), 'versions');
   await page.getByTestId('popup-ai-step-1').click();
   await expect(picture(page, 1).getByText('İlk siparişinize özel indirim')).toBeVisible();
   await page.getByTestId('popup-ai-step-2').click();
@@ -117,7 +119,7 @@ test('from the questions to a published design, with one piece changed at a time
   await page.getByTestId('rewrite-wish').fill('daha kısa');
   await page.getByTestId('rewrite-ask').click();
   await expect(page.getByTestId('rewrite-suggestion').or(page.getByText('The AI had nothing better'))).toBeVisible();
-  await shot(page, 'editor');
+  await shot(editor, 'editor');
   await page.getByTestId('editor-earlier-versions').locator('summary').click();
   await page.getByTestId('earlier-versions-load').click();
   await expect(page.getByTestId('earlier-versions-none')).toBeVisible();
@@ -127,7 +129,7 @@ test('"Surprise me" on a phone: three ideas, three more, and nothing is saved', 
   await page.setViewportSize({ width: 390, height: 844 });
   await openAiForm(page);
   await fits(page);
-  await shot(page, 'phone-questions');
+  await shot(page.getByTestId('popup-ai-form'), 'phone-questions');
   const before = await campaigns();
   asked.length = 0;
   await page.getByTestId('popup-ai-surprise').click();
@@ -138,7 +140,7 @@ test('"Surprise me" on a phone: three ideas, three more, and nothing is saved', 
   expect(asked.every((a) => a.includes('There is no discount'))).toBe(true);
   await page.getByTestId('popup-ai-scope').selectOption('button');
   await fits(page);
-  await shot(page, 'phone-versions');
+  await shot(page.getByTestId('popup-ai-versions'), 'phone-versions');
   await page.getByTestId('popup-ai-back').click();
   await page.getByTestId('popup-ai-made-1').click();
   await expect(page.getByTestId('popup-ai-version-6')).toBeVisible();

@@ -33,6 +33,16 @@ describe('a goal the model cannot choose', () => {
       expect(nodes.some((n) => ['email_field', 'coupon_code', 'form'].includes(n.type))).toBe(false);
     }
   });
+  it('always has a field for the address, and refuses a pop-up for a code without one', () => {
+    for (const format of ['centered_modal', 'top_announcement_bar'] as const) {
+      const nodes = all(toVersion(idea({ format, fields: [] }), task({ goal: 'email' })).document.root);
+      expect(nodes.filter((n) => n.type === 'email_field')).toHaveLength(1);
+      expect(nodes.filter((n) => n.type === 'email_permission')).toHaveLength(1);
+    }
+    expect(all(toVersion(idea(), task({ goal: 'email' })).document.root).filter((n) => n.type === 'email_field')).toHaveLength(1);
+    expect(() => toVersion(idea({ coupon: null }), task({ goal: 'code' }))).toThrowError(expect.objectContaining({ reasons: ['coupon_missing'] }));
+    expect(toVersion(idea({ coupon: null }), task()).name).toBeTruthy();
+  });
   it('opens a cart reminder when a cart is left, and tells the model that it does not know the cart', () => {
     expect(toVersion(idea({ trigger: 'page_load' }), task({ goal: 'cart' })).trigger).toEqual({ type: 'cart_abandonment', inactivityMinutes: 5 });
     expect(toVersion(idea({ trigger: 'page_load' }), task()).trigger).toEqual({ type: 'page_load' });

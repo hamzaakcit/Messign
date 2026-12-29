@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   getBrandLook, getPopupAiForm, proposePopupsWithAi, surprisePopupsWithAi,
@@ -37,6 +37,13 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   const [voiceOff, setVoiceOff] = useState(false);
   const [made, setMade] = useState<Made[]>([]);
   const [open, setOpen] = useState<number | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const seen = useRef(open);
+  // The button that opens the other panel is far down in this one, so without this the new one starts out of sight.
+  useEffect(() => {
+    if (seen.current !== open) topRef.current?.scrollIntoView?.({ block: 'start' });
+    seen.current = open;
+  }, [open]);
 
   const brand = useQuery({ queryKey: brandLookKey(installation.id), queryFn: () => getBrandLook(installation.id) });
   // Without it (an older server) the form still works: no days to choose, and no tone to take over.
@@ -72,7 +79,7 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
   };
 
   return (
-    <>
+    <div ref={topRef}>
       {made.map((m, i) => (
         <div key={i} hidden={open !== i}>
           <MadeVersions made={m} installation={installation} onCreated={onCreated} onBack={() => setOpen(null)} />
@@ -181,7 +188,7 @@ export function PopupAiForm({ installation, onCreated, onCancel }: {
           <Button onClick={onCancel} disabled={busy}>Cancel</Button>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

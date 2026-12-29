@@ -8,7 +8,7 @@ Date: 2026-12-30 · Status: proposed (PX-15) · Builds on ADR-030 (draft revisio
 
 ## Decision
 
-1. **Questions write the brief.** Goal, day, offer, tone and audience become a plain text that the marketer sees and can take over. Free text stays, one press away. Goal and audience also go along as fields, because they decide what our code builds: a notification button, a form, a trigger, an audience rule. The form asks for what is missing before the model is paid for.
+1. **Questions write the brief.** Goal, day, offer, tone and audience become a plain text that the marketer sees and can take over. Free text stays, one press away. Goal and audience also go along as fields, because they decide what our code builds: a notification button, a form, a trigger, an audience rule. The form asks for what is missing before the model is paid for. A pop-up for addresses always gets the email field, and one for a code is refused without a code, whatever the model answers.
 2. **Only what exists is promised.** A pop-up for notifications cannot offer a discount. The cart goal says that it stays closed until the website reports `cart_add`, which no shop system does by itself yet. "Give a code" says that Messign does not create the code.
 3. **One piece means one piece.** For a headline, a text or a button, the model may answer with one text and nothing else. Our code puts it in place, builds the design again and **compares both designs node by node**. If anything else moved, the change is refused (`more_than_the_piece`). Another picture asks no model at all.
 4. **In the editor only words come back.** The server gets the words and returns words. The browser puts them into that component when the marketer presses *Use it*, as one Undo step.

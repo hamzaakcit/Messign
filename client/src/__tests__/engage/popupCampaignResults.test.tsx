@@ -327,6 +327,16 @@ describe('CampaignResults', () => {
   // Phase 8J — A/B testing variants panel: always shown (even for a single-variant campaign), lets the
   // marketer add a challenger, edit each variant's own design, adjust its relative traffic weight,
   // pause/resume it, and declare a winner, each against its own dedicated endpoint.
+  it('gives its advice on the design once before publishing, and publishes anyway (PX-15)', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? (method === 'POST' ? json({}) : json({}, 404)));
+    render_(campaignWith({ status: 'draft' }));
+    expect(screen.queryByTestId('design-check')).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish & go live…' }));
+    expect(screen.getByTestId('design-check')).toHaveTextContent('Nothing in it yet');
+    fireEvent.click(screen.getByTestId('popup-schedule-submit'));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/publish'))).toBe(true));
+  });
+
   describe('Phase 8J: A/B test variants panel', () => {
     it('shows the Control variant and clicking "Edit design" opens it with no variantId (the primary one)', async () => {
       mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));

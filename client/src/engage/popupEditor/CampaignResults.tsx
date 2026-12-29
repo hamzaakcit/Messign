@@ -285,7 +285,7 @@ function VariantRow({ installation, campaign, variant, stats, better, onEditDesi
           </Button>
         )}
       </div>
-      {hasUnpublishedEdits && <DesignAdvice document={variant.draft.designDocument} format={variant.draft.format} />}
+      {hasUnpublishedEdits && campaign.variants.length > 1 && <DesignAdvice document={variant.draft.designDocument} format={variant.draft.format} />}
 
       {confirmingWinner && (
         <div role="group" aria-labelledby={`winner-title-${variant.id}`} className="space-y-2 rounded-md border border-primary-500/40 bg-primary-500/5 p-3">

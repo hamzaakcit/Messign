@@ -182,7 +182,9 @@ export function popupIdeaProblems(idea: PopupIdea, brief: string): string[] {
 /** The design, from the words (popupDesign.ts). */
 export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null, picture: string | null = null, brand: BrandLook | null = null, goal: PopupGoal | null = null): { format: PopupIdea['format']; document: PopupDesignDocument } {
   const push = goal === 'push';
-  return designPopup(push ? { ...idea, fields: [], coupon: null } : idea, {
+  // A pop-up for addresses always has the field for one, also when the model forgot it.
+  const content = push ? { ...idea, fields: [], coupon: null } : goal === 'email' ? { ...idea, fields: [...new Set([...idea.fields, 'email' as const])] } : idea;
+  return designPopup(content, {
     language, brand, picture, endsAt: endOf(idea), action: push ? enablePushAction : link ? openUrlAction(link) : closeAction,
     ...(push ? { second: { label: LATER[language], action: closeAction } } : {}),
   });
@@ -278,6 +280,8 @@ function piecesOf(idea: PopupIdea, document: PopupDesignDocument, picture: strin
 /** The version this idea gives, or why it may not become one. */
 export function toVersion(idea: PopupIdea | null, task: Task): PopupVersion {
   const reasons = idea ? popupIdeaProblems(idea, briefOf(task)) : ['output_not_valid'];
+  // Only the marketer knows the code, so our code cannot add it.
+  if (idea && task.goal === 'code' && !idea.coupon) reasons.push('coupon_missing');
   const design = idea && reasons.length === 0 ? buildDesign(idea, task.language, task.link, task.picture, task.brand, task.goal) : null;
   if (!idea || !design || !validatePopupDesign(design.document).ok) {
     throw new WebsiteError(422, 'The AI answer did not pass the checks and was not saved', 'ai_rejected', reasons.length > 0 ? reasons : ['output_not_valid']);
