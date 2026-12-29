@@ -43,4 +43,6 @@
   .folio-kind-email .folio-desc{display:none}
   .folio-kind-email .folio-body{padding-top:11px}
   .folio-kind-email .selected{margin-top:5px}
+  .folio:not(.folio-kind-email) .campaign-art,.folio:not(.folio-kind-email) .journey-art,.folio:not(.folio-kind-email) .readiness-art{height:85px;min-height:85px}
+  .folio-kind-admin .readiness-art p{display:none}
 }

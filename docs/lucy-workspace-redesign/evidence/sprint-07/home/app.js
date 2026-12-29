@@ -35,7 +35,7 @@ const copy = {
     nextLabel:'NEXT STEP',nextEmail:'Edit the first line. Saving creates a new draft version.',nextJourney:'Inspect the proposed timing against active v1.',
     reviewLabel:'REVIEW REQUEST',reviewReason:'The audience expands from returning to all customers.',
     ownerLimit:'Review is available here; approval and sending are not connected.',nextOwner:'Compare the audience and first-line change.',
-    crmLabel:'CUSTOMER SIGNAL',crmNote:'A sandbox cart update and email consent are visible. Results are not mature.',
+    crmLabel:'CUSTOMER SIGNAL',crmNote:'Test cart and email consent are visible. No outcome yet.',
     socialLabel:'PLANNING SKETCH',socialNote:'No connected social account or publishing action is represented.',
     adminLabel:'CONNECTION CHECK',adminNote:'Channel status is illustrative. Secrets and live controls are not shown.',
     graphicJourney:['Cart update','1h wait','Email','24h wait'],
