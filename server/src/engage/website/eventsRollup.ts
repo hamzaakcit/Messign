@@ -2,6 +2,7 @@ import { withEngageScheduler, withEngageTenant } from '../db.js';
 import { logError, logInfo } from '../log.js';
 import { JOB_NAMES, registerJobHandler, scheduleJob } from '../../services/jobQueue.js';
 import { tracked } from '../ops/errors.js';
+import { runPopupCounts } from './popupCounts.js';
 
 const ORG_BATCH = 100;
 const TOUCHED_WINDOW = "interval '2 hours'";
@@ -67,15 +68,15 @@ async function rollupOrganization(orgId: string): Promise<number> {
   return withEngageTenant(orgId, async (c) => {
     const r = await c.query(
       `INSERT INTO engage.website_event_daily_stats (organization_id, installation_id, day, event_name, event_count, unique_visitors, updated_at)
-       SELECT $1, e.installation_id, (e.occurred_at AT TIME ZONE 'UTC')::date AS day, e.name,
-              count(*)::int, count(DISTINCT e.visitor_id)::int, now()
-         FROM engage.website_events e
-        WHERE (e.installation_id, (e.occurred_at AT TIME ZONE 'UTC')::date, e.name) IN (
-           SELECT DISTINCT installation_id, (occurred_at AT TIME ZONE 'UTC')::date, name
-             FROM engage.website_events
-            WHERE received_at >= now() - ${TOUCHED_WINDOW}
-        )
-        GROUP BY e.installation_id, (e.occurred_at AT TIME ZONE 'UTC')::date, e.name
+       SELECT $1, t.installation_id, t.day, t.name, x.events, x.visitors, now()
+         FROM (SELECT DISTINCT installation_id, (occurred_at AT TIME ZONE 'UTC')::date AS day, name
+                 FROM engage.website_events
+                WHERE organization_id = $1 AND received_at >= now() - ${TOUCHED_WINDOW}) t
+         -- LATERAL: one bucket at a time through the index, so the history before those days is never read.
+        CROSS JOIN LATERAL (
+          SELECT count(*)::int AS events, count(DISTINCT e.visitor_id)::int AS visitors FROM engage.website_events e
+           WHERE e.organization_id = $1 AND e.installation_id = t.installation_id AND e.name = t.name
+             AND e.occurred_at >= t.day::timestamp AT TIME ZONE 'UTC' AND e.occurred_at < (t.day + 1)::timestamp AT TIME ZONE 'UTC') x
         ON CONFLICT (installation_id, day, event_name) DO UPDATE
           SET event_count = EXCLUDED.event_count, unique_visitors = EXCLUDED.unique_visitors, updated_at = EXCLUDED.updated_at`,
       [orgId],
@@ -86,7 +87,9 @@ async function rollupOrganization(orgId: string): Promise<number> {
 
 export async function registerEngageWebsiteEventsRollupJob(): Promise<void> {
   await registerJobHandler(JOB_NAMES.ENGAGE_WEBSITE_EVENTS_ROLLUP, tracked('website_events_rollup_job', async () => {
-    await runEventsRollup();
+    // Both always get their turn; a failure of either still reaches the operators.
+    const done = await Promise.allSettled([runEventsRollup(), runPopupCounts()]);
+    for (const d of done) if (d.status === 'rejected') throw d.reason;
   }), { batchSize: 1 });
   await scheduleJob(JOB_NAMES.ENGAGE_WEBSITE_EVENTS_ROLLUP, '17 * * * *');
   logInfo('website events rollup job registered');

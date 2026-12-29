@@ -457,6 +457,21 @@ export const SEEDERS: Record<string, Seeder> = {
        VALUES ($1, $2, $3, 1, 'centered_modal', '{"schemaVersion":"popup-v1","root":{"id":"root","type":"container","props":{}}}'::jsonb)`,
       [org, campaign.rows[0]!.id, variant.rows[0]!.id]);
   },
+  website_popup_count_state: async (c, org) => {
+    await c.query(`INSERT INTO engage.website_popup_count_state (organization_id, installation_id) VALUES ($1, $2)`, [org, await seedWebsiteInstallation(c, org)]);
+  },
+  website_popup_daily_stats: async (c, org) => {
+    const s = await seedPopupCampaign(c, org);
+    await c.query(
+      `INSERT INTO engage.website_popup_daily_stats (organization_id, installation_id, campaign_id, variant_id, day) VALUES ($1, $2, $3, gen_random_uuid(), current_date)`,
+      [org, s.installationId, s.campaignId]);
+  },
+  website_popup_viewers: async (c, org) => {
+    const s = await seedPopupCampaign(c, org);
+    await c.query(
+      `INSERT INTO engage.website_popup_viewers (organization_id, installation_id, campaign_id, variant_id, visitor_id, first_seen_at) VALUES ($1, $2, $3, gen_random_uuid(), gen_random_uuid(), now())`,
+      [org, s.installationId, s.campaignId]);
+  },
   website_popup_leads: async (c, org) => {
     const id = await seedWebsiteInstallation(c, org);
     const campaign = await c.query<{ id: string }>(
@@ -523,6 +538,14 @@ async function seedWebsiteInstallation(c: pg.PoolClient, org: string): Promise<s
     `INSERT INTO engage.website_installations (organization_id, origin, environment) VALUES ($1, $2, 'production') RETURNING id`,
     [org, origin]);
   return r.rows[0]!.id;
+}
+
+async function seedPopupCampaign(c: pg.PoolClient, org: string): Promise<{ installationId: string; campaignId: string }> {
+  const installationId = await seedWebsiteInstallation(c, org);
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO engage.website_popup_campaigns (organization_id, installation_id, name) VALUES ($1, $2, $3) RETURNING id`,
+    [org, installationId, `seed-${Math.random().toString(36).slice(2, 12)}`]);
+  return { installationId, campaignId: r.rows[0]!.id };
 }
 
 function randomHash(): string {

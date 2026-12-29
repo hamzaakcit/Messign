@@ -67,10 +67,10 @@ export async function assertEngageRoleSafe(p: Pick<pg.Pool, 'query'> = getEngage
   return role.rolname;
 }
 
-async function inTransaction<T>(setup: (client: pg.PoolClient) => Promise<void>, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+async function inTransaction<T>(setup: (client: pg.PoolClient) => Promise<void>, fn: (client: pg.PoolClient) => Promise<T>, begin = 'BEGIN'): Promise<T> {
   const client = await getEngagePool().connect();
   try {
-    await client.query('BEGIN');
+    await client.query(begin);
     await setup(client);
     const result = await fn(client);
     await client.query('COMMIT');
@@ -85,6 +85,15 @@ async function inTransaction<T>(setup: (client: pg.PoolClient) => Promise<void>,
 
 /** Runs fn in a transaction scoped to one organization. The setting is transaction-local, so it cannot leak across pooled use. */
 export function withEngageTenant<T>(organizationId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  return tenantTransaction(organizationId, fn, 'BEGIN');
+}
+
+/** The same for reading only, with every query seeing the database as it was at one moment (figures that are put together from several). */
+export function withEngageTenantSnapshot<T>(organizationId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  return tenantTransaction(organizationId, fn, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+}
+
+function tenantTransaction<T>(organizationId: string, fn: (client: pg.PoolClient) => Promise<T>, begin: string): Promise<T> {
   if (!UUID_RE.test(organizationId)) throw new Error('withEngageTenant requires a UUID organization id.');
   return inTransaction(
     async (client) => {
@@ -94,6 +103,7 @@ export function withEngageTenant<T>(organizationId: string, fn: (client: pg.Pool
       if (actor) await client.query("SELECT set_config('engage.actor', $1, true)", [actor]);
     },
     fn,
+    begin,
   );
 }
 
