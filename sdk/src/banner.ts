@@ -88,6 +88,12 @@ function decisionOf(record: ConsentRecord | null, category: ConsentCategory): De
   return (record.decisions[category] as Decision | undefined) ?? 'unset';
 }
 
+/** True when the browser now has what the visitor asked for. A refused submission leaves the old choices in place. */
+function holds(record: ConsentRecord | null, choices: Array<{ category: ConsentCategory; decision: 'granted' | 'denied' }>): boolean {
+  return !!record && !record.pending
+    && choices.every(({ category, decision }) => (decisionOf(record, category) === 'granted') === (decision === 'granted'));
+}
+
 const CSS = `
 :host {
   all: initial;
@@ -519,12 +525,12 @@ class BannerUI {
     else status.setAttribute('data-tone', tone);
   }
 
-  private async runAndReflect(bar: HTMLElement, command: ConsentCommand, savingText: string): Promise<void> {
+  private async saveFromBar(bar: HTMLElement, choices: Array<{ category: ConsentCategory; decision: 'granted' | 'denied' }>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     for (const el of bar.querySelectorAll('button')) (el as HTMLButtonElement).disabled = true;
-    this.setStatus(bar, savingText, 'neutral');
-    await this.host.runCommand(command);
+    this.setStatus(bar, this.copy.saving, 'neutral');
+    await this.host.runCommand({ action: 'set', choices, policyVersion: this.policy.version });
     this.busy = false;
     if (!bar.isConnected) {
       // The bar was drawn again while this was saving, in another language for example. Show the outcome there.
@@ -533,8 +539,7 @@ class BannerUI {
     }
     for (const el of bar.querySelectorAll('button')) (el as HTMLButtonElement).disabled = false;
     const record = this.currentRecord();
-    const essential = this.host.essentialDeniedInMemory() ? 'denied' : decisionOf(record, 'essential');
-    if (essential === 'granted' && !record?.pending) {
+    if (!this.host.essentialDeniedInMemory() && holds(record, choices)) {
       // Saved. The bar stays long enough to read the confirmation, then `view()` collapses it to the persistent
       // control, so it does not keep covering the page or a pop-up.
       this.setStatus(bar, this.copy.saved, 'ok');
@@ -558,7 +563,7 @@ class BannerUI {
 
   private async acceptAll(bar: HTMLElement): Promise<void> {
     const choices = categoriesOf(this.policy).map((category) => ({ category, decision: 'granted' as const }));
-    await this.runAndReflect(bar, { action: 'set', choices, policyVersion: this.policy.version }, this.copy.saving);
+    await this.saveFromBar(bar, choices);
   }
 
   private async rejectOptional(bar: HTMLElement): Promise<void> {
@@ -566,7 +571,7 @@ class BannerUI {
     for (const category of categoriesOf(this.policy)) {
       choices.push({ category, decision: category === 'essential' ? 'granted' : 'denied' });
     }
-    await this.runAndReflect(bar, { action: 'set', choices, policyVersion: this.policy.version }, this.copy.saving);
+    await this.saveFromBar(bar, choices);
   }
 
   private openPreferences(): void {
@@ -814,8 +819,7 @@ class PreferencesPanel {
     }));
     await this.host.runCommand({ action: 'set', choices, policyVersion: this.policy.version });
     this.busy = false;
-    const after = this.currentRecord();
-    if (decisionOf(after, 'essential') === 'granted' && !after?.pending) {
+    if (holds(this.currentRecord(), choices)) {
       if (!this.overlay?.isConnected) {
         // Closed with Escape while this was saving: the bar behind it still asks.
         this.onSavedLate();

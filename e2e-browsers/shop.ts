@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { consentTransition } from '../server/src/engage/website/consent.js';
 
 /**
  * A small shop for the browser tests (PX-14): real pages, the real SDK files and the real notification file, served from
@@ -29,6 +30,8 @@ export interface Shop {
   campaign: ShopCampaign | null;
   /** The key a browser subscribes with. */
   publicKey: string;
+  /** What each browser's consent subject has decided, kept by the server's own rule. */
+  decisions: Map<string, Map<string, 'granted' | 'denied' | 'withdrawn'>>;
   /** More for the `<head>` of every page. */
   head: string;
   close(): Promise<void>;
@@ -46,10 +49,21 @@ const page = (shop: Shop, pathname: string): string => `<!doctype html><html lan
 <body style="margin:0;font-family:sans-serif"><h1>Shop</h1><button id="push" onclick="Messign('pushSubscribe',{onResult:(r)=>{document.title='push: '+r}})">Bildirim al</button>
 ${'<p style="padding:0 16px">Ürün açıklaması. Yeni sezon ürünleri mağazada.</p>'.repeat(60)}</body></html>`;
 
+/** All or nothing, as the real API: one choice that is not allowed refuses the whole save. */
+function saveConsent(shop: Shop, body: Record<string, unknown>): [number, unknown] {
+  const next = new Map(shop.decisions.get(String(body.clientConsentId)) ?? []);
+  for (const { category, decision } of body.choices as Array<{ category: string; decision: 'granted' | 'denied' | 'withdrawn' }>) {
+    if (consentTransition(next.get(category) ?? 'unset', decision) === 'reject') return [409, { error: 'Decision is not allowed', code: 'invalid_transition' }];
+    next.set(category, decision);
+  }
+  shop.decisions.set(String(body.clientConsentId), next);
+  return [200, { receiptId: randomUUID(), recordedAt: new Date().toISOString() }];
+}
+
 function answer(shop: Shop, name: string, body: Record<string, unknown>): [number, unknown] {
   if (name === '/resolve') return [200, { installationId: '11111111-1111-4111-8111-111111111111', environment: 'production', mode: 'live', audience: 'live' }];
   if (name === '/consent/policy') return [200, { version: 1, categories: ['essential', 'analytics', 'website_marketing'], textHash: 'ab'.repeat(32), policyText: 'Test policy.' }];
-  if (name === '/consent') return [200, { receiptId: randomUUID(), recordedAt: new Date().toISOString() }];
+  if (name === '/consent') return saveConsent(shop, body);
   if (name === '/visitors') return [201, { visitorToken: `mvi_${'a'.repeat(43)}`, expiresAt: FAR, creationId: body.creationId }];
   if (name === '/visitors/validate') return [200, { status: 'active', expiresAt: FAR }];
   if (name === '/events') return [200, { results: ((body.events ?? []) as Array<{ clientEventId: string }>).map((e) => ({ clientEventId: e.clientEventId, accepted: true })) }];
@@ -101,7 +115,7 @@ async function serve(shop: Shop, req: IncomingMessage, res: ServerResponse): Pro
 
 export async function openShop(): Promise<Shop> {
   if (!existsSync(SDK) || !readdirSync(SDK).includes('loader.js')) throw new Error('Build the SDK first: node client/scripts/build-sdk.mjs');
-  const shop: Shop = { origin: '', api: '', calls: [], campaign: null, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxxTx4ywHEzOazZVutdQAXAmLnGiyMk5Y9iuQT3zaCGI2P_yO8Yc', head: '', close: async () => undefined };
+  const shop: Shop = { origin: '', api: '', calls: [], campaign: null, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxxTx4ywHEzOazZVutdQAXAmLnGiyMk5Y9iuQT3zaCGI2P_yO8Yc', decisions: new Map(), head: '', close: async () => undefined };
   const server: Server = createServer((req, res) => { serve(shop, req, res).catch((err: unknown) => { res.writeHead(500); res.end(String(err)); }); });
   await new Promise<void>((ready) => { server.listen(0, '127.0.0.1', ready); });
   const { port } = server.address() as AddressInfo;

@@ -399,6 +399,20 @@ describe('public consent banner', () => {
     expect(hostOf(page).shadowRoot!.activeElement).toBe(control);
   });
 
+  it('does not say "saved" when the server refused the choice, and keeps showing what still counts', async () => {
+    const page = await openBanner({}, {}, (call) => {
+      if (pathOf(call) !== CONSENT || !(bodyOf(call).choices as Array<{ decision: string }>).some((c) => c.decision === 'withdrawn')) return shop(call);
+      return json(409, { error: 'Decision is not allowed', code: 'invalid_transition' });
+    });
+    click(byTestId(page, 'ms-accept-all'));
+    await until(() => liveRoot(page)!.querySelector('.ms-fab') !== null);
+    click(liveRoot(page)!.querySelector<HTMLElement>('.ms-fab'));
+    (byTestId(page, 'ms-category-analytics') as HTMLInputElement).click();
+    click(byTestId(page, 'ms-prefs-save'));
+    await until(() => byTestId(page, 'ms-prefs-status')?.textContent === 'This could not be saved yet. You can try again.');
+    expect((stored(page, CONSENT_KEY)!.decisions as Record<string, string>).analytics).toBe('granted');
+  });
+
   it('does not close a preferences center that was opened again right after a save', async () => {
     const page = await openBanner();
     await openDialog(page);
