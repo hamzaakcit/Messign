@@ -1,0 +1,12 @@
+{
+  "name": "lucy-sprint07-home-prototype",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "qa": "node qa.cjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,13 @@
+# Sprint 07 · Lucy Home Experience · owner review
+
+**Decision requested:** Accept the isolated Lucy Home design as the Sprint 07 design baseline, or identify what to refine. No production UI or Sprint 08 authorization is included in this review.
+
+The selected Artifact Desk / Paper direction now has a Lucy-first Home in English and Turkish. The same desk handles six provisional roles. Returning users can start a brief or inspect the current work; first-use has an honest empty state; loading does not invent tasks; blocked social and setup work does not imply a live connection. Projects and Customers, Journeys, and Campaigns have distinct direct paths. The brief context can be corrected before a task starts.
+
+The representative screenshots and the precise role/state contract are in [SPRINT_07_DESIGN_REVIEW.md](../evidence/sprint-07/home/SPRINT_07_DESIGN_REVIEW.md). The prototype is in `evidence/sprint-07/home/` and opens locally with `index.html?lang=en&role=marketing&case=return`.
+
+**Verification:** 60 returning-role layouts, six first-use brief paths, six loading previews, focused keyboard order, local font loading, and axe WCAG A/AA checks for the marketing Home in both languages. The raw layout measurements are `captures/results.json`. Browser emulation is evidence for this prototype, not production behavior.
+
+**Known limits:** The asset and records are fictional. Brief and context survive only in the browser tab. The detail view stops at an editor handoff; it neither edits nor saves a real artifact. Tenant permissions, AI, persistence, native screen reader, physical device, actual browser zoom, independent comprehension, and provider actions remain unverified. Production readiness depends on later foundation and integration gates.
+
+**Change boundary:** Documentation, isolated static prototype, licensed local fonts, synthetic images, test script, and selected captures only. No authenticated production component, backend, schema, route, public website, send, publish, merge, or deploy is changed.

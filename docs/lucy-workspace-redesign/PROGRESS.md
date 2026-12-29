@@ -405,3 +405,7 @@ The selected Artifact Desk / Paper prototype received a closing quality pass. Bl
 ## Sprint 06 visual baseline accepted; Sprint 07 design authorized · 2026-12-29
 
 The founder replied “devam” to the explicit Sprint 06 baseline acceptance and Sprint 07 transition request. Artifact Desk / Paper is accepted as the visual direction baseline with the final candidate's evidence limits. Sprint 07 Lucy Home design may begin in an isolated branch. This does not approve production integration, PR merge, execution or deployment. Native accessibility and physical-device checks remain open for later quality gates.
+
+## Sprint 07 Lucy Home design candidate · 2026-12-29
+
+An isolated Artifact Desk / Paper Lucy Home candidate covers six roles, English and Turkish, returning, first-use, loading and blocked states, a correctable brief context, and direct project and operational record access. Browser checks covered 60 returning-role layouts, six first-use brief paths, six loading previews, keyboard/context focus, selected axe checks, and local font loading. The detail handoff stops before editor changes; no tenant data, AI, persistence, approval, sending or publishing is claimed. The owner report is `planning/SPRINT_07_EXECUTIVE_REPORT.md`, with source and visual evidence in `evidence/sprint-07/home/`. The Sprint 07 owner gate remains open; Sprint 08 and production implementation have not started.

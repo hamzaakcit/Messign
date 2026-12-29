@@ -498,3 +498,7 @@ The selected Paper direction is presented as a cohesive Home → Editor → save
 ## Sprint 06 owner visual decision · 2026-12-29
 
 The founder's “devam” accepted the presented Artifact Desk / Paper final visual direction baseline and authorized Sprint 07 design. This is not a claim that physical devices, native screen readers, real zoom, representative tenant assets or independent comprehension were tested. The selected candidate and its caveats are preserved in `evidence/sprint-06/refine/study/decision-desk-v2/SPRINT_06_FINAL_BASELINE_CANDIDATE.md`. Production UI and merge remain untouched.
+
+## Sprint 07 Lucy Home candidate · 2026-12-29
+
+The selected Paper system now extends to a Lucy-first Home in an isolated prototype. EN/TR desktop and mobile captures include a returning marketing desk, first use, loading, owner review, CRM journey, social and administrator blocked states, brief handoff and record access. The photo remains a fictional Sprint 06 fixture. A 320 px Resume action is close to the viewport edge; tenant content, native assistive technology, physical devices, actual browser zoom and participant comprehension remain unverified. The source, selected captures and candid assessment are in `evidence/sprint-07/home/SPRINT_07_DESIGN_REVIEW.md`. This is ready for owner critique, not acceptance or production implementation.
