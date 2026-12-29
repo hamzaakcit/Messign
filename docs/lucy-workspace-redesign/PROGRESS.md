@@ -401,3 +401,7 @@ The isolated Paper prototype highlights changed words between the last two saved
 ## Sprint 06 final visual baseline candidate · 2026-12-29
 
 The selected Artifact Desk / Paper prototype received a closing quality pass. Blank email lines no longer save as versions; 768 px editing and review compositions were corrected; mobile review keeps the latest-versus-prior comparison while disclosing the full email on demand. EN/TR 36-state capture, 12 focused review checks, version continuity, navigation, cross-work and accessibility-tree regressions passed. Owner package: `evidence/sprint-06/refine/study/decision-desk-v2/SPRINT_06_FINAL_BASELINE_CANDIDATE.md`. This is a candidate, not owner baseline approval. Native screen reader, physical device, real browser zoom, representative tenant content and first-time comprehension remain unverified. Sprint 07, production UI, PR merge and deployment remain paused.
+
+## Sprint 06 visual baseline accepted; Sprint 07 design authorized · 2026-12-29
+
+The founder replied “devam” to the explicit Sprint 06 baseline acceptance and Sprint 07 transition request. Artifact Desk / Paper is accepted as the visual direction baseline with the final candidate's evidence limits. Sprint 07 Lucy Home design may begin in an isolated branch. This does not approve production integration, PR merge, execution or deployment. Native accessibility and physical-device checks remain open for later quality gates.

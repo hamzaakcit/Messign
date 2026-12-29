@@ -202,3 +202,7 @@ Preserve the complete approved product vision. Do not automatically defer every 
 ## Relationship to earlier product decisions
 
 Earlier accepted ADRs remain in force for the current system, including the send gate (ADR-004), tenant isolation (ADR-002, ADR-017), the AI boundary (ADR-009), and the one Lucy page (ADR-016). Where current code has drifted from an ADR, the audit records the drift. The ADR is not rewritten by this project unless the owner later approves a change.
+
+## Sprint 06 visual baseline and Sprint 07 design authorization — 2026-12-29
+
+After the final Artifact Desk / Paper EN/TR Home, Editor and Review package was presented, the founder replied “devam” to the explicit proposal to accept this visual baseline and begin Sprint 07. Record this as approval of the **Sprint 06 visual direction baseline** and authorization for **Sprint 07 Lucy Home design and isolated prototyping**. The known prototype limits remain: physical devices, native screen reader, real browser zoom, independent comprehension and representative tenant creative material were not verified. This approval is not production UI acceptance, permission or persistence verification, a PR merge, channel execution, or deployment. Later Sprint 07 owner approval remains a separate gate.

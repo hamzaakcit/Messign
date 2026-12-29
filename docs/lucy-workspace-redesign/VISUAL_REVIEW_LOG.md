@@ -494,3 +494,7 @@ The latest-versus-prior saved Email line now marks changed words, while the mobi
 ## Sprint 06 closing candidate · 2026-12-29
 
 The selected Paper direction is presented as a cohesive Home → Editor → saved Review system. The closing pass prevented whitespace-only version saves, aligned the 768 px editor/artifact, and let tablet Review use the full comparison width. EN/TR desktop, tablet, mobile and 320 px evidence, tests and candid remaining limits are in `evidence/sprint-06/refine/study/decision-desk-v2/SPRINT_06_FINAL_BASELINE_CANDIDATE.md`. The visual baseline still requires the founder's explicit review; Sprint 07 is not authorized by these tests.
+
+## Sprint 06 owner visual decision · 2026-12-29
+
+The founder's “devam” accepted the presented Artifact Desk / Paper final visual direction baseline and authorized Sprint 07 design. This is not a claim that physical devices, native screen readers, real zoom, representative tenant assets or independent comprehension were tested. The selected candidate and its caveats are preserved in `evidence/sprint-06/refine/study/decision-desk-v2/SPRINT_06_FINAL_BASELINE_CANDIDATE.md`. Production UI and merge remain untouched.

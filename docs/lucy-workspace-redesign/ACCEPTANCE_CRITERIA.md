@@ -1,6 +1,6 @@
 # Acceptance criteria
 
-**Status:** Sprint 00B through 00D criteria remain historical. Sprint 01 is accepted as a research baseline. Sprint 02 is accepted as the architecture baseline for progression. Sprint 06 selected Artifact Desk as the direction on 2026-12-21; final visual baseline pending. Sprint 07 has not started.
+**Status:** Sprint 00B through 00D criteria remain historical. Sprint 01 is accepted as a research baseline. Sprint 02 is accepted as the architecture baseline for progression. Sprint 06 Artifact Desk / Paper visual baseline accepted for design progression on 2026-12-29 with documented prototype limits. Sprint 07 is authorized for design only.
 
 ## Sprint 00B
 
@@ -138,8 +138,12 @@ The package is [planning/SPRINT_05_EXECUTIVE_REPORT.md](./planning/SPRINT_05_EXE
 
 Sprint 06 is ready for owner visual review when at least three meaningfully different directions are prototyped, comparable desktop and mobile evidence is captured, and no direction is treated as selected before the owner decides.
 
-The package is [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). The founder later selected Artifact Desk (`dir=desk`) as the creative and experience direction on 2026-12-21. Final visual baseline approval still requires review of the refined EN/TR desktop/mobile/edit/review states and a candid record of accessibility limits. Selection does not accept the sprint's final visual baseline or authorize Sprint 07; Sprint 07 has not started.
+The package is [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). The founder later selected Artifact Desk (`dir=desk`) as the creative and experience direction on 2026-12-21. Final visual baseline approval still requires review of the refined EN/TR desktop/mobile/edit/review states and a candid record of accessibility limits. The founder accepted the refined visual direction baseline on 2026-12-29 after the final EN/TR review. Prototype and accessibility limits remain open for later gates.
+
+## Sprint 07 — Lucy Home Experience
+
+Ready for owner review when the selected Paper direction supports an EN/TR, responsive Lucy-first home for first use and return; starting a task, resuming unfinished work, seeing active tasks and review needs; distinct role permissions without changing the core interaction model; and direct operational records. Empty, blocked, loading and task states must be represented honestly. Prototype-only behavior, persistence prerequisites and unavailable functions must be labeled. Review requires role variants, viewport evidence, keyboard/accessibility checks, a candid quality assessment, and explicit owner approval. Production UI remains excluded.
 
 ## Later sprints
 
-Acceptance criteria for Sprints 07 through 14 are pending. They will be written when those sprints are approved. Sprint contracts are in [planning/SPRINT_DELIVERY_CONTRACTS.md](./planning/SPRINT_DELIVERY_CONTRACTS.md).
+Acceptance criteria for Sprints 08 through 14 are pending. They will be written when those sprints are approved. Sprint contracts are in [planning/SPRINT_DELIVERY_CONTRACTS.md](./planning/SPRINT_DELIVERY_CONTRACTS.md).

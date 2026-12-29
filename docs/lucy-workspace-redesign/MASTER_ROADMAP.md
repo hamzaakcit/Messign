@@ -2,8 +2,8 @@
 
 **Project:** Lucy Workspace Redesign
 **Baseline:** Accepted 00D product scope, consolidated by Sprint 00E.
-**Current sprint:** 06 — Creative Directions & Visual Prototypes; Artifact Desk + Paper treatment selected, final visual baseline pending
-**Advance rule:** The owner selected Artifact Desk as the direction on 2026-12-21. Final visual baseline approval and separate Sprint 07 authorization remain pending. Sprint 07 has not started.
+**Current sprint:** 07 — Lucy Home Experience; design and isolated prototype in progress
+**Advance rule:** The owner accepted Artifact Desk / Paper as the Sprint 06 visual baseline and authorized Sprint 07 design on 2026-12-29. Production integration, merge and release remain separate gates.
 
 Detailed contracts: [planning/SPRINT_DELIVERY_CONTRACTS.md](./planning/SPRINT_DELIVERY_CONTRACTS.md).
 Tracks: [planning/DESIGN_ENGINEERING_TRACKS.md](./planning/DESIGN_ENGINEERING_TRACKS.md).
@@ -18,8 +18,8 @@ Tracks: [planning/DESIGN_ENGINEERING_TRACKS.md](./planning/DESIGN_ENGINEERING_TR
 | 03 | User Psychology & User Journeys | Used as Sprint 04 input; no participant sessions |
 | 04 | Information Architecture & Navigation | Model A approved as provisional IA for design exploration |
 | 05 | Premium Design System | Used as Sprint 06 input; foundation only |
-| 06 | Creative Directions & Visual Prototypes | Artifact Desk direction and Paper treatment selected; final visual baseline pending |
-| 07 | Lucy Home Experience | Pending |
+| 06 | Creative Directions & Visual Prototypes | Artifact Desk / Paper visual baseline accepted on 2026-12-29 with evidence limits |
+| 07 | Lucy Home Experience | Authorized for design; in progress |
 | 08 | Intelligent Composer & Conversation | Pending |
 | 09 | Adaptive Workspace Architecture | Pending |
 | 10 | Creative Studios & Editors | Pending |
@@ -42,8 +42,8 @@ Tracks: [planning/DESIGN_ENGINEERING_TRACKS.md](./planning/DESIGN_ENGINEERING_TR
 
 ## Exit rules
 
-On 2026-12-20 the founder approved the 00E specification as the planning reference, OD-020 through OD-028 with OD-026 retirement-versus-gating deferred, the commercial release gates, and Sprint 01 for research only. Sprint 01 was later accepted as a research baseline with documented evidence limitations. Sprint 02 was accepted as the architecture baseline for progression. Sprint 04 was begun on founder instruction. The approved title remains Information Architecture & Navigation. The proposal is in [planning/SPRINT_04_EXECUTIVE_REPORT.md](./planning/SPRINT_04_EXECUTIVE_REPORT.md). Model A was later approved as the provisional information architecture for design exploration. Sprint 05 foundation work is in [planning/SPRINT_05_EXECUTIVE_REPORT.md](./planning/SPRINT_05_EXECUTIVE_REPORT.md). Sprint 06 was begun on founder instruction. Three prototype directions are in [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). Artifact Desk and then Paper as its visual treatment were selected on 2026-12-21; final visual baseline approval and Sprint 07 authorization remain pending.
+On 2026-12-20 the founder approved the 00E specification as the planning reference, OD-020 through OD-028 with OD-026 retirement-versus-gating deferred, the commercial release gates, and Sprint 01 for research only. Sprint 01 was later accepted as a research baseline with documented evidence limitations. Sprint 02 was accepted as the architecture baseline for progression. Sprint 04 was begun on founder instruction. The approved title remains Information Architecture & Navigation. The proposal is in [planning/SPRINT_04_EXECUTIVE_REPORT.md](./planning/SPRINT_04_EXECUTIVE_REPORT.md). Model A was later approved as the provisional information architecture for design exploration. Sprint 05 foundation work is in [planning/SPRINT_05_EXECUTIVE_REPORT.md](./planning/SPRINT_05_EXECUTIVE_REPORT.md). Sprint 06 was begun on founder instruction. Three prototype directions are in [planning/SPRINT_06_EXECUTIVE_REPORT.md](./planning/SPRINT_06_EXECUTIVE_REPORT.md). Artifact Desk and Paper were selected on 2026-12-21. Their refined visual baseline and Sprint 07 design authorization were accepted on 2026-12-29 with documented prototype limits.
 
 ## Out of scope until a later approved sprint
 
-Implementation of the new workspace, navigation consolidation, public website changes, production release, and Sprint 02.
+Implementation of the new workspace, navigation consolidation, public website changes, and production release.
