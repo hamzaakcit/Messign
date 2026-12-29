@@ -30,7 +30,7 @@ export interface PlacementEvents {
   /** For `submit_form`, the outcome of sending the answers, or nothing when they are not sent (the previews). */
   onAction: (action: Record<string, unknown>, node: PopupNode, fields?: Record<string, string | boolean>) => Promise<LeadOutcome> | undefined | void;
   /** For `enable_push`: asks the browser for notifications. Absent in the previews, which show the success message. */
-  onEnablePush?: () => Promise<PushOptInOutcome>;
+  onEnablePush?: (onAllowed: () => void) => Promise<PushOptInOutcome>;
 }
 
 export interface CampaignInstance {
@@ -75,8 +75,8 @@ export type LeadOutcome = 'saved' | 'invalid' | 'failed';
 export type PushOptInOutcome = 'subscribed' | 'denied' | 'unanswered' | 'home_screen' | 'failed';
 
 const PUSH_COPY = {
-  en: { subscribed: 'Notifications are on.', denied: "Notifications were not turned on. You can allow them for this site in your browser's settings.", unanswered: "Your browser's question was closed. Press the button to see it again.", failed: 'Notifications could not be turned on. Please try again.' },
-  tr: { subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', unanswered: 'Tarayıcınızın sorusu kapandı. Tekrar görmek için düğmeye basın.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
+  en: { turningOn: 'Turning on…', subscribed: 'Notifications are on.', denied: "Notifications were not turned on. You can allow them for this site in your browser's settings.", unanswered: "Your browser's question was closed. Press the button to see it again.", failed: 'Notifications could not be turned on. Please try again.' },
+  tr: { turningOn: 'Açılıyor…', subscribed: 'Bildirimler açıldı.', denied: 'Bildirimler açılmadı. Tarayıcınızın ayarlarından bu site için izin verebilirsiniz.', unanswered: 'Tarayıcınızın sorusu kapandı. Tekrar görmek için düğmeye basın.', failed: 'Bildirimler açılamadı. Lütfen tekrar deneyin.' },
 };
 
 /** Safari shows Share itself, or keeps it behind ••• (iOS 26) or the button with lines (iOS 27, seen 2026-12-28). */
@@ -308,9 +308,14 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     submitting = true;
     root.querySelector('.ms-form-error')?.remove();
     el?.setAttribute('aria-busy', 'true');
-    void events.onEnablePush().catch((): PushOptInOutcome => 'failed').then((result) => {
+    const button = el?.tagName === 'BUTTON' ? el : null;
+    const label = button?.textContent ?? '';
+    // After the yes it can take many seconds (10 to 25 on an iPhone once), and a grey button alone looks stuck.
+    const allowed = (): void => { if (button && submitting) button.textContent = PUSH_COPY[lang].turningOn; };
+    void events.onEnablePush(allowed).catch((): PushOptInOutcome => 'failed').then((result) => {
       submitting = false;
       el?.removeAttribute('aria-busy');
+      if (button) button.textContent = label;
       if (destroyed) return;
       if (result === 'subscribed') showSubscribed(el);
       else if (result === 'home_screen') showHomeScreenSteps(el);

@@ -2,10 +2,16 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · The wait after "Allow" (PX-14)
+- **Measured:** on the slow try the server saved the subscription 8.6 seconds after it created the visitor; an hour before, 1.6 seconds. Our server's own answers take about 0.35 seconds each. So the long part was on the phone's side: starting the worker, Apple's push service, or the connection. Which of the three is not known, and it is not ours to shorten.
+- **Done:** (1) after the yes, the button says "Turning on…" ("Açılıyor…") until it is done. (2) The steps that do not need each other now run at the same time: 1.85 → 1.48 seconds for our own part, with a played push service and 0.35 seconds per answer. (3) The subscription also reaches the server when the visitor leaves at that moment. Before, only the browser could know of it, and no pop-up offered notifications again.
+- **Left as it is:** when the server refuses to save a subscription, the visitor reads "try again". If they do not, the browser keeps a subscription that the server does not know, and later pop-ups do not offer it.
+- No migration, no new setting.
+
 ## 2026-12-29 · Two small faults in pop-ups, seen on the iPhone (PX-14)
 - **Done:** (1) Once notifications are on, the pop-up no longer offers "Maybe later". In a design without a × that button becomes "Close". (2) The × of the privacy choices is inside its window, large enough for a finger, and stays in sight while scrolling. Before, it was in the corner of the screen. The window also no longer reaches under Safari's bars.
 - **Tests:** a new check in the engines of Chrome, Firefox and Safari, also at phone sizes (`npm run test:browsers`).
-- **Not done:** not yet seen again on the iPhone.
+- **Seen on the iPhone, 2026-12-29:** both. After "Allow", "Notifications are on." took between 10 and 25 seconds; an hour before it took less than 6. See the entry above. A test notification arrived, and a tap opened the right page (owner).
 - No migration, no new setting.
 
 ## 2026-12-28 · The last accepted security warning is fixed: zod 4 (WP-31a)

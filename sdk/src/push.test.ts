@@ -352,6 +352,22 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     expect(bodyOf(page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!).visitorToken).toBe(TOKEN);
   });
 
+  it('does not let the waits add up after the yes: the key and the worker do not wait for the visitor', async () => {
+    let answer = (): void => {};
+    const held = new Promise<void>((resolve) => { answer = resolve; });
+    const page = open({ handler: (call) => (pathOf(call).endsWith('/visitors') ? held.then(() => issuing(call)) : defaultHandler(call)) });
+    grantConsent(page);
+    await boot(page);
+    const result = pushSubscribe(page);
+    await until(() => page.probes.register === 1 && page.calls.some((call) => pathOf(call) === PUSH_CONFIG));
+    expect(page.probes.subscribe).toBe(0);
+    answer();
+    expect(await result).toBe('subscribed');
+    expect(page.calls.filter((call) => pathOf(call) === PUSH_CONFIG)).toHaveLength(1);
+    // It arrives also when the visitor leaves at that moment.
+    expect(page.calls.find((call) => pathOf(call) === PUSH_SUBSCRIBE)!.init.keepalive).toBe(true);
+  });
+
   it.each(['denied', 'default'] as const)('creates no visitor for who does not allow notifications (%s)', async (answer) => {
     const page = open({ handler: issuing, answer });
     grantConsent(page);
@@ -387,7 +403,7 @@ describe('website push (Messign pushSubscribe/pushUnsubscribe/pushStatus)', () =
     grantConsent(page);
     await boot(page);
     expect(await pushSubscribe(page)).toBe('visitor_required');
-    expect(page.probes).toMatchObject({ register: 0, permission: 1 });
+    expect(page.probes).toMatchObject({ subscribe: 0, permission: 1 });
     issue = true;
     expect(await pushSubscribe(page)).toBe('subscribed');
     expect(page.probes.permission).toBe(1);
