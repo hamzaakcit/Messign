@@ -1,10 +1,10 @@
 # Progress
 
-**Updated:** 2026-12-29
-**Sprint:** 11 — Engagement & Social Management
+**Updated:** 2026-12-30
+**Sprint:** 12 — Brand Intelligence, Projects and Personalization
 **Phase:** Isolated design prototype and visual review
 **Sprint status:** CANDIDATE — OWNER VISUAL REVIEW OPEN
-**Next sprint:** Sprint 12 has not started.
+**Next sprint:** Sprint 13 has not started.
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
 
@@ -437,3 +437,7 @@ The founder's “Devam” after the adaptive study accepted Sprint 09 as a desig
 ## Sprint 10 progression and Sprint 11 engagement candidate · 2026-12-29
 
 The founder's “Devam” after the Creative Studios review accepted Sprint 10 as a design baseline for progression and authorized Sprint 11 design. A fictional Still Objects project now offers direct Campaigns, Journeys and Social records, one Lucy return context, and an explicitly unavailable Inbox. Campaign audience expansion from a previously approved V4 scope is unsaved at entry; local Save, review and Reviewer approval remain distinct. Material edits reset approval. Schedule, Send, Activate and Publish are blocked with reasons. The role switch and state are browser-local simulations only. EN/TR browser QA passed 40 layouts, 20 selected axe views and two permission/review/recovery flows. Early modal-contaminated captures were rejected and recaptured from the correct destinations. See `evidence/sprint-11/engagement/`. Sprint 11 owner visual review remains open. No production UI, tenant records, provider action, merge or deployment. Sprint 12 has not started.
+
+## Sprint 11 progression and Sprint 12 brand/projects candidate · 2026-12-30
+
+The founder's “Devam” after the Sprint 11 review accepted that study as a design baseline for progression and authorized Sprint 12 design. The isolated Artifact Desk/Paper study gives Brand Hub a confirmed-fact ledger and a separate synthetic inferred suggestion; a user can correct, remove and restore tone, while Lucy's visible confirmed context changes accordingly. Projects link three fictional records, support creation, rename, archive and last-task recovery in browser-local storage. Marketing, Creative and Executive presets reprioritize the same work; their controls do not enforce server roles. EN/TR headless QA passed 72 layouts, 12 sampled axe views and two brand/project/role flows, including a mobile gap fix, empty-project fallback and language switch. See `evidence/sprint-12/brand-projects/`. Tenant brand records and project identity are missing in the audited product, and no production UI, provider, AI inference, website crawl, automatic learning, merge or deployment was made. Owner visual review is open; Sprint 13 has not started.
