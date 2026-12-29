@@ -1,0 +1,329 @@
+{
+  "sha": "73ba56da4a493149230f668045e78be67b4ecfb4",
+  "log": [
+    {
+      "name": "desk-home-en-1440",
+      "query": "dir=desk&lang=en&state=home",
+      "overflow": false,
+      "w": 1440,
+      "h": 900,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-en-1440.png"
+    },
+    {
+      "name": "desk-copy-en-1440",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 1440,
+      "h": 900,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-en-1440.png"
+    },
+    {
+      "name": "desk-review-en-1440",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 1440,
+      "h": 900,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-en-1440.png"
+    },
+    {
+      "name": "desk-home-en-1280",
+      "query": "dir=desk&lang=en&state=home",
+      "overflow": false,
+      "w": 1280,
+      "h": 800,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-en-1280.png"
+    },
+    {
+      "name": "desk-copy-en-1280",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 1280,
+      "h": 800,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-en-1280.png"
+    },
+    {
+      "name": "desk-review-en-1280",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 1280,
+      "h": 800,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-en-1280.png"
+    },
+    {
+      "name": "desk-home-en-768",
+      "query": "dir=desk&lang=en&state=home",
+      "overflow": false,
+      "w": 768,
+      "h": 1024,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-en-768.png"
+    },
+    {
+      "name": "desk-copy-en-768",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 768,
+      "h": 1024,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-en-768.png"
+    },
+    {
+      "name": "desk-review-en-768",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 768,
+      "h": 1024,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-en-768.png"
+    },
+    {
+      "name": "desk-home-en-390",
+      "query": "dir=desk&lang=en&state=home",
+      "overflow": false,
+      "w": 390,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-en-390.png"
+    },
+    {
+      "name": "desk-copy-en-390",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 390,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-en-390.png"
+    },
+    {
+      "name": "desk-review-en-390",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 390,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-en-390.png"
+    },
+    {
+      "name": "desk-home-en-320",
+      "query": "dir=desk&lang=en&state=home",
+      "overflow": false,
+      "w": 320,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-en-320.png"
+    },
+    {
+      "name": "desk-copy-en-320",
+      "query": "dir=desk&lang=en&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 320,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-en-320.png"
+    },
+    {
+      "name": "desk-review-en-320",
+      "query": "dir=desk&lang=en&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 320,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-en-320.png"
+    },
+    {
+      "name": "desk-copy-en-390-keyboard",
+      "geom": {
+        "lineVisible": true,
+        "fieldVisible": true,
+        "selBottom": 306.71875,
+        "trayTop": 316.8125,
+        "fieldBottom": 479.25,
+        "vh": 480
+      }
+    },
+    {
+      "name": "desk-copy-en-320-geom",
+      "geom": {
+        "lineVisible": true,
+        "selBottom": 528.109375,
+        "trayTop": 560.265625
+      }
+    },
+    {
+      "name": "desk-home-tr-1440",
+      "query": "dir=desk&lang=tr&state=home",
+      "overflow": false,
+      "w": 1440,
+      "h": 900,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-tr-1440.png"
+    },
+    {
+      "name": "desk-copy-tr-1440",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 1440,
+      "h": 900,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-tr-1440.png"
+    },
+    {
+      "name": "desk-review-tr-1440",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 1440,
+      "h": 900,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-tr-1440.png"
+    },
+    {
+      "name": "desk-home-tr-1280",
+      "query": "dir=desk&lang=tr&state=home",
+      "overflow": false,
+      "w": 1280,
+      "h": 800,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-tr-1280.png"
+    },
+    {
+      "name": "desk-copy-tr-1280",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 1280,
+      "h": 800,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-tr-1280.png"
+    },
+    {
+      "name": "desk-review-tr-1280",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 1280,
+      "h": 800,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-tr-1280.png"
+    },
+    {
+      "name": "desk-home-tr-768",
+      "query": "dir=desk&lang=tr&state=home",
+      "overflow": false,
+      "w": 768,
+      "h": 1024,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-tr-768.png"
+    },
+    {
+      "name": "desk-copy-tr-768",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 768,
+      "h": 1024,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-tr-768.png"
+    },
+    {
+      "name": "desk-review-tr-768",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 768,
+      "h": 1024,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-tr-768.png"
+    },
+    {
+      "name": "desk-home-tr-390",
+      "query": "dir=desk&lang=tr&state=home",
+      "overflow": false,
+      "w": 390,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-tr-390.png"
+    },
+    {
+      "name": "desk-copy-tr-390",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 390,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-tr-390.png"
+    },
+    {
+      "name": "desk-review-tr-390",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 390,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-tr-390.png"
+    },
+    {
+      "name": "desk-home-tr-320",
+      "query": "dir=desk&lang=tr&state=home",
+      "overflow": false,
+      "w": 320,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-home-tr-320.png"
+    },
+    {
+      "name": "desk-copy-tr-320",
+      "query": "dir=desk&lang=tr&state=copy&block=body&copy=tight",
+      "overflow": false,
+      "w": 320,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-copy-tr-320.png"
+    },
+    {
+      "name": "desk-review-tr-320",
+      "query": "dir=desk&lang=tr&state=review&role=reviewer&copy=tight&image=stems",
+      "overflow": false,
+      "w": 320,
+      "h": 844,
+      "file": "/workspace/docs/lucy-workspace-redesign/evidence/sprint-06/refine/captures/craft/desk-review-tr-320.png"
+    },
+    {
+      "name": "desk-copy-tr-390-keyboard",
+      "geom": {
+        "lineVisible": true,
+        "fieldVisible": true,
+        "selBottom": 306.71875,
+        "trayTop": 316.8125,
+        "fieldBottom": 478.546875,
+        "vh": 480
+      }
+    },
+    {
+      "name": "desk-copy-tr-320-geom",
+      "geom": {
+        "lineVisible": true,
+        "selBottom": 546.953125,
+        "trayTop": 560.265625
+      }
+    }
+  ],
+  "contrast": [
+    {
+      "name": "h1",
+      "ratio": 13.77,
+      "fg": "rgb(27, 36, 51)",
+      "bg": "rgb(238, 241, 246)"
+    },
+    {
+      "name": "lucy p",
+      "ratio": 15.59,
+      "fg": "rgb(27, 36, 51)",
+      "bg": "rgb(255, 255, 255)"
+    },
+    {
+      "name": "primary",
+      "ratio": 6.57,
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(40, 85, 197)"
+    },
+    {
+      "name": "chip",
+      "ratio": 15.59,
+      "fg": "rgb(27, 36, 51)",
+      "bg": "rgb(255, 255, 255)"
+    },
+    {
+      "name": "rail",
+      "ratio": 8.23,
+      "fg": "rgb(23, 61, 152)",
+      "bg": "rgb(231, 236, 248)"
+    }
+  ],
+  "focus": [
+    "home",
+    "customers",
+    "journeys",
+    "campaigns",
+    "work",
+    "composer",
+    "Brand Lilyana",
+    "Audience Returning customers",
+    "Channel Email",
+    "Permission Draft only",
+    "copy",
+    "work"
+  ]
+}

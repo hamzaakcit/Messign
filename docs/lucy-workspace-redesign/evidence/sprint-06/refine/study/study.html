@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprint 06 Paper correction study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;650;700&family=JetBrains+Mono:wght@500;650&family=Noto+Serif:wght@500;650&family=Noto+Serif+Display:wght@650&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="study.css" />
+</head>
+<body>
+  <div class="banner" id="banner"></div>
+  <div id="app"></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const treat = q.get("treat") === "ink" ? "ink" : "paper";
+    const lang = q.get("lang") === "tr" ? "tr" : "en";
+    const plain = q.get("plain") === "1";
+    const allowed = ["home", "bouquet", "collection", "bouquet-unsaved", "collection-unsaved", "saved", "review"];
+    const state = allowed.includes(q.get("state")) ? q.get("state") : "home";
+    const answer = q.get("answer") === "collection" ? "collection" : "bouquet";
+    document.body.className = "treat-" + treat + (plain ? " is-plain" : "");
+    document.documentElement.lang = lang;
+
+    const copy = {
+      en: {
+        banner: "PAPER CORRECTION STUDY · Artifact Desk · Paper selected · not integrated · visual baseline not approved · synthetic content · not the live product",
+        lucy: "Lucy", customers: "Customers", journeys: "Journeys", campaigns: "Campaigns", records: "Records",
+        brandK: "Brand", audienceK: "Audience", channelK: "Channel", permK: "Permission",
+        brand: "Lilyana", audience: "Returning customers", channel: "Email", perm: "Draft only",
+        draft: "Draft", version: "Version 2", title: "Winter email draft", id: "EM-204",
+        resume: "Resume draft", start: "Start a task",
+        decision: "Is this campaign for one bouquet, or for the winter collection?",
+        unknown: "The first line says “winter selection.” The button says “Shop the bouquet.” This draft does not say which offer is intended.",
+        current: "Current draft",
+        bouquetIf: "One bouquet",
+        collectionIf: "Winter collection",
+        bouquetLine: "Returning customers can shop the winter bouquet through Sunday.",
+        collectionLine: "Returning customers can explore the winter selection through Sunday.",
+        bouquetCta: "Shop the bouquet",
+        collectionCta: "Explore the winter collection",
+        lineChanges: "First line changes",
+        lineStays: "First line stays",
+        ctaStays: "Button stays",
+        ctaChanges: "Button changes",
+        photoReview: "The photograph shows one bouquet. Whether it still fits a winter collection needs review.",
+        reviewBouquet: "Review one-bouquet change",
+        reviewCollection: "Review collection change",
+        keep: "Keep current draft",
+        unfinished: "Other unfinished work",
+        journey: "Abandoned-cart journey", journeyId: "JN-118",
+        campaign: "Weekend campaign", campaignId: "CP-044", campaignState: "Needs review",
+        subject: "A quiet winter offer", kicker: "Returning customers",
+        foot: "Lilyana · Istanbul · You are receiving this as a returning customer.",
+        imageWell: "Photograph", imageHidden: "Hidden in this view",
+        firstLine: "First line", button: "Button",
+        editTitle: "Edit winter email",
+        proposedLine: "Proposed first line",
+        proposedCta: "Proposed button",
+        useBouquet: "Use bouquet wording",
+        useCollection: "Use collection button",
+        save: "Save version", back: "Back to Lucy",
+        unsaved: "Unsaved changes",
+        saved: "Saved draft · version 3 · simulated",
+        bouquetUnsaved: "The first line now names the winter bouquet. The button stays “Shop the bouquet.” This change is not saved.",
+        collectionUnsaved: "The button now says “Explore the winter collection.” The first line stays. This change is not saved.",
+        bouquetSaved: "Version 3 is saved with the bouquet first line.",
+        collectionSaved: "Version 3 is saved with the collection button.",
+        requestReview: "Request review",
+        reviewTitle: "Winter email · review",
+        riskK: "Material change",
+        risk: "Audience expands from returning customers to all customers.",
+        changed: "Also changed: photograph, headline, first line, button, and footer.",
+        prior: "Version 3 approval does not cover version 4.",
+        was: "Previously approved · EM-204 · version 3 · Returning customers",
+        now: "Current · EM-204 · version 4 · All customers",
+        nowSubject: "This weekend, for everyone",
+        nowBody: "The weekend bouquet is open to every Lilyana customer through Sunday.",
+        nowKicker: "All customers",
+        nowCta: "See the bouquet",
+        nowFoot: "Lilyana · Istanbul · You are receiving this as a Lilyana customer.",
+        reviewer: "Reviewer perspective · simulated",
+        approve: "Approve", decline: "Decline", schedule: "Schedule", send: "Send",
+        scheduleWhy: "Unavailable until this version is approved.",
+        sendWhy: "Unavailable until approval, permission, consent, and the send gate.",
+        returnTask: "Return to unfinished task",
+        needsReview: "Needs review",
+        headline: "Headline", footer: "Footer", image: "Image", audienceMark: "Audience"
+      },
+      tr: {
+        banner: "KAĞIT DÜZELTME ÇALIŞMASI · Artifact Desk · Kağıt seçildi · prototipe işlenmedi · görsel temel onaylanmadı · sentetik içerik · canlı ürün değil",
+        lucy: "Lucy", customers: "Müşteriler", journeys: "Yolculuklar", campaigns: "Kampanyalar", records: "Kayıtlar",
+        brandK: "Marka", audienceK: "Kitle", channelK: "Kanal", permK: "İzin",
+        brand: "Lilyana", audience: "Geri dönen müşteriler", channel: "E-posta", perm: "Yalnızca taslak",
+        draft: "Taslak", version: "Sürüm 2", title: "Kış e-posta taslağı", id: "EM-204",
+        resume: "Taslağa dön", start: "Görev başlat",
+        decision: "Bu kampanya tek buket için mi, kış koleksiyonu için mi?",
+        unknown: "İlk satır “kış seçkisi” diyor. Düğme “Buketi gör” diyor. Bu taslak hangi teklifin kastedildiğini söylemiyor.",
+        current: "Mevcut taslak",
+        bouquetIf: "Tek buket",
+        collectionIf: "Kış koleksiyonu",
+        bouquetLine: "Geri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+        collectionLine: "Geri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+        bouquetCta: "Buketi gör",
+        collectionCta: "Kış koleksiyonunu keşfet",
+        lineChanges: "İlk satır değişir",
+        lineStays: "İlk satır kalır",
+        ctaStays: "Düğme kalır",
+        ctaChanges: "Düğme değişir",
+        photoReview: "Fotoğraf tek bir buket gösteriyor. Bunun kış koleksiyonuna uyup uymadığı ayrıca incelenmeli.",
+        reviewBouquet: "Tek buket değişikliğini incele",
+        reviewCollection: "Koleksiyon değişikliğini incele",
+        keep: "Mevcut taslağı koru",
+        unfinished: "Diğer bitmemiş işler",
+        journey: "Terk edilmiş sepet yolculuğu", journeyId: "JN-118",
+        campaign: "Hafta sonu kampanyası", campaignId: "CP-044", campaignState: "İnceleme gerekli",
+        subject: "Sakin bir kış teklifi", kicker: "Geri dönen müşteriler",
+        foot: "Lilyana · İstanbul · Bu iletiyi geri dönen müşteri olarak alıyorsunuz.",
+        imageWell: "Fotoğraf", imageHidden: "Bu görünümde gizli",
+        firstLine: "İlk satır", button: "Düğme",
+        editTitle: "Kış e-postasını düzenle",
+        proposedLine: "Önerilen ilk satır",
+        proposedCta: "Önerilen düğme",
+        useBouquet: "Buket ifadesini kullan",
+        useCollection: "Koleksiyon düğmesini kullan",
+        save: "Sürümü kaydet", back: "Lucy’ye dön",
+        unsaved: "Kaydedilmemiş değişiklikler",
+        saved: "Kaydedilmiş taslak · sürüm 3 · benzetilmiş",
+        bouquetUnsaved: "İlk satır artık kış buketini adlandırıyor. Düğme “Buketi gör” olarak kalıyor. Bu değişiklik kaydedilmedi.",
+        collectionUnsaved: "Düğme artık “Kış koleksiyonunu keşfet” diyor. İlk satır aynı kalıyor. Bu değişiklik kaydedilmedi.",
+        bouquetSaved: "Sürüm 3, buket ilk satırıyla kaydedildi.",
+        collectionSaved: "Sürüm 3, koleksiyon düğmesiyle kaydedildi.",
+        requestReview: "İnceleme iste",
+        reviewTitle: "Kış e-postası · inceleme",
+        riskK: "Esas değişiklik",
+        risk: "Kitle, geri dönen müşterilerden tüm müşterilere genişliyor.",
+        changed: "Ayrıca değişenler: fotoğraf, başlık, ilk satır, düğme ve alt bilgi.",
+        prior: "Sürüm 3 onayı sürüm 4’ü kapsamaz.",
+        was: "Önceden onaylandı · EM-204 · sürüm 3 · Geri dönen müşteriler",
+        now: "Güncel · EM-204 · sürüm 4 · Tüm müşteriler",
+        nowSubject: "Bu hafta sonu, herkese",
+        nowBody: "Hafta sonu buketi pazar gününe kadar tüm Lilyana müşterilerine açık.",
+        nowKicker: "Tüm müşteriler",
+        nowCta: "Buketi gör",
+        nowFoot: "Lilyana · İstanbul · Bu iletiyi Lilyana müşterisi olarak alıyorsunuz.",
+        reviewer: "İnceleyen bakışı · benzetilmiş",
+        approve: "Onayla", decline: "Reddet", schedule: "Zamanla", send: "Gönder",
+        scheduleWhy: "Bu sürüm onaylanmadan kullanılamaz.",
+        sendWhy: "Onay, izin, rıza ve gönderim kapısı olmadan kullanılamaz.",
+        returnTask: "Bitmemiş göreve dön",
+        needsReview: "İnceleme gerekli",
+        headline: "Başlık", footer: "Alt bilgi", image: "Görsel", audienceMark: "Kitle"
+      }
+    }[lang];
+
+    document.getElementById("banner").textContent = copy.banner;
+
+    function mail(opts) {
+      const o = opts || {};
+      const line = o.line || copy.collectionLine;
+      const cta = o.cta || copy.bouquetCta;
+      const hero = plain
+        ? `<div class="mail-hero mail-hero-plain"><span>${copy.imageWell}</span><strong>${copy.imageHidden}</strong></div>`
+        : `<img class="mail-hero" src="../assets/${o.image || "lilyana-winter-hero.jpg"}" alt="" />`;
+      const brand = plain ? "" : `<div class="mail-brand">LILYANA</div>`;
+      return `<article class="mail${o.weekend ? " is-weekend" : ""}">
+        ${brand}${hero}
+        <div class="mail-body">
+          <p class="mail-kicker">${o.review ? `<span class="mail-mark">${copy.audienceMark}</span>` : ""}${o.kicker || copy.kicker}</p>
+          <h2>${o.review ? `<span class="mail-mark">${copy.headline}</span>` : ""}${o.subject || copy.subject}</h2>
+          <p class="mail-line${o.selectedLine ? " is-selected" : ""}">${o.selectedLine ? `<span class="sel-label">${copy.firstLine}</span>` : (o.review ? `<span class="mail-mark">${copy.firstLine}</span>` : "")}${line}</p>
+          <span class="cta-wrap${o.selectedCta ? " is-selected" : ""}">${o.selectedCta ? `<span class="sel-label">${copy.button}</span>` : ""}<span class="mail-cta">${cta}</span></span>
+        </div>
+        <div class="mail-foot">${o.foot || copy.foot}</div>
+      </article>`;
+    }
+
+    function rail() {
+      return `<aside class="rail">
+        <p class="logo">${plain ? "" : "MESSIGN"}</p>
+        <button type="button" aria-current="page">${copy.lucy}</button>
+        <p class="group">${copy.records}</p>
+        <button type="button">${copy.customers}</button>
+        <button type="button">${copy.journeys}</button>
+        <button type="button">${copy.campaigns}</button>
+      </aside>`;
+    }
+
+    function chips() {
+      return `<div class="context">
+        <span><b>${copy.brandK}</b> ${copy.brand}</span>
+        <span><b>${copy.audienceK}</b> ${copy.audience}</span>
+        <span><b>${copy.channelK}</b> ${copy.channel}</span>
+        <span><b>${copy.permK}</b> ${copy.perm}</span>
+      </div>`;
+    }
+
+    function mobileHead() {
+      return `<div class="mobile-head"><span class="logo">${plain ? "" : "MESSIGN"}</span><span>${copy.lucy}</span></div>
+        <div class="mobile-records"><span>${copy.customers}</span><span>${copy.journeys}</span><span>${copy.campaigns}</span></div>`;
+    }
+
+    function outcomes() {
+      return `<div class="outcomes">
+        <section>
+          <p class="label">${copy.bouquetIf}</p>
+          <p><b>${copy.lineChanges}</b>${copy.bouquetLine}</p>
+          <p><b>${copy.ctaStays}</b>${copy.bouquetCta}</p>
+          <button class="btn" type="button">${copy.reviewBouquet}</button>
+        </section>
+        <section>
+          <p class="label">${copy.collectionIf}</p>
+          <p><b>${copy.lineStays}</b>${copy.collectionLine}</p>
+          <p><b>${copy.ctaChanges}</b>${copy.collectionCta}</p>
+          <p class="unknown">${copy.photoReview}</p>
+          <button class="btn" type="button">${copy.reviewCollection}</button>
+        </section>
+      </div>`;
+    }
+
+    function home() {
+      return `<div class="desk">
+        <header class="task-head">
+          <div>
+            <p class="meta"><span class="mono">${copy.id}</span> · ${copy.draft} · ${copy.version}</p>
+            <h1>${copy.title}</h1>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="button">${copy.resume}</button>
+            <button class="btn" type="button">${copy.start}</button>
+          </div>
+        </header>
+        ${chips()}
+        <div class="work">
+          <div class="artifact">
+            <p class="label">${copy.current}</p>
+            ${mail({ selectedLine: true, selectedCta: true, line: copy.collectionLine, cta: copy.bouquetCta })}
+          </div>
+          <aside class="decision">
+            <p class="label">${copy.lucy}</p>
+            <h2>${copy.decision}</h2>
+            <p class="unknown">${copy.unknown}</p>
+            ${outcomes()}
+            <div class="actions"><button class="btn" type="button">${copy.keep}</button></div>
+          </aside>
+        </div>
+        <div class="unfinished">
+          <p class="label">${copy.unfinished}</p>
+          <p><span class="mono">${copy.journeyId}</span> ${copy.journey} · ${copy.draft}</p>
+          <p><span class="mono">${copy.campaignId}</span> ${copy.campaign} · ${copy.campaignState}</p>
+        </div>
+      </div>`;
+    }
+
+    function shownDraft(mode) {
+      const collectionSaved = mode === "saved" && answer === "collection";
+      const bouquetApplied = mode === "bouquet-unsaved" || (mode === "saved" && answer !== "collection");
+      const collectionApplied = mode === "collection-unsaved" || collectionSaved;
+      return {
+        line: bouquetApplied ? copy.bouquetLine : copy.collectionLine,
+        cta: collectionApplied ? copy.collectionCta : copy.bouquetCta,
+        bouquetApplied,
+        collectionApplied
+      };
+    }
+
+    function editor(mode) {
+      const reviewingBouquet = mode === "bouquet";
+      const reviewingCollection = mode === "collection";
+      const reviewing = reviewingBouquet || reviewingCollection;
+      const saved = mode === "saved";
+      const draft = shownDraft(mode);
+      const status = saved ? copy.saved : `${copy.draft} · ${copy.version}${reviewing ? "" : " · " + copy.unsaved}`;
+      return `<div class="desk edit">
+        <header class="task-head">
+          <div>
+            <h1>${copy.editTitle}</h1>
+            <p class="meta"><span class="mono">${copy.id}</span> · ${status}</p>
+          </div>
+          <button class="btn" type="button">${copy.back}</button>
+        </header>
+        ${chips()}
+        <div class="work">
+          <div class="artifact">${mail({ selectedLine: true, selectedCta: true, line: draft.line, cta: draft.cta })}</div>
+          <aside class="decision">
+            <p class="line-excerpt"><span>${copy.firstLine}</span>${draft.line}</p>
+            <p class="line-excerpt"><span>${copy.button}</span>${draft.cta}</p>
+            <p class="label">${copy.lucy}</p>
+            ${reviewingBouquet
+              ? `<h2>${copy.decision}</h2>
+                 <p class="unknown">${copy.unknown}</p>
+                 <p class="label">${copy.proposedLine}</p>
+                 <p class="proposed">${copy.bouquetLine}</p>
+                 <p class="unknown">${copy.ctaStays}: ${copy.bouquetCta}</p>
+                 <div class="actions"><button class="btn primary" type="button">${copy.useBouquet}</button><button class="btn" type="button">${copy.keep}</button></div>`
+              : reviewingCollection
+                ? `<h2>${copy.decision}</h2>
+                   <p class="unknown">${copy.unknown}</p>
+                   <p class="label">${copy.proposedCta}</p>
+                   <p class="proposed">${copy.collectionCta}</p>
+                   <p class="unknown">${copy.lineStays}: ${copy.collectionLine}</p>
+                   <p class="unknown">${copy.photoReview}</p>
+                   <div class="actions"><button class="btn primary" type="button">${copy.useCollection}</button><button class="btn" type="button">${copy.keep}</button></div>`
+                : `<h2>${saved ? (draft.collectionApplied ? copy.collectionSaved : copy.bouquetSaved) : (draft.collectionApplied ? copy.collectionUnsaved : copy.bouquetUnsaved)}</h2>`}
+            <label class="field-label" for="first-line">${copy.firstLine}</label>
+            <textarea id="first-line" readonly>${draft.line}</textarea>
+            <label class="field-label" for="button-text">${copy.button}</label>
+            <textarea id="button-text" class="short" readonly>${draft.cta}</textarea>
+            <div class="actions">
+              ${saved
+                ? `<button class="btn primary" type="button">${copy.requestReview}</button>`
+                : reviewing
+                  ? `<button class="btn" type="button">${copy.save}</button>`
+                  : `<button class="btn primary" type="button">${copy.save}</button>`}
+              <button class="btn" type="button">${copy.back}</button>
+            </div>
+          </aside>
+        </div>
+      </div>`;
+    }
+
+    function review() {
+      return `<div class="desk review">
+        <header class="task-head">
+          <div>
+            <h1>${copy.reviewTitle}</h1>
+            <p class="meta"><span class="mono">${copy.id}</span> · ${copy.needsReview}</p>
+          </div>
+        </header>
+        <p class="label">${copy.riskK}</p>
+        <p class="risk">${copy.risk}</p>
+        <p class="unknown">${copy.changed}</p>
+        <p class="unknown">${copy.prior}</p>
+        <p class="meta">${copy.reviewer}</p>
+        <div class="compare">
+          <figure><figcaption>${copy.was}</figcaption>${mail({ review: true, line: copy.bouquetLine, cta: copy.bouquetCta, image: "lilyana-stems-detail.jpg" })}</figure>
+          <figure><figcaption>${copy.now}</figcaption>${mail({ review: true, weekend: true, image: "lilyana-weekend-hero.jpg", subject: copy.nowSubject, line: copy.nowBody, kicker: copy.nowKicker, cta: copy.nowCta, foot: copy.nowFoot })}</figure>
+        </div>
+        <div class="review-actions">
+          <button class="btn primary" type="button">${copy.approve}</button>
+          <button class="btn" type="button">${copy.decline}</button>
+          <span class="blocked"><button class="btn" type="button" disabled>${copy.schedule}</button> ${copy.scheduleWhy}</span>
+          <span class="blocked"><button class="btn" type="button" disabled>${copy.send}</button> ${copy.sendWhy}</span>
+        </div>
+        <p class="return-row"><button class="btn" type="button">${copy.returnTask}</button></p>
+      </div>`;
+    }
+
+    const main = state === "home" ? home() : state === "review" ? review() : editor(state);
+    document.getElementById("app").innerHTML = `<div class="shell">${rail()}<div class="pane">${mobileHead()}<main>${main}</main></div></div>`;
+
+    function alignDecision() {
+      const decision = document.querySelector(".work .decision");
+      const line = document.querySelector(".mail-line.is-selected");
+      const work = document.querySelector(".work");
+      if (!decision || !line || !work) return;
+      if (window.innerWidth <= 1100 || state === "home") {
+        decision.style.paddingTop = "";
+        return;
+      }
+      const top = Math.max(0, Math.round(line.getBoundingClientRect().top - work.getBoundingClientRect().top));
+      decision.style.paddingTop = top + "px";
+    }
+    alignDecision();
+    window.addEventListener("resize", alignDecision);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignDecision);
+    const hero = document.querySelector("img.mail-hero");
+    if (hero && !hero.complete) hero.addEventListener("load", alignDecision);
+  </script>
+</body>
+</html>

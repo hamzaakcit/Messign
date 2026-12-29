@@ -1,0 +1,1802 @@
+[
+  {
+    "name": "columns-en-home-1440.png",
+    "lang": "en",
+    "width": 1440,
+    "height": 900,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 354,
+      "bottom": 614,
+      "left": 46,
+      "right": 841
+    },
+    "decision": {
+      "top": 519,
+      "bottom": 559,
+      "left": 879,
+      "right": 1357
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1197,
+      "right": 1395
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-en-edit-1440.png",
+    "lang": "en",
+    "width": 1440,
+    "height": 900,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 394,
+      "bottom": 644,
+      "left": 798,
+      "right": 1371
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-en-review-1440.png",
+    "lang": "en",
+    "width": 1440,
+    "height": 900,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 882,
+      "bottom": 1141,
+      "left": 196,
+      "right": 1244
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 588,
+      "bottom": 808,
+      "left": 195,
+      "right": 1245
+    }
+  },
+  {
+    "name": "ledger-en-home-1440.png",
+    "lang": "en",
+    "width": 1440,
+    "height": 900,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 354,
+      "bottom": 632,
+      "left": 46,
+      "right": 841
+    },
+    "decision": {
+      "top": 519,
+      "bottom": 559,
+      "left": 879,
+      "right": 1357
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1197,
+      "right": 1395
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-en-edit-1440.png",
+    "lang": "en",
+    "width": 1440,
+    "height": 900,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 394,
+      "bottom": 668,
+      "left": 798,
+      "right": 1371
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-en-review-1440.png",
+    "lang": "en",
+    "width": 1440,
+    "height": 900,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 882,
+      "bottom": 1163,
+      "left": 196,
+      "right": 1244
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 588,
+      "bottom": 808,
+      "left": 195,
+      "right": 1245
+    }
+  },
+  {
+    "name": "columns-en-home-1024.png",
+    "lang": "en",
+    "width": 1024,
+    "height": 768,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 598,
+      "left": 33,
+      "right": 597
+    },
+    "decision": {
+      "top": 515,
+      "bottom": 555,
+      "left": 635,
+      "right": 954
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 794,
+      "right": 992
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-en-edit-1024.png",
+    "lang": "en",
+    "width": 1024,
+    "height": 768,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 378,
+      "bottom": 628,
+      "left": 574,
+      "right": 968
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-en-review-1024.png",
+    "lang": "en",
+    "width": 1024,
+    "height": 768,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1092,
+      "left": 33,
+      "right": 991
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 32,
+      "right": 992
+    }
+  },
+  {
+    "name": "ledger-en-home-1024.png",
+    "lang": "en",
+    "width": 1024,
+    "height": 768,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 616,
+      "left": 33,
+      "right": 597
+    },
+    "decision": {
+      "top": 515,
+      "bottom": 555,
+      "left": 635,
+      "right": 954
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 794,
+      "right": 992
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-en-edit-1024.png",
+    "lang": "en",
+    "width": 1024,
+    "height": 768,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 378,
+      "bottom": 653,
+      "left": 574,
+      "right": 968
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-en-review-1024.png",
+    "lang": "en",
+    "width": 1024,
+    "height": 768,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1132,
+      "left": 33,
+      "right": 991
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 32,
+      "right": 992
+    }
+  },
+  {
+    "name": "columns-en-home-768.png",
+    "lang": "en",
+    "width": 768,
+    "height": 900,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 698,
+      "left": 25,
+      "right": 397
+    },
+    "decision": {
+      "top": 567,
+      "bottom": 607,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 546,
+      "right": 744
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-en-edit-768.png",
+    "lang": "en",
+    "width": 768,
+    "height": 900,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 378,
+      "bottom": 608,
+      "left": 437,
+      "right": 720
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-en-review-768.png",
+    "lang": "en",
+    "width": 768,
+    "height": 900,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1061,
+      "left": 25,
+      "right": 743
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 24,
+      "right": 744
+    }
+  },
+  {
+    "name": "ledger-en-home-768.png",
+    "lang": "en",
+    "width": 768,
+    "height": 900,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 616,
+      "left": 25,
+      "right": 397
+    },
+    "decision": {
+      "top": 567,
+      "bottom": 607,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 546,
+      "right": 744
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-en-edit-768.png",
+    "lang": "en",
+    "width": 768,
+    "height": 900,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 378,
+      "bottom": 653,
+      "left": 437,
+      "right": 720
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-en-review-768.png",
+    "lang": "en",
+    "width": 768,
+    "height": 900,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1132,
+      "left": 25,
+      "right": 743
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 24,
+      "right": 744
+    }
+  },
+  {
+    "name": "columns-en-home-390.png",
+    "lang": "en",
+    "width": 390,
+    "height": 844,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 337,
+      "bottom": 519,
+      "left": 15,
+      "right": 375
+    },
+    "decision": {
+      "top": 707,
+      "bottom": 747,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 212,
+      "bottom": 267,
+      "left": 14,
+      "right": 212
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-en-edit-390.png",
+    "lang": "en",
+    "width": 390,
+    "height": 844,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 783,
+      "bottom": 969,
+      "left": 32,
+      "right": 358
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-en-review-390.png",
+    "lang": "en",
+    "width": 390,
+    "height": 844,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 852,
+      "bottom": 1036,
+      "left": 15,
+      "right": 375
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 519,
+      "bottom": 753,
+      "left": 14,
+      "right": 376
+    }
+  },
+  {
+    "name": "ledger-en-home-390.png",
+    "lang": "en",
+    "width": 390,
+    "height": 844,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 337,
+      "bottom": 511,
+      "left": 15,
+      "right": 375
+    },
+    "decision": {
+      "top": 700,
+      "bottom": 740,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 212,
+      "bottom": 267,
+      "left": 14,
+      "right": 212
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-en-edit-390.png",
+    "lang": "en",
+    "width": 390,
+    "height": 844,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 783,
+      "bottom": 957,
+      "left": 32,
+      "right": 358
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-en-review-390.png",
+    "lang": "en",
+    "width": 390,
+    "height": 844,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 852,
+      "bottom": 1026,
+      "left": 15,
+      "right": 375
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 519,
+      "bottom": 753,
+      "left": 14,
+      "right": 376
+    }
+  },
+  {
+    "name": "columns-en-home-320.png",
+    "lang": "en",
+    "width": 320,
+    "height": 844,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 365,
+      "bottom": 547,
+      "left": 15,
+      "right": 305
+    },
+    "decision": {
+      "top": 749,
+      "bottom": 789,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 240,
+      "bottom": 295,
+      "left": 14,
+      "right": 212
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-en-edit-320.png",
+    "lang": "en",
+    "width": 320,
+    "height": 844,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 788,
+      "bottom": 1016,
+      "left": 32,
+      "right": 288
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-en-review-320.png",
+    "lang": "en",
+    "width": 320,
+    "height": 844,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 946,
+      "bottom": 1130,
+      "left": 15,
+      "right": 305
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 589,
+      "bottom": 847,
+      "left": 14,
+      "right": 306
+    }
+  },
+  {
+    "name": "ledger-en-home-320.png",
+    "lang": "en",
+    "width": 320,
+    "height": 844,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 365,
+      "bottom": 539,
+      "left": 15,
+      "right": 305
+    },
+    "decision": {
+      "top": 742,
+      "bottom": 782,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 240,
+      "bottom": 295,
+      "left": 14,
+      "right": 212
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-en-edit-320.png",
+    "lang": "en",
+    "width": 320,
+    "height": 844,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 788,
+      "bottom": 963,
+      "left": 32,
+      "right": 288
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-en-review-320.png",
+    "lang": "en",
+    "width": 320,
+    "height": 844,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 946,
+      "bottom": 1120,
+      "left": 15,
+      "right": 305
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 589,
+      "bottom": 847,
+      "left": 14,
+      "right": 306
+    }
+  },
+  {
+    "name": "columns-tr-home-1440.png",
+    "lang": "tr",
+    "width": 1440,
+    "height": 900,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 354,
+      "bottom": 614,
+      "left": 46,
+      "right": 841
+    },
+    "decision": {
+      "top": 519,
+      "bottom": 559,
+      "left": 879,
+      "right": 1357
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1192,
+      "right": 1395
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-tr-edit-1440.png",
+    "lang": "tr",
+    "width": 1440,
+    "height": 900,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 394,
+      "bottom": 644,
+      "left": 798,
+      "right": 1371
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-tr-review-1440.png",
+    "lang": "tr",
+    "width": 1440,
+    "height": 900,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 882,
+      "bottom": 1141,
+      "left": 196,
+      "right": 1244
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 588,
+      "bottom": 808,
+      "left": 195,
+      "right": 1245
+    }
+  },
+  {
+    "name": "ledger-tr-home-1440.png",
+    "lang": "tr",
+    "width": 1440,
+    "height": 900,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 354,
+      "bottom": 632,
+      "left": 46,
+      "right": 841
+    },
+    "decision": {
+      "top": 519,
+      "bottom": 559,
+      "left": 879,
+      "right": 1357
+    },
+    "primary": {
+      "top": 171,
+      "bottom": 226,
+      "left": 1192,
+      "right": 1395
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-edit-1440.png",
+    "lang": "tr",
+    "width": 1440,
+    "height": 900,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 394,
+      "bottom": 668,
+      "left": 798,
+      "right": 1371
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-review-1440.png",
+    "lang": "tr",
+    "width": 1440,
+    "height": 900,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 882,
+      "bottom": 1163,
+      "left": 196,
+      "right": 1244
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 588,
+      "bottom": 808,
+      "left": 195,
+      "right": 1245
+    }
+  },
+  {
+    "name": "columns-tr-home-1024.png",
+    "lang": "tr",
+    "width": 1024,
+    "height": 768,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 598,
+      "left": 33,
+      "right": 597
+    },
+    "decision": {
+      "top": 494,
+      "bottom": 534,
+      "left": 635,
+      "right": 954
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 789,
+      "right": 992
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-tr-edit-1024.png",
+    "lang": "tr",
+    "width": 1024,
+    "height": 768,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 378,
+      "bottom": 628,
+      "left": 574,
+      "right": 968
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-tr-review-1024.png",
+    "lang": "tr",
+    "width": 1024,
+    "height": 768,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1092,
+      "left": 33,
+      "right": 991
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 32,
+      "right": 992
+    }
+  },
+  {
+    "name": "ledger-tr-home-1024.png",
+    "lang": "tr",
+    "width": 1024,
+    "height": 768,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 616,
+      "left": 33,
+      "right": 597
+    },
+    "decision": {
+      "top": 494,
+      "bottom": 534,
+      "left": 635,
+      "right": 954
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 789,
+      "right": 992
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-edit-1024.png",
+    "lang": "tr",
+    "width": 1024,
+    "height": 768,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 378,
+      "bottom": 653,
+      "left": 574,
+      "right": 968
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-review-1024.png",
+    "lang": "tr",
+    "width": 1024,
+    "height": 768,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1132,
+      "left": 33,
+      "right": 991
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 32,
+      "right": 992
+    }
+  },
+  {
+    "name": "columns-tr-home-768.png",
+    "lang": "tr",
+    "width": 768,
+    "height": 900,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 698,
+      "left": 25,
+      "right": 397
+    },
+    "decision": {
+      "top": 567,
+      "bottom": 607,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 541,
+      "right": 744
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-tr-edit-768.png",
+    "lang": "tr",
+    "width": 768,
+    "height": 900,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 392,
+      "bottom": 622,
+      "left": 437,
+      "right": 720
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-tr-review-768.png",
+    "lang": "tr",
+    "width": 768,
+    "height": 900,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1061,
+      "left": 25,
+      "right": 743
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 24,
+      "right": 744
+    }
+  },
+  {
+    "name": "ledger-tr-home-768.png",
+    "lang": "tr",
+    "width": 768,
+    "height": 900,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 338,
+      "bottom": 616,
+      "left": 25,
+      "right": 397
+    },
+    "decision": {
+      "top": 567,
+      "bottom": 607,
+      "left": 420,
+      "right": 721
+    },
+    "primary": {
+      "top": 164,
+      "bottom": 219,
+      "left": 541,
+      "right": 744
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-edit-768.png",
+    "lang": "tr",
+    "width": 768,
+    "height": 900,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 392,
+      "bottom": 667,
+      "left": 437,
+      "right": 720
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-review-768.png",
+    "lang": "tr",
+    "width": 768,
+    "height": 900,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 851,
+      "bottom": 1132,
+      "left": 25,
+      "right": 743
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 557,
+      "bottom": 777,
+      "left": 24,
+      "right": 744
+    }
+  },
+  {
+    "name": "columns-tr-home-390.png",
+    "lang": "tr",
+    "width": 390,
+    "height": 844,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 337,
+      "bottom": 519,
+      "left": 15,
+      "right": 375
+    },
+    "decision": {
+      "top": 707,
+      "bottom": 747,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 212,
+      "bottom": 267,
+      "left": 14,
+      "right": 217
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-tr-edit-390.png",
+    "lang": "tr",
+    "width": 390,
+    "height": 844,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 783,
+      "bottom": 982,
+      "left": 32,
+      "right": 358
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-tr-review-390.png",
+    "lang": "tr",
+    "width": 390,
+    "height": 844,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 836,
+      "bottom": 1020,
+      "left": 15,
+      "right": 375
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 503,
+      "bottom": 737,
+      "left": 14,
+      "right": 376
+    }
+  },
+  {
+    "name": "ledger-tr-home-390.png",
+    "lang": "tr",
+    "width": 390,
+    "height": 844,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 337,
+      "bottom": 511,
+      "left": 15,
+      "right": 375
+    },
+    "decision": {
+      "top": 700,
+      "bottom": 740,
+      "left": 31,
+      "right": 359
+    },
+    "primary": {
+      "top": 212,
+      "bottom": 267,
+      "left": 14,
+      "right": 217
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-edit-390.png",
+    "lang": "tr",
+    "width": 390,
+    "height": 844,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 783,
+      "bottom": 957,
+      "left": 32,
+      "right": 358
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-review-390.png",
+    "lang": "tr",
+    "width": 390,
+    "height": 844,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 836,
+      "bottom": 1010,
+      "left": 15,
+      "right": 375
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 503,
+      "bottom": 737,
+      "left": 14,
+      "right": 376
+    }
+  },
+  {
+    "name": "columns-tr-home-320.png",
+    "lang": "tr",
+    "width": 320,
+    "height": 844,
+    "route": "columns",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 377,
+      "bottom": 559,
+      "left": 15,
+      "right": 305
+    },
+    "decision": {
+      "top": 762,
+      "bottom": 802,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 240,
+      "bottom": 295,
+      "left": 14,
+      "right": 217
+    },
+    "approval": null
+  },
+  {
+    "name": "columns-tr-edit-320.png",
+    "lang": "tr",
+    "width": 320,
+    "height": 844,
+    "route": "columns",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 833,
+      "bottom": 1034,
+      "left": 32,
+      "right": 288
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "columns-tr-review-320.png",
+    "lang": "tr",
+    "width": 320,
+    "height": 844,
+    "route": "columns",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 975,
+      "bottom": 1160,
+      "left": 15,
+      "right": 305
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 608,
+      "bottom": 864,
+      "left": 14,
+      "right": 306
+    }
+  },
+  {
+    "name": "ledger-tr-home-320.png",
+    "lang": "tr",
+    "width": 320,
+    "height": 844,
+    "route": "ledger",
+    "state": "home",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 377,
+      "bottom": 552,
+      "left": 15,
+      "right": 305
+    },
+    "decision": {
+      "top": 755,
+      "bottom": 795,
+      "left": 31,
+      "right": 289
+    },
+    "primary": {
+      "top": 240,
+      "bottom": 295,
+      "left": 14,
+      "right": 217
+    },
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-edit-320.png",
+    "lang": "tr",
+    "width": 320,
+    "height": 844,
+    "route": "ledger",
+    "state": "edit",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 833,
+      "bottom": 1007,
+      "left": 32,
+      "right": 288
+    },
+    "decision": null,
+    "primary": null,
+    "approval": null
+  },
+  {
+    "name": "ledger-tr-review-320.png",
+    "lang": "tr",
+    "width": 320,
+    "height": 844,
+    "route": "ledger",
+    "state": "review",
+    "overflow": false,
+    "order": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05"
+    ],
+    "map": {
+      "top": 975,
+      "bottom": 1150,
+      "left": 15,
+      "right": 305
+    },
+    "decision": null,
+    "primary": null,
+    "approval": {
+      "top": 608,
+      "bottom": 864,
+      "left": 14,
+      "right": 306
+    }
+  }
+]

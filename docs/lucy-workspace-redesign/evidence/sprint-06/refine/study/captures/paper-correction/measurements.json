@@ -1,0 +1,418 @@
+[
+  {
+    "name": "paper-home-en-1440",
+    "qs": "treat=paper&lang=en&state=home",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Resume draft"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-plain-home-en-1440",
+    "qs": "treat=paper&lang=en&state=home&plain=1",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": false,
+    "lilyanaBrand": false,
+    "photo": false,
+    "primaries": [
+      "Resume draft"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-bouquet-en-1440",
+    "qs": "treat=paper&lang=en&state=bouquet",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Use bouquet wording"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-collection-en-1440",
+    "qs": "treat=paper&lang=en&state=collection",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Use collection button"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-home-en-390",
+    "qs": "treat=paper&lang=en&state=home",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Resume draft"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-plain-home-en-390",
+    "qs": "treat=paper&lang=en&state=home&plain=1",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": false,
+    "lilyanaBrand": false,
+    "photo": false,
+    "primaries": [
+      "Resume draft"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-bouquet-en-390",
+    "qs": "treat=paper&lang=en&state=bouquet",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Use bouquet wording"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-collection-en-390",
+    "qs": "treat=paper&lang=en&state=collection",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Use collection button"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-bouquet-unsaved-en-1440",
+    "qs": "treat=paper&lang=en&state=bouquet-unsaved",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Save version"
+    ],
+    "firstLine": "First lineReturning customers can shop the winter bouquet through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-collection-unsaved-en-1440",
+    "qs": "treat=paper&lang=en&state=collection-unsaved",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Save version"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Explore the winter collection"
+  },
+  {
+    "name": "paper-saved-bouquet-en-1440",
+    "qs": "treat=paper&lang=en&state=saved&answer=bouquet",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Request review"
+    ],
+    "firstLine": "First lineReturning customers can shop the winter bouquet through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-saved-collection-en-1440",
+    "qs": "treat=paper&lang=en&state=saved&answer=collection",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Request review"
+    ],
+    "firstLine": "First lineReturning customers can explore the winter selection through Sunday.",
+    "cta": "Explore the winter collection"
+  },
+  {
+    "name": "paper-review-en-1440",
+    "qs": "treat=paper&lang=en&state=review",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Approve"
+    ],
+    "firstLine": "First lineReturning customers can shop the winter bouquet through Sunday.",
+    "cta": "Shop the bouquet"
+  },
+  {
+    "name": "paper-home-tr-1440",
+    "qs": "treat=paper&lang=tr&state=home",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Taslağa dön"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-plain-home-tr-1440",
+    "qs": "treat=paper&lang=tr&state=home&plain=1",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": false,
+    "lilyanaBrand": false,
+    "photo": false,
+    "primaries": [
+      "Taslağa dön"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-bouquet-tr-1440",
+    "qs": "treat=paper&lang=tr&state=bouquet",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Buket ifadesini kullan"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-collection-tr-1440",
+    "qs": "treat=paper&lang=tr&state=collection",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Koleksiyon düğmesini kullan"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-home-tr-390",
+    "qs": "treat=paper&lang=tr&state=home",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Taslağa dön"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-plain-home-tr-390",
+    "qs": "treat=paper&lang=tr&state=home&plain=1",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": false,
+    "lilyanaBrand": false,
+    "photo": false,
+    "primaries": [
+      "Taslağa dön"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-bouquet-tr-390",
+    "qs": "treat=paper&lang=tr&state=bouquet",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Buket ifadesini kullan"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-collection-tr-390",
+    "qs": "treat=paper&lang=tr&state=collection",
+    "w": 390,
+    "h": 844,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Koleksiyon düğmesini kullan"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-bouquet-unsaved-tr-1440",
+    "qs": "treat=paper&lang=tr&state=bouquet-unsaved",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Sürümü kaydet"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-collection-unsaved-tr-1440",
+    "qs": "treat=paper&lang=tr&state=collection-unsaved",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Sürümü kaydet"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Kış koleksiyonunu keşfet"
+  },
+  {
+    "name": "paper-saved-bouquet-tr-1440",
+    "qs": "treat=paper&lang=tr&state=saved&answer=bouquet",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "İnceleme iste"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+    "cta": "Buketi gör"
+  },
+  {
+    "name": "paper-saved-collection-tr-1440",
+    "qs": "treat=paper&lang=tr&state=saved&answer=collection",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "İnceleme iste"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış seçkisini pazar gününe kadar keşfedebilir.",
+    "cta": "Kış koleksiyonunu keşfet"
+  },
+  {
+    "name": "paper-review-tr-1440",
+    "qs": "treat=paper&lang=tr&state=review",
+    "w": 1440,
+    "h": 900,
+    "overflow": false,
+    "catalog": false,
+    "messign": true,
+    "lilyanaBrand": true,
+    "photo": true,
+    "primaries": [
+      "Onayla"
+    ],
+    "firstLine": "İlk satırGeri dönen müşteriler kış buketini pazar gününe kadar satın alabilir.",
+    "cta": "Buketi gör"
+  }
+]

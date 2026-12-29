@@ -51,6 +51,20 @@ The founder instruction begins Sprint 06 under the approved title Creative Direc
 
 The owner reviewed the first Sprint 06 visual package and asked for a refinement stage. A, B, and C first screens were redesigned. A and C were then developed through editing and review. That working choice is not a founder selection. No direction is selected. Sprint 07 has not started.
 
+## Sprint 06 direction selection — 2026-12-21
+
+The founder selected **Artifact Desk** (`dir=desk`) as the creative and experience direction after reviewing the visual-authorship candidate from source `0edcfd14` and evidence `cc6bc041`. Directions A, B, and C remain comparison history. This decision supersedes earlier current-status statements that no direction had been selected; those statements remain accurate records of their earlier review gates.
+
+This is a direction selection, **not final visual baseline approval**. The selected direction needs targeted visual refinement and final owner review. Sprint 07 remains unauthorized and has not started. This decision does not approve the prototype as production UI, authorize merging PR #162, alter application code, or resolve accessibility, provider, persistence, permission, or security gates.
+
+## Sprint 06 visual treatment selection — 2026-12-21
+
+The founder selected **Paper** as the visual surface treatment within the already selected Artifact Desk direction after reviewing the Paper/Ink static study (source `8b324c1b`, evidence in `evidence/sprint-06/refine/study/captures/`). Ink remains comparison evidence. This choice does not approve the study as a final visual baseline or select final production tokens.
+
+Before Paper is integrated into the isolated interactive prototype, correct the two-option decision: a winter collection choice must resolve the bouquet-specific CTA without claiming catalog access; a one-bouquet choice may change the first line while keeping its CTA. Replace three repeated full-photo email previews with a full current artifact and compact, inspectable differences. Connect Lucy’s decision more directly to the selected line and edit the English/Turkish copy for naturalness. See [planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md](./planning/SPRINT_06_PAPER_CORRECTION_BRIEF.md).
+
+This authorizes scoped Sprint 06 visual-study corrections and isolated prototype refinement. It does not authorize Sprint 07, production application changes, PR merge, sending, publishing, or deployment. Final visual baseline approval remains an explicit later owner gate.
+
 Sprint 00E also records a delegated commercial readiness decision: billing and complete team management are required for commercial production, and they must not delay UX research, visual design, prototyping, or internal product development. See [planning/COMMERCIAL_RELEASE_GATES.md](./planning/COMMERCIAL_RELEASE_GATES.md).
 
 ## Mandate
@@ -188,3 +202,7 @@ Preserve the complete approved product vision. Do not automatically defer every 
 ## Relationship to earlier product decisions
 
 Earlier accepted ADRs remain in force for the current system, including the send gate (ADR-004), tenant isolation (ADR-002, ADR-017), the AI boundary (ADR-009), and the one Lucy page (ADR-016). Where current code has drifted from an ADR, the audit records the drift. The ADR is not rewritten by this project unless the owner later approves a change.
+
+## Sprint 06 visual baseline and Sprint 07 design authorization — 2026-12-29
+
+After the final Artifact Desk / Paper EN/TR Home, Editor and Review package was presented, the founder replied “devam” to the explicit proposal to accept this visual baseline and begin Sprint 07. Record this as approval of the **Sprint 06 visual direction baseline** and authorization for **Sprint 07 Lucy Home design and isolated prototyping**. The known prototype limits remain: physical devices, native screen reader, real browser zoom, independent comprehension and representative tenant creative material were not verified. This approval is not production UI acceptance, permission or persistence verification, a PR merge, channel execution, or deployment. Later Sprint 07 owner approval remains a separate gate.

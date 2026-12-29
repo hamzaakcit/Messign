@@ -1,0 +1,158 @@
+[
+  {
+    "kind": "email",
+    "lang": "en",
+    "state": "home",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1191
+  },
+  {
+    "kind": "email",
+    "lang": "en",
+    "state": "edit",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1730
+  },
+  {
+    "kind": "email",
+    "lang": "en",
+    "state": "review",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1678
+  },
+  {
+    "kind": "journey",
+    "lang": "en",
+    "state": "home",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1114
+  },
+  {
+    "kind": "journey",
+    "lang": "en",
+    "state": "edit",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 450
+  },
+  {
+    "kind": "journey",
+    "lang": "en",
+    "state": "review",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 450
+  },
+  {
+    "kind": "email",
+    "lang": "tr",
+    "state": "home",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1191
+  },
+  {
+    "kind": "email",
+    "lang": "tr",
+    "state": "edit",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1730
+  },
+  {
+    "kind": "email",
+    "lang": "tr",
+    "state": "review",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1678
+  },
+  {
+    "kind": "journey",
+    "lang": "tr",
+    "state": "home",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 1114
+  },
+  {
+    "kind": "journey",
+    "lang": "tr",
+    "state": "edit",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 450
+  },
+  {
+    "kind": "journey",
+    "lang": "tr",
+    "state": "review",
+    "width": 720,
+    "scrollWidth": 720,
+    "height": 998
+  },
+  {
+    "kind": "journey",
+    "lang": "en",
+    "state": "accessibility-24",
+    "status": "24 hours remains the draft wait. No unsaved change. Save is unavailable.",
+    "radios": [
+      "Keep 24 hours",
+      "Use 48 hours in the draft"
+    ]
+  },
+  {
+    "kind": "journey",
+    "lang": "en",
+    "state": "accessibility-48",
+    "status": "48 hours selected for draft v2, not saved. Active v1 remains at 24 hours.",
+    "radios": [
+      "Keep 24 hours",
+      "Use 48 hours in the draft"
+    ]
+  },
+  {
+    "kind": "journey",
+    "lang": "en",
+    "state": "accessibility-24",
+    "status": "24 hours remains the draft wait. No unsaved change. Save is unavailable.",
+    "radios": [
+      "Keep 24 hours",
+      "Use 48 hours in the draft"
+    ]
+  },
+  {
+    "kind": "journey",
+    "lang": "tr",
+    "state": "accessibility-24",
+    "status": "Taslak bekleme 24 saat. Kaydedilmemiş değişiklik yok; Kaydet kullanılamaz.",
+    "radios": [
+      "24 saati koru",
+      "Taslakta 48 saat kullan"
+    ]
+  },
+  {
+    "kind": "journey",
+    "lang": "tr",
+    "state": "accessibility-48",
+    "status": "Taslak s2 için 48 saat seçildi, kaydedilmedi. Aktif s1 hâlâ 24 saat.",
+    "radios": [
+      "24 saati koru",
+      "Taslakta 48 saat kullan"
+    ]
+  },
+  {
+    "kind": "journey",
+    "lang": "tr",
+    "state": "accessibility-24",
+    "status": "Taslak bekleme 24 saat. Kaydedilmemiş değişiklik yok; Kaydet kullanılamaz.",
+    "radios": [
+      "24 saati koru",
+      "Taslakta 48 saat kullan"
+    ]
+  }
+]

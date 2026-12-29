@@ -1,0 +1,674 @@
+[
+  {
+    "id": "email-edit-en-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 612,
+      "bottom": 723
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-en-1440-full",
+    "overflow": false,
+    "repeatedLucy": true,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 612,
+      "bottom": 723
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-en-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": true,
+    "sendReason": {
+      "top": 832,
+      "bottom": 850
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-en-1440-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": {
+      "top": 915,
+      "bottom": 933
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-edit-en-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 406,
+      "bottom": 554
+    }
+  },
+  {
+    "id": "journey-edit-en-1440-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": true,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 406,
+      "bottom": 554
+    }
+  },
+  {
+    "id": "journey-review-en-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 730,
+      "bottom": 748
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-review-en-1440-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 730,
+      "bottom": 748
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-en-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 600,
+      "bottom": 703
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-en-390-full",
+    "overflow": false,
+    "repeatedLucy": true,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 623,
+      "bottom": 726
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-en-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": true,
+    "sendReason": {
+      "top": 851,
+      "bottom": 884
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-en-390-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": {
+      "top": 950,
+      "bottom": 983
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-edit-en-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 869,
+      "bottom": 955
+    }
+  },
+  {
+    "id": "journey-edit-en-390-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": true,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 904,
+      "bottom": 990
+    }
+  },
+  {
+    "id": "journey-review-en-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 657,
+      "bottom": 707
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-review-en-390-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 657,
+      "bottom": 707
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-en-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 670,
+      "bottom": 773
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-en-320-full",
+    "overflow": false,
+    "repeatedLucy": true,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 715,
+      "bottom": 818
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-en-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": true,
+    "sendReason": {
+      "top": 986,
+      "bottom": 1036
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-en-320-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": {
+      "top": 1074,
+      "bottom": 1123
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-edit-en-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 888,
+      "bottom": 1016
+    }
+  },
+  {
+    "id": "journey-edit-en-320-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": true,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 954,
+      "bottom": 1081
+    }
+  },
+  {
+    "id": "journey-review-en-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 750,
+      "bottom": 816
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-review-en-320-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 750,
+      "bottom": 816
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-tr-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 612,
+      "bottom": 723
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-tr-1440-full",
+    "overflow": false,
+    "repeatedLucy": true,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 612,
+      "bottom": 723
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-tr-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": true,
+    "sendReason": {
+      "top": 832,
+      "bottom": 850
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-tr-1440-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": {
+      "top": 915,
+      "bottom": 933
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-edit-tr-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 406,
+      "bottom": 554
+    }
+  },
+  {
+    "id": "journey-edit-tr-1440-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": true,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 406,
+      "bottom": 554
+    }
+  },
+  {
+    "id": "journey-review-tr-1440-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 730,
+      "bottom": 748
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-review-tr-1440-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 730,
+      "bottom": 748
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-tr-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 600,
+      "bottom": 703
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-tr-390-full",
+    "overflow": false,
+    "repeatedLucy": true,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 623,
+      "bottom": 726
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-tr-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": true,
+    "sendReason": {
+      "top": 907,
+      "bottom": 940
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-tr-390-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": {
+      "top": 1006,
+      "bottom": 1039
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-edit-tr-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 883,
+      "bottom": 981
+    }
+  },
+  {
+    "id": "journey-edit-tr-390-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": true,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 918,
+      "bottom": 1016
+    }
+  },
+  {
+    "id": "journey-review-tr-390-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 641,
+      "bottom": 674
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-review-tr-390-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 657,
+      "bottom": 690
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-tr-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 696,
+      "bottom": 799
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-edit-tr-320-full",
+    "overflow": false,
+    "repeatedLucy": true,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": {
+      "top": 718,
+      "bottom": 821
+    },
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-tr-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": true,
+    "sendReason": {
+      "top": 1026,
+      "bottom": 1076
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "email-review-tr-320-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": {
+      "top": 1115,
+      "bottom": 1164
+    },
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-edit-tr-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 933,
+      "bottom": 1031
+    }
+  },
+  {
+    "id": "journey-edit-tr-320-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": true,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": null,
+    "editableLine": null,
+    "selectedWait": {
+      "top": 968,
+      "bottom": 1066
+    }
+  },
+  {
+    "id": "journey-review-tr-320-compact",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 768,
+      "bottom": 818
+    },
+    "editableLine": null,
+    "selectedWait": null
+  },
+  {
+    "id": "journey-review-tr-320-full",
+    "overflow": false,
+    "repeatedLucy": false,
+    "repeatedJourneyReason": false,
+    "journeyDisclosure": false,
+    "sendReason": null,
+    "activationReason": {
+      "top": 768,
+      "bottom": 818
+    },
+    "editableLine": null,
+    "selectedWait": null
+  }
+]

@@ -1,0 +1,94 @@
+{
+  "reviewState": {
+    "line": "Returning customers can explore the winter selection through Sunday.",
+    "unsaved": false,
+    "saved": false
+  },
+  "afterUse": {
+    "search": "?dir=desk&lang=en&state=copy&block=body&answer=bouquet&copy=tight",
+    "line": "Returning customers can shop the winter bouquet through Sunday.",
+    "unsaved": true,
+    "cta": "Shop the bouquet"
+  },
+  "afterSave": {
+    "search": "?dir=desk&lang=en&state=saved&block=body&answer=bouquet&copy=tight&saved=1",
+    "unsaved": false,
+    "text": true
+  },
+  "afterBack": {
+    "search": "?dir=desk&lang=en&state=home&block=body&answer=bouquet&copy=tight&saved=1",
+    "title": "Winter email draft"
+  },
+  "contrast": [
+    {
+      "sel": "h1",
+      "fg": [
+        20,
+        32,
+        51
+      ],
+      "bg": [
+        243,
+        245,
+        248
+      ],
+      "ratio": 14.97
+    },
+    {
+      "sel": ".lucy h2",
+      "fg": [
+        27,
+        36,
+        51
+      ],
+      "bg": [
+        243,
+        245,
+        248
+      ],
+      "ratio": 14.28
+    },
+    {
+      "sel": ".mail-block.is-selected p",
+      "fg": [
+        61,
+        56,
+        50
+      ],
+      "bg": [
+        238,
+        243,
+        251
+      ],
+      "ratio": 10.41
+    },
+    {
+      "sel": ".btn.primary",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "bg": [
+        26,
+        86,
+        219
+      ],
+      "ratio": 6.18
+    },
+    {
+      "sel": ".outcomes b",
+      "fg": [
+        61,
+        77,
+        99
+      ],
+      "bg": [
+        243,
+        245,
+        248
+      ],
+      "ratio": 7.88
+    }
+  ]
+}

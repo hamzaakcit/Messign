@@ -1,0 +1,44 @@
+const {chromium}=require('playwright');
+const path=require('path');
+const fs=require('fs');
+(async()=>{
+  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const out=path.join(__dirname,'captures');fs.mkdirSync(out,{recursive:true});
+  const results=[];
+  for(const mode of ['dossier','sequence']) for(const lang of ['en','tr']) for(const [width,height,label] of [[1440,900,'desktop'],[390,844,'mobile'],[320,844,'narrow']]){
+    const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'});
+    const root='file://'+path.join(__dirname,'index.html');
+    for(const state of ['home','edit','review']){
+      if(state==='review'){
+        await page.goto(`${root}?mode=${mode}&lang=${lang}&state=edit`);
+        await page.locator('#use').click();
+        await page.locator('#save').click();
+        await page.waitForURL(/state=review/);
+        if(!(await page.locator('.diff>div+div').innerText()).includes(lang==='en'?'Your saved pieces':'Kaydettiğiniz parçalar')) throw Error('Saved line lost in review');
+        if(await page.locator('.approval button:not([disabled])').count()) throw Error('Prototype enabled external action');
+      }else await page.goto(`${root}?mode=${mode}&lang=${lang}&state=${state}`);
+      await page.evaluate(()=>document.fonts.ready);
+      const name=`${mode}-${lang}-${state}-${label}.png`;
+      await page.screenshot({path:path.join(out,name),fullPage:label==='desktop'?false:true});
+      const m=await page.evaluate(()=>{
+        const rect=s=>{let e=document.querySelector(s);if(!e)return null;let r=e.getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right)}};
+        return {overflow:document.documentElement.scrollWidth>innerWidth,primary:rect('.task .primary'),lucy:rect('.home-grid>.lucy'),email:rect('.preview-wrap .email'),review:rect('.diff'),body:document.body.scrollHeight};
+      });
+      if(m.overflow) throw Error(`${name}: horizontal overflow`);
+      results.push({name,...m});
+    }
+    await page.close();
+  }
+  for(const mode of ['dossier','sequence']) for(const lang of ['en','tr']) for(const [width,height,label] of [[1440,900,'desktop'],[390,844,'mobile']]){
+    const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'});
+    await page.goto('file://'+path.join(__dirname,'index.html')+`?mode=${mode}&lang=${lang}&state=home&plain=1`);
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:path.join(out,`${mode}-${lang}-home-plain-${label}.png`),fullPage:label==='mobile'});
+    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+    if(overflow) throw Error(`${mode}-${lang}-plain-${label}: horizontal overflow`);
+    await page.close();
+  }
+  fs.writeFileSync(path.join(out,'metrics.json'),JSON.stringify(results,null,2));
+  await browser.close();
+  console.log(`Captured ${results.length} states, no horizontal overflow`);
+})().catch(e=>{console.error(e);process.exit(1)});

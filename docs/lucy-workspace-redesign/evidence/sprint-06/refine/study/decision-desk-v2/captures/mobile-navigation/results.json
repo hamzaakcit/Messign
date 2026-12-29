@@ -1,0 +1,578 @@
+[
+  {
+    "lang": "en",
+    "width": 320,
+    "page": "email",
+    "nav": [
+      {
+        "text": "Email",
+        "left": 150,
+        "right": 182
+      },
+      {
+        "text": "Journey",
+        "left": 189,
+        "right": 236
+      },
+      {
+        "text": "Customers",
+        "left": 243,
+        "right": 308
+      }
+    ],
+    "actionBottom": 267,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "Email",
+        "left": 150,
+        "right": 182
+      },
+      {
+        "text": "Journey",
+        "left": 189,
+        "right": 236
+      },
+      {
+        "text": "Customers",
+        "left": 243,
+        "right": 308
+      }
+    ],
+    "actionBottom": 273,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "Email",
+        "left": 150,
+        "right": 182
+      },
+      {
+        "text": "Journey",
+        "left": 189,
+        "right": 236
+      },
+      {
+        "text": "Customers",
+        "left": 243,
+        "right": 308
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "page": "email",
+    "nav": [
+      {
+        "text": "Email",
+        "left": 214,
+        "right": 246
+      },
+      {
+        "text": "Journey",
+        "left": 254,
+        "right": 301
+      },
+      {
+        "text": "Customers",
+        "left": 309,
+        "right": 374
+      }
+    ],
+    "actionBottom": 263,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "Email",
+        "left": 214,
+        "right": 246
+      },
+      {
+        "text": "Journey",
+        "left": 254,
+        "right": 301
+      },
+      {
+        "text": "Customers",
+        "left": 309,
+        "right": 374
+      }
+    ],
+    "actionBottom": 267,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "Email",
+        "left": 214,
+        "right": 246
+      },
+      {
+        "text": "Journey",
+        "left": 254,
+        "right": 301
+      },
+      {
+        "text": "Customers",
+        "left": 309,
+        "right": 374
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 768,
+    "page": "email",
+    "nav": [
+      {
+        "text": "Email work",
+        "left": 407,
+        "right": 475
+      },
+      {
+        "text": "Journey work",
+        "left": 499,
+        "right": 585
+      },
+      {
+        "text": "Customers",
+        "left": 609,
+        "right": 679
+      }
+    ],
+    "actionBottom": 253,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 768,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "Email work",
+        "left": 407,
+        "right": 475
+      },
+      {
+        "text": "Journey work",
+        "left": 499,
+        "right": 585
+      },
+      {
+        "text": "Customers",
+        "left": 609,
+        "right": 679
+      }
+    ],
+    "actionBottom": 219,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 768,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "Email work",
+        "left": 407,
+        "right": 475
+      },
+      {
+        "text": "Journey work",
+        "left": 499,
+        "right": 585
+      },
+      {
+        "text": "Customers",
+        "left": 609,
+        "right": 679
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "page": "email",
+    "nav": [
+      {
+        "text": "Email work",
+        "left": 1058,
+        "right": 1126
+      },
+      {
+        "text": "Journey work",
+        "left": 1150,
+        "right": 1236
+      },
+      {
+        "text": "Customers",
+        "left": 1260,
+        "right": 1330
+      }
+    ],
+    "actionBottom": 216,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "Email work",
+        "left": 1058,
+        "right": 1126
+      },
+      {
+        "text": "Journey work",
+        "left": 1150,
+        "right": 1236
+      },
+      {
+        "text": "Customers",
+        "left": 1260,
+        "right": 1330
+      }
+    ],
+    "actionBottom": 226,
+    "overflow": false
+  },
+  {
+    "lang": "en",
+    "width": 1440,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "Email work",
+        "left": 1058,
+        "right": 1126
+      },
+      {
+        "text": "Journey work",
+        "left": 1150,
+        "right": 1236
+      },
+      {
+        "text": "Customers",
+        "left": 1260,
+        "right": 1330
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "page": "email",
+    "nav": [
+      {
+        "text": "E-posta",
+        "left": 153,
+        "right": 200
+      },
+      {
+        "text": "Yolculuk",
+        "left": 207,
+        "right": 256
+      },
+      {
+        "text": "Müşteri",
+        "left": 263,
+        "right": 308
+      }
+    ],
+    "actionBottom": 267,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "E-posta",
+        "left": 153,
+        "right": 200
+      },
+      {
+        "text": "Yolculuk",
+        "left": 207,
+        "right": 256
+      },
+      {
+        "text": "Müşteri",
+        "left": 263,
+        "right": 308
+      }
+    ],
+    "actionBottom": 295,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 320,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "E-posta",
+        "left": 153,
+        "right": 200
+      },
+      {
+        "text": "Yolculuk",
+        "left": 207,
+        "right": 256
+      },
+      {
+        "text": "Müşteri",
+        "left": 263,
+        "right": 308
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "page": "email",
+    "nav": [
+      {
+        "text": "E-posta",
+        "left": 217,
+        "right": 264
+      },
+      {
+        "text": "Yolculuk",
+        "left": 272,
+        "right": 321
+      },
+      {
+        "text": "Müşteri",
+        "left": 329,
+        "right": 374
+      }
+    ],
+    "actionBottom": 263,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "E-posta",
+        "left": 217,
+        "right": 264
+      },
+      {
+        "text": "Yolculuk",
+        "left": 272,
+        "right": 321
+      },
+      {
+        "text": "Müşteri",
+        "left": 329,
+        "right": 374
+      }
+    ],
+    "actionBottom": 267,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 390,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "E-posta",
+        "left": 217,
+        "right": 264
+      },
+      {
+        "text": "Yolculuk",
+        "left": 272,
+        "right": 321
+      },
+      {
+        "text": "Müşteri",
+        "left": 329,
+        "right": 374
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 768,
+    "page": "email",
+    "nav": [
+      {
+        "text": "E-posta işi",
+        "left": 428,
+        "right": 496
+      },
+      {
+        "text": "Yolculuk işi",
+        "left": 520,
+        "right": 590
+      },
+      {
+        "text": "Müşteriler",
+        "left": 614,
+        "right": 679
+      }
+    ],
+    "actionBottom": 253,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 768,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "E-posta işi",
+        "left": 428,
+        "right": 496
+      },
+      {
+        "text": "Yolculuk işi",
+        "left": 520,
+        "right": 590
+      },
+      {
+        "text": "Müşteriler",
+        "left": 614,
+        "right": 679
+      }
+    ],
+    "actionBottom": 219,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 768,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "E-posta işi",
+        "left": 428,
+        "right": 496
+      },
+      {
+        "text": "Yolculuk işi",
+        "left": 520,
+        "right": 590
+      },
+      {
+        "text": "Müşteriler",
+        "left": 614,
+        "right": 679
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "page": "email",
+    "nav": [
+      {
+        "text": "E-posta işi",
+        "left": 1079,
+        "right": 1147
+      },
+      {
+        "text": "Yolculuk işi",
+        "left": 1171,
+        "right": 1241
+      },
+      {
+        "text": "Müşteriler",
+        "left": 1265,
+        "right": 1330
+      }
+    ],
+    "actionBottom": 216,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "page": "journey",
+    "nav": [
+      {
+        "text": "E-posta işi",
+        "left": 1079,
+        "right": 1147
+      },
+      {
+        "text": "Yolculuk işi",
+        "left": 1171,
+        "right": 1241
+      },
+      {
+        "text": "Müşteriler",
+        "left": 1265,
+        "right": 1330
+      }
+    ],
+    "actionBottom": 226,
+    "overflow": false
+  },
+  {
+    "lang": "tr",
+    "width": 1440,
+    "page": "customer",
+    "nav": [
+      {
+        "text": "E-posta işi",
+        "left": 1079,
+        "right": 1147
+      },
+      {
+        "text": "Yolculuk işi",
+        "left": 1171,
+        "right": 1241
+      },
+      {
+        "text": "Müşteriler",
+        "left": 1265,
+        "right": 1330
+      }
+    ],
+    "actionBottom": 0,
+    "overflow": false
+  }
+]

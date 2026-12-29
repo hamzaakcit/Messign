@@ -1,0 +1,282 @@
+[
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "empty",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "loading",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "error",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "completed",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "email",
+    "state": "restricted",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "empty",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "loading",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "error",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "completed",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "en",
+    "work": "journey",
+    "state": "restricted",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "empty",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "loading",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "error",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "completed",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "email",
+    "state": "restricted",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "empty",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "loading",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "error",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "completed",
+    "width": 320,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "width": 1440,
+    "violations": []
+  },
+  {
+    "lang": "tr",
+    "work": "journey",
+    "state": "restricted",
+    "width": 320,
+    "violations": []
+  }
+]

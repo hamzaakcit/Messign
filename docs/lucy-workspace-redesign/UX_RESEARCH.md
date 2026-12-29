@@ -1,6 +1,6 @@
 # UX research
 
-**Status:** Sprint 01 is accepted as a research baseline. Sprint 02 is accepted as the architecture baseline for progression. Sprint 03 produced journey hypotheses. Sprint 04 produced an information-architecture proposal. Model A is the provisional IA for design exploration. Sprint 05 produced a design-system foundation. Sprint 06 produced three prototype directions and a visual refinement. No direction is selected. No participant research has been conducted.
+**Status:** Sprint 01 is accepted as a research baseline. Sprint 02 is accepted as the architecture baseline for progression. Sprint 03 produced journey hypotheses. Sprint 04 produced an information-architecture proposal. Model A is the provisional IA for design exploration. Sprint 05 produced a design-system foundation. Sprint 06 produced three prototype directions and selected Artifact Desk as the creative and experience direction on 2026-12-21. Final visual baseline pending. No participant research has been conducted.
 **Date:** 2026-12-20
 
 This file is the index. It is not a substitute for the reports.
