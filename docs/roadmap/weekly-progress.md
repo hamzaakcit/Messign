@@ -7,6 +7,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Done:** (1) After a save that worked, the window shows "Preferences saved." for 1.5 seconds and closes by itself, as the bar does. When the save fails, or Essential is not ticked and nothing is saved, it stays open as before. (2) A visitor who closed the window with Escape while it was still saving is no longer asked again by the bar.
 - **Found and fixed:** with a keyboard, Tab never left the × of this window, so nobody could tick a choice or save without a mouse or a finger. Now Tab goes through everything in the window, in both directions, and stays inside. After closing, the keyboard is on the privacy button again.
 - **Tests:** two new checks, in the engines of Chrome, Firefox and Safari; the first also at phone sizes (`npm run test:browsers`).
+- **Also fixed, a test only:** `engageJourneyAnalytics` wrote orders up to three days in the future and failed in the last days of every month ("no partition of relation events"). Production is not affected: the partition job makes the next month's partition two days ahead.
 - **Not seen yet** on a real phone.
 - No migration, no new setting.
 
