@@ -30,7 +30,7 @@ const wrap = (ui: JSX.Element) => render(<QueryClientProvider client={client()}>
 
 const CAMPAIGN = (over: Partial<Campaign> = {}): Campaign => ({
   id: 'c1', journeyId: 'j1', name: 'Autumn books', channel: 'email', templateKey: 'autumn', templateVersion: 2, segmentKey: 'lapsed', segmentVersion: 1, holdoutPercent: 0,
-  status: 'sent', matched: 120, enrolled: 120, skipped: 0, truncated: false, error: null, createdBy: 'u1', createdAt: '2026-11-10T10:00:00Z', finishedAt: '2026-11-10T10:00:05Z', ...over,
+  status: 'sent', matched: 120, enrolled: 120, skipped: 0, truncated: false, error: null, audienceTotal: 120, needsResume: false, createdBy: 'u1', createdAt: '2026-11-10T10:00:00Z', finishedAt: '2026-11-10T10:00:05Z', ...over,
 });
 const OUTCOME = (over: Partial<CampaignOutcome> = {}): CampaignOutcome => ({
   messages: 120, byStatus: { sent: 30, delivered: 70, blocked: 20 }, heldOut: 0, blockedBecause: { not_allowlisted: 12, suppressed: 8 }, inFlight: false, ...over,
@@ -38,7 +38,7 @@ const OUTCOME = (over: Partial<CampaignOutcome> = {}): CampaignOutcome => ({
 const PREVIEW = (over: { audience?: Partial<CampaignPreview['audience']>; template?: Partial<CampaignPreview['template']>; readiness?: CampaignPreview['readiness'] } = {}): CampaignPreview => ({
   template: { id: 't1', key: 'autumn', name: 'Autumn', version: 2, channel: 'email', subject: 'New books', hasUnsubscribeLink: true, whatsapp: null, ...over.template },
   segment: { id: 's1', key: 'lapsed', name: 'Lapsed', version: 1 },
-  audience: { inSegment: 150, withConsent: 120, sample: [], cap: 100000, overCap: false, ...over.audience },
+  audience: { inSegment: 150, withConsent: 120, sample: [], ...over.audience },
   readiness: over.readiness ?? { sendMode: 'sandbox', ready: true, problems: [] },
 });
 const NOT_READY = { sendMode: 'off' as const, ready: false, problems: [{ code: 'send_mode_off', message: 'Sending is switched off on this server (SEND_MODE).' }, { code: 'tenant_send_disabled', message: 'Sending is not enabled for this organization yet.' }] };
@@ -242,8 +242,21 @@ describe('campaign panel', () => {
     expect(calls.some((c) => c.url.includes('/analytics'))).toBe(false);
   });
 
-  it('a campaign that is still sending can be finished by an admin only, and a failure says why', async () => {
-    let c = CAMPAIGN({ status: 'sending', enrolled: 40, matched: 40, finishedAt: null });
+  it('a campaign that is still adding customers says how far it is and needs nothing pressed', async () => {
+    let c = CAMPAIGN({ status: 'sending', enrolled: 0, matched: 0, audienceTotal: null, finishedAt: null });
+    mockApi((url) => (url.endsWith('/engage/campaigns/c1') ? json({ campaign: c, outcome: OUTCOME({ messages: 0, byStatus: {}, blockedBecause: {}, inFlight: true }) }) : json({}, 404)));
+    const first = wrap(<CampaignPanel id="c1" isAdmin />);
+    expect(await screen.findByTestId('campaign-progress')).toHaveTextContent('Finding the customers… This goes on by itself; you can close the page.');
+    expect(screen.queryByTestId('finish-campaign')).toBeNull();
+    first.unmount();
+    c = CAMPAIGN({ status: 'sending', enrolled: 40000, matched: 40000, audienceTotal: 150000, finishedAt: null });
+    wrap(<CampaignPanel id="c1" isAdmin />);
+    expect(await screen.findByTestId('campaign-progress')).toHaveTextContent('Adding customers… 40,000 of 150,000 so far.');
+    expect(screen.queryByTestId('finish-campaign')).toBeNull();
+  });
+
+  it('a campaign left unfinished by an older server can be finished by an admin only', async () => {
+    let c = CAMPAIGN({ status: 'sending', enrolled: 40, matched: 40, audienceTotal: null, needsResume: true, finishedAt: null });
     mockApi((url, method) => {
       if (method === 'POST' && url.endsWith('/c1/resume')) { c = CAMPAIGN({ enrolled: 120 }); return json({ campaign: c }); }
       if (url.endsWith('/engage/campaigns/c1')) return json({ campaign: c, outcome: OUTCOME({ messages: 0, byStatus: {}, blockedBecause: {}, inFlight: c.status === 'sending' }) });
@@ -252,7 +265,7 @@ describe('campaign panel', () => {
     const member = wrap(<CampaignPanel id="c1" isAdmin={false} />);
     await screen.findByText('Autumn books');
     expect(screen.queryByTestId('finish-campaign')).toBeNull();
-    expect(screen.getByText(/Adding customers… 40 so far/)).toBeInTheDocument();
+    expect(screen.getByTestId('campaign-progress')).toHaveTextContent('Adding customers stopped after 40. An admin can finish sending.');
     member.unmount();
     wrap(<CampaignPanel id="c1" isAdmin />);
     fireEvent.click(await screen.findByTestId('finish-campaign'));
@@ -274,7 +287,7 @@ describe('campaign panel', () => {
       return json({}, 404);
     });
     wrap(<CampaignPanel id="c1" isAdmin pollMs={40} />);
-    await screen.findByText(/Adding customers/);
+    await screen.findByTestId('campaign-progress');
     // Messages are being sent: the page says so, shows what is already out, and keeps refreshing until it is all settled.
     expect((await screen.findByText(/Still waiting to be sent/)).closest('p')).toHaveTextContent('Still waiting to be sent: 60');
     expect(screen.getByText(/Still in progress/)).toBeInTheDocument();
@@ -291,6 +304,7 @@ describe('campaign panel', () => {
     mockApi((url) => (url.endsWith('/engage/campaigns') ? (hits++, json({ campaigns: [CAMPAIGN({ status: hits < 3 ? 'sending' : 'sent', enrolled: hits < 3 ? 10 : 120 })] })) : json({}, 404)));
     wrap(<CampaignsSection onOpen={() => undefined} onNew={() => undefined} pollMs={40} />);
     await screen.findByTestId('status-sending');
+    expect(screen.getByRole('cell', { name: '10 of 120' })).toBeInTheDocument();
     expect(await screen.findByTestId('status-sent', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 

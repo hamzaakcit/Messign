@@ -81,6 +81,8 @@ describe.skipIf(!adminUrl)('sandbox end to end across the test ladder (real Post
 
   const authed = (t: Tn) => ({ token: t.admin });
   const run = async (org: string, now = new Date()): Promise<Record<string, number>> => { await E.runTenantTick(org, now); return M.dispatchDue(org, 5000); };
+  /** How many customers a campaign of tenant A has added (a tick adds them, after Send has answered). */
+  const enrolledIn = async (id: string): Promise<number> => ((await app.http(`/campaigns/${id}`, authed(A))).json.campaign as { enrolled: number }).enrolled;
   const msgsOf = async (org: string, profileId: string) =>
     (await sql(org, `SELECT m.id, m.channel, m.status, m.error_code, m.content FROM engage.messages m WHERE m.profile_id = $1 ORDER BY m.created_at, m.id`, [profileId])).rows as Array<{ id: string; channel: string; status: string; error_code: string | null; content: Record<string, unknown> }>;
   const label = (rows: Array<{ channel: string; status: string }>) => rows.map((m) => `${m.channel}:${m.status}`);
@@ -375,10 +377,10 @@ describe.skipIf(!adminUrl)('sandbox end to end across the test ladder (real Post
       const started = await app.http('/campaigns', { ...authed(A), body: { name: 'Autumn email', templateId: emailTemplateId, segmentId: seg.segment.id, holdoutPercent: 0, idempotencyKey: `camp-${u()}${u()}` } });
       expect(started.status).toBe(201);
       campaignId = (started.json.campaign as { id: string }).id;
-      const enrolled = (started.json.campaign as { enrolled: number }).enrolled;
-      expect(enrolled).toBeGreaterThan(20);
-      // The executor creates the messages; the dispatcher has not run, so nothing is sent yet.
+      // The executor adds the audience and creates the messages; the dispatcher has not run, so nothing is sent yet.
       await E.runTenantTick(A.org, new Date());
+      const enrolled = await enrolledIn(campaignId);
+      expect(enrolled).toBeGreaterThan(20);
       queuedForUnsub = (await msgsOf(A.org, cast.unsub.id)).find((m) => m.status === 'queued')!.id;
       expect(queuedForUnsub).toBeTruthy();
       expect((await sql(A.org, `SELECT count(*)::int AS n FROM engage.messages WHERE status = 'queued' AND channel = 'email'`)).rows[0].n).toBeGreaterThanOrEqual(enrolled - 3);
@@ -442,8 +444,8 @@ describe.skipIf(!adminUrl)('sandbox end to end across the test ladder (real Post
       const seg = await S.createSegment(A.org, A.userId, { key: `wa-consent-${u()}`, name: 'WhatsApp consent', definition: { where: { field: 'consent.whatsapp', op: 'eq', value: 'granted' } } });
       const started = await app.http('/campaigns', { ...authed(A), body: { name: 'Autumn WhatsApp', templateId: waTemplateId, segmentId: seg.segment.id, holdoutPercent: 0, idempotencyKey: `wa-${u()}${u()}` } });
       expect(started.status).toBe(201);
-      expect((started.json.campaign as { enrolled: number }).enrolled).toBe(2);
       await E.runTenantTick(A.org, new Date());
+      expect(await enrolledIn((started.json.campaign as { id: string }).id)).toBe(2);
       const stop = await waWebhook(waAccount, textPayload({ phoneNumberId: graph.o.phoneNumberId, from: cast.stopper.phone!, text: 'STOP', id: `wamid.${u()}` }));
       expect(stop.status).toBe(200);
       expect(await P.hasConsent(A.org, cast.stopper.id, 'whatsapp')).toBe(false);
@@ -489,8 +491,8 @@ describe.skipIf(!adminUrl)('sandbox end to end across the test ladder (real Post
       const tpl = await T.createTemplate(A.org, A.userId, { key: `winter-${u()}`, name: 'Winter', subject: 'Kis kitaplari', html: '<p>Merhaba</p><a href="{{unsubscribe_url}}">abonelikten cik</a>' });
       const started = await app.http('/campaigns', { ...authed(A), body: { name: 'Winter', templateId: tpl.template.id, segmentId: seg.segment.id, holdoutPercent: 0, idempotencyKey: `win-${u()}${u()}` } });
       expect(started.status).toBe(201);
-      const enrolled = (started.json.campaign as { enrolled: number }).enrolled;
       await E.runTenantTick(A.org, new Date());
+      const enrolled = await enrolledIn((started.json.campaign as { id: string }).id);
       const due = (await sql(A.org, `SELECT id FROM engage.messages WHERE status = 'queued' AND content->>'template_id' = $1 ORDER BY created_at, id`, [tpl.template.id])).rows.map((r) => r.id as string);
       expect(due.length).toBe(enrolled);
       expect(due.length).toBeGreaterThan(40);

@@ -2,6 +2,16 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · A campaign starts in the background, with no limit on customers (WP-44)
+- **Why:** WP-32 found that the request behind **Send now** enrolled the whole audience itself, ran the segment's query again for every 500 customers, stopped at 100,000, and that an interrupted start waited for somebody to press **Finish sending**.
+- **Done:** the request only records the campaign. The journey tick reads the audience once into `engage.campaign_audience` and enrolls 500 at a time, in the shop's turn like other work. A break anywhere goes back to the last finished step and the next tick goes on. No limit. Who withdraws consent after the read is still left out. The screen shows "Adding customers… N of M" (ADR-055, `docs/runbooks/send-a-campaign.md`).
+- **Changed behaviour:** the number of customers is known a few seconds after Send. A segment about orders that nobody matches is no longer refused at Send; that campaign ends as failed, "nobody had consent". A scheduled segment run keeps its 100,000 limit.
+- **Measured** (`docs/quality/campaign-start-wp44.md`): Send answered in 69 ms for 150,000 customers; 150,000 messages for 150,000 different customers after 5 minutes of ticks.
+- **Tests:** 150,000 customers (Send under a second, each added once), a break during the read and in the middle of a chunk, two servers at once, sending switched off after Send. Server suite 3,657 passed and 9 failed on old expectations, which were fixed and their four files run again (66 passed); client 2,091, SDK 393, type-check clean.
+- **Owner step:** run migration 182 on the hosted database **before** merging (it only adds; the current server works unchanged on it).
+- **Remaining / next:** merge after the owner's yes. Nothing was run against the hosted database, and the screen was checked by its tests, not by eye.
+- **Blockers:** none.
+
 ## 2026-12-29 · One large request can no longer use more than a gigabyte of memory (WP-31f)
 - **Why:** a journey, segment or pop-up design was checked for its limits only after zod had read all of it. Measured: a request under 1 MB from a signed-in shop user took up to 1.15 GB, and a very deep one answered 500.
 - **Done:** depth and size are checked first. A too deep condition or design gets one message and costs no memory. Pop-up designs had the same fault and are fixed too. Within the limits, messages and accepted values are the same (compared on about 117,000 generated inputs). Section 8 of `docs/quality/wp-31-dependency-remediation.md`.

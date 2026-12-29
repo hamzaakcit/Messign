@@ -1,18 +1,17 @@
 import { createHash } from 'crypto';
 import { withEngageTenant } from '../db.js';
 import { currentSendMode, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, EMAIL_DOMAIN_ITEM, REQUIRED_READINESS, type SendMode } from '../messaging/gate.js';
-import { enrollMany } from '../journeys/enroll.js';
+import { audienceOf, type CampaignChannel } from './enrollment.js';
 import { unsubscribeConfigProblems } from '../unsubscribe.js';
 import type { JourneyDefinition } from '../journeys/definition.js';
 import { JourneyConflictError, activateJourneyVersionOn, approveJourneyVersionOn, createJourneyOn } from '../journeys/journeys.js';
-import { buildSegmentQuery } from '../segments/compile.js';
+import { buildSegmentQuery, readsOrders } from '../segments/compile.js';
 import type { SegmentDefinition } from '../segments/definition.js';
-import { MAX_SEGMENT_RUN, SEGMENT_CHUNK } from '../segments/runs.js';
 import { countSegmentOn } from '../segments/segments.js';
 import { healthOf, loadWhatsappVersionOn } from '../whatsapp/templates.js';
 import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
 
-export type CampaignChannel = 'email' | 'whatsapp';
+export { audienceOf, type CampaignChannel };
 
 /**
  * One-off campaigns (WP-38, ADR-018): send ONE template to ONE segment, once, now. A campaign is a one-step journey
@@ -25,8 +24,9 @@ export type CampaignChannel = 'email' | 'whatsapp';
  * What is added is care around a bulk action: a readiness check first (nothing is queued for a tenant that cannot send,
  * or it would all go at once when sending is later switched on), the audience is only customers with consent for the channel
  * (and, for WhatsApp, a phone number; WP-40b: the channel is the template's), one
- * idempotency key means one campaign however often the request is repeated, and the audience is enrolled in chunks with
- * a cursor so an interrupted send resumes where it stopped.
+ * idempotency key means one campaign however often the request is repeated, and the request only records the campaign: the
+ * journey tick reads the audience once and enrolls it (enrollment.ts, WP-44, ADR-055), however large it is, and goes on by
+ * itself after a break.
  */
 
 export class CampaignInputError extends Error {
@@ -92,17 +92,6 @@ export async function getSendReadiness(orgId: string, mode: SendMode = currentSe
 // ---------------------------------------------------------------------------------------------------------------
 // Audience
 // ---------------------------------------------------------------------------------------------------------------
-
-/**
- * Who actually receives a campaign: the segment's customers with marketing consent for the channel, and for WhatsApp a phone
- * number (a customer without one would only be recorded as blocked). The gate checks every message again.
- */
-export function audienceOf(def: SegmentDefinition, channel: CampaignChannel = 'email'): SegmentDefinition {
-  const extra: SegmentDefinition['where'][] = channel === 'whatsapp'
-    ? [{ field: 'consent.whatsapp', op: 'eq', value: 'granted' }, { field: 'contact.phone', op: 'exists' }]
-    : [{ field: 'consent.email', op: 'eq', value: 'granted' }];
-  return { where: { all: [def.where, ...extra] } };
-}
 
 export interface WhatsappCampaignTemplate { metaName: string; language: string; category: string; sendable: boolean; problems: string[]; body: string }
 interface Loaded {
@@ -171,7 +160,7 @@ export interface CampaignPreview {
     whatsapp: WhatsappCampaignTemplate | null;
   };
   segment: { id: string; key: string; name: string; version: number };
-  audience: { inSegment: number; withConsent: number; sample: Array<{ id: string; externalId: string }>; cap: number; overCap: boolean };
+  audience: { inSegment: number; withConsent: number; sample: Array<{ id: string; externalId: string }> };
   readiness: SendReadiness;
 }
 
@@ -187,7 +176,7 @@ export async function previewCampaign(orgId: string, input: { templateId: string
         hasUnsubscribeLink: template.hasUnsubscribe, whatsapp: template.whatsapp,
       },
       segment: { id: segment.id, key: segment.key, name: segment.name, version: segment.version },
-      audience: { inSegment: inSegment.count, withConsent: receiving.count, sample: receiving.sample, cap: MAX_SEGMENT_RUN, overCap: receiving.count > MAX_SEGMENT_RUN },
+      audience: { inSegment: inSegment.count, withConsent: receiving.count, sample: receiving.sample },
       readiness: withTemplate(await readinessOn(c, orgId, currentSendMode(), template.channel), template),
     };
   });
@@ -200,24 +189,28 @@ export async function previewCampaign(orgId: string, input: { templateId: string
 export type CampaignStatus = 'sending' | 'sent' | 'failed';
 export interface CampaignView {
   id: string; journeyId: string; name: string; channel: CampaignChannel; templateKey: string; templateVersion: number; segmentKey: string; segmentVersion: number;
-  holdoutPercent: number; status: CampaignStatus; matched: number; enrolled: number; skipped: number; truncated: boolean; error: string | null;
+  holdoutPercent: number; status: CampaignStatus; matched: number; enrolled: number; skipped: number; error: string | null;
+  /** How many customers the campaign found to add; null until it has looked. */
+  audienceTotal: number | null;
+  /** True for a campaign that was left unfinished before campaigns went on by themselves: it waits for `resumeCampaign`. */
+  needsResume: boolean;
+  /** Only campaigns from before there was no limit can have it. */
+  truncated: boolean;
   createdBy: string | null; createdAt: string; finishedAt: string | null;
 }
 // The channel is the template's (a template's channel never changes).
 const COLS = `id, journey_id, name, template_key, template_version, segment_key, segment_version, holdout_percent, status, matched, enrolled, skipped,
-              truncated, error_code, created_by, created_at, finished_at,
+              truncated, error_code, created_by, created_at, finished_at, audience_total, queued_at,
               COALESCE((SELECT t.channel FROM engage.templates t WHERE t.organization_id = campaigns.organization_id AND t.key = campaigns.template_key), 'email') AS channel`;
 function toView(r: Record<string, unknown>): CampaignView {
   return {
     id: String(r.id), journeyId: String(r.journey_id), name: String(r.name), channel: r.channel as CampaignChannel, templateKey: String(r.template_key), templateVersion: Number(r.template_version),
     segmentKey: String(r.segment_key), segmentVersion: Number(r.segment_version), holdoutPercent: Number(r.holdout_percent), status: r.status as CampaignStatus,
     matched: Number(r.matched), enrolled: Number(r.enrolled), skipped: Number(r.skipped), truncated: Boolean(r.truncated), error: (r.error_code as string | null) ?? null,
+    audienceTotal: r.audience_total === null || r.audience_total === undefined ? null : Number(r.audience_total), needsResume: r.status === 'sending' && !r.queued_at,
     createdBy: (r.created_by as string | null) ?? null, createdAt: iso(r.created_at)!, finishedAt: iso(r.finished_at),
   };
 }
-
-/** Chunk size, the audience cap and a hook after each chunk: the defaults are what runs; the options exist for tests. */
-export interface EnrollOptions { chunk?: number; maxRun?: number; onChunk?: () => Promise<void> }
 
 export interface StartCampaignInput { name: unknown; templateId: unknown; segmentId: unknown; holdoutPercent?: unknown; idempotencyKey: unknown }
 
@@ -246,23 +239,32 @@ async function findByKey(orgId: string, idempotencyKey: string): Promise<Campaig
 }
 
 /**
- * Creates the campaign (journey and record, in one transaction) and enrolls its audience. Repeating a request with the
- * same idempotency key returns the same campaign and changes nothing. Throws CampaignNotReadyError before anything is
- * written when sending is not ready.
+ * Whether anybody would receive it, asked in the request only where the answer is quick: looking stops at the first customer
+ * found. A segment that asks about orders needs them added up first, which grows with the shop, so there the tick finds out
+ * and ends the campaign with `no_audience`. (The wizard's check has counted the audience before Send can be pressed.)
  */
-export async function startCampaign(orgId: string, userId: string, input: StartCampaignInput, opts: EnrollOptions = {}): Promise<{ campaign: CampaignView; replayed: boolean }> {
+async function nobodyWouldReceive(c: Tx, orgId: string, audience: SegmentDefinition): Promise<boolean> {
+  if (readsOrders(audience.where)) return false;
+  const q = buildSegmentQuery(audience, orgId, new Date(), { mode: 'ids', afterId: null, limit: 1 });
+  return (await c.query(q.text, q.params)).rowCount === 0;
+}
+
+/**
+ * Creates the campaign (journey and record, in one transaction) and queues it; the journey tick enrolls its audience. The
+ * request's work does not grow with the audience. Repeating a request with the same idempotency key returns the same
+ * campaign and changes nothing. Throws CampaignNotReadyError before anything is written when sending is not ready.
+ */
+export async function startCampaign(orgId: string, userId: string, input: StartCampaignInput): Promise<{ campaign: CampaignView; replayed: boolean }> {
   const v = checkInput(input);
   const seen = await findByKey(orgId, v.idempotencyKey);
   if (seen) return { campaign: seen, replayed: true };
 
-  let created: CampaignView;
   try {
-    created = await withEngageTenant(orgId, async (c) => {
+    const created = await withEngageTenant(orgId, async (c) => {
       const { template, segment } = await loadTemplateAndSegment(c, orgId, v.templateId, v.segmentId);
       const readiness = withTemplate(await readinessOn(c, orgId, currentSendMode(), template.channel), template);
       if (!readiness.ready) throw new CampaignNotReadyError(readiness.problems);
-      const audience = await countSegmentOn(c, orgId, audienceOf(segment.definition, template.channel), new Date(), 1);
-      if (audience.count === 0) {
+      if (await nobodyWouldReceive(c, orgId, audienceOf(segment.definition, template.channel))) {
         throw new CampaignInputError('Nobody would receive this campaign', [{
           path: 'segmentId', message: template.channel === 'whatsapp' ? 'no customer in this segment has WhatsApp consent and a phone number' : 'no customer in this segment has email consent',
         }]);
@@ -275,11 +277,12 @@ export async function startCampaign(orgId: string, userId: string, input: StartC
       await approveJourneyVersionOn(c, orgId, userId, journey.id, 1);
       await activateJourneyVersionOn(c, orgId, userId, journey.id, 1);
       const ins = await c.query(
-        `INSERT INTO engage.campaigns (organization_id, journey_id, name, template_key, template_version, segment_key, segment_version, holdout_percent, idempotency_key, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${COLS}`,
+        `INSERT INTO engage.campaigns (organization_id, journey_id, name, template_key, template_version, segment_key, segment_version, holdout_percent, idempotency_key, created_by, queued_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp()) RETURNING ${COLS}`,
         [orgId, journey.id, v.name, template.key, template.version, segment.key, segment.version, v.holdoutPercent, v.idempotencyKey, userId]);
       return toView(ins.rows[0]);
     });
+    return { campaign: created, replayed: false };
   } catch (err) {
     // A concurrent request with the same key created it first: this one is a repeat.
     if (err instanceof JourneyConflictError) {
@@ -288,67 +291,16 @@ export async function startCampaign(orgId: string, userId: string, input: StartC
     }
     throw err;
   }
-  return { campaign: await enrollCampaign(orgId, created.id, opts), replayed: false };
 }
 
 /**
- * Enrolls the audience in chunks, each chunk one transaction that holds the campaign row, reads the cursor from it and
- * updates it with the chunk's counts. An interrupted campaign is finished by calling this again: it continues after the
- * cursor, and the enrollment key (campaign, customer) makes a repeat harmless.
+ * Queues a campaign that was left unfinished before campaigns went on by themselves: the tick continues after its cursor.
+ * A campaign that is queued or finished is returned as it is.
  */
-export async function enrollCampaign(orgId: string, campaignId: string, opts: EnrollOptions = {}): Promise<CampaignView> {
-  const chunk = opts.chunk ?? SEGMENT_CHUNK;
-  const maxRun = opts.maxRun ?? MAX_SEGMENT_RUN;
-  for (;;) {
-    const done = await withEngageTenant(orgId, async (c) => {
-      const k = (await c.query<Record<string, unknown>>(`SELECT ${COLS}, last_profile_id FROM engage.campaigns WHERE organization_id = $1 AND id = $2 FOR UPDATE OF campaigns`, [orgId, campaignId])).rows[0];
-      if (!k) throw new CampaignNotFoundError('Campaign not found');
-      if (k.status !== 'sending') return true;
-      const active = (await c.query<{ id: string; definition: JourneyDefinition }>(
-        `SELECT id, definition FROM engage.journey_versions WHERE organization_id = $1 AND journey_id = $2 AND activated_at IS NOT NULL AND deactivated_at IS NULL`, [orgId, k.journey_id]
-      )).rows[0];
-      if (!active) {
-        // The journey was stopped from outside the campaign: the send ends where it is, and nothing more is enrolled.
-        await c.query(`UPDATE engage.campaigns SET status = 'failed', finished_at = clock_timestamp(), error_code = 'journey_stopped' WHERE organization_id = $1 AND id = $2`, [orgId, campaignId]);
-        return true;
-      }
-      const segDef = (await c.query<{ definition: SegmentDefinition }>(
-        `SELECT v.definition FROM engage.segments s JOIN engage.segment_versions v ON v.organization_id = s.organization_id AND v.segment_id = s.id
-          WHERE s.organization_id = $1 AND s.key = $2 AND v.version = $3`, [orgId, k.segment_key, k.segment_version])).rows[0]?.definition;
-      if (!segDef) {
-        await c.query(`UPDATE engage.campaigns SET status = 'failed', finished_at = clock_timestamp(), error_code = 'segment_missing' WHERE organization_id = $1 AND id = $2`, [orgId, campaignId]);
-        return true;
-      }
-      const at = new Date(k.created_at as string); // the audience is the one asked for, whenever a resume happens
-      const matched = Number(k.matched);
-      const limit = Math.min(chunk, maxRun - matched);
-      const audience = audienceOf(segDef, k.channel as CampaignChannel);
-      const q = buildSegmentQuery(audience, orgId, at, { mode: 'ids', afterId: (k.last_profile_id as string | null) ?? null, limit: Math.max(limit, 1) });
-      const ids = limit > 0 ? (await c.query<{ id: string }>(q.text, q.params)).rows.map((r) => r.id) : [];
-      const enrolled = await enrollMany(c, orgId, {
-        journeyId: String(k.journey_id), versionId: active.id, kind: 'api', requestHash: null,
-        payload: { campaign: campaignId }, enteredAt: at, definition: active.definition, now: new Date(), bulk: true,
-      }, ids, (profileId) => `campaign:${campaignId}:${profileId}`);
-      const skipped = ids.length - enrolled;
-      const last = ids.at(-1) ?? null;
-      const reachedCap = matched + ids.length >= maxRun;
-      let truncated = false;
-      if (reachedCap && last) {
-        const more = buildSegmentQuery(audience, orgId, at, { mode: 'ids', afterId: last, limit: 1 });
-        truncated = (await c.query(more.text, more.params)).rowCount! > 0;
-      }
-      const finished = ids.length < limit || reachedCap || limit <= 0;
-      await c.query(
-        `UPDATE engage.campaigns SET matched = matched + $3, enrolled = enrolled + $4, skipped = skipped + $5,
-                last_profile_id = COALESCE($6::uuid, last_profile_id), truncated = truncated OR $8,
-                status = CASE WHEN $7 THEN 'sent' ELSE status END, finished_at = CASE WHEN $7 THEN clock_timestamp() END
-          WHERE organization_id = $1 AND id = $2`,
-        [orgId, campaignId, ids.length, enrolled, skipped, last, finished, truncated]);
-      return finished;
-    });
-    if (done) break;
-    await opts.onChunk?.();
-  }
+export async function resumeCampaign(orgId: string, campaignId: string): Promise<CampaignView> {
+  if (!UUID_RE.test(campaignId)) throw new CampaignNotFoundError('Campaign not found');
+  await withEngageTenant(orgId, (c) => c.query(
+    `UPDATE engage.campaigns SET queued_at = clock_timestamp() WHERE organization_id = $1 AND id = $2 AND status = 'sending' AND queued_at IS NULL`, [orgId, campaignId]));
   return getCampaign(orgId, campaignId);
 }
 
@@ -411,7 +363,9 @@ export async function listCampaigns(orgId: string, limit = 100): Promise<Campaig
 /** One campaign with what happened to its messages. */
 export async function getCampaignWithOutcome(orgId: string, campaignId: string): Promise<{ campaign: CampaignView; outcome: CampaignOutcome }> {
   const campaign = await getCampaign(orgId, campaignId);
-  return { campaign, outcome: await withEngageTenant(orgId, (c) => outcomeOn(c, orgId, campaign.journeyId)) };
+  const outcome = await withEngageTenant(orgId, (c) => outcomeOn(c, orgId, campaign.journeyId));
+  // Customers not added yet have no enrollment to count, but the numbers can certainly still change.
+  return { campaign, outcome: { ...outcome, inFlight: outcome.inFlight || campaign.status === 'sending' } };
 }
 
 export async function getCampaign(orgId: string, campaignId: string): Promise<CampaignView> {

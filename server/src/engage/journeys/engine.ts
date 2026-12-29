@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { beforeCodeEndsOn, codePayloadOn, giveCodeOn } from '../codes/codes.js';
 import { withEngageScheduler, withEngageTenant } from '../db.js';
+import { enrollQueuedCampaigns, queuedCampaigns, runCampaignEnrollment } from '../campaigns/enrollment.js';
 import { errorFields, logError } from '../log.js';
 import { dispatchingStopped } from '../messaging/dispatcher.js';
 import { canonical } from '../messaging/messages.js';
@@ -559,7 +560,14 @@ export async function runJourneyTick(opts: TickOptions = {}): Promise<TickSummar
     }
   };
 
+  // Campaigns that were started (WP-44): the audience is read and enrolled here, a chunk a turn.
+  const runCampaigns = (lane: Lane): Promise<void> => enrollQueuedCampaigns(lane.shop, lane.tried, {
+    turn: lane.turn, stopped, now: clock, onStep: () => lane.did(),
+    failed: (campaignId, err) => failed('campaign enrollment failed', { organizationId: lane.shop, campaignId }, err),
+  });
+
   await workInLanes([
+    { name: 'campaigns', shops: () => shopsIn('engage.due_campaign_work($1::uuid[])', [only]), work: runCampaigns },
     { name: 'events', shops: () => shopsIn('engage.pending_trigger_work($1, $2::uuid[])', [SHOPS_LISTED, only]), work: handleEvents },
     { name: 'schedules', shops: scheduledShops, work: runSchedules },
     { name: 'customers', shops: () => shopsIn('engage.due_enrollment_work($1, $2, $3::uuid[])', [SHOPS_LISTED, clock(), only]), work: runCustomers },
@@ -584,6 +592,7 @@ export interface TenantTickSummary { triggers: number; enrolled: number; runs: n
 export async function runTenantTick(orgId: string, now: Date, opts: { concurrency?: number } = {}): Promise<TenantTickSummary> {
   const concurrency = opts.concurrency ?? 4;
   const summary: TenantTickSummary = { triggers: 0, enrolled: 0, runs: 0, segmentRuns: 0, dateRuns: 0 };
+  for (const id of await queuedCampaigns(orgId)) await runCampaignEnrollment(orgId, id, { now: () => now });
   for (let round = 0; round < 1000; round++) {
     const ids = (await withEngageTenant(orgId, (c) => c.query<{ id: string }>(
       `SELECT id FROM engage.trigger_outbox WHERE organization_id = $1 AND status = 'pending' ORDER BY id LIMIT 500`, [orgId]))).rows.map((r) => String(r.id));
