@@ -514,3 +514,7 @@ The 320 px email card was simplified without removing the exact selected sentenc
 ## Sprint 07 all-role 320 px review · 2026-12-29
 
 A visual pass on CRM, social and administrator cards found the administrator's illustration paragraph clipped after the first compaction. The paragraph is hidden only inside the 320 px artwork; its warning stays readable in the selected-content area. CRM's English evidence note keeps the test and uncertainty limits in two lines. All six EN/TR role actions have at least 50 px beneath them in the emulated first viewport. The current source and `captures/compact/` are ready for owner critique. This does not prove physical devices, native accessibility or the behavior of real tenant content. No Sprint 07 visual approval is recorded.
+
+## Sprint 07 owner progression and Sprint 08 candidate · 2026-12-29
+
+The founder allowed progression from the refined Home design to Sprint 08. The Home is a design baseline, with native accessibility, devices and real tenant material unresolved. The new composer study keeps the selected Paper identity, places conversation beside the current artifact and shows the exact business question before a local saved draft exists. EN/TR 1440/390/320 captures, source, browser measurements and limits are in `evidence/sprint-08/composer/`. The fixed fixture does not establish arbitrary AI or durable tenant conversation. This is submitted for Sprint 08 visual critique, not final owner acceptance or production authorization.

@@ -1,0 +1,338 @@
+[
+  {
+    "lang": "en",
+    "state": "empty",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "action": 838.9375,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "empty",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "action": 680.640625,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "empty",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "action": 642.25,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "clarify",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "choices": 730.328125,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "clarify",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "choices": 727.234375,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "clarify",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "choices": 744.8125,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "working",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "working",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "working",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "draft",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "draft",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "draft",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "resume",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "resume",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "resume",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "error",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "error",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "en",
+    "state": "error",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "en"
+  },
+  {
+    "lang": "tr",
+    "state": "empty",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "action": 838.9375,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "empty",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "action": 680.640625,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "empty",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "action": 642.25,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "clarify",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "choices": 730.328125,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "clarify",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "choices": 727.234375,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "clarify",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "choices": 744.8125,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "working",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "working",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "working",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "draft",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "draft",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "draft",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "resume",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "resume",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "resume",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": true,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "error",
+    "width": 1440,
+    "height": 900,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "error",
+    "width": 390,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "tr"
+  },
+  {
+    "lang": "tr",
+    "state": "error",
+    "width": 320,
+    "height": 844,
+    "overflow": false,
+    "hasDraft": false,
+    "language": "tr"
+  }
+]

@@ -206,3 +206,7 @@ Earlier accepted ADRs remain in force for the current system, including the send
 ## Sprint 06 visual baseline and Sprint 07 design authorization — 2026-12-29
 
 After the final Artifact Desk / Paper EN/TR Home, Editor and Review package was presented, the founder replied “devam” to the explicit proposal to accept this visual baseline and begin Sprint 07. Record this as approval of the **Sprint 06 visual direction baseline** and authorization for **Sprint 07 Lucy Home design and isolated prototyping**. The known prototype limits remain: physical devices, native screen reader, real browser zoom, independent comprehension and representative tenant creative material were not verified. This approval is not production UI acceptance, permission or persistence verification, a PR merge, channel execution, or deployment. Later Sprint 07 owner approval remains a separate gate.
+
+## Sprint 07 visual baseline and Sprint 08 design authorization — 2026-12-29
+
+After the refined Lucy Home review, the founder replied “ok devam” to the proposed continuation. Record Sprint 07's Artifact Desk / Paper Home as a **design baseline** and authorize Sprint 08 Intelligent Composer & Conversation design in an isolated prototype. This does not approve production UI, tenant persistence, operational permissions, PR merge, external execution or release. Physical-device, native screen-reader, real zoom, representative tenant content and participant comprehension remain later gates. Sprint 08 visual approval is separate.

@@ -2,8 +2,8 @@
 
 **Project:** Lucy Workspace Redesign
 **Baseline:** Accepted 00D product scope, consolidated by Sprint 00E.
-**Current sprint:** 07 — Lucy Home Experience; design and isolated prototype in progress
-**Advance rule:** The owner accepted Artifact Desk / Paper as the Sprint 06 visual baseline and authorized Sprint 07 design on 2026-12-29. Production integration, merge and release remain separate gates.
+**Current sprint:** 08 — Intelligent Composer & Conversation; isolated design candidate for owner review
+**Advance rule:** The owner accepted the Sprint 06 visual baseline and Sprint 07 Home design baseline, and authorized Sprint 08 design on 2026-12-29. Production integration, merge and release remain separate gates.
 
 Detailed contracts: [planning/SPRINT_DELIVERY_CONTRACTS.md](./planning/SPRINT_DELIVERY_CONTRACTS.md).
 Tracks: [planning/DESIGN_ENGINEERING_TRACKS.md](./planning/DESIGN_ENGINEERING_TRACKS.md).
@@ -19,8 +19,8 @@ Tracks: [planning/DESIGN_ENGINEERING_TRACKS.md](./planning/DESIGN_ENGINEERING_TR
 | 04 | Information Architecture & Navigation | Model A approved as provisional IA for design exploration |
 | 05 | Premium Design System | Used as Sprint 06 input; foundation only |
 | 06 | Creative Directions & Visual Prototypes | Artifact Desk / Paper visual baseline accepted on 2026-12-29 with evidence limits |
-| 07 | Lucy Home Experience | Authorized for design; in progress |
-| 08 | Intelligent Composer & Conversation | Pending |
+| 07 | Lucy Home Experience | Design baseline accepted on 2026-12-29 with evidence limits |
+| 08 | Intelligent Composer & Conversation | Isolated design candidate; owner visual review open |
 | 09 | Adaptive Workspace Architecture | Pending |
 | 10 | Creative Studios & Editors | Pending |
 | 11 | Engagement & Social Management | Pending |
@@ -47,3 +47,5 @@ On 2026-12-20 the founder approved the 00E specification as the planning referen
 ## Out of scope until a later approved sprint
 
 Implementation of the new workspace, navigation consolidation, public website changes, and production release.
+
+Sprint 07's refined Home candidate was accepted for design progression on 2026-12-29. Sprint 08 remains a design study; tenant-safe persistence, permissions, production integration and deployment are later gates.
