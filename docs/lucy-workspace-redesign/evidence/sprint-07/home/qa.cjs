@@ -14,6 +14,7 @@ const fs=require('fs');
     const measure=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,head:document.querySelector('h1').getBoundingClientRect().bottom,composer:document.querySelector('.composer button[type=submit]').getBoundingClientRect().bottom,work:document.querySelector('.folio .primary').getBoundingClientRect().bottom,images:document.querySelectorAll('.campaign-art,.journey-art,.readiness-art').length,nav:[...document.querySelectorAll('.appbar nav a')].filter(e=>e.getClientRects().length>0).map(e=>e.textContent)}));
     if(measure.overflow||measure.images!==1||measure.composer>height)throw Error(`${lang}/${role}/${width}: overflow, art or new-task action`);
     if(width===390&&role==='marketing'&&measure.work>height)throw Error(`${lang}/${role}: resume below first mobile viewport`);
+    if(width===320&&['marketing','creator','owner'].includes(role)&&measure.work>height-50)throw Error(`${lang}/${role}: email action too close to the 320px viewport edge`);
     if(['marketing','owner','crm'].includes(role)&&[1440,390,320].includes(width)||role==='creator'&&width===1440||['social','admin'].includes(role)&&width===390)await page.screenshot({path:path.join(output,`home-${lang}-${role}-${width}.png`),fullPage:width<=390});
     if(role==='marketing'&&[1440,320].includes(width)){
       await page.addScriptTag({path:axePath});const violations=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}).then(r=>r.violations.map(v=>v.id)));
@@ -78,6 +79,7 @@ const fs=require('fs');
     const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});await page.goto(`${root}?lang=${lang}&role=marketing&case=return&asset=none`);await page.evaluate(()=>document.fonts.ready);
     if(await page.locator('.campaign-art').count()||await page.locator('.no-photo-art').count()!==1||await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error(`${lang}/${width}: fallback artwork`);
     if(width===390&&await page.locator('.folio .primary').evaluate(e=>e.getBoundingClientRect().bottom)>height)throw Error(`${lang}: fallback resume below first viewport`);
+    if(width===320&&await page.locator('.folio .primary').evaluate(e=>e.getBoundingClientRect().bottom)>height-50)throw Error(`${lang}: fallback resume too close to edge`);
     if(width===390){
       await page.locator('.desk-projects').click();
       if(!page.url().includes('asset=none')||!page.url().includes('screen=projects'))throw Error(`${lang}: no-photo project context lost`);

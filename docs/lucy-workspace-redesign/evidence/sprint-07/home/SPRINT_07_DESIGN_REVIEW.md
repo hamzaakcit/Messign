@@ -6,13 +6,15 @@
 
 Lucy Home is a working desk, not a metrics dashboard. A user can enter a new goal, inspect and correct the brief context, resume the most relevant unfinished artifact, see a small number of other tasks, or open a record directly. The selected Sprint 06 Paper material, typography, cobalt selection, and Lucy evidence note carry into the Home. The task object and its state remain the visual anchor.
 
-The first screen prioritizes two competing intents: **start** from Lucy and **resume** the visible artifact. A returning marketing manager sees both actions within a 390 × 844 viewport. At 320 × 844, Resume sits close to the lower edge. The desktop Home gives the artifact more room, while the compact navigation keeps operational access without a sidebar.
+The first screen prioritizes two competing intents: **start** from Lucy and **resume** the visible artifact. A returning marketing manager sees both actions within a 390 × 844 viewport. The desktop Home gives the artifact more room, while the compact navigation keeps operational access without a sidebar.
 
 ### Refinement after the first review package
 
 At narrow widths, Projects was hidden in the header and had no other route. A small **All projects / Tüm projeler** link now sits beside the returning user's desk heading. The list follows the previewed role and state: first use and loading invent no saved project; social shows an unconnected planning brief; CRM shows the journey; marketing and creator show the draft and journey; owner and administrator see a review item and journey. The list remains synthetic, with no persistence claim.
 
 When the campaign photograph is unavailable, the artifact uses a typographic Still Objects proof with an explicit unavailable-image label. It preserves the draft identity and task decision without implying a generated or found image. The English and Turkish 390 px fallback keeps Resume in the first viewport. Locale and Projects navigation preserve this fallback state in the prototype URL.
+
+A second narrow-screen pass reduced the email artwork strip at 320 px and removed the introductory sentence only from that compact email card. The selected line, its draft/review state, Lucy's evidence note, next step, and action stay visible. The sentence remains in the detail view and at wider widths. In browser emulation, the English email action ends at 782 px and Turkish at 761 px of an 844 px viewport; each leaves at least 50 px below the control. CRM, social, and setup cards keep their descriptions because those explain different work.
 
 ## One model, different roles
 
@@ -44,11 +46,11 @@ The browser script checked 60 returning layouts: English and Turkish × six role
 
 Original candidate captures include `captures/first-en-390.png`, `captures/home-en-owner-390.png`, `captures/home-tr-social-390.png`, `captures/loading-en-390.png`, and `captures/keyboard-context-en-720.png`. The corresponding current source can regenerate the full matrix with `npm run qa`. `captures/results.json` records the current raw layout measurements.
 
-The twelve fresh EN/TR review captures from the refined source are in `captures/refinement/`: Home at 1440, 390, and 320, no-photo Home at 1440 and 390, and mobile Projects at 390. The final QA also checked the mobile Projects route, its role and first-use states, fallback overflow at 1440/390/320 in both languages, and fallback state through project and locale navigation. Earlier captures at the `captures/` root are the original candidate history, not current visual evidence for the changed Home.
+The twelve EN/TR captures in `captures/refinement/` show the previous pass: Home at 1440, 390, and 320, no-photo Home at 1440 and 390, and mobile Projects at 390. The compact 320 pass adds `captures/compact/` for EN/TR marketing, owner, and no-photo states. The final QA also checked the mobile Projects route, its role and first-use states, fallback overflow at 1440/390/320 in both languages, fallback state through project and locale navigation, and a 50 px action margin at 320 for email roles. Earlier captures at the `captures/` root are the original candidate history, not current visual evidence for the changed Home.
 
 ## Critical assessment
 
-The first-use state is clear and compact. The returning Home makes the unfinished artifact legible and Lucy's evidence limitation specific. The owner and social states do not present execution as available. The photo and email are still a synthetic campaign, so this does not establish how the interface handles varied real tenant content. The 320 px Resume action is near the fold, and the desktop record links sit below the first viewport but remain in navigation. The preview selector adds a bar that production would omit.
+The first-use state is clear and compact. The returning Home makes the unfinished artifact legible and Lucy's evidence limitation specific. The owner and social states do not present execution as available. The photo and email are still a synthetic campaign, so this does not establish how the interface handles varied real tenant content. The 320 px email action is now clearer of the lower edge; other roles still use most of the first viewport. Desktop record links sit below the first viewport but remain in navigation. The preview selector adds a bar that production would omit.
 
 The no-photo proof is honest and legible, but its large initials are a restrained placeholder, not a tested system for diverse real artifacts. On 390 px Turkish it extends the page and still places the primary resume action near the lower edge. Projects is reachable from Home, yet the first-use and loading paths deliberately omit the mobile shortcut because those states have no work. The distinction between project, artifact, and task will need comprehension testing.
 

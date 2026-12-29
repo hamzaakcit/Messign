@@ -36,3 +36,11 @@
 @media(max-width:760px){.main{padding-top:20px}.intro h1{font-size:38px}.composer{margin-top:17px;padding:12px}.desk-title{margin-top:27px}.folio{min-height:0}.campaign-art,.journey-art,.readiness-art{min-height:125px}.folio-body{padding:15px 16px 17px}.folio h3{margin-top:11px}.folio-desc{margin-bottom:12px}.selected{padding:10px 0 11px}.folio-note{margin-top:10px;font-size:11px}.folio-bottom{padding-top:12px}.support{margin-top:21px}}
 @media(max-width:760px){.study{min-height:31px;display:flex;justify-content:center}.study>span{display:none}.study-controls{margin:0}.appbar{height:57px}.main{padding-top:17px}.intro h1{font-size:34px;line-height:1.05;margin:6px 0 5px}.intro p{font-size:11px}.composer{grid-template-columns:24px minmax(0,1fr) auto;margin-top:15px;padding:10px;column-gap:7px}.lucy-star{font-size:22px}.composer textarea{font-size:12px;min-height:38px;padding:9px 0}.composer button[type=submit]{grid-column:3;margin:0;min-height:38px;padding:7px 9px;font-size:10px;gap:8px}.composer button[type=submit] span{font-size:15px}.composer-context{grid-column:1/4;margin-top:7px;padding-top:7px;gap:3px 9px}.composer-context span:first-child{display:none}.desk-title{margin:18px 0 8px}.desk-title .eyebrow,.desk-title p{display:none}.desk-title h2{font-size:23px}.campaign-art,.journey-art,.readiness-art{height:95px;min-height:95px}.folio-caption{height:25px}.folio-body{padding:12px 14px 14px}.folio h3{font-size:25px;margin:7px 0 4px}.folio-desc{margin-bottom:8px}.selected{padding:8px 0}.selected p{font-size:16px}.folio-note{margin-top:7px}.folio-bottom{padding-top:8px}.folio-bottom p{font-size:10px}.folio-bottom .primary{min-height:36px;padding:7px 9px}}
 @media(max-width:360px){.study-controls label{font-size:0}.study-controls select{font-size:9px;max-width:126px}}
+/* At 320 px, the email's evidence note already explains the issue. Preserve the
+   selected line and Lucy's reason while giving the resume action breathing room. */
+@media(max-width:360px){
+  .folio-kind-email .campaign-art,.folio-kind-email .no-photo-art{height:74px;min-height:74px}
+  .folio-kind-email .folio-desc{display:none}
+  .folio-kind-email .folio-body{padding-top:11px}
+  .folio-kind-email .selected{margin-top:5px}
+}

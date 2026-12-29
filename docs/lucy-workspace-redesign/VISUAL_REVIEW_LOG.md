@@ -506,3 +506,7 @@ The selected Paper system now extends to a Lucy-first Home in an isolated protot
 ## Sprint 07 Home refinement · 2026-12-29
 
 The owner candidate gained a visible mobile Projects path and a no-photo artifact state. Projects follows the previewed role and shows no invented work in first-use/loading states. The no-photo state retains task identity and explicitly says the campaign image is unavailable. Fresh EN/TR captures from the refined source are in `evidence/sprint-07/home/captures/refinement/`; the original candidate captures remain historical. The 320 px first screen still places Resume close to the fold, and the typographic no-photo treatment needs varied tenant-content review. This is a refinement for owner critique, not final visual acceptance.
+
+## Sprint 07 compact mobile review · 2026-12-29
+
+The 320 px email card was simplified without removing the exact selected sentence or Lucy's evidence note. The English and Turkish action controls now clear the emulated 844 px viewport by at least 50 px. The previous and compact views are compared in the review PDF, with six current EN/TR screenshots in `evidence/sprint-07/home/captures/compact/`. CRM, social and setup descriptions remain because they explain distinct work. This does not settle real content variability or native device/accessibility behavior. Sprint 07 owner approval remains open.
