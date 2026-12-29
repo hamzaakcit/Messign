@@ -16,6 +16,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Done:** (1) the SDK sends a no after a yes as a withdrawal, also for `Messign('consent', { action: 'set' })` in a shop's own code. (2) The bar and the window say "saved" only when the browser has exactly what was asked; otherwise "This could not be saved yet. You can try again."
 - **Why no test saw it:** the played server in the SDK and browser tests accepted everything. The browser test shop now uses the server's own rule (`consentTransition`).
 - **Cannot be repaired afterwards:** a no that was refused before this fix was not stored anywhere, so those visitors still count as "granted" until they save again.
+- **Seen on the iPhone, 2026-12-29, on messign.com:** Analytics unticked and saved; opened again, it is off and says "currently withdrawn". The two others stayed allowed.
 - No migration, no new setting. The server is unchanged.
 
 ## 2026-12-29 · The privacy window closes after saving, and works with the keyboard (PX-14)
