@@ -90,6 +90,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       expect(r.rows).toEqual([
         { proname: 'audit_append', result: 'bigint' }, // migration 158: checks the caller's tenant matches p_org (or has none, an operator) before appending
         { proname: 'claim_message', result: 'boolean' }, // claims one message of the given tenant
+        { proname: 'drop_old_website_events', result: 'text' }, // migration 183: drops a month of website events that is older than 401 days, returns its name
         { proname: 'due_campaign_work', result: 'TABLE(organization_id uuid)' }, // migration 182: ids only
         { proname: 'due_date_work', result: 'TABLE(organization_id uuid, journey_id uuid)' }, // migration 133: ids only
         { proname: 'due_enrollment_work', result: 'TABLE(organization_id uuid, enrollment_id uuid)' }, // migration 121: ids only
@@ -106,10 +107,13 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only
         { proname: 'pending_trigger_work', result: 'TABLE(organization_id uuid, outbox_id bigint)' }, // migration 121: ids only
+        { proname: 'prune_event_keys', result: 'integer' }, // migration 183: deletes keys written 410 days ago, returns how many
+        { proname: 'prune_trigger_outbox', result: 'TABLE(last_id bigint, removed integer, more boolean)' }, // migration 183: deletes triggers handled a week ago, returns how many
         { proname: 'publish_website_consent_policy', result: 'integer' }, // migration 145: one draft of the current tenant
         { proname: 'set_app_tenant', result: 'void' }, // legacy baseline: sets a setting, reads nothing
         { proname: 'visitor_retention_work', result: 'TABLE(organization_id uuid)' }, // migration 142: ids only
         { proname: 'website_events_rollup_work', result: 'TABLE(organization_id uuid)' }, // migration 149: ids only
+        { proname: 'website_popup_count_work', result: 'TABLE(organization_id uuid, installation_id uuid)' }, // migration 183: ids only
         { proname: 'website_push_dispatch_work', result: 'TABLE(organization_id uuid)' }, // migration 151: ids only
         { proname: 'website_verification_renewal_work', result: 'TABLE(organization_id uuid, installation_id uuid)' }, // migration 167: ids only
         { proname: 'whatsapp_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 137: ids only

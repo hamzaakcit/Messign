@@ -8,9 +8,19 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Changed behaviour:** the number of customers is known a few seconds after Send. A segment about orders that nobody matches is no longer refused at Send; that campaign ends as failed, "nobody had consent". A scheduled segment run keeps its 100,000 limit.
 - **Measured** (`docs/quality/campaign-start-wp44.md`): Send answered in 69 ms for 150,000 customers; 150,000 messages for 150,000 different customers after 5 minutes of ticks.
 - **Tests:** 150,000 customers (Send under a second, each added once), a break during the read and in the middle of a chunk, two servers at once, sending switched off after Send. Server suite 3,657 passed and 9 failed on old expectations, which were fixed and their four files run again (66 passed); client 2,091, SDK 393, type-check clean.
-- **Owner step:** run migration 182 on the hosted database **before** merging (it only adds; the current server works unchanged on it).
-- **Remaining / next:** merge after the owner's yes. Nothing was run against the hosted database, and the screen was checked by its tests, not by eye.
+- **Owner step:** migration 182, **done** (the owner ran it on the hosted database on 2026-12-29).
+- **Browser tests:** their server now runs the job queue, without which no campaign is enrolled.
+- **Remaining / next:** no campaign was run against the hosted database, and the screen was checked by its tests, not by eye.
 - **Blockers:** none.
+
+## 2026-12-29 · Pop-up results stay fast, and old data no longer piles up (WP-46)
+- **Why:** the results of a pop-up were counted from every website event since the start, so the screens became slower each month. A row for every event a shop ever sent stayed in the journeys' waiting list, although only waiting ones are needed.
+- **Done (ADR-056):** results come from daily figures plus the events since the last count, so they are still exact to the second. Handled triggers go after a week. Website events go after 13 months, as planned from the start; the results of a pop-up stay.
+- **Measured** (`docs/quality/tables-that-grow-wp46.md`): results 262 ms before, 4 to 29 ms now; over time 445 ms before, 2 to 17 now. Same figures as before in every comparison.
+- **Left out:** daily order totals. Measured: they would save nothing, and WP-44 removes the real cost.
+- **Owner step:** migration 183, **before** the merge. The old server runs unchanged with it.
+- **Not done:** customer events are still kept for good, because segments use the whole order history. Nothing measured on Railway.
+- **Next:** WP-47.
 
 ## 2026-12-29 · One large request can no longer use more than a gigabyte of memory (WP-31f)
 - **Why:** a journey, segment or pop-up design was checked for its limits only after zod had read all of it. Measured: a request under 1 MB from a signed-in shop user took up to 1.15 GB, and a very deep one answered 500.
@@ -26,6 +36,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Done:** (1) the SDK sends a no after a yes as a withdrawal, also for `Messign('consent', { action: 'set' })` in a shop's own code. (2) The bar and the window say "saved" only when the browser has exactly what was asked; otherwise "This could not be saved yet. You can try again."
 - **Why no test saw it:** the played server in the SDK and browser tests accepted everything. The browser test shop now uses the server's own rule (`consentTransition`).
 - **Cannot be repaired afterwards:** a no that was refused before this fix was not stored anywhere, so those visitors still count as "granted" until they save again.
+- **Seen on the iPhone, 2026-12-29, on messign.com:** Analytics unticked and saved; opened again, it is off and says "currently withdrawn". The two others stayed allowed.
 - No migration, no new setting. The server is unchanged.
 
 ## 2026-12-29 · The privacy window closes after saving, and works with the keyboard (PX-14)

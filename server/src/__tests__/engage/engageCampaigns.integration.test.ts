@@ -140,7 +140,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     spies.forEach((s) => s.mockRestore());
     await app?.close();
     await f?.teardown();
-  });
+  }, 300_000); // removing 150,000 customers takes over a minute on a busy machine
 
   // ---------------------------------------------------------------------------------------------------------------
   it('acceptance: sends a template to a segment once; only customers with consent are enrolled and the gate decides each message', async () => {
