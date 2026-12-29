@@ -23,6 +23,13 @@ describe.skipIf(!adminUrl)('engage foreign-key indexes (real Postgres)', () => {
   });
 
   it('the customer list and the check for open events have an index that fits them (WP-32, migration 176)', async () => {
+    // A shop with history: many handled events, a few open. On a shop with none, every index on the table costs about the
+    // same, and which one Postgres picks depends on what other test files left in this shared table.
+    await f.admin.query(
+      `INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at, status)
+       SELECT $1, gen_random_uuid(), now(), CASE WHEN n <= 3 THEN 'pending' ELSE 'done' END FROM generate_series(1, 20000) AS n`,
+      [f.A.organization.id]);
+    await f.admin.query('ANALYZE engage.trigger_outbox');
     const plan = async (text: string) => f.engage.withEngageTenant(f.A.organization.id, async (c) => {
       await c.query('SET LOCAL enable_seqscan = off'); await c.query('SET LOCAL enable_bitmapscan = off'); await c.query('SET LOCAL enable_sort = off');
       return (await c.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${text}`, [f.A.organization.id])).rows.map((r) => r['QUERY PLAN']).join('\n');
