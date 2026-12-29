@@ -242,16 +242,18 @@ describe.skipIf(!adminUrl)('tables that grow (real Postgres)', () => {
     const rows: Array<[string, string, string | null, boolean]> = [
       ['done', '8 days', '8 days', false], ['done', '8 days', '6 days', true], ['pending', '300 days', null, true], ['failed', '80 days', '80 days', true],
       ['failed', '92 days', '91 days', false], ['done', '30 days', '30 days', false], ['done', '1 day', '1 day', true]];
-    // Oldest first, as the ids of real rows are.
+    // Oldest first, as the ids of real rows are, and before the new rows of other tests: the cleanup stops at the first young piece.
+    let id = -1_000_000_000 + Math.floor(Math.random() * 1000) * 1000;
+    const first = String(id - 1);
     const age = (x: string) => Number(x.split(' ')[0]);
     const ids = new Map<string, boolean>();
     for (const [status, created, handled, stays] of [...rows].sort((a, b) => age(b[1]) - age(a[1]))) {
       const r = await f.admin.query<{ id: string }>(
-        `INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at, status, created_at, processed_at) VALUES ($1, gen_random_uuid(), now(), $2, now() - $3::interval, now() - $4::interval) RETURNING id`,
-        [org, status, created, handled]);
+        `INSERT INTO engage.trigger_outbox (organization_id, event_id, occurred_at, status, created_at, processed_at, id) VALUES ($1, gen_random_uuid(), now(), $2, now() - $3::interval, now() - $4::interval, $5) RETURNING id`,
+        [org, status, created, handled, id++]);
       ids.set(r.rows[0]!.id, stays);
     }
-    await runEngageCleanup({ piece: 2 });
+    await runEngageCleanup({ piece: 2, after: first });
     const left = (await f.admin.query<{ id: string }>(`SELECT id FROM engage.trigger_outbox WHERE organization_id = $1 ORDER BY id`, [org])).rows.map((r) => r.id);
     expect(left).toEqual([...ids].filter(([, stays]) => stays).map(([id]) => id));
     await expect(f.engage.withEngageTenant(org, (c) => c.query('DELETE FROM engage.trigger_outbox'))).rejects.toThrow(/permission denied/);

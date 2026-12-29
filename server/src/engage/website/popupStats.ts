@@ -189,7 +189,7 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
       [orgId, installationId, campaignId],
     );
 
-    const perVariantId = new Set(variantRows.rows.map((v) => v.id));
+    const ownVariants = new Set(variantRows.rows.map((v) => v.id));
     const perVariant = new Map<string, Bucket>();
     const bucketFor = (variantId: string | null): Bucket | null => {
       const key = variantId ?? primaryVariantId;
@@ -202,7 +202,7 @@ export async function getPopupCampaignStats(orgId: string, installationId: strin
       return bucket;
     };
     for (const row of events.rows) {
-      const bucket = bucketFor(perVariantId.has(row.variant_id) ? row.variant_id : null);
+      const bucket = bucketFor(ownVariants.has(row.variant_id) ? row.variant_id : null);
       if (!bucket) continue;
       addEvents(bucket, row);
     }

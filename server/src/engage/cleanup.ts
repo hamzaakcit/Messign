@@ -13,12 +13,12 @@ const TIME_LIMIT_MS = 5 * 60_000;
 
 export interface CleanupStats { triggers: number; keys: number; droppedMonth: string | null }
 
-export async function runEngageCleanup(opts: { piece?: number; timeLimitMs?: number } = {}): Promise<CleanupStats> {
+export async function runEngageCleanup(opts: { piece?: number; timeLimitMs?: number; /** Where to begin; real ids start at 1 (tests put old rows before them). */ after?: string } = {}): Promise<CleanupStats> {
   const piece = opts.piece ?? PIECE;
   const end = Date.now() + (opts.timeLimitMs ?? TIME_LIMIT_MS);
   const stats: CleanupStats = { triggers: 0, keys: 0, droppedMonth: null };
 
-  let after = '0';
+  let after = opts.after ?? '0';
   for (let more = true; more && Date.now() < end;) {
     const r = (await withEngageScheduler((c) => c.query<{ last_id: string; removed: number; more: boolean }>(
       'SELECT last_id, removed, more FROM engage.prune_trigger_outbox($1, $2)', [after, piece]))).rows[0]!;
