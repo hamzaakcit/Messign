@@ -27,6 +27,10 @@ const fs=require('fs');
       await page.locator('.support-list a').first().click();if(!page.url().includes('item=journey')||!await page.locator('.review-box').isVisible())throw Error(`${lang}/${width}: supporting journey`);
       if(width===1440){await page.goto(`${root}?lang=${lang}&role=${role}&case=return`);await page.locator('.appbar nav a:nth-child(2)').click();if(!page.url().includes('screen=projects')||await page.locator('.record-table a').count()!==2)throw Error(`${lang}: project route`);await page.screenshot({path:path.join(output,`projects-${lang}-1440.png`)});await page.locator('.record-table a').first().click();if(!page.url().includes('item=review')||!await page.locator('.review-box').isVisible())throw Error(`${lang}: project review route`)}
     }
+    if(width===390&&['crm','owner','social','admin'].includes(role)){
+      await page.addScriptTag({path:axePath});const violations=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}).then(r=>r.violations.map(v=>v.id)));
+      if(violations.length)throw Error(`${lang}/${role}/${width}: axe ${violations}`);
+    }
     if(role==='social'&&width===390){await page.locator('.folio .primary').click();if(!page.url().includes('screen=brief')||!await page.locator('#brief-value').textContent().then(v=>v.includes(copyText(lang,'social'))))throw Error(`${lang}: social brief handoff`);await page.screenshot({path:path.join(output,`social-brief-${lang}-390.png`),fullPage:true})}
     if(role==='admin'&&width===390){await page.locator('.folio .primary').click();if(!page.url().includes('screen=work')||!await page.locator('.detail .eyebrow').first().textContent().then(v=>v.includes('SETUP-01')))throw Error(`${lang}: admin record identity`)}
     if(role==='owner'&&width===1440){if(!await page.locator('.selected p').textContent().then(v=>v.includes(lang==='tr'?'siz hazır olduğunuzda':'when you are')))throw Error(`${lang}: review home shows prior line`);await page.locator('.folio .primary').click();await page.screenshot({path:path.join(output,`review-${lang}-owner-1440.png`)})}
@@ -36,6 +40,7 @@ const fs=require('fs');
     const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});await page.goto(`${root}?lang=${lang}&role=marketing&case=first`);await page.evaluate(()=>document.fonts.ready);
     if(await page.locator('.folio').count()||!await page.locator('.empty-folio').isVisible())throw Error(`${lang}/${width}: fake saved work on first use`);
     if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error(`${lang}/${width}: first-use overflow`);
+    if(width===390){await page.addScriptTag({path:axePath});const violations=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}).then(r=>r.violations.map(v=>v.id)));if(violations.length)throw Error(`${lang}/${width}: first-use axe ${violations}`)}
     await page.screenshot({path:path.join(output,`first-${lang}-${width}.png`),fullPage:width<=390});
     await page.locator('.composer button[type=submit]').click();if(!await page.locator('.prompt-error').isVisible()||await page.locator('#prompt').getAttribute('aria-invalid')!=='true')throw Error(`${lang}/${width}: empty brief validation`);
     await page.locator('.example').first().click();if(!await page.locator('#prompt').inputValue())throw Error(`${lang}/${width}: example not editable`);
@@ -51,6 +56,7 @@ const fs=require('fs');
     const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});await page.goto(`${root}?lang=${lang}&role=marketing&case=loading`);await page.evaluate(()=>document.fonts.ready);
     if(await page.locator('.folio,.empty-folio').count()||!await page.locator('.loading-folio').isVisible()||await page.locator('.composer button[type=submit]').isEnabled())throw Error(`${lang}/${width}: loading state claims work or allows action`);
     if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error(`${lang}/${width}: loading overflow`);
+    if(width===390){await page.addScriptTag({path:axePath});const violations=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}).then(r=>r.violations.map(v=>v.id)));if(violations.length)throw Error(`${lang}/${width}: loading axe ${violations}`)}
     await page.screenshot({path:path.join(output,`loading-${lang}-${width}.png`),fullPage:width<=390});await page.close();
   }
   for(const lang of ['en','tr']){
