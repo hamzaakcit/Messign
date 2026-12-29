@@ -77,13 +77,15 @@ describe.skipIf(!adminUrl)('journey results (real Postgres, HTTP)', () => {
       const edges = [-0.5, 0, 24, 72, 72 + 1 / 3600];
       for (const h of edges) rows.push({ p: p.id, at: new Date(enteredAt.getTime() + h * HOUR).toISOString(), total: '10' });
     }
-    if (rows.length) {
+    // No order lies in the future: ingest refuses it, and in the last days of a month its partition does not exist yet.
+    const placed = rows.filter((r) => new Date(r.at).getTime() <= Date.now());
+    if (placed.length) {
       await f.admin.query(
         `INSERT INTO engage.events (organization_id, profile_id, client_event_id, name, properties, occurred_at)
          SELECT $1, (x->>'p')::uuid, 'ord-' || gen_random_uuid(), 'order_completed', jsonb_build_object('order_id', gen_random_uuid()::text, 'total', x->>'total'), (x->>'at')::timestamptz
-           FROM jsonb_array_elements($2::jsonb) x`, [org, JSON.stringify(rows)]);
+           FROM jsonb_array_elements($2::jsonb) x`, [org, JSON.stringify(placed)]);
     }
-    return { t: { org, userId: t.admin.userId, admin: token(t.admin.authUserId, org), member: token(t.admin.authUserId, org) }, journeyId: journey.id, rows };
+    return { t: { org, userId: t.admin.userId, admin: token(t.admin.authUserId, org), member: token(t.admin.authUserId, org) }, journeyId: journey.id, rows: placed };
   }
 
   /** The numbers, computed one enrollment at a time from the raw rows (no SQL aggregation). */

@@ -330,7 +330,6 @@ const BAR_TEXT_MAX = 300;
 class BannerUI {
   private root: HTMLElement | null = null;
   private shadow: ShadowRoot | null = null;
-  private lastFocus: Element | null = null;
   private copy: BannerCopy;
   private busy = false;
 
@@ -428,7 +427,7 @@ class BannerUI {
     button.className = 'ms-fab';
     button.setAttribute('aria-label', this.copy.preferencesTitle);
     button.append(shieldIcon());
-    button.addEventListener('click', () => this.openPreferences(button));
+    button.addEventListener('click', () => this.openPreferences());
     return button;
   }
 
@@ -491,7 +490,7 @@ class BannerUI {
     preferences.setAttribute('data-kind', 'link');
     preferences.setAttribute('data-testid', 'ms-open-preferences');
     preferences.textContent = this.copy.openPreferences;
-    preferences.addEventListener('click', () => this.openPreferences(preferences));
+    preferences.addEventListener('click', () => this.openPreferences());
 
     row.append(acceptAll, rejectOptional, preferences);
 
@@ -570,11 +569,10 @@ class BannerUI {
     await this.runAndReflect(bar, { action: 'set', choices, policyVersion: this.policy.version }, this.copy.saving);
   }
 
-  private openPreferences(trigger: HTMLElement): void {
+  private openPreferences(): void {
     const shadow = this.shadow;
     const live = shadow?.getElementById('ms-live');
     if (!live) return;
-    this.lastFocus = trigger;
     // The bar or persistent control sits behind the dialog, at the same fixed
     // corner on small screens: hide it from paint, hit-testing, and the
     // accessibility tree rather than relying on stacking order alone.
@@ -583,7 +581,9 @@ class BannerUI {
     const panel = new PreferencesPanel(this.host, this.policy, this.copy, this.options.locale, () => {
       this.closePreferences();
       this.render();
-    });
+      // `render()` drew the button that opened the window again, or the persistent control in its place.
+      this.shadow?.querySelector<HTMLElement>('.ms-fab, [data-testid="ms-open-preferences"]')?.focus({ preventScroll: true });
+    }, () => this.render());
     const existing = shadow?.querySelector('.ms-overlay');
     existing?.remove();
     const overlay = panel.build();
@@ -605,7 +605,6 @@ class BannerUI {
       document.removeEventListener('keydown', this.trapKey, true);
       this.trapKey = null;
     }
-    if (this.lastFocus instanceof HTMLElement) this.lastFocus.focus();
   }
 }
 
@@ -620,6 +619,7 @@ class PreferencesPanel {
     private readonly copy: BannerCopy,
     private readonly locale: BannerLocale,
     private readonly onDone: () => void,
+    private readonly onSavedLate: () => void,
   ) {}
 
   private currentRecord(): ConsentRecord | null {
@@ -816,12 +816,22 @@ class PreferencesPanel {
     this.busy = false;
     const after = this.currentRecord();
     if (decisionOf(after, 'essential') === 'granted' && !after?.pending) {
+      if (!this.overlay?.isConnected) {
+        // Closed with Escape while this was saving: the bar behind it still asks.
+        this.onSavedLate();
+        return;
+      }
+      // Saved. Stays long enough to read, then closes by itself, as the bar does. Only the × works until then:
+      // "Close without saving" is no longer true.
       this.statusEl.textContent = this.copy.preferencesSaved;
       this.statusEl.setAttribute('data-tone', 'ok');
-    } else {
-      this.statusEl.textContent = this.copy.notSaved;
-      this.statusEl.setAttribute('data-tone', 'error');
+      const close = panel.querySelector<HTMLButtonElement>('.ms-close');
+      if (close) close.disabled = false;
+      setTimeout(() => { if (this.overlay?.isConnected) this.onDone(); }, SAVED_MS);
+      return;
     }
+    this.statusEl.textContent = this.copy.notSaved;
+    this.statusEl.setAttribute('data-tone', 'error');
     this.unlock(inputs, panel);
   }
 
@@ -846,20 +856,24 @@ class PreferencesPanel {
       return;
     }
     if (event.key !== 'Tab') return;
-    const focusable = panel.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])');
-    if (focusable.length === 0) return;
+    const focusable = panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
-    const activeInPanel = panel.contains(document.activeElement);
-    if (!activeInPanel) {
+    // `document.activeElement` is only the shadow host here; the element itself is known to the shadow root.
+    const active = (panel.getRootNode() as Document | ShadowRoot).activeElement;
+    if (!panel.contains(active)) {
       event.preventDefault();
       first.focus();
       return;
     }
-    if (!event.shiftKey && document.activeElement === last) {
+    if (!event.shiftKey && active === last) {
       event.preventDefault();
       first.focus();
-    } else if (event.shiftKey && document.activeElement === first) {
+    } else if (event.shiftKey && (active === first || active === panel)) {
       event.preventDefault();
       last.focus();
     }

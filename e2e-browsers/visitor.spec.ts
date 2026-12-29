@@ -48,6 +48,42 @@ test('the × of the privacy choices stays inside its window, also after scrollin
   await expect(panel).toBeHidden();
 });
 
+test('the privacy choices close by themselves once they are saved', async ({ page }) => {
+  await page.goto(shop.origin);
+  await page.evaluate(() => { (window as unknown as { Messign: (name: string, options: unknown) => void }).Messign('consentBanner', { locale: 'tr' }); });
+  await page.getByRole('button', { name: 'Tercihler' }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('checkbox').first().check();
+  await panel.getByRole('button', { name: 'Tercihleri kaydet' }).click();
+  await expect(panel.getByText('Tercihler kaydedildi.')).toBeInViewport({ ratio: 1 });
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Gizlilik tercihleri' })).toBeFocused();
+  expect(shop.calls.filter((c) => c.path === '/consent')).toHaveLength(1);
+});
+
+test('the keyboard reaches everything in the privacy choices, and stays inside', async ({ page, browserName, isMobile }) => {
+  test.skip(isMobile, 'a phone has no Tab key');
+  await page.goto(shop.origin);
+  await page.evaluate(() => { (window as unknown as { Messign: (name: string, options: unknown) => void }).Messign('consentBanner', { locale: 'tr' }); });
+  await page.getByRole('button', { name: 'Tercihler' }).click();
+  // Safari goes to buttons and boxes only with Option held, unless the visitor changed that setting.
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const focused = (): Promise<string> => page.evaluate(() => {
+    const el = document.querySelector('[data-messign-consent]')!.shadowRoot!.activeElement;
+    return el?.getAttribute('data-testid') ?? el?.className ?? 'outside';
+  });
+  const seen: string[] = [];
+  for (let i = 0; i < 12; i += 1) { await page.keyboard.press(tab); seen.push(await focused()); }
+  expect(seen).toContain('ms-category-essential');
+  expect(seen).toContain('ms-prefs-save');
+  expect(seen).not.toContain('outside');
+  expect(seen.filter((name) => name === 'ms-close').length).toBeGreaterThan(1);
+  // Backwards from the × comes the last button.
+  while (await focused() !== 'ms-close') await page.keyboard.press(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  expect(await focused()).toBe('ms-prefs-save');
+});
+
 test('a form in a pop-up can be filled in and sent', async ({ page }) => {
   const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => t.id === 'newsletter-signup')!;
   shop.campaign = { format: template.format, document: template.document };
