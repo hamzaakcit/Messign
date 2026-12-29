@@ -221,3 +221,8 @@ Set `localStorage.messign_debug = '1'` to print status logs. Logs include the si
 ## Cache
 
 A successful resolve can be reused for 30 seconds. A 403 can be reused for 5 seconds. A 401 is not cached. The cache is keyed by the page origin, the site-key prefix, and SDK major version. It is not proof that a later campaign may run. A stored test enrollment skips the cache and is sent on the next resolve. If `localStorage` is blocked, the SDK still calls resolve.
+
+## Request limits
+
+Every website has its own request limits, so another shop's traffic does not use them up (ADR-058). A refused request gets status 429 with `{ "code": "rate_limited" }` and a `Retry-After` header in seconds. The script shows nothing and needs nothing from the shop: it does not try again while the server asks it to wait more than 5 seconds, keeps refused events (up to 100) and sends them when the wait is over. `{ "code": "quota_exceeded" }` means the website's numbers for the day are used up; the page then sends no more events. A form that was refused asks the visitor to try again.
+

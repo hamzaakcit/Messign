@@ -12,6 +12,16 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Owner:** migration 184 before the merge; D-19 (g), a question for the legal check.
 - **Next:** back in stock and price drop need product data; PX-12 needs a shop's orders.
 
+## 2026-12-29 · One busy shop no longer uses up another's website requests (WP-47)
+- **Why:** the website limits were one number for every shop and each server process counted for itself. Also found: the per-address limits, and the general engage limit of 600 a minute per address, counted all shops together, so one shop could get another's visitors refused.
+- **Done (ADR-058):** counted in Redis, so a second process does not double them. Each website has its own counts, also per address. A large shop gets its own numbers from one variable. A refused request says how long to wait, and the script waits quietly instead of asking again every few seconds.
+- **Without Redis:** each process counts for itself with the same limits, as before. Nothing is refused because Redis is down.
+- **Numbers:** 600 page views a minute for every website. Raised where normal traffic would be refused: site checks 200,000 a day (was 20,000), consent saves 300 a minute (60), event calls 1,200 (600); per address events 300 (60).
+- **Owner step:** before a large shop goes live, set `ENGAGE_WEBSITE_SITE_PAGE_VIEWS=<installation id>=<page views a minute>` on Railway. No migration.
+- **Not done:** nothing measured on Railway. The server-wide flood guard (2,000 a minute per address) still counts all shops together.
+- **Remaining / next:** merge after the owner's yes.
+- **Blockers:** none.
+
 ## 2026-12-29 · Different people are counted, and returning visitors are known (after WP-46)
 - **Why:** "Unique impressions" was 0 on messign.com with 13 views. Nothing ever asked for a visitor id except turning on notifications. So unique views, "has been here before" and rules about viewed pages worked for push subscribers only.
 - **Done (ADR-057, the owner's decision):** whoever accepts analytics gets an anonymous visitor id with their first event. Whoever refuses gets none. The code from Website → Setup now also reports the visit (`Messign('page')`).

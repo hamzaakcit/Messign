@@ -14,7 +14,7 @@ import { markVerificationExpired } from './installations.js';
 import {
   allowPushConfigInstall, allowPushConfigIp, allowPushRenewInstall, allowPushRenewIp, allowPushStatusInstall, allowPushStatusIp,
   allowPushSubscribeInstall, allowPushSubscribeIp, allowPushUnsubscribeInstall, allowPushUnsubscribeIp,
-  clientIp, noteKeyFailure, pushSubscribeInstallDayLimit,
+  forSite, noteKeyFailure, pushSubscribeInstallDayLimit,
 } from './limits.js';
 import { issueRenewToken, verifyRenewToken } from './pushClickToken.js';
 import { isTimeZone } from './pushLimits.js';
@@ -215,17 +215,16 @@ async function resolveVisitorId(c: PoolClient, site: ResolvedSite, visitorToken:
 
 export async function handlePushConfig(req: Request, res: Response): Promise<void> {
   try {
-    const ip = clientIp(req);
-    if (!allowPushConfigIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushConfigIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
     const gate = await installationGate(site, { requireActive: true });
     if (gate) return void send(res, gate);
-    if (!allowPushConfigInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushConfigInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     if (await requestAudience(site, req) === 'none') return void send(res, testModeReply());
     const publicKey = await getOrCreateVapidPublicKey(site.organizationId, site.installationId);
     send(res, { status: 200, body: { publicKey, timeZone: true } }); // timeZone: this server takes one on subscribe; an older one refuses the request
@@ -254,22 +253,21 @@ export async function handlePushSubscribe(req: Request, res: Response): Promise<
 }
 
 async function serveSubscribe(req: Request, res: Response): Promise<void> {
-  const ip = clientIp(req);
-  if (!allowPushSubscribeIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+  if (!await allowPushSubscribeIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
   const parsed = parseSubscribePayload(req.body ?? {});
   if (!parsed) return void send(res, codeReply(400, 'Invalid request', 'invalid'));
 
   const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
   if (!site) {
-    if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
   }
   setWebsiteCors(res, site.origin);
 
   const gate = await installationGate(site, { requireActive: true });
   if (gate) return void send(res, gate);
-  if (!allowPushSubscribeInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+  if (!await allowPushSubscribeInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
   if (await requestAudience(site, req) === 'none') return void send(res, testModeReply());
 
   const hint = browserHint(req.header('user-agent'));
@@ -296,7 +294,7 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
     [site.installationId, endpointHash],
   );
   if (existing.rows.length === 0) {
-    const allowed = await consumePushSubscribeQuotaOn(c, site.organizationId, site.installationId, utcDay(), pushSubscribeInstallDayLimit());
+    const allowed = await consumePushSubscribeQuotaOn(c, site.organizationId, site.installationId, utcDay(), forSite(site.installationId, pushSubscribeInstallDayLimit()));
     if (!allowed) throw new PushFailure(429, 'Rate limit exceeded', 'quota_exceeded');
   }
 
@@ -334,20 +332,19 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
  */
 export async function handlePushRenew(req: Request, res: Response): Promise<void> {
   try {
-    const ip = clientIp(req);
-    if (!allowPushRenewIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushRenewIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const body: unknown = req.body;
     const secrets = isPlainObject(body) && Object.keys(body).length === 2 && 'token' in body ? parseSubscription(body.subscription) : null;
     if (!secrets) return void send(res, codeReply(400, 'Invalid request', 'invalid'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
     const gate = await installationGate(site, { requireActive: true });
     if (gate) return void send(res, gate);
-    if (!allowPushRenewInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushRenewInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const claims = verifyRenewToken((body as { token: unknown }).token);
     if (!claims || claims.organizationId !== site.organizationId) return void send(res, codeReply(403, 'Invalid token', 'invalid_token'));
 
@@ -398,13 +395,12 @@ async function recordRenewal(c: PoolClient, site: ResolvedSite, subscriptionId: 
 
 export async function handlePushUnsubscribe(req: Request, res: Response): Promise<void> {
   try {
-    const ip = clientIp(req);
-    if (!allowPushUnsubscribeIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushUnsubscribeIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const parsed = parseIdentifyPayload(req.body ?? {});
     if (!parsed) return void send(res, codeReply(400, 'Invalid request', 'invalid'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
@@ -412,7 +408,7 @@ export async function handlePushUnsubscribe(req: Request, res: Response): Promis
     // or unverified, the same way withdrawing consent always has to.
     const gate = await installationGate(site, { requireActive: false });
     if (gate) return void send(res, gate);
-    if (!allowPushUnsubscribeInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushUnsubscribeInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
     await withEngageTenant(site.organizationId, async (c) => {
       const visitorId = await resolveVisitorId(c, site, parsed.visitorToken);
@@ -439,19 +435,18 @@ export async function handlePushUnsubscribe(req: Request, res: Response): Promis
 
 export async function handlePushStatus(req: Request, res: Response): Promise<void> {
   try {
-    const ip = clientIp(req);
-    if (!allowPushStatusIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushStatusIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const parsed = parseStatusPayload(req.body ?? {});
     if (!parsed) return void send(res, codeReply(400, 'Invalid request', 'invalid'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
     const gate = await installationGate(site, { requireActive: true });
     if (gate) return void send(res, gate);
-    if (!allowPushStatusInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPushStatusInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
     const result = await withEngageTenant(site.organizationId, async (c) => {
       const visitorId = await resolveVisitorId(c, site, parsed.visitorToken);

@@ -12,7 +12,7 @@ Optional. A tenant that only sends email does not need this part. Everything is 
 | `ENGAGE_VAPID_SUBJECT` (an https address or `mailto:`) | No notification is sent |
 | `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` (this API's public address) | Notifications arrive, but clicks are not counted |
 
-Before a large shop goes live, set the request limits from its real traffic: `docs/quality/popup-push-security-review.md`, "Open", point 4.
+Every website may carry 600 page views a minute. Before a large shop goes live, ask for its busiest hour and set `ENGAGE_WEBSITE_SITE_PAGE_VIEWS=<installation id>=<page views a minute>` (several shops: separate them with commas). For a shop with 300,000 page views a day, 2400 is a good start. The installation id is the `installationId` in the answer to the site check (`/api/engage/website/v1/resolve`), seen in the browser's developer tools on the shop's page. See ADR-058.
 
 ## The steps (tenant admin, with whoever can edit the site)
 

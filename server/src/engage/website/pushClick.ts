@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { logInfo } from '../log.js';
 import { categoryGranted, publishedConsentVersion } from './consent.js';
-import { allowPushClickIp, allowPushReceiptIp, clientIp } from './limits.js';
+import { allowPushClickIp, allowPushReceiptIp } from './limits.js';
 import { verifyClickToken } from './pushClickToken.js';
 
 /**
@@ -38,7 +38,7 @@ export async function handlePushClick(req: Request, res: Response): Promise<void
   try {
     const body = req.body;
     const event = parseEvent(body && typeof body === 'object' ? (body as Record<string, unknown>).event : undefined);
-    if (!(event === 'click' ? allowPushClickIp : allowPushReceiptIp)(clientIp(req))) {
+    if (!await (event === 'click' ? allowPushClickIp : allowPushReceiptIp)(req, res)) {
       res.status(429).json({ ok: false });
       return;
     }

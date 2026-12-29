@@ -122,7 +122,7 @@ export function validateContent(raw: Omit<SendTestPushInput, 'subscriptionId'>):
 interface SubscriptionRow { visitor_id: string; client_consent_id: string | null; secret_ciphertext: Buffer; key_id: string; status: string }
 
 export async function sendTestPushNotification(orgId: string, installationId: string, raw: SendTestPushInput): Promise<TestSendResult> {
-  if (!allowPushTestSendInstall(installationId)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
+  if (!await allowPushTestSendInstall(orgId, installationId)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
   if (typeof raw.subscriptionId !== 'string' || !UUID_RE.test(raw.subscriptionId)) throw new WebsiteError(400, 'Invalid subscriptionId', 'invalid');
   const content = validateContent(raw);
 

@@ -58,7 +58,7 @@
 | WP-44 | Campaign start in the background: the audience is read once, a break in the middle finishes by itself, no cut at 100,000 customers (found by WP-32) | P2 | — | done (2026-12-29, ADR-055, `docs/quality/campaign-start-wp44.md`; migration 182 applied on the hosted database 2026-12-29) | A campaign to 150,000 customers starts in under a second for the person who presses the button, and reaches all of them |
 | WP-45 | Journey tick: several customers at once, and a fair share for each shop, as the dispatcher has (ADR-044; found by WP-32) | P1 | — | done (2026-12-27, ADR-052, `docs/quality/journey-tick-wp45.md`; needs migration 181) | A campaign to 83,000 customers does not delay another shop's cart reminder, and is through the tick in well under an hour with the database 1 ms away |
 | WP-46 | Tables that only grow: remove handled `trigger_outbox` rows, daily summaries for pop-up results and order totals, how long website events are kept (found by WP-32) | P2 | — | done (2026-12-29, ADR-056, `docs/quality/tables-that-grow-wp46.md`; needs migration 183 before the merge; daily order totals measured and left out) | Size and screen times stay level after a year of a large shop's events |
-| WP-47 | Website request limits per shop, counted across server processes (found by WP-32) | P2 | — | proposed | A large shop has its own numbers; a second server process does not double them |
+| WP-47 | Website request limits per shop, counted across server processes (found by WP-32) | P2 | — | in review (2026-12-29, ADR-058; no migration; a large shop's numbers are an owner step) | A large shop has its own numbers; a second server process does not double them |
 
 ## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)
 

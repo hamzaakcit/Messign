@@ -274,7 +274,7 @@ const styleAddresses = (html: string, base: string): string[] => {
 
 export async function readBrandLook(orgId: string, installationId: string): Promise<BrandProposal> {
   const origin = await withEngageTenant(orgId, (c) => loadInstallationOrigin(c, orgId, installationId));
-  if (!allowBrandRead(installationId)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
+  if (!await allowBrandRead(installationId)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
   const { fetch, resolver } = brandReaderDeps;
   const page = await fetch(`${origin}/`, { maxBytes: PAGE_MAX, accept: 'text/html', resolver });
   if ('error' in page) {
