@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · The privacy window closes after saving, and works with the keyboard (PX-14)
+- **Why:** seen on the iPhone. After "Save preferences" the window said "Preferences saved." but stayed open, with "Close without saving" and "(currently unset)" still in it.
+- **Done:** (1) After a save that worked, the window shows "Preferences saved." for 1.5 seconds and closes by itself, as the bar does. When the save fails, or Essential is not ticked and nothing is saved, it stays open as before. (2) A visitor who closed the window with Escape while it was still saving is no longer asked again by the bar.
+- **Found and fixed:** with a keyboard, Tab never left the × of this window, so nobody could tick a choice or save without a mouse or a finger. Now Tab goes through everything in the window, in both directions, and stays inside. After closing, the keyboard is on the privacy button again.
+- **Tests:** two new checks, in the engines of Chrome, Firefox and Safari; the first also at phone sizes (`npm run test:browsers`).
+- **Not seen yet** on a real phone.
+- No migration, no new setting.
+
 ## 2026-12-29 · The wait after "Allow" (PX-14)
 - **Measured:** on the slow try the server saved the subscription 8.6 seconds after it created the visitor; an hour before, 1.6 seconds. Our server's own answers take about 0.35 seconds each. So the long part was on the phone's side: starting the worker, Apple's push service, or the connection. Which of the three is not known, and it is not ours to shorten.
 - **Done:** (1) after the yes, the button says "Turning on…" ("Açılıyor…") until it is done. (2) The steps that do not need each other now run at the same time: 1.85 → 1.48 seconds for our own part, with a played push service and 0.35 seconds per answer. (3) The subscription also reaches the server when the visitor leaves at that moment. Before, only the browser could know of it, and no pop-up offered notifications again.

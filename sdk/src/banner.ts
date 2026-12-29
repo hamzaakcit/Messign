@@ -856,20 +856,24 @@ class PreferencesPanel {
       return;
     }
     if (event.key !== 'Tab') return;
-    const focusable = panel.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])');
-    if (focusable.length === 0) return;
+    const focusable = panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
-    const activeInPanel = panel.contains(document.activeElement);
-    if (!activeInPanel) {
+    // `document.activeElement` is only the shadow host here; the element itself is known to the shadow root.
+    const active = (panel.getRootNode() as Document | ShadowRoot).activeElement;
+    if (!panel.contains(active)) {
       event.preventDefault();
       first.focus();
       return;
     }
-    if (!event.shiftKey && document.activeElement === last) {
+    if (!event.shiftKey && active === last) {
       event.preventDefault();
       first.focus();
-    } else if (event.shiftKey && document.activeElement === first) {
+    } else if (event.shiftKey && (active === first || active === panel)) {
       event.preventDefault();
       last.focus();
     }
