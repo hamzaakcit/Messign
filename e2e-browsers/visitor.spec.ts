@@ -61,6 +61,25 @@ test('the privacy choices close by themselves once they are saved', async ({ pag
   expect(shop.calls.filter((c) => c.path === '/consent')).toHaveLength(1);
 });
 
+test('a choice that was allowed can be refused again', async ({ page }) => {
+  await page.goto(shop.origin);
+  await page.evaluate(() => { (window as unknown as { Messign: (name: string, options: unknown) => void }).Messign('consentBanner', { locale: 'tr' }); });
+  await page.getByRole('button', { name: 'Tümünü kabul et' }).click();
+  const panel = page.getByRole('dialog');
+  const analytics = panel.getByTestId('ms-category-analytics');
+  for (const allowed of [false, true, false]) {
+    await page.getByRole('button', { name: 'Gizlilik tercihleri' }).click();
+    await analytics.setChecked(allowed);
+    await panel.getByRole('button', { name: 'Tercihleri kaydet' }).click();
+    await expect(panel.getByText('Tercihler kaydedildi.')).toBeVisible();
+    await expect(panel).toBeHidden();
+    expect([...shop.decisions.values()].map((d) => [d.get('essential'), d.get('analytics'), d.get('website_marketing')]))
+      .toEqual([['granted', allowed ? 'granted' : 'withdrawn', 'granted']]);
+  }
+  await page.getByRole('button', { name: 'Gizlilik tercihleri' }).click();
+  await expect(analytics).not.toBeChecked();
+});
+
 test('the keyboard reaches everything in the privacy choices, and stays inside', async ({ page, browserName, isMobile }) => {
   test.skip(isMobile, 'a phone has no Tab key');
   await page.goto(shop.origin);

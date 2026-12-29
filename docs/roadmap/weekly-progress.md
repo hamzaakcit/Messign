@@ -2,13 +2,21 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · A choice that was allowed can be refused again (PX-14)
+- **Found on the iPhone:** after a yes to Analytics, unticking it and saving said "Preferences saved.", but the choice stayed "granted", in the browser and on the server. The same for Website marketing and Personalization. Only withdrawing Essential, which removes everything, worked. The fault is as old as the privacy window.
+- **Cause:** the server takes `denied` only for a choice that was never allowed; a no after a yes must be `withdrawn`. The SDK always sent `denied`, the server refused the whole save (`invalid_transition`), and the window only looked at Essential before it said "saved".
+- **Done:** (1) the SDK sends a no after a yes as a withdrawal, also for `Messign('consent', { action: 'set' })` in a shop's own code. (2) The bar and the window say "saved" only when the browser has exactly what was asked; otherwise "This could not be saved yet. You can try again."
+- **Why no test saw it:** the played server in the SDK and browser tests accepted everything. The browser test shop now uses the server's own rule (`consentTransition`).
+- **Cannot be repaired afterwards:** a no that was refused before this fix was not stored anywhere, so those visitors still count as "granted" until they save again.
+- No migration, no new setting. The server is unchanged.
+
 ## 2026-12-29 · The privacy window closes after saving, and works with the keyboard (PX-14)
 - **Why:** seen on the iPhone. After "Save preferences" the window said "Preferences saved." but stayed open, with "Close without saving" and "(currently unset)" still in it.
 - **Done:** (1) After a save that worked, the window shows "Preferences saved." for 1.5 seconds and closes by itself, as the bar does. When the save fails, or Essential is not ticked and nothing is saved, it stays open as before. (2) A visitor who closed the window with Escape while it was still saving is no longer asked again by the bar.
 - **Found and fixed:** with a keyboard, Tab never left the × of this window, so nobody could tick a choice or save without a mouse or a finger. Now Tab goes through everything in the window, in both directions, and stays inside. After closing, the keyboard is on the privacy button again.
 - **Tests:** two new checks, in the engines of Chrome, Firefox and Safari; the first also at phone sizes (`npm run test:browsers`).
 - **Also fixed, a test only:** `engageJourneyAnalytics` wrote orders up to three days in the future and failed in the last days of every month ("no partition of relation events"). Production is not affected: the partition job makes the next month's partition two days ahead.
-- **Not seen yet** on a real phone.
+- **Seen on the iPhone, 2026-12-29:** "Preferences saved.", then the window closed by itself. The same check found the fault in the entry above.
 - No migration, no new setting.
 
 ## 2026-12-29 · The new public pages can be found in search

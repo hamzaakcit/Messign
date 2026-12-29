@@ -309,6 +309,28 @@ describe('website consent command', () => {
     expect(stored(page, CONSENT_KEY)?.receiptId).toBeNull();
   });
 
+  it('sends a no after a yes as a withdrawal, and a first no as a refusal', async () => {
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === POLICY) return json(200, { ...policy(), categories: ['essential', 'analytics', 'personalization'] });
+      return json(200, { receiptId: RECEIPT, recordedAt: EXPIRES });
+    });
+    init(page);
+    await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+    const set = async (analytics: string, personalization: string, sent: number): Promise<unknown> => {
+      messign(page.window)('consent', { action: 'set', choices: [
+        { category: 'essential', decision: 'granted' }, { category: 'analytics', decision: analytics }, { category: 'personalization', decision: personalization }] });
+      await until(() => page.calls.filter((call) => pathOf(call) === CONSENT).length === sent && stored(page, CONSENT_KEY)?.pending === null);
+      return stored(page, CONSENT_KEY)?.decisions;
+    };
+    expect(await set('granted', 'denied', 1)).toEqual({ essential: 'granted', analytics: 'granted', personalization: 'denied' });
+    expect(await set('denied', 'denied', 2)).toEqual({ essential: 'granted', analytics: 'withdrawn', personalization: 'denied' });
+    expect(await set('denied', 'granted', 3)).toEqual({ essential: 'granted', analytics: 'withdrawn', personalization: 'granted' });
+    expect(await set('granted', 'granted', 4)).toEqual({ essential: 'granted', analytics: 'granted', personalization: 'granted' });
+    const sent = page.calls.filter((call) => pathOf(call) === CONSENT).map((call) => (bodyOf(call).choices as Array<{ category: string; decision: string }>).find((c) => c.category === 'analytics')!.decision);
+    expect(sent).toEqual(['granted', 'withdrawn', 'withdrawn', 'granted']);
+  });
+
   it('shares one consent lock across tabs and hears a storage event', async () => {
     const storage = memoryStorage();
     const names: string[] = [];

@@ -1664,7 +1664,7 @@ function denyEssential(key: string, version: number): void {
   debug('consent', { result: 'denied', version });
 }
 
-async function submitChoices(siteKey: string, key: string, policy: ConsentPolicyBody, choices: ConsentChoice[]): Promise<void> {
+async function submitChoices(siteKey: string, key: string, policy: ConsentPolicyBody, asked: ConsentChoice[]): Promise<void> {
   if (!store()) {
     debug('consent', { result: 'unavailable' });
     return;
@@ -1674,7 +1674,8 @@ async function submitChoices(siteKey: string, key: string, policy: ConsentPolicy
     debug('consent', { result: 'unavailable' });
     return;
   }
-  let record = slot.kind === 'record' ? alignConsent(slot.record, policy.version) : null;
+  const record = slot.kind === 'record' ? alignConsent(slot.record, policy.version) : null;
+  const choices = asRecorded(record?.decisions ?? {}, asked);
   if (record?.pending && record.pending.policyVersion === policy.version) {
     if (!sameChoices(record.pending.choices, choices)) debug('consent', { result: 'pending' });
     await sendConsent(siteKey, key, record);
@@ -1850,6 +1851,17 @@ function acceptedChoices(
   return [...choices]
     .map((choice) => ({ category: choice.category as ConsentChoice['category'], decision: choice.decision }))
     .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+}
+
+/**
+ * A no after a yes is a withdrawal. The server accepts `denied` only for a category that was never allowed, and refuses
+ * the whole submission otherwise, so the yes would stay.
+ */
+function asRecorded(decisions: ConsentDecisions, choices: ConsentChoice[]): ConsentChoice[] {
+  return choices.map((choice) => {
+    const before = decisions[choice.category];
+    return choice.decision === 'denied' && (before === 'granted' || before === 'withdrawn') ? { ...choice, decision: 'withdrawn' } : choice;
+  });
 }
 
 function sameChoices(left: ConsentChoice[], right: ConsentChoice[]): boolean {
