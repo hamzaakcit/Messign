@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { withOriginLookup } from '../db.js';
 import { logError } from '../log.js';
 import { processWebsiteEnvironment } from './environment.js';
-import { allowOptionsIp, clientIp } from './limits.js';
+import { allowOptionsIp } from './limits.js';
 
 export const WEBSITE_RESOLVE_PATH = '/api/engage/website/v1/resolve';
 export const WEBSITE_VISITORS_PATH = '/api/engage/website/v1/visitors';
@@ -65,6 +65,8 @@ export function setWebsiteCors(res: Response, origin: string): void {
   res.setHeader('Vary', 'Origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Cache-Control', 'no-store');
+  // Without this a shop's page cannot read how long a refused request should wait.
+  res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
 }
 
 /**
@@ -79,7 +81,7 @@ export function setWebsiteCors(res: Response, origin: string): void {
  * flipping one already-sent notification's own send row to "clicked" exactly once (architecture doc §16).
  */
 async function handlePushClickPreflight(req: Request, res: Response): Promise<void> {
-  if (!allowOptionsIp(clientIp(req))) {
+  if (!await allowOptionsIp(req, res)) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(429).end();
     return;
@@ -104,7 +106,7 @@ export async function handleWebsitePreflight(req: Request, res: Response): Promi
       res.status(204).end();
       return;
     }
-    if (!allowOptionsIp(clientIp(req))) {
+    if (!await allowOptionsIp(req, res)) {
       res.setHeader('Cache-Control', 'no-store');
       res.status(429).end();
       return;

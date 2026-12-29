@@ -381,3 +381,57 @@ describe('website events (Messign track/page)', () => {
     expect(page.calls.some((call) => pathOf(call) === POLICY)).toBe(false);
   });
 });
+
+describe('a request the server refused for its limit (WP-47)', () => {
+  const refused = (code: string, retryAfter?: string): Response => ({
+    ...json(429, { error: 'Rate limit exceeded', code }),
+    headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? retryAfter ?? null : null) },
+  } as unknown as Response);
+  const accepted = (call: Call): Response => json(200, { results: (bodyOf(call).events as Array<{ clientEventId: string }>).map((event) => ({ clientEventId: event.clientEventId, accepted: true })) });
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+  async function shop(events: (call: Call, n: number) => Response): Promise<{ page: Page; sent: () => Call[] }> {
+    let n = 0;
+    const page = open((call) => {
+      if (pathOf(call) === RESOLVE) return json(200, NONE);
+      if (pathOf(call) === POLICY) return json(200, policy());
+      // No visitor here (ADR-057 asks for one with the first event): this is about the event calls.
+      if (pathOf(call) === VISITORS) return json(403, { error: 'Consent is required', code: 'consent_required' });
+      n += 1;
+      return events(call, n);
+    });
+    grantConsent(page);
+    init(page);
+    await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+    return { page, sent: () => page.calls.filter((call) => pathOf(call) === EVENTS) };
+  }
+
+  it('keeps the events and sends them when the window is open again, not before', async () => {
+    const { page, sent } = await shop((call, n) => (n === 1 ? refused('rate_limited', '6') : accepted(call)));
+    messign(page.window)('track', { name: 'click' });
+    await until(() => sent().length === 1);
+    const first = Date.now();
+    await pause(4500);
+    expect(sent()).toHaveLength(1);
+    await until(() => sent().length === 2);
+    expect(Date.now() - first).toBeGreaterThanOrEqual(5900);
+    expect(bodyOf(sent()[1]!).events).toEqual(bodyOf(sent()[0]!).events);
+  }, 20_000);
+
+  it('stops sending for this page when the website\'s events for the day are used up', async () => {
+    const { page, sent } = await shop(() => refused('quota_exceeded'));
+    messign(page.window)('track', { name: 'click' });
+    await until(() => sent().length === 1);
+    messign(page.window)('track', { name: 'search' });
+    await pause(2600);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('does not try the site check again within a window that stays closed', async () => {
+    const page = open(() => refused('rate_limited', '30'));
+    init(page);
+    await until(() => page.calls.length > 0);
+    await pause(700);
+    expect(page.calls).toHaveLength(1);
+  });
+});

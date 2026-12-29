@@ -12,7 +12,7 @@ import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
 import {
   allowVisitorCreateInstall, allowVisitorCreateIp, allowVisitorValidateInstall, allowVisitorValidateIp,
-  clientIp, noteKeyFailure, visitorInstallDayLimit,
+  forSite, noteKeyFailure, visitorInstallDayLimit,
 } from './limits.js';
 import { consumeVisitorQuotaOn, utcDay } from './quota.js';
 import { setWebsiteCors } from './publicCors.js';
@@ -161,18 +161,17 @@ export async function handleWebsiteVisitor(req: Request, res: Response): Promise
 }
 
 async function serveVisitor(req: Request, res: Response): Promise<void> {
-  const ip = clientIp(req);
   const parsed = parseBody(req.body ?? {});
   if (!parsed) {
-    if (!allowVisitorCreateIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowVisitorCreateIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     return void send(res, codeReply(400, 'Invalid request', 'invalid'));
   }
-  const ipAllowed = parsed.kind === 'create' ? allowVisitorCreateIp(ip) : allowVisitorValidateIp(ip);
+  const ipAllowed = parsed.kind === 'create' ? await allowVisitorCreateIp(req, res) : await allowVisitorValidateIp(req, res);
   if (!ipAllowed) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
   const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
   if (!site) {
-    if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
   }
   setWebsiteCors(res, site.origin);
@@ -181,8 +180,8 @@ async function serveVisitor(req: Request, res: Response): Promise<void> {
   if (gate) return void send(res, gate);
 
   const minuteOk = parsed.kind === 'create'
-    ? allowVisitorCreateInstall(site.installationId)
-    : allowVisitorValidateInstall(site.installationId);
+    ? await allowVisitorCreateInstall(site.installationId, res)
+    : await allowVisitorValidateInstall(site.installationId, res);
   if (!minuteOk) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
   try {
@@ -246,7 +245,7 @@ async function createOrRecover(site: ResolvedSite, creationId: string, receiptId
       const minted = mint(site);
       const inserted = await tryInsert(c, site, creationId, minted, binding);
       if (inserted === 'inserted') {
-        const allowed = await consumeVisitorQuotaOn(c, site.organizationId, site.installationId, utcDay(), visitorDailyCreateLimit());
+        const allowed = await consumeVisitorQuotaOn(c, site.organizationId, site.installationId, utcDay(), forSite(site.installationId, visitorDailyCreateLimit()));
         if (!allowed) throw new VisitorQuotaError();
         const stored = await lockByCreation(c, site, creationId);
         if (!stored) return codeReply(500, 'Request failed', 'error');

@@ -6,7 +6,7 @@ import { startPopupJourneys } from '../journeys/popupJourney.js';
 import { normalizeEmail, normalizePhone, recordConsentOn, upsertProfileOn } from '../profiles.js';
 import { WebsiteError } from './errors.js';
 import { consumePopupLeadQuotaOn, utcDay } from './quota.js';
-import { popupLeadInstallDayLimit } from './limits.js';
+import { forSite, popupLeadInstallDayLimit } from './limits.js';
 import { CONSENT_CATEGORIES, validatePopupDesign, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 
 /**
@@ -263,7 +263,7 @@ export async function recordPopupLead(
     const existing = await saved();
     if (existing) return { leadId: existing, created: false, started: false };
 
-    const allowed = await consumePopupLeadQuotaOn(c, orgId, installationId, utcDay(), popupLeadInstallDayLimit());
+    const allowed = await consumePopupLeadQuotaOn(c, orgId, installationId, utcDay(), forSite(installationId, popupLeadInstallDayLimit()));
     if (!allowed) throw new WebsiteError(429, 'Daily lead limit reached for this installation', 'quota_exceeded');
 
     const profileId = await matchOrCreateProfile(c, orgId, validated.email, validated.phone);

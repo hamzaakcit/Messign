@@ -4,7 +4,7 @@ import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
-import { allowInstallMinute, allowResolveIp, clientIp, noteKeyFailure, resolveInstallDayLimit } from './limits.js';
+import { allowInstallMinute, allowResolveIp, forSite, noteKeyFailure, resolveInstallDayLimit } from './limits.js';
 import { consumeResolveQuota, utcDay } from './quota.js';
 import { setWebsiteCors } from './publicCors.js';
 import { authenticateSiteKey } from './authenticate.js';
@@ -37,8 +37,7 @@ export async function handleWebsiteResolve(req: Request, res: Response): Promise
 }
 
 async function resolveWebsite(req: Request, res: Response): Promise<void> {
-  const ip = clientIp(req);
-  if (!allowResolveIp(ip)) {
+  if (!await allowResolveIp(req, res)) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(429).json({ error: 'Rate limit exceeded' });
     return;
@@ -51,7 +50,7 @@ async function resolveWebsite(req: Request, res: Response): Promise<void> {
   }
   const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
   if (!site) {
-    if (!noteKeyFailure(ip)) {
+    if (!await noteKeyFailure(req, res)) {
       res.setHeader('Cache-Control', 'no-store');
       res.status(429).json({ error: 'Rate limit exceeded' });
       return;
@@ -90,11 +89,11 @@ async function resolveWebsite(req: Request, res: Response): Promise<void> {
     res.status(403).json({ error: 'Domain verification is not current', code });
     return;
   }
-  if (!allowInstallMinute(site.installationId)) {
+  if (!await allowInstallMinute(site.installationId, res)) {
     res.status(429).json({ error: 'Rate limit exceeded', code: 'rate_limited' });
     return;
   }
-  const allowed = await consumeResolveQuota(site.organizationId, site.installationId, utcDay(now), resolveInstallDayLimit());
+  const allowed = await consumeResolveQuota(site.organizationId, site.installationId, utcDay(now), forSite(site.installationId, resolveInstallDayLimit()));
   if (!allowed) {
     logInfo('website resolve', { installationId: site.installationId, result: 'quota' });
     res.status(429).json({ error: 'Rate limit exceeded', code: 'quota_exceeded' });
