@@ -498,3 +498,19 @@ The selected Paper direction is presented as a cohesive Home → Editor → save
 ## Sprint 06 owner visual decision · 2026-12-29
 
 The founder's “devam” accepted the presented Artifact Desk / Paper final visual direction baseline and authorized Sprint 07 design. This is not a claim that physical devices, native screen readers, real zoom, representative tenant assets or independent comprehension were tested. The selected candidate and its caveats are preserved in `evidence/sprint-06/refine/study/decision-desk-v2/SPRINT_06_FINAL_BASELINE_CANDIDATE.md`. Production UI and merge remain untouched.
+
+## Sprint 07 Lucy Home candidate · 2026-12-29
+
+The selected Paper system now extends to a Lucy-first Home in an isolated prototype. EN/TR desktop and mobile captures include a returning marketing desk, first use, loading, owner review, CRM journey, social and administrator blocked states, brief handoff and record access. The photo remains a fictional Sprint 06 fixture. A 320 px Resume action is close to the viewport edge; tenant content, native assistive technology, physical devices, actual browser zoom and participant comprehension remain unverified. The source, selected captures and candid assessment are in `evidence/sprint-07/home/SPRINT_07_DESIGN_REVIEW.md`. This is ready for owner critique, not acceptance or production implementation.
+
+## Sprint 07 Home refinement · 2026-12-29
+
+The owner candidate gained a visible mobile Projects path and a no-photo artifact state. Projects follows the previewed role and shows no invented work in first-use/loading states. The no-photo state retains task identity and explicitly says the campaign image is unavailable. Fresh EN/TR captures from the refined source are in `evidence/sprint-07/home/captures/refinement/`; the original candidate captures remain historical. The 320 px first screen still places Resume close to the fold, and the typographic no-photo treatment needs varied tenant-content review. This is a refinement for owner critique, not final visual acceptance.
+
+## Sprint 07 compact mobile review · 2026-12-29
+
+The 320 px email card was simplified without removing the exact selected sentence or Lucy's evidence note. The English and Turkish action controls now clear the emulated 844 px viewport by at least 50 px. The previous and compact views are compared in the review PDF, with six current EN/TR screenshots in `evidence/sprint-07/home/captures/compact/`. CRM, social and setup descriptions remain because they explain distinct work. This does not settle real content variability or native device/accessibility behavior. Sprint 07 owner approval remains open.
+
+## Sprint 07 all-role 320 px review · 2026-12-29
+
+A visual pass on CRM, social and administrator cards found the administrator's illustration paragraph clipped after the first compaction. The paragraph is hidden only inside the 320 px artwork; its warning stays readable in the selected-content area. CRM's English evidence note keeps the test and uncertainty limits in two lines. All six EN/TR role actions have at least 50 px beneath them in the emulated first viewport. The current source and `captures/compact/` are ready for owner critique. This does not prove physical devices, native accessibility or the behavior of real tenant content. No Sprint 07 visual approval is recorded.

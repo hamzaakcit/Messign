@@ -405,3 +405,19 @@ The selected Artifact Desk / Paper prototype received a closing quality pass. Bl
 ## Sprint 06 visual baseline accepted; Sprint 07 design authorized · 2026-12-29
 
 The founder replied “devam” to the explicit Sprint 06 baseline acceptance and Sprint 07 transition request. Artifact Desk / Paper is accepted as the visual direction baseline with the final candidate's evidence limits. Sprint 07 Lucy Home design may begin in an isolated branch. This does not approve production integration, PR merge, execution or deployment. Native accessibility and physical-device checks remain open for later quality gates.
+
+## Sprint 07 Lucy Home design candidate · 2026-12-29
+
+An isolated Artifact Desk / Paper Lucy Home candidate covers six roles, English and Turkish, returning, first-use, loading and blocked states, a correctable brief context, and direct project and operational record access. Browser checks covered 60 returning-role layouts, six first-use brief paths, six loading previews, keyboard/context focus, selected axe checks, and local font loading. The detail handoff stops before editor changes; no tenant data, AI, persistence, approval, sending or publishing is claimed. The owner report is `planning/SPRINT_07_EXECUTIVE_REPORT.md`, with source and visual evidence in `evidence/sprint-07/home/`. The Sprint 07 owner gate remains open; Sprint 08 and production implementation have not started.
+
+## Sprint 07 Home refinement · 2026-12-29
+
+The isolated design candidate now exposes Projects on returning mobile Home, uses role- and state-specific synthetic project rows, and shows a labeled typographic artifact when a campaign image is unavailable. Twelve fresh EN/TR 1440/390/320 and no-photo/project frames are in `evidence/sprint-07/home/captures/refinement/`. Browser QA again passed 60 returning layouts, six first-use paths, six loading states and selected axe and keyboard checks; it also checked the mobile Projects route and fallback/locale continuity. The first mobile screen remains dense, and real tenant, device, screen-reader and comprehension checks remain open. Sprint 07 visual acceptance is not recorded; Sprint 08 and production integration remain paused.
+
+## Sprint 07 compact 320 px pass · 2026-12-29
+
+The isolated Lucy Home email card now uses a shorter visual strip and omits a redundant introductory sentence at 320 px. The selected line, Lucy evidence, next step and action remain. EN/TR marketing, owner and no-photo frames are in `evidence/sprint-07/home/captures/compact/`. Browser QA passed 60 returning layouts, six first-use paths, six loading views and selected axe/keyboard checks. The English email action ends at 782 px and Turkish at 761 px in an 844 px emulated viewport; the new check requires at least 50 px below it. Other roles, physical-device behavior, screen reader and representative tenant content remain open. Sprint 07 owner visual acceptance, Sprint 08, production integration and merge remain paused.
+
+## Sprint 07 all-role narrow-screen closure candidate · 2026-12-29
+
+The 320 px compact treatment was checked across all six provisional roles in English and Turkish. CRM's English signal copy is shorter without suggesting a confirmed outcome; non-email artwork is shorter while its decision text remains. A repeated administrator illustration caption was removed from the narrow artwork after visual inspection caught clipping; the same caveat remains in the card. All twelve emulated first actions clear the 844 px viewport by at least 50 px. Twelve current role/fallback captures are in `evidence/sprint-07/home/captures/compact/`. The full prototype QA passed again. This is design evidence only; native device/screen reader and tenant-content review remain open, as does owner visual acceptance. Sprint 08 and production integration remain paused.
