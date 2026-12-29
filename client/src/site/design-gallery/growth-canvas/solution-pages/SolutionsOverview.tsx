@@ -1,9 +1,10 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useHref, useTitle } from '../experience/parts';
+import { useHref } from '../experience/parts';
 import { MessageView, pictureAlt } from './MessageView';
 import { playFor, SectorSwitch, SolutionClose, SolutionHero, useSector, useSolutionCopy } from './SolutionParts';
 import { goals, industryPlays, sectorArt, sectorExample, withSector } from './sectors';
+import { useSiteMeta } from '../../../ui';
 
 const teamPages = ['engagement', 'automation', 'enterprise'] as const;
 
@@ -18,7 +19,7 @@ export function SolutionsOverview() {
   const plays = industryPlays[sector].map((id) => playFor(t, id, sector));
   const page = href(sector);
   const example = href('experienceEmail');
-  useTitle(`${overview.title} | Messign`);
+  useSiteMeta(`${overview.title} | Messign`, overview.lede);
 
   return <div className="gc-pp gc-sl">
     <SolutionHero kicker={overview.kicker} headline={overview.headline} lede={overview.lede}

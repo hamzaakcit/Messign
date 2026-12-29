@@ -6,8 +6,9 @@ import { days, logText, WeekLog } from '../product/JourneyDemo';
 import { journeyCopy } from '../product/journeyCopy';
 import { journeyKinds, journeyLog, lastDay, messagesIn, waits } from '../product/journeyExample';
 import { experienceCopy } from './experienceCopy';
-import { ExperiencePage, FactCard, useHref, useTitle } from './parts';
+import { ExperiencePage, FactCard, useHref } from './parts';
 import { readJourney, withJourney } from './samples';
+import { useSiteMeta } from '../../../ui';
 
 const dayTime = 900;
 const nothing = { orderedOn: null, unsubscribedOn: null };
@@ -31,7 +32,7 @@ function Machine({ lang, search }: { lang: 'en' | 'tr'; search: string }) {
   const [playing, setPlaying] = useState(false);
   const [acts, setActs] = useState<{ orderedOn: number | null; unsubscribedOn: number | null }>(nothing);
 
-  useTitle(m.title);
+  useSiteMeta(m.title, m.lede);
 
   // Runs only after a press, and stops at the end of the week.
   useEffect(() => {

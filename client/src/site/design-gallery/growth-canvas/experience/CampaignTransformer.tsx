@@ -6,7 +6,8 @@ import { channelArt, runner } from '../media';
 import { smsCount } from '../product/smsExample';
 import { demosCopy } from './demosCopy';
 import { experienceCopy } from './experienceCopy';
-import { ExperiencePage, FactCard, useHref, useTitle } from './parts';
+import { ExperiencePage, FactCard, useHref } from './parts';
+import { useSiteMeta } from '../../../ui';
 import './experienceDemos.css';
 
 export const transformerChannels = ['email', 'whatsapp', 'sms', 'push'] as const;
@@ -59,7 +60,7 @@ function Transformer({ lang }: { lang: 'en' | 'tr' }) {
   const [percent, setPercent] = useState<typeof offers[number]>(15);
   const [name, setName] = useState(c.sampleName);
   const box = useMorph(channel);
-  useTitle(c.title);
+  useSiteMeta(c.title, c.lede);
 
   const { from, subject, headline, body, action, foot, changes, owner } = c.channels[channel];
   const who = name.trim();

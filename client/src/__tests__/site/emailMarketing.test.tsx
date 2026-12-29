@@ -46,13 +46,14 @@ const panel = (container: HTMLElement) => container.querySelector<HTMLElement>('
 describe.each(['en', 'tr'] as const)('Email Marketing page (%s)', (lang) => {
   const t = names[lang];
 
-  it('has the five product page blocks in order, and is not indexed', async () => {
+  it('has the five product page blocks in order, and can be indexed', async () => {
     const { container } = await openEmail(`/${lang}/products/email`);
     expect([...container.querySelectorAll('main [data-block]')].map((el) => el.getAttribute('data-block')))
       .toEqual(['hero', 'experience', 'capabilities', 'use-cases', 'related']);
     expect(document.documentElement.lang).toBe(lang);
     // Added by a passive effect, which can run after the page's blocks appear.
-    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
+    await waitFor(() => expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`https://www.messign.com/${lang}/products/email`));
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
     expect(container.querySelector('[data-block="hero"] a.gc-primary')?.getAttribute('href')).toBe(`/${lang}/products/email#idea-to-inbox`);
     expect(container.querySelector('#idea-to-inbox')).not.toBeNull();
   });

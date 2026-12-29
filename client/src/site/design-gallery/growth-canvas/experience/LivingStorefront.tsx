@@ -7,8 +7,9 @@ import { onSiteCopy } from '../product/onSiteCopy';
 import '../product/onSiteDemo.css';
 import { demosCopy, type DemosCopy } from './demosCopy';
 import { experienceCopy } from './experienceCopy';
-import { ExperiencePage, FactCard, useHref, useTitle } from './parts';
+import { ExperiencePage, FactCard, useHref } from './parts';
 import { firstVisit, matchesAudience, storeAudiences, storePopups, storeProducts, visitStore, type StoreAction, type StoreProduct, type StoreVisit } from './storefrontExample';
+import { useSiteMeta } from '../../../ui';
 import './experienceDemos.css';
 
 const pictures: Record<StoreProduct, string> = { night: campaignArt.email, body: campaignArt.story, set: campaignArt.social };
@@ -22,7 +23,7 @@ export function LivingStorefront() {
   const href = useHref();
   const [visit, act] = useReducer(visitStore, firstVisit);
   const [view, setView] = useState<'store' | 'team'>('store');
-  useTitle(s.title);
+  useSiteMeta(s.title, s.lede);
 
   const money = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: s.currency, maximumFractionDigits: 0 });
   // The pressed button often leaves the screen, so focus goes to the heading of what replaced it.

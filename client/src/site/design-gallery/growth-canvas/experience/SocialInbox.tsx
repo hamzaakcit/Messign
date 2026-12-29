@@ -7,7 +7,8 @@ import { focusOn } from '../product/JourneyDemo';
 import { demosCopy } from './demosCopy';
 import { experienceCopy } from './experienceCopy';
 import { conversationIds, conversations, inboxFilters, inFilter, tones, type ConversationId, type InboxFilter, type Status } from './inboxExample';
-import { ExperiencePage, FactCard, useHref, useTitle } from './parts';
+import { ExperiencePage, FactCard, useHref } from './parts';
+import { useSiteMeta } from '../../../ui';
 import './experienceDemos.css';
 
 /** Comments and messages in one list. An illustration: Messign has no such inbox, and nothing here is posted. */
@@ -26,7 +27,7 @@ function Inbox({ lang }: { lang: 'en' | 'tr' }) {
   const [open, setOpen] = useState<ConversationId>('texture');
   const [status, setStatus] = useState<Partial<Record<ConversationId, Status>>>({});
   const [replies, setReplies] = useState(prepared);
-  useTitle(x.title);
+  useSiteMeta(x.title, x.lede);
 
   const statusOf = (id: ConversationId): Status => status[id] ?? 'waiting';
   const shown = conversationIds.filter((id) => inFilter(id, filter, statusOf(id)));

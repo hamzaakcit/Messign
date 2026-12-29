@@ -5,8 +5,9 @@ import '../product/customerDemo.css';
 import { followedId } from '../product/customerExample';
 import { demosCopy } from './demosCopy';
 import { experienceCopy } from './experienceCopy';
-import { ExperiencePage, FactCard, useHref, useTitle } from './parts';
+import { ExperiencePage, FactCard, useHref } from './parts';
 import { conditionsOf, factsIn, isIn, lastMonth, lifeOf, lives, loyalJars, months, monthsIn, newWithin, passportSegments, quietAfter, type Life, type Passport, type PassportCondition } from './passportExample';
+import { useSiteMeta } from '../../../ui';
 import './experienceDemos.css';
 
 const startMonth = 5;
@@ -21,7 +22,7 @@ export function CustomerPassport() {
   const [life, setLife] = useState<Life>('steady');
   const [year, setYear] = useState<Passport>(lifeOf.steady);
   const [month, setMonth] = useState(startMonth);
-  useTitle(p.title);
+  useSiteMeta(p.title, p.lede);
 
   const monthName = (value: number, style: 'long' | 'narrow' = 'long') => new Intl.DateTimeFormat(locale.tag, { month: style, timeZone: 'UTC' }).format(Date.UTC(2026, value, 15));
   const money = new Intl.NumberFormat(locale.tag, { style: 'currency', currency: p.currency, maximumFractionDigits: 0 });

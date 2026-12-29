@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLocale } from '../../../i18n/LocaleContext';
@@ -11,6 +10,7 @@ import { brandAnchor } from './BrandForm';
 import { experienceCopy, type ExperienceCopy } from './experienceCopy';
 import { Art, ExperiencePage, formatIcons, FrameArt, useHref } from './parts';
 import { artSource, formatRoute, formats, readSample, sampleArt, sampleIds, withSample, type Format, type SampleId } from './samples';
+import { useSiteMeta } from '../../../ui';
 
 const gallery = [
   { sample: 'ritual', format: 'email' }, { sample: 'night', format: 'social-post' }, { sample: 'runner', format: 'image' },
@@ -51,9 +51,7 @@ export function ExperienceCenter() {
   const [sample, setSample] = useSample();
   const { hub } = t;
 
-  useEffect(() => {
-    document.title = hub.title;
-  }, [hub.title]);
+  useSiteMeta(hub.title, hub.lede);
 
   const open = (format: Format, idea: SampleId) => {
     const target = href(formatRoute[format]);

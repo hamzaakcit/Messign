@@ -1,10 +1,11 @@
 import { CheckCircle2, Mail, ShoppingBag } from 'lucide-react';
-import { useHref, useTitle } from '../experience/parts';
+import { useHref } from '../experience/parts';
 import { HeroPath, HeroStop } from '../product/DemoParts';
 import { MessageView, pictureAlt, type Lang } from './MessageView';
 import { playFor, Playbook, SectorSwitch, SeeAlso, SolutionClose, SolutionHero, useSector, useSolutionCopy } from './SolutionParts';
 import { goalJourney, playsOf, sectorArt, sectorIdea, type Goal, type Sector } from './sectors';
 import type { SolutionCopy } from './solutionTypes';
+import { useSiteMeta } from '../../../ui';
 
 const stopIcons = [ShoppingBag, Mail, CheckCircle2];
 /** The store before and after the message. */
@@ -29,7 +30,7 @@ export function GoalPage({ goal }: { goal: Goal }) {
   const plays = playsOf(goal);
   const machine = href('journeyTimeMachine');
   const [before, after] = scenes[goal];
-  useTitle(`${words.title} | Messign`);
+  useSiteMeta(`${words.title} | Messign`, words.lede);
 
   const pictures = [
     <StoreScene t={t} lang={lang} sector={sector} scene={before} />,

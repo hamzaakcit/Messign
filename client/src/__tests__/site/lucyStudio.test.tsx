@@ -43,7 +43,8 @@ describe.each(['en', 'tr'] as const)('Lucy Studio page (%s)', (lang) => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['create', 'publish', 'engage', 'analyze'].map((id) => `/${lang}/lucy-studio#${id}`));
     expect(document.documentElement.lang).toBe(lang);
     // Added by a passive effect, which can run after the page's blocks appear.
-    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
+    await waitFor(() => expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`https://www.messign.com/${lang}/lucy-studio`));
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
     // The header menu points at these two anchors.
     expect(container.querySelector('#campaign-brief')).not.toBeNull();
     expect(container.querySelector('#creative-review')).not.toBeNull();

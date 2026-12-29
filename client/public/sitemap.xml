@@ -308,4 +308,316 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://www.messign.com/pt-br/company"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/company"/>
   </url>
+  <url>
+    <loc>https://www.messign.com/en/lucy-studio</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/lucy-studio"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/lucy-studio"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/lucy-studio"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/email</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/email"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/email"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/email"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/whatsapp</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/whatsapp"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/whatsapp"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/whatsapp"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/sms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/sms"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/sms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/sms"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/web-push</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/web-push"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/web-push"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/web-push"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/on-site-marketing</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/on-site-marketing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/on-site-marketing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/on-site-marketing"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/customer-journeys</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/customer-journeys"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/customer-journeys"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/customer-journeys"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/products/customer-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/customer-intelligence"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/email</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/email"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/email"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/email"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/image</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/image"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/image"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/image"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/video</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/video"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/video"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/video"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/social-post</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/social-post"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/social-post"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/social-post"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/pop-up</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/pop-up"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/pop-up"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/pop-up"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/journey</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/journey"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/journey"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/journey"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/journey-time-machine</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/journey-time-machine"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/journey-time-machine"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/journey-time-machine"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/campaign-transformer</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/campaign-transformer"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/campaign-transformer"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/campaign-transformer"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/living-storefront</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/living-storefront"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/living-storefront"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/living-storefront"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/social-inbox</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/social-inbox"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/social-inbox"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/social-inbox"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/experience/customer-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/customer-intelligence"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/solutions</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/solutions/industries/e-commerce</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/industries/e-commerce"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/industries/e-commerce"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/industries/e-commerce"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/solutions/industries/fashion</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/industries/fashion"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/industries/fashion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/industries/fashion"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/solutions/industries/beauty-cosmetics</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/industries/beauty-cosmetics"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/industries/beauty-cosmetics"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/industries/beauty-cosmetics"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/solutions/goals/cart-recovery</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/goals/cart-recovery"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/goals/cart-recovery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/goals/cart-recovery"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/en/solutions/goals/retention</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/goals/retention"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/goals/retention"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/goals/retention"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/lucy-studio</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/lucy-studio"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/lucy-studio"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/lucy-studio"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/email</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/email"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/email"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/email"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/whatsapp</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/whatsapp"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/whatsapp"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/whatsapp"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/sms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/sms"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/sms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/sms"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/web-push</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/web-push"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/web-push"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/web-push"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/on-site-marketing</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/on-site-marketing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/on-site-marketing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/on-site-marketing"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/customer-journeys</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/customer-journeys"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/customer-journeys"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/customer-journeys"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/products/customer-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/products/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/products/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/products/customer-intelligence"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/email</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/email"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/email"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/email"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/image</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/image"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/image"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/image"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/video</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/video"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/video"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/video"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/social-post</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/social-post"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/social-post"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/social-post"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/pop-up</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/pop-up"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/pop-up"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/pop-up"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/journey</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/journey"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/journey"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/journey"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/journey-time-machine</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/journey-time-machine"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/journey-time-machine"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/journey-time-machine"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/campaign-transformer</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/campaign-transformer"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/campaign-transformer"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/campaign-transformer"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/living-storefront</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/living-storefront"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/living-storefront"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/living-storefront"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/social-inbox</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/social-inbox"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/social-inbox"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/social-inbox"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/experience/customer-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/experience/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/experience/customer-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/experience/customer-intelligence"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/solutions</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/solutions/industries/e-commerce</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/industries/e-commerce"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/industries/e-commerce"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/industries/e-commerce"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/solutions/industries/fashion</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/industries/fashion"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/industries/fashion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/industries/fashion"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/solutions/industries/beauty-cosmetics</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/industries/beauty-cosmetics"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/industries/beauty-cosmetics"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/industries/beauty-cosmetics"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/solutions/goals/cart-recovery</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/goals/cart-recovery"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/goals/cart-recovery"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/goals/cart-recovery"/>
+  </url>
+  <url>
+    <loc>https://www.messign.com/tr/solutions/goals/retention</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.messign.com/en/solutions/goals/retention"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.messign.com/tr/solutions/goals/retention"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.messign.com/en/solutions/goals/retention"/>
+  </url>
 </urlset>

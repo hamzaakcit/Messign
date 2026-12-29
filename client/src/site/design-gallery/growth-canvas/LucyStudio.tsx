@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLocale } from '../../i18n/LocaleContext';
@@ -10,6 +10,7 @@ import { growthCopy, type GrowthCopy } from './copy';
 import { Analyze, Messages, Publish } from './Lucy';
 import { lucyFormats, lucyStages, lucyStudioCopy, type LucyFormat, type LucyStage, type LucyStudioCopy } from './lucyStudioCopy';
 import { refinementCopy, type RefinementCopy } from './refinementCopy';
+import { useSiteMeta } from '../../ui';
 import './lucyStudio.css';
 
 const storyboard = ['email', 'story', 'reel'] as const;
@@ -74,9 +75,7 @@ export function LucyStudio() {
   const experience = resolve('experience', locale);
   const contact = resolve('contact', locale);
 
-  useEffect(() => {
-    document.title = page.title;
-  }, [page.title]);
+  useSiteMeta(page.title, page.lede);
 
   const panel = { copy, labels: labels.lucy };
 
