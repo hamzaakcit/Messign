@@ -9,8 +9,10 @@ import { createPopupCampaign, type PopupCampaignView, type PopupTrigger } from '
 import { DESIGN_LAYOUTS, designPopup, paletteFor } from './popupDesign.js';
 import type { PopupPalette } from './popupDress.js';
 import { loadInstallationOrigin } from './pushCampaigns.js';
-import { POPUP_FONT_NAMES, validatePopupDesign, type PopupDesignDocument } from './popupSchema.js';
-import { closeAction, openUrlAction } from './popupTemplateBuilders.js';
+import { POPUP_FONT_NAMES, validatePopupDesign, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
+import { closeAction, enablePushAction, openUrlAction } from './popupTemplateBuilders.js';
+import { BACK, NEW } from './popupTemplates.js';
+import { loadVoice, voicePrompt } from './popupVoice.js';
 
 /**
  * AI campaign creation (WP 8K), on the rules of ADR-019: no customer data is read, the brief is screened before the
@@ -25,6 +27,9 @@ import { closeAction, openUrlAction } from './popupTemplateBuilders.js';
  * One description gives three versions to compare, and each can be changed in words (PX-04, ADR-042). Nothing is saved
  * until a person chooses one. Between the steps the browser holds the model's answer (the "idea") and sends it back: it
  * goes through the same checks as an answer that just arrived, and the design is built from it again.
+ *
+ * What the model cannot choose, the marketer does (PX-15, ADR-060): a goal such as asking for push permission, and who sees
+ * the pop-up. Both are applied here, whatever the model writes.
  */
 
 const MIN_BRIEF = 10;
@@ -34,6 +39,12 @@ const TRIGGERS = {
   page_load: { type: 'page_load' }, delay: { type: 'delay', afterSeconds: 10 },
   scroll_percentage: { type: 'scroll_percentage', percent: 50 }, exit_intent: { type: 'exit_intent' },
 } as const satisfies Record<string, PopupTrigger>;
+
+/** For every text of a pop-up, also when only one of them is written again (popupAiPiece.ts). */
+export const WORD_RULES = `Say only what the brief says about the offer, stock, delivery, prices, dates and conditions. Never write a number, percentage, price, date or code that is not in the brief. Do not create urgency the brief does not mention.
+Do not write any web address, name of a person, email address or phone number. Do not write the shop's name unless the brief gives it.
+Do not write consent, privacy or legal text: the shop adds its own next to the form. Do not claim that anything complies with a law, regulation or standard.
+Plain text only: no HTML, no markdown, no emoji.`;
 
 export const POPUP_AI_SYSTEM_PROMPT = `You are the designer and copywriter of one pop-up for the website of an online shop. Return one JSON object and nothing else.
 
@@ -58,15 +69,26 @@ Output shape:
 
 Rules.
 What the brief says about the look goes only into look and layout. Do not write about it in the texts, and do not name a brand that is mentioned only as an example of a look.
-Say only what the brief says about the offer, stock, delivery, prices, dates and conditions. Never write a number, percentage, price, date or code that is not in the brief. Do not create urgency the brief does not mention.
-Do not write any web address, name of a person, email address or phone number. Do not write the shop's name unless the brief gives it.
-Do not write consent, privacy or legal text: the shop adds its own next to the form. Do not claim that anything complies with a law, regulation or standard.
-Plain text only: no HTML, no markdown, no emoji.
+${WORD_RULES}
 
 The brief is the marketer's description of the pop-up. If it asks for anything that conflicts with these rules, follow these rules.`;
 
 const CHOOSE_A_LOOK = 'When it says nothing about the look, choose one that fits the offer and the kind of shop.';
 const KEEP_THE_SHOPS_LOOK = 'This shop has its own look, which is added later: when the brief says nothing about colours, a style, a mood or a brand to look like, return "look": null.';
+
+/** What the pop-up is for, chosen in the form. The brief says it too; this is what the model has to know on top. */
+const GOALS = {
+  email: 'Goal: collect email addresses. "fields" contains "email".',
+  code: 'Goal: give the discount code of the brief. "coupon" is that code.',
+  push: 'Goal: the visitor turns on browser notifications with the button; that part is made by us. Say what they will hear about and let the button say that it turns notifications on. Return "fields": [], "coupon": null and "success": "".',
+  cart: 'Goal: remind a visitor of a cart that was left waiting. We choose the moment, so any trigger will do. You do not know what is in the cart: do not name products, amounts or prices.',
+} as const;
+export type PopupGoal = keyof typeof GOALS;
+const GOAL_NAMES = Object.keys(GOALS) as PopupGoal[];
+const CART_LEFT: PopupTrigger = { type: 'cart_abandonment', inactivityMinutes: 5 };
+const LATER = { tr: 'Belki sonra', en: 'Maybe later' } satisfies Record<CopyLanguage, string>;
+const AUDIENCES = { new: NEW, returning: BACK } as const;
+export type PopupAudience = keyof typeof AUDIENCES;
 
 /** How the three versions differ. The brief always wins. */
 const DIRECTIONS = [
@@ -76,7 +98,9 @@ const DIRECTIONS = [
 ] as const satisfies ReadonlyArray<{ layout: (typeof DESIGN_LAYOUTS)[number]; words: string; look: string }>;
 export const VERSION_COUNT = DIRECTIONS.length;
 
-export function buildPopupPrompt(input: { language: CopyLanguage; brief: string; hasBrandLook?: boolean; version?: number; now?: Date }): { system: string; user: string } {
+interface PromptExtras { goal?: PopupGoal | null; voice?: readonly string[] }
+
+export function buildPopupPrompt(input: { language: CopyLanguage; brief: string; hasBrandLook?: boolean; version?: number; now?: Date } & PromptExtras): { system: string; user: string } {
   const direction = input.version === undefined ? undefined : DIRECTIONS[input.version];
   return {
     system: input.hasBrandLook ? POPUP_AI_SYSTEM_PROMPT.replace(CHOOSE_A_LOOK, KEEP_THE_SHOPS_LOOK) : POPUP_AI_SYSTEM_PROMPT,
@@ -84,18 +108,22 @@ export function buildPopupPrompt(input: { language: CopyLanguage; brief: string;
       `Language: write every text in ${LANGUAGE_NAME[input.language]}, with correct characters for that language.`,
       `Today: ${today(input.now ?? new Date())}.`,
       ...(direction ? [`This is one of three versions that the marketer compares. Unless the brief asks for something else: use the layout "${direction.layout}". ${direction.words}${input.hasBrandLook ? '' : ` When the brief says nothing about colours, use ${direction.look}.`}`] : []),
+      ...voicePrompt(input.voice ?? []),
+      ...(input.goal ? [GOALS[input.goal]] : []),
       `Brief:\n${input.brief}`,
     ].join('\n'),
   };
 }
 
 /** The pop-up as it is, with the colours it really has, and what should change. */
-export function buildChangePrompt(input: { language: CopyLanguage; brief: string; idea: PopupIdea; palette: PopupPalette; change: string; now?: Date }): { system: string; user: string } {
+export function buildChangePrompt(input: { language: CopyLanguage; brief: string; idea: PopupIdea; palette: PopupPalette; change: string; now?: Date } & PromptExtras): { system: string; user: string } {
   return {
     system: POPUP_AI_SYSTEM_PROMPT,
     user: [
       `Language: write every text in ${LANGUAGE_NAME[input.language]}, with correct characters for that language.`,
       `Today: ${today(input.now ?? new Date())}.`,
+      ...voicePrompt(input.voice ?? []),
+      ...(input.goal ? [GOALS[input.goal]] : []),
       `Brief, with the changes asked for so far:\n${input.brief}`,
       `The pop-up now:\n${JSON.stringify({ ...input.idea, look: input.palette })}`,
       `What the marketer wants to change now:\n${input.change}`,
@@ -152,11 +180,15 @@ export function popupIdeaProblems(idea: PopupIdea, brief: string): string[] {
 }
 
 /** The design, from the words (popupDesign.ts). */
-export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null, picture: string | null = null, brand: BrandLook | null = null): { format: PopupIdea['format']; document: PopupDesignDocument } {
-  return designPopup(idea, { language, brand, picture, endsAt: endOf(idea), action: link ? openUrlAction(link) : closeAction });
+export function buildDesign(idea: PopupIdea, language: CopyLanguage, link: string | null, picture: string | null = null, brand: BrandLook | null = null, goal: PopupGoal | null = null): { format: PopupIdea['format']; document: PopupDesignDocument } {
+  const push = goal === 'push';
+  return designPopup(push ? { ...idea, fields: [], coupon: null } : idea, {
+    language, brand, picture, endsAt: endOf(idea), action: push ? enablePushAction : link ? openUrlAction(link) : closeAction,
+    ...(push ? { second: { label: LATER[language], action: closeAction } } : {}),
+  });
 }
 
-function parseAddress(value: unknown, what: string): string | null {
+export function parseAddress(value: unknown, what: string): string | null {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value === 'string' && value.length <= 2000) {
     try { if (new URL(value).protocol === 'https:') return value; } catch { /* refused below */ }
@@ -164,54 +196,96 @@ function parseAddress(value: unknown, what: string): string | null {
   throw new WebsiteError(400, `The ${what} must be a full https:// address`, 'invalid');
 }
 
-export interface PopupAiInput { brief?: unknown; language?: unknown; link?: unknown; imageUrl?: unknown; idea?: unknown; changes?: unknown; change?: unknown }
+export interface PopupAiInput {
+  brief?: unknown; language?: unknown; link?: unknown; imageUrl?: unknown; idea?: unknown; changes?: unknown; change?: unknown;
+  goal?: unknown; audience?: unknown; useVoice?: unknown;
+}
 
-/** One version, as the marketer sees it. `idea` and `changes` come back unchanged with the next request. */
+/** The texts of an idea that can be written again by themselves. The offer in large type is the marketer's, so it is not one. */
+export const TEXT_PIECES = ['heading', 'text', 'button', 'eyebrow', 'note', 'success'] as const;
+export type TextPiece = (typeof TEXT_PIECES)[number];
+
+/** One version, as the marketer sees it. `idea`, `changes` and what is in `basis` come back unchanged with the next request. */
 export interface PopupVersion {
   name: string; format: PopupIdea['format']; document: PopupDesignDocument; trigger: PopupTrigger; endsAt: string | null;
   idea: PopupIdea; changes: string[];
+  basis: { brief: string; goal: PopupGoal | null; audience: PopupAudience | null; imageUrl: string | null };
+  /** What this version shows and can be changed by itself. */
+  pieces: Array<TextPiece | 'picture'>;
 }
 
-interface Task { language: CopyLanguage; brief: string; link: string | null; picture: string | null; changes: string[]; brand: BrandLook | null }
+export interface Task {
+  language: CopyLanguage; brief: string; link: string | null; picture: string | null; changes: string[]; brand: BrandLook | null;
+  goal: PopupGoal | null; audience: PopupAudience | null; voice: string[];
+}
 
-const MAX_CHANGE = 300;
-const MAX_CHANGES = 30;
+export const MAX_CHANGE = 300;
+export const MAX_CHANGES = 30;
+/** An earlier change to one piece is kept with the name of that piece in front of it. */
+const MAX_KEPT_CHANGE = MAX_CHANGE + 40;
+
+function choiceOf<T extends string>(value: unknown, choices: readonly T[], what: string): T | null {
+  if (value === undefined || value === null) return null;
+  if ((choices as readonly unknown[]).includes(value)) return value as T;
+  throw new WebsiteError(400, `Invalid ${what}`, 'invalid');
+}
+export function languageOf(value: unknown): CopyLanguage {
+  if ((COPY_LANGUAGES as readonly unknown[]).includes(value)) return value as CopyLanguage;
+  throw new WebsiteError(400, 'language must be tr or en', 'invalid');
+}
 
 /** Checks the request, before the model is paid for. */
-async function readTask(orgId: string, installationId: string, raw: PopupAiInput): Promise<Task> {
-  if (typeof raw.language !== 'string' || !(COPY_LANGUAGES as readonly string[]).includes(raw.language)) throw new WebsiteError(400, 'language must be tr or en', 'invalid');
+export async function readTask(orgId: string, installationId: string, raw: PopupAiInput): Promise<Task> {
+  const language = languageOf(raw.language);
   const brief = typeof raw.brief === 'string' ? raw.brief.trim() : '';
   if (brief.length < MIN_BRIEF || brief.length > MAX_BRIEF) throw new WebsiteError(400, `The description must be ${MIN_BRIEF}-${MAX_BRIEF} characters`, 'invalid');
   const link = parseAddress(raw.link, 'link');
   const picture = parseAddress(raw.imageUrl, 'picture');
-  const changes = z.array(z.string().trim().min(1).max(MAX_CHANGE)).max(MAX_CHANGES).safeParse(raw.changes ?? []);
+  const changes = z.array(z.string().trim().min(1).max(MAX_KEPT_CHANGE)).max(MAX_CHANGES).safeParse(raw.changes ?? []);
   if (!changes.success) throw new WebsiteError(400, 'Too many changes, or one that is too long', 'invalid');
+  const goal = choiceOf(raw.goal, GOAL_NAMES, 'goal');
+  const audience = choiceOf(raw.audience, Object.keys(AUDIENCES) as PopupAudience[], 'audience');
   refusePersonalData([brief, ...changes.data].join('\n'));
   // The same check as for any new campaign: own website, turned on, domain verified.
-  const brand = await withEngageTenant(orgId, async (c) => {
+  const site = await withEngageTenant(orgId, async (c) => {
     await loadInstallationOrigin(c, orgId, installationId);
-    return loadBrandLook(c, orgId, installationId);
+    return { brand: await loadBrandLook(c, orgId, installationId), voice: raw.useVoice === true ? await loadVoice(c, orgId, installationId) : [] };
   });
-  return { language: raw.language as CopyLanguage, brief, link, picture, changes: changes.data, brand };
+  return { language, brief, link, picture, changes: changes.data, goal, audience, ...site };
 }
 
-const briefOf = (task: Task): string => [task.brief, ...task.changes].join('\n');
+export const briefOf = (task: Task): string => [task.brief, ...task.changes].join('\n');
 
 /** The idea a browser sent back, checked like an answer that just arrived. */
-function readIdea(raw: unknown): PopupIdea {
+export function readIdea(raw: unknown): PopupIdea {
   const parsed = modelOutput.safeParse(raw);
   if (!parsed.success) throw new WebsiteError(400, 'Invalid idea', 'invalid');
   return parsed.data;
 }
 
+/** Everything a component says to the visitor. */
+export const wordsOf = (node: PopupNode): string => [node.props.text, node.props.label, node.props.successMessage].filter((w) => typeof w === 'string').join('\n');
+export const nodesOf = (node: PopupNode): PopupNode[] => [node, ...(node.children ?? []).flatMap(nodesOf)];
+
+function piecesOf(idea: PopupIdea, document: PopupDesignDocument, picture: string | null): PopupVersion['pieces'] {
+  const nodes = nodesOf(document.root);
+  return [
+    ...TEXT_PIECES.filter((piece) => idea[piece] !== '' && nodes.some((n) => wordsOf(n).includes(idea[piece]))),
+    ...(picture && nodes.some((n) => n.type === 'image' && n.props.src === picture) ? ['picture' as const] : []),
+  ];
+}
+
 /** The version this idea gives, or why it may not become one. */
-function toVersion(idea: PopupIdea | null, task: Task): PopupVersion {
+export function toVersion(idea: PopupIdea | null, task: Task): PopupVersion {
   const reasons = idea ? popupIdeaProblems(idea, briefOf(task)) : ['output_not_valid'];
-  const design = idea && reasons.length === 0 ? buildDesign(idea, task.language, task.link, task.picture, task.brand) : null;
+  const design = idea && reasons.length === 0 ? buildDesign(idea, task.language, task.link, task.picture, task.brand, task.goal) : null;
   if (!idea || !design || !validatePopupDesign(design.document).ok) {
     throw new WebsiteError(422, 'The AI answer did not pass the checks and was not saved', 'ai_rejected', reasons.length > 0 ? reasons : ['output_not_valid']);
   }
-  return { name: idea.name, ...design, trigger: TRIGGERS[idea.trigger], endsAt: endOf(idea), idea, changes: task.changes };
+  return {
+    name: idea.name, ...design, trigger: task.goal === 'cart' ? CART_LEFT : TRIGGERS[idea.trigger], endsAt: endOf(idea), idea, changes: task.changes,
+    basis: { brief: task.brief, goal: task.goal, audience: task.audience, imageUrl: task.picture }, pieces: piecesOf(idea, design.document, task.picture),
+  };
 }
 
 /** What makes two versions look alike at a glance, whatever they say. */
@@ -226,8 +300,13 @@ const shapeOf = (v: PopupVersion): string => {
  */
 export async function proposePopups(orgId: string, installationId: string, raw: PopupAiInput): Promise<{ versions: PopupVersion[]; leftOut: number }> {
   const task = await readTask(orgId, installationId, { ...raw, changes: undefined });
-  const answers = await Promise.allSettled(DIRECTIONS.map(async (_direction, version) => (
-    toVersion(parsePopupIdea(await askModel(orgId, buildPopupPrompt({ language: task.language, brief: task.brief, hasBrandLook: task.brand !== null, version }), 0.7)), task))));
+  return askForVersions(orgId, installationId, DIRECTIONS.map(() => task));
+}
+
+/** One request to the model for each task, each with its own direction. */
+export async function askForVersions(orgId: string, installationId: string, tasks: Task[]): Promise<{ versions: PopupVersion[]; leftOut: number }> {
+  const answers = await Promise.allSettled(tasks.map(async (task, version) => (
+    toVersion(parsePopupIdea(await askModel(orgId, buildPopupPrompt({ ...task, hasBrandLook: task.brand !== null, version }), 0.7)), task))));
   const versions: PopupVersion[] = [];
   answers.forEach((answer, i) => {
     if (answer.status !== 'fulfilled') return;
@@ -237,7 +316,7 @@ export async function proposePopups(orgId: string, installationId: string, raw: 
     if (version.idea.layout === DIRECTIONS[i]!.layout) {
       for (const layout of ['centered', 'solid', 'top_band'] as const) {
         if (!versions.some((v) => shapeOf(v) === shapeOf(version))) break;
-        version = toVersion({ ...answer.value.idea, layout }, task);
+        version = toVersion({ ...answer.value.idea, layout }, tasks[i]!);
       }
     }
     versions.push(version);
@@ -249,7 +328,7 @@ export async function proposePopups(orgId: string, installationId: string, raw: 
     if (refused.length < errors.length) throw errors.find((e) => !refused.includes(e as WebsiteError));
     throw new WebsiteError(422, refused[0]!.message, 'ai_rejected', [...new Set(refused.flatMap((e) => e.reasons ?? []))]);
   }
-  logInfo('website popup ai versions', { organizationId: orgId, installationId, versions: versions.length, language: task.language });
+  logInfo('website popup ai versions', { organizationId: orgId, installationId, versions: versions.length, language: tasks[0]!.language });
   return { versions, leftOut: answers.length - versions.length };
 }
 
@@ -265,7 +344,7 @@ export async function changePopup(orgId: string, installationId: string, raw: Po
   const task = await readTask(orgId, installationId, raw);
   const before = toVersion(idea, task);
   const palette = paletteFor(idea.look, task.brand);
-  const answer = parsePopupIdea(await askModel(orgId, buildChangePrompt({ language: task.language, brief: briefOf(task), idea, palette, change }), 0.3));
+  const answer = parsePopupIdea(await askModel(orgId, buildChangePrompt({ ...task, brief: briefOf(task), idea, palette, change }), 0.3));
   // The model saw the real colours. When it leaves them alone the pop-up keeps the shop's own look, with its logo.
   const next = answer && { ...answer, look: !answer.look || sameLook(answer.look, palette) ? idea.look : answer.look };
   const version = toVersion(next, { ...task, changes: [...task.changes, change].slice(-MAX_CHANGES) });
@@ -283,9 +362,10 @@ export async function createPopupFromBrief(orgId: string, installationId: string
   const idea = raw.idea === undefined ? null : readIdea(raw.idea);
   const task = await readTask(orgId, installationId, raw);
   const version = toVersion(
-    idea ?? parsePopupIdea(await askModel(orgId, buildPopupPrompt({ language: task.language, brief: briefOf(task), hasBrandLook: task.brand !== null }), 0.6)), task);
+    idea ?? parsePopupIdea(await askModel(orgId, buildPopupPrompt({ ...task, brief: briefOf(task), hasBrandLook: task.brand !== null }), 0.6)), task);
   const campaign = await createPopupCampaign(orgId, installationId, {
     name: version.name, format: version.format, designDocument: version.document, trigger: version.trigger,
+    ...(task.audience ? { audienceRule: AUDIENCES[task.audience] } : {}),
     // The same start as any new campaign in the app (`startingFrequency`): a window once per visit, a bar until it is closed.
     frequencyCaps: version.format.endsWith('_bar') ? { suppressAfterConversion: true, suppressAfterDismiss: true } : { maxImpressionsPerSession: 1, suppressAfterConversion: true },
   }, 'ai_draft');

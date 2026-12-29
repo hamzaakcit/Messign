@@ -41,6 +41,8 @@ import { getBrandLook, saveBrandLook } from './brandLook.js';
 import { readBrandLook } from './brandReader.js';
 import { popupTemplatesFor } from './popupTemplates.js';
 import { changePopup, createPopupFromBrief, proposePopups, type PopupAiInput } from './popupAiDraft.js';
+import { changePiece, rewriteWords, type PopupPieceInput, type RewriteInput } from './popupAiPiece.js';
+import { aiFormHelp, surprise } from './popupAiSurprise.js';
 import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
 import { checkVerification, issueChallenge, listChecks } from './verification.js';
@@ -517,6 +519,39 @@ websiteAdminRouter.post('/installations/:id/popup-ai/change', requireEngageUser,
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await changePopup(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupAiInput));
+  });
+});
+
+/** One piece of a version that is not saved yet; everything else stays (PX-15). */
+websiteAdminRouter.post('/installations/:id/popup-ai/piece', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await changePiece(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as PopupPieceInput));
+  });
+});
+/** Other words for one component in the editor. Saves nothing. */
+websiteAdminRouter.post('/installations/:id/popup-ai/rewrite', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await rewriteWords(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as RewriteInput));
+  });
+});
+/** Three ideas without a description. They cost three requests to the model and are not saved. */
+websiteAdminRouter.post('/installations/:id/popup-ai/surprise', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await surprise(req.engageUser!.organizationId, req.params.id!, (req.body ?? {}) as Record<string, unknown>));
+  });
+});
+/** The shopping days and the lines that show how this shop writes. */
+websiteAdminRouter.get('/installations/:id/popup-ai/form', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await aiFormHelp(req.engageUser!.organizationId, req.params.id!));
   });
 });
 

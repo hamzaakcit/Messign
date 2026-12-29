@@ -237,6 +237,169 @@ describe.skipIf(!adminUrl)('AI pop-up drafts (real Postgres, HTTP)', () => {
     });
   });
 
+  describe('guided creation (PX-15)', () => {
+    type Body = Record<string, unknown>;
+    interface Version { name: string; format: string; trigger: unknown; document: { root: unknown }; idea: Body; changes: string[]; basis: Body; pieces: string[] }
+    const call = (who: Tn, path: string, body: Body | null, over: { token?: string; inst?: string } = {}) =>
+      app.http(`/website/installations/${over.inst ?? who.inst}/${path}`, { token: over.token ?? who.admin, ...(body ? { body: { language: 'tr', ...body } } : {}) });
+    const IDEA = { ...ANSWER, format: 'centered_modal', layout: 'side_panel', eyebrow: 'Yeni üyelere', highlight: '%10', note: '', look: null };
+    const says = (answer: unknown) => generate.mockReset().mockResolvedValue(JSON.stringify(answer));
+    const publish = async (who: Tn, words: string[], code = 'ESKIKOD99') => {
+      const node = (type: string, props: Body, i: number) => ({ id: `n-${i}`, type, props });
+      const made = await app.http(`/website/installations/${who.inst}/popup-campaigns`, { token: who.admin, body: { name: 'Old', format: 'centered_modal',
+        designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: [...words.map((text, i) => node('heading', { text, level: 2 }, i)), node('coupon_code', { code }, 99)] } } } });
+      expect(made.status).toBe(201);
+      expect((await app.http(`/website/installations/${who.inst}/popup-campaigns/${String(made.json.id)}/publish`, { token: who.admin, body: {} })).status).toBe(200);
+      return String(made.json.id);
+    };
+
+    it('a goal and an audience from the form reach the saved draft, whatever the model answers', async () => {
+      says(IDEA);
+      const made = await call(t, 'popup-ai/versions', { brief: 'Bildirimleri açmaya davet et', goal: 'push', audience: 'returning' });
+      // The stub answers with numbers that are not in this brief, so every version is refused: the checks still run.
+      expect(made.json).toMatchObject({ code: 'ai_rejected' });
+      says({ ...IDEA, heading: 'Yenilikleri kaçırmayın', highlight: '', coupon: null });
+      const r = await call(t, 'popup-ai/versions', { brief: 'Bildirimleri açmaya davet et', goal: 'push', audience: 'returning' });
+      const version = (r.json as unknown as { versions: Version[] }).versions[0]!;
+      expect(version.basis).toEqual({ brief: 'Bildirimleri açmaya davet et', goal: 'push', audience: 'returning', imageUrl: null });
+      expect(JSON.stringify(version.document)).toContain('"enable_push"');
+      expect(JSON.stringify(version.document)).not.toContain('email_field');
+      const saved = await call(t, 'popup-campaigns/ai-draft', { ...version.basis, idea: version.idea, changes: version.changes });
+      expect(saved.status).toBe(201);
+      expect(saved.json).toMatchObject({ status: 'draft', audienceRule: { returning_visitors: true }, draft: { designDocument: version.document } });
+      expect(generate).toHaveBeenCalledTimes(3);
+    });
+
+    it('a cart reminder waits for a cart that is left, and is saved like that', async () => {
+      says({ ...IDEA, heading: 'Sepetiniz sizi bekliyor', highlight: '', coupon: null, fields: [], success: '' });
+      expect((await call(t, 'popup-campaigns/ai-draft', { brief: 'Sepetini hatırlat', goal: 'cart' })).json).toMatchObject({ trigger: { type: 'cart_abandonment', inactivityMinutes: 5 } });
+    });
+
+    it('rewrites one piece, and nothing else, even when the model sends more', async () => {
+      says({ text: 'Aramıza hoş geldiniz', button: 'HACKED', heading: 'HACKED', look: { background: '#000000' }, document: {} });
+      const before = await campaigns(t);
+      const r = await call(t, 'popup-ai/piece', { brief: BRIEF, idea: IDEA, piece: 'heading', wish: 'daha sıcak' });
+      expect(r.status).toBe(200);
+      const { version, unchanged } = r.json as unknown as { version: Version; unchanged: boolean };
+      expect(unchanged).toBe(false);
+      expect(version.idea).toMatchObject({ ...IDEA, heading: 'Aramıza hoş geldiniz' });
+      expect(JSON.stringify(version)).not.toContain('HACKED');
+      expect(version.changes).toEqual(['Only the heading: daha sıcak']);
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(generate.mock.calls[0]![0]).toMatchObject({ tenantId: t.org });
+      expect(await campaigns(t)).toBe(before);
+      // The result goes on like any other version.
+      says({ text: 'Bir başkası' });
+      expect((await call(t, 'popup-ai/piece', { ...version.basis, idea: version.idea, changes: version.changes, piece: 'button' })).json).toMatchObject({ version: { idea: { heading: 'Aramıza hoş geldiniz', button: 'Bir başkası' }, changes: version.changes } });
+      says({ text: IDEA.button });
+      expect((await call(t, 'popup-ai/piece', { brief: BRIEF, idea: IDEA, piece: 'button' })).json).toMatchObject({ unchanged: true });
+    });
+
+    it.each([
+      ['an invented number', { text: '%70 indirim' }, 'number_not_in_brief'], ['a web address', { text: 'www.evil.example adresine gelin' }, 'link_not_allowed'],
+      ['an empty text', { text: ' ' }, 'output_not_valid'], ['no text', { heading: 'x' }, 'output_not_valid'], ['prose', 'Sorry', 'output_not_valid'], ['a text that is too long', { text: 'a'.repeat(151) }, 'output_not_valid'],
+    ])('refuses %s as a new heading, in a version and in the editor', async (_what, answer, reason) => {
+      says(answer);
+      expect(await call(t, 'popup-ai/piece', { brief: BRIEF, idea: IDEA, piece: 'heading' })).toMatchObject({ status: 422, json: { code: 'ai_rejected', reasons: [reason] } });
+      expect(await call(t, 'popup-ai/rewrite', { piece: 'heading', words: 'Merhaba' })).toMatchObject({ status: 422, json: { reasons: [reason] } });
+    });
+
+    it('another picture asks the model nothing and moves nothing', async () => {
+      const [old, next] = ['https://cdn.example/a.jpg', 'https://cdn.example/b.jpg'];
+      generate.mockReset();
+      const r = await call(t, 'popup-ai/piece', { brief: BRIEF, idea: IDEA, imageUrl: old, piece: 'picture', picture: next });
+      expect(r.json).toMatchObject({ version: { idea: IDEA, basis: { imageUrl: next } }, unchanged: false });
+      expect(JSON.stringify(r.json)).not.toContain(old);
+      for (const body of [{ picture: 'http://cdn.example/b.jpg' }, { picture: 'javascript:alert(1)' }, {}, { imageUrl: null, picture: next }]) {
+        expect((await call(t, 'popup-ai/piece', { brief: BRIEF, idea: IDEA, imageUrl: old, piece: 'picture', ...body })).status).toBe(400);
+      }
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('gives other words for one component in the editor', async () => {
+      says({ text: 'İlk siparişte %10 sizden', extra: 1 });
+      const r = await call(t, 'popup-ai/rewrite', { piece: 'heading', words: 'İlk siparişe %10 indirim', around: 'Kodu al', wish: 'daha kısa' });
+      expect(r).toMatchObject({ status: 200, json: { words: 'İlk siparişte %10 sizden', unchanged: false } });
+      expect(Object.keys(r.json)).toEqual(['words', 'unchanged']);
+      expect(generate.mock.calls[0]![0].prompt).toContain('daha kısa');
+    });
+
+    it('takes the tone of what this website published, without its offers, and never that of another shop', async () => {
+      const [own, other] = [await tenant(), await tenant()];
+      await publish(own, ['Sizi yeniden görmek güzel', 'Bu hafta %35 indirim', 'ESKIKOD99 sizi bekliyor']);
+      await publish(other, ['Başka dükkanın sesi böyle']);
+      // A draft is no decision yet.
+      await app.http(`/website/installations/${own.inst}/popup-campaigns`, { token: own.admin, body: { name: 'Draft', format: 'centered_modal', designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: [{ id: 'h', type: 'heading', props: { text: 'Henüz yayınlanmadı bu', level: 2 } }] } } } });
+      expect((await call(own, 'popup-ai/form', null)).json).toMatchObject({ voice: ['Sizi yeniden görmek güzel'] });
+      expect((await call(other, 'popup-ai/form', null)).json).toMatchObject({ voice: ['Başka dükkanın sesi böyle'] });
+
+      says(IDEA);
+      expect((await call(own, 'popup-ai/versions', { brief: BRIEF, useVoice: true })).status).toBe(200);
+      const prompts = JSON.stringify(generate.mock.calls);
+      expect(prompts).toContain('Sizi yeniden görmek güzel');
+      for (const never of ['%35', 'ESKIKOD99', 'Başka dükkanın', 'Henüz yayınlanmadı']) expect(prompts).not.toContain(never);
+      // The old offer stays unknown to the checks.
+      says({ ...IDEA, heading: 'Yine %35 indirim' });
+      expect((await call(own, 'popup-ai/versions', { brief: BRIEF, useVoice: true })).json).toMatchObject({ reasons: ['number_not_in_brief'] });
+      says({ ...IDEA, coupon: 'ESKIKOD99' });
+      expect((await call(own, 'popup-ai/versions', { brief: BRIEF, useVoice: true })).json).toMatchObject({ code: 'ai_rejected' });
+      says(IDEA);
+      await call(own, 'popup-ai/versions', { brief: BRIEF });
+      expect(JSON.stringify(generate.mock.calls)).not.toContain('Sizi yeniden');
+    });
+
+    it('surprises with three ideas that cost three requests and save nothing', async () => {
+      generate.mockReset().mockImplementation(async ({ prompt }: { prompt: string }) => JSON.stringify({
+        ...IDEA, highlight: '', coupon: null, fields: [], success: '', heading: 'Sizi görmek güzel', text: 'Yenilere göz atın.', layout: /use the layout "(\w+)"/.exec(prompt)?.[1] }));
+      const before = await campaigns(t);
+      const first = await call(t, 'popup-ai/surprise', { round: 0 });
+      expect(first.json).toMatchObject({ leftOut: 0 });
+      expect(generate).toHaveBeenCalledTimes(3);
+      for (const [options] of generate.mock.calls) expect(options).toMatchObject({ tenantId: t.org });
+      const briefs = (r: { json: unknown }) => (r.json as { versions: Version[] }).versions.map((v) => v.basis.brief);
+      expect(new Set([...briefs(first), ...briefs(await call(t, 'popup-ai/surprise', { round: 1 }))]).size).toBe(6);
+      expect(await campaigns(t)).toBe(before);
+      const [idea] = (first.json as unknown as { versions: Version[] }).versions;
+      expect((await call(t, 'popup-campaigns/ai-draft', { ...idea!.basis, idea: idea!.idea, changes: [] })).status).toBe(201);
+      expect((await call(t, 'popup-ai/surprise', { round: -1 })).status).toBe(400);
+    });
+
+    it('stops at the budget and when the model is away, without saving', async () => {
+      const paths: Array<[string, Body]> = [['popup-ai/piece', { brief: BRIEF, idea: IDEA, piece: 'text' }], ['popup-ai/rewrite', { piece: 'text', words: 'Merhaba' }], ['popup-ai/surprise', {}]];
+      const before = await campaigns(t);
+      for (const [path, body] of paths) {
+        generate.mockReset().mockRejectedValue(new AiBudgetExceededError(t.org));
+        expect((await call(t, path, body)).status, path).toBe(402);
+        generate.mockReset().mockRejectedValue(new Error('provider said: secret'));
+        const down = await call(t, path, body);
+        expect(down.status, path).toBe(502);
+        expect(JSON.stringify(down.json)).not.toContain('secret');
+      }
+      expect(await campaigns(t)).toBe(before);
+    });
+
+    it.each([
+      ['popup-ai/piece', { piece: 'heading', wish: 'ayse@example.com yaz' }], ['popup-ai/piece', { piece: 'heading', wish: 'a'.repeat(301) }], ['popup-ai/piece', { piece: 'highlight' }], ['popup-ai/piece', { piece: 'note' }],
+      ['popup-ai/piece', { piece: '__proto__' }], ['popup-ai/piece', {}], ['popup-ai/versions', { goal: 'sms' }], ['popup-ai/versions', { goal: 'constructor' }], ['popup-ai/versions', { audience: 'men' }],
+      ['popup-ai/rewrite', { piece: 'image', words: 'x' }], ['popup-ai/rewrite', { piece: 'heading', words: 'Ara: 0532 123 45 67' }], ['popup-ai/rewrite', { piece: 'heading', words: 'Merhaba', around: 'ayse@example.com' }],
+      ['popup-ai/rewrite', { piece: 'heading', words: '' }], ['popup-ai/rewrite', { piece: 'heading', words: 'Merhaba', around: {} }], ['popup-ai/surprise', { language: 'de' }],
+    ])('refuses a wrong request to %s before the model is asked: %o', async (path, body) => {
+      expect((await call(t, path, { brief: BRIEF, idea: IDEA, ...body })).status).toBe(400);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('is for admins, and only for their own website that is on', async () => {
+      const [other, off] = [await tenant(), await tenant(false)];
+      const paths: Array<[string, Body | null]> = [['popup-ai/piece', { brief: BRIEF, idea: IDEA, piece: 'text' }], ['popup-ai/rewrite', { piece: 'text', words: 'Merhaba' }], ['popup-ai/surprise', {}], ['popup-ai/form', null]];
+      for (const [path, body] of paths) {
+        expect((await call(t, path, body, { token: t.member })).status, path).toBe(403);
+        expect((await call(t, path, body, { inst: other.inst })).status, path).toBe(404);
+        expect((await call(off, path, body)).status, path).toBe(409);
+      }
+      expect(generate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('texts for a push notification (PX-06)', () => {
     const text = (over: object = {}) => ({ name: 'Hafta sonu', title: 'Hafta sonu fırsatı', body: 'Seçtiğimiz kitaplara göz atın.', buttons: [], ...over });
     const answers = (...versions: object[]) => generate.mockResolvedValue(JSON.stringify({ versions }));

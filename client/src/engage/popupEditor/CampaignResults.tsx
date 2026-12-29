@@ -7,6 +7,7 @@ import {
   unschedulePopupCampaign, updatePopupVariant,
   type EmailPermission, type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
+import { DesignAdvice } from './DesignAdvice';
 import { PopupDisplaySettings } from './PopupDisplaySettings';
 import { SignupCodeCard } from './SignupCodeCard';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
@@ -80,6 +81,7 @@ function ScheduleForm({ installation, campaign, onDone }: {
       <Field label="Ends" hint="Optional">
         <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={inputClass} data-testid="popup-schedule-ends" />
       </Field>
+      <DesignAdvice document={campaign.draft.designDocument} format={campaign.draft.format} />
       <ErrorLine error={goLive.error} />
       <div className="flex gap-2">
         <Button kind="primary" onClick={() => goLive.mutate()} disabled={goLive.isPending} testId="popup-schedule-submit">
@@ -283,6 +285,7 @@ function VariantRow({ installation, campaign, variant, stats, better, onEditDesi
           </Button>
         )}
       </div>
+      {hasUnpublishedEdits && <DesignAdvice document={variant.draft.designDocument} format={variant.draft.format} />}
 
       {confirmingWinner && (
         <div role="group" aria-labelledby={`winner-title-${variant.id}`} className="space-y-2 rounded-md border border-primary-500/40 bg-primary-500/5 p-3">
