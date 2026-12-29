@@ -16,6 +16,16 @@ const GOOD_MARKETING = {
 };
 
 describe('personal-data detector', () => {
+  it('stays quick on a long text made to slow it down, and still sees an address at its end', () => {
+    // The first one is 4 letters for each character once it is written in its normal form. It used to take over a minute.
+    for (const long of ['\u3300'.repeat(10_200), '%'.repeat(40_000), `a@${'a.'.repeat(20_000)}`]) {
+      const started = performance.now();
+      expect(personalDataKinds(long)).toEqual([]);
+      expect(personalDataKinds(`${long} ayse@example.com`)).toEqual(['email']);
+      expect(personalDataKinds(`${long} ayse at gmail dot com`)).toEqual(['email']);
+      expect(performance.now() - started).toBeLessThan(2000);
+    }
+  });
   it.each([
     ['an email address', 'yaz: ayse.yilmaz@example.com', ['email']],
     ['a Turkish mobile with spaces', 'ara: 0532 123 45 67', ['phone']],

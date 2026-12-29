@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import http from 'http';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import pg from 'pg';
+import { answerDemoSignIn } from './demoSignIn';
 
 /**
  * PX-15 in a real browser: the questions, one piece, the steps, the design check, and other words in the editor. The real
@@ -56,6 +57,7 @@ test.afterAll(async () => { await new Promise((resolve) => { model.close(resolve
 
 async function openAiForm(page: Page): Promise<void> {
   const s = seed();
+  await answerDemoSignIn(page);
   await page.goto('/login');
   await page.getByTestId('login-email').fill(s.email);
   await page.getByTestId('login-password').fill(s.password);

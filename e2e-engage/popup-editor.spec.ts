@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { expect, test, type Page } from '@playwright/test';
+import { answerDemoSignIn } from './demoSignIn';
 
 /**
  * Phase 8D.3 Finalization §8/§15: durable browser-level coverage for the two defects found and fixed in this
@@ -15,6 +16,7 @@ const suffix = Date.now().toString(36);
 
 async function signIn(page: Page): Promise<void> {
   const s = seed();
+  await answerDemoSignIn(page);
   await page.goto('/login');
   await page.getByTestId('login-email').fill(s.email);
   await page.getByTestId('login-password').fill(s.password);
