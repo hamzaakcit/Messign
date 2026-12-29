@@ -107,7 +107,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: the device steps of PX-14, by a p
 | PX-11 | A pop-up answer starts a journey; one code per person | P2 | done (ADR-050; migration 179 before the merge; legal check D-19 before a real shop) | Subscribe, get the code, get a reminder |
 | PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |
 | PX-13 | A/B test for push | P2 | done (ADR-051; migration 180 before the merge) | No winner is named on chance |
-| PX-14 | Real-device checks | P1 | partly done (ADR-053; `docs/quality/device-list.md`): Chrome and Firefox on a Mac seen; a real iPhone gets and opens a notification; it needed a second press to subscribe, changed in ADR-054 and to be seen again there; Safari on a Mac, iPad, Android and Windows need a person with the device | Every supported browser has a date and a device |
+| PX-14 | Real-device checks | P1 | partly done (ADR-053; `docs/quality/device-list.md`): Chrome and Firefox on a Mac seen; a real iPhone gets and opens a notification; it subscribes at the first press since ADR-054 (seen 2026-12-29); Safari on a Mac, iPad, Android and Windows need a person with the device | Every supported browser has a date and a device |
 
 ## Public Experiment Center
 
