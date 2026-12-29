@@ -292,3 +292,24 @@ The segment field name was a union of four patterns and is now one pattern, for 
 
 **Found, not fixed (backlog WP-31f):** journey and segment conditions nest, and the depth limit (4) is checked only after zod has read the whole tree. Measured with a copy of the condition schema, every leaf wrong, ten per level: a 30 KB body costs 695 MB of extra memory on 3.25 and 63 MB on 4.6.7; a 310 KB body ran 3.25 out of a 2 GB heap and costs 423 MB on 4.6.7. `/api/engage` takes bodies up to 1 MB. Only a signed-in shop user reaches these routes. The arrays each stay within their limits, so the fix above does not cover it.
 
+## 8. Nested input is measured before zod reads it (2026-12-29, WP-31f)
+
+zod reads a whole tree before the depth rule is reached, and keeps an issue for every wrong thing in it. The limits are now checked on what was sent, first (`server/src/engage/nestedInput.ts`), inside `validateSegmentDefinition`, `validateDefinition` and `validatePopupDesign`. Every route goes through one of the three.
+
+**Measured** by calling those functions on a parsed body, one process per case, peak memory:
+
+| Body | Before | After |
+|---|---|---|
+| Segment or journey, ten per level, six levels, every leaf wrong (0.78 MB) | 1.1 GB | 0 |
+| A chain of `not`, 1 MB (segment or journey) | stack overflow, answered 500 | 0 |
+| Pop-up, a chain of containers, 1 MB | stack overflow, answered 500 | 0 |
+| Pop-up, wrong components within ten levels, 1 MB | 756 MB | 0 |
+| Journey of conditions within four levels, all wrong, 1 MB | 1.15 GB | 62 MB |
+| One condition with `all`, `any` and `not` in every node (40 KB) | 170 MB | 0 |
+
+**Two causes were not about depth.** A journey holds up to 511 conditions, and each wrong one costs a few MB, so a depth rule alone left 1.15 GB. The conditions are now read one by one, and reading stops when more is wrong than one condition can hold (1,111 nodes and values). A pop-up's limit of 300 components was also checked only afterwards.
+
+**What callers see.** Within the limits, nothing changed: old and new validators gave the same result for 116,750 generated inputs. Past a limit the answer is one issue (before: one for every component or condition past it, or a list of zod's). A condition with more than 1,111 nodes, which can only be wrong, answers "Invalid input" without being read. A journey with several conditions' worth of wrong content reports only its conditions.
+
+**What is left.** One condition filled to every limit (1,000 leaves, each an `in` list of 50 wrong values) still takes about 190 MB for one request. That is within all the limits as they are; a smaller limit on a condition's total size would be a product change. Free-form `attributes` of the ingestion API, nested very deeply, overflow the stack in the size check instead of being refused (no memory cost; tried with 200,000 levels on the schema, not over HTTP).
+

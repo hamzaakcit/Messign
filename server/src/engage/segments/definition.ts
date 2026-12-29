@@ -1,4 +1,5 @@
 import { z, issuesOf, maxUnits } from '../../utils/zod.js';
+import { isObject, measureCondition, MAX_CONDITION_LIST, MAX_CONDITION_NODES, MAX_IN_VALUES, TOO_DEEP } from '../nestedInput.js';
 
 /**
  * Segment definition, schema version 1 (WP-36). Pure: no database. A segment is one condition tree over a customer's
@@ -17,7 +18,6 @@ import { z, issuesOf, maxUnits } from '../../utils/zod.js';
  */
 
 export const SEGMENT_SCHEMA_VERSION = 1;
-const MAX_DEPTH = 4;
 
 export const ORDER_METRICS = ['count', 'count_30d', 'count_90d', 'count_365d', 'total_spent', 'total_spent_365d', 'days_since_last', 'days_since_first'] as const;
 export type OrderMetric = (typeof ORDER_METRICS)[number];
@@ -40,9 +40,9 @@ export type SegmentCondition =
 const condition: z.ZodType<SegmentCondition> = z.lazy(() => z.union([
   z.object({ field: anyField, op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains']), value: scalar }).strict(),
   z.object({ field: anyField, op: z.enum(['exists', 'not_exists']) }).strict(),
-  z.object({ field: anyField, op: z.literal('in'), value: z.array(scalar).min(1).max(50) }).strict(),
-  z.object({ all: z.array(condition).min(1).max(10) }).strict(),
-  z.object({ any: z.array(condition).min(1).max(10) }).strict(),
+  z.object({ field: anyField, op: z.literal('in'), value: z.array(scalar).min(1).max(MAX_IN_VALUES) }).strict(),
+  z.object({ all: z.array(condition).min(1).max(MAX_CONDITION_LIST) }).strict(),
+  z.object({ any: z.array(condition).min(1).max(MAX_CONDITION_LIST) }).strict(),
   z.object({ not: condition }).strict(),
 ]));
 
@@ -53,11 +53,10 @@ export type SegmentValidation = { ok: true; definition: SegmentDefinition } | { 
 
 const pathOf = (p: Array<string | number>) => p.map((x) => (typeof x === 'number' ? `[${x}]` : `.${x}`)).join('').replace(/^\./, '') || '(root)';
 
-function problems(c: SegmentCondition, at: string, depth: number, out: SegmentIssue[]): void {
-  if (depth > MAX_DEPTH) { out.push({ path: at, message: `conditions may nest at most ${MAX_DEPTH} levels` }); return; }
-  if ('all' in c) return c.all.forEach((x, i) => problems(x, `${at}.all[${i}]`, depth + 1, out));
-  if ('any' in c) return c.any.forEach((x, i) => problems(x, `${at}.any[${i}]`, depth + 1, out));
-  if ('not' in c) return problems(c.not, `${at}.not`, depth + 1, out);
+function problems(c: SegmentCondition, at: string, out: SegmentIssue[]): void {
+  if ('all' in c) return c.all.forEach((x, i) => problems(x, `${at}.all[${i}]`, out));
+  if ('any' in c) return c.any.forEach((x, i) => problems(x, `${at}.any[${i}]`, out));
+  if ('not' in c) return problems(c.not, `${at}.not`, out);
   const scope = c.field.slice(0, c.field.indexOf('.'));
   if (scope === 'orders') {
     const numeric = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'exists', 'not_exists', 'in'];
@@ -78,9 +77,13 @@ function problems(c: SegmentCondition, at: string, depth: number, out: SegmentIs
 }
 
 export function validateSegmentDefinition(input: unknown): SegmentValidation {
+  // Before zod reads it (nestedInput.ts).
+  const size = measureCondition(isObject(input) ? input.where : undefined);
+  if (size.tooDeep !== null) return { ok: false, errors: [{ path: `where${size.tooDeep}`, message: TOO_DEEP }] };
+  if (size.nodes > MAX_CONDITION_NODES) return { ok: false, errors: [{ path: 'where', message: 'Invalid input' }] };
   const parsed = definitionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   const errors: SegmentIssue[] = [];
-  problems(parsed.data.where, 'where', 1, errors);
+  problems(parsed.data.where, 'where', errors);
   return errors.length ? { ok: false, errors } : { ok: true, definition: parsed.data };
 }
