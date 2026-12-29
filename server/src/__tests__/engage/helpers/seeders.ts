@@ -193,6 +193,13 @@ export const SEEDERS: Record<string, Seeder> = {
       `INSERT INTO engage.campaigns (organization_id, journey_id, name, template_key, template_version, segment_key, segment_version, idempotency_key)
        VALUES ($1, $2, 'seed', 'seed-template', 1, 'seed-segment', 1, $3)`, [org, j, `seed-${Math.random().toString(36).slice(2, 12)}`]);
   },
+  campaign_audience: async (c, org) => {
+    const j = await seedJourney(c, org);
+    const k = await c.query<{ id: string }>(
+      `INSERT INTO engage.campaigns (organization_id, journey_id, name, template_key, template_version, segment_key, segment_version, idempotency_key)
+       VALUES ($1, $2, 'seed', 'seed-template', 1, 'seed-segment', 1, $3) RETURNING id`, [org, j, `seed-${Math.random().toString(36).slice(2, 12)}`]);
+    await c.query(`INSERT INTO engage.campaign_audience (organization_id, campaign_id, profile_id) VALUES ($1, $2, gen_random_uuid())`, [org, k.rows[0]!.id]);
+  },
   template_versions: async (c, org) => {
     const t = await seedTemplate(c, org);
     await c.query(`INSERT INTO engage.template_versions (organization_id, template_id, version, subject, text_body) VALUES ($1, $2, 1, 's', 't')`, [org, t]);

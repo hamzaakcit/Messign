@@ -40,7 +40,7 @@ export function CampaignsSection({ onOpen, onNew, pollMs = PROGRESS_POLL_MS }: {
                 <tr key={c.id} className="border-t border-app-border hover:bg-app-muted/10">
                   <td className="px-3 py-2"><button type="button" onClick={() => onOpen(c.id)} className="font-medium text-app-text hover:underline">{c.name}</button></td>
                   <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
-                  <td className="px-3 py-2 text-app-text">{c.enrolled.toLocaleString('en')}</td>
+                  <td className="px-3 py-2 text-app-text">{c.enrolled.toLocaleString('en')}{c.status === 'sending' && typeof c.audienceTotal === 'number' ? ` of ${c.audienceTotal.toLocaleString('en')}` : ''}</td>
                   <td className="hidden px-3 py-2 font-mono text-xs text-app-muted md:table-cell">{c.channel === 'whatsapp' ? 'WhatsApp · ' : ''}{c.templateKey} v{c.templateVersion}</td>
                   <td className="hidden px-3 py-2 text-app-muted sm:table-cell">{formatTime(c.createdAt)}</td>
                 </tr>
@@ -159,7 +159,6 @@ export function NewCampaignPanel({
             <p data-testid="audience-count">
               <span className="font-semibold">{preview.audience.withConsent.toLocaleString('en')} customers</span> {isWhatsapp ? 'have WhatsApp consent and a phone number' : 'have email consent'} and would receive it. The others in the segment are left out.
             </p>
-            {preview.audience.overCap && <p className="text-amber-700">Only the first {preview.audience.cap.toLocaleString('en')} are sent in one campaign.</p>}
             {preview.audience.withConsent === 0 && <p className="text-amber-700">Nobody in this segment has {isWhatsapp ? 'WhatsApp consent and a phone number' : 'email consent'}, so there is nothing to send.</p>}
             {isWhatsapp && <p className="text-xs text-app-muted" data-testid="whatsapp-limit-note">{WHATSAPP_NOTE}</p>}
             {!isWhatsapp && !preview.template.hasUnsubscribeLink && <p className="text-amber-700" data-testid="no-unsubscribe">This template has no unsubscribe link, so every message would be blocked. Add one in the Templates section.</p>}
@@ -189,7 +188,16 @@ export function NewCampaignPanel({
 const ERROR_TEXT: Record<string, string> = {
   journey_stopped: "The campaign's journey was stopped, so the send ended early. Some customers were not reached.",
   segment_missing: "The segment version this campaign used could not be found, so the send ended early.",
+  no_audience: 'Nobody in the segment had consent for this channel when the send started, so nothing was sent.',
 };
+
+/** How far a campaign that is still adding its customers has got. It goes on by itself, except one left from before. */
+function progressText(c: Campaign): string {
+  const added = c.enrolled.toLocaleString('en');
+  if (c.needsResume) return `Adding customers stopped after ${added}. An admin can finish sending.`;
+  if (typeof c.audienceTotal !== 'number') return 'Finding the customers… This goes on by itself; you can close the page.';
+  return `Adding customers… ${added} of ${c.audienceTotal.toLocaleString('en')} so far. This goes on by itself; you can close the page.`;
+}
 
 /** One campaign: what it was asked to do, how far it got, and what happened to its messages. */
 export function CampaignPanel({ id, isAdmin, pollMs = PROGRESS_POLL_MS }: { id: string; isAdmin: boolean; pollMs?: number }): JSX.Element {
@@ -212,7 +220,7 @@ export function CampaignPanel({ id, isAdmin, pollMs = PROGRESS_POLL_MS }: { id: 
     <div className="space-y-4" data-testid="engage-campaign">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2"><h2 className="text-base font-semibold text-app-text">{c.name}</h2><StatusBadge status={c.status} /></div>
-        {isAdmin && c.status === 'sending' && <Button onClick={() => finish.mutate()} disabled={finish.isPending} testId="finish-campaign">Finish sending</Button>}
+        {isAdmin && c.needsResume && <Button onClick={() => finish.mutate()} disabled={finish.isPending} testId="finish-campaign">Finish sending</Button>}
       </div>
       <ErrorLine error={finish.error} />
       <Card title="What was sent">
@@ -224,7 +232,7 @@ export function CampaignPanel({ id, isAdmin, pollMs = PROGRESS_POLL_MS }: { id: 
           <div><dt className="inline text-app-muted">Customers with consent: </dt><dd className="inline text-app-text" data-testid="campaign-enrolled">{c.enrolled.toLocaleString('en')}</dd></div>
           <div><dt className="inline text-app-muted">Held back: </dt><dd className="inline text-app-text">{c.holdoutPercent}%</dd></div>
         </dl>
-        {c.status === 'sending' && <p className="mt-2 text-sm text-app-muted">Adding customers… {c.enrolled.toLocaleString('en')} so far.</p>}
+        {c.status === 'sending' && <p className="mt-2 text-sm text-app-muted" data-testid="campaign-progress">{progressText(c)}</p>}
         {c.truncated && <p className="mt-2 text-sm text-amber-700">The audience was capped at one campaign's limit; the rest were not sent.</p>}
         {c.error && <p className="mt-2 text-sm text-red-600">{ERROR_TEXT[c.error] ?? c.error.replace(/_/g, ' ')}</p>}
       </Card>

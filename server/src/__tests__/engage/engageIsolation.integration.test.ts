@@ -91,6 +91,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'audit_append', result: 'bigint' }, // migration 158: checks the caller's tenant matches p_org (or has none, an operator) before appending
         { proname: 'claim_message', result: 'boolean' }, // claims one message of the given tenant
         { proname: 'drop_old_website_events', result: 'text' }, // migration 183: drops a month of website events that is older than 401 days, returns its name
+        { proname: 'due_campaign_work', result: 'TABLE(organization_id uuid)' }, // migration 182: ids only
         { proname: 'due_date_work', result: 'TABLE(organization_id uuid, journey_id uuid)' }, // migration 133: ids only
         { proname: 'due_enrollment_work', result: 'TABLE(organization_id uuid, enrollment_id uuid)' }, // migration 121: ids only
         { proname: 'due_message_lanes', result: 'TABLE(organization_id uuid, channel_account_id uuid)' }, // migration 173: ids only

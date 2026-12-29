@@ -54,7 +54,7 @@ const adminUrl = loadAdminUrl();
 
 type Job =
   | { job: 'tick'; clock: string; budgetMs: number } | { job: 'dispatch'; budgetMs: number }
-  | { job: 'ops' } | { job: 'rollup' } | { job: 'retention' } | { job: 'statements' };
+  | { job: 'enroll'; org: string; campaign: string } | { job: 'ops' } | { job: 'rollup' } | { job: 'retention' } | { job: 'statements' };
 
 async function serve(): Promise<void> {
   const inRequest = new AsyncLocalStorage<{ n: number; ms: number }>();
@@ -84,6 +84,7 @@ async function serve(): Promise<void> {
   const { optionalJwt } = await import('../middleware/authMiddleware.js');
   const { engageRouter } = await import('../engage/routes.js');
   const { runJourneyTick } = await import('../engage/journeys/engine.js');
+  const { runCampaignEnrollment } = await import('../engage/campaigns/enrollment.js');
   const M = await import('../engage/messaging/index.js');
   const { mockAdapter } = await import('../engage/messaging/mockAdapter.js');
   const { runOpsCheck } = await import('../engage/ops/monitor.js');
@@ -115,6 +116,7 @@ async function serve(): Promise<void> {
       return runJourneyTick({ now: () => new Date(Date.now() + ahead), budgetMs: j.budgetMs, ...(O.tickC ? { concurrency: O.tickC } : {}) });
     }
     if (j.job === 'dispatch') { const before = sent.size; const tally = await M.dispatchDueAcrossTenants({ budgetMs: j.budgetMs }); return { sent: sent.size - before, tally }; }
+    if (j.job === 'enroll') return runCampaignEnrollment(j.org, j.campaign);
     if (j.job === 'ops') return runOpsCheck({ persist: false, heartbeat: false, send: (async () => { throw new Error('not in a benchmark'); }) as never, queueFailures: async () => ({}) });
     if (j.job === 'rollup') return runEventsRollup();
     if (j.job === 'retention') return runVisitorRetention();
@@ -261,8 +263,8 @@ async function main(): Promise<void> {
     const before = Number((await admin.query('SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1', [large.org])).rows[0].n);
     const t0 = performance.now();
     const c = await server.call('POST', '/campaigns', user(large), { name: `Bench ${run}`, templateId: large.template, segmentId: large.segmentAll, holdoutPercent: 10, idempotencyKey: `bench-${run}-campaign` });
-    let status = String(c.json.campaign.status); const answered = c.ms;
-    while (status === 'sending') { await sleep(500); status = String((await admin.query('SELECT status FROM engage.campaigns WHERE id = $1', [c.json.campaign.id])).rows[0].status); }
+    const answered = c.ms;
+    await server.run({ job: 'enroll', org: large.org, campaign: String(c.json.campaign.id) }); // what the journey tick does by itself
     const took = (performance.now() - t0) / 1000;
     const enrolled = Number((await admin.query('SELECT count(*) AS n FROM engage.enrollments WHERE organization_id = $1', [large.org])).rows[0].n) - before;
     add('start a campaign for everyone', [c], `${enrolled} customers enrolled after ${took.toFixed(1)} s (${Math.round(enrolled / took)} a second); the button's request took ${(answered / 1000).toFixed(1)} s`);

@@ -241,9 +241,10 @@ describe.skipIf(!adminUrl)('WhatsApp in journeys, segments and campaigns (real P
       const key = `wa-${u()}${u()}`;
       const started = await app.http('/campaigns', { token: t.admin, body: { name: 'Autumn', templateId: t.waTemplate, segmentId, holdoutPercent: 0, idempotencyKey: key } });
       expect(started.status).toBe(201);
-      expect(started.json.campaign).toMatchObject({ channel: 'whatsapp', enrolled: 2 });
+      expect(started.json.campaign).toMatchObject({ channel: 'whatsapp', status: 'sending' });
       await run(t.org);
       await run(t.org);
+      expect((await K.getCampaign(t.org, (started.json.campaign as { id: string }).id))).toMatchObject({ status: 'sent', enrolled: 2 });
       expect(graph.sent.map((s) => s.to).sort()).toEqual([ok1.phone!.slice(1), ok2.phone!.slice(1)].sort());
       const again = await app.http('/campaigns', { token: t.admin, body: { name: 'Autumn', templateId: t.waTemplate, segmentId, holdoutPercent: 0, idempotencyKey: key } });
       expect(again.json).toMatchObject({ replayed: true });
