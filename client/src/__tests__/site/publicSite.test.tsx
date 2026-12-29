@@ -16,6 +16,7 @@ import { SolutionPage } from '@/site/SolutionPage';
 import { SiteNotFound } from '@/site/NotFoundPage';
 import { skipsDevLoginScreen } from '@/site/paths';
 import { SignUpPage } from '@/pages/SignUpPage';
+import { GROWTH_SITEMAP_PATHS } from '@/site/growth/sitemapPaths';
 
 /** Public copy must not contain any of these: readiness words, unverified reach, compliance, sales or sign-up CTAs. */
 const BANNED = [
@@ -619,9 +620,10 @@ describe('crawl files', () => {
     const sitemap = read('sitemap.xml');
     const locs = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((match) => match[1]);
     const pages = ['', '/engage', '/developers', '/company'];
-    expect(locs).toEqual(
-      ['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-br'].flatMap((segment) => pages.map((page) => `https://www.messign.com/${segment}${page === '' ? '/' : page}`)),
-    );
+    expect(locs).toEqual([
+      ...['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-br'].flatMap((segment) => pages.map((page) => `https://www.messign.com/${segment}${page === '' ? '/' : page}`)),
+      ...['en', 'tr'].flatMap((segment) => GROWTH_SITEMAP_PATHS.map((path) => `https://www.messign.com/${segment}/${path}`)),
+    ]);
   });
 });
 

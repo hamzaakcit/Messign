@@ -17,6 +17,7 @@ import { useSample } from './ExperienceCenter';
 import { experienceCopy, type ExperienceCopy } from './experienceCopy';
 import { Art, ExperiencePage, FactCard, formatIcons, FrameArt, useHref } from './parts';
 import { artFor, artSource, formatRoute, formats, placements, sampleArt, sampleIds, shapes, withJourney, withSample, type Format, type Placement, type SampleId, type Shape } from './samples';
+import { useSiteMeta } from '../../../ui';
 
 type Words = { subject: string; headline: string; body: string };
 /** Everything a visitor can change. It belongs to the open page and is gone with it. */
@@ -223,8 +224,8 @@ function FormatWork({ format, lang, brand, onBrand }: { format: Format; lang: 'e
   const page = t.pages[format];
   const Panel = panels[format];
 
+  useSiteMeta(`${page.title} | Messign`, page.lede);
   useEffect(() => {
-    document.title = `${page.title} | Messign`;
     setWasReset(false);
   }, [page.title]);
 

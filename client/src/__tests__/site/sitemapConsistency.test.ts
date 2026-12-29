@@ -3,6 +3,7 @@ import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { LOCALE_REGISTRY, publishedLocales } from '@/site/i18n/locales';
 import { SITEMAP_CANONICAL_PATHS } from '@/site/i18n/routeMap';
+import { GROWTH_SITEMAP_PATHS } from '@/site/growth/sitemapPaths';
 
 const SITE = 'https://www.messign.com';
 const sitemap = readFileSync(resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
@@ -13,7 +14,8 @@ describe('sitemap consistency', () => {
     const expected = publishedLocales(LOCALE_REGISTRY).flatMap((entry) =>
       SITEMAP_CANONICAL_PATHS.map((path) => `${SITE}/${entry.segment}${path.slice(3)}`),
     );
-    expect(locs).toEqual(expected);
+    const growth = ['en', 'tr'].flatMap((segment) => GROWTH_SITEMAP_PATHS.map((path) => `${SITE}/${segment}/${path}`));
+    expect(locs).toEqual([...expected, ...growth]);
   });
 
   it('lists each page’s alternates for every published locale, with x-default pointing to English', () => {

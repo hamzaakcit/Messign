@@ -24,8 +24,8 @@ const linkResolver = RELEASE_ENABLED ? navigationHref : previewHref;
 
 /**
  * The frame of the Growth Canvas pages: the homepage in English and Turkish (/, /en/, /tr/), /lucy-studio, the product
- * pages under /products, the Experience Center under /experience and the Solutions pages under /solutions. All but the homepage are marked noindex. They are
- * written in English and Turkish, so only those two are offered, except on the homepage: it is the site's front door, so
+ * pages under /products, the Experience Center under /experience and the Solutions pages under /solutions. Search engines may list all of them; each page
+ * sets its own title, description and canonical address. They are written in English and Turkish, so only those two are offered, except on the homepage: it is the site's front door, so
  * its language menu offers every published language and each of the others opens that language's homepage.
  */
 export function PreviewPage({ name, isAuthenticated = false, children }: {
@@ -57,24 +57,6 @@ function PreviewFrame({ home, isAuthenticated, children }: { home: boolean; isAu
   const catalog = useCatalog();
   const { pathname, hash } = useLocation();
   useHashNavigation();
-
-  useEffect(() => {
-    if (home) return undefined;
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    const created = !meta;
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.name = 'robots';
-      document.head.appendChild(meta);
-    }
-    const previous = meta.content;
-    meta.content = 'noindex';
-    const element = meta;
-    return () => {
-      if (created) element.remove();
-      else element.content = previous;
-    };
-  }, [home]);
 
   useEffect(() => {
     if (takeContentFocusRequest(pathname) && !hash) document.getElementById('content')?.focus({ preventScroll: true });

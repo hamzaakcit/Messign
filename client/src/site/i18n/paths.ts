@@ -65,6 +65,12 @@ export function localizedPath(path: string, locale: LocaleEntry): string {
   return `${prefixed}${search}${hash}`;
 }
 
+/**
+ * Sections whose pages are written only in some languages. Links into them come from their own resolver, so they stay out
+ * of LOCALIZABLE_SECTIONS; their unprefixed addresses still have the English page as the canonical one.
+ */
+const PARTIAL_SECTIONS: readonly string[] = ['lucy-studio', 'products', 'experience'];
+
 /** Whether a site path names a public page that has a locale-aware form. */
 export function isLocalizableSitePath(path: string): boolean {
   const pathname = path.split(/[?#]/)[0] ?? '';
@@ -88,7 +94,7 @@ export function canonicalPathFor(pathname: string, registry: readonly LocaleEntr
   const split = splitLocalePath(pathname, registry);
   const stripSlash = (value: string): string => (value.length > 1 && value.endsWith('/') ? value.slice(0, -1) : value);
   // Sign-in, sign-up and other non-public addresses are their own canonical address, never an /en/ page.
-  if (split.segment === null && !isLocalizableSitePath(pathname)) return stripSlash(pathname);
+  if (split.segment === null && !isLocalizableSitePath(pathname) && !PARTIAL_SECTIONS.includes(pathname.split('/')[1] ?? '')) return stripSlash(pathname);
   const target = split.locale ?? sourceLocale(registry);
   const rest = split.segment === null ? pathname : split.rest;
   // The locale's home page is "/en/" itself; any other page has no trailing slash.

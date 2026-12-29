@@ -56,13 +56,14 @@ const pages = [
 describe.each(pages.flatMap((page) => (['en', 'tr'] as const).map((lang) => ({ ...page, lang }))))('/$lang/products/$path', ({ path, demo, steps, lang }) => {
   const address = `/${lang}/products/${path}`;
 
-  it('has the five product page blocks in order, and is not indexed', async () => {
+  it('has the five product page blocks in order, and can be indexed', async () => {
     const { container } = await openPage(address);
     expect([...container.querySelectorAll('main [data-block]')].map((el) => el.getAttribute('data-block')))
       .toEqual(['hero', 'experience', 'capabilities', 'use-cases', 'related']);
     expect(document.documentElement.lang).toBe(lang);
     // Added by a passive effect, which can run after the page's blocks appear.
-    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
+    await waitFor(() => expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`https://www.messign.com${address}`));
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
     expect(container.querySelector('[data-block="hero"] a.gc-primary')?.getAttribute('href')).toBe(`${address}#${demo}`);
     expect(container.querySelector(`#${demo}`)).not.toBeNull();
     // Each capability card has its picture.

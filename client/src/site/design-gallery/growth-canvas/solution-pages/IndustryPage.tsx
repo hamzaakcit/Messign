@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { PublicRouteId } from '../../../release/registry';
 import { experienceCopy } from '../experience/experienceCopy';
-import { Art, useHref, useTitle } from '../experience/parts';
+import { Art, useHref } from '../experience/parts';
 import { artFor, withSample } from '../experience/samples';
 import { EmailCard } from '../product/EmailDemo';
 import { PopupWindow } from '../product/OnSiteDemo';
@@ -11,6 +11,7 @@ import { onSiteCopy } from '../product/onSiteCopy';
 import { pictureAlt } from './MessageView';
 import { Playbook, SectorLinks, SeeAlso, SolutionClose, SolutionHero, useSolutionCopy } from './SolutionParts';
 import { goals, industryPlays, sectorArt, sectorExample, sectorIdea, withSector, type Sector } from './sectors';
+import { useSiteMeta } from '../../../ui';
 
 /** One industry: its sample brand, one campaign in three places, its playbook and the example to change. */
 export function IndustryPage({ sector }: { sector: Sector }) {
@@ -21,7 +22,7 @@ export function IndustryPage({ sector }: { sector: Sector }) {
   const idea = sectorIdea[sector];
   const campaign = experienceCopy[lang].samples[idea];
   const example = href('experienceEmail');
-  useTitle(`${words.title} | Messign`);
+  useSiteMeta(`${words.title} | Messign`, words.lede);
 
   const pieces: Record<keyof typeof t.pieces, { route: PublicRouteId; picture: ReactNode }> = {
     email: {
