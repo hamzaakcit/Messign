@@ -34,3 +34,5 @@ The mobile clarification remains compact and the working sequence is illustrativ
 Production requires tenant-safe conversation/project/task/artifact/version records, operation-specific permissions, durable retry semantics, data retention, audit and connection/consent guards. A browser store is not a substitute. No external execution action belongs in this Sprint 08 design gate. Existing Lucy routes remain until later integration and rollback approval.
 
 **Owner decision requested:** accept this as a design baseline for Sprint 08, or name visual/interaction refinements. Do not infer production approval, Sprint 09 authorization or PR merge from the automated checks.
+
+The `error-with-prior-en-390.jpg` and `error-with-prior-tr-390.jpg` captures come from the completed revision flow rather than the stateless error preview. They visibly show the failed new version beside the retained saved version 2. The stateless error preview remains in the source for state inspection.

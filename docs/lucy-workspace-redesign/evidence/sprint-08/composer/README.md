@@ -9,3 +9,5 @@ This fixed prototype accepts only the displayed example brief, Still Objects, re
 Run `npm ci` and `CHROMIUM_PATH=/path/to/chromium npm run qa` for 36 EN/TR responsive states, 16 axe samples, and the two recovery/version flows. `qa.cjs` depends on a Chromium executable. Captures and measurements are in `captures/`. Font licenses are in `assets/fonts/`.
 
 See `SPRINT_08_DESIGN_REVIEW.md` for the visual assessment and production prerequisites. The Sprint 08 visual gate is open; Sprint 09 and implementation have not started.
+
+For the failure case with a previously saved draft, inspect `captures/error-with-prior-en-390.jpg` and `captures/error-with-prior-tr-390.jpg`; the ordinary error preview is a separate empty-history fixture.

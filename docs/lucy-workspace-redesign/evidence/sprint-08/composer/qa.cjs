@@ -46,6 +46,7 @@ async function main(){
   await page.locator('[data-choice=bouquet]').click();await page.locator('.email-sheet').waitFor();await page.waitForTimeout(900);
   if(!await page.locator('.email-top').textContent().then(v=>v.includes('2'))||!await page.locator('.email-content p').textContent().then(v=>v.includes(lang==='tr'?'buketini':'bouquet')))throw Error(`${lang}: revision did not create new version`);
   await page.locator('#state-preview').selectOption('error');if(!await page.locator('.email-sheet').isVisible()||!await page.locator('.email-top').textContent().then(v=>v.includes('2')))throw Error(`${lang}: failed revision removed prior version`);
+  await page.screenshot({path:path.join(out,`error-with-prior-${lang}-390.png`),fullPage:true});
   await page.locator('#retry').click();await page.waitForTimeout(900);if(!await page.locator('.email-top').textContent().then(v=>v.includes('3')))throw Error(`${lang}: retry did not create linked version`);
   if(await page.locator('button').allTextContents().then(v=>v.some(x=>/send|publish|gönder|yayın/i.test(x))))throw Error(`${lang}: external action offered`);
   await page.close();
