@@ -214,3 +214,7 @@ After the refined Lucy Home review, the founder replied “ok devam” to the pr
 ## Sprint 08 design baseline and Sprint 09 design authorization — 2026-12-29
 
 After the Sprint 08 EN/TR composer visual review and its explicit open design gate, the founder replied “Devam”. Record the fixed-fixture composer and conversation as a **design baseline for progression** and authorize Sprint 09 Adaptive Workspace Architecture design in an isolated prototype. This is not approval of arbitrary AI behavior, tenant-safe persistence, editor integration, production UI, PR merge or external execution. Native accessibility, devices, real zoom, tenant content and user comprehension remain open. Sprint 09 visual acceptance is separate.
+
+## Sprint 09 design baseline and Sprint 10 design authorization — 2026-12-29
+
+After the Sprint 09 EN/TR adaptive workspace visual review, the founder replied “Devam”. Record the two-task adaptive study as a **design baseline for progression** and authorize Sprint 10 Creative Studios & Editors design in an isolated prototype. This does not approve production editor integration, tenant persistence, image or video editing, publishing, PR merge or release. Sprint 10 visual approval remains a separate gate.
