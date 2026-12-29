@@ -1,3 +1,4 @@
+import { GROWTH_SITEMAP_PATHS } from '@/site/growth/sitemapPaths';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { readFileSync } from 'fs';
@@ -349,7 +350,8 @@ describe('metadata, canonical addresses, alternates and the sitemap', () => {
   it('all seven locales are published, and every published locale is in the sitemap', () => {
     expect(publishedLocales(LOCALE_REGISTRY).map((entry) => entry.id)).toEqual(['en', 'tr', 'ar', 'es', 'fr', 'de', 'pt-BR']);
     const sitemap = readFileSync(resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
-    expect(sitemap.match(/<loc>/g)).toHaveLength(28);
+    // Four content pages in each of the seven languages, and the Growth Canvas pages in English and Turkish.
+    expect(sitemap.match(/<loc>/g)).toHaveLength(28 + 2 * GROWTH_SITEMAP_PATHS.length);
   });
 });
 

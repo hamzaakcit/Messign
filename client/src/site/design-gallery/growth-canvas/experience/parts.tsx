@@ -1,4 +1,4 @@
-import { useContext, useEffect, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Clapperboard, GitBranch, Image, Mail, PanelTop, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLocale } from '../../../i18n/LocaleContext';
@@ -18,12 +18,6 @@ export function useHref() {
   return (route: PublicRouteId, anchor?: string) => resolve(route, locale, anchor);
 }
 
-/** The browser tab's title while a page is open. */
-export function useTitle(title: string) {
-  useEffect(() => {
-    document.title = title;
-  }, [title]);
-}
 
 /** The frame of the pages under the Experience Center: the way back, what the page is for, its work and its end. */
 export function ExperiencePage({ t, kicker, headline, lede, notice, back, close, children }: {

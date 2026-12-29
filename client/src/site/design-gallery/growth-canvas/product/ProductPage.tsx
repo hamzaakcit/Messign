@@ -1,9 +1,10 @@
-import { useContext, useEffect, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLocale } from '../../../i18n/LocaleContext';
 import { LinkResolverContext } from '../../../navigation/linkResolver';
 import type { PublicRouteId } from '../../../release/registry';
+import { useSiteMeta } from '../../../ui';
 import './product.css';
 
 /**
@@ -66,9 +67,7 @@ export function ProductPage({ content, demoId, visual, visuals, children }: Prop
   const resolve = useContext(LinkResolverContext);
   const contact = resolve('contact', locale);
 
-  useEffect(() => {
-    document.title = content.title;
-  }, [content.title]);
+  useSiteMeta(content.title, content.hero.lede);
 
   const { hero, capabilities, useCases, faq, related, close } = content;
 

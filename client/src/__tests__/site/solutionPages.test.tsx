@@ -42,11 +42,12 @@ const goalPaths = goals.map((id) => solutionPages[id]);
 describe.each(langs.flatMap((lang) => solutionPaths.map((path) => ({ lang, path }))))('/$lang/$path', ({ lang, path }) => {
   const address = `/${lang}/${path}`;
 
-  it('has one heading, its own title and the shared blocks, and is not indexed', async () => {
+  it('has one heading, its own title and the shared blocks, and can be indexed', async () => {
     const { container } = await openPage(address);
     expect(container.querySelectorAll('h1')).toHaveLength(1);
     expect(document.documentElement.lang).toBe(lang);
-    await waitFor(() => expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
+    await waitFor(() => expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`https://www.messign.com${address}`));
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
     expect(document.title).toMatch(/ \| Messign$/);
     expect([...container.querySelectorAll('main [data-block]')].map((el) => el.getAttribute('data-block')))
       .toEqual(path === 'solutions' ? ['hero', 'industry', 'goals', 'close'] : ['hero', 'showcase', 'playbook', 'close']);

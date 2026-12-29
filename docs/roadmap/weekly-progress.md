@@ -11,6 +11,12 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not seen yet** on a real phone.
 - No migration, no new setting.
 
+## 2026-12-29 · The new public pages can be found in search
+- **Done:** the product pages, Lucy Studio, the Experience Center and the Solutions pages (26 pages, English and Turkish) no longer ask search engines to skip them. Each has a description (its own opening sentence), a main address and its other-language address, and is in the sitemap (28 → 80 entries). The address without a language names the English page.
+- **Tests:** a new check opens every listed page (`growthPagesInSearch`). Checked on a local production build in a browser.
+- **Not done:** a native reader has not checked the Turkish. Search engines read these tags only after running the page's scripts.
+- **Owner step:** after the deploy, submit the sitemap in Google Search Console.
+
 ## 2026-12-29 · The wait after "Allow" (PX-14)
 - **Measured:** on the slow try the server saved the subscription 8.6 seconds after it created the visitor; an hour before, 1.6 seconds. Our server's own answers take about 0.35 seconds each. So the long part was on the phone's side: starting the worker, Apple's push service, or the connection. Which of the three is not known, and it is not ours to shorten.
 - **Done:** (1) after the yes, the button says "Turning on…" ("Açılıyor…") until it is done. (2) The steps that do not need each other now run at the same time: 1.85 → 1.48 seconds for our own part, with a played push service and 0.35 seconds per answer. (3) The subscription also reaches the server when the visitor leaves at that moment. Before, only the browser could know of it, and no pop-up offered notifications again.
