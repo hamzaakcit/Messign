@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · Different people are counted, and returning visitors are known (after WP-46)
+- **Why:** "Unique impressions" was 0 on messign.com with 13 views. Nothing ever asked for a visitor id except turning on notifications. So unique views, "has been here before" and rules about viewed pages worked for push subscribers only.
+- **Done (ADR-057, the owner's decision):** whoever accepts analytics gets an anonymous visitor id with their first event. Whoever refuses gets none. The code from Website → Setup now also reports the visit (`Messign('page')`).
+- **Changed because of it:** "has been here before" means an earlier day, no longer "has an id". Other answers from the same browser are saved too; before, the second ones were lost. Up to 50,000 new visitors a day for each website (was 5,000).
+- **Tested** in six browser setups with a first visit from the consent bar to the pop-up. The tests fail when each part is broken on purpose.
+- **Good to know:** views from before stay without a visitor. An id ends after 180 days, and that browser then gets no new one.
+- **Owner:** D-19 (f), a question for the legal check. A site that already has the setup code should take the new one.
+- **Next:** WP-47.
+
 ## 2026-12-29 · A campaign starts in the background, with no limit on customers (WP-44)
 - **Why:** WP-32 found that the request behind **Send now** enrolled the whole audience itself, ran the segment's query again for every 500 customers, stopped at 100,000, and that an interrupted start waited for somebody to press **Finish sending**.
 - **Done:** the request only records the campaign. The journey tick reads the audience once into `engage.campaign_audience` and enrolls 500 at a time, in the shop's turn like other work. A break anywhere goes back to the last finished step and the next tick goes on. No limit. Who withdraws consent after the read is still left out. The screen shows "Adding customers… N of M" (ADR-055, `docs/runbooks/send-a-campaign.md`).

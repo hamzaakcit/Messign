@@ -181,3 +181,30 @@ test("notifications leave the shop's own service worker alone", async ({ page, c
   await page.goto(`${shop.origin}/next`);
   expect(await places()).toEqual(both);
 });
+
+test('a first visit: whoever accepts analytics is a visitor when they see a pop-up, whoever refuses is not', async ({ page, browser }) => {
+  const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => t.id === 'newsletter-signup')!;
+  shop.campaign = { format: template.format, document: template.document };
+  // The code that Website → Setup gives out, with the consent bar.
+  shop.head = '<script>addEventListener("load",()=>{Messign("consentBanner",{locale:"tr"});Messign("page")})</script>';
+  const visit = async (p: Page, answer: RegExp): Promise<void> => {
+    await p.goto(shop.origin);
+    await p.getByRole('button', { name: answer }).first().click();
+    await expect.poll(() => shop.calls.filter((c) => c.path === '/consent').length).toBe(1);
+    await p.goto(`${shop.origin}/urun`);
+    await expect(p.getByRole('dialog')).toBeVisible();
+  };
+  const events = (): Array<{ visitorToken?: string; events: Array<{ name: string }> }> => shop.calls.filter((c) => c.path === '/events').map((c) => c.body as never);
+  await visit(page, /Tümünü kabul et/);
+  await expect.poll(() => events().flatMap((b) => b.events.map((e) => e.name)).sort().join()).toBe('page_view,popup_impression');
+  expect(events().every((b) => b.visitorToken?.startsWith('mvi_'))).toBe(true);
+  expect(shop.calls.filter((c) => c.path === '/visitors').map((c) => Object.keys(c.body).sort())).toEqual([['creationId', 'receiptId']]);
+
+  shop.calls.length = 0;
+  const other = await browser.newContext();
+  const refusing = await other.newPage();
+  await visit(refusing, /reddet/i);
+  await refusing.waitForTimeout(3000);
+  expect(shop.calls.filter((c) => c.path === '/visitors' || c.path === '/events')).toEqual([]);
+  await other.close();
+});

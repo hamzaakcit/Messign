@@ -8,7 +8,7 @@ Optional. A tenant that only sends email does not need this part. Everything is 
 | Variable | Without it |
 |---|---|
 | `ENGAGE_WEBSITE_ENVIRONMENT=production` | No website can be added |
-| `WEBSITE_VISITOR_ISSUANCE=on` | Nobody can subscribe to notifications |
+| `WEBSITE_VISITOR_ISSUANCE=on` | Nobody can subscribe to notifications, and no visitor is recognised: unique impressions stay 0, and rules about earlier visits match nobody |
 | `ENGAGE_VAPID_SUBJECT` (an https address or `mailto:`) | No notification is sent |
 | `ENGAGE_WEBSITE_PUBLIC_API_ORIGIN` (this API's public address) | Notifications arrive, but clicks are not counted |
 

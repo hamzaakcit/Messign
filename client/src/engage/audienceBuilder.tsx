@@ -60,7 +60,7 @@ export function conditionIssue(c: Condition): string | null {
 export function audienceLabel(rule: AudienceRule): string {
   if ('all' in rule) return 'Everyone';
   if ('new_visitors' in rule) return 'New visitors';
-  if ('returning_visitors' in rule) return 'Returning visitors your website recognises';
+  if ('returning_visitors' in rule) return 'Returning visitors who accepted analytics';
   return 'A chosen audience';
 }
 

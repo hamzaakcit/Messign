@@ -282,6 +282,18 @@ describe.skipIf(!adminUrl)('website pop-up campaigns, public fetch (real Postgre
     expect(withFresh.json.campaigns).toEqual([]);
   });
 
+  it('serves a pop-up for "has been here before" only to a visitor of an earlier day, not to one who just got their token', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createAndPublish(t, inst, { trigger: { type: 'returning_visitor' } });
+    await app.http(`/website/installations/${inst.id}/popup-campaigns/${campaignId}/activate`, { token: t.admin, body: {} });
+    const served = async (visitorToken?: string): Promise<unknown[]> =>
+      ((await fetchCampaigns(inst, inst.siteKey, inst.origin, visitorToken ? { query: { visitorToken } } : {})).json.campaigns as Array<Record<string, unknown>>).map((c) => c.campaignId);
+    expect(await served(await insertVisitor(t, inst, new Date(Date.now() - 2 * 86_400_000)))).toEqual([campaignId]);
+    expect(await served(await insertVisitor(t, inst, new Date()))).toEqual([]);
+    expect(await served()).toEqual([]);
+  });
+
   it('resolves a visitor\'s real event history for viewed_page and performed_event rules', async () => {
     const t = await tenant();
     const inst = await install(t);

@@ -93,7 +93,7 @@ describe('visitor recovery encryption', () => {
 });
 
 describe('visitor issuance switch', () => {
-  it('stays off unless the value is exactly on, and the daily cap defaults to 5000 in production', () => {
+  it('stays off unless the value is exactly on, and the daily cap defaults to 50000 in production', () => {
     expect(visitorIssuanceEnabled({} as NodeJS.ProcessEnv)).toBe(false);
     expect(visitorIssuanceEnabled({ WEBSITE_VISITOR_ISSUANCE: 'true' } as NodeJS.ProcessEnv)).toBe(false);
     expect(visitorIssuanceEnabled({ WEBSITE_VISITOR_ISSUANCE: 'ON' } as NodeJS.ProcessEnv)).toBe(false);
@@ -103,7 +103,7 @@ describe('visitor issuance switch', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.ENGAGE_WEBSITE_VISITOR_PER_INSTALL_DAY;
     try {
-      expect(visitorDailyCreateLimit()).toBe(5000);
+      expect(visitorDailyCreateLimit()).toBe(50_000);
     } finally {
       process.env.NODE_ENV = prev;
       if (cap === undefined) delete process.env.ENGAGE_WEBSITE_VISITOR_PER_INSTALL_DAY;

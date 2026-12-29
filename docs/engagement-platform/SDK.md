@@ -21,11 +21,16 @@ That tag alone connects the site and shows nothing. To show pop-ups, use the cod
   };
   Messign('init', { siteKey: 'msk_...' });
   Messign('popups');
+  Messign('page');
 </script>
 <script async src="https://www.messign.com/sdk/v1/loader.js"></script>
 ```
 
 The same screen has a **Consent bar** choice: not shown (the default), English or Turkish. With a language chosen, the code also has `Messign('consentBanner', { locale: 'en' });` or `Messign('consentBanner', { locale: 'tr' });` between `init` and `popups`. See [Consent banner](#consent-banner).
+
+`Messign('page')` reports the visit, once the visitor has accepted analytics. Rules such as "has viewed a page" need it. A site that changes pages without reloading calls it again for each page.
+
+**Who becomes a visitor (ADR-057).** With the first event after a saved yes to analytics, the script asks the server for an anonymous visitor token and keeps it in the browser. It lets the results count different people and lets a pop-up know a returning visitor. Without that yes there is no token, unless the visitor turns on notifications. Withdrawing Essential deletes it. It ends after 180 days.
 
 The order matters. The runtime ignores `popups` and `consentBanner` until a site key is active, and the loader adds its own `init` after everything already queued, so a queued `popups` with the key only in `data-site-key` does nothing. This form is an inline script, so a strict Content Security Policy needs a nonce or hash for it. Pop-up form answers are saved with or without a visitor token (see **Pop-up forms**).
 
@@ -70,7 +75,7 @@ messign.com runs the same code on its public pages (`client/src/site/MessignOnSi
 
 A form's answers go to `POST /website/v1/popup-campaigns/:id/leads` as `{ submissionId, versionId, fields }`, plus `visitorToken` when the page has one. `submissionId` is a random id for one shown pop-up. It is not stored in the browser, and it does not follow the visitor.
 
-- **Without a visitor token**, or with one the server does not know, the answers are saved once per submission id. With a known visitor they are saved once per visitor and campaign, so a second form from the same visitor keeps the first answers.
+- **Without a visitor token**, or with one the server does not know, the answers are saved once per submission id. The same answers from a known visitor are also saved once. Other answers from the same browser (somebody else at the same computer, or a corrected address) are saved as a lead of their own, without the visitor (ADR-057).
 - The visitor is thanked only after the server has saved the answers. When it has not, the form stays as filled in, with a message, and can be sent again. "Hide after conversion" also counts from that moment.
 - Required fields and the format of email addresses are checked before anything is sent. In a multi-step pop-up each step is checked on Next, and the last step sends the answers of every step.
 - The thank-you text is the form's own. Without one, and for the error messages, the SDK uses Turkish when the page's `<html lang>` is Turkish and English otherwise.

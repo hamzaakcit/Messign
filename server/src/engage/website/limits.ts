@@ -28,9 +28,10 @@ export function optionsIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE
 export function failureIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_FAIL_PER_IP, 30); }
 export function resolveInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_MIN, 600); }
 export function resolveInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_RESOLVE_PER_INSTALL_DAY, 20_000); }
+// Everybody who accepts analytics becomes a visitor (ADR-057), so these follow the number of consents, not of subscribers.
 export function visitorCreateIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_IP, 30); }
-export function visitorCreateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_INSTALL_MIN, 60); }
-export function visitorInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_PER_INSTALL_DAY, 5_000); }
+export function visitorCreateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_CREATE_PER_INSTALL_MIN, 300); }
+export function visitorInstallDayLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_PER_INSTALL_DAY, 50_000); }
 export function visitorValidateIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_VALIDATE_PER_IP, 60); }
 export function visitorValidateInstallMinuteLimit(): number { return cap(process.env.ENGAGE_WEBSITE_VISITOR_VALIDATE_PER_INSTALL_MIN, 120); }
 export function consentReadIpLimit(): number { return cap(process.env.ENGAGE_WEBSITE_CONSENT_READ_PER_IP, 600); }
