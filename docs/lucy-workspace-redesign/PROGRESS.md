@@ -1,10 +1,10 @@
 # Progress
 
-**Updated:** 2026-12-26
-**Sprint:** 06 — Creative Directions & Visual Prototypes
-**Phase:** Visual refinement
-**Sprint status:** ARTIFACT DESK SELECTED — FINAL VISUAL BASELINE OPEN
-**Next sprint:** Sprint 07 has not started.
+**Updated:** 2026-12-29
+**Sprint:** 10 — Creative Studios & Editors
+**Phase:** Isolated design prototype and visual review
+**Sprint status:** CANDIDATE — OWNER VISUAL REVIEW OPEN
+**Next sprint:** Sprint 11 has not started.
 
 Artifact Desk is the founder-selected direction. Final visual baseline approval remains open. Model A remains provisional information architecture. Review candidate branches from `feat/email-studio-persist-send`; the CI-only base head was `2ee80eb8` when this study was prepared. The original refinement remains available on the handoff branch.
 
@@ -429,3 +429,7 @@ The founder's “ok devam” after the refined Lucy Home review accepted Sprint 
 ## Sprint 08 design baseline accepted; Sprint 09 adaptive candidate · 2026-12-29
 
 The founder's “Devam” after the Sprint 08 visual review authorized Sprint 09 design. The isolated Artifact Desk / Paper study now carries synthetic email and journey tasks between conversation and focused editing with separate thread IDs, buffers, saved versions and last modes. A dirty task switch or return asks Save, Discard or Stay; invalid timing remains blocked. Browser-only refresh restores the active task, mode and working copy. EN/TR browser QA passed 32 layouts, 16 selected axe views and two isolation/recovery flows. See `planning/SPRINT_09_EXECUTIVE_REPORT.md` and `evidence/sprint-09/adaptive/`. Sprint 09 owner visual approval remains open. No tenant backend, provider action, production UI, PR merge or deployment.
+
+## Sprint 09 design progression and Sprint 10 creative candidate · 2026-12-29
+
+The founder's “Devam” after the adaptive study accepted Sprint 09 as a design baseline for progression and authorized Sprint 10 design. Four synthetic Still Objects artifacts now share a Paper workspace and Lucy context. Email first-line and Social caption edits have independent browser-local versions; Image is a crop study without file save; Reel is a static cover and shot package with no timeline. A mobile edit jump was added after visual inspection. EN/TR browser QA passed 32 layouts, 16 selected axe views, and two version/continuity flows. See `planning/SPRINT_10_EXECUTIVE_REPORT.md` and `evidence/sprint-10/creative/`. Sprint 10 owner visual review is open. No production editor, tenant persistence, provider action, merge or deployment; Sprint 11 has not started.

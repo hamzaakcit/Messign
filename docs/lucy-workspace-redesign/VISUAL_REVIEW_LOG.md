@@ -1,6 +1,6 @@
 # Visual review log
 
-**Status:** Sprint 06 Artifact Desk direction and Paper visual treatment selected by the founder on 2026-12-21. Final visual baseline approval remains open; Sprint 07 has not started. Earlier evidence and limitations remain recorded below.
+**Status:** Sprint 10 isolated creative studios candidate for owner visual review. Sprint 09 accepted as a design baseline for progression on 2026-12-29. Historical gate notes below remain records of their time.
 
 ## Journey review density · 2026-12-26
 
@@ -522,3 +522,7 @@ The founder allowed progression from the refined Home design to Sprint 08. The H
 ## Sprint 08 owner progression and Sprint 09 visual candidate · 2026-12-29
 
 The founder allowed progression from the reviewed composer design into Sprint 09. Its fixed fixture is a design baseline, not verified arbitrary AI or durable conversation. Sprint 09 presents two independent synthetic tasks in the selected Paper system. A focused email editor places copy and preview together on desktop; a timing editor isolates the journey draft. Mobile uses a full-width editor with Lucy's note in reading order. Unsaved exits show Save, Discard and Stay. EN/TR desktop/mobile captures, source, mode contracts, browser results and candid limits are under `evidence/sprint-09/adaptive/`. No final Sprint 09 visual approval, real editor isolation or production continuity is claimed.
+
+## Sprint 10 creative studios candidate · 2026-12-29
+
+The selected Artifact Desk / Paper system now holds four separate campaign artifacts. Email and Social demonstrate local text edit/version continuity, while Image and Reel explicitly disclose absent full editors. EN/TR desktop/mobile captures, version and unsaved flow evidence, source, and QA are under `evidence/sprint-10/creative/`. The mobile edit jump reduces a long preview path, but the preview remains tall. Repeated fictional artwork, small 320 px status labels, no native device/screen reader and no tenant/provider verification remain open. This is submitted for owner critique, not Sprint 10 final visual or production approval. Sprint 11 has not started.
