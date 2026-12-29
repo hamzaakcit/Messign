@@ -7,7 +7,7 @@ import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
-import { allowConsentReadInstall, allowConsentReadIp, allowConsentWriteInstall, allowConsentWriteIp, clientIp, noteKeyFailure } from './limits.js';
+import { allowConsentReadInstall, allowConsentReadIp, allowConsentWriteInstall, allowConsentWriteIp, noteKeyFailure } from './limits.js';
 import { setWebsiteCors } from './publicCors.js';
 import { sha256Hex } from './tokens.js';
 
@@ -150,15 +150,14 @@ async function installationGate(site: ResolvedSite): Promise<Reply | null> {
 }
 
 async function openSite(req: Request, res: Response, write: boolean): Promise<ResolvedSite | null> {
-  const ip = clientIp(req);
-  const ipAllowed = write ? allowConsentWriteIp(ip) : allowConsentReadIp(ip);
+  const ipAllowed = write ? await allowConsentWriteIp(req, res) : await allowConsentReadIp(req, res);
   if (!ipAllowed) {
     send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     return null;
   }
   const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
   if (!site) {
-    if (!noteKeyFailure(ip)) send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await noteKeyFailure(req, res)) send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     else send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     return null;
   }
@@ -168,7 +167,7 @@ async function openSite(req: Request, res: Response, write: boolean): Promise<Re
     send(res, gate);
     return null;
   }
-  const installAllowed = write ? allowConsentWriteInstall(site.installationId) : allowConsentReadInstall(site.installationId);
+  const installAllowed = write ? await allowConsentWriteInstall(site.installationId, res) : await allowConsentReadInstall(site.installationId, res);
   if (!installAllowed) {
     send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     return null;
@@ -212,8 +211,7 @@ export async function handleWebsiteConsentPolicy(req: Request, res: Response): P
 export async function handleWebsiteConsent(req: Request, res: Response): Promise<void> {
   const parsed = parseSubmission(req.body ?? {});
   if (!parsed) {
-    const ip = clientIp(req);
-    if (!allowConsentWriteIp(ip)) send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowConsentWriteIp(req, res)) send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     else send(res, codeReply(400, 'Invalid request', 'invalid'));
     return;
   }

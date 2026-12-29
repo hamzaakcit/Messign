@@ -9,7 +9,7 @@ import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
 import {
   allowPopupFetchInstall, allowPopupFetchIp, allowPopupLeadInstall, allowPopupLeadIp,
-  allowPopupPreviewFetchInstall, allowPopupPreviewFetchIp, clientIp, noteKeyFailure,
+  allowPopupPreviewFetchInstall, allowPopupPreviewFetchIp, noteKeyFailure,
 } from './limits.js';
 import type { PopupFrequencyCaps } from './popupCampaigns.js';
 import { leadSpecFor, loadLiveCampaignVersion, recordPopupLead, validateLeadFields } from './popupLeads.js';
@@ -245,17 +245,16 @@ async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): P
 
 export async function handleFetchPopupCampaigns(req: Request, res: Response): Promise<void> {
   try {
-    const ip = clientIp(req);
-    if (!allowPopupFetchIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPopupFetchIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
     const gate = await installationGate(site);
     if (gate) return void send(res, gate);
-    if (!allowPopupFetchInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPopupFetchInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
     // In test mode only an enrolled test browser is served. Nothing to show is an ordinary answer, not an error.
     if (await requestAudience(site, req) === 'none') return void send(res, { status: 200, body: { campaigns: [] } });
@@ -328,17 +327,16 @@ export async function handleFetchPopupPreview(req: Request, res: Response): Prom
     const campaignId = req.params.campaignId ?? '';
     if (!UUID_RE.test(campaignId)) return void send(res, codeReply(400, 'Invalid campaign', 'invalid'));
 
-    const ip = clientIp(req);
-    if (!allowPopupPreviewFetchIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPopupPreviewFetchIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
     const gate = await installationGate(site);
     if (gate) return void send(res, gate);
-    if (!allowPopupPreviewFetchInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPopupPreviewFetchInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
     const claims = verifyPreviewToken(req.query.token);
     if (!claims || claims.campaignId !== campaignId || claims.organizationId !== site.organizationId || claims.installationId !== site.installationId) {
@@ -366,17 +364,16 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     const campaignId = req.params.campaignId ?? '';
     if (!UUID_RE.test(campaignId)) return void send(res, codeReply(400, 'Invalid campaign', 'invalid'));
 
-    const ip = clientIp(req);
-    if (!allowPopupLeadIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPopupLeadIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
     if (!site) {
-      if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+      if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
       return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
     }
     setWebsiteCors(res, site.origin);
     const gate = await installationGate(site);
     if (gate) return void send(res, gate);
-    if (!allowPopupLeadInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await allowPopupLeadInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
     // Same audience as the fetch: whoever is not shown a pop-up cannot answer one. A test browser's answer is saved like
     // any other, so the whole path, up to the customer record, can be checked before going live.

@@ -46,9 +46,13 @@ export const ingestRateLimit = createKeyRateLimiter({
   windowMs: 60_000,
 });
 
-/** Paths under /api/engage that have their own limiter and are therefore not counted by the per-IP one: tenants' servers and providers call them in bursts from few addresses. */
+/**
+ * Paths under /api/engage that have their own limiter and are therefore not counted by the per-IP one. Tenants' servers and
+ * providers call theirs in bursts from few addresses. Shops' pages call `website/v1`, where one address holds many visitors
+ * of many shops: those are limited per website (website/limits.ts), so that one shop cannot use up another's (ADR-058).
+ */
 export function hasOwnLimiter(pathUnderEngage: string): boolean {
-  return /^\/(v1|webhooks)(\/|$)/i.test(pathUnderEngage);
+  return /^\/(v1|webhooks|website\/v1)(\/|$)/i.test(pathUnderEngage);
 }
 
 /** True for a request URL under /api/engage: the Company-OS per-address limiter (100 a minute) does not count those. */

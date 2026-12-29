@@ -335,10 +335,10 @@ async function resolveWithRetry(siteKey: string, browserId: string | null): Prom
       return { type: 'ok', body };
     }
     if (response.status === 429 || response.status === 503) {
-      const delay = retryAfterMs(response) ?? backoffMs(attempt);
+      const asked = retryAfterMs(response);
       release(response);
-      if (attempt === MAX_ATTEMPTS) return { type: 'http', status: response.status };
-      await wait(delay);
+      if (attempt === MAX_ATTEMPTS || (response.status === 429 && stillClosed(asked))) return { type: 'http', status: response.status };
+      await wait(Math.min(asked ?? backoffMs(attempt), RETRY_WAIT_MAX_MS));
       continue;
     }
     if (response.status === 403) {
@@ -387,10 +387,18 @@ function retryAfterMs(response: Response): number | null {
   const raw = response.headers.get('Retry-After');
   if (!raw) return null;
   const seconds = Number(raw);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(Math.floor(seconds * 1000), 5000);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(Math.floor(seconds * 1000), 60_000);
   const when = Date.parse(raw);
-  if (Number.isFinite(when)) return Math.min(Math.max(0, when - Date.now()), 5000);
+  if (Number.isFinite(when)) return Math.min(Math.max(0, when - Date.now()), 60_000);
   return null;
+}
+
+/** A request is tried again within the same call only when the server asks for no more than this. */
+const RETRY_WAIT_MAX_MS = 5000;
+
+/** The server's limit stays closed longer than a call waits: trying again now would only be refused again. */
+function stillClosed(retryAfter: number | null): boolean {
+  return retryAfter != null && retryAfter > RETRY_WAIT_MAX_MS;
 }
 
 function wait(ms: number): Promise<void> {
@@ -1045,7 +1053,8 @@ async function visitorCall(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const outcome = await postVisitor(siteKey, body);
     last = outcome;
-    const retry = outcome.type === 'timeout' || outcome.type === 'network' || (outcome.type === 'http' && outcome.status === 429);
+    const retry = outcome.type === 'timeout' || outcome.type === 'network'
+      || (outcome.type === 'http' && outcome.status === 429 && !stillClosed(outcome.retryAfter));
     if (!retry || attempt === MAX_ATTEMPTS) return outcome;
     const delay = outcome.type === 'http' && outcome.retryAfter != null ? outcome.retryAfter : 200 * attempt;
     await wait(delay);
@@ -1929,7 +1938,8 @@ async function consentCall(siteKey: string, body: {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const outcome = await postConsent(siteKey, body);
     last = outcome;
-    const retry = outcome.type === 'timeout' || outcome.type === 'network' || (outcome.type === 'http' && outcome.status === 429);
+    const retry = outcome.type === 'timeout' || outcome.type === 'network'
+      || (outcome.type === 'http' && outcome.status === 429 && !stillClosed(outcome.retryAfter));
     if (!retry || attempt === MAX_ATTEMPTS) return outcome;
     const delay = outcome.type === 'http' && outcome.retryAfter != null ? outcome.retryAfter : 200 * attempt;
     await wait(delay);
@@ -2216,8 +2226,15 @@ function flushNow(): void {
   void flushEvents();
 }
 
+/** Set by a refusal for the website's request limit: nothing is sent before this. */
+let eventsHeldUntil = 0;
+/** Set when the website's events for the day are used up: this page sends no more. */
+let eventsDayFull = false;
+
 async function flushEvents(): Promise<void> {
+  if (eventsDayFull) eventQueue = [];
   if (flushInFlight || eventQueue.length === 0) return;
+  if (Date.now() < eventsHeldUntil) return void scheduleFlush();
   const siteKey = activeSiteKey;
   const prefix = activePrefix;
   const origin = pageOrigin();
@@ -2245,6 +2262,13 @@ async function flushEvents(): Promise<void> {
       debug('track', { result: 'stale_policy' });
       return;
     }
+    if (outcome.type === 'http' && outcome.code === 'quota_exceeded') {
+      eventsDayFull = true;
+      eventQueue = [];
+      debug('track', { result: 'quota_exceeded' });
+      return;
+    }
+    if (outcome.type === 'http' && outcome.status === 429) eventsHeldUntil = Date.now() + (outcome.retryAfter ?? 0);
     const retryable = outcome.type === 'network' || outcome.type === 'timeout'
       || (outcome.type === 'http' && (outcome.status === 429 || outcome.status === 503));
     debug('track', { result: outcome.type === 'http' ? `http_${outcome.status}` : outcome.type });
@@ -2269,7 +2293,8 @@ async function sendEvents(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const outcome = await postEvents(siteKey, clientConsentId, policyVersion, visitorToken, batch);
     last = outcome;
-    const retry = outcome.type === 'timeout' || outcome.type === 'network' || (outcome.type === 'http' && outcome.status === 429);
+    const retry = outcome.type === 'timeout' || outcome.type === 'network'
+      || (outcome.type === 'http' && outcome.status === 429 && outcome.code !== 'quota_exceeded' && !stillClosed(outcome.retryAfter));
     if (!retry || attempt === MAX_ATTEMPTS) return outcome;
     const delay = outcome.type === 'http' && outcome.retryAfter != null ? outcome.retryAfter : 200 * attempt;
     await wait(delay);
