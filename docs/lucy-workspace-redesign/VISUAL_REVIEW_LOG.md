@@ -1,6 +1,6 @@
 # Visual review log
 
-**Status:** Sprint 11 isolated engagement and social candidate for owner visual review. Sprint 10 accepted as a design baseline for progression on 2026-12-29. Historical gate notes below remain records of their time.
+**Status:** Sprint 12 isolated Brand Intelligence, Projects and Personalization candidate for owner visual review. Sprint 11 accepted as a design baseline for progression on 2026-12-30. Historical gate notes below remain records of their time.
 
 ## Journey review density · 2026-12-26
 
@@ -530,3 +530,7 @@ The selected Artifact Desk / Paper system now holds four separate campaign artif
 ## Sprint 11 engagement and social candidate · 2026-12-29
 
 The selected Paper system now places a campaign audience decision before the email artifact, a journey wait and consent path beside its controls, and a social draft beside the editorial week. Inbox and all execution actions are honestly unavailable. EN/TR captures and two local review/role/recovery flows are under `evidence/sprint-11/engagement/`. QA caught and rejected an initial capture pass where unsaved navigation left the guard over other views; fresh captures assert active destinations. The mobile first action remains below the first viewport, five-tab touch use and real content variability remain open, and no native screen reader, device, 200% zoom, tenant/provider or comprehension validation was run. Submitted for owner visual critique, not production acceptance. Sprint 12 has not started.
+
+## Sprint 12 brand, projects and personalization candidate · 2026-12-30
+
+Artifact Desk/Paper now holds confirmed brand facts, a separately labeled synthetic inference and linked project records. Local fact correction/removal/restore changes Lucy's visible available context. Home changes emphasis for Marketing, Creative and Executive view presets without claiming role authorization. Browser QA passed 72 responsive layouts, 12 sampled axe views and two locale-specific continuity flows. A mobile blank gap was removed, and archived or empty projects no longer imply live linked work. EN/TR full-resolution captures, source, contracts and candid limits are under `evidence/sprint-12/brand-projects/`. The inferred suggestion starts below the first mobile Brand Hub viewport. No tenant isolation, production persistence, real permission enforcement, screen reader, physical device, provider or automatic learning was verified. Submitted for owner visual critique; Sprint 13 has not started.
