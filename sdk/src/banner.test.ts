@@ -385,6 +385,57 @@ describe('public consent banner', () => {
     ]);
   });
 
+  it('closes the preferences center by itself once the choice is saved, and leaves the control', async () => {
+    const page = await openBanner();
+    await openDialog(page);
+    (byTestId(page, 'ms-category-essential') as HTMLInputElement).click();
+    click(byTestId(page, 'ms-prefs-save'));
+    await until(() => byTestId(page, 'ms-prefs-status')?.textContent === 'Preferences saved.');
+    expect((byTestId(page, 'ms-prefs-cancel') as HTMLButtonElement).disabled).toBe(true);
+    expect(hostOf(page).shadowRoot!.querySelector<HTMLButtonElement>('.ms-close')!.disabled).toBe(false);
+    await until(() => byTestId(page, 'ms-prefs-save') === null);
+    const control = liveRoot(page)!.querySelector('.ms-fab');
+    expect(control).not.toBeNull();
+    expect(hostOf(page).shadowRoot!.activeElement).toBe(control);
+  });
+
+  it('does not close a preferences center that was opened again right after a save', async () => {
+    const page = await openBanner();
+    await openDialog(page);
+    (byTestId(page, 'ms-category-essential') as HTMLInputElement).click();
+    click(byTestId(page, 'ms-prefs-save'));
+    await until(() => byTestId(page, 'ms-prefs-status')?.textContent === 'Preferences saved.');
+    click(hostOf(page).shadowRoot!.querySelector<HTMLElement>('.ms-close'));
+    click(liveRoot(page)!.querySelector<HTMLElement>('.ms-fab'));
+    expect(hostOf(page).shadowRoot!.querySelector('.ms-cat-state')?.textContent).toBe('(currently granted)');
+    await new Promise((resolve) => { setTimeout(resolve, 1_700); });
+    expect(byTestId(page, 'ms-prefs-save')).not.toBeNull();
+  });
+
+  it('keeps the preferences center open when the choice could not be saved', async () => {
+    const page = await openBanner({}, {}, (call) => (pathOf(call) === CONSENT ? json(500, { error: 'boom', code: 'error' }) : shop(call)));
+    await openDialog(page);
+    (byTestId(page, 'ms-category-essential') as HTMLInputElement).click();
+    click(byTestId(page, 'ms-prefs-save'));
+    await until(() => byTestId(page, 'ms-prefs-status')?.textContent === 'This could not be saved yet. You can try again.');
+    await new Promise((resolve) => { setTimeout(resolve, 1_700); });
+    expect((byTestId(page, 'ms-prefs-save') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('stops asking when the preferences center was closed while the choice was still being saved', async () => {
+    let answer: (response: Response) => void = () => {};
+    const page = await openBanner({}, {}, (call) => (pathOf(call) === CONSENT ? new Promise<Response>((resolve) => { answer = resolve; }) : shop(call)));
+    await openDialog(page);
+    (byTestId(page, 'ms-category-essential') as HTMLInputElement).click();
+    click(byTestId(page, 'ms-prefs-save'));
+    await until(() => page.calls.some((call) => pathOf(call) === CONSENT));
+    const KeyboardEventCtor = (page.window as unknown as { KeyboardEvent: typeof KeyboardEvent }).KeyboardEvent;
+    page.window.document.dispatchEvent(new KeyboardEventCtor('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(byTestId(page, 'ms-accept-all')).not.toBeNull();
+    answer(json(200, { receiptId: RECEIPT, recordedAt: EXPIRES }));
+    await until(() => liveRoot(page)!.querySelector('.ms-fab') !== null);
+  });
+
   it('withdraws essential storage from the preferences center once granted', async () => {
     const page = open((call) => {
       if (pathOf(call) === RESOLVE) return json(200, NONE);
@@ -628,7 +679,7 @@ describe('consent banner language', () => {
     click(byTestId(page, 'ms-prefs-save'));
     expect(byTestId(page, 'ms-prefs-status')?.textContent).toBe('Kaydediliyor…');
     await until(() => byTestId(page, 'ms-prefs-status')?.textContent === 'Tercihler kaydedildi.');
-    click(byTestId(page, 'ms-prefs-cancel'));
+    click(hostOf(page).shadowRoot!.querySelector<HTMLElement>('.ms-close'));
     const control = liveRoot(page)!.querySelector('.ms-fab') as HTMLElement;
     expect(control.getAttribute('aria-label')).toBe('Gizlilik tercihleri');
     click(control);

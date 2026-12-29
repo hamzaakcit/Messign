@@ -48,6 +48,19 @@ test('the × of the privacy choices stays inside its window, also after scrollin
   await expect(panel).toBeHidden();
 });
 
+test('the privacy choices close by themselves once they are saved', async ({ page }) => {
+  await page.goto(shop.origin);
+  await page.evaluate(() => { (window as unknown as { Messign: (name: string, options: unknown) => void }).Messign('consentBanner', { locale: 'tr' }); });
+  await page.getByRole('button', { name: 'Tercihler' }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('checkbox').first().check();
+  await panel.getByRole('button', { name: 'Tercihleri kaydet' }).click();
+  await expect(panel.getByText('Tercihler kaydedildi.')).toBeInViewport({ ratio: 1 });
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Gizlilik tercihleri' })).toBeFocused();
+  expect(shop.calls.filter((c) => c.path === '/consent')).toHaveLength(1);
+});
+
 test('a form in a pop-up can be filled in and sent', async ({ page }) => {
   const template = listPopupTemplates({ language: 'tr', now: new Date() }).find((t) => t.id === 'newsletter-signup')!;
   shop.campaign = { format: template.format, document: template.document };
