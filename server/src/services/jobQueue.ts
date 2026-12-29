@@ -35,6 +35,8 @@ export const JOB_NAMES = {
   ENGAGE_VISITOR_RETENTION: 'engage/visitor-retention',
   /** Engage: aggregate website_events into website_event_daily_stats for today, and finalize yesterday once (hourly). */
   ENGAGE_WEBSITE_EVENTS_ROLLUP: 'engage/website-events-rollup',
+  /** Engage: remove handled journey triggers, keys of events too old to come again, and website events older than 13 months (hourly). */
+  ENGAGE_CLEANUP: 'engage/cleanup',
   /** Engage: deliver queued website push notifications (every minute). */
   ENGAGE_WEBSITE_PUSH_DISPATCH: 'engage/website-push-dispatch',
   /** Engage: look again at the domain proof of websites whose verification closes soon, and extend it when it is still there (hourly). */

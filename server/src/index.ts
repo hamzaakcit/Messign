@@ -475,6 +475,8 @@ if (pgBossEnabled) {
           await registerEngageVisitorRetentionJob();
           const { registerEngageWebsiteEventsRollupJob } = await import('./engage/website/eventsRollup.js');
           await registerEngageWebsiteEventsRollupJob();
+          const { registerEngageCleanupJob } = await import('./engage/cleanup.js');
+          await registerEngageCleanupJob();
           const { registerEngageWebsitePushDispatchJob } = await import('./engage/website/pushDispatch.js');
           await registerEngageWebsitePushDispatchJob();
           const { registerEngageWebsiteVerificationRenewalJob } = await import('./engage/website/verificationRenewal.js');
