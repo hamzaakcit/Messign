@@ -125,6 +125,8 @@ WP-45 matters most and should come before the first large shop.
 
 ## Website request limits: recommendation
 
+> **Since 2026-12-29 (WP-47, ADR-058)** the limits are counted for all server processes together, each website has its own, several defaults are higher, and a large shop's numbers are set with one variable, `ENGAGE_WEBSITE_SITE_PAGE_VIEWS`, instead of the list below. What follows is the state before that.
+
 One page view makes one site check (kept for 30 seconds in the browser tab), up to two reads of the cookie policy, one pop-up fetch and one event call. For a visitor who accepted cookies it also checks the visitor. With today's numbers a website is limited to **600 page views a minute, 120 from known visitors, and 20,000 site checks a day**. The server can carry far more: with the network delay one process served **5,488 page views a minute** with nothing else to do (2,679 before the fixes), and 46,723 with the database beside it. Half of the first number, about 2,700, leaves room for everything else.
 
 **How much a large shop needs is not known; ask the shop for its analytics.** The proposal is for 2,400 page views a minute. That is, for example, a shop with 300,000 page views a day, a tenth of them in the busiest hour, and moments five times as busy as that hour's average.

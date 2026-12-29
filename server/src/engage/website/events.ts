@@ -7,7 +7,7 @@ import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
 import { categoryGranted, publishedConsentVersion, type ConsentCategory } from './consent.js';
 import { processWebsiteEnvironment } from './environment.js';
 import { markVerificationExpired } from './installations.js';
-import { allowEventsWriteInstall, allowEventsWriteIp, clientIp, eventsInstallDayLimit, noteKeyFailure } from './limits.js';
+import { allowEventsWriteInstall, allowEventsWriteIp, eventsInstallDayLimit, forSite, noteKeyFailure } from './limits.js';
 import { setWebsiteCors } from './publicCors.js';
 import { consumeEventQuotaOn, utcDay } from './quota.js';
 import { hashEquals, looksLikeVisitorToken, sha256Hex } from './tokens.js';
@@ -147,15 +147,14 @@ export async function handleWebsiteEvents(req: Request, res: Response): Promise<
 }
 
 async function serveEvents(req: Request, res: Response): Promise<void> {
-  const ip = clientIp(req);
-  if (!allowEventsWriteIp(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+  if (!await allowEventsWriteIp(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
   const parsed = parseSubmission(req.body ?? {}, Date.now());
   if (!parsed) return void send(res, codeReply(400, 'Invalid request', 'invalid'));
 
   const site = await authenticateSiteKey(req.header('x-site-key'), req.header('origin'));
   if (!site) {
-    if (!noteKeyFailure(ip)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+    if (!await noteKeyFailure(req, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
     return void send(res, codeReply(401, 'Invalid site key', 'invalid_site_key'));
   }
   setWebsiteCors(res, site.origin);
@@ -163,7 +162,7 @@ async function serveEvents(req: Request, res: Response): Promise<void> {
   const gate = await installationGate(site);
   if (gate) return void send(res, gate);
 
-  if (!allowEventsWriteInstall(site.installationId)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
+  if (!await allowEventsWriteInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
   const reply = await withEngageTenant(site.organizationId, (c) => recordEvents(c, site, parsed));
   logInfo('website events', { installationId: site.installationId, result: reply.status === 200 ? 'recorded' : String(reply.body.code ?? 'error') });
@@ -230,7 +229,7 @@ async function recordEvents(c: PoolClient, site: ResolvedSite, submission: Submi
       await insertOne(c, site, submission.clientConsentId, visitorId, published, event);
     }
     // Last, because all of a website's events count on one row and wait for it. Over the cap, everything above is rolled back.
-    const allowed = await consumeEventQuotaOn(c, site.organizationId, site.installationId, utcDay(), toInsert.length, eventsInstallDayLimit());
+    const allowed = await consumeEventQuotaOn(c, site.organizationId, site.installationId, utcDay(), toInsert.length, forSite(site.installationId, eventsInstallDayLimit()));
     if (!allowed) throw new EventsFailure(429, 'Rate limit exceeded', 'quota_exceeded');
   }
 

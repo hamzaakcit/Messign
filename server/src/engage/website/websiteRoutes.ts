@@ -756,7 +756,7 @@ websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/archive'
 websiteAdminRouter.post('/installations/:id/popup-campaigns/:campaignId/preview-link', requireEngageUser, requireEngageAdmin, (req, res) => {
   void run(res, async () => {
     if (!UUID_RE.test(req.params.id ?? '') || !UUID_RE.test(req.params.campaignId ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
-    if (!allowPopupPreviewLinkInstall(req.params.id!)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
+    if (!await allowPopupPreviewLinkInstall(req.engageUser!.organizationId, req.params.id!, res)) throw new WebsiteError(429, 'Rate limit exceeded', 'rate_limited');
     const variantId = optionalVariantId((req.body as { variantId?: unknown } | undefined)?.variantId);
     res.setHeader('Cache-Control', 'no-store');
     res.json(await createPopupPreviewLink(req.engageUser!.organizationId, req.params.id!, req.params.campaignId!, variantId));
