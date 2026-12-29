@@ -502,3 +502,7 @@ The founder's “devam” accepted the presented Artifact Desk / Paper final vis
 ## Sprint 07 Lucy Home candidate · 2026-12-29
 
 The selected Paper system now extends to a Lucy-first Home in an isolated prototype. EN/TR desktop and mobile captures include a returning marketing desk, first use, loading, owner review, CRM journey, social and administrator blocked states, brief handoff and record access. The photo remains a fictional Sprint 06 fixture. A 320 px Resume action is close to the viewport edge; tenant content, native assistive technology, physical devices, actual browser zoom and participant comprehension remain unverified. The source, selected captures and candid assessment are in `evidence/sprint-07/home/SPRINT_07_DESIGN_REVIEW.md`. This is ready for owner critique, not acceptance or production implementation.
+
+## Sprint 07 Home refinement · 2026-12-29
+
+The owner candidate gained a visible mobile Projects path and a no-photo artifact state. Projects follows the previewed role and shows no invented work in first-use/loading states. The no-photo state retains task identity and explicitly says the campaign image is unavailable. Fresh EN/TR captures from the refined source are in `evidence/sprint-07/home/captures/refinement/`; the original candidate captures remain historical. The 320 px first screen still places Resume close to the fold, and the typographic no-photo treatment needs varied tenant-content review. This is a refinement for owner critique, not final visual acceptance.

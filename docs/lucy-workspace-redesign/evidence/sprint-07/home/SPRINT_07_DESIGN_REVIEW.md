@@ -8,6 +8,12 @@ Lucy Home is a working desk, not a metrics dashboard. A user can enter a new goa
 
 The first screen prioritizes two competing intents: **start** from Lucy and **resume** the visible artifact. A returning marketing manager sees both actions within a 390 × 844 viewport. At 320 × 844, Resume sits close to the lower edge. The desktop Home gives the artifact more room, while the compact navigation keeps operational access without a sidebar.
 
+### Refinement after the first review package
+
+At narrow widths, Projects was hidden in the header and had no other route. A small **All projects / Tüm projeler** link now sits beside the returning user's desk heading. The list follows the previewed role and state: first use and loading invent no saved project; social shows an unconnected planning brief; CRM shows the journey; marketing and creator show the draft and journey; owner and administrator see a review item and journey. The list remains synthetic, with no persistence claim.
+
+When the campaign photograph is unavailable, the artifact uses a typographic Still Objects proof with an explicit unavailable-image label. It preserves the draft identity and task decision without implying a generated or found image. The English and Turkish 390 px fallback keeps Resume in the first viewport. Locale and Projects navigation preserve this fallback state in the prototype URL.
+
 ## One model, different roles
 
 | Role | Main work | State and action | Explicit boundary |
@@ -36,11 +42,15 @@ Changing brand, audience, or channel changes **brief context**, not a saved Bran
 
 The browser script checked 60 returning layouts: English and Turkish × six roles × 1440 × 900, 768 × 1024, 720 × 450, 390 × 844, and 320 × 844. Six first-use brief paths and six static loading views were also checked. It verified no horizontal overflow, one featured artifact, visible new-task action, 390 px marketing Resume in the first viewport, blank-brief validation, editable examples and context handoff, distinct project and record routes, supporting work, blocked social/admin identities, and no action on loading. Axe WCAG A/AA checks ran on 16 representative EN/TR views: marketing at 1440 and 320, CRM/owner/social/admin at 390, and first-use/loading at 390. This broader pass caught a 4.36:1 journey label; the label was darkened and all selected views passed. Keyboard order and context focus were exercised at 720 × 450. DM Sans, DM Mono, and Playfair Display loaded locally in both languages; reduced-motion rendering was used.
 
-Representative captures: `captures/home-en-marketing-1440.png`, `captures/home-tr-marketing-390.png`, `captures/home-en-marketing-320.png`, `captures/first-en-390.png`, `captures/home-en-owner-390.png`, `captures/home-tr-social-390.png`, `captures/loading-en-390.png`, and `captures/keyboard-context-en-720.png`. `captures/results.json` has the raw layout measurements. All captures were regenerated from the final prototype source.
+Original candidate captures include `captures/first-en-390.png`, `captures/home-en-owner-390.png`, `captures/home-tr-social-390.png`, `captures/loading-en-390.png`, and `captures/keyboard-context-en-720.png`. The corresponding current source can regenerate the full matrix with `npm run qa`. `captures/results.json` records the current raw layout measurements.
+
+The twelve fresh EN/TR review captures from the refined source are in `captures/refinement/`: Home at 1440, 390, and 320, no-photo Home at 1440 and 390, and mobile Projects at 390. The final QA also checked the mobile Projects route, its role and first-use states, fallback overflow at 1440/390/320 in both languages, and fallback state through project and locale navigation. Earlier captures at the `captures/` root are the original candidate history, not current visual evidence for the changed Home.
 
 ## Critical assessment
 
 The first-use state is clear and compact. The returning Home makes the unfinished artifact legible and Lucy's evidence limitation specific. The owner and social states do not present execution as available. The photo and email are still a synthetic campaign, so this does not establish how the interface handles varied real tenant content. The 320 px Resume action is near the fold, and the desktop record links sit below the first viewport but remain in navigation. The preview selector adds a bar that production would omit.
+
+The no-photo proof is honest and legible, but its large initials are a restrained placeholder, not a tested system for diverse real artifacts. On 390 px Turkish it extends the page and still places the primary resume action near the lower edge. Projects is reachable from Home, yet the first-use and loading paths deliberately omit the mobile shortcut because those states have no work. The distinction between project, artifact, and task will need comprehension testing.
 
 The static prototype does **not** prove persistent conversation, task continuity, role authorization, provider readiness, native screen-reader behavior, physical keyboard behavior, actual browser zoom, real mobile devices, or first-time user comprehension. A 720 px CSS viewport is a responsive proxy, not 200% browser zoom. Axe and tab checks cannot replace assisted testing. No AI or external channel call was made.
 

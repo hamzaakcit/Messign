@@ -6,6 +6,8 @@ The selected Artifact Desk / Paper direction now has a Lucy-first Home in Englis
 
 The representative screenshots and the precise role/state contract are in [SPRINT_07_DESIGN_REVIEW.md](../evidence/sprint-07/home/SPRINT_07_DESIGN_REVIEW.md). The prototype is in `evidence/sprint-07/home/` and opens locally with `index.html?lang=en&role=marketing&case=return`.
 
+**Refinement:** Mobile now exposes Projects from the returning desk. Its synthetic list reflects the previewed role; first-use and loading show no invented work. An unavailable campaign image becomes a labeled typographic proof. Twelve fresh EN/TR review captures are in `captures/refinement/`; the fallback and project route retain their state when switching language. The first mobile screen remains dense, so this is a review candidate rather than a final visual approval.
+
 **Verification:** 60 returning-role layouts, six first-use brief paths, six loading previews, focused keyboard order, local font loading, and axe WCAG A/AA checks on 16 representative EN/TR views. A low-contrast journey label found by the expanded pass was corrected. The raw layout measurements are `captures/results.json`. Browser emulation is evidence for this prototype, not production behavior.
 
 **Known limits:** The asset and records are fictional. Brief and context survive only in the browser tab. The detail view stops at an editor handoff; it neither edits nor saves a real artifact. Tenant permissions, AI, persistence, native screen reader, physical device, actual browser zoom, independent comprehension, and provider actions remain unverified. Production readiness depends on later foundation and integration gates.
