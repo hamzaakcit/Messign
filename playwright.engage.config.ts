@@ -11,6 +11,9 @@ import { defineConfig, devices } from '@playwright/test';
  * values generated for this run.
  *
  * Also needs a Redis on localhost:6379: without one the server never starts listening and the run times out.
+ *
+ * The job queue (pg-boss) is on, as on the real server: a campaign is read and enrolled by the journey tick (ADR-055),
+ * so without the queue it stays in "Sending".
  */
 const adminUrl = process.env.ENGAGE_E2E_ADMIN_URL ?? '';
 const seedFile = 'e2e-engage/.auth/seed.json';
@@ -57,7 +60,7 @@ export default defineConfig({
         DATABASE_PUBLIC_URL: '',
         PGBOUNCER_URL: '',
         ENGAGE_DATABASE_URL: engageUrl,
-        ENABLE_PG_BOSS: 'false',
+        ENABLE_PG_BOSS: 'true',
         SEND_MODE: 'sandbox',
         JWT_SECRET: testSecret('jwt'),
         JWT_REFRESH_SECRET: testSecret('refresh'),

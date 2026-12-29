@@ -5,13 +5,14 @@ import { JourneyConflictError, JourneyInputError } from './journeys/journeys.js'
 import { requestJourneyTick } from './journeys/journeyJob.js';
 import {
   CampaignInputError, CampaignNotFoundError, CampaignNotReadyError,
-  enrollCampaign, getCampaignWithOutcome, getSendReadiness, listCampaigns, previewCampaign, startCampaign,
+  getCampaignWithOutcome, getSendReadiness, listCampaigns, previewCampaign, resumeCampaign, startCampaign,
 } from './campaigns/campaigns.js';
 import './types.js';
 
 /**
  * One-off campaigns (WP-38, ADR-018): send a template to a segment now. Tenant users read; tenant admins check, start and
- * resume. Starting is one request with an idempotency key: a repeat returns the same campaign and sends nothing twice.
+ * resume. Starting is one request with an idempotency key: a repeat returns the same campaign and sends nothing twice. The
+ * request does not wait for the audience: the journey tick adds the customers (WP-44, ADR-055).
  */
 export const campaignRouter = Router();
 
@@ -58,17 +59,17 @@ campaignRouter.post('/', requireEngageUser, requireEngageAdmin, async (req, res)
       name: b.name, templateId: b.templateId, segmentId: b.segmentId, holdoutPercent: b.holdoutPercent, idempotencyKey: b.idempotencyKey,
     });
     if (!out.replayed) {
-      logInfo('campaign started', { campaignId: out.campaign.id, matched: out.campaign.matched, enrolled: out.campaign.enrolled, holdoutPercent: out.campaign.holdoutPercent });
+      logInfo('campaign started', { campaignId: out.campaign.id, holdoutPercent: out.campaign.holdoutPercent });
       requestJourneyTick();
     }
     res.status(out.replayed ? 200 : 201).json({ campaign: out.campaign, replayed: out.replayed });
   } catch (err) { fail(res, err); }
 });
 
-/** Finishes an interrupted send: continues after the cursor; a finished campaign is returned as it is. */
+/** Queues a campaign that was left unfinished before campaigns went on by themselves; any other is returned as it is. */
 campaignRouter.post('/:id/resume', requireEngageUser, requireEngageAdmin, async (req, res) => {
   try {
-    const campaign = await enrollCampaign(req.engageUser!.organizationId, req.params.id!);
+    const campaign = await resumeCampaign(req.engageUser!.organizationId, req.params.id!);
     requestJourneyTick();
     res.json({ campaign });
   } catch (err) { fail(res, err); }

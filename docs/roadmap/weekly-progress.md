@@ -2,6 +2,17 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · A campaign starts in the background, with no limit on customers (WP-44)
+- **Why:** WP-32 found that the request behind **Send now** enrolled the whole audience itself, ran the segment's query again for every 500 customers, stopped at 100,000, and that an interrupted start waited for somebody to press **Finish sending**.
+- **Done:** the request only records the campaign. The journey tick reads the audience once into `engage.campaign_audience` and enrolls 500 at a time, in the shop's turn like other work. A break anywhere goes back to the last finished step and the next tick goes on. No limit. Who withdraws consent after the read is still left out. The screen shows "Adding customers… N of M" (ADR-055, `docs/runbooks/send-a-campaign.md`).
+- **Changed behaviour:** the number of customers is known a few seconds after Send. A segment about orders that nobody matches is no longer refused at Send; that campaign ends as failed, "nobody had consent". A scheduled segment run keeps its 100,000 limit.
+- **Measured** (`docs/quality/campaign-start-wp44.md`): Send answered in 69 ms for 150,000 customers; 150,000 messages for 150,000 different customers after 5 minutes of ticks.
+- **Tests:** 150,000 customers (Send under a second, each added once), a break during the read and in the middle of a chunk, two servers at once, sending switched off after Send. Server suite 3,657 passed and 9 failed on old expectations, which were fixed and their four files run again (66 passed); client 2,091, SDK 393, type-check clean.
+- **Owner step:** migration 182, **done** (the owner ran it on the hosted database on 2026-12-29).
+- **Browser tests:** their server now runs the job queue, without which no campaign is enrolled.
+- **Remaining / next:** no campaign was run against the hosted database, and the screen was checked by its tests, not by eye.
+- **Blockers:** none.
+
 ## 2026-12-29 · Pop-up results stay fast, and old data no longer piles up (WP-46)
 - **Why:** the results of a pop-up were counted from every website event since the start, so the screens became slower each month. A row for every event a shop ever sent stayed in the journeys' waiting list, although only waiting ones are needed.
 - **Done (ADR-056):** results come from daily figures plus the events since the last count, so they are still exact to the second. Handled triggers go after a week. Website events go after 13 months, as planned from the start; the results of a pop-up stay.

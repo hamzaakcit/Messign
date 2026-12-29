@@ -1,8 +1,9 @@
 /**
  * One-off campaigns (WP-38, ADR-018) on real Postgres, the real HTTP stack and the mock channel.
  * Acceptance: a template is sent to a segment once; only customers with email consent are enrolled; the send gate decides
- * every message (suppression, sandbox allow-list); a repeated request sends nothing twice; an interrupted send resumes
- * with exact counts; a tenant that cannot send gets a refusal that names the reasons and nothing is written.
+ * every message (suppression, sandbox allow-list); a repeated request sends nothing twice; a tenant that cannot send gets a
+ * refusal that names the reasons and nothing is written. WP-44: the request only queues the campaign; the audience is read
+ * once and enrolled in the background, an interrupted start finishes by itself with exact counts, and there is no cap.
  * ENGAGE_TEST_ADMIN_URL=postgresql://me@localhost:5432/scratch npx vitest run src/__tests__/engage/engageCampaigns.integration.test.ts
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
   let f: TenancyFixture;
   let app: TestApp;
   let K: typeof import('../../engage/campaigns/campaigns.js');
+  let N: typeof import('../../engage/campaigns/enrollment.js');
   let T: typeof import('../../engage/templates/templates.js');
   let S: typeof import('../../engage/segments/segments.js');
   let J: typeof import('../../engage/journeys/journeys.js');
@@ -75,6 +77,36 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     await E.runTenantTick(org, new Date());
     await D.dispatchDue(org, 5000);
   }
+  type View = import('../../engage/campaigns/campaigns.js').CampaignView;
+  /** Presses Send; the campaign is queued, and nobody is added yet. */
+  const press = async (t: Tn, b: Record<string, unknown>): Promise<View> => {
+    const r = await app.http('/campaigns', { token: t.admin, body: b });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    return r.json.campaign as View;
+  };
+  /** Presses Send and lets the background add the whole audience (no messages yet). */
+  const start = async (t: Tn, b: Record<string, unknown>, opts: import('../../engage/campaigns/enrollment.js').CampaignTurns = {}): Promise<View> => {
+    const { id } = await press(t, b);
+    await N.runCampaignEnrollment(t.org, id, opts);
+    return K.getCampaign(t.org, id);
+  };
+  /** The scheduled journey tick, for this tenant only. */
+  const tick = (org: string) => E.runJourneyTick({ onlyOrganizations: [org] });
+  /** Each customer once: enrollments, distinct customers, and what is still on the campaign's list. */
+  const reached = async (org: string) => ({
+    ...(await sql(org, 'SELECT count(*)::int AS n, count(DISTINCT profile_id)::int AS d FROM engage.enrollments')).rows[0] as { n: number; d: number },
+    waiting: (await sql(org, 'SELECT count(*)::int AS n FROM engage.campaign_audience')).rows[0].n as number,
+  });
+  /** Makes the database fail an insert into `table` once the tenant has `after` rows in it: a break inside a transaction. */
+  const breakAt = async (org: string, table: 'enrollments' | 'campaign_audience', after: number): Promise<() => Promise<unknown>> => {
+    const name = `break_${u()}`;
+    await f.admin.query(
+      `CREATE FUNCTION public.${name}() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN
+         IF NEW.organization_id = '${org}' AND (SELECT count(*) FROM engage.${table} WHERE organization_id = NEW.organization_id) >= ${after} THEN RAISE EXCEPTION 'broken off'; END IF;
+         RETURN NEW; END $f$;
+       CREATE TRIGGER ${name} BEFORE INSERT ON engage.${table} FOR EACH ROW EXECUTE FUNCTION public.${name}()`);
+    return () => f.admin.query(`DROP TRIGGER ${name} ON engage.${table}; DROP FUNCTION public.${name}()`);
+  };
   const withMode = async <T>(mode: string | undefined, fn: () => Promise<T>): Promise<T> => {
     const before = process.env.SEND_MODE;
     if (mode === undefined) delete process.env.SEND_MODE; else process.env.SEND_MODE = mode;
@@ -91,6 +123,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     f = await setupTenancyFixture();
     for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) spies.push(vi.spyOn(console, m).mockImplementation(() => undefined));
     K = await import('../../engage/campaigns/campaigns.js');
+    N = await import('../../engage/campaigns/enrollment.js');
     T = await import('../../engage/templates/templates.js');
     S = await import('../../engage/segments/segments.js');
     J = await import('../../engage/journeys/journeys.js');
@@ -107,7 +140,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     spies.forEach((s) => s.mockRestore());
     await app?.close();
     await f?.teardown();
-  });
+  }, 300_000); // removing 150,000 customers takes over a minute on a busy machine
 
   // ---------------------------------------------------------------------------------------------------------------
   it('acceptance: sends a template to a segment once; only customers with consent are enrolled and the gate decides each message', async () => {
@@ -116,12 +149,11 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const ids = await content(t);
     const send = vi.spyOn(mock.mockAdapter, 'send');
     try {
-      const r = await app.http('/campaigns', { token: t.admin, body: body(ids) });
-      expect(r.status).toBe(201);
-      expect(r.json.campaign).toMatchObject({ status: 'sent', matched: 17, enrolled: 17, skipped: 0, truncated: false, holdoutPercent: 0 });
+      const campaign = await start(t, body(ids));
+      expect(campaign).toMatchObject({ status: 'sent', audienceTotal: 17, matched: 17, enrolled: 17, skipped: 0, truncated: false, holdoutPercent: 0 });
       const enrolled = (await sql(t.org, `SELECT profile_id FROM engage.enrollments`)).rows.map((x) => x.profile_id as string);
       expect(new Set(enrolled)).toEqual(new Set([...c.ok, ...c.suppressed, ...c.unlisted]));
-      const id = (r.json.campaign as { id: string }).id;
+      const { id } = campaign;
       // Before the executor has run, nothing is created yet and the numbers can still change.
       expect((await app.http(`/campaigns/${id}`, { token: t.member })).json.outcome).toEqual({ messages: 0, byStatus: {}, heldOut: 0, blockedBecause: {}, waitingBecause: {}, inFlight: true });
       await run(t.org);
@@ -142,7 +174,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const t = await tenant();
     await customers(t.org, { ok: 2 });
     const ids = await content(t);
-    const { campaign } = (await app.http('/campaigns', { token: t.admin, body: body(ids) })).json as { campaign: import('../../engage/campaigns/campaigns.js').CampaignView };
+    const campaign = await press(t, body(ids));
     const j = await J.getJourney(t.org, campaign.journeyId);
     expect(j.journey.key).toMatch(/^campaign-[0-9a-f]{16}$/);
     expect(j.versions).toHaveLength(1);
@@ -163,8 +195,8 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const again = await app.http('/campaigns', { token: t.admin, body: b });
     expect(again).toMatchObject({ status: 200, json: { replayed: true } });
     expect(await campaignRows(t.org)).toBe(1);
-    expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.enrollments')).rows[0].n).toBe(6);
     await run(t.org);
+    expect(await reached(t.org)).toEqual({ n: 6, d: 6, waiting: 0 });
     expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.messages')).rows[0].n).toBe(6);
   });
 
@@ -174,6 +206,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const ids = await content(t);
     expect((await app.http('/campaigns', { token: t.admin, body: body(ids, { name: 'First' }) })).status).toBe(201);
     expect((await app.http('/campaigns', { token: t.admin, body: body(ids, { name: 'Second' }) })).status).toBe(201);
+    await tick(t.org);
     expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.enrollments')).rows[0].n).toBe(8);
   });
 
@@ -251,7 +284,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     expect(p.status).toBe(200);
     expect(p.json).toMatchObject({
       template: { version: 1, subject: 'Hello', hasUnsubscribeLink: true }, segment: { version: 1 },
-      audience: { inSegment: 8, withConsent: 5, overCap: false }, readiness: { ready: true },
+      audience: { inSegment: 8, withConsent: 5 }, readiness: { ready: true },
     });
     expect((p.json.audience as { sample: unknown[] }).sample).toHaveLength(5);
     expect(await campaignRows(t.org)).toBe(0);
@@ -280,8 +313,8 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const t = await tenant();
     await customers(t.org, { ok: 60 });
     const ids = await content(t);
-    const r = await withMode('sandbox', () => app.http('/campaigns', { token: t.admin, body: body(ids, { holdoutPercent: 50 }) }));
-    expect(r.json.campaign).toMatchObject({ matched: 60, enrolled: 60, holdoutPercent: 50 });
+    const campaign = await start(t, body(ids, { holdoutPercent: 50 }));
+    expect(campaign).toMatchObject({ matched: 60, enrolled: 60, holdoutPercent: 50 });
     const held = (await sql(t.org, `SELECT count(*) FILTER (WHERE cohort = 'holdout')::int AS h, count(*) FILTER (WHERE cohort = 'treatment')::int AS tr FROM engage.enrollments`)).rows[0];
     expect(held.h + held.tr).toBe(60);
     expect(held.h).toBeGreaterThan(15);
@@ -291,47 +324,113 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     // A campaign waits behind what single customers wait for, as enrollments and as messages (WP-42).
     expect((await sql(t.org, 'SELECT DISTINCT is_bulk FROM engage.enrollments')).rows).toEqual([{ is_bulk: true }]);
     expect((await sql(t.org, 'SELECT DISTINCT send_priority FROM engage.messages')).rows).toEqual([{ send_priority: 2 }]);
-    const id = (r.json.campaign as { id: string }).id;
-    expect((await app.http(`/campaigns/${id}`, { token: t.member })).json.outcome).toMatchObject({ messages: held.tr, heldOut: held.h, inFlight: false });
+    expect((await app.http(`/campaigns/${campaign.id}`, { token: t.member })).json.outcome).toMatchObject({ messages: held.tr, heldOut: held.h, inFlight: false });
   });
 
-  it('an interrupted send is finished by resuming it: exact counts, nobody enrolled twice, and a repeat resume changes nothing', async () => {
+  it('the request only queues the campaign; the scheduled tick adds the customers and the messages go through the gate', async () => {
+    const t = await tenant();
+    await customers(t.org, { ok: 7, suppressed: 2 });
+    const ids = await content(t);
+    const send = vi.spyOn(mock.mockAdapter, 'send');
+    try {
+      const campaign = await press(t, body(ids));
+      expect(campaign).toMatchObject({ status: 'sending', audienceTotal: null, matched: 0, enrolled: 0, needsResume: false, finishedAt: null });
+      expect(await reached(t.org)).toEqual({ n: 0, d: 0, waiting: 0 });
+      // While nobody has been added yet, the screen is told that the numbers will still change.
+      expect((await app.http(`/campaigns/${campaign.id}`, { token: t.member })).json.outcome).toMatchObject({ messages: 0, inFlight: true });
+
+      await tick(t.org);
+      expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', audienceTotal: 9, matched: 9, enrolled: 9, skipped: 0 });
+      expect(await reached(t.org)).toEqual({ n: 9, d: 9, waiting: 0 });
+      expect(send).not.toHaveBeenCalled(); // the tick creates messages; only the dispatcher hands them over, through the gate
+      await tick(t.org);
+      await D.dispatchDue(t.org, 5000);
+      expect(send).toHaveBeenCalledTimes(7);
+      expect((await app.http(`/campaigns/${campaign.id}`, { token: t.member })).json.outcome).toMatchObject({ messages: 9, blockedBecause: { suppressed: 2 }, inFlight: false });
+    } finally { send.mockRestore(); }
+  });
+
+  it('with sending switched off after the start, the customers are added but nothing is handed to the provider', async () => {
+    const t = await tenant();
+    await customers(t.org, { ok: 4 });
+    const ids = await content(t);
+    const send = vi.spyOn(mock.mockAdapter, 'send');
+    try {
+      await press(t, body(ids));
+      await withMode(undefined, async () => { await tick(t.org); await tick(t.org); await D.dispatchDue(t.org, 5000); });
+      expect(await reached(t.org)).toEqual({ n: 4, d: 4, waiting: 0 });
+      expect(send).not.toHaveBeenCalled();
+    } finally { send.mockRestore(); }
+  });
+
+  it('a break while the audience is read leaves nothing half read, and the next tick finishes by itself', async () => {
+    const t = await tenant();
+    await customers(t.org, { ok: 9 });
+    const ids = await content(t);
+    const campaign = await press(t, body(ids));
+    const repair = await breakAt(t.org, 'campaign_audience', 4);
+    try {
+      expect((await tick(t.org)).errors).toBe(1); // logged, counted, and left for the next tick
+      expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sending', audienceTotal: null, matched: 0 });
+      expect(await reached(t.org)).toEqual({ n: 0, d: 0, waiting: 0 });
+    } finally { await repair(); }
+    await tick(t.org);
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', audienceTotal: 9, matched: 9, enrolled: 9, skipped: 0 });
+    expect(await reached(t.org)).toEqual({ n: 9, d: 9, waiting: 0 });
+  });
+
+  it('a break in the middle of a chunk rolls that chunk back; the next tick goes on, nobody twice and nobody left out', async () => {
     const t = await tenant();
     await customers(t.org, { ok: 23 });
     const ids = await content(t);
     const b = body(ids);
-    let chunks = 0;
-    await expect(withMode('sandbox', () => K.startCampaign(t.org, t.userId, b, { chunk: 5, onChunk: async () => { if (++chunks === 2) throw new Error('crash'); } }))).rejects.toThrow('crash');
-    const [half] = (await K.listCampaigns(t.org));
-    expect(half).toMatchObject({ status: 'sending', matched: 10, enrolled: 10, finishedAt: null });
-    expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.enrollments')).rows[0].n).toBe(10);
-    // The same request again does not start a second campaign; it reports the one that exists.
-    expect(await app.http('/campaigns', { token: t.admin, body: b })).toMatchObject({ status: 200, json: { replayed: true, campaign: { status: 'sending' } } });
-    const resumed = await app.http(`/campaigns/${half!.id}/resume`, { token: t.admin, method: 'POST', body: {} });
-    expect(resumed.json.campaign).toMatchObject({ status: 'sent', matched: 23, enrolled: 23, skipped: 0 });
-    expect((await sql(t.org, 'SELECT count(*)::int AS n, count(DISTINCT profile_id)::int AS d FROM engage.enrollments')).rows[0]).toEqual({ n: 23, d: 23 });
-    const again = await app.http(`/campaigns/${half!.id}/resume`, { token: t.admin, method: 'POST', body: {} });
-    expect(again.json.campaign).toMatchObject({ status: 'sent', matched: 23 });
-    expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.enrollments')).rows[0].n).toBe(23);
+    const campaign = await press(t, b);
+    const repair = await breakAt(t.org, 'enrollments', 12); // in the third chunk of five
+    try {
+      await expect(N.runCampaignEnrollment(t.org, campaign.id, { chunk: 5 })).rejects.toThrow('broken off');
+      expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sending', audienceTotal: 23, matched: 10, enrolled: 10, finishedAt: null });
+      expect(await reached(t.org)).toEqual({ n: 10, d: 10, waiting: 13 });
+    } finally { await repair(); }
+    // The same request again does not start a second campaign, and nothing has to be pressed.
+    expect(await app.http('/campaigns', { token: t.admin, body: b })).toMatchObject({ status: 200, json: { replayed: true, campaign: { status: 'sending', needsResume: false } } });
+    await tick(t.org);
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', matched: 23, enrolled: 23, skipped: 0 });
+    expect(await reached(t.org)).toEqual({ n: 23, d: 23, waiting: 0 });
+    await tick(t.org);
+    expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.messages')).rows[0].n).toBe(23);
   });
 
-  it('a customer already enrolled under the campaign\'s key is skipped, not counted twice, and the counts still add up', async () => {
+  it('two servers working on the same campaign at once add each customer once', async () => {
     const t = await tenant();
-    await customers(t.org, { ok: 12 });
+    await customers(t.org, { ok: 31 });
     const ids = await content(t);
-    let chunks = 0;
-    await expect(K.startCampaign(t.org, t.userId, body(ids), { chunk: 4, onChunk: async () => { if (++chunks === 1) throw new Error('crash'); } })).rejects.toThrow('crash');
-    const [half] = await K.listCampaigns(t.org);
-    expect(half).toMatchObject({ status: 'sending', matched: 4, enrolled: 4, skipped: 0 });
-    // Someone else (a retry that raced the crash) already enrolled a customer that the cursor has not reached yet.
-    const next = (await f.admin.query(
-      `SELECT p.id FROM engage.profiles p WHERE p.organization_id = $1 AND p.id > (SELECT last_profile_id FROM engage.campaigns WHERE id = $2) ORDER BY p.id LIMIT 1`, [t.org, half!.id])).rows[0].id as string;
+    const campaign = await press(t, body(ids));
+    await Promise.all([1, 2, 3].map(() => N.runCampaignEnrollment(t.org, campaign.id, { chunk: 3 })));
+    await N.runCampaignEnrollment(t.org, campaign.id, { chunk: 3 });
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', audienceTotal: 31, matched: 31, enrolled: 31, skipped: 0 });
+    expect(await reached(t.org)).toEqual({ n: 31, d: 31, waiting: 0 });
+  });
+
+  it('the audience is read once: a later customer is not added; a deleted or withdrawn one is skipped; one already enrolled is not counted twice', async () => {
+    const t = await tenant();
+    const first = await customers(t.org, { ok: 12 });
+    const ids = await content(t);
+    const campaign = await press(t, body(ids));
+    expect(await N.advanceCampaign(t.org, campaign.id, { chunk: 4 })).toBe('read');
+    await customers(t.org, { ok: 3 });
+    expect(await N.advanceCampaign(t.org, campaign.id, { chunk: 4 })).toBe('enrolled');
+    const [erased, raced, withdrawn] = (await f.admin.query(
+      `SELECT profile_id FROM engage.campaign_audience WHERE campaign_id = $1 ORDER BY profile_id LIMIT 3`, [campaign.id])).rows.map((r) => r.profile_id as string);
+    await f.admin.query(`UPDATE engage.profiles SET erased_at = now() WHERE organization_id = $1 AND id = $2`, [t.org, erased]);
+    await f.admin.query(`INSERT INTO engage.consents (organization_id, profile_id, channel, status, source) VALUES ($1, $2, 'email', 'revoked', 'api')`, [t.org, withdrawn]);
     await f.admin.query(
       `INSERT INTO engage.enrollments (organization_id, journey_id, journey_version_id, profile_id, trigger_kind, trigger_key, entered_at, current_step, next_run_at)
-       SELECT $1, $2, v.id, $3, 'api', $4, now(), 'send', 'infinity' FROM engage.journey_versions v WHERE v.journey_id = $2`, [t.org, half!.journeyId, next, `campaign:${half!.id}:${next}`]);
-    const done = await K.enrollCampaign(t.org, half!.id);
-    expect(done).toMatchObject({ status: 'sent', matched: 12, enrolled: 11, skipped: 1 });
-    expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.enrollments')).rows[0].n).toBe(12);
+       SELECT $1, $2, v.id, $3, 'api', $4, now(), 'send', 'infinity' FROM engage.journey_versions v WHERE v.journey_id = $2`, [t.org, campaign.journeyId, raced, `campaign:${campaign.id}:${raced}`]);
+    await N.runCampaignEnrollment(t.org, campaign.id, { chunk: 4 });
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', audienceTotal: 12, matched: 12, enrolled: 9, skipped: 3 });
+    const enrolled = (await sql(t.org, 'SELECT profile_id FROM engage.enrollments')).rows.map((r) => r.profile_id as string);
+    expect(new Set(enrolled)).toEqual(new Set(first.ok.filter((id) => id !== erased && id !== withdrawn)));
+    expect(enrolled).toHaveLength(10);
   });
 
   it('stopping the campaign\'s journey in the middle ends the send where it is; nothing more is enrolled', async () => {
@@ -339,32 +438,71 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     await customers(t.org, { ok: 12 });
     const ids = await content(t);
     let stopped = false;
-    const out = await withMode('sandbox', () => K.startCampaign(t.org, t.userId, body(ids), {
-      chunk: 4, onChunk: async () => { if (!stopped) { stopped = true; const [c] = await K.listCampaigns(t.org); await J.deactivateJourney(t.org, t.userId, c!.journeyId); } },
-    }));
-    expect(out.campaign).toMatchObject({ status: 'failed', error: 'journey_stopped', enrolled: 4 });
-    expect((await sql(t.org, 'SELECT count(*)::int AS n FROM engage.enrollments')).rows[0].n).toBe(4);
+    const campaign = await start(t, body(ids), {
+      chunk: 4, onStep: async (step) => { if (step === 'enrolled' && !stopped) { stopped = true; const [c] = await K.listCampaigns(t.org); await J.deactivateJourney(t.org, t.userId, c!.journeyId); } },
+    });
+    expect(campaign).toMatchObject({ status: 'failed', error: 'journey_stopped', enrolled: 4 });
+    expect(await reached(t.org)).toEqual({ n: 4, d: 4, waiting: 0 });
   });
 
-  it('the audience cap ends the send and says so only when more customers matched', async () => {
+  it('a segment about orders that nobody matches is found out in the background, and the campaign says so', async () => {
     const t = await tenant();
-    await customers(t.org, { ok: 12 });
-    const ids = await content(t);
-    const capped = await withMode('sandbox', () => K.startCampaign(t.org, t.userId, body(ids), { chunk: 4, maxRun: 8 }));
-    expect(capped.campaign).toMatchObject({ status: 'sent', matched: 8, enrolled: 8, truncated: true });
-    const exact = await tenant();
-    await customers(exact.org, { ok: 8 });
-    const idsExact = await content(exact);
-    const done = await withMode('sandbox', () => K.startCampaign(exact.org, exact.userId, body(idsExact), { chunk: 4, maxRun: 8 }));
-    expect(done.campaign).toMatchObject({ status: 'sent', matched: 8, truncated: false });
+    await customers(t.org, { ok: 3 });
+    const { templateId } = await content(t);
+    const seg = await S.createSegment(t.org, t.userId, { key: `buyers-${u()}`, name: 'Buyers', definition: { where: { field: 'orders.count', op: 'gte', value: 1 } } });
+    const campaign = await start(t, body({ templateId, segmentId: seg.segment.id }));
+    expect(campaign).toMatchObject({ status: 'failed', error: 'no_audience', audienceTotal: 0, matched: 0 });
   });
+
+  it('a campaign left unfinished by the server from before waits for an admin, then goes on after its cursor', async () => {
+    const t = await tenant();
+    await customers(t.org, { ok: 10 });
+    const ids = await content(t);
+    const campaign = await press(t, body(ids));
+    // As the old server left it: four customers added, a cursor, never queued.
+    await N.advanceCampaign(t.org, campaign.id, { chunk: 4 });
+    await N.advanceCampaign(t.org, campaign.id, { chunk: 4 });
+    await f.admin.query(`DELETE FROM engage.campaign_audience WHERE campaign_id = $1`, [campaign.id]);
+    await f.admin.query(`UPDATE engage.campaigns SET queued_at = NULL, audience_total = NULL WHERE id = $1`, [campaign.id]);
+    await tick(t.org);
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sending', needsResume: true, matched: 4 });
+    const resumed = await app.http(`/campaigns/${campaign.id}/resume`, { token: t.admin, method: 'POST', body: {} });
+    expect(resumed.json.campaign).toMatchObject({ status: 'sending', needsResume: false });
+    await tick(t.org);
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', audienceTotal: 10, matched: 10, enrolled: 10, skipped: 0 });
+    expect(await reached(t.org)).toEqual({ n: 10, d: 10, waiting: 0 });
+    const again = await app.http(`/campaigns/${campaign.id}/resume`, { token: t.admin, method: 'POST', body: {} });
+    expect(again.json.campaign).toMatchObject({ status: 'sent', matched: 10 });
+  });
+
+  it('150,000 customers: Send answers in under a second, and every one of them is added once', async () => {
+    const N_CUSTOMERS = 150_000;
+    const t = await tenant();
+    await f.admin.query(
+      `INSERT INTO engage.profiles (organization_id, external_id, attributes) SELECT $1, 'big-' || g, '{"group":"A"}'::jsonb FROM generate_series(1, $2::int) g`, [t.org, N_CUSTOMERS]);
+    await f.admin.query('ANALYZE engage.profiles'); // or the consents' checks plan for an empty table and read everything for each row
+    await f.admin.query(
+      `INSERT INTO engage.consents (organization_id, profile_id, channel, status, source, evidence)
+       SELECT organization_id, id, 'email', 'granted', 'import', '{"f":"t"}'::jsonb FROM engage.profiles WHERE organization_id = $1`, [t.org]);
+    await f.admin.query('ANALYZE engage.consent_state');
+    const ids = await content(t);
+
+    const before = performance.now();
+    const campaign = await press(t, body(ids));
+    expect(performance.now() - before).toBeLessThan(1000);
+    expect(campaign).toMatchObject({ status: 'sending', matched: 0 });
+
+    await N.runCampaignEnrollment(t.org, campaign.id);
+    expect(await K.getCampaign(t.org, campaign.id)).toMatchObject({ status: 'sent', audienceTotal: N_CUSTOMERS, matched: N_CUSTOMERS, enrolled: N_CUSTOMERS, skipped: 0, truncated: false });
+    expect(await reached(t.org)).toEqual({ n: N_CUSTOMERS, d: N_CUSTOMERS, waiting: 0 });
+  }, 600_000);
 
   it('a campaign is not in the journey list, but its results are the journey\'s results', async () => {
     const t = await tenant();
     await customers(t.org, { ok: 5 });
     const ids = await content(t);
     await J.createJourney(t.org, t.userId, { key: 'plain', name: 'Plain', definition: { trigger: { type: 'api' }, steps: [{ id: 'wait', type: 'delay', minutes: 60 }] } });
-    const { campaign } = (await app.http('/campaigns', { token: t.admin, body: body(ids) })).json as { campaign: import('../../engage/campaigns/campaigns.js').CampaignView };
+    const campaign = await start(t, body(ids));
     const list = (await app.http('/journeys', { token: t.admin })).json.journeys as Array<{ key: string }>;
     expect(list.map((j) => j.key)).toEqual(['plain']);
     const results = await app.http(`/journeys/${campaign.journeyId}/analytics`, { token: t.member });
@@ -397,7 +535,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const t = await tenant();
     await customers(t.org, { ok: 2 });
     const ids = await content(t);
-    const { campaign } = (await withMode('sandbox', () => K.startCampaign(t.org, t.userId, body(ids)))) as { campaign: import('../../engage/campaigns/campaigns.js').CampaignView };
+    const campaign = await start(t, body(ids));
     expect(campaign.status).toBe('sent');
     await expect(sql(t.org, `UPDATE engage.campaigns SET status = 'sending', finished_at = NULL WHERE id = $1`, [campaign.id])).rejects.toThrow(/finished campaign cannot change|permission/);
     await expect(sql(t.org, `UPDATE engage.campaigns SET name = 'x' WHERE id = $1`, [campaign.id])).rejects.toThrow(/permission denied|cannot change/);

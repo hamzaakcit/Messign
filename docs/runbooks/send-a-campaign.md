@@ -9,7 +9,9 @@ On the Marketing page (`/marketing`): **Campaigns** tab, or the **Send an email 
 3. **Check who would receive it**. You see the template and its subject, how many customers are in the segment, and how many of them have consent for the channel (email consent; for WhatsApp, WhatsApp consent and a phone number). Only those receive it. You also see whether sending is ready, and if not, why.
 4. Tick the confirmation and press **Send now to N customers**. The campaign opens with its progress and, as messages go through the send gate, its results: delivered, blocked and why.
 
-Pressing Send twice, or retrying after an error, is the same campaign: it sends nothing twice. If the page was closed while a large audience was being added, the campaign shows **Finish sending**.
+**Send now** answers at once, however many customers there are. They are then added in the background: the campaign shows **Finding the customers…**, then **Adding customers… N of M**. You can close the page. After a break (a deploy, a crash) it goes on by itself, within about a minute. There is no limit on the number of customers.
+
+Pressing Send twice, or retrying after an error, is the same campaign: it sends nothing twice.
 
 ## When it says sending is not ready
 
@@ -33,10 +35,11 @@ In **sandbox** mode only addresses on the sandbox allow-list receive the email; 
 - **Customers with consent** is how many were added to the campaign. Customers without consent for the channel (and, for WhatsApp, without a number) are left out and are not listed as blocked.
 - **Waiting** (WhatsApp): a WhatsApp account may start conversations with a limited number of new customers a day (250 at first). Beyond it, messages wait for the window and are sent then (`account_pacing`). A message that would expire first is blocked with `account_limit_reached`.
 - Messages are **delivered**, or **blocked** by the send gate (suppressed address, not on the allow-list, quiet hours deferral, frequency cap, budget). The customer's page shows each decision and the consent in force at that moment.
-- A campaign that ended early says why (the journey was stopped, or the segment version could not be found).
+- A campaign that ended early says why (the journey was stopped, the segment version could not be found, or nobody in the segment had consent when it looked).
 
 ## For operators
 
 - A campaign is a one-step journey (key `campaign-<hash>`), approved and activated by the admin who pressed Send. It does not appear in the Journeys list.
-- Interrupted sends are finished with `POST /api/engage/campaigns/:id/resume` (the **Finish sending** button).
-- A server without the job queue (`ENABLE_PG_BOSS=false`) does not turn enrollments into messages by itself: the scheduled tick does. Run the tick (or use a server with the queue) for the messages to be created and sent.
+- The journey tick adds the customers (ADR-055). A campaign that stays at `sending` for minutes has an error in the server log: `campaign enrollment failed`, with its id; the tick tries again every minute.
+- **Finish sending** appears only for a campaign that an older server left unfinished (`POST /api/engage/campaigns/:id/resume`).
+- A server without the job queue (`ENABLE_PG_BOSS=false`) does not add a campaign's customers or turn them into messages by itself: the scheduled tick does. Use a server with the queue.

@@ -108,7 +108,7 @@ Tried against the old code, the tests for event batches, order totals, the websi
 1. **The journey tick.** One customer after another, for all shops together, 45 seconds of each minute. With the network delay it made 28 campaign customers a second, about 1,260 a minute, so 82,900 customers need about **66 minutes** (calculated). WP-42 measured 29 a second. ~~It takes the oldest work first: a cart reminder that becomes due after such a campaign has started waits until the campaign is through.~~ (Wrong, see the note at the top. Fixed by WP-45 in any case.) An event that a journey does listen for also still costs one step for itself.
 2. **The website limits**, see below.
 3. **Sending.** 50 a second here; a real SES account at 14 a second needs about 2.5 hours for 100,000 messages (`sending-pace-wp42.md`).
-4. **A campaign to more than 100,000 customers is cut off** at `MAX_SEGMENT_RUN`. The screen says so, but there is no way to reach the rest.
+4. **A campaign to more than 100,000 customers is cut off** at `MAX_SEGMENT_RUN`. The screen says so, but there is no way to reach the rest. *Since 2026-12-29 (WP-44, ADR-055) there is no limit, and a segment by orders (point 5) is added up once per campaign.*
 5. **Segments by orders** take about a second for each count, and a campaign to such a segment does it again for every 500 customers.
 6. **Tables that only grow.** `trigger_outbox` and `event_keys` keep a row for every event ever received: 327 MB for a million events.
 

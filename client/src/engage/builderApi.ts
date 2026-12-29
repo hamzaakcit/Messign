@@ -121,6 +121,10 @@ export type CampaignStatus = 'sending' | 'sent' | 'failed';
 export interface Campaign {
   id: string; journeyId: string; name: string; channel: 'email' | 'whatsapp'; templateKey: string; templateVersion: number; segmentKey: string; segmentVersion: number;
   holdoutPercent: number; status: CampaignStatus; matched: number; enrolled: number; skipped: number; truncated: boolean; error: string | null;
+  /** How many customers it found to add (null until it has looked). */
+  audienceTotal: number | null;
+  /** Left unfinished before campaigns went on by themselves: an admin finishes it. */
+  needsResume: boolean;
   createdBy: string | null; createdAt: string; finishedAt: string | null;
 }
 export interface ReadinessProblem { code: string; message: string }
@@ -131,7 +135,7 @@ export interface CampaignPreview {
     whatsapp: { metaName: string; language: string; category: string; sendable: boolean; problems: string[]; body: string } | null;
   };
   segment: { id: string; key: string; name: string; version: number };
-  audience: { inSegment: number; withConsent: number; sample: Array<{ id: string; externalId: string }>; cap: number; overCap: boolean };
+  audience: { inSegment: number; withConsent: number; sample: Array<{ id: string; externalId: string }> };
   readiness: SendReadiness;
 }
 export const listCampaigns = () => call<{ campaigns: Campaign[] }>('/engage/campaigns').then((r) => r.campaigns);

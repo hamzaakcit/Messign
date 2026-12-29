@@ -112,10 +112,15 @@ WITH o AS (
             FROM engage.events WHERE organization_id = $1 AND name = 'order_completed' AND occurred_at <= $2::timestamptz) e
    GROUP BY e.profile_id)`;
 
-const readsOrders = (c: SegmentCondition): boolean =>
+export const readsOrders = (c: SegmentCondition): boolean =>
   ('all' in c ? c.all.some(readsOrders) : 'any' in c ? c.any.some(readsOrders) : 'not' in c ? readsOrders(c.not) : c.field.startsWith('orders.'));
 
-export type SegmentQueryMode = { mode: 'count' } | { mode: 'sample'; limit: number } | { mode: 'ids'; afterId: string | null; limit: number };
+export type SegmentQueryMode =
+  | { mode: 'count' }
+  | { mode: 'sample'; limit: number }
+  | { mode: 'ids'; afterId: string | null; limit: number }
+  /** Every id after the cursor, in no order: for one statement that stores them (a campaign's audience). */
+  | { mode: 'all'; afterId: string | null };
 
 /** $1 organization id, $2 evaluation time; the rest are the segment's own values. */
 export function buildSegmentQuery(definition: SegmentDefinition, orgId: string, at: Date, q: SegmentQueryMode): { text: string; params: unknown[] } {
@@ -132,6 +137,10 @@ export function buildSegmentQuery(definition: SegmentDefinition, orgId: string, 
   if (q.mode === 'sample') {
     params.push(Math.min(Math.max(Math.trunc(q.limit), 1), 100));
     return { text: `${withOrders}SELECT p.id, p.external_id ${from} ${cond} ORDER BY p.created_at DESC, p.id DESC LIMIT $${params.length}`, params };
+  }
+  if (q.mode === 'all') {
+    params.push(q.afterId);
+    return { text: `${withOrders}SELECT p.id ${from} ${cond} AND ($${params.length}::uuid IS NULL OR p.id > $${params.length}::uuid)`, params };
   }
   params.push(q.afterId, Math.min(Math.max(Math.trunc(q.limit), 1), 5000));
   return { text: `${withOrders}SELECT p.id ${from} ${cond} AND ($${params.length - 1}::uuid IS NULL OR p.id > $${params.length - 1}::uuid) ORDER BY p.id LIMIT $${params.length}`, params };
