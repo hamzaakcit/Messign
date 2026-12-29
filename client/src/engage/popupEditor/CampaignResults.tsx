@@ -459,7 +459,7 @@ export function CampaignResults({ installation, campaign, onClose, onEditVariant
             <StatTile label="Conversion rate" value={conversionText(stats.data)} />
           </div>
           <p className="text-xs text-app-muted" data-testid="popup-results-meaning">
-            Leads are all saved forms. Everything else counts only visitors who accepted analytics, and unique impressions only those your website recognises.
+            Leads are all saved forms. Everything else counts only visitors who accepted analytics. Unique impressions count each of them once.
             The conversion rate is how many of the counted impressions ended in a saved form.
           </p>
           {stats.data.assistedLeadCount > 0 && (

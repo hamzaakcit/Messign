@@ -40,7 +40,8 @@ export const consentBarLine = (locale: 'en' | 'tr'): string => `Messign('consent
 /**
  * The code a shop pastes. `init` has to be queued before `consentBanner` and `popups`, because the runtime ignores both
  * until a site key is active, and the loader queues its own `init` last. So the key goes in the inline part, not on the
- * loader tag.
+ * loader tag. `page` reports the visit, once the visitor has allowed analytics: "has been here before" and conditions about
+ * viewed pages need it.
  */
 export function siteSnippet(siteKey: string, environment: WebsiteEnvironment, consentBar: ConsentBarChoice = 'none'): string {
   const loader = environment === 'development' ? 'http://127.0.0.1:3000/sdk/v1-dev/loader.js' : 'https://www.messign.com/sdk/v1/loader.js';
@@ -50,6 +51,7 @@ export function siteSnippet(siteKey: string, environment: WebsiteEnvironment, co
   };
   Messign('init', { siteKey: '${siteKey}' });${consentBar === 'none' ? '' : `\n  ${consentBarLine(consentBar)}`}
   Messign('popups');
+  Messign('page');
 </script>
 <script async src="${loader}"></script>`;
 }

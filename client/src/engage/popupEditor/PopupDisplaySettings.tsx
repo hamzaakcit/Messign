@@ -28,7 +28,7 @@ const TRIGGERS: TriggerOption[] = [
   { value: 'inactivity', label: 'After doing nothing for a while', number: { key: 'afterSeconds', label: 'Seconds', min: 5, max: 3600, start: 30 } },
   { value: 'page_count', label: 'After viewing several pages', number: { key: 'minPages', label: 'Pages', min: 2, max: 100, start: 3 } },
   { value: 'specific_url', label: 'On a specific page', text: { key: 'pattern', label: 'Page address', placeholder: 'https://www.shop.com/sale*' }, note: 'Use * for any text. The full address counts, including https://.' },
-  { value: 'returning_visitor', label: 'When the visitor has been here before', note: 'Works only for visitors your website recognises, after they agreed to it.' },
+  { value: 'returning_visitor', label: 'When the visitor has been here before', note: 'On an earlier day. Works only for visitors who accepted analytics.' },
   { value: 'product_viewed', label: 'When a product is viewed', note: needsEvent('product_viewed') },
   { value: 'cart_add', label: 'When something is added to the cart', note: needsEvent('cart_add') },
   { value: 'checkout_started', label: 'When checkout starts', note: needsEvent('checkout_started') },
@@ -192,7 +192,7 @@ function SettingsForm({ installation, campaign, onDone }: { installation: Websit
           />
         ) : <p className="text-sm text-app-muted" data-testid="popup-display-audience-fixed">This campaign has grouped conditions that cannot be shown here. They stay as they are.</p>}
         {!everyone && conditions.some((c) => NEEDS_VISITOR.has(c.type)) && (
-          <p className="mt-1 text-xs text-app-muted">Conditions about the past only match visitors your website recognises, after they agreed to it.</p>
+          <p className="mt-1 text-xs text-app-muted">Conditions about the past only match visitors who accepted analytics, and only what they did since then.</p>
         )}
       </div>
 

@@ -127,8 +127,8 @@ function pageCountWatcher(minPages: number, host: TriggerHost): Watcher {
   };
 }
 
-/** `returning_visitor`: fires immediately if the browser already holds a visitor token (issued on an
- * earlier visit), never otherwise on this page. */
+/** `returning_visitor`: fires immediately if the browser already holds a visitor token, never otherwise on this page.
+ * The server serves such a campaign only to a visitor of an earlier day. */
 function returningVisitorWatcher(host: TriggerHost): Watcher {
   return {
     start(fire) {

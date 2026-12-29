@@ -98,6 +98,7 @@ it('queues init before popups, and leaves the key off the loader tag', () => {
   const code = siteSnippet(KEY, 'production');
   expect(code.indexOf(`Messign('init', { siteKey: '${KEY}' })`)).toBeGreaterThan(0);
   expect(code.indexOf("Messign('popups')")).toBeGreaterThan(code.indexOf("Messign('init'"));
+  expect(code.indexOf("Messign('page')")).toBeGreaterThan(code.indexOf("Messign('popups')"));
   expect(code).toContain('src="https://www.messign.com/sdk/v1/loader.js"');
   expect(code).not.toContain('data-site-key');
 });

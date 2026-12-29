@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · Different people are counted, and returning visitors are known (after WP-46)
+- **Why:** "Unique impressions" was 0 on messign.com with 13 views. Nothing ever asked for a visitor id except turning on notifications. So unique views, "has been here before" and rules about viewed pages worked for push subscribers only.
+- **Done (ADR-057, the owner's decision):** whoever accepts analytics gets an anonymous visitor id with their first event. Whoever refuses gets none. The code from Website → Setup now also reports the visit (`Messign('page')`).
+- **Changed because of it:** "has been here before" means an earlier day, no longer "has an id". Other answers from the same browser are saved too; before, the second ones were lost. Up to 50,000 new visitors a day for each website (was 5,000).
+- **Tested** in six browser setups with a first visit from the consent bar to the pop-up. The tests fail when each part is broken on purpose.
+- **Good to know:** views from before stay without a visitor. An id ends after 180 days, and that browser then gets no new one.
+- **Owner:** D-19 (f), a question for the legal check. A site that already has the setup code should take the new one.
+- **Next:** WP-47.
+
 ## 2026-12-29 · Pop-up results stay fast, and old data no longer piles up (WP-46)
 - **Why:** the results of a pop-up were counted from every website event since the start, so the screens became slower each month. A row for every event a shop ever sent stayed in the journeys' waiting list, although only waiting ones are needed.
 - **Done (ADR-056):** results come from daily figures plus the events since the last count, so they are still exact to the second. Handled triggers go after a week. Website events go after 13 months, as planned from the start; the results of a pop-up stay.

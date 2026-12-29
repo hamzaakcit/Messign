@@ -233,6 +233,8 @@ async function loadEligibleCampaigns(site: ResolvedSite, ctx: RequestContext): P
     const eligible: EligibleCampaign[] = [];
     for (const campaign of byCampaign.values()) {
       if (campaign.variants.length === 0) continue;
+      // "Has been here before" is an earlier visit. The browser only knows that it has a token, which it gets on the first one.
+      if (campaign.trigger?.type === 'returning_visitor' && !(await evaluateAudienceRuleForRequest({ returning_visitors: true }, audienceCtx))) continue;
       if (await evaluateAudienceRuleForRequest(campaign.audienceRule, audienceCtx)) eligible.push(campaign);
     }
     const inst = await c.query<{ days: number }>(
@@ -356,11 +358,8 @@ export async function handleFetchPopupPreview(req: Request, res: Response): Prom
  * POST /api/engage/website/v1/popup-campaigns/:campaignId/leads (Phase 8H). A real form submission:
  * server-side validated against the exact field/consent-checkbox nodes the campaign's currently
  * published version actually shows (popupLeads.ts's `leadSpecFor`/`validateLeadFields`), never a raw
- * passthrough of the request body. A visitor token is required (not merely accepted, as the fetch
- * endpoint above does) — a lead with no visitor context cannot be deduplicated or rate-limited per
- * visitor, and the SDK always resolves one before mounting anything. Idempotent: a retried submission
- * from the same visitor for the same campaign resolves to the lead already recorded rather than erroring
- * or duplicating (recordPopupLead's own unique-index dedup).
+ * passthrough of the request body. Idempotent: a retried submission, or the same answers from the same
+ * visitor, resolve to the lead already recorded rather than erroring or duplicating (recordPopupLead).
  */
 export async function handleSubmitPopupLead(req: Request, res: Response): Promise<void> {
   try {
@@ -388,10 +387,10 @@ export async function handleSubmitPopupLead(req: Request, res: Response): Promis
     const visitor = looksLikeVisitorToken(rawVisitorToken)
       ? await withEngageTenant(site.organizationId, (c) => resolvePopupVisitor(c, site, rawVisitorToken))
       : null;
-    // Most pages have no visitor token, and one can expire or be withdrawn. The answers are saved either way: then the
-    // submission id is what keeps a retry from saving them twice.
+    // Who refused analytics has no visitor token, and one can expire or be withdrawn. The answers are saved either way:
+    // the submission id is what keeps a retry from saving them twice.
     const submissionId = typeof body.submissionId === 'string' && UUID_RE.test(body.submissionId) ? body.submissionId.toLowerCase() : null;
-    const submitter = visitor ? { visitorId: visitor.id } : submissionId ? { submissionId } : null;
+    const submitter = visitor ? { visitorId: visitor.id, submissionId } : submissionId ? { submissionId } : null;
     if (!submitter) return void send(res, codeReply(400, 'A submission id is required', 'submission_required'));
 
     if (typeof body.versionId !== 'string' || !UUID_RE.test(body.versionId)) {

@@ -170,6 +170,25 @@ describe.skipIf(!adminUrl)('website pop-up lead capture (real Postgres, HTTP)', 
     expect(leads).toHaveLength(1);
   });
 
+  it('also saves other answers from the same visitor, once each, also when both arrive at the same time', async () => {
+    const t = await tenant();
+    const inst = await install(t);
+    const campaignId = await createPublishActivate(t, inst, leadFormWithEmailAndConsent());
+    const versionId = await currentVersionId(t, inst, campaignId);
+    const visitorToken = await insertVisitor(t, inst);
+    const answer = (email: string, submissionId = randomUUID()) => ({ visitorToken, submissionId, versionId, fields: { email } });
+    const [a, b] = [answer('mother@example.com'), answer('daughter@example.com')];
+    const both = await Promise.all([submitLead(inst, campaignId, a), submitLead(inst, campaignId, b)]);
+    expect(both.map((r) => [r.status, r.json.created])).toEqual([[200, true], [200, true]]);
+    const again = [await submitLead(inst, campaignId, a), await submitLead(inst, campaignId, b)];
+    expect(again.map((r) => [r.json.created, r.json.leadId])).toEqual(both.map((r) => [false, r.json.leadId]));
+    const leads = await listLeads(t, inst, campaignId);
+    expect(leads.map((l) => (l.fields as { email: string }).email).sort()).toEqual(['daughter@example.com', 'mother@example.com']);
+    expect(new Set(leads.map((l) => l.profileId)).size).toBe(2);
+    const rows = await f.admin.query<{ n: number }>(`SELECT count(visitor_id)::int AS n FROM engage.website_popup_leads WHERE campaign_id = $1`, [campaignId]);
+    expect(rows.rows[0]!.n).toBe(1);
+  });
+
   it('matches an existing profile by email rather than creating a second one, and never overwrites its existing data', async () => {
     const t = await tenant();
     const inst = await install(t);

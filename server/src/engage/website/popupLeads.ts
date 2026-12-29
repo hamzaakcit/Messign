@@ -231,10 +231,10 @@ export interface SubmitPopupLeadResult {
   started: boolean;
 }
 
-/** Who sent the answers: a known visitor, or only the id the browser gave this one shown form. */
-export type LeadSubmitter = { visitorId: string } | { submissionId: string };
+/** Who sent the answers: a known visitor, the id the browser gave this one shown form (old scripts send none), or both. */
+export type LeadSubmitter = { visitorId: string; submissionId?: string | null } | { visitorId?: null; submissionId: string };
 
-/** The row id of a submission without a visitor, so a retry finds the first one. Hashed with where it was sent, so an
+/** The row id of a submission, so a retry finds the first one. Hashed with where it was sent, so an
  * id made up by a caller can never point at another campaign's or tenant's row. */
 function submissionLeadId(orgId: string, installationId: string, campaignId: string, submissionId: string): string {
   const h = createHash('sha256').update([orgId, installationId, campaignId, submissionId].join('|')).digest('hex');
@@ -242,21 +242,23 @@ function submissionLeadId(orgId: string, installationId: string, campaignId: str
 }
 
 /**
- * Inserts the lead row (idempotent per visitor+campaign via the unique index, or per submission via the primary
- * key — a retried/duplicate submission resolves to the already-created row rather than erroring or duplicating), matching/creating
+ * Inserts the lead row (idempotent: the same submission, or the same answers from the same visitor, resolve to the
+ * already-created row rather than erroring or duplicating). Other answers of the same browser (somebody else at the same
+ * computer, or a corrected address) are saved too; the table holds one row for each visitor and campaign, so without the visitor. Matching/creating
  * the customer profile first only when this is genuinely new. Runs inside its own tenant transaction.
  */
 export async function recordPopupLead(
   orgId: string, installationId: string, campaignId: string, versionId: string, submitter: LeadSubmitter,
   validated: ValidatedLeadFields,
 ): Promise<SubmitPopupLeadResult> {
-  const visitorId = 'visitorId' in submitter ? submitter.visitorId : null;
-  const leadId = 'visitorId' in submitter ? randomUUID() : submissionLeadId(orgId, installationId, campaignId, submitter.submissionId);
+  const visitorId = submitter.visitorId ?? null;
+  const leadId = submitter.submissionId ? submissionLeadId(orgId, installationId, campaignId, submitter.submissionId) : randomUUID();
   return withEngageTenant(orgId, async (c) => {
     const saved = async (): Promise<string | undefined> => (await c.query<{ id: string }>(
       `SELECT id FROM engage.website_popup_leads
-        WHERE organization_id = $1 AND installation_id = $2 AND campaign_id = $3 AND (visitor_id = $4 OR id = $5)`,
-      [orgId, installationId, campaignId, visitorId, leadId],
+        WHERE organization_id = $1 AND installation_id = $2 AND campaign_id = $3
+          AND (id = $5 OR (visitor_id = $4 AND ($6::jsonb IS NULL OR fields = $6::jsonb)))`,
+      [orgId, installationId, campaignId, visitorId, leadId, submitter.submissionId ? JSON.stringify(validated.values) : null],
     )).rows[0]?.id;
     const existing = await saved();
     if (existing) return { leadId: existing, created: false, started: false };
@@ -266,13 +268,15 @@ export async function recordPopupLead(
 
     const profileId = await matchOrCreateProfile(c, orgId, validated.email, validated.phone);
     const permission = await emailPermissionOf(c, orgId, profileId, validated);
-    const inserted = await c.query<{ id: string }>(
+    const insert = (forVisitor: string | null) => c.query<{ id: string }>(
       `INSERT INTO engage.website_popup_leads (id, organization_id, installation_id, campaign_id, version_id, visitor_id, profile_id, fields, email_permission)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
        ON CONFLICT DO NOTHING
        RETURNING id`,
-      [leadId, orgId, installationId, campaignId, versionId, visitorId, profileId, JSON.stringify(validated.values), permission],
+      [leadId, orgId, installationId, campaignId, versionId, forVisitor, profileId, JSON.stringify(validated.values), permission],
     );
+    let inserted = await insert(visitorId);
+    if (!inserted.rows[0] && !(await saved())) inserted = await insert(null);
     if (inserted.rows[0]) {
       // What they read, where and when: the shop has to be able to show it. `text_version` is the published pop-up version, and the
       // one key that also stays when the customer's data is deleted (engage.erased_evidence).

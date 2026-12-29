@@ -115,6 +115,7 @@ const MAX_ATTEMPTS = 3;
 const MAX_QUEUED_EVENTS = 100;
 const EVENTS_BATCH_MAX = 20;
 const EVENTS_FLUSH_DELAY_MS = 2000;
+const VISITOR_WAIT_MS = 3000;
 const MAX_EVENT_PROPERTIES_JSON = 4000;
 
 interface MessignFn {
@@ -757,7 +758,7 @@ function commandName(value: unknown): string {
 }
 
 /**
- * Explicit visitor command. The loader, `init`, and `enroll` never call it,
+ * Explicit visitor command. The loader, `init`, and `enroll` never call it (an accepted event asks too: `recogniseVisitor`),
  * and a payload from the page is ignored. Nothing here schedules a later
  * request. An `issuance_disabled` answer waits an hour, then the next
  * explicit call may ask again. A stored visitor token is left in place.
@@ -2170,7 +2171,22 @@ async function enqueueEvent(
     clientEventId, name, category, properties, occurredAt: new Date().toISOString(),
     clientConsentId: record!.clientConsentId, policyVersion: policy.policy.version,
   });
+  if (record!.decisions.analytics === 'granted' && record!.receiptId && !record!.pending) recogniseVisitor(siteKey, origin, prefix);
   scheduleFlush();
+}
+
+/**
+ * Whoever accepted analytics becomes a visitor with their first event (ADR-057): without that, nothing can tell two people
+ * apart. Not without that yes, and not again after a withdrawal. Two tries for each page; the next page tries again.
+ */
+let recognising: Promise<void> | null = null;
+let recogniseTries = 0;
+function recogniseVisitor(siteKey: string, origin: string, prefix: string): void {
+  const key = visitorStorageKey(SDK_MAJOR, origin, prefix);
+  if (recognising || recogniseTries >= 2 || currentVisitorToken(key) || noVisitorPossible(key)) return;
+  recogniseTries += 1;
+  recognising = withConsentLock(consentStorageKey(SDK_MAJOR, origin, prefix), () => withVisitorLock(key, () => visitorTurn(siteKey, key, origin, prefix)))
+    .then(() => { recognising = null; });
 }
 
 function propertiesFit(properties: Record<string, unknown>): boolean {
@@ -2185,7 +2201,9 @@ function scheduleFlush(): void {
   if (flushTimer) return;
   flushTimer = setTimeout(() => {
     flushTimer = null;
-    void flushEvents();
+    // So that the first events already say whose they are. A page that closes does not wait (`flushNow`).
+    if (recognising) void Promise.race([recognising, wait(VISITOR_WAIT_MS)]).then(() => flushEvents());
+    else void flushEvents();
   }, EVENTS_FLUSH_DELAY_MS);
 }
 

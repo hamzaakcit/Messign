@@ -111,7 +111,7 @@ function init(page: Page): void {
 }
 
 async function until(ready: () => boolean): Promise<void> {
-  for (let i = 0; i < 100; i += 1) {
+  for (let i = 0; i < 160; i += 1) {
     await new Promise((resolve) => { setTimeout(resolve, 25); });
     if (ready()) return;
   }
@@ -228,21 +228,87 @@ describe('website events (Messign track/page)', () => {
     expect(event.properties).toHaveProperty('title');
   });
 
-  it('never calls the visitor endpoint by itself', async () => {
+  /** A page of a visitor with these choices, whose browser asks for a visitor as `answer` says. */
+  function shop(decisions: Record<string, string>, answer: (body: Record<string, unknown>) => Response | Promise<Response>, record: Record<string, unknown> = {}): Page {
     const page = open((call) => {
       if (pathOf(call) === RESOLVE) return json(200, NONE);
       if (pathOf(call) === POLICY) return json(200, policy());
-      if (pathOf(call) === VISITORS) throw new Error('track must never call the visitor endpoint');
+      if (pathOf(call) === VISITORS) return answer(bodyOf(call));
       const events = bodyOf(call).events as Array<{ clientEventId: string }>;
       return json(200, { results: events.map((event) => ({ clientEventId: event.clientEventId, accepted: true })) });
     });
-    grantConsent(page);
+    grantConsent(page, decisions);
+    const key = CONSENT_KEY;
+    page.window.localStorage.setItem(key, JSON.stringify({ ...JSON.parse(page.window.localStorage.getItem(key)!), ...record }));
     init(page);
-    await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+    return page;
+  }
+  const NEW_TOKEN = `mvi_${'b'.repeat(43)}`;
+  const issue = (body: Record<string, unknown>): Response => json(201, { visitorToken: NEW_TOKEN, expiresAt: EXPIRES, creationId: body.creationId });
+  const started = (page: Page): Promise<void> => until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
+  const asked = (page: Page): Call[] => page.calls.filter((call) => pathOf(call) === VISITORS);
+  const sent = (page: Page): Call[] => page.calls.filter((call) => pathOf(call) === EVENTS);
+
+  it('makes a visitor of whoever accepted analytics, once, and the first events already carry it', async () => {
+    const page = shop({ essential: 'granted', analytics: 'granted' }, async (body) => {
+      await new Promise((resolve) => { setTimeout(resolve, 2300); }); // slower than the events wait by themselves
+      return issue(body);
+    });
+    await started(page);
+    messign(page.window)('page');
     messign(page.window)('track', { name: 'purchase' });
-    await until(() => page.calls.some((call) => pathOf(call) === EVENTS));
-    expect(page.calls.some((call) => pathOf(call) === VISITORS)).toBe(false);
+    await until(() => sent(page).length > 0);
+    expect(asked(page).map(bodyOf)).toEqual([{ creationId: expect.any(String), receiptId: RECEIPT }]);
+    expect(sent(page).map((call) => [bodyOf(call).visitorToken, (bodyOf(call).events as unknown[]).length])).toEqual([[NEW_TOKEN, 2]]);
+    messign(page.window)('track', { name: 'later' });
+    await until(() => sent(page).length > 1);
+    expect(asked(page)).toHaveLength(1);
+    expect(bodyOf(sent(page)[1]!).visitorToken).toBe(NEW_TOKEN);
   });
+
+  it('does not make a visitor without a saved yes to analytics', async () => {
+    const cases: Array<[Record<string, string>, Record<string, unknown>]> = [
+      [{ essential: 'granted', analytics: 'denied', website_marketing: 'granted' }, {}],
+      [{ essential: 'granted', analytics: 'withdrawn', website_marketing: 'granted' }, {}],
+      [{ essential: 'granted', analytics: 'granted', website_marketing: 'granted' }, { receiptId: null }],
+    ];
+    await Promise.all(cases.map(async ([decisions, record]) => {
+      const page = shop(decisions, () => { throw new Error('no visitor may be asked for'); }, record);
+      await started(page);
+      messign(page.window)('track', { name: 'page_view' });
+      messign(page.window)('track', { name: 'offer_seen', category: 'website_marketing' });
+      await until(() => sent(page).length > 0);
+      expect(asked(page)).toHaveLength(0);
+      expect(bodyOf(sent(page)[0]!)).not.toHaveProperty('visitorToken');
+    }));
+  });
+
+  it('sends the events without a visitor when the server gives none, and does not keep asking', async () => {
+    const page = shop({ essential: 'granted', analytics: 'granted' }, () => json(403, { error: 'Consent is required', code: 'consent_required' }));
+    await started(page);
+    for (let round = 1; round <= 4; round += 1) {
+      messign(page.window)('track', { name: 'click' });
+      await until(() => sent(page).length === round);
+    }
+    expect(bodyOf(sent(page)[3]!)).not.toHaveProperty('visitorToken');
+    expect(asked(page)).toHaveLength(2);
+  }, 15_000);
+
+  it('does not hold the events back for a server that takes too long, nor for a page that closes', async () => {
+    const never = (): Promise<Response> => new Promise(() => undefined);
+    const [slow, closing] = [shop({ essential: 'granted', analytics: 'granted' }, never), shop({ essential: 'granted', analytics: 'granted' }, never)];
+    await Promise.all([started(slow), started(closing)]);
+    messign(slow.window)('track', { name: 'click' });
+    messign(closing.window)('track', { name: 'click' });
+    await until(() => asked(closing).length > 0);
+    const host = closing.window as unknown as { dispatchEvent: (event: Event) => boolean; Event: new (type: string) => Event };
+    host.dispatchEvent(new host.Event('pagehide'));
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(sent(closing)).toHaveLength(1);
+    expect(sent(slow)).toHaveLength(0);
+    for (let i = 0; i < 3 && sent(slow).length === 0; i += 1) await until(() => sent(slow).length > 0).catch(() => undefined);
+    expect(sent(slow)).toHaveLength(1);
+  }, 15_000);
 
   it('attaches a stored visitor token when one exists', async () => {
     const TOKEN = `mvi_${'a'.repeat(43)}`;
@@ -272,6 +338,8 @@ describe('website events (Messign track/page)', () => {
       return json(409, { error: 'Policy version is not current', code: 'stale_policy' });
     });
     grantConsent(page);
+    // A visitor already, so that every read of the policy here is for the events.
+    page.window.localStorage.setItem(`msdk:v1:visitor:${encodeURIComponent(ORIGIN)}:msk_abcdefgh`, JSON.stringify({ v: 1, state: 'stored', creationId: CLIENT, visitorToken: NEW_TOKEN, expiresAt: EXPIRES }));
     init(page);
     await until(() => page.calls.some((call) => pathOf(call) === RESOLVE));
     messign(page.window)('track', { name: 'click' });
