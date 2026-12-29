@@ -1,9 +1,10 @@
 import { z, isoDatetime, issuesOf, maxUnits } from '../../utils/zod.js';
+import { isObject, listOf } from '../nestedInput.js';
 
 /**
  * Website pop-up campaign component schema, version 1 (Phase 8B, phase8-popups-plan.md §3.1/§3.3). Pure: no
- * database. Mirrors the house pattern in engage/journeys/definition.ts — zod for shape, a separate recursive
- * walk for depth/count caps and cross-field rules zod cannot express cleanly.
+ * database. Mirrors the house pattern in engage/journeys/definition.ts — zod for shape, a recursive walk before it
+ * for depth/count caps (nestedInput.ts) and one after it for cross-field rules zod cannot express cleanly.
  *
  * Deliberately independent of Craft.js (8D) and of any renderer (8C): this module only says what a
  * `PopupNode` tree is allowed to contain. The allow-list is closed by construction — there is no `html` or
@@ -187,16 +188,26 @@ const FORM_ALLOWED_CHILD_TYPES = new Set(['input_field', 'email_field', 'phone_f
 
 const pathOf = (p: Array<string | number>) => p.map((x) => (typeof x === 'number' ? `[${x}]` : `.${x}`)).join('').replace(/^\./, '') || '(root)';
 
-function nodeProblems(node: PopupNode, at: string, depth: number, counts: { n: number }, out: PopupDesignIssue[]): void {
+/** The first component past the depth or number limit, looked for before zod reads the tree (nestedInput.ts). */
+function sizeProblem(node: unknown, at: string, depth: number, counts: { n: number }): PopupDesignIssue | null {
   counts.n += 1;
-  if (depth > MAX_NODE_DEPTH) { out.push({ path: at, message: `components may nest at most ${MAX_NODE_DEPTH} levels` }); return; }
-  if (counts.n > MAX_NODES) { out.push({ path: at, message: `a campaign may have at most ${MAX_NODES} components` }); return; }
+  if (isObject(node) && depth > MAX_NODE_DEPTH) return { path: at, message: `components may nest at most ${MAX_NODE_DEPTH} levels` };
+  if (counts.n > MAX_NODES) return { path: at, message: `a campaign may have at most ${MAX_NODES} components` };
+  const children = isObject(node) ? listOf(node.children, MAX_CHILDREN) : [];
+  for (let i = 0; i < children.length; i++) {
+    const found = sizeProblem(children[i], `${at}.children[${i}]`, depth + 1, counts);
+    if (found) return found;
+  }
+  return null;
+}
+
+function nodeProblems(node: PopupNode, at: string, out: PopupDesignIssue[]): void {
   if (node.type === 'form' && node.children) {
     node.children.forEach((child, i) => {
       if (!FORM_ALLOWED_CHILD_TYPES.has(child.type)) out.push({ path: `${at}.children[${i}]`, message: `a form cannot contain a "${child.type}" component` });
     });
   }
-  (node.children ?? []).forEach((child, i) => nodeProblems(child, `${at}.children[${i}]`, depth + 1, counts, out));
+  (node.children ?? []).forEach((child, i) => nodeProblems(child, `${at}.children[${i}]`, out));
 }
 
 /** The default skeleton a new draft starts from before anyone has designed anything. Omits `children`
@@ -207,13 +218,15 @@ export function emptyPopupDesignDocument(): PopupDesignDocument {
 }
 
 export function validatePopupDesign(input: unknown): PopupDesignResult {
+  const tooLarge = isObject(input) && isObject(input.root) ? sizeProblem(input.root, 'root', 1, { n: 0 }) : null;
+  if (tooLarge) return { ok: false, errors: [tooLarge] };
   const parsed = popupDesignDocumentSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
   const errors: PopupDesignIssue[] = [];
   if (parsed.data.root.type !== 'container') errors.push({ path: 'root', message: 'the root component must be a container' });
-  nodeProblems(parsed.data.root, 'root', 1, { n: 0 }, errors);
+  nodeProblems(parsed.data.root, 'root', errors);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, document: parsed.data };
 }

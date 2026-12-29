@@ -2,6 +2,14 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · One large request can no longer use more than a gigabyte of memory (WP-31f)
+- **Why:** a journey, segment or pop-up design was checked for its limits only after zod had read all of it. Measured: a request under 1 MB from a signed-in shop user took up to 1.15 GB, and a very deep one answered 500.
+- **Done:** depth and size are checked first. A too deep condition or design gets one message and costs no memory. Pop-up designs had the same fault and are fixed too. Within the limits, messages and accepted values are the same (compared on about 117,000 generated inputs). Section 8 of `docs/quality/wp-31-dependency-remediation.md`.
+- **Also found:** a journey could reach 1.15 GB without any condition being too deep (hundreds of wrong conditions). Now 62 MB.
+- **Left:** one condition filled to every limit with wrong values still takes about 190 MB. Ingestion `attributes` nested very deeply overflow the stack instead of being refused.
+- **Next:** merge after the owner's yes.
+- No migration, no new setting.
+
 ## 2026-12-29 · A choice that was allowed can be refused again (PX-14)
 - **Found on the iPhone:** after a yes to Analytics, unticking it and saving said "Preferences saved.", but the choice stayed "granted", in the browser and on the server. The same for Website marketing and Personalization. Only withdrawing Essential, which removes everything, worked. The fault is as old as the privacy window.
 - **Cause:** the server takes `denied` only for a choice that was never allowed; a no after a yes must be `withdrawn`. The SDK always sent `denied`, the server refused the whole save (`invalid_transition`), and the window only looked at Essential before it said "saved".

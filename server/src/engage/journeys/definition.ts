@@ -1,4 +1,5 @@
 import { z, issuesOf, maxUnits } from '../../utils/zod.js';
+import { isObject, listOf, measureCondition, MAX_CONDITION_LIST, MAX_CONDITION_NODES, MAX_IN_VALUES, TOO_DEEP } from '../nestedInput.js';
 
 /**
  * Journey definition, schema version 1 (WP-15, target-state D). Pure: no database. The service checks what needs the
@@ -45,7 +46,9 @@ export const MESSAGE_CHANNELS = ['email', 'whatsapp'] as const;
 /** D-11: 10% of enrollments are a randomized holdout, so the uplift of a journey can be measured. */
 export const DEFAULT_HOLDOUT_PERCENT = 10;
 const MAX_STEPS = 50;
-const MAX_CONDITION_DEPTH = 4;
+const MAX_BRANCHES = 10;
+const MAX_EXIT_EVENTS = 10;
+const MAX_ISSUES = 50;
 const MINUTES_PER_YEAR = 365 * 24 * 60;
 
 const eventName = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'must be lower_snake_case, up to 64 characters');
@@ -68,9 +71,9 @@ export type Condition =
 const condition: z.ZodType<Condition> = z.lazy(() => z.union([
   z.object({ field, op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains']), value: scalar }).strict(),
   z.object({ field, op: z.enum(['exists', 'not_exists']) }).strict(),
-  z.object({ field, op: z.literal('in'), value: z.array(scalar).min(1).max(50) }).strict(),
-  z.object({ all: z.array(condition).min(1).max(10) }).strict(),
-  z.object({ any: z.array(condition).min(1).max(10) }).strict(),
+  z.object({ field, op: z.literal('in'), value: z.array(scalar).min(1).max(MAX_IN_VALUES) }).strict(),
+  z.object({ all: z.array(condition).min(1).max(MAX_CONDITION_LIST) }).strict(),
+  z.object({ any: z.array(condition).min(1).max(MAX_CONDITION_LIST) }).strict(),
   z.object({ not: condition }).strict(),
 ]));
 
@@ -104,7 +107,7 @@ const step = z.discriminatedUnion('type', [
   }).strict(),
   z.object({
     id: stepId, type: z.literal('branch'),
-    branches: z.array(z.object({ when: condition, next: stepId }).strict()).min(1).max(10), otherwise: stepId,
+    branches: z.array(z.object({ when: condition, next: stepId }).strict()).min(1).max(MAX_BRANCHES), otherwise: stepId,
   }).strict(),
   z.object({
     id: stepId, type: z.literal('message'), channel: z.enum(MESSAGE_CHANNELS), template: templateKey,
@@ -125,7 +128,7 @@ const step = z.discriminatedUnion('type', [
 
 const definitionSchema = z.object({
   trigger,
-  exit_when: z.array(z.object({ event: eventName, filter: condition.optional() }).strict()).max(10).default([]),
+  exit_when: z.array(z.object({ event: eventName, filter: condition.optional() }).strict()).max(MAX_EXIT_EVENTS).default([]),
   re_entry: z.enum(['never', 'after_exit']).default('never'),
   holdout_percent: z.number().int().min(0).max(50).optional(),
   steps: z.array(step).min(1).max(MAX_STEPS),
@@ -142,11 +145,10 @@ export type DefinitionResult =
 
 const pathOf = (p: Array<string | number>) => p.map((x) => (typeof x === 'number' ? `[${x}]` : `.${x}`)).join('').replace(/^\./, '') || '(root)';
 
-function conditionProblems(c: Condition, at: string, depth: number, allowEvent: boolean, out: DefinitionIssue[]): void {
-  if (depth > MAX_CONDITION_DEPTH) { out.push({ path: at, message: `conditions may nest at most ${MAX_CONDITION_DEPTH} levels` }); return; }
-  if ('all' in c) c.all.forEach((x, i) => conditionProblems(x, `${at}.all[${i}]`, depth + 1, allowEvent, out));
-  else if ('any' in c) c.any.forEach((x, i) => conditionProblems(x, `${at}.any[${i}]`, depth + 1, allowEvent, out));
-  else if ('not' in c) conditionProblems(c.not, `${at}.not`, depth + 1, allowEvent, out);
+function conditionProblems(c: Condition, at: string, allowEvent: boolean, out: DefinitionIssue[]): void {
+  if ('all' in c) c.all.forEach((x, i) => conditionProblems(x, `${at}.all[${i}]`, allowEvent, out));
+  else if ('any' in c) c.any.forEach((x, i) => conditionProblems(x, `${at}.any[${i}]`, allowEvent, out));
+  else if ('not' in c) conditionProblems(c.not, `${at}.not`, allowEvent, out);
   else if (!allowEvent && c.field.startsWith('event.')) out.push({ path: `${at}.field`, message: 'event.* fields can only be used in event filters' });
   else if (allowEvent && (c.field.startsWith('consent.') || c.field.startsWith('reachable.'))) {
     out.push({ path: `${at}.field`, message: `${c.field.split('.')[0]}.* fields can only be used in branch conditions` });
@@ -157,6 +159,53 @@ function conditionProblems(c: Condition, at: string, depth: number, allowEvent: 
     if (c.op !== 'eq' && c.op !== 'neq') out.push({ path: `${at}.op`, message: `${c.field} is true or false: use eq or neq` });
     else if ('value' in c && typeof c.value !== 'boolean') out.push({ path: `${at}.value`, message: `${c.field} is true or false` });
   }
+}
+
+/** allowEvent: the condition filters an event, so it may read event.* and not the customer's channels. */
+interface ConditionSlot { path: Array<string | number>; value: unknown; allowEvent: boolean }
+
+/**
+ * Every place where a journey holds a condition that zod reads. It takes a definition as it was sent (nothing is known
+ * about it yet) as well as a checked one. A new place for a condition in the schema belongs here too: only what is listed
+ * is looked at before zod.
+ */
+function conditionSlots(definition: unknown): ConditionSlot[] {
+  const out: ConditionSlot[] = [];
+  const object = (v: unknown): Record<string, unknown> => (isObject(v) ? v : {});
+  const add = (path: ConditionSlot['path'], value: unknown, allowEvent = true) => { if (value !== undefined) out.push({ path, value, allowEvent }); };
+  const d = object(definition);
+  const t = object(d.trigger);
+  if (t.type === 'event') add(['trigger', 'filter'], t.filter);
+  listOf(d.exit_when, MAX_EXIT_EVENTS).forEach((e, i) => add(['exit_when', i, 'filter'], object(e).filter));
+  listOf(d.steps, MAX_STEPS).forEach((raw, i) => {
+    const s = object(raw);
+    if (s.type === 'wait_until') add(['steps', i, 'filter'], s.filter);
+    if (s.type === 'branch') listOf(s.branches, MAX_BRANCHES).forEach((b, j) => add(['steps', i, 'branches', j, 'when'], object(b).when, false));
+  });
+  return out;
+}
+
+/**
+ * The conditions that zod must not read all at once (nestedInput.ts): the answer instead, or null to read the whole
+ * definition. A journey has room for 511 conditions, and zod keeps what is wrong with each. So they are read one by one
+ * first, and when more is wrong than one condition can hold, their issues are the answer.
+ */
+function refusedConditions(slots: ConditionSlot[]): DefinitionIssue[] | null {
+  const measured = slots.map((slot) => ({ ...slot, ...measureCondition(slot.value) }));
+  const deep = measured.find((m) => m.tooDeep !== null);
+  if (deep) return [{ path: `${pathOf(deep.path)}${deep.tooDeep}`, message: TOO_DEEP }];
+  const errors: DefinitionIssue[] = [];
+  let wrong = 0;
+  for (const m of measured) {
+    const tooMany = m.nodes > MAX_CONDITION_NODES;
+    const parsed = tooMany ? null : condition.safeParse(m.value);
+    if (parsed?.success) continue;
+    wrong += m.size;
+    const found = parsed ? issuesOf(parsed.error) : [{ path: [], message: 'Invalid input' }];
+    errors.push(...found.map((i) => ({ path: pathOf([...m.path, ...i.path]), message: i.message })));
+    if (wrong > MAX_CONDITION_NODES) return errors.slice(0, MAX_ISSUES);
+  }
+  return null;
 }
 
 /** The step a step continues to by default: its `next`, else the following step, else the end of the journey. */
@@ -175,9 +224,11 @@ export function successors(steps: readonly JourneyStep[], index: number): string
 }
 
 export function validateDefinition(input: unknown): DefinitionResult {
+  const refused = refusedConditions(conditionSlots(input));
+  if (refused) return { ok: false, errors: refused };
   const parsed = definitionSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, errors: issuesOf(parsed.error).slice(0, 50).map((i) => ({ path: pathOf(i.path), message: i.message })) };
+    return { ok: false, errors: issuesOf(parsed.error).slice(0, MAX_ISSUES).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
   const forBrowser = parsed.data.trigger.type === 'push_subscribed';
   const forAnswer = parsed.data.trigger.type === 'popup_answered';
@@ -203,13 +254,8 @@ export function validateDefinition(input: unknown): DefinitionResult {
     errors.push({ path: 're_entry', message: 'a date-attribute journey repeats every year, so re_entry must be "after_exit"' });
   }
 
-  // Conditions: depth, and event.* only where an event is being evaluated.
-  if (d.trigger.type === 'event' && d.trigger.filter) conditionProblems(d.trigger.filter, 'trigger.filter', 1, true, errors);
-  d.exit_when.forEach((e, i) => { if (e.filter) conditionProblems(e.filter, `exit_when[${i}].filter`, 1, true, errors); });
-  d.steps.forEach((s, i) => {
-    if (s.type === 'wait_until' && s.filter) conditionProblems(s.filter, `steps[${i}].filter`, 1, true, errors);
-    if (s.type === 'branch') s.branches.forEach((b, j) => conditionProblems(b.when, `steps[${i}].branches[${j}].when`, 1, false, errors));
-  });
+  // Conditions: event.* only where an event is being evaluated, and what each field can be compared with.
+  for (const slot of conditionSlots(d)) conditionProblems(slot.value as Condition, pathOf(slot.path), slot.allowEvent, errors);
 
   // Graph: unique ids, existing targets, no self-reference.
   const index = new Map<string, number>();
