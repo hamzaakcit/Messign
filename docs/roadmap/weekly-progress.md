@@ -5,6 +5,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 ## 2026-12-29 · The wait after "Allow" (PX-14)
 - **Measured:** on the slow try the server saved the subscription 8.6 seconds after it created the visitor; an hour before, 1.6 seconds. Our server's own answers take about 0.35 seconds each. So the long part was on the phone's side: starting the worker, Apple's push service, or the connection. Which of the three is not known, and it is not ours to shorten.
 - **Done:** (1) after the yes, the button says "Turning on…" ("Açılıyor…") until it is done. (2) The steps that do not need each other now run at the same time: 1.85 → 1.48 seconds for our own part, with a played push service and 0.35 seconds per answer. (3) The subscription also reaches the server when the visitor leaves at that moment. Before, only the browser could know of it, and no pop-up offered notifications again.
+- **Seen on the iPhone, 2026-12-29 (version with PR 244, over Wi-Fi):** "Turning on…" was there at the first look after "Allow" and stayed until "Notifications are on.", about 8 to 11 seconds (estimated from screenshots). So the visitor now sees that something happens, but on this iPhone the wait itself is still long.
 - **Left as it is:** when the server refuses to save a subscription, the visitor reads "try again". If they do not, the browser keeps a subscription that the server does not know, and later pop-ups do not offer it.
 - No migration, no new setting.
 
