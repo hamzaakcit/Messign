@@ -193,6 +193,33 @@ describe('journeys (WP-20)', () => {
     });
   });
 
+  it('creates a journey for a cart left on the website: the steps of a browser, a wait, and again for the next cart', async () => {
+    const shop = { id: '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f', origin: 'https://shop.example', label: 'Shop' };
+    mockApi((url, method) => {
+      if (url.endsWith('/engage/website/installations')) return json({ installations: [shop] });
+      if (url.endsWith('/engage/journeys') && method === 'POST') return json({ journey: { id: 'j9' }, version: { version: 1 } }, 201);
+      return lists(url, method) ?? json({}, 404);
+    });
+    renderHub();
+    fireEvent.click(screen.getByTestId('hub-tab-journeys'));
+    fireEvent.click(await screen.findByTestId('hub-new-journey'));
+    await screen.findByTestId('journey-editor');
+    fireEvent.change(screen.getByTestId('trigger-type'), { target: { value: 'cart_left' } });
+    expect(screen.getByTestId('cart-trigger-note')).toHaveTextContent('An order or an emptied cart ends it, always.');
+    expect(screen.queryByTestId('add-message')).toBeNull();
+    expect(screen.queryByLabelText('Holdout percent')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Minutes after the last visit'), { target: { value: '90' } });
+    fireEvent.click(screen.getByTestId('add-push'));
+    const last = screen.getAllByTestId(/^step-\d+-push-title$/).pop()!;
+    fireEvent.change(last, { target: { value: 'Sepetiniz' } });
+    await waitFor(() => expect(screen.getByTestId('trigger-website')).toHaveTextContent('shop.example'));
+    fireEvent.change(screen.getByTestId('trigger-website'), { target: { value: shop.id } });
+    fireEvent.click(screen.getByTestId('save-journey'));
+    await waitFor(() => expect(posted('/engage/journeys')).toHaveLength(1));
+    expect((posted('/engage/journeys')[0]!.body as { definition: unknown }).definition).toMatchObject({
+      trigger: { type: 'cart_left', website: shop.id, after_minutes: 90 }, exit_when: [], holdout_percent: 0 });
+  });
+
   it('creates a date-attribute journey: asks for the attribute, the days and the time, and always lets customers enter again', async () => {
     const DATE_DEF = {
       trigger: { type: 'date_attribute', attribute: 'anniversary_date', offset_days: -7, at_local_time: '09:30' },

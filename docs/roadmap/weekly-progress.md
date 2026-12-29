@@ -2,6 +2,16 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-29 · A cart reminder by push (PX-10, first part)
+- **Why:** a subscriber who leaves a full cart is the one a notification helps most, and the email reminder reaches only customers the shop sends us.
+- **Done (ADR-059):** Website → Push has a **Cart reminder** next to the welcome push: one switch, a text, and how long to wait. The wait counts from the visitor's last visit. An order or an emptied cart cancels it, also when it already waits for the morning. Journeys has the same start, "A subscriber leaves a cart on the website", for more than one push.
+- **It cannot be switched on** until the website has reported a cart and an order. The screen shows the code for both, and warns when no order came for a week.
+- **Tested** on a real database and in the browser with the real website script. Twelve rules broken on purpose were all noticed.
+- **Also fixed:** the pop-up settings showed a line of code for shop events that the website script ignores (`Messign('track', 'cart_add')` instead of `Messign('track', { name: 'cart_add' })`). The browser test found it.
+- **Not covered:** an order in another browser does not cancel it. The text cannot name products. No real shop reports orders yet, and messign.com has no cart.
+- **Owner:** migration 184 before the merge; D-19 (g), a question for the legal check.
+- **Next:** back in stock and price drop need product data; PX-12 needs a shop's orders.
+
 ## 2026-12-29 · Different people are counted, and returning visitors are known (after WP-46)
 - **Why:** "Unique impressions" was 0 on messign.com with 13 views. Nothing ever asked for a visitor id except turning on notifications. So unique views, "has been here before" and rules about viewed pages worked for push subscribers only.
 - **Done (ADR-057, the owner's decision):** whoever accepts analytics gets an anonymous visitor id with their first event. Whoever refuses gets none. The code from Website → Setup now also reports the visit (`Messign('page')`).

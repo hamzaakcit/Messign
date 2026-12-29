@@ -6,7 +6,7 @@ import {
 } from './builderApi';
 import { JourneyEditor } from './JourneyEditor';
 import { JourneyResults, PushJourneyResults } from './JourneyResults';
-import { definitionToForm, describeStep } from './journeyForm';
+import { definitionToForm, describeStep, runsForBrowsers } from './journeyForm';
 import { Button, Card, Empty, ErrorLine, StatusBadge, formatTime } from './ui';
 
 /**
@@ -101,12 +101,13 @@ function VersionCard({ journeyId, v, isAdmin, onNewVersion }: { journeyId: strin
             {t.type === 'event' ? `when ${String(t.event)} arrives${t.filter ? ' (filtered)' : ''}` : t.type === 'api' ? 'through the trigger API'
               : t.type === 'segment' ? `every ${String(t.every_days)} day(s) at ${String(t.at_local_time)} for segment ${String(t.segment)} v${String(t.segment_version)}`
               : t.type === 'push_subscribed' ? 'when someone subscribes to notifications'
+              : t.type === 'cart_left' ? `${String(t.after_minutes)} minutes after a subscriber left a cart on the website; an order ends it`
               : t.type === 'popup_answered' ? 'when someone sends the form of a pop-up' : String(t.type)}
           </p>
           {form.ok ? (
             <>
               {form.form.exitEvents.length > 0 && <p className="text-app-text"><span className="text-app-muted">Stops early on: </span>{form.form.exitEvents.join(', ')}</p>}
-              <p className="text-app-text">{t.type !== 'push_subscribed' && <><span className="text-app-muted">Holdout: </span>{form.form.holdoutPercent}% · </>}<span className="text-app-muted">{t.type === 'push_subscribed' ? 'Re-entry' : 're-entry'}: </span>{form.form.reEntry === 'never' ? 'once only' : 'after the previous time ended'}</p>
+              <p className="text-app-text">{!runsForBrowsers(t.type) && <><span className="text-app-muted">Holdout: </span>{form.form.holdoutPercent}% · </>}<span className="text-app-muted">{runsForBrowsers(t.type) ? 'Re-entry' : 're-entry'}: </span>{form.form.reEntry === 'never' ? 'once only' : 'after the previous time ended'}</p>
               <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-app-text">
                 {form.form.steps.map((s) => <li key={s.id}><span className="font-mono text-xs text-app-muted">{s.id}</span> {describeStep(s)}</li>)}
               </ol>
@@ -148,7 +149,7 @@ export function JourneyPanel({ id, onNewVersion }: { id: string; onNewVersion: (
   if (q.error || !q.data) return <ErrorLine error={q.error ?? new Error('Not found')} />;
   const { journey, versions } = q.data;
   const active = versions.find((v) => v.status === 'active');
-  const startsWith = (type: string) => versions.some((v) => (v.definition.trigger as { type?: string } | undefined)?.type === type);
+  const triggers = versions.map((v) => (v.definition.trigger as { type?: string } | undefined)?.type);
   return (
     <div className="space-y-4" data-testid="engage-journey">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -165,12 +166,12 @@ export function JourneyPanel({ id, onNewVersion }: { id: string; onNewVersion: (
       {!isAdmin && <p className="text-xs text-app-muted">Only a tenant admin can approve, activate or stop a journey.</p>}
       <ErrorLine error={stop.error} />
       {confirming && <p className="text-sm text-amber-700">Stopping ends the journey for everyone in it now, and pushes that still wait are not sent. To run it again, publish and approve a new version.</p>}
-      {startsWith('push_subscribed') && <PushJourneyResults journeyId={id} />}
-      {versions.some((v) => (v.definition.trigger as { type?: string } | undefined)?.type !== 'push_subscribed') && <JourneyResults journeyId={id} />}
+      {triggers.some(runsForBrowsers) && <PushJourneyResults journeyId={id} forCart={triggers.includes('cart_left')} />}
+      {!triggers.every(runsForBrowsers) && <JourneyResults journeyId={id} />}
       <Card title="Versions">
         <ul className="space-y-3">{versions.map((v) => <VersionCard key={v.id} journeyId={id} v={v} isAdmin={isAdmin} onNewVersion={onNewVersion} />)}</ul>
       </Card>
-      {startsWith('segment') && <SegmentRuns journeyId={id} />}
+      {triggers.includes('segment') && <SegmentRuns journeyId={id} />}
     </div>
   );
 }

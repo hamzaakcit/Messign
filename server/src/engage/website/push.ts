@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import { encryptPushSubscription, type PushSubscriptionSecrets } from '../crypto.js';
+import { startWithOpenCart } from '../journeys/cartJourney.js';
 import { requestJourneyTick } from '../journeys/journeyJob.js';
 import { startPushJourneys } from '../journeys/pushJourney.js';
 import { logInfo } from '../log.js';
@@ -318,6 +319,7 @@ async function recordSubscribe(c: PoolClient, site: ResolvedSite, payload: Subsc
   const subscriptionId = row.rows[0]!.id;
   // The page also sends an active subscription again, for example after a visitor pressed the button twice: that is nobody new.
   const started = existing.rows[0]?.status !== 'active' && await startPushJourneys(c, site.organizationId, site.installationId, visitorId, subscriptionId);
+  if (existing.rows[0]?.status !== 'active') await startWithOpenCart(c, site.organizationId, site.installationId, visitorId);
   return { started, status: 200, body: { subscriptionId, status: 'active', renewToken: issueRenewToken(subscriptionId, site.organizationId) } };
 }
 

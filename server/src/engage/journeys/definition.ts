@@ -8,7 +8,8 @@ import { isObject, listOf, measureCondition, MAX_CONDITION_LIST, MAX_CONDITION_N
  *   trigger    event {event, filter?} | api | date_attribute {attribute, offset_days, at_local_time} |
  *              segment {segment, segment_version, every_days, at_local_time} (scheduled, WP-36) |
  *              push_subscribed {website} (a browser subscribed to push there, PX-09) |
- *              popup_answered {website, popup} (someone sent the form of that pop-up, PX-11)
+ *              popup_answered {website, popup} (someone sent the form of that pop-up, PX-11) |
+ *              cart_left {website, after_minutes} (a subscribed browser left its cart there for so long, PX-10)
  *   exit_when  events that end an enrollment early (for example order_completed for cart abandonment)
  *   re_entry   never (a profile enters once) | after_exit (again once its previous enrollment has ended); a date_attribute
  *              journey must use after_exit, because the same customer's occasion comes back every year (WP-25)
@@ -20,6 +21,9 @@ import { isObject, listOf, measureCondition, MAX_CONDITION_LIST, MAX_CONDITION_N
  * A push_subscribed journey runs for a browser, not for a customer (PX-09, ADR-049): nothing is known but the subscription.
  * So it has only delay, push and exit steps, no exit_when and no holdout (there are no orders to compare). The other journeys
  * run for a customer and cannot push: which browser is a customer's is known only from an address someone typed in a form.
+ *
+ * A cart_left journey runs for a browser too, with the same steps (PX-10, ADR-059, cartJourney.ts). An order or an emptied cart
+ * ends it, always and by itself, so that is not in exit_when.
  *
  * A popup_answered journey runs for the customer that the answer belongs to (PX-11, ADR-050). It knows no more than that: what was
  * typed is not in the payload, because anybody can type anything next to somebody else's address. No holdout: whoever left an
@@ -95,6 +99,7 @@ const trigger = z.discriminatedUnion('type', [
   }).strict(),
   z.object({ type: z.literal('push_subscribed'), website: z.string().check(z.guid('must be the id of a website')) }).strict(),
   z.object({ type: z.literal('popup_answered'), website: z.string().check(z.guid('must be the id of a website')), popup: z.string().check(z.guid('must be the id of a pop-up')) }).strict(),
+  z.object({ type: z.literal('cart_left'), website: z.string().check(z.guid('must be the id of a website')), after_minutes: z.number().int().min(15).max(24 * 60) }).strict(),
 ]);
 
 const page = z.string().min(1).check(maxUnits(2000));
@@ -208,6 +213,9 @@ function refusedConditions(slots: ConditionSlot[]): DefinitionIssue[] | null {
   return null;
 }
 
+/** Its enrollments are for browsers, not for customers. */
+export const runsForBrowsers = (d: Pick<JourneyDefinition, 'trigger'>): boolean => d.trigger.type === 'push_subscribed' || d.trigger.type === 'cart_left';
+
 /** The step a step continues to by default: its `next`, else the following step, else the end of the journey. */
 export function defaultNext(steps: readonly JourneyStep[], index: number): string | null {
   const s = steps[index]!;
@@ -230,21 +238,22 @@ export function validateDefinition(input: unknown): DefinitionResult {
   if (!parsed.success) {
     return { ok: false, errors: issuesOf(parsed.error).slice(0, MAX_ISSUES).map((i) => ({ path: pathOf(i.path), message: i.message })) };
   }
-  const forBrowser = parsed.data.trigger.type === 'push_subscribed';
+  const forBrowser = runsForBrowsers(parsed.data);
+  const forCart = parsed.data.trigger.type === 'cart_left';
   const forAnswer = parsed.data.trigger.type === 'popup_answered';
   const d: JourneyDefinition = { ...parsed.data, holdout_percent: parsed.data.holdout_percent ?? (forBrowser || forAnswer ? 0 : DEFAULT_HOLDOUT_PERCENT) };
   const errors: DefinitionIssue[] = [];
 
   if (forBrowser) {
-    if (d.exit_when.length) errors.push({ path: 'exit_when', message: 'a journey for new push subscribers knows no customer events, so it cannot stop on one' });
-    if (d.holdout_percent > 0) errors.push({ path: 'holdout_percent', message: 'a journey for new push subscribers has no orders to compare, so the holdout must be 0' });
+    if (d.exit_when.length) errors.push({ path: 'exit_when', message: forCart ? 'a journey for a cart left on the website ends on an order by itself, so it has no other events to stop on' : 'a journey for new push subscribers knows no customer events, so it cannot stop on one' });
+    if (d.holdout_percent > 0) errors.push({ path: 'holdout_percent', message: `a journey for ${forCart ? 'a cart left on the website' : 'new push subscribers'} has no orders to compare, so the holdout must be 0` });
   }
   if (forAnswer && d.holdout_percent > 0) errors.push({ path: 'holdout_percent', message: 'whoever answers a pop-up waits for what it promised, so the holdout must be 0' });
   d.steps.forEach((s, i) => {
     if (forBrowser && !['delay', 'push', 'exit'].includes(s.type)) {
-      errors.push({ path: `steps[${i}]`, message: 'a journey for new push subscribers knows the browser, not the customer: it can wait, send a push and end' });
+      errors.push({ path: `steps[${i}]`, message: `a journey for ${forCart ? 'a cart left on the website' : 'new push subscribers'} knows the browser, not the customer: it can wait, send a push and end` });
     } else if (!forBrowser && s.type === 'push') {
-      errors.push({ path: `steps[${i}]`, message: 'a push needs a journey that starts when someone subscribes to notifications' });
+      errors.push({ path: `steps[${i}]`, message: 'a push needs a journey that starts when someone subscribes to notifications or leaves a cart on the website' });
     }
   });
 

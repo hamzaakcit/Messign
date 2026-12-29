@@ -28,6 +28,8 @@ export { drawCohort } from './enroll.js';
  *     -> triggerApiJourney: enroll once per idempotency key
  *   a browser subscribes to push (PX-09)
  *     -> startPushJourneys (pushJourney.ts): enroll that browser, which is no customer
+ *   a subscribed browser fills a cart and leaves (PX-10)
+ *     -> followCart (cartJourney.ts): enroll it, start the clock again while it is still there, end it on an order
  *   someone sends the form of a pop-up (PX-11)
  *     -> startPopupJourneys (popupJourney.ts): enroll the customer that the answer belongs to
  *   due enrollment (next_run_at <= now)
@@ -297,8 +299,8 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
 
       if (!s) {
         // The first step counts from when the trigger happened (a one-hour delay after a cart event means one hour
-        // after the cart changed); later steps count from when the previous one finished.
-        const startedAt = i === 0 ? new Date(Math.min(e.entered_at.getTime(), now.getTime())) : now;
+        // after the cart changed); later steps count from when the previous one finished. A cart_left journey has already waited.
+        const startedAt = i === 0 && e.trigger_kind !== 'cart_left' ? new Date(Math.min(e.entered_at.getTime(), now.getTime())) : now;
         const minutes = step.type === 'delay' ? step.minutes : step.type === 'wait_until' ? step.timeout_minutes : null;
         const list = step.type === 'wait_code_end' && e.cohort === 'treatment' ? await currentCodeList(c, orgId, e) : null;
         const wakeAt = step.type === 'wait_code_end' ? list && await beforeCodeEndsOn(c, orgId, list, e.profile_id!, step.days_before, step.at_local_time)
