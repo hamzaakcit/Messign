@@ -225,7 +225,7 @@ export const CHANNEL_SPECS_BLOCK = buildChannelSpecsBlock();
  */
 export function stripReferenceImageUrlBlock(text: string): { cleaned: string; referenceUrl: string | null } {
   const REFERENCE_IMAGE_URL_BLOCK =
-    /\[\s*REFERENCE[\s_]IMAGE[\s_]URL\s*\]\s*([\s\S]*?)\s*\[\s*\/\s*REFERENCE[\s_]IMAGE[\s_]URL\s*\]/i;
+    /\[\s*REFERENCE[\s_]IMAGE[\s_]URL\s*\]([^[]*)\[\s*\/\s*REFERENCE[\s_]IMAGE[\s_]URL\s*\]/i; // no overlapping repeats: linear time
   const match = text.match(REFERENCE_IMAGE_URL_BLOCK);
   if (!match) return { cleaned: text, referenceUrl: null };
   const raw = match[1]?.trim() ?? '';

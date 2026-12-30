@@ -851,8 +851,6 @@ router.post('/:id/resolve-email-images', async (req: ReimbursementRequest, res: 
     });
 
     const persist = req.body?.persist === true;
-    const webhookUrl =
-      typeof req.body?.webhook_url === 'string' ? String(req.body.webhook_url).trim() : '';
     if (persist) {
       try {
         await persistEmailResolveManifestToContent(
@@ -865,18 +863,6 @@ router.post('/:id/resolve-email-images', async (req: ReimbursementRequest, res: 
       } catch (persistErr) {
         console.warn('[marketing/content] persist email resolve metadata failed', persistErr);
       }
-    }
-
-    if (webhookUrl && /^https?:\/\//i.test(webhookUrl)) {
-      void fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contentId,
-          organizationId: orgId,
-          ...responseBody,
-        }),
-      }).catch((e: unknown) => console.warn('[marketing/content] resolve webhook failed', e));
     }
 
     if (idemKey) await setCachedEmailResolveAsync(`email-resolve:${orgId}:${contentId}:${idemKey}`, responseBody);

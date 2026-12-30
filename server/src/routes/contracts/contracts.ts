@@ -162,9 +162,15 @@ router.post('/:id/upload-document', contractUpload.single('document'), async (re
       res.status(400).json({ error: 'No document uploaded' });
       return;
     }
+    // Before anything is written: the id in the address is the caller's text, the stored contract's id is ours.
+    const existing = await contractsDal.getContractById(buildCtx(req), req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Contract not found' });
+      return;
+    }
     const ext = path.extname(file.originalname) || '.pdf';
     const digest = crypto.createHash('sha1').update(file.buffer).digest('hex').slice(0, 12);
-    const fileName = `${req.params.id}_${Date.now()}_${digest}${ext}`;
+    const fileName = `${existing.id}_${Date.now()}_${digest}${ext}`;
     const filePath = path.join(CONTRACT_DIR, fileName);
     await writeFile(filePath, file.buffer);
     const documentUrl = `/uploads/contracts/${fileName}`;

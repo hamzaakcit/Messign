@@ -122,7 +122,7 @@ function buildImagePromptForSection(
   const bodyPlain =
     typeof c.body === 'string'
       ? String(c.body)
-          .replace(/<[^>]+>/g, ' ')
+          .replace(/<[^<>]+>/g, ' ')
           .replace(/\s+/g, ' ')
           .trim()
       : '';

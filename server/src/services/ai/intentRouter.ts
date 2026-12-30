@@ -16,6 +16,7 @@ import { callModelSafe } from './gateway.js';
 import { sanitizeData, truncateText } from './dataSanitizer.js';
 import { logToolExecution } from './queryLogger.js';
 import { classifyQuery, type ClassificationResult, type QueryIntent } from './queryClassifier.js';
+import { textForMatching } from './matchText.js';
 import { buildDoraRouterPrompt } from './dora/prompts.js';
 import type { DoraRequestContext } from './dora/types.js';
 import type { ToolContext, ToolResult, RouterResult, ChatMessage, ParsedToolCall, LLMToolDefinition } from './types.js';
@@ -111,7 +112,7 @@ function getIntentRoutingHint(intent: QueryIntent): string {
 }
 
 function isExecutiveDashboardQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\bexecutive\s+dashboard\b/i.test(q) ||
     /\bcompany\s+at\s+a\s+glance\b/i.test(q) ||
@@ -120,7 +121,7 @@ function isExecutiveDashboardQuery(query: string): boolean {
 }
 
 function isDailyBriefingQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\bdaily\s+briefing\b/i.test(q) ||
     /\bmorning\s+briefing\b/i.test(q) ||
@@ -189,7 +190,7 @@ NEVER explain your reasoning. ONLY call tools or respond directly for conversati
 
 /** Returns true if the query is asking for system-wide overview / executive report / summary. */
 function isOverviewStyleQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(system[- ]?wide|system)\s+(overview|summary)\b/i.test(q) ||
     /\b(give\s+me\s+a\s+)?system[- ]?wide\s+overview\b/i.test(q) ||
@@ -204,7 +205,7 @@ function isOverviewStyleQuery(query: string): boolean {
 
 /** Returns true if the query is asking for financial/budget/spending data. */
 function isFinancialQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(financial|finance|budget|spending|reimbursement|invoice|expense)\s+(summary|overview|report|status)\b/i.test(q) ||
     /\b(company[- ]?wide|company)\s+financial\s+(summary|status)\b/i.test(q) ||
@@ -221,7 +222,7 @@ function isFinancialQuery(query: string): boolean {
 
 /** Returns true if the query is asking about items needing approval / approval queue. */
 function isApprovalQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(items?|things?|what)\s+(need|needs|require|requires)\s+approval\b/i.test(q) ||
     /\bapproval\s+(queue|list|items?)\b/i.test(q) ||
@@ -237,7 +238,7 @@ function isApprovalQuery(query: string): boolean {
 
 /** Returns true if the query is asking about project status, progress, or project list. */
 function isProjectStatusQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(project|projects)\s+(status|progress|overview)\b/i.test(q) ||
     /\b(how\s+are\s+)?(all\s+)?(active\s+)?projects\b/i.test(q) ||
@@ -249,7 +250,7 @@ function isProjectStatusQuery(query: string): boolean {
 
 /** Returns true if the query is asking about team overview, team metrics, or team comparison. */
 function isTeamOverviewQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(team|teams)['\s]+(overview|metrics|status|performance|comparison)\b/i.test(q) ||
     /\b(all\s+)?teams?['\s]*\s*(performance|comparison)\b/i.test(q) ||
@@ -265,7 +266,7 @@ function isTeamOverviewQuery(query: string): boolean {
 
 /** Returns true if the query is asking about recent activity or activity feed. */
 function isActivityQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(recent|latest)\s+activity\b/i.test(q) ||
     /\bwhat\s+(happened|'s\s+been\s+going\s+on)\s+(today|recently)?\b/i.test(q) ||
@@ -277,7 +278,7 @@ function isActivityQuery(query: string): boolean {
 
 /** Returns true if the query is asking about sprint status or progress. */
 function isSprintQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\bsprint\s+(status|progress|burndown)\b/i.test(q) ||
     /\b(current|this)\s+sprint\b/i.test(q) ||
@@ -288,7 +289,7 @@ function isSprintQuery(query: string): boolean {
 
 /** Returns true if the query is asking about leaderboard, achievements, or badges. */
 function isLeaderboardQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(leaderboard|achievements?|badges?)\b/i.test(q) ||
     /\bwho('s| is)\s+(on\s+top|top\s+of)\b/i.test(q) ||
@@ -301,7 +302,7 @@ function isLeaderboardQuery(query: string): boolean {
 
 /** Returns true if the query is asking about outstanding/unpaid invoices. */
 function isInvoiceQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(outstanding|unpaid|overdue)\s+invoices?\b/i.test(q) ||
     /\binvoices?\s+(outstanding|unpaid|due)\b/i.test(q) ||
@@ -312,7 +313,7 @@ function isInvoiceQuery(query: string): boolean {
 
 /** Returns true if the query is asking what questions the user can ask. */
 function isAvailableQuestionsQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\bwhat\s+can\s+I\s+ask\b/i.test(q) ||
     /\bwhat\s+questions?\s+(can\s+I\s+)?(ask|are\s+available)\b/i.test(q) ||
@@ -326,7 +327,7 @@ function isAvailableQuestionsQuery(query: string): boolean {
 
 /** Returns true if the query is asking about knowledge base document count or staleness. */
 function isKnowledgeBaseStatsQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\bhow\s+many\s+documents?\s+(are\s+)?(in\s+)?(the\s+)?knowledge\s+base\b/i.test(q) ||
     /\bhow\s+many\s+(are\s+)?stale\b/i.test(q) ||
@@ -339,7 +340,7 @@ function isKnowledgeBaseStatsQuery(query: string): boolean {
 
 /** Returns true if the query is asking about reimbursements (my or pending). */
 function isReimbursementQuery(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(my\s+)?(reimbursements?|expense\s+claims?)\b/i.test(q) ||
     /\bpending\s+reimbursements?\b/i.test(q) ||
@@ -354,7 +355,7 @@ function isReimbursementQuery(query: string): boolean {
  * even when Groq/Gemini fail or return wrong tools.
  */
 function getForcedToolCalls(query: string): ParsedToolCall[] | null {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
 
   // "All teams' performance" / "Team comparison" / "Compare teams" → get_team_overview (MUST be before "my performance")
   if (isExecutiveDashboardQuery(query)) {
@@ -535,7 +536,7 @@ export async function routeQuery(
     directContent = result.content;
   } catch (gatewayError: unknown) {
     const msg = gatewayError instanceof Error ? gatewayError.message : String(gatewayError);
-    const q = query.toLowerCase().trim();
+    const q = textForMatching(query);
     console.warn('[Intent Router] Gateway routing failed, using keyword fallbacks:', msg);
     if (isOverviewStyleQuery(query)) {
       console.log('[Intent Router] All routers failed. Overview query → falling back to get_system_stats.');

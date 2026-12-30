@@ -41,7 +41,7 @@ const PATH_TO_MODULE: Array<{ prefix: string; module: DoraModule }> = [
 
 function resolveModule(path: string): DoraModule {
   if (!path) return 'unknown';
-  const normalized = path.toLowerCase().replace(/\/+$/, '');
+  const normalized = path.toLowerCase(); // prefixes are compared, so a trailing slash changes nothing
   for (const { prefix, module } of PATH_TO_MODULE) {
     if (normalized.startsWith(prefix)) return module;
   }
