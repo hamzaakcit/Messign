@@ -151,7 +151,9 @@ describe.skipIf(!adminUrl)('segments (real Postgres, HTTP)', () => {
         // Stay inside the fixture's 399-day partition window (tenancyFixture / ensure_event_partition).
         if (k === 4) orders.push({ p: pid, at: day(120), total: 10 }, { p: pid, at: day(390), total: 20 });
       });
-      orders.push({ p: idOf.get('o-0')!, at: new Date(at.getTime() + 2 * DAY).toISOString(), total: 999 }); // after the evaluation time: not counted
+      const tomorrow = new Date(at.getTime() + DAY).toISOString();
+      orders.push({ p: idOf.get('o-0')!, at: tomorrow, total: 999 }); // after the evaluation time: not counted
+      await f.admin.query('SELECT engage.ensure_event_partition($1)', [tomorrow]); // on the last days of a month, its table is not there yet
       await f.admin.query(
         `INSERT INTO engage.events (organization_id, profile_id, client_event_id, name, properties, occurred_at)
          SELECT $1, (x->>'p')::uuid, 'ord-' || gen_random_uuid(), 'order_completed', jsonb_build_object('order_id', gen_random_uuid()::text, 'total', x->'total'), (x->>'at')::timestamptz
