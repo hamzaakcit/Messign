@@ -191,3 +191,12 @@ describe('countdown', () => {
     document.documentElement.lang = '';
   });
 });
+
+describe('an image without a picture (PX-19)', () => {
+  it('takes no room and shows no broken picture', () => {
+    const el = renderNode(node({ type: 'image', props: { src: '', alt: 'Shoes' } }), ctx);
+    expect(el.tagName).toBe('SPAN');
+    expect(el.style.display).toBe('none');
+    expect(renderNode(node({ type: 'image', props: { src: '/a.png', alt: 'Shoes' } }), ctx).tagName).toBe('IMG');
+  });
+});

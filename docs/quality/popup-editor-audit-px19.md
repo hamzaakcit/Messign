@@ -1,6 +1,6 @@
 # Pop-up editor audit (PX-19)
 
-**Date:** 2026-12-30 · **Version:** `main` at `5fcd9e6d` · **Changes to the editor:** none, this is a list only.
+**Date:** 2026-12-30 · **Version:** `main` at `5fcd9e6d` · **A1 to A4 fixed** on 2026-12-30, see the end. The list itself is unchanged and describes the version above.
 
 ## How it was done
 
@@ -73,4 +73,13 @@ A pop-up in Safari or Firefox, a screen reader, the AI writer with the real mode
 4. **C1 to C4**, small and quick.
 5. The rest, and B5 only if shops ask to edit on a phone.
 
-Several of these fixes touch files that PR 261 changes too, so they are best started after it is merged. None of this needs a migration.
+None of this needs a migration.
+
+## Fixed since: A1 to A4
+
+- **A1:** when a pop-up asks for something and nothing sends it yet, a new button is set to "Submit form". Further buttons close the pop-up, as before.
+- **A2:** every new or copied field gets a field name of its own (`field`, `field_2`). Results show the answers under these names.
+- **A3:** the website script leaves out an image without a picture and shows the rest. This also repairs pop-ups that are already published, once the new script is live.
+- **A4:** the first "Add step" makes what is already there Step 1. With steps, a component goes into the open step, never next to them.
+- **For pop-ups made before:** nothing is changed in them. The design check names these problems in the editor and before publishing, and Results shows them for a pop-up that is live.
+- **Still possible:** a button added *before* the first field keeps "Close pop-up", and a component can be dragged out of a step. A "Submit form" button in a step before the last one sends at once, and the steps after it are not shown. The design check names all three.

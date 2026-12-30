@@ -74,4 +74,38 @@ describe('the design check', () => {
     const over: PopupNode = { id: 'c', type: 'countdown', props: { endsAt: '2020-01-01T00:00:00Z', expiredBehavior: 'hide' } };
     expect(ids([heading({ text: ' ' }), button({ label: '' }), over, close])).toEqual(['empty:h', 'empty:b', 'countdown_over:c']);
   });
+
+  const field = (id: string, type = 'input_field', name = id): PopupNode => ({ id, type, props: { name, label: id } });
+  const form = (id: string, children: PopupNode[]): PopupNode => ({ id, type: 'form', props: { submitAction: { type: 'submit_form' } }, children });
+  const press = (id: string, type: string): PopupNode => ({ id, type: 'button', props: { label: 'OK', action: { type } } });
+  const step = (id: string, children: PopupNode[]): PopupNode => ({ id, type: 'step', props: {}, children: [...children, { ...close, id: `x-${id}` }] });
+
+  it('finds answers that no button sends (PX-19)', () => {
+    expect(ids([form('f', [field('email', 'email_field'), press('b', 'close')]), close])).toEqual(['not_sent:b']);
+    expect(ids([form('f', [field('email', 'email_field'), press('b', 'submit_form')]), close])).toEqual([]);
+    // A form of its own is not sent by the button of another one; a button in no form sends everything.
+    expect(ids([form('f', [field('a'), press('b', 'submit_form')]), form('g', [field('c')]), close])).toEqual(['not_sent:b']);
+    expect(ids([form('f', [field('a')]), press('b', 'submit_form'), close])).toEqual([]);
+    expect(ids([field('a'), press('b', 'open_url'), close])).toEqual(['not_sent:b']);
+    // The last step sends what was typed in the ones before it.
+    expect(ids([step('s1', [field('a'), press('b1', 'next_step')]), step('s2', [field('c'), press('b2', 'submit_form')])], {}, 'multi_step')).toEqual([]);
+    expect(ids([step('s1', [form('f', [field('a'), press('b1', 'next_step')])]), step('s2', [form('g', [field('c'), press('b2', 'submit_form')])])], {}, 'multi_step')).toEqual([]);
+    expect(ids([step('s1', [field('a'), press('b1', 'next_step')]), step('s2', [press('b2', 'close')])], {}, 'multi_step')).toEqual(['not_sent:b1']);
+  });
+
+  it('finds a step that sends the answers before the last one, unless it also offers a way on (PX-19)', () => {
+    const last = step('s2', [button()]);
+    expect(ids([step('s1', [field('a'), press('b1', 'submit_form')]), last], {}, 'multi_step')).toEqual(['sent_early:b1']);
+    expect(ids([step('s1', [field('a'), press('b1', 'submit_form'), press('b3', 'next_step')]), last], {}, 'multi_step')).toEqual([]);
+    expect(ids([step('s1', [button({ action: { type: 'next_step' } })]), step('s2', [field('a'), press('b1', 'submit_form')])], {}, 'multi_step')).toEqual([]);
+  });
+
+  it('finds two fields that are saved under one name, a missing picture, and what is in no step (PX-19)', () => {
+    expect(ids([form('f', [field('a', 'input_field', 'field'), field('c', 'input_field', 'field'), press('b', 'submit_form')]), close])).toEqual(['same_name:c']);
+    const image = (src: string): PopupNode => ({ id: 'i', type: 'image', props: { src, alt: '' } });
+    expect(ids([image(''), button(), close])).toEqual(['no_picture:i']);
+    expect(ids([image('/a.png'), button(), close])).toEqual([]);
+    expect(ids([heading(), step('s1', [button()])], {}, 'multi_step')).toEqual(['outside_steps:h']);
+    expect(ids([heading(), button(), close], {}, 'multi_step')).toEqual([]); // no step at all: all of it is shown
+  });
 });

@@ -82,7 +82,9 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
   switch (node.type) {
     case 'heading': el = renderHeading(node); break;
     case 'text': el = renderText(node); break;
-    case 'image': el = renderImage(node); break;
+    case 'image':
+      if (node.props.src === '') return renderUnsupported(node);
+      el = renderImage(node); break;
     case 'button': el = renderButton(node, ctx); break;
     case 'input_field': case 'email_field': case 'phone_field': el = renderField(node); break;
     case 'checkbox': el = renderCheckbox(node); break;

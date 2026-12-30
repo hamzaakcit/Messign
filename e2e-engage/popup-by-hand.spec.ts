@@ -1,0 +1,145 @@
+import { readFileSync } from 'fs';
+import path from 'path';
+import pg from 'pg';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { answerDemoSignIn } from './demoSignIn';
+
+/**
+ * PX-19: pop-ups built by hand, the way the editor offers it and without correcting anything, then opened as a visitor
+ * with the real website script. Each of these once said "Live now" while visitors saw less or their answers were lost.
+ */
+interface Seed { email: string; password: string; organizationId: string }
+const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
+const API = 'http://127.0.0.1:3201';
+const SDK_DIR = path.resolve('client/public/sdk/v1');
+const LABEL = 'Hand-built shop';
+const host = `hand-built-${Date.now().toString(36)}.example.com`;
+
+async function signIn(page: Page): Promise<void> {
+  const s = seed();
+  await answerDemoSignIn(page);
+  await page.goto('/login');
+  await page.getByTestId('login-email').fill(s.email);
+  await page.getByTestId('login-password').fill(s.password);
+  await page.getByTestId('login-submit').click();
+  await expect(page).toHaveURL(/\/marketing$/, { timeout: 30_000 });
+}
+
+async function api<T>(page: Page, url: string, method = 'GET', body?: unknown): Promise<T> {
+  return page.evaluate(async ([u, m, b]) => {
+    const { fetchAPI } = await import('/src/lib/apiCore.ts' as string) as { fetchAPI: (p: string, o?: RequestInit) => Promise<unknown> };
+    return fetchAPI(u as string, { method: m as string, ...(b === null ? {} : { body: JSON.stringify(b) }) });
+  }, [`/engage/website/installations${url}`, method, body ?? null] as const) as Promise<T>;
+}
+
+/** A website that is live, with a key for its script. */
+async function makeShop(page: Page): Promise<{ id: string; siteKey: string }> {
+  const { id } = await api<{ id: string }>(page, '', 'POST', { origin: `https://${host}`, label: LABEL, environment: 'production' });
+  const db = new pg.Client({ connectionString: process.env.ENGAGE_E2E_ADMIN_URL });
+  await db.connect();
+  try {
+    await db.query(`UPDATE engage.website_installations SET verification_status = 'verified', verified_at = now(), verification_expires_at = now() + interval '30 days' WHERE id = $1`, [id]);
+  } finally { await db.end(); }
+  const { siteKey } = await api<{ siteKey: string }>(page, `/${id}/keys`, 'POST', {});
+  await api(page, `/${id}/activate`, 'POST', {});
+  await api(page, `/${id}/mode`, 'PUT', { mode: 'live' });
+  return { id, siteKey };
+}
+
+async function openList(page: Page): Promise<void> {
+  await page.goto('/marketing');
+  await page.getByTestId('hub-tab-website').click();
+  await page.getByTestId('website-area-popups').click();
+  await page.getByRole('button', { name: new RegExp(LABEL) }).click();
+  await expect(page.getByTestId('website-popups')).toBeVisible();
+}
+
+const add = (page: Page, ...types: string[]) => types.reduce((before, type) => before.then(() => page.getByTestId(`library-item-${type}`).click()), Promise.resolve());
+
+async function build(page: Page, name: string, format: string | null, design: () => Promise<void>): Promise<string> {
+  await openList(page);
+  await page.getByTestId('popup-new').click();
+  await page.getByTestId('popup-new-name').fill(name);
+  if (format) await page.getByTestId('popup-new-format').selectOption(format);
+  await page.getByTestId('popup-new-create').click();
+  await expect(page.getByTestId('editor-toolbar')).toBeVisible();
+  await design();
+  await page.getByTestId('toolbar-save').click();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved');
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', `-${name}.png`) });
+  await page.getByTestId('toolbar-exit').click();
+  const row = page.locator('[data-testid^=popup-row-]').filter({ hasText: name });
+  const id = (await row.getAttribute('data-testid'))!.replace('popup-row-', '');
+  await row.getByRole('button', { name: 'Results' }).click();
+  await page.getByTestId('popup-go-live-toggle').click();
+  await expect(page.getByTestId('popup-schedule-form')).toBeVisible();
+  return id;
+}
+async function goLive(page: Page): Promise<void> {
+  await page.getByTestId('popup-schedule-submit').click();
+  await expect(page.getByTestId('popup-lifecycle')).toContainText('Live now');
+}
+
+async function visit(browser: Browser, siteKey: string): Promise<Page> {
+  const context = await browser.newContext();
+  await context.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.host === host) {
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="en"><head><script>window.Messign=window.Messign||function(){(Messign.q=Messign.q||[]).push(arguments)};
+        Messign('init',{siteKey:'${siteKey}'});Messign('popups');</script><script async src="https://www.messign.com/sdk/v1/loader.js"></script></head><body><h1>Shop</h1></body></html>` });
+    }
+    if (url.pathname.startsWith('/sdk/v1/')) return route.fulfill({ contentType: 'application/javascript', body: readFileSync(path.join(SDK_DIR, path.basename(url.pathname))) });
+    if (url.pathname.startsWith('/api/engage/website/v1/')) return route.fulfill({ response: await route.fetch({ url: `${API}${url.pathname}${url.search}` }) });
+    return route.abort();
+  });
+  const shop = await context.newPage();
+  await shop.goto(`https://${host}/`);
+  await expect(shop.getByRole('dialog')).toBeVisible();
+  return shop;
+}
+
+test.use({ actionTimeout: 15_000 });
+test('a form, an image and steps built by hand do for a visitor what the editor shows', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const { id: site, siteKey } = await makeShop(page);
+  const pause = (campaign: string) => api(page, `/${site}/popup-campaigns/${campaign}/pause`, 'POST', {});
+
+  // A form with an email address and two questions, and an image nobody chose a picture for.
+  const form = await build(page, 'Signup', null, async () => {
+    await add(page, 'heading', 'image', 'form', 'email_field', 'input_field', 'input_field', 'button');
+  });
+  await expect(page.getByTestId('design-check-no_picture')).toBeVisible();
+  for (const id of ['not_sent', 'same_name']) await expect(page.getByTestId(`design-check-${id}`)).toHaveCount(0);
+  await goLive(page);
+  await expect(page.getByTestId('live-problem-no_picture')).toBeVisible();
+  const signup = await visit(browser, siteKey);
+  const dialog = signup.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toBeVisible();
+  await expect(dialog.locator('img')).toHaveCount(0);
+  for (const [i, answer] of ['visitor@example.com', 'Ada', 'Izmir'].entries()) await dialog.locator('input').nth(i).fill(answer);
+  await dialog.getByRole('button', { name: 'Button' }).click();
+  await expect.poll(async () => (await api<{ leads: Array<{ fields: object }> }>(page, `/${site}/popup-campaigns/${form}/leads`)).leads.map((l) => l.fields))
+    .toEqual([{ email: 'visitor@example.com', field: 'Ada', field_2: 'Izmir' }]);
+  await pause(form);
+
+  // Steps: what was there first is Step 1, and with nothing selected a component goes into the open step.
+  const steps = await build(page, 'Steps', 'multi_step', async () => {
+    await add(page, 'heading', 'button');
+    await page.getByTestId('prop-button-action-next_step').click();
+    await page.getByTestId('step-strip-add').click();
+    await expect(page.locator('[data-testid^=step-strip-tab-]')).toHaveCount(2);
+    await page.getByTestId('tab-layers').click();
+    await page.getByTestId('layer-ROOT').click();
+    await page.getByTestId('tab-components').click();
+    await add(page, 'text');
+  });
+  await expect(page.getByTestId('design-check-outside_steps')).toHaveCount(0);
+  await goLive(page);
+  const shop = await visit(browser, siteKey);
+  await expect(shop.getByRole('dialog').getByRole('heading')).toBeVisible();
+  await expect(shop.getByRole('dialog').getByText('Text', { exact: true })).toHaveCount(0);
+  await shop.getByRole('dialog').getByRole('button', { name: 'Button' }).click();
+  await expect(shop.getByRole('dialog').getByText('Text', { exact: true })).toBeVisible();
+  await pause(steps);
+});
