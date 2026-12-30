@@ -107,6 +107,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        # The website request limits are counted here (ADR-058): without it those tests would be skipped.
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout code
@@ -147,6 +157,7 @@ jobs:
           SDK: ${{ needs.scope.outputs.sdk }}
           # Scratch database for the migration and engage tests (they build the schema with the real runner).
           ENGAGE_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          ENGAGE_TEST_REDIS_URL: redis://localhost:6379
 
   security:
     name: Security checks
