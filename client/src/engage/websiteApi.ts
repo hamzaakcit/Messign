@@ -1055,6 +1055,11 @@ export async function uploadWebsiteAsset(installationId: string, file: File): Pr
   });
 }
 
+/** The server fetches the file once, says what it is, and refuses one that is too large or no video (PX-16). */
+export async function checkWebsiteVideo(installationId: string, url: string): Promise<{ kind: 'video' | 'gif'; sizeBytes: number }> {
+  return fetchAPI(`/engage/website/installations/${encodeURIComponent(installationId)}/video-check`, { method: 'POST', body: JSON.stringify({ url }) });
+}
+
 /** Revoke one visitor. A repeated call reports the original actor and time. */
 export async function revokeWebsiteVisitor(id: string): Promise<VisitorRevokeResult> {
   const body = await fetchAPI<VisitorRevokeResult>(`/engage/website/visitors/${encodeURIComponent(id)}/revoke`, {

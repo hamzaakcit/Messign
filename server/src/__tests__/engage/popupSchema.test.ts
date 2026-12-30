@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyPopupDesignDocument, stripEditorOnlyFields, validatePopupDesign, type PopupNode } from '../../engage/website/popupSchema.js';
+import { emptyPopupDesignDocument, POPUP_ICON_NAMES, stripEditorOnlyFields, validatePopupDesign, type PopupNode } from '../../engage/website/popupSchema.js';
 
 /** Pure unit coverage for the Phase 8B component schema — no database needed. The integration test
  * (engageWebsitePopupCampaigns.integration.test.ts) covers what happens once a document is accepted. */
@@ -204,5 +204,44 @@ describe('custom layer name (Phase 8D.4A)', () => {
   it('stripEditorOnlyFields is a no-op (content-wise) on a document that never had a name', () => {
     const node = emptyPopupDesignDocument().root;
     expect(stripEditorOnlyFields(node)).toEqual(node);
+  });
+});
+
+describe('new components, picture tools and backgrounds (PX-16, ADR-061)', () => {
+  const ok = (node: Omit<PopupNode, 'id'>): boolean => validatePopupDesign(withRoot([{ id: 'n1', ...node }])).ok;
+  const root = (props: Record<string, unknown>): boolean => validatePopupDesign(withRootNode({ id: 'root', type: 'container', props, children: [] })).ok;
+
+  it('accepts each part filled in, and a rating and a carousel with nothing in them yet', () => {
+    expect(ok({ type: 'testimonial', props: {} })).toBe(true);
+    expect(ok({ type: 'testimonial', props: { stars: 4.8, quote: 'Hızlı kargo', author: 'A.', source: 'Google', starColor: '#ffaa00', align: 'center' } })).toBe(true);
+    expect(ok({ type: 'carousel', props: {} })).toBe(true);
+    expect(ok({ type: 'carousel', props: { height: 200, borderRadius: 8 }, children: [{ id: 'p', type: 'image', props: { src: '', alt: '' } }] })).toBe(true);
+    expect(ok({ type: 'step_progress', props: { look: 'dots', barColor: '#111111' } })).toBe(true);
+    expect(ok({ type: 'corner_badge', props: { text: '%50 indirim', corner: 'right', background: '#111111', color: '#ffffff' } })).toBe(true);
+    for (const icon of POPUP_ICON_NAMES) expect(ok({ type: 'icon', props: { icon } })).toBe(true);
+    expect(ok({ type: 'image', props: { src: '/a.png', alt: '', shape: 'wide', zoom: 150, focusX: 0, focusY: 100, effect: 'gradient', effectColor: '#000000', effectColorEnd: '#ffffff', effectStrength: 50 } })).toBe(true);
+    expect(root({ mediaPicture: 'https://shop.example/a.jpg', mediaVideo: 'https://shop.example/a.mp4', mediaVeil: 40 })).toBe(true);
+  });
+
+  it.each([
+    ['more than five stars', { type: 'testimonial', props: { stars: 6 } }],
+    ['an icon from outside the set', { type: 'icon', props: { icon: 'skull' } }],
+    ['a drawing instead of an icon name', { type: 'icon', props: { icon: 'check', path: 'M0 0' } }],
+    ['CSS in a picture effect', { type: 'image', props: { src: '/a.png', alt: '', effect: 'blur(4px)' } }],
+    ['a zoom that makes the picture smaller', { type: 'image', props: { src: '/a.png', alt: '', zoom: 50 } }],
+    ['a badge as long as a sentence', { type: 'corner_badge', props: { text: 'x'.repeat(25) } }],
+    ['a carousel that moves by itself', { type: 'carousel', props: { autoplay: true } }],
+  ] as Array<[string, Omit<PopupNode, 'id'>]>)('refuses %s', (_name, node) => { expect(ok(node)).toBe(false); });
+
+  it('a carousel holds pictures only', () => {
+    const result = validatePopupDesign(withRoot([{ id: 'c', type: 'carousel', props: {}, children: [{ id: 'b', type: 'button', props: { label: 'Go', action: { type: 'close' } } }] }]));
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain('a carousel holds pictures only');
+    expect(ok({ type: 'form', props: { submitAction: { type: 'submit_form' } }, children: [{ id: 'c', type: 'carousel', props: {} }] })).toBe(false);
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'blob:https://x/1'])('refuses %s behind the pop-up', (address) => {
+    expect(root({ mediaVideo: address })).toBe(false);
+    expect(root({ mediaPicture: address })).toBe(false);
   });
 });

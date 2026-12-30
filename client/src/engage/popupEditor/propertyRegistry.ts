@@ -1,5 +1,7 @@
+import { DEFAULT_VEIL, DUOTONE } from '../../../../sdk/src/popupLook.js';
+
 /**
- * Property registry (Phase 8D.3B/C/F). Covers all 19 component types the schema defines — see
+ * Property registry (Phase 8D.3B/C/F). Covers all component types the schema defines — see
  * phase-8d3a-architecture-audit.md §2/§3 for the full inventory and the reasoning behind this shape.
  *
  * This is a data table describing *how* an already-schema-valid property is edited — it has no authority
@@ -40,7 +42,9 @@ export type ControlKind =
   | { kind: 'datetime' }
   /** Renders `ActionPropertyField` (actionEditor.tsx) against this field's own key — `button.action` and
    * `form.submitAction` both use this, generically, instead of PropertiesPanel special-casing a type name. */
-  | { kind: 'action' };
+  | { kind: 'action' }
+  // PX-16 (partControls.tsx). `focus` writes `focusX` and `focusY` together, `video` asks the server about the file first.
+  | { kind: 'stars' } | { kind: 'icon' } | { kind: 'focus' } | { kind: 'video' };
 
 export type PropertyGroupName = 'content' | 'style' | 'layout';
 
@@ -65,6 +69,10 @@ export interface PropertyFieldDef {
   hint?: string;
   /** Only the outermost container does something with it. */
   rootOnly?: boolean;
+  /** The carousel decides this for its pictures. */
+  notInCarousel?: boolean;
+  /** As `visibleWhen`, for what one value cannot say. */
+  visibleIf?: (props: Record<string, unknown>) => boolean;
 }
 
 const ALIGN_OPTIONS = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }] as const;
@@ -119,8 +127,23 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'objectFit', label: 'Fit', group: 'style', optional: true, default: 'cover',
       control: { kind: 'select', options: [{ value: 'cover', label: 'Cover (crop to fill)' }, { value: 'contain', label: 'Contain (show whole image)' }] },
     },
-    { key: 'fill', label: 'Fill its side of the pop-up', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false },
-    { key: 'height', label: 'Height (px)', group: 'layout', optional: true, control: { kind: 'number', min: 40, max: 600 }, default: 200 },
+    {
+      key: 'shape', label: 'Crop to a shape', group: 'style', optional: true, default: '', notInCarousel: true, visibleIf: (p) => p.fill !== true && p.height === undefined,
+      control: { kind: 'select', options: [{ value: '', label: 'Whole picture' }, { value: 'square', label: 'Square' }, { value: 'landscape', label: 'Landscape (4:3)' }, { value: 'wide', label: 'Wide (16:9)' }, { value: 'tall', label: 'Tall (3:4)' }] },
+    },
+    { key: 'zoom', label: 'Zoom (%)', group: 'style', optional: true, control: { kind: 'number', min: 100, max: 300, step: 10 }, default: 100 },
+    { key: 'focusX', label: 'What stays in view', group: 'style', optional: true, control: { kind: 'focus' }, default: 50, hint: 'Click the most important point. It stays in view wherever the picture is cut. The original picture is not changed.' },
+    {
+      key: 'effect', label: 'Color effect', group: 'style', optional: true, default: '',
+      control: { kind: 'select', options: [{ value: '', label: 'None' }, { value: 'duotone', label: 'Two colors (duotone)' }, { value: 'gradient', label: 'Color fade over the picture' }] },
+    },
+    { key: 'effectColor', label: 'Color of the dark parts', group: 'style', optional: true, control: { kind: 'color' }, default: DUOTONE[0], visibleWhen: { key: 'effect', equals: 'duotone' } },
+    { key: 'effectColorEnd', label: 'Color of the light parts', group: 'style', optional: true, control: { kind: 'color' }, default: DUOTONE[1], visibleWhen: { key: 'effect', equals: 'duotone' } },
+    { key: 'effectColor', label: 'Color at the bottom', group: 'style', optional: true, control: { kind: 'color' }, default: '#000000', visibleWhen: { key: 'effect', equals: 'gradient' } },
+    { key: 'effectColorEnd', label: 'Color at the top', group: 'style', optional: true, control: { kind: 'color' }, default: undefined, visibleWhen: { key: 'effect', equals: 'gradient' }, hint: 'Without one, the color fades out.' },
+    { key: 'effectStrength', label: 'Strength (%)', group: 'style', optional: true, control: { kind: 'number', min: 10, max: 100, step: 5 }, default: 60, visibleWhen: { key: 'effect', equals: 'gradient' } },
+    { key: 'fill', label: 'Fill its side of the pop-up', group: 'layout', optional: true, control: { kind: 'toggle' }, default: false, notInCarousel: true },
+    { key: 'height', label: 'Height (px)', group: 'layout', optional: true, control: { kind: 'number', min: 40, max: 600 }, default: 200, notInCarousel: true },
     { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
   ],
   button: [
@@ -146,6 +169,15 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     {
       key: 'font', label: 'Font', group: 'style', optional: true, default: 'modern',
       control: { kind: 'select', options: [{ value: 'modern', label: 'Modern' }, { value: 'elegant', label: 'Elegant' }, { value: 'friendly', label: 'Friendly' }, { value: 'condensed', label: 'Condensed' }] },
+    },
+    { key: 'mediaPicture', label: 'Picture behind the pop-up', group: 'style', optional: true, control: { kind: 'image' }, default: '', rootOnly: true, hint: 'Not shown in an announcement bar.' },
+    {
+      key: 'mediaVideo', label: 'Video or GIF behind the pop-up', group: 'style', optional: true, control: { kind: 'video' }, default: '', rootOnly: true,
+      hint: 'The address of an MP4, WebM or GIF file on your website, up to 5 MB. It plays without sound, and visitors can stop it. Also choose a picture: it is shown to visitors who want less motion or save data. Use Preview to see it play.',
+    },
+    {
+      key: 'mediaVeil', label: 'Background color over it (%)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 90, step: 5 }, default: DEFAULT_VEIL, rootOnly: true,
+      visibleIf: (p) => Boolean(p.mediaPicture || p.mediaVideo), hint: 'More of it makes the words easier to read.',
     },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
@@ -235,6 +267,37 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
       key: 'successWithoutPermission', label: 'Thank-you without email permission', group: 'content', optional: true, default: '',
       hint: 'Shown when the Email Permission box was left empty: no code is on its way then.', control: { kind: 'multiline', maxLength: 300 },
     },
+  ],
+  // --- PX-16 (ADR-061) --------------------------------------------------------------------------------
+  carousel: [
+    { key: 'height', label: 'Height (px)', group: 'layout', optional: true, control: { kind: 'number', min: 80, max: 600 }, default: 220, hint: 'With the carousel selected, click Image to add a picture. Visitors move through them; it never moves by itself.' },
+    { key: 'borderRadius', label: 'Corner radius (px)', group: 'style', optional: true, control: { kind: 'number', min: 0, max: 64 }, default: 0 },
+  ],
+  testimonial: [
+    { key: 'stars', label: 'Stars, up to 5', group: 'content', optional: true, control: { kind: 'stars' }, default: undefined, hint: 'Use only real ratings and real words of your customers, and only with their permission for a name. Messign does not check them.' },
+    { key: 'quote', label: 'What the customer said', group: 'content', optional: true, control: { kind: 'multiline', maxLength: 500 }, default: '' },
+    { key: 'author', label: 'Who said it', group: 'content', optional: true, control: { kind: 'text', maxLength: 100 }, default: '' },
+    { key: 'source', label: 'Where it comes from', group: 'content', optional: true, control: { kind: 'text', maxLength: 100, placeholder: 'For example the name of the review site' }, default: '' },
+    { key: 'starColor', label: 'Star color', group: 'style', optional: true, control: { kind: 'color' }, default: '#f5a623' },
+    { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
+  ],
+  icon: [
+    { key: 'icon', label: 'Icon', group: 'content', optional: false, control: { kind: 'icon' }, default: 'check' },
+    { key: 'text', label: 'Words next to it', group: 'content', optional: true, control: { kind: 'text', maxLength: 150 }, default: '' },
+    { key: 'alt', label: 'Meaning, for screen readers', group: 'content', optional: true, control: { kind: 'text', maxLength: 150, placeholder: 'Only if the icon alone says something' }, default: '', visibleIf: (p) => !p.text },
+    { key: 'size', label: 'Size (px)', group: 'style', optional: true, control: { kind: 'number', min: 16, max: 96 }, default: 24 },
+    { key: 'iconColor', label: 'Icon color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+    { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
+  ],
+  step_progress: [
+    { key: 'look', label: 'Look', group: 'style', optional: true, default: 'bar', control: { kind: 'segmented', options: [{ value: 'bar', label: 'Bar' }, { value: 'dots', label: 'Dots' }] }, hint: 'It stands above every step and replaces “Step 1 of 3”.' },
+    { key: 'barColor', label: 'Color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
+  ],
+  corner_badge: [
+    { key: 'text', label: 'Text', group: 'content', optional: false, control: { kind: 'text', maxLength: 24, placeholder: 'For example 50% off' }, default: 'Badge' },
+    { key: 'corner', label: 'Corner', group: 'layout', optional: true, default: 'left', control: { kind: 'segmented', options: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }] } },
+    { key: 'background', label: 'Badge color', group: 'style', optional: true, control: { kind: 'color' }, default: '#b00020' },
+    { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: '#ffffff' },
   ],
   step: [
     { key: 'title', label: 'Step title', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },

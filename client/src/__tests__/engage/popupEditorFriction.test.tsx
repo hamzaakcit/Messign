@@ -81,6 +81,22 @@ describe('a component that does not fit where the click would put it (C1)', () =
     expect(await saved()).toEqual({ container: [{ step: [{ form: ['email_field'] }, 'countdown'] }, { step: ['heading'] }] });
   });
 
+  it('goes next to a carousel, which takes pictures only', async () => {
+    await open([{ id: 'c', type: 'carousel', props: {}, children: [{ id: 'pic', type: 'image', props: { src: '', alt: '' } }] }, HEADING('last')]);
+    await select('pic');
+    insert('text');
+    expect(await screen.findByTestId('library-note')).toHaveTextContent('Text does not fit into the Carousel, so it is now next to it.');
+    expect(await saved()).toEqual({ container: [{ carousel: ['image'] }, 'text', 'heading'] });
+  });
+
+  it('is not said of a step progress, which always goes above the steps', async () => {
+    await open([{ id: 'one', type: 'step', props: {}, children: [FORM(FIELD)] }], 'multi_step');
+    await select('email');
+    insert('step_progress');
+    expect(await saved()).toEqual({ container: ['step_progress', { step: [{ form: ['email_field'] }] }] });
+    expect(screen.queryByTestId('library-note')).toBeNull();
+  });
+
   it('that fits is added as before, without a word', async () => {
     await open([HEADING('first'), FORM(FIELD), HEADING('last')]);
     await select('email');

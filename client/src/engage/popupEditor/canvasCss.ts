@@ -8,6 +8,8 @@ import { POPUP_CSS } from '../../../../sdk/src/popupPlacement.js';
  * a browser does by itself. The canvas is not a window either: the rules for a phone follow its own phone view, and what
  * the website fixes to the window sits in the simulated page, which grows with the pop-up so that every part can be reached.
  *
+ * A drawing is left alone: for a browser its lines (`d`) are a style as well, and would be gone.
+ *
  * `revert` also takes back what the browser makes of the `draggable` attribute, so dragging is switched on again below.
  */
 const CANVAS = '.ms-canvas';
@@ -38,7 +40,7 @@ export function scopeCss(css: string, scope: string, phoneScope: string): string
 
 const BEFORE = `
 ${CANVAS} { display: grid; grid-template-columns: minmax(0, 1fr); color-scheme: light; }
-${CANVAS} :where(.ms-doc, .ms-doc *) { all: revert; }
+${CANVAS} :where(.ms-doc *:not(svg):not(svg *), .ms-doc) { all: revert; }
 ${CANVAS} .ms-doc { font-size: 16px; font-weight: 400; line-height: normal; letter-spacing: normal; text-align: start; }
 `;
 

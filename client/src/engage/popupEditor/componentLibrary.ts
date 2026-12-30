@@ -1,7 +1,6 @@
 /**
  * Component library metadata (Phase 8D.2) — one entry per canonical schema type, audited directly from
- * `popupSchema.ts`'s `LEAF_TYPES`/`CONTAINER_TYPES` rather than invented. 18 types total (14 leaves + 4
- * containers, `step` included) — the "16/17" figures used loosely in earlier sessions undercounted it.
+ * `popupSchema.ts`'s `LEAF_TYPES`/`CONTAINER_TYPES` rather than invented. A test keeps the two lists the same.
  */
 
 export type LibraryCategory = 'Layout' | 'Content' | 'Media' | 'Interactive' | 'Forms' | 'Conversion' | 'Multi-step';
@@ -25,6 +24,11 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
   { type: 'heading', label: 'Heading', category: 'Content', icon: 'Heading', isCanvas: false, defaultProps: { text: 'Heading', level: 2 } },
   { type: 'text', label: 'Text', category: 'Content', icon: 'Type', isCanvas: false, defaultProps: { text: 'Text' } },
   { type: 'image', label: 'Image', category: 'Media', icon: 'Image', isCanvas: false, defaultProps: { src: '', alt: '' } },
+  // PX-16. A rating starts empty on purpose: it is a claim about real customers, so nothing may look like one before the shop types it.
+  { type: 'testimonial', label: 'Customer Rating', category: 'Content', icon: 'Star', isCanvas: false, defaultProps: {} },
+  { type: 'carousel', label: 'Carousel', category: 'Media', icon: 'GalleryHorizontal', isCanvas: true, defaultProps: {} },
+  { type: 'icon', label: 'Icon', category: 'Media', icon: 'BadgeCheck', isCanvas: false, defaultProps: { icon: 'check' } },
+  { type: 'corner_badge', label: 'Corner Badge', category: 'Conversion', icon: 'Bookmark', isCanvas: false, defaultProps: { text: 'Badge' } },
   { type: 'button', label: 'Button', category: 'Interactive', icon: 'MousePointerClick', isCanvas: false, defaultProps: { label: 'Button', action: { type: 'close' } } },
   { type: 'close_button', label: 'Close Button', category: 'Interactive', icon: 'X', isCanvas: false, defaultProps: {} },
   { type: 'countdown', label: 'Countdown', category: 'Conversion', icon: 'Timer', isCanvas: false, defaultProps: { endsAt: inHour(), expiredBehavior: 'hide' } },
@@ -37,6 +41,7 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
   { type: 'email_permission', label: 'Email Permission', category: 'Forms', icon: 'MailCheck', isCanvas: false, defaultProps: { label: 'I want to receive marketing emails' } },
   { type: 'consent_checkbox', label: 'Consent Checkbox', category: 'Forms', icon: 'ShieldCheck', isCanvas: false, defaultProps: { category: 'website_marketing', label: 'I agree to receive marketing messages' } },
   { type: 'step', label: 'Step', category: 'Multi-step', icon: 'Layers', isCanvas: true, defaultProps: { title: 'Step' } },
+  { type: 'step_progress', label: 'Step Progress', category: 'Multi-step', icon: 'ListChecks', isCanvas: false, defaultProps: {} },
 ];
 
 export const LIBRARY_CATEGORIES: LibraryCategory[] = ['Layout', 'Content', 'Media', 'Interactive', 'Forms', 'Conversion', 'Multi-step'];

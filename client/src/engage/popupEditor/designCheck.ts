@@ -1,4 +1,5 @@
-import { popupLook } from '../../../../sdk/src/popupLook.js';
+import { DEFAULT_VEIL, panelMedia, popupLook } from '../../../../sdk/src/popupLook.js';
+import { testimonialWords } from '../../../../sdk/src/popupParts.js';
 import type { PopupDesignDocument, PopupNode } from '../../../../sdk/src/popupSchema.js';
 import type { PopupFormat } from '../websiteApi';
 import { ANSWER_TYPES } from './insertDefaults';
@@ -9,7 +10,7 @@ import { ANSWER_TYPES } from './insertDefaults';
  * skip the right ones.
  */
 
-export type CheckId = 'not_sent' | 'same_name' | 'no_picture' | 'outside_steps' | 'sent_early' | 'contrast' | 'long_heading' | 'long_text' | 'long_button' | 'no_button' | 'pale_button' | 'no_close' | 'countdown_over' | 'empty';
+export type CheckId = 'not_sent' | 'same_name' | 'no_picture' | 'outside_steps' | 'sent_early' | 'contrast' | 'long_heading' | 'long_text' | 'long_button' | 'no_button' | 'pale_button' | 'no_close' | 'countdown_over' | 'empty' | 'no_steps' | 'no_still' | 'over_picture';
 /** Not a matter of taste: visitors miss something, or their answers are lost. Also shown for a pop-up that is live. */
 export const SERIOUS = new Set<CheckId>(['not_sent', 'same_name', 'no_picture', 'outside_steps', 'sent_early']);
 export interface Advice { id: CheckId; nodeId: string; title: string; text: string }
@@ -18,6 +19,8 @@ const HEADING_MAX = 60;
 const TEXT_MAX = 220;
 const BAR_TEXT_MAX = 110;
 const BUTTON_MAX = 30;
+/** Below this, a picture behind the pop-up is stronger than the words on it. */
+const VEIL_MIN = 30;
 const BARS = new Set<PopupFormat>(['top_announcement_bar', 'bottom_announcement_bar']);
 /** Part of the page, or closed with the button that opened it. */
 const NEEDS_NO_CLOSE = new Set<PopupFormat>(['embedded_form', 'floating_button']);
@@ -54,8 +57,10 @@ export function checkDesign(document: PopupDesignDocument, format: PopupFormat, 
   const bar = BARS.has(format);
   const root = document.root;
   const look = popupLook(root.props);
+  const media = panelMedia(root.props, bar ? 'ms-bar' : '');
   const start: Surroundings = {
-    grounds: groundsOf(root.props) ?? [bar ? '#111111' : '#ffffff'], color: look.color ?? (bar ? '#ffffff' : '#111111'), tone: look.tone ?? null,
+    // Nobody knows the colours of a picture or video, so nothing is said about words on it. `over_picture` is about that.
+    grounds: media ? [] : groundsOf(root.props) ?? [bar ? '#111111' : '#ffffff'], color: look.color ?? (bar ? '#ffffff' : '#111111'), tone: look.tone ?? null,
   };
   const quote = (words: string): string => `“${words.length > 40 ? `${words.slice(0, 40).trimEnd()}…` : words}”`;
   const add = (id: CheckId, nodeId: string, title: string, advice: string): void => { found.push({ id, nodeId, title, text: advice }); };
@@ -94,6 +99,19 @@ export function checkDesign(document: PopupDesignDocument, format: PopupFormat, 
       }
     }
     if (node.type === 'button') checkButton(node, around);
+    if (node.type === 'testimonial') {
+      const says = testimonialWords(p);
+      if (!says) add('empty', node.id, 'An empty customer rating', 'Visitors do not see it. Fill in a real rating or a real quote, or delete it.');
+      else readable(node, says.quote || says.stars!.shown, around.color, around.grounds, false);
+    }
+    if (node.type === 'icon' && words) readable(node, words, around.color, around.grounds, false);
+    if (node.type === 'corner_badge') {
+      if (!words) add('empty', node.id, 'A badge without words', 'Visitors do not see it. Write something on it, or delete it.');
+      else readable(node, words, hex(p.color) ?? '#ffffff', [hex(p.background) ?? '#b00020'], false);
+    }
+    if (node.type === 'step_progress' && (format !== 'multi_step' || (root.children ?? []).filter((n) => n.type === 'step').length < 2)) {
+      add('no_steps', node.id, 'Progress without steps', 'Visitors see the step progress only in a multi-step pop-up with at least two steps.');
+    }
     if (node.type === 'countdown' && Date.parse(text(p.endsAt)) <= now) add('countdown_over', node.id, 'The countdown is over', 'It ended already. Choose a new end, or delete it.');
     const grounds = node === root ? null : node.type === 'container' ? groundsOf(p) : null;
     const inside: Surroundings = node === root ? around : { ...around, ...(grounds ? { grounds } : {}), ...(node.type === 'container' && hex(p.color) ? { color: hex(p.color)! } : {}) };
@@ -101,6 +119,9 @@ export function checkDesign(document: PopupDesignDocument, format: PopupFormat, 
   };
   checkAnswersAndSteps(root, format, add);
   walk(root, start);
+  if (media?.video && !media.picture) add('no_still', root.id, 'A video without a picture', 'Visitors who want less motion or save data do not see the video. Choose a picture behind the pop-up for them.');
+  const veil = typeof root.props.mediaVeil === 'number' ? root.props.mediaVeil : DEFAULT_VEIL;
+  if (media && veil < VEIL_MIN) add('over_picture', root.id, 'Words on a picture', `Words can be hard to read on a picture or video. Set “Background color over it” to at least ${VEIL_MIN}%.`);
 
   if (!root.children?.length) { add('empty', root.id, 'Nothing in it yet', 'The design is empty, so visitors would see an empty window.'); return found; }
   checkMainButton(root, start, format, add);
@@ -113,7 +134,7 @@ type Add = (id: CheckId, nodeId: string, title: string, text: string) => void;
 
 function checkAnswersAndSteps(root: PopupNode, format: PopupFormat, add: Add): void {
   const steps = format === 'multi_step' ? (root.children ?? []).filter((n) => n.type === 'step') : [];
-  const outside = steps.length > 0 ? (root.children ?? []).filter((n) => n.type !== 'step') : [];
+  const outside = steps.length > 0 ? (root.children ?? []).filter((n) => n.type !== 'step' && n.type !== 'step_progress') : [];
   if (outside.length > 0) add('outside_steps', outside[0]!.id, 'Not shown to visitors', `${outside.length === 1 ? 'One part is' : `${outside.length} parts are`} in no step, and visitors see only the steps. Drag ${outside.length === 1 ? 'it' : 'them'} into a step in Layers.`);
 
   const nodes = all(root);
@@ -142,6 +163,8 @@ function checkAnswersAndSteps(root: PopupNode, format: PopupFormat, add: Add): v
   }
 
   const picture = nodes.find((n) => n.type === 'image' && !text(n.props.src));
+  const carousel = nodes.find((n) => n.type === 'carousel' && !n.children?.length);
+  if (carousel) add('no_picture', carousel.id, 'A carousel without pictures', 'Visitors do not see it. Select it and click Image to add pictures, or delete it.');
   if (picture) add('no_picture', picture.id, 'An image without a picture', 'Visitors do not see it. Choose a picture, or delete it.');
 }
 
