@@ -1,0 +1,133 @@
+/* The new look of the Lucy page (ADR-062). Everything is under .lw, except the colors and the letters: editors and
+   tooltips are drawn outside the frame and need them too, so those hang on the document while the new look is drawn. */
+
+@font-face { font-family: 'Manrope Lucy'; src: url('./Manrope.woff') format('woff'); font-weight: 200 800; font-display: swap; }
+
+:root[data-look='new'] {
+  --lw-ink: #14163a; --lw-muted: #5b5f7d; --lw-line: #e6e6ef; --lw-blue: #1f48c9; --lw-lilac: #e7def3; --lw-soft: #f5f4fa;
+  --lw-field: #f1f0f8; --lw-violet: #5b3fa6; --lw-plum: #3a1838;
+}
+:root[data-look='new'][data-theme='light'] {
+  --app-bg: #fff; --app-sidebar: #fff; --app-card: #fff; --app-card-border: var(--lw-line);
+  --app-text: var(--lw-ink); --app-text-muted: var(--lw-muted); --app-text-tertiary: var(--lw-muted);
+  --app-border: var(--lw-line); --app-border-strong: #cfd0e2; --app-surface-tertiary: var(--lw-soft);
+  --app-hover: var(--lw-soft); --app-nav-hover: var(--lw-soft); --input-border: #cfd0e2; --input-text: var(--lw-ink);
+  --input-placeholder: #72768f; --panel-bg: var(--lw-soft);
+}
+:root[data-look='new'] body { font-family: 'Manrope Lucy', system-ui, sans-serif; }
+
+.lw { display: grid; grid-template-columns: 212px minmax(0, 1fr); height: 100vh; height: 100dvh; background: #fff; color: var(--lw-ink); font-size: 15px; line-height: 1.5; font-weight: 500; }
+.lw [hidden] { display: none; }
+.lw a, .lw button { -webkit-tap-highlight-color: transparent; }
+.lw :is(a, button):focus-visible { outline: 2px solid var(--lw-blue); outline-offset: 2px; border-radius: 12px; }
+
+/* menu */
+.lw-menu { display: flex; flex-direction: column; gap: 2px; height: 100%; padding: 26px 14px 20px 20px; overflow-y: auto; }
+.lw-menu a, .lw-menu button { display: flex; align-items: center; gap: 12px; flex: none; min-height: 42px; width: 100%; padding: 0 12px; border-radius: 12px; color: var(--lw-muted); font-weight: 600; text-align: left; }
+.lw-menu :is(a, button):hover { background: var(--lw-soft); color: var(--lw-ink); }
+.lw-menu a[aria-current='page'] { background: var(--lw-lilac); color: var(--lw-ink); }
+.lw-menu .lw-logo { min-height: 34px; gap: 8px; margin-bottom: 22px; padding: 0 10px; color: var(--lw-ink); font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
+.lw-menu .lw-logo:hover { background: none; }
+.lw-space { flex: 1; min-height: 20px; }
+.lw-company { display: flex; flex-direction: column; gap: 2px; }
+.lw-company a { padding-left: 20px; }
+.lw-menu .lw-me { gap: 10px; min-height: 52px; margin-top: 12px; color: var(--lw-ink); }
+.lw-avatar { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--lw-plum); color: #fff; font-size: 13px; font-weight: 700; }
+.lw-me-text { min-width: 0; line-height: 1.25; }
+.lw-me-text b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lw-me-text small { color: var(--lw-muted); font-size: 13px; font-weight: 500; }
+.lw-dot { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: #c98a00; }
+.lw-dot-red { background: #c4323b; }
+
+/* the page */
+.lw-main { overflow: auto; padding: 0 36px 56px 20px; outline: 0; scrollbar-gutter: stable; }
+.lw-main > * { max-width: 1304px; }
+.lw-wide { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.lw-wide > * { max-width: none; }
+.lw-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 44px 0 4px; }
+.lw-head h1 { margin: 0; font-size: clamp(32px, 3.3vw, 46px); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; outline: 0; }
+.lw-head p { max-width: 64ch; margin-top: 10px; color: var(--lw-muted); font-size: 17px; }
+.lw-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 14px 0 -34px -4px; padding: 0 12px 0 4px; color: var(--lw-muted); font-weight: 600; }
+.lw-back:hover { color: var(--lw-ink); }
+.lw-views { display: inline-flex; max-width: 100%; gap: 0; margin: 22px 0 4px; padding: 4px; border-radius: 14px; background: var(--lw-field); overflow-x: auto; scrollbar-width: none; }
+.lw-views::-webkit-scrollbar { display: none; }
+.lw-views :is(a, button) { display: flex; align-items: center; flex: none; min-height: 40px; padding: 0 16px; border-radius: 11px; color: #4d4a70; font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+.lw-views :is(a, button):hover { color: var(--lw-ink); }
+.lw-views :is([aria-current='page'], [aria-pressed='true']) { background: #fff; color: var(--lw-ink); }
+.lw-views :is(a, button):focus-visible { outline-offset: -2px; }
+
+/* shared pieces */
+.lw-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 48px; padding: 0 18px; border-radius: 14px; background: var(--lw-field); color: var(--lw-ink); font-weight: 700; white-space: nowrap; }
+.lw-btn:hover { background: var(--lw-lilac); }
+.lw-btn-main { background: var(--lw-ink); color: #fff; }
+.lw-btn-main:hover { background: #252963; }
+.lw-btn:disabled { background: #dcdde8; color: var(--lw-muted); cursor: default; }
+.lw-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.lw-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 28px; padding: 22px 26px; border-radius: 22px; background: var(--lw-soft); font-size: 16px; }
+.lw-notice p { max-width: 62ch; }
+.lw-notice .lw-btn:not(.lw-btn-main) { background: #fff; }
+.lw-notice .lw-btn:not(.lw-btn-main):hover { background: var(--lw-lilac); }
+.lw-link { font-weight: 700; color: var(--lw-ink); text-decoration: underline; text-decoration-color: #b9bad0; text-underline-offset: 3px; }
+.lw-link:hover { text-decoration-color: currentColor; }
+.lw-foot { max-width: 70ch; margin-top: 26px; color: var(--lw-muted); font-size: 14.5px; }
+.lw-quiet { margin-top: 28px; color: var(--lw-muted); }
+.lw-narrow { max-width: 760px; }
+
+.lw-make { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; max-width: 1060px; margin-top: 40px; }
+.lw-make button { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 20px; width: 100%; border-radius: 22px; text-align: left; }
+.lw-tile { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 20px; background: #f1ecf9; color: var(--lw-violet); transition: background-color .15s; }
+.lw-make button:hover .lw-tile { background: var(--lw-lilac); }
+.lw-make b { display: block; font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; }
+.lw-make small { display: block; margin-top: 5px; color: var(--lw-muted); font-size: 14.5px; line-height: 1.45; }
+
+.lw-list { max-width: 860px; margin-top: 28px; }
+.lw-list li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 4px; border-bottom: 1px solid var(--lw-line); }
+.lw-list b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.lw-list small { display: block; color: var(--lw-muted); font-size: 14.5px; overflow-wrap: anywhere; }
+
+/* The screens that have not moved yet, in the new colors. Gone with the last of them (LW-22). */
+.lw-old { padding-top: 14px; }
+.lw button.bg-blue-600 { border-color: var(--lw-ink); background-color: var(--lw-ink); }
+.lw button.bg-blue-600:hover { border-color: #252963; background-color: #252963; }
+:is(.lw-old, .lw-panel) :is(button, input, select, textarea).rounded-md, :is(.lw-old, .lw-panel) :is(.input-theme, .select-theme) { border-radius: 11px; }
+:is(.lw-old, .lw-panel) :is(section, div).rounded-md { border-radius: 18px; }
+.lw .lw-panel { padding: 0 24px 32px; }
+.lw .lw-panel > .px-6 { padding-right: 0; padding-left: 0; }
+
+.lw-bar { display: none; }
+
+@media (max-width: 1180px) {
+  .lw-make { grid-template-columns: minmax(0, 1fr); max-width: 620px; gap: 20px; }
+}
+@media (max-width: 760px) {
+  .lw { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .lw-menu { display: none; }
+  .lw-main { padding: 0 18px 36px; scrollbar-gutter: auto; }
+  .lw-wide { padding: 0; }
+  .lw-head { flex-wrap: wrap; padding: 22px 0 0; }
+  .lw-head h1 { font-size: 30px; }
+  .lw-head p { margin-top: 8px; font-size: 16px; }
+  .lw-back { margin: 8px 0 -14px -4px; }
+  .lw-views { display: flex; width: auto; max-width: none; margin: 18px -18px 0; padding: 4px 18px; border-radius: 0; }
+  .lw-notice { padding: 20px; }
+  .lw-make { margin-top: 26px; gap: 18px; }
+  .lw-make button { grid-template-columns: 72px minmax(0, 1fr); gap: 16px; }
+  .lw-tile { width: 72px; height: 72px; border-radius: 18px; }
+  .lw-list li { flex-wrap: wrap; }
+  .lw-old .flex.justify-between, .lw-old .justify-between > .flex { flex-wrap: wrap; }
+  .lw .lw-panel { padding: 0 16px 32px; }
+  .lw-bar { position: relative; z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--lw-line); background: #fff; }
+  .lw-bar > :is(a, button) { position: relative; display: grid; align-content: center; justify-items: center; gap: 3px; min-height: 48px; color: var(--lw-muted); font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+  .lw-bar > :is(a[aria-current='page'], .lw-on) { color: var(--lw-blue); }
+  .lw-bar > button .lw-dot { position: absolute; top: 4px; left: calc(50% + 10px); }
+  .lw-sheet { position: absolute; right: 10px; bottom: calc(100% + 8px); min-width: 220px; max-height: 70vh; padding: 8px; overflow-y: auto; border-radius: 18px; background: #fff; box-shadow: 0 18px 50px -12px rgba(20, 22, 58, .4); }
+  .lw-sheet a { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 14px; border-radius: 12px; font-weight: 600; }
+  .lw-sheet a[aria-current='page'] { background: var(--lw-lilac); }
+}
+@media (max-width: 350px) {
+  .lw-bar > :is(a, button) { font-size: 11px; letter-spacing: -.03em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lw-main > .lw-head, .lw-main > .lw-old, .lw-main > .lw-make { animation: lw-in .3s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes lw-in { from { opacity: 0; translate: 0 8px; } }
+}

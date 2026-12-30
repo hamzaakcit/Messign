@@ -2,6 +2,17 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · The frame of the new Lucy workspace, off by default (LW-02)
+- **Why:** the owner approved a new design of the whole product. The page had up to eight tabs, tabs inside tabs, and words only we understand.
+- **Done (ADR-062):** six places in a menu (Lucy, Campaigns, Customers, Results, Brand, Settings), a bar at the bottom on a phone, a light look, and an address for every place, so Back, reload and a copied link work. The old screens are inside, in the new colors. They get their new design one by one.
+- **How to see it:** `/marketing?look=new`, in one browser only. Settings, You, "Back to the old look" ends it. Everybody else sees the old page.
+- **Written down:** the plan of all 22 pieces (`lucy-workspace-plan.md`), the plan for store connections to six platforms (`store-connections-plan.md`), and the owner's decisions D-20 and D-21.
+- **Checked:** every place at 320, 390, 1024 and 1440 pixels without sideways scrolling, and the automatic accessibility check on the new parts. Six rules broken on purpose; the test for the most important one (old look by default) was missing and was added.
+- **Not verified:** a real phone, a real screen reader. The Company-OS pages under More were opened with a pretended Messign account only.
+- **Still old inside:** the AI Email Studio is black and gold until LW-20. Some texts still say "segment" or "Open Website, then Setup".
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-03, upload a customer list.
+
 ## 2026-12-31 · Only an admin creates and publishes emails in the AI Email Studio (LW-01)
 - **Why:** every member of a shop could generate and revise emails (this spends the shop's AI budget) and publish them as templates, although only an admin may create a template anywhere else.
 - **Done:** the server asks for an admin on these three routes. A member still opens every design and version, and the screens say who can change them instead of failing on a click.

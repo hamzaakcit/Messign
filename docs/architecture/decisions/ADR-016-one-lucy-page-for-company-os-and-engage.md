@@ -1,6 +1,6 @@
 # ADR-016: The Company-OS Lucy page and engage are one page; the signed-in organization decides what is on it
 
-- **Status:** Accepted (2026-11-10, after ADR-015)
+- **Status:** Accepted (2026-11-10, after ADR-015). Amended by ADR-062 for the new look: the Company-OS pages of Lucy are under More.
 - **Context:** ADR-015 put the engage screens on the Lucy page (`/marketing`), but only where engage runs alone: on the engage surface the page is the engage hub, and on the workspace or `all` surface it was still the Company-OS Lucy page with no engage in it. The platform owner uses the Company-OS Lucy page every day and wants customers, journeys, segments and templates on that same page, not on a second page. Engage access is decided per organization (`organizations.product`, `requireEngageUser`), and a Messign employee's organization is `workspace`, so the engage API refused them.
 - **Decision:**
   1. **Product `all`.** Migration 126 widens the `organizations_product_check` constraint to `workspace`, `engage` and `all`. `all` means the organization may use the Company-OS modules and engage. `requireEngageUser` accepts `engage` and `all`; an unknown value, and `workspace`, are still refused (403). `GET /api/engage/me` now also reports the organization's `product`.

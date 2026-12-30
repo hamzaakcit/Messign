@@ -18,7 +18,7 @@ import { CopyDraftsPanel } from './CopyDraftsView';
 import { SettingsSection } from './SettingsView';
 import { useAttention } from './useAttention';
 import { allowEngageLeave } from './leaveGuard';
-import { VisitorDetail, WebsiteSection } from './WebsiteView';
+import { VisitorDetail, WebsiteSection, type WebsiteArea } from './WebsiteView';
 import { LucyMessagesView } from './LucyMessagesView';
 
 export { useEngageAccess, type EngageAccess } from './engageAccess';
@@ -31,8 +31,13 @@ export { useEngageAccess, type EngageAccess } from './engageAccess';
  */
 
 export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'lucy-messages' | 'website' | 'settings';
-/** `lucy` is the Company-OS chat; only the Lucy page has it. */
-export type Tab = 'lucy' | Section;
+/**
+ * Places that only the new frame has (ADR-062): the parts of the website section, each on the page it belongs to, and its
+ * own screens.
+ */
+export type FramePlace = 'site-popups' | 'site-results' | 'site-setup' | 'brand' | 'account' | 'offers';
+/** `lucy` is the Company-OS chat on the Lucy page, and the first page in the new frame. */
+export type Tab = 'lucy' | Section | FramePlace;
 export type Panel =
   | { kind: 'customer'; id: string }
   | { kind: 'customer-new' }
@@ -98,8 +103,8 @@ export interface EngageWorkspace {
   tab: Tab;
   panel: Panel;
   isAdmin: boolean;
-  /** Shows a tab and closes any panel. */
-  goTo: (tab: Tab) => void;
+  /** Shows a tab and closes any panel. False when an editor with unsaved work refused. */
+  goTo: (tab: Tab) => boolean;
   /** Shows a tab and opens a panel over it (after a record was saved). */
   show: (tab: Tab, panel: Panel) => void;
   open: (panel: Panel) => void;
@@ -111,13 +116,14 @@ export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorksp
   const [panel, setPanel] = useState<Panel>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const deepLinkConsumed = useRef(false);
-  const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(null); }, []);
+  const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return false; setTab(t); setPanel(null); return true; }, []);
   const show = useCallback((t: Tab, p: Panel) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(p); }, []);
   const close = useCallback(() => setPanel(null), []);
 
   useEffect(() => {
-    if (deepLinkConsumed.current || !isAdmin) return;
     const engageTab = searchParams.get('engageTab');
+    if (!engageTab) deepLinkConsumed.current = false; // the next one is a new visit (the new frame stays drawn between them)
+    if (deepLinkConsumed.current || !isAdmin) return;
     const engagePanel = searchParams.get('engagePanel');
     const templateId = searchParams.get('templateId') ?? undefined;
     if (engageTab === 'templates' && engagePanel === 'template-new') {
@@ -180,6 +186,13 @@ export function EngageTabStrip({ workspace, withLucy = false, lucyLabel = 'Lucy'
   );
 }
 
+/** Which parts of the website section each place of the new frame shows. */
+const WEBSITE_PARTS = {
+  'site-popups': ['popups', 'push'],
+  'site-results': ['analytics', 'visitors'],
+  'site-setup': ['setup', 'consent'],
+} as const satisfies Partial<Record<Tab, readonly WebsiteArea[]>>;
+
 /** The section the workspace is on. Renders nothing while the Lucy chat tab is active. */
 export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace }): JSX.Element | null {
   const { tab, open } = workspace;
@@ -192,6 +205,15 @@ export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace })
   if (tab === 'lucy-messages' && workspace.isAdmin) return <LucyMessagesView key={userId} />;
   if (tab === 'website' && workspace.isAdmin) return <WebsiteSection onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} />;
   if (tab === 'settings' && workspace.isAdmin) return <SettingsSection />;
+  if (tab in WEBSITE_PARTS && workspace.isAdmin) {
+    const place = tab as keyof typeof WEBSITE_PARTS;
+    return (
+      <WebsiteSection
+        key={place} place={place} areas={WEBSITE_PARTS[place]}
+        onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} onSetUp={() => workspace.goTo('site-setup')}
+      />
+    );
+  }
   return null;
 }
 
@@ -279,7 +301,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       title={panel ? TITLES[panel.kind] : ''}
       width={panel ? PANEL_WIDTH[panel.kind] : 900}
     >
-      {panel && <div data-testid="hub-panel">{render(panel)}</div>}
+      {panel && <div data-testid="hub-panel" className="lw-panel">{render(panel)}</div>}
     </SlideOverPanel>
   );
 }
