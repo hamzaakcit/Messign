@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { mayMove, renderMedia } from './popupMedia.js';
 import { mountCampaign, type MountableCampaign } from './popupPlacement.js';
-import type { PopupNode } from './popupSchema.js';
+import { panelMedia } from './popupLook.js';
+import { parsePopupDesignDocument, type PopupNode } from './popupSchema.js';
 
-/** The picture, video or GIF behind a pop-up (PX-16, ADR-061). A real browser plays it in e2e-browsers/popups.spec.ts. */
+/** The picture, video or GIF behind a pop-up (PX-16, ADR-061). A real browser plays it in e2e-browsers/new-parts.spec.ts. */
 
 const VIDEO = 'https://shop.example/bg.mp4';
 const PICTURE = 'https://shop.example/bg.jpg';
@@ -167,4 +168,20 @@ describe('in the pop-up', () => {
     mounted.dismiss();
     expect(video.hasAttribute('src')).toBe(false);
   });
+});
+
+describe('an unsafe address behind the pop-up', () => {
+  // Two guards on purpose: a design that is read, and one that is drawn. Each is tested on its own.
+  const UNSAFE = ['javascript:alert(1)', 'data:text/html,x', 'blob:https://shop.example/1'];
+  for (const key of ['mediaPicture', 'mediaVideo']) {
+    it(`${key}: is refused when the design is read, and not used when it is drawn`, () => {
+      const read = (address: string): unknown => parsePopupDesignDocument({ schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: { [key]: address }, children: [] } });
+      expect(read(VIDEO)).not.toBeNull();
+      expect(panelMedia({ [key]: VIDEO }, '')).not.toBeNull();
+      for (const address of UNSAFE) {
+        expect(read(address)).toBeNull();
+        expect(panelMedia({ [key]: address }, '')).toBeNull();
+      }
+    });
+  }
 });

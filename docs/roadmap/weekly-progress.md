@@ -8,7 +8,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Honest by design:** ratings start empty and the editor asks for real ones. AI never writes them. No live visitor count.
 - **Video:** the shop hosts it (https, up to 5 MB, checked by the server). Our storage takes no video. Visitors who want less motion or save data get the picture, and everybody can stop the motion.
 - **Also fixed:** in a pop-up over the page, the Tab key always jumped back to the first button.
-- **Tests:** TESTS_LINE
+- **Tests:** server 3,831, client 2,194 and SDK 454 passed on fresh databases; type-checks clean. A browser test builds the pop-ups by hand and opens them as a visitor on a computer and a phone. Pop-up tests pass in Chrome, Firefox and WebKit, and with the previous script. Ten rules broken on purpose were all noticed.
 - **Script:** the pop-up part grows from 11.7 to 16.8 KB compressed. The part every page loads is unchanged.
 - **Not verified:** a real iPhone or Safari (only its engine), a real screen reader, a real shop video.
 - **Not done:** AI background removal and AI pictures. Prices are in ADR-061; the owner decides.
