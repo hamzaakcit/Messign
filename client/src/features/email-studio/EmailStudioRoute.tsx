@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { marketingAPI } from '@/lib/marketingApi';
 import { EmailStudioPage } from './EmailStudioPage';
 import { fetchAPI } from '@/lib/apiCore';
+import { useEngageReadOnly } from '@/engage/engageAccess';
 import {
   useEmailStudioProjectDetail,
   usePublishStudioTemplateMutation,
@@ -53,6 +54,7 @@ export function EmailStudioRoute(): JSX.Element {
     useEmailStudioStore((s) => s.activeProjectId),
   );
   const publishMutation = usePublishStudioTemplateMutation();
+  const readOnly = useEngageReadOnly();
 
   const persistToContent = async (payload: CampaignExportResponse): Promise<void> => {
     if (!contentId || !userId) return;
@@ -171,6 +173,7 @@ export function EmailStudioRoute(): JSX.Element {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <EmailStudioPage
           socket={socket}
+          readOnly={readOnly}
           onExportHtmlToCampaign={handleExportToCampaign}
           exportLabel={
             campaignId ? 'Apply to campaign'

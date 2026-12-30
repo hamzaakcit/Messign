@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { ContentItem } from '@/lib/marketingApi';
 import { ROUTES } from '@/lib/routes';
 import { fetchAPI } from '@/lib/apiCore';
+import { useEngageReadOnly } from '@/engage/engageAccess';
 import {
   usePublishStudioTemplateMutation,
   useReviseEmailMutation,
@@ -71,6 +72,8 @@ export function ContentEmailStudioControls({
 
   const reviseMutation = useReviseEmailMutation();
   const publishMutation = usePublishStudioTemplateMutation();
+  /** A member looks; an admin changes and publishes (the server refuses a member, too). */
+  const readOnly = useEngageReadOnly();
 
   const busy = reviseMutation.isPending || publishMutation.isPending;
 
@@ -152,7 +155,10 @@ export function ContentEmailStudioControls({
           <span className="text-[11px] text-zinc-500">{statusLabel}</span>
         </div>
         <p className="text-xs text-zinc-600">
-          {language === 'tr'
+          {readOnly ? (language === 'tr'
+            ? 'Bu e-posta Messign Email Studio ile tasarlandı. Yalnızca bir yönetici değiştirebilir veya gönderime hazırlayabilir.'
+            : 'This email was designed in Messign Email Studio. Only an admin can change it or prepare it for send.')
+          : language === 'tr'
             ? 'Bu e-posta Messign Email Studio ile tasarlandı. Aşağıdan hızlı düzeltme yapabilir veya gönderime hazırlayabilirsiniz.'
             : 'This email was designed in Messign Email Studio. Use a quick fix below, or prepare it for send.'}
         </p>
@@ -165,7 +171,7 @@ export function ContentEmailStudioControls({
             {language === 'tr' ? 'Stüdyoda aç' : 'Open studio'}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </Link>
-          {html && projectId ? (
+          {html && projectId && !readOnly ? (
             <button
               type="button"
               disabled={busy}
@@ -190,7 +196,7 @@ export function ContentEmailStudioControls({
         </div>
       </div>
 
-      {html && projectId ? (
+      {html && projectId && !readOnly ? (
         <div className="rounded-lg border border-zinc-200 bg-white p-3" data-testid="studio-quick-fixes">
           <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
             {language === 'tr' ? 'Hızlı düzeltme' : 'Quick fixes'}
