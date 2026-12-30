@@ -9,7 +9,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Numbers:** 600 page views a minute for every website. Raised where normal traffic would be refused: site checks 200,000 a day (was 20,000), consent saves 300 a minute (60), event calls 1,200 (600); per address events 300 (60).
 - **Owner step:** before a large shop goes live, set `ENGAGE_WEBSITE_SITE_PAGE_VIEWS=<installation id>=<page views a minute>` on Railway. No migration.
 - **Not done:** nothing measured on Railway. The server-wide flood guard (2,000 a minute per address) still counts all shops together.
-- **Remaining / next:** merge after the owner's yes.
+- **Remaining / next:** merged on 2026-12-30 (PR 257). Open: the owner step above, and the Redis service in CI.
 - **Blockers:** none.
 
 ## 2026-12-29 · Different people are counted, and returning visitors are known (after WP-46)
