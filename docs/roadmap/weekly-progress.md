@@ -2,6 +2,19 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-30 · New components, picture tools and moving backgrounds for pop-ups (PX-16)
+- **Why:** a pop-up could show one picture and text. Shops want several products, customer words, and a stronger look.
+- **Done (ADR-061):** picture carousel, customer rating, 18 icons, step progress and corner badge. Pictures can be cropped, zoomed, kept on what matters and tinted; the file stays as it is. A picture, and a video or GIF, can lie behind the whole pop-up.
+- **Honest by design:** ratings start empty and the editor asks for real ones. AI never writes them. No live visitor count.
+- **Video:** the shop hosts it (https, up to 5 MB, checked by the server). Our storage takes no video. Visitors who want less motion or save data get the picture, and everybody can stop the motion.
+- **Also fixed:** in a pop-up over the page, the Tab key always jumped back to the first button.
+- **Tests:** TESTS_LINE
+- **Script:** the pop-up part grows from 11.7 to 16.8 KB compressed. The part every page loads is unchanged.
+- **Not verified:** a real iPhone or Safari (only its engine), a real screen reader, a real shop video.
+- **Not done:** AI background removal and AI pictures. Prices are in ADR-061; the owner decides.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** PX-17 and PX-18 wait for the owner. PX-19: A5 is in another PR, then B1 to B5.
+
 ## 2026-12-30 · Pop-ups built by hand no longer lose answers (PX-19, A1 to A4)
 - **Why:** the app said "Live now" while a hand-built form saved nothing, two fields kept one answer, an image without a picture hid the whole pop-up, and the first content of a multi-step pop-up was never shown.
 - **Done:** a new button sends the answers when nothing else does; every field has its own name; the website script leaves out a missing picture instead of the pop-up; the first "Add step" takes along what is there.
