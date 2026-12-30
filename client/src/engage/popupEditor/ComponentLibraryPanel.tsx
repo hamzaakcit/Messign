@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useEditor } from '@craftjs/core';
+import { ROOT_NODE, useEditor } from '@craftjs/core';
 import {
-  CheckSquare, ChevronDown, ClipboardList, Columns3, Heading, Image, Layers, Mail, MailCheck, Minus,
-  MousePointerClick, MoveVertical, Phone, Search, ShieldCheck, Square, TextCursorInput, Ticket, Timer, Type, X,
+  BadgeCheck, Bookmark, CheckSquare, ChevronDown, ClipboardList, Columns3, GalleryHorizontal, Heading, Image, Layers, ListChecks, Mail, MailCheck, Minus,
+  MousePointerClick, MoveVertical, Phone, Search, ShieldCheck, Square, Star, TextCursorInput, Ticket, Timer, Type, X,
 } from 'lucide-react';
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, generateNodeId, type LibraryItem } from './componentLibrary';
 import { CRAFT_RESOLVER } from './craftComponents';
@@ -26,7 +26,7 @@ import { startingProps } from './insertDefaults';
  * the exact same icon for a given schema type, rather than maintaining a second lookup by hand. */
 export const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Square, Columns3, MoveVertical, Minus, Heading, Type, Image, MousePointerClick, X, Timer, Ticket,
-  ClipboardList, TextCursorInput, Mail, MailCheck, Phone, CheckSquare, ShieldCheck, Layers,
+  ClipboardList, TextCursorInput, Mail, MailCheck, Phone, CheckSquare, ShieldCheck, Layers, Star, GalleryHorizontal, BadgeCheck, Bookmark, ListChecks,
 };
 
 function freshNode(query: ReturnType<typeof useEditor>['query'], item: LibraryItem, id: string) {
@@ -52,11 +52,17 @@ export function insertComponent(
   query: ReturnType<typeof useEditor>['query'],
   actions: ReturnType<typeof useEditor>['actions'],
   item: LibraryItem,
-  containerId: string,
+  selectedContainerId: string,
 ): string | null {
+  // Next to the steps and above them, so that one step progress serves every step.
+  const above = item.type === 'step_progress';
+  const selected = query.getState().nodes[selectedContainerId];
+  // With a picture of a carousel selected, whatever is not a picture goes next to the carousel instead of nowhere.
+  const besideCarousel = item.type !== 'image' && (selected?.data.custom as { msType?: string } | undefined)?.msType === 'carousel';
+  const containerId = above ? ROOT_NODE : besideCarousel ? selected!.data.parent ?? ROOT_NODE : selectedContainerId;
   if (!canInsertComponentType(containerId, item.type, query.node)) return null;
   const id = generateNodeId(item.type);
-  actions.add(freshNode(query, item, id), containerId);
+  actions.add(freshNode(query, item, id), containerId, above ? 0 : undefined);
   return id;
 }
 
@@ -123,11 +129,13 @@ export function ComponentLibraryPanel({ targetContainerId, onAddStep }: {
 }): JSX.Element {
   const { query, actions } = useEditor();
   const [search, setSearch] = useState('');
+  const hasSteps = onAddStep !== undefined;
   const byCategory = useMemo(() => {
     const map = new Map<string, LibraryItem[]>();
-    for (const cat of LIBRARY_CATEGORIES) map.set(cat, LIBRARY_ITEMS.filter((i) => i.category === cat));
+    // Only a multi-step pop-up has a progress to show.
+    for (const cat of LIBRARY_CATEGORIES) map.set(cat, LIBRARY_ITEMS.filter((i) => i.category === cat && (hasSteps || i.type !== 'step_progress')));
     return map;
-  }, []);
+  }, [hasSteps]);
 
   function onInsert(item: LibraryItem): void {
     if (item.type === 'step' && onAddStep) { onAddStep(); return; }

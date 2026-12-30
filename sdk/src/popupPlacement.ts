@@ -1,5 +1,6 @@
-import { PERMISSION_FIELD, cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, stepCount, type RenderContext } from './popupRender.js';
-import { panelDress } from './popupLook.js';
+import { PERMISSION_FIELD, cleanupRenderedTree, collectFormFields, collectResponsiveCss, fieldsAreValid, renderNode, setStyles, stepCount, type RenderContext } from './popupRender.js';
+import { panelDress, panelMedia } from './popupLook.js';
+import { renderMedia } from './popupMedia.js';
 import type { PopupDesignDocument, PopupNode } from './popupSchema.js';
 
 /**
@@ -94,7 +95,14 @@ const FORM_COPY = {
 const MODAL_FORMATS = new Set<CampaignFormat>(['centered_modal', 'fullscreen_overlay', 'multi_step']);
 const Z = 2147482000;
 
-/** Also the style sheet of the editor's canvas (canvasCss.ts), so the editor and the website cannot drift apart. */
+/**
+ * Also the style sheet of the editor's canvas (canvasCss.ts), so the editor and the website cannot drift apart. Comments in
+ * it are sent to every visitor, so the ones for PX-16 are here:
+ * - `.ms-pic` is the box around a picture with a zoom or a colour (pictureParts), and cuts off what sticks out.
+ * - `.ms-media` lies in the same grid cell as the content, so it is as high as the content also when that scrolls. `--p` is
+ *   the room around the content in each format, which it reaches over.
+ * - `.ms-pause` has a row of its own, also while it is hidden: it covers no button, and nothing jumps when the video starts.
+ */
 export const POPUP_CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; font-family: var(--ms-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); }
@@ -149,7 +157,54 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 .ms-c-home-screen { font-size: 14px; line-height: 1.45; text-align: left; margin: 8px 0; }
 .ms-c-home-screen p { margin: 0 0 6px; }
 .ms-c-home-screen ol { margin: 0; padding-left: 20px; }
+.ms-pic { position: relative; display: inline-block; max-width: 100%; overflow: hidden; isolation: isolate; vertical-align: top; }
+.ms-pic > img { display: block; object-fit: inherit; object-position: inherit; }
+.ms-pic.ms-sized > img, .ms-pic > span { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ms-c-carousel { position: relative; margin: 8px 0; overflow: hidden; }
+.ms-slides { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ms-slides::-webkit-scrollbar { display: none; }
+.ms-slides > * { flex: 0 0 100%; width: 100% !important; height: 100% !important; min-height: 0 !important; aspect-ratio: auto !important; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
+.ms-slides > .ms-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ms-turn { position: absolute; top: 50%; margin-top: -20px; width: 40px; height: 40px; padding: 0 0 4px; border: none; border-radius: 50%; background: rgba(255,255,255,0.9); color: #111; font-size: 26px; line-height: 1; }
+.ms-back { left: 8px; }
+.ms-next { right: 8px; }
+.ms-turn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.ms-count { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,0.65); color: #fff; font-size: 12px; line-height: 1.3; }
+.ms-c-testimonial { margin: 8px 0 14px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.ms-c-testimonial blockquote { margin: 0; }
+.ms-c-testimonial figcaption { margin-top: 4px; font-size: 13px; opacity: 0.8; }
+.ms-rating { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 600; }
+.ms-stars { position: relative; font-size: 20px; line-height: 1; white-space: nowrap; }
+.ms-stars::before { content: "★★★★★"; opacity: 0.25; }
+.ms-stars > span { position: absolute; left: 0; top: 0; overflow: hidden; color: #f5a623; }
+.ms-c-icon { margin: 8px 0; font-size: 15px; line-height: 1.4; }
+.ms-icon-row { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; text-align: left; vertical-align: top; }
+.ms-icon-row > svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ms-c-step_progress { display: flex; gap: 6px; margin: 0 0 14px; padding: 0 16px; }
+.ms-c-step_progress > span { flex: 1; height: 5px; border-radius: 3px; background: rgba(128,128,128,0.35); }
+.ms-c-step_progress > .ms-on { background: currentColor; }
+.ms-c-step_progress.ms-dots { justify-content: center; }
+.ms-dots > span { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.ms-c-corner_badge { position: absolute; z-index: 1; top: 0; left: 16px; max-width: calc(100% - 72px); margin: 0; padding: 5px 10px; border-radius: 0 0 6px 6px; background: #b00020; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.2; }
+.ms-corner-right { left: auto; right: 48px; }
+.ms-anchored > [data-ms-body]:has(.ms-c-corner_badge), .ms-embedded > [data-ms-body]:has(.ms-c-corner_badge) { padding-top: 16px; }
+.ms-bar .ms-c-corner_badge { position: static; border-radius: 4px; }
+.ms-media-on { --p: 24px; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); }
+.ms-anchored.ms-media-on { --p: 16px; }
+.ms-anchored.ms-floating-notification.ms-media-on { --p: 12px; }
+.ms-embedded.ms-media-on { --p: 20px; }
+.ms-edge.ms-media-on { --p: 0px; }
+.ms-panel.ms-fullscreen.ms-media-on { display: grid; grid-template-rows: 1fr; }
+.ms-media-on > [data-ms-body] { grid-area: 1 / 1; }
+.ms-media-on > .ms-step-nav { grid-area: 2 / 1; }
+.ms-media { position: relative; z-index: -1; grid-area: 1 / 1 / span 3; margin: calc(var(--p) * -1); overflow: hidden; border-radius: inherit; background: inherit; pointer-events: none; }
+.ms-media > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ms-veil { background: inherit; }
+.ms-pause { grid-area: 3 / 1; justify-self: start; margin: 8px 0 calc(8px - var(--p)) calc(8px - var(--p)); width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; font-size: 10px; line-height: 1; }
+.ms-pause[hidden] { display: block; visibility: hidden; }
+.ms-turn[hidden], .ms-count[hidden] { display: none; }
 .ms-step-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.ms-step-nav:empty { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .ms-panel, .ms-anchored, .ms-bar { animation: ms-fade-in 180ms ease-out; }
 }
@@ -164,18 +219,17 @@ button.ms-style-link { background: transparent; color: #111; border: none; paddi
 
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex]:not([tabindex="-1"])'))
-    .filter((el) => !el.hasAttribute('disabled'));
+    .filter((el) => !el.hasAttribute('disabled') && !el.hidden);
 }
 
 /** Shared by every modal-ish format (centered_modal, fullscreen_overlay, multi_step): Tab cycles inside
  * the panel, Escape dismisses, the triggering element regains focus on close — the exact contract
  * banner.ts's PreferencesPanel already established for this codebase. */
 function trapFocus(panel: HTMLElement, onEscape: () => void): (event: KeyboardEvent) => void {
-  // `panel.ownerDocument`, not the ambient `document`: when this runs inside the 8D.7 editor preview's
-  // iframe, the ambient `document` is the admin's own top-level page, not the one actually receiving
-  // focus/keystrokes — reading activeElement from the wrong document would always see it as outside
-  // `panel`, breaking the Tab-cycle below every time. `panel` itself always belongs to the right one.
-  const ownerDoc = panel.ownerDocument;
+  // Of the shadow root the panel is in. For the page around it the focus is on the host, whatever has it inside: asking
+  // the page sent every Tab back to the first button, so that nobody could reach the second one (found in PX-16). This is
+  // also right in the iframe of the editor's preview.
+  const active = (): Element | null => (panel.getRootNode() as Document | ShadowRoot).activeElement;
   return (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -187,16 +241,16 @@ function trapFocus(panel: HTMLElement, onEscape: () => void): (event: KeyboardEv
     if (items.length === 0) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
-    const activeInside = panel.contains(ownerDoc.activeElement);
+    const activeInside = panel.contains(active());
     if (!activeInside) {
       event.preventDefault();
       first.focus();
       return;
     }
-    if (!event.shiftKey && ownerDoc.activeElement === last) {
+    if (!event.shiftKey && active() === last) {
       event.preventDefault();
       first.focus();
-    } else if (event.shiftKey && ownerDoc.activeElement === first) {
+    } else if (event.shiftKey && active() === first) {
       event.preventDefault();
       last.focus();
     }
@@ -390,7 +444,11 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
 
   function renderStepBody(): HTMLElement {
     const wrap = document.createElement('div');
-    wrap.append(renderNode(steps[stepIndex]!, ctx));
+    ctx.step = { at: stepIndex + 1, of: steps.length };
+    // A step progress next to the steps belongs to all of them, above or below as it stands in the design.
+    for (const child of campaign.designDocument.root.children ?? []) {
+      if (child === steps[stepIndex] || child.type === 'step_progress') wrap.append(renderNode(child, ctx));
+    }
     return wrap;
   }
 
@@ -414,17 +472,19 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     // matter how far the visitor actually navigated, a real pre-existing defect this checkpoint's own
     // boundary-clamp regression test surfaced (not assumed, caught by the test actually asserting on it).
     const nav = panelEl.querySelector('.ms-step-nav');
-    if (nav) nav.textContent = stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
+    if (nav) nav.textContent = stepWords(body);
+  }
+
+  /** "Step 1 of 2" under the steps, unless a step progress in the design already says it. */
+  function stepWords(body: HTMLElement | null): string {
+    return body?.querySelector('.ms-c-step_progress') ? '' : stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
   }
 
   function buildPanel(extraClass: string, roleDialog: boolean): HTMLElement {
     const panel = document.createElement('div');
     const dress = panelDress(campaign.designDocument.root.props, extraClass);
     panel.className = dress.className;
-    for (const [name, value] of Object.entries(dress.style)) {
-      if (name.startsWith('--')) panel.style.setProperty(name, value);
-      else (panel.style as unknown as Record<string, string>)[name] = value;
-    }
+    setStyles(panel, dress.style);
     if (roleDialog) {
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-modal', 'true');
@@ -434,9 +494,13 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
     }
     const body = renderBody();
     body.setAttribute('data-ms-body', '1');
-    // The panel has the gradient. The root's own would be a second one, in a smaller box.
-    if (dress.style.backgroundImage) body.style.background = 'transparent';
+    const behind = panelMedia(campaign.designDocument.root.props, extraClass);
+    // The panel has the gradient, picture or video. The root's own colour would cover it, in a smaller box.
+    if (dress.style.backgroundImage || behind) body.style.background = 'transparent';
+    const media = behind && renderMedia(behind, targetDoc.defaultView ?? window, targetDoc.documentElement.lang, options.leaveFocus === true);
+    if (media) panel.append(media.layer);
     panel.append(body);
+    if (media?.pause) panel.append(media.pause);
     return panel;
   }
 
@@ -457,7 +521,7 @@ export function mountCampaign(campaign: MountableCampaign, events: PlacementEven
       if (steps.length > 1) {
         const nav = document.createElement('div');
         nav.className = 'ms-step-nav';
-        nav.textContent = stepCount(stepIndex + 1, steps.length, targetDoc.documentElement.lang);
+        nav.textContent = stepWords(panelEl);
         panelEl.append(nav);
       }
       overlay.append(panelEl);

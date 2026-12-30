@@ -120,6 +120,10 @@ describe('how the shop writes', () => {
   it.each(['Sizi yeniden görmek güzel', 'İlk siparişinize özel indirim', 'Off your very first order', 'Something new is on its way', 'YENİ SEZON SİZLERLE', 'Kalpten bir hediye seçin'])('keeps a line that shows a tone: %s', (line) => {
     expect(voiceLines([design(heading(line))])).toEqual([line]);
   });
+
+  it('never learns from what a customer said (PX-16): the AI does not get to see ratings and quotes', () => {
+    expect(voiceLines([design({ type: 'testimonial', props: { stars: 5, quote: 'Harika bir alışveriş deneyimiydi', author: 'Test Müşteri' } })])).toEqual([]);
+  });
   it('never takes a code, an address, a contact detail or a placeholder, wherever it stands', () => {
     const lines = voiceLines([design(
       { type: 'coupon_code', props: { code: 'Bahar' } }, heading('Bahar geldi, hoş geldi'), heading('Bize yazın: ayse@example.com'), heading('Merhaba {{first_name}}, hoş geldin'),

@@ -1,4 +1,5 @@
-import { popupNodeStyle } from './popupLook.js';
+import { pictureParts, popupNodeStyle } from './popupLook.js';
+import { isTurkish, renderCarousel, renderCornerBadge, renderIcon, renderStepProgress, renderTestimonial } from './popupParts.js';
 import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, type PopupNode } from './popupSchema.js';
 
 /**
@@ -12,6 +13,8 @@ import { CONTAINER_TYPES, isSafeImageSrc, LEAF_TYPES, type PopupDesignDocument, 
 export interface RenderContext {
   /** The language of the page, as its `<html lang>` gives it. For the few words that no design contains. */
   language?: string;
+  /** Which step of a multi-step pop-up is being drawn, from 1. Absent in every other pop-up. */
+  step?: { at: number; of: number };
   /** Called for a button/close-button/form click, never for navigation itself — the caller decides what
    * `open_url`, `close`, `next_step`, `previous_step` and `submit_form` actually do. `fields` is only ever
    * populated for a `submit_form` action (Phase 8H) — the submitted form's own field/checkbox values,
@@ -78,7 +81,7 @@ function renderUnsupported(node: PopupNode): HTMLElement {
 
 export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
   if (!LEAF_TYPES.has(node.type) && !CONTAINER_TYPES.has(node.type)) return renderUnsupported(node);
-  let el: HTMLElement;
+  let el: HTMLElement | null;
   switch (node.type) {
     case 'heading': el = renderHeading(node); break;
     case 'text': el = renderText(node); break;
@@ -96,8 +99,14 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
     case 'consent_checkbox': el = renderConsentCheckbox(node); break;
     case 'email_permission': el = renderEmailPermission(node); break;
     case 'container': case 'columns': case 'form': case 'step': el = renderContainer(node, ctx); break;
+    case 'carousel': el = renderCarousel((node.children ?? []).filter((c) => c.type === 'image' && c.props.src !== '').map((c) => renderNode(c, ctx)), ctx.language); break;
+    case 'testimonial': el = renderTestimonial(node.props, ctx.language); break;
+    case 'icon': el = renderIcon(node.props); break;
+    case 'step_progress': el = renderStepProgress(node.props, ctx.step, ctx.step ? stepCount(ctx.step.at, ctx.step.of, ctx.language ?? '') : '', ctx.language); break;
+    case 'corner_badge': el = renderCornerBadge(node.props); break;
     default: return renderUnsupported(node);
   }
+  if (!el) return renderUnsupported(node); // nothing in it yet
   el.id = `ms-n-${node.id}`;
   el.classList.add(`ms-c-${node.type}`);
   applyBaseStyle(el, node);
@@ -108,7 +117,10 @@ export function renderNode(node: PopupNode, ctx: RenderContext): HTMLElement {
  * spacing, backgrounds, borders and alignment") — a plain, bounded style map, never a raw CSS string from
  * the document, so there is no CSS-injection surface here. */
 function applyBaseStyle(el: HTMLElement, node: PopupNode): void {
-  for (const [name, value] of Object.entries(popupNodeStyle(node.type, node.props))) {
+  setStyles(el, popupNodeStyle(node.type, node.props));
+}
+export function setStyles(el: HTMLElement, styles: Record<string, string>): void {
+  for (const [name, value] of Object.entries(styles)) {
     if (name.startsWith('--')) el.style.setProperty(name, value);
     else (el.style as unknown as Record<string, string>)[name] = value;
   }
@@ -137,8 +149,22 @@ function renderImage(node: PopupNode): HTMLElement {
   img.decoding = 'async';
   if (node.props.objectFit === 'cover' || node.props.objectFit === 'contain') img.style.objectFit = node.props.objectFit;
   img.style.maxWidth = '100%';
-  if (node.props.fill === true) img.classList.add('ms-fill');
-  return img;
+  // A zoom or a colour needs a box around the picture. Without them it is the plain <img> it always was.
+  const parts = pictureParts(node.props);
+  let el: HTMLElement = img;
+  if (parts) {
+    el = document.createElement('span');
+    el.className = parts.sized ? 'ms-pic ms-sized' : 'ms-pic';
+    setStyles(img, parts.img);
+    el.append(img);
+    if (parts.over) {
+      const over = document.createElement('span');
+      setStyles(over, parts.over);
+      el.append(over);
+    }
+  }
+  if (node.props.fill === true) el.classList.add('ms-fill');
+  return el;
 }
 function renderButton(node: PopupNode, ctx: RenderContext): HTMLElement {
   const btn = document.createElement('button');
@@ -211,7 +237,6 @@ function renderCountdown(node: PopupNode, language?: string): HTMLElement {
   (el as HTMLElement & { __msCleanup?: () => void }).__msCleanup = () => window.clearInterval(timer);
   return el;
 }
-const isTurkish = (language: string): boolean => /^tr\b/i.test(language);
 export const stepCount = (step: number, of: number, language: string): string => (isTurkish(language) ? `Adım ${step} / ${of}` : `Step ${step} of ${of}`);
 export function formatCountdown(ms: number, language = document.documentElement.lang): string {
   const totalSeconds = Math.floor(ms / 1000);
@@ -325,11 +350,11 @@ const TABLET_MAX_WIDTH_PX = 768;
 const MOBILE_MAX_WIDTH_PX = 480;
 
 /** What a node's `display` resolves to with no hide override at all — only `columns` sets its own inline
- * `display` (`renderContainer` above); everything else is a block-level element in this renderer's own
+ * `display` (`renderContainer` above), and a step progress puts its parts side by side; everything else is a block-level element in this renderer's own
  * CSS (`popupPlacement.ts`'s stylesheet sets no conflicting `display`), so `block` is the correct, safe
  * default to restore to for every other current and future node type. */
 function defaultDisplayFor(nodeType: string): string {
-  return nodeType === 'columns' ? 'grid' : 'block';
+  return nodeType === 'columns' ? 'grid' : nodeType === 'step_progress' ? 'flex' : 'block';
 }
 
 function cssIdSelector(nodeId: string): string {

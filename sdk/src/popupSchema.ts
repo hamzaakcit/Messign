@@ -29,8 +29,9 @@ export interface PopupDesignDocument { schemaVersion: string; root: PopupNode }
 export const LEAF_TYPES = new Set([
   'heading', 'text', 'image', 'button', 'input_field', 'email_field', 'phone_field', 'checkbox',
   'divider', 'spacer', 'countdown', 'coupon_code', 'close_button', 'consent_checkbox', 'email_permission',
+  'testimonial', 'icon', 'step_progress', 'corner_badge',
 ]);
-export const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step']);
+export const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step', 'carousel']);
 export const MAX_NODES = 300;
 export const MAX_DEPTH = 10;
 
@@ -54,13 +55,13 @@ export function isSafeImageSrc(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 2000 && (value.startsWith('/') || isSafeHttpUrl(value));
 }
 
-/** A type-agnostic check for the two fields that can carry a URL scheme anywhere in the tree today
- * (`image.src`, and any `action.url` with `action.type === 'open_url'`, which both `button` and `form`
+/** A type-agnostic check for the fields that can carry a URL scheme anywhere in the tree today (`image.src`, the
+ * root's picture and video, and any `action.url` with `action.type === 'open_url'`, which both `button` and `form`
  * props can hold) — by field shape rather than by node type, so a future component reusing the same
  * `action`/`src` convention is covered without this function needing to change. */
 function hasUnsafeUrl(props: Record<string, unknown>): boolean {
   // No picture chosen yet: the renderer leaves that one image out. It must not hide the rest of the pop-up (PX-19).
-  if ('src' in props && props.src !== '' && !isSafeImageSrc(props.src)) return true;
+  if (['src', 'mediaPicture', 'mediaVideo'].some((key) => key in props && props[key] !== '' && !isSafeImageSrc(props[key]))) return true;
   for (const value of Object.values(props)) {
     if (isPlainObject(value) && value.type === 'open_url' && !isSafeHttpUrl(value.url)) return true;
   }

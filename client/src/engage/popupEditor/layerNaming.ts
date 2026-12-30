@@ -20,6 +20,9 @@ const CONTENT_PROP_BY_TYPE: Record<string, string> = {
   coupon_code: 'code',
   image: 'alt',
   step: 'title',
+  testimonial: 'quote',
+  icon: 'text',
+  corner_badge: 'text',
 };
 
 const MAX_EXCERPT_LENGTH = 28;

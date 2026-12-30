@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ROOT_NODE, useEditor } from '@craftjs/core';
-import { panelDress } from '../../../../sdk/src/popupLook.js';
+import { panelDress, panelMedia } from '../../../../sdk/src/popupLook.js';
 import { stepCount } from '../../../../sdk/src/popupRender.js';
 import type { PopupFormat } from '../websiteApi';
 import { CANVAS_CSS } from './canvasCss';
@@ -126,15 +126,28 @@ const FRAME_CLASS: Partial<Record<PopupFormat, string>> = {
   floating_button: 'ms-anchored ms-slide-in',
 };
 
-/** "Step 1 of 2", which the website puts under the steps. */
-function StepCount(): JSX.Element | null {
+/** Which step the canvas shows, and whether a step progress stands next to the steps. */
+export function useSteps(): { at: number; of: number; progress: boolean } {
   const { activeStepId } = useStepIsolation();
+  const { steps, progress } = useEditor((state) => {
+    const of = (type: string): string[] => (state.nodes[ROOT_NODE]?.data.nodes ?? []).filter((id) => (state.nodes[id]?.data.custom as { msType?: string } | undefined)?.msType === type);
+    return { steps: of('step').join(' '), progress: of('step_progress').length > 0 };
+  });
+  const ids = steps ? steps.split(' ') : [];
+  return { at: Math.max(0, ids.indexOf(activeStepId ?? '')) + 1, of: ids.length, progress };
+}
+
+/** "Step 1 of 2", which the website puts under the steps when no step progress says it. */
+function StepCount(): JSX.Element | null {
   const { language } = useCanvas();
-  const { steps } = useEditor((state) => ({
-    steps: (state.nodes[ROOT_NODE]?.data.nodes ?? []).filter((id) => (state.nodes[id]?.data.custom as { msType?: string } | undefined)?.msType === 'step').join(' '),
-  }));
-  const ids = steps.split(' ');
-  return ids.length > 1 ? <div className="ms-step-nav">{stepCount(Math.max(0, ids.indexOf(activeStepId ?? '')) + 1, ids.length, language)}</div> : null;
+  const { at, of, progress } = useSteps();
+  return of > 1 && !progress ? <div className="ms-step-nav">{stepCount(at, of, language)}</div> : null;
+}
+
+/** What is behind the pop-up. The still picture only: the preview plays the video, as the website does. */
+function Behind({ rootProps, panelClass }: { rootProps: Record<string, unknown>; panelClass: string }): JSX.Element | null {
+  const media = panelMedia(rootProps, panelClass);
+  return media && <div className="ms-media" aria-hidden="true">{media.picture && <img src={media.picture} alt="" />}<div className="ms-veil" style={{ opacity: media.veil }} /></div>;
 }
 
 function FormatFrame({ format, rootProps, children }: { format: PopupFormat; rootProps: Record<string, unknown>; children: ReactNode }): JSX.Element {
@@ -143,15 +156,16 @@ function FormatFrame({ format, rootProps, children }: { format: PopupFormat; roo
     return { className: `ms-doc ${className}`, style: style as CSSProperties };
   };
   if (format === 'centered_modal' || format === 'fullscreen_overlay' || format === 'multi_step') {
+    const panelClass = format === 'fullscreen_overlay' ? 'ms-panel ms-fullscreen' : 'ms-panel';
     return (
       <div data-testid={`format-frame-${format}`} className="ms-overlay">
-        <div data-testid="format-panel" {...dressed(format === 'fullscreen_overlay' ? 'ms-panel ms-fullscreen' : 'ms-panel')}>{children}{format === 'multi_step' && <StepCount />}</div>
+        <div data-testid="format-panel" {...dressed(panelClass)}><Behind rootProps={rootProps} panelClass={panelClass} />{children}{format === 'multi_step' && <StepCount />}</div>
       </div>
     );
   }
   const panelClass = FRAME_CLASS[format];
   if (!panelClass) return <div data-testid="format-frame-unknown">{children}</div>;
-  return <div data-testid={`format-frame-${format}`} {...dressed(panelClass)}>{children}</div>;
+  return <div data-testid={`format-frame-${format}`} {...dressed(panelClass)}><Behind rootProps={rootProps} panelClass={panelClass} />{children}</div>;
 }
 
 export const CAMPAIGN_FORMAT_LABELS: Record<PopupFormat, string> = {

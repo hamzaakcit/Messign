@@ -2,6 +2,19 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · New components, picture tools and moving backgrounds for pop-ups (PX-16)
+- **Why:** a pop-up could show one picture and text. Shops want several products, customer words, and a stronger look.
+- **Done (ADR-061):** picture carousel, customer rating, 18 icons, step progress and corner badge. Pictures can be cropped, zoomed, kept on what matters and tinted; the file stays as it is. A picture, and a video or GIF, can lie behind the whole pop-up.
+- **Honest by design:** ratings start empty and the editor asks for real ones. AI never writes them. No live visitor count.
+- **Video:** the shop hosts it (https, up to 5 MB, checked by the server). Our storage takes no video. Visitors who want less motion or save data get the picture, and everybody can stop the motion.
+- **Also fixed:** in a pop-up over the page, the Tab key always jumped back to the first button.
+- **Tests:** server 3,831, client 2,194 and SDK 454 passed on fresh databases; type-checks clean. A browser test builds the pop-ups by hand and opens them as a visitor on a computer and a phone. Pop-up tests pass in Chrome, Firefox and WebKit, and with the previous script. Ten rules broken on purpose were all noticed.
+- **Script:** the pop-up part grows from 11.7 to 16.8 KB compressed. The part every page loads is unchanged.
+- **Not verified:** a real iPhone or Safari (only its engine), a real screen reader, a real shop video.
+- **Not done:** AI background removal and AI pictures. Prices are in ADR-061; the owner decides.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** PX-17 and PX-18 wait for the owner. PX-19: C1 to C4.
+
 ## 2026-12-31 · The pop-up editor no longer stops saving (PX-19, B1 to B4)
 - **Why:** choosing "Open a link", or emptying the Email Permission text, stopped every later save. An address without `https://` was erased, and "Turn on notifications" was cut off.
 - **Done:** an unfinished link or an emptied required text is not written into the design, and the field says so. `www.shop.com` gets its `https://`. All six button actions can be seen.

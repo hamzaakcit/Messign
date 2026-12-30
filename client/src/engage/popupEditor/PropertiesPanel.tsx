@@ -7,6 +7,7 @@ import {
   PropertyGroup, SegmentedPropertyField, SelectPropertyField, TextPropertyField, TogglePropertyField,
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
+import { FocusPropertyField, IconPropertyField, StarsPropertyField, VideoPropertyField } from './partControls';
 import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
 import { craftNodesToPopupDocument } from './craftSchema';
 import { languageOf } from './FormatCanvas';
@@ -63,6 +64,7 @@ function GenericField({
   const hasOverride = field.optional && props[field.key] !== undefined;
   const onReset = hasOverride ? () => setProp((p) => { delete p[field.key]; }) : undefined;
   const testId = `${testIdBase}-${field.key}`;
+  const put = (v: unknown): void => setProp((p) => { if (v === undefined) delete p[field.key]; else p[field.key] = v; });
 
   switch (field.control.kind) {
     case 'text':
@@ -92,7 +94,7 @@ function GenericField({
       return (
         <SelectPropertyField
           label={field.label} value={String(value)} options={field.control.options}
-          onCommit={(v) => setProp((p) => { p[field.key] = numeric ? Number(v) : v; })} onReset={onReset} testId={testId}
+          onCommit={(v) => setProp((p) => { if (v === '') delete p[field.key]; else p[field.key] = numeric ? Number(v) : v; })} onReset={onReset} testId={testId}
         />
       );
     }
@@ -156,15 +158,29 @@ function GenericField({
           onCommit={(action) => setProp((p) => { p[field.key] = action; })} testId={testId}
         />
       );
+    case 'stars':
+      return <StarsPropertyField label={field.label} value={value as number | undefined} testId={testId} onCommit={put} />;
+    case 'icon':
+      return <IconPropertyField label={field.label} value={String(value)} testId={testId} onCommit={put} />;
+    case 'video':
+      return <VideoPropertyField label={field.label} value={String(value ?? '')} installationId={installationId} testId={testId} onCommit={put} />;
+    case 'focus':
+      return (
+        <FocusPropertyField
+          label={field.label} src={String(props.src ?? '')} x={Number(props.focusX ?? 50)} y={Number(props.focusY ?? 50)} testId={testId}
+          onCommit={(x, y) => setProp((p) => { p.focusX = x; p.focusY = y; })}
+          onReset={props.focusX !== undefined || props.focusY !== undefined ? () => setProp((p) => { delete p.focusX; delete p.focusY; }) : undefined}
+        />
+      );
     default:
       return <></>;
   }
 }
 
 function RegistryFields({
-  type, isRoot, props, setProp, setPropThrottled, installationId,
+  type, isRoot, inCarousel, props, setProp, setPropThrottled, installationId,
 }: {
-  type: string; isRoot: boolean; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
+  type: string; isRoot: boolean; inCarousel: boolean; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
   setPropThrottled: (key: string, value: unknown) => void; installationId: string;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
@@ -179,7 +195,7 @@ function RegistryFields({
         // is left out entirely, not shown disabled — e.g. `countdown.expiredMessage` only appears once
         // `expiredBehavior` is actually `show_message`. The sibling being checked is always a required
         // field (present on every node of this type), so reading it directly off `props` is exact.
-        const groupFields = fields.filter((f) => f.group === group && (isRoot || !f.rootOnly) && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
+        const groupFields = fields.filter((f) => f.group === group && (isRoot || !f.rootOnly) && !(inCarousel && f.notInCarousel) && (!f.visibleIf || f.visibleIf(props)) && (!f.visibleWhen || props[f.visibleWhen.key] === f.visibleWhen.equals));
         if (groupFields.length === 0) return null;
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
@@ -363,6 +379,7 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
         isCanvas: node.data.isCanvas,
         childCount: node.data.nodes?.length ?? 0,
         props: node.data.props as Record<string, unknown>,
+        inCarousel: (state.nodes[node.data.parent ?? '']?.data.custom as { msType?: string } | undefined)?.msType === 'carousel',
       },
     };
   });
@@ -437,7 +454,7 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
       {hasRegistryEntry ? (
         <RegistryFields
           key={`fields-${selected.id}`} // what is half typed for one component must not turn up in the next one
-          type={selected.type} isRoot={isRoot} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
+          type={selected.type} isRoot={isRoot} inCarousel={selected.inCarousel} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
           installationId={installationId}
         />
       ) : (

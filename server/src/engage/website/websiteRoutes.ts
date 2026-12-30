@@ -48,6 +48,7 @@ import { handleWebsiteVisitor } from './visitors.js';
 import { createSiteKey, revokeSiteKey, rotateSiteKey } from './siteKeys.js';
 import { checkVerification, issueChallenge, listChecks } from './verification.js';
 import { listWebsiteAssets, uploadWebsiteAsset } from './assets.js';
+import { checkVideo } from './videoCheck.js';
 import '../types.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -708,6 +709,15 @@ websiteAdminRouter.post('/installations/:id/assets', requireEngageUser, requireE
     if (!req.file) throw new WebsiteError(400, 'No file uploaded', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.status(201).json(await uploadWebsiteAsset(req.engageUser!.organizationId, req.params.id!, { buffer: req.file.buffer }));
+  });
+});
+
+// PX-16: a video or GIF for the background of a pop-up is hosted by the shop. This only looks at the file.
+websiteAdminRouter.post('/installations/:id/video-check', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid request', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await checkVideo(req.engageUser!.organizationId, req.params.id!, (req.body as { url?: unknown } | undefined)?.url));
   });
 });
 
