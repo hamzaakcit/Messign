@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-30 · The pop-up editor, looked at properly (PX-19)
+- **Done:** the editor was used by hand in a real browser, and the pop-ups were opened as a visitor. 23 problems, each one seen, are in `docs/quality/popup-editor-audit-px19.md`. No editor code changed.
+- **Worst:** a sign-up form built by hand saves no answers; two text fields keep only the last answer; an Image without a picture hides the whole pop-up; the first content of a multi-step pop-up is never shown; changes to a live pop-up do not go live and nothing says so.
+- **Not affected:** pop-ups from templates or made by AI send their forms correctly.
+- **Next:** the owner chooses what to fix first. The fixes start after PR 261 (PX-15), which changes the same files.
+- **Blockers:** none.
+
 ## 2026-12-29 · A cart reminder by push (PX-10, first part)
 - **Why:** a subscriber who leaves a full cart is the one a notification helps most, and the email reminder reaches only customers the shop sends us.
 - **Done (ADR-059):** Website → Push has a **Cart reminder** next to the welcome push: one switch, a text, and how long to wait. The wait counts from the visitor's last visit. An order or an emptied cart cancels it, also when it already waits for the morning. Journeys has the same start, "A subscriber leaves a cart on the website", for more than one push.
