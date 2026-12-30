@@ -43,7 +43,7 @@ export function LiveProblems({ document, format, variant }: {
       <ul className="space-y-1.5">
         {found.map((a) => <li key={`${a.id}-${a.nodeId}`} data-testid={`live-problem-${a.id}`}><span className="font-medium">{a.title}</span><span className="text-app-muted">. {a.text}</span></li>)}
       </ul>
-      <p className="text-xs text-app-muted">Correct it with “Edit design” under A/B test variants, then press “Publish latest edits”.</p>
+      <p className="text-xs text-app-muted">Correct it with “Edit design” under A/B test variants, then press “Publish changes”.</p>
     </div>
   );
 }

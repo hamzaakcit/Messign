@@ -142,4 +142,45 @@ test('a form, an image and steps built by hand do for a visitor what the editor 
   await shop.getByRole('dialog').getByRole('button', { name: 'Button' }).click();
   await expect(shop.getByRole('dialog').getByText('Text', { exact: true })).toBeVisible();
   await pause(steps);
+
+  // Changing a live pop-up: visitors keep the published version until "Publish changes", and the app says so everywhere.
+  const heading = async (words: string) => {
+    await page.getByTestId('tab-layers').click();
+    await page.locator('[data-testid^=layer-label-]').filter({ hasText: 'Heading' }).click();
+    await page.getByTestId('prop-heading-text').fill(words);
+    await page.getByTestId('tab-components').click();
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+  };
+  const offer = await build(page, 'Offer', null, async () => { await add(page, 'heading', 'button'); await heading('Ten percent'); });
+  await goLive(page);
+  const sees = async (words: string) => { const at = await visit(browser, siteKey); await expect(at.getByRole('dialog').getByRole('heading')).toHaveText(words); await at.context().close(); };
+  await sees('Ten percent'); // and on without a reload: the editor opens what was just published
+  await expect(page.getByTestId(`popup-row-${offer}`)).toBeVisible();
+  await expect(page.getByTestId(`popup-waiting-${offer}`)).toHaveCount(0);
+  await page.getByTestId(`popup-row-${offer}`).click();
+  await expect(page.getByTestId('editor-toolbar')).toBeVisible();
+  await expect(page.getByTestId('editor-live-changes')).toHaveCount(0);
+  await heading('Twenty percent');
+  await expect(page.getByTestId('editor-live-changes')).toContainText('Visitors still see the version you published');
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-waiting.png') });
+  await sees('Ten percent');
+  await page.getByTestId('toolbar-exit').click();
+  await expect(page.getByTestId(`popup-waiting-${offer}`)).toBeVisible();
+  await page.getByTestId(`popup-results-open-${offer}`).click();
+  await expect(page.locator('[data-testid^=popup-waiting-changes-]')).toBeVisible();
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-results.png') });
+  await page.getByTestId(`popup-row-${offer}`).click();
+  await page.getByTestId('editor-publish-changes').click();
+  await expect(page.getByTestId('editor-live-changes')).toContainText('Published.');
+  await sees('Twenty percent');
+  // Changed again, then changed back: nothing waits.
+  await heading('Thirty percent');
+  await expect(page.getByTestId('editor-publish-changes')).toBeVisible();
+  await heading('Twenty percent');
+  await expect(page.getByTestId('editor-publish-changes')).toHaveCount(0);
+  await page.getByTestId('toolbar-exit').click();
+  await expect(page.getByTestId(`popup-row-${offer}`)).toBeVisible();
+  await expect(page.getByTestId(`popup-waiting-${offer}`)).toHaveCount(0);
+  await pause(offer);
 });
