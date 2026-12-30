@@ -10,6 +10,7 @@ import { CAMPAIGN_FORMAT_LABELS } from './FormatCanvas';
 import { TemplateGallery } from './TemplateGallery';
 import { PopupAiForm } from './PopupAiForm';
 import { CampaignResults } from './CampaignResults';
+import { waitingToPublish } from './liveChanges';
 import { startingFrequency } from './PopupDisplaySettings';
 import { PopupAnalyticsSummary } from './PopupAnalyticsSummary';
 
@@ -94,6 +95,9 @@ function CampaignRow({ campaign, onOpen, onResults }: { campaign: PopupCampaign;
         <span onClick={(e) => e.stopPropagation()}>
           <Button onClick={onResults} testId={`popup-results-open-${campaign.id}`}>Results</Button>
         </span>
+        {waitingToPublish(campaign).length > 0 && (
+          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700" data-testid={`popup-waiting-${campaign.id}`}>Changes not live</span>
+        )}
         <StatusChip status={campaign.status} />
       </div>
     </div>
@@ -152,6 +156,13 @@ export function WebsitePopups({ installation, onDirtyChange }: {
     void qc.invalidateQueries({ queryKey: listKey });
     setEditingId(campaign.id);
   }
+  /** The editor keeps what it was opened with, so it must not open with the copy from last time: publishing from Results
+   * replaces the draft, and the first save of an old copy would be refused as someone else's change. */
+  function openEditor(id: string, variantId?: string): void {
+    qc.removeQueries({ queryKey: [...listKey, id], exact: true });
+    setEditingVariantId(variantId);
+    setEditingId(id);
+  }
   function exitEditor(): void {
     setEditingId(null);
     setEditingVariantId(undefined);
@@ -207,7 +218,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
         return campaign ? (
           <CampaignResults
             installation={installation} campaign={campaign} onClose={() => setResultsId(null)}
-            onEditVariant={(variantId) => { setResultsId(null); setEditingVariantId(variantId); setEditingId(campaign.id); }}
+            onEditVariant={(variantId) => { setResultsId(null); openEditor(campaign.id, variantId); }}
           />
         ) : null;
       })()}
@@ -229,7 +240,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
       {!list.isPending && !list.isError && list.data!.length > 0 && (
         <div className="space-y-2">
           {list.data!.map((campaign) => (
-            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => setEditingId(campaign.id)} onResults={() => setResultsId(campaign.id)} />
+            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => openEditor(campaign.id)} onResults={() => setResultsId(campaign.id)} />
           ))}
         </div>
       )}

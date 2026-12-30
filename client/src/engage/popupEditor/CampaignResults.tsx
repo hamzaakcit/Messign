@@ -8,6 +8,7 @@ import {
   type EmailPermission, type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
 import { DesignAdvice, LiveProblems } from './DesignAdvice';
+import { PUBLISHED_TEXT, hasChanges, shownWhen, waitingText, waitingToPublish } from './liveChanges';
 import { PopupDisplaySettings } from './PopupDisplaySettings';
 import { SignupCodeCard } from './SignupCodeCard';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
@@ -93,6 +94,33 @@ function ScheduleForm({ installation, campaign, onDone }: {
   );
 }
 
+/** Saved changes visitors do not get yet, at the top of Results, where the state of the campaign is (PX-19, A5). */
+function WaitingChanges({ installation, campaign }: { installation: WebsiteInstallation; campaign: PopupCampaign }): JSX.Element | null {
+  const qc = useQueryClient();
+  const publish = useMutation({
+    mutationFn: (variantId: string) => publishPopupDraft(installation.id, campaign.id, variantId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['engage', 'website', 'popup-campaigns', installation.id] }),
+  });
+  const shown = shownWhen(campaign);
+  const waiting = waitingToPublish(campaign);
+  if (shown === null) return null;
+  return (
+    <>
+      <p role="status" className="text-sm text-app-text" data-testid="popup-published">{publish.isSuccess && waiting.length === 0 && PUBLISHED_TEXT[shown]}</p>
+      {waiting.map((v) => (
+        <div key={v.id} className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3" data-testid={`popup-waiting-changes-${v.id}`}>
+          <p className="text-sm text-app-text">{waitingText(shown, v.current!.publishedAt, campaign.variants.length > 1 ? v.name : undefined)}</p>
+          <DesignAdvice document={v.draft.designDocument} format={v.draft.format} />
+          <Button kind="primary" onClick={() => publish.mutate(v.id)} disabled={publish.isPending} testId={`popup-publish-changes-${v.id}`}>
+            {publish.isPending && publish.variables === v.id ? 'Publishing…' : 'Publish changes'}
+          </Button>
+        </div>
+      ))}
+      <ErrorLine error={publish.error} />
+    </>
+  );
+}
+
 function CampaignLifecycle({ installation, campaign }: { installation: WebsiteInstallation; campaign: PopupCampaign }): JSX.Element {
   const qc = useQueryClient();
   const [scheduling, setScheduling] = useState(false);
@@ -141,6 +169,7 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
         <LiveProblems key={v.id} document={v.current!.designDocument} format={v.current!.format} variant={campaign.variants.length > 1 ? v.name : undefined} />
       ))}
       {campaign.status === 'paused' && <p className="text-sm text-app-text">Paused.</p>}
+      <WaitingChanges installation={installation} campaign={campaign} />
 
       <ErrorLine error={activateNow.error ?? pause.error ?? cancelSchedule.error ?? preview.error} />
       <div className="flex flex-wrap gap-2">
@@ -232,7 +261,8 @@ function VariantRow({ installation, campaign, variant, stats, better, onEditDesi
   });
 
   const weightChanged = weight !== String(variant.trafficWeight);
-  const hasUnpublishedEdits = variant.current === null || variant.draft.id !== variant.current.id;
+  // What visitors get has its own notice at the top (WaitingChanges). This one is for a variant nobody gets at the moment.
+  const canPublish = variant.current === null || (hasChanges(variant) && !waitingToPublish(campaign).includes(variant));
 
   return (
     <div className="space-y-2 rounded-md border border-app-border p-3" data-testid={`popup-variant-${variant.id}`}>
@@ -267,9 +297,9 @@ function VariantRow({ installation, campaign, variant, stats, better, onEditDesi
         <Button onClick={() => saveWeight.mutate()} disabled={!weightChanged || saveWeight.isPending} testId={`popup-variant-weight-save-${variant.id}`}>
           {saveWeight.isPending ? 'Saving…' : 'Save weight'}
         </Button>
-        {hasUnpublishedEdits && (
+        {canPublish && (
           <Button onClick={() => publish.mutate()} disabled={publish.isPending} testId={`popup-variant-publish-${variant.id}`}>
-            {publish.isPending ? 'Publishing…' : 'Publish latest edits'}
+            {publish.isPending ? 'Publishing…' : variant.current === null ? 'Publish' : 'Publish changes'}
           </Button>
         )}
         {variant.status === 'running' && !variant.isWinner && (
@@ -288,7 +318,7 @@ function VariantRow({ installation, campaign, variant, stats, better, onEditDesi
           </Button>
         )}
       </div>
-      {hasUnpublishedEdits && campaign.variants.length > 1 && <DesignAdvice document={variant.draft.designDocument} format={variant.draft.format} />}
+      {canPublish && campaign.variants.length > 1 && <DesignAdvice document={variant.draft.designDocument} format={variant.draft.format} />}
 
       {confirmingWinner && (
         <div role="group" aria-labelledby={`winner-title-${variant.id}`} className="space-y-2 rounded-md border border-primary-500/40 bg-primary-500/5 p-3">
