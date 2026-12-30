@@ -7,7 +7,7 @@ import {
   unschedulePopupCampaign, updatePopupVariant,
   type EmailPermission, type PopupCampaign, type PopupVariant, type PopupVariantStats, type WebsiteInstallation,
 } from '../websiteApi';
-import { DesignAdvice } from './DesignAdvice';
+import { DesignAdvice, LiveProblems } from './DesignAdvice';
 import { PopupDisplaySettings } from './PopupDisplaySettings';
 import { SignupCodeCard } from './SignupCodeCard';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
@@ -137,6 +137,9 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
         </p>
       )}
       {campaign.status === 'active' && <p className="text-sm text-app-text">Live now.</p>}
+      {campaign.status === 'active' && campaign.variants.filter((v) => v.status === 'running' && v.current).map((v) => (
+        <LiveProblems key={v.id} document={v.current!.designDocument} format={v.current!.format} variant={campaign.variants.length > 1 ? v.name : undefined} />
+      ))}
       {campaign.status === 'paused' && <p className="text-sm text-app-text">Paused.</p>}
 
       <ErrorLine error={activateNow.error ?? pause.error ?? cancelSchedule.error ?? preview.error} />

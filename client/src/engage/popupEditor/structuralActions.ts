@@ -1,6 +1,7 @@
 import { ROOT_NODE, type Node, type NodeHelpersType, type NodeTree, type useEditor } from '@craftjs/core';
 import { CRAFT_RESOLVER } from './craftComponents.js';
 import { generateNodeId } from './componentLibrary.js';
+import { freeFieldName } from './insertDefaults.js';
 
 type EditorQuery = ReturnType<typeof useEditor>['query'];
 type EditorActions = ReturnType<typeof useEditor>['actions'];
@@ -26,6 +27,13 @@ type EditorActions = ReturnType<typeof useEditor>['actions'];
  * two rules/actions modules isn't worth it for one three-line accessor. */
 function schemaTypeOf(node: Node): string {
   return String((node.data.custom as { msType?: string } | undefined)?.msType ?? '');
+}
+
+function ownName(props: Record<string, unknown>, taken: Set<string>): Record<string, unknown> {
+  if (typeof props.name !== 'string') return props;
+  const name = freeFieldName(props.name, taken);
+  taken.add(name);
+  return { ...props, name };
 }
 
 /**
@@ -54,6 +62,8 @@ export function cloneSubtree(helpers: NodeHelpersType, rootId: string): NodeTree
   };
   collect(rootId);
 
+  // A copied field gets a name of its own, or its answer would replace that of the original.
+  const taken = new Set([ROOT_NODE, ...helpers(ROOT_NODE).descendants(true)].map((id) => helpers(id).get().data.props.name as unknown).filter((n): n is string => typeof n === 'string'));
   const nodes: NodeTree['nodes'] = {};
   for (const [oldId, original] of originals) {
     const newId = idMap.get(oldId)!;
@@ -68,6 +78,7 @@ export function cloneSubtree(helpers: NodeHelpersType, rootId: string): NodeTree
       data: {
         ...original.data,
         type: component,
+        props: ownName(original.data.props, taken),
         custom: { ...originalCustom, msId: newId, msType },
         parent: newParentId,
         nodes: original.data.nodes.map((childId) => idMap.get(childId)!),

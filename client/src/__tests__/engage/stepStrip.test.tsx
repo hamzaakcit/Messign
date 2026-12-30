@@ -1,4 +1,4 @@
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { Editor, Frame, useEditor, type SerializedNodes, type EditorStore } from '@craftjs/core';
 import { CRAFT_RESOLVER } from '../../engage/popupEditor/craftComponents.js';
 import { popupDocumentToCraftNodes } from '../../engage/popupEditor/craftSchema.js';
@@ -194,5 +194,36 @@ describe('StepStrip canvas isolation (8D.5E)', () => {
     await waitFor(() => expect(screen.getByTestId('step-body-s2')).toHaveAttribute('data-isolated', 'false'));
     expect(screen.getByTestId('layer-label-s1')).toBeInTheDocument();
     expect(screen.getByTestId('layer-label-s2')).toBeInTheDocument();
+  });
+
+  it('the first "Add step" makes what is already there Step 1, and one undo takes it back (PX-19)', async () => {
+    const { query, actions } = await mount(stepRoot([
+      { id: 'h1', type: 'heading', props: { text: 'Merhaba', level: 2 } }, { id: 'b1', type: 'button', props: { label: 'Devam', action: { type: 'next_step' } } },
+    ]));
+    fireEvent.click(await screen.findByTestId('step-strip-add'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(2));
+    const [first, second] = query.node('ROOT').get().data.nodes;
+    expect(query.node(first!).get().data.nodes).toEqual(['h1', 'b1']);
+    expect(query.node(second!).get().data.nodes).toEqual([]);
+    expect(query.getEvent('selected').first()).toBe(second);
+    act(() => actions.history.undo());
+    await waitFor(() => expect(query.node('ROOT').get().data.nodes).toEqual(['h1', 'b1']));
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+  });
+
+  it('an empty pop-up gets one step', async () => {
+    await mount(stepRoot([]));
+    fireEvent.click(await screen.findByTestId('step-strip-add'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1));
+  });
+
+  it('shows another step when adding the open one is undone, not an empty window', async () => {
+    const { actions } = await mount(stepRoot([{ id: 's1', type: 'step', props: { title: 'Step' }, children: [{ id: 'h1', type: 'heading', props: { text: 'Merhaba', level: 2 } }] }]));
+    expect(await screen.findByText('Merhaba')).toBeVisible();
+    fireEvent.click(screen.getByTestId('step-strip-add'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(2));
+    act(() => actions.history.undo());
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId('step-strip-tab-s1')).toHaveAttribute('aria-selected', 'true'));
   });
 });

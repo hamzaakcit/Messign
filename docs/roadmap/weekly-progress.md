@@ -2,6 +2,20 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-30 · Pop-ups built by hand no longer lose answers (PX-19, A1 to A4)
+- **Why:** the app said "Live now" while a hand-built form saved nothing, two fields kept one answer, an image without a picture hid the whole pop-up, and the first content of a multi-step pop-up was never shown.
+- **Done:** a new button sends the answers when nothing else does; every field has its own name; the website script leaves out a missing picture instead of the pop-up; the first "Add step" takes along what is there.
+- **Pop-ups made before** are not changed. The design check names these problems in the editor and before publishing, and Results shows them for a live pop-up.
+- **Tested** by building the pop-ups in a real browser and opening them as a visitor with the real script. 23 rules broken on purpose were all noticed.
+- **Not covered:** see "Still possible" in `docs/quality/popup-editor-audit-px19.md`.
+- **Next:** A5 (changes to a live pop-up do not go live, and nothing says so), then B1 to B4.
+- **Owner step:** none. No migration.
+
+## 2026-12-30 · The pop-up editor, looked at properly (PX-19)
+- **Done:** the editor was used by hand in a real browser, and the pop-ups were opened as a visitor. 23 problems, each one seen, are in `docs/quality/popup-editor-audit-px19.md`.
+- **Not affected:** pop-ups from templates or made by AI send their forms correctly.
+- **Next:** the fixes, worst first (above).
+
 ## 2026-12-30 · Pop-ups with AI: questions instead of an empty field, and one piece at a time (PX-15)
 - **Why:** the result depended on how well a marketer writes a description, every change touched the whole design, and nobody looked it over before it went live.
 - **Done (ADR-060):** a few questions write the description, with Turkish shopping days; free text stays. AI can rewrite only the headline, a text or the button, and the server refuses the change if anything else moved. Another picture needs no AI. Every step can be opened again. In the editor: "Rewrite with AI", a design check and the versions published before. "Surprise me" gives three ideas. Drafts can take the tone of pop-ups the shop published, without their offers.

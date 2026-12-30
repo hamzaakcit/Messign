@@ -7,6 +7,7 @@ import {
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, generateNodeId, type LibraryItem } from './componentLibrary';
 import { CRAFT_RESOLVER } from './craftComponents';
 import { canInsertComponentType } from './structuralRules';
+import { startingProps } from './insertDefaults';
 
 /**
  * The component library (Phase 8D.2, requirement §3): searchable, categorized, with both drag-from-library
@@ -35,7 +36,7 @@ function freshNode(query: ReturnType<typeof useEditor>['query'], item: LibraryIt
     id,
     data: {
       type: component,
-      props: item.defaultProps,
+      props: startingProps(item.type, item.defaultProps, query.getState().nodes),
       isCanvas: item.isCanvas,
       custom: { msId: id, msType: item.type },
     },
@@ -115,7 +116,11 @@ function CategorySection({ category, items, query: q, onInsert }: {
   );
 }
 
-export function ComponentLibraryPanel({ targetContainerId }: { targetContainerId: string }): JSX.Element {
+export function ComponentLibraryPanel({ targetContainerId, onAddStep }: {
+  targetContainerId: string;
+  /** In a multi-step pop-up a step always goes next to the others, never inside the one that is open. */
+  onAddStep?: () => void;
+}): JSX.Element {
   const { query, actions } = useEditor();
   const [search, setSearch] = useState('');
   const byCategory = useMemo(() => {
@@ -125,6 +130,7 @@ export function ComponentLibraryPanel({ targetContainerId }: { targetContainerId
   }, []);
 
   function onInsert(item: LibraryItem): void {
+    if (item.type === 'step' && onAddStep) { onAddStep(); return; }
     const id = insertComponent(query, actions, item, targetContainerId);
     if (id) actions.selectNode(id);
   }

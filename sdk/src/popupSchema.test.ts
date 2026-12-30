@@ -46,6 +46,11 @@ describe('parsePopupDesignDocument', () => {
     expect(parsePopupDesignDocument(withRoot([{ id: 'i1', type: 'image', props: { src: 'data:text/html,x', alt: 'x' } }]))).toBeNull();
   });
 
+  it('accepts an image without a picture, so that it does not hide the rest of the pop-up (PX-19)', () => {
+    expect(parsePopupDesignDocument(withRoot([{ id: 'i1', type: 'image', props: { src: '', alt: '' } }]))).not.toBeNull();
+    expect(parsePopupDesignDocument(withRoot([{ id: 'i1', type: 'image', props: { src: ' ', alt: '' } }]))).toBeNull();
+  });
+
   it('accepts a non-open_url action untouched (close, next_step, previous_step, submit_form)', () => {
     for (const type of ['close', 'next_step', 'previous_step', 'submit_form']) {
       const doc = withRoot([{ id: 'b1', type: 'button', props: { label: 'Go', action: { type } } }]);

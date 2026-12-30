@@ -14,9 +14,10 @@ import { DesignAdvice } from './DesignAdvice';
 import { EarlierVersions } from './EarlierVersions';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, languageOf, type EditorViewport } from './FormatCanvas';
 import { StepStrip } from './StepStrip';
-import { StepIsolationProvider } from './stepIsolation';
+import { addStep } from './addStep';
+import { StepIsolationProvider, useStepIsolation } from './stepIsolation';
 import { PopupPreview } from './PopupPreview';
-import { getPopupCampaign, savePopupDraft, type PopupCampaign, type PopupVersion, type WebsiteInstallation } from '../websiteApi';
+import { getPopupCampaign, savePopupDraft, type PopupCampaign, type PopupFormat, type PopupVersion, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 import { useEditorKeyboardShortcuts } from './editorKeyboardShortcuts';
 import { capHistoryEntries } from './editorHistory';
@@ -267,7 +268,15 @@ function RecoveryBanner({ savedAt, onRestore, onDiscard }: { savedAt: string; on
   );
 }
 
-function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.Element {
+function LeftSidebar({ targetContainerId, format, schemaVersion }: { targetContainerId: string; format: PopupFormat; schemaVersion: string }): JSX.Element {
+  const { query, actions } = useEditor();
+  const { activeStepId, setActiveStepId } = useStepIsolation();
+  // In a multi-step pop-up visitors see only what is in a step, so what would land next to the steps goes into the open one.
+  const target = format === 'multi_step' && targetContainerId === CRAFT_ROOT_ID && activeStepId && query.getState().nodes[activeStepId] ? activeStepId : targetContainerId;
+  function onAddStep(): void {
+    const id = addStep(query, actions, schemaVersion);
+    if (id) { actions.selectNode(id); setActiveStepId(id); }
+  }
   const [tab, setTab] = useState<'components' | 'layers'>('components');
   return (
     <div className="flex w-72 shrink-0 flex-col border-r border-app-border bg-app-card">
@@ -288,7 +297,7 @@ function LeftSidebar({ targetContainerId }: { targetContainerId: string }): JSX.
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-2">
-        {tab === 'components' ? <ComponentLibraryPanel targetContainerId={targetContainerId} /> : <LayersPanel />}
+        {tab === 'components' ? <ComponentLibraryPanel targetContainerId={target} onAddStep={format === 'multi_step' ? onAddStep : undefined} /> : <LayersPanel />}
       </div>
     </div>
   );
@@ -650,9 +659,9 @@ function EditorInner({
       {saveState === 'conflict' && <ConflictBanner onReload={reloadLatestDraft} />}
       {save.isError && saveState !== 'conflict' && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
       <StepIsolationProvider>
-        <StepStrip format={draft.format} />
+        <StepStrip format={draft.format} schemaVersion={schemaVersion} />
         <div className="flex min-h-0 flex-1">
-          <LeftSidebar targetContainerId={targetContainerId} />
+          <LeftSidebar targetContainerId={targetContainerId} format={draft.format} schemaVersion={schemaVersion} />
           <div className="min-w-0 flex-1" data-testid="editor-canvas">
             <FormatCanvas format={draft.format} viewport={viewport} language={languageOf(draft.designDocument)} rootProps={nodes.ROOT?.data.props}>
               <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />

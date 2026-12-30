@@ -31,8 +31,8 @@ export const LEAF_TYPES = new Set([
   'divider', 'spacer', 'countdown', 'coupon_code', 'close_button', 'consent_checkbox', 'email_permission',
 ]);
 export const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step']);
-const MAX_NODES = 300;
-const MAX_DEPTH = 10;
+export const MAX_NODES = 300;
+export const MAX_DEPTH = 10;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -59,7 +59,8 @@ export function isSafeImageSrc(value: unknown): value is string {
  * props can hold) — by field shape rather than by node type, so a future component reusing the same
  * `action`/`src` convention is covered without this function needing to change. */
 function hasUnsafeUrl(props: Record<string, unknown>): boolean {
-  if ('src' in props && !isSafeImageSrc(props.src)) return true;
+  // No picture chosen yet: the renderer leaves that one image out. It must not hide the rest of the pop-up (PX-19).
+  if ('src' in props && props.src !== '' && !isSafeImageSrc(props.src)) return true;
   for (const value of Object.values(props)) {
     if (isPlainObject(value) && value.type === 'open_url' && !isSafeHttpUrl(value.url)) return true;
   }

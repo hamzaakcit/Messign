@@ -253,6 +253,22 @@ describe('CampaignResults', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/pause'))).toBe(true));
   });
 
+  it('says what is wrong with a pop-up visitors see now, and nothing about one that is right or a matter of taste (PX-19)', async () => {
+    mockApi((url, method) => statsAndLeadsOk(url, method) ?? json({}, 404));
+    const live = (action: string, text = 'OK') => {
+      const base = campaignWith({ status: 'active' });
+      const fields = [{ id: 'f', type: 'email_field', props: { name: 'email', label: 'Email' } }, { id: 'b', type: 'button', props: { label: text, action: { type: action } } }];
+      const current = { ...base.draft, designDocument: { schemaVersion: 'popup-v1', root: { id: 'root', type: 'container', props: {}, children: fields } } };
+      return { ...base, variants: base.variants.map((v) => ({ ...v, current })) } as unknown as PopupCampaign;
+    };
+    const { unmount } = render_(live('close'));
+    expect(await screen.findByTestId('live-problem-not_sent')).toHaveTextContent('Answers are not saved');
+    unmount();
+    render_(live('submit_form', 'A button with far too many words on it to be read')); // long, and no way to close: advice only
+    expect(await screen.findByText('Live now.')).toBeInTheDocument();
+    expect(screen.queryByTestId('popup-live-problems')).toBeNull();
+  });
+
   it('a paused campaign can resume now or reschedule', async () => {
     mockApi((url, method) => statsAndLeadsOk(url, method)
       ?? (method === 'POST' && url.endsWith(`/popup-campaigns/${CAMPAIGN}/activate`) ? json({}) : undefined)

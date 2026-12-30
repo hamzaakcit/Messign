@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
 import type { PopupFormat } from '../websiteApi';
-import { checkDesign } from './designCheck';
+import { SERIOUS, checkDesign } from './designCheck';
 
 /** What the design check found (PX-15). Advice only: nothing here stops a person from saving or publishing. */
 export function DesignAdvice({ document, format, onSelect }: {
@@ -25,6 +25,25 @@ export function DesignAdvice({ document, format, onSelect }: {
         ))}
       </ul>
       <p className="text-xs text-app-muted">This is advice. You can publish the pop-up as it is.</p>
+    </div>
+  );
+}
+
+/** For a pop-up visitors can see now: only what costs the shop answers or hides something, and nothing when all is well. */
+export function LiveProblems({ document, format, variant }: {
+  document: PopupDesignDocument; format: PopupFormat;
+  /** Its name, when the pop-up has more than one. */
+  variant?: string;
+}): JSX.Element | null {
+  const found = useMemo(() => checkDesign(document, format).filter((a) => SERIOUS.has(a.id)), [document, format]);
+  if (found.length === 0) return null;
+  return (
+    <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-app-text" role="status" data-testid="popup-live-problems">
+      <p className="font-medium">Visitors see {variant ? `“${variant}”` : 'this pop-up'} now, and something is wrong with it</p>
+      <ul className="space-y-1.5">
+        {found.map((a) => <li key={`${a.id}-${a.nodeId}`} data-testid={`live-problem-${a.id}`}><span className="font-medium">{a.title}</span><span className="text-app-muted">. {a.text}</span></li>)}
+      </ul>
+      <p className="text-xs text-app-muted">Correct it with “Edit design” under A/B test variants, then press “Publish latest edits”.</p>
     </div>
   );
 }

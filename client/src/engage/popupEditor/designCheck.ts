@@ -1,6 +1,7 @@
 import { popupLook } from '../../../../sdk/src/popupLook.js';
 import type { PopupDesignDocument, PopupNode } from '../../../../sdk/src/popupSchema.js';
 import type { PopupFormat } from '../websiteApi';
+import { ANSWER_TYPES } from './insertDefaults';
 
 /**
  * A look over a design before it goes live (PX-15, ADR-060): plain rules, no AI and no cost. It only ever gives advice.
@@ -8,7 +9,9 @@ import type { PopupFormat } from '../websiteApi';
  * skip the right ones.
  */
 
-export type CheckId = 'contrast' | 'long_heading' | 'long_text' | 'long_button' | 'no_button' | 'pale_button' | 'no_close' | 'countdown_over' | 'empty';
+export type CheckId = 'not_sent' | 'same_name' | 'no_picture' | 'outside_steps' | 'sent_early' | 'contrast' | 'long_heading' | 'long_text' | 'long_button' | 'no_button' | 'pale_button' | 'no_close' | 'countdown_over' | 'empty';
+/** Not a matter of taste: visitors miss something, or their answers are lost. Also shown for a pop-up that is live. */
+export const SERIOUS = new Set<CheckId>(['not_sent', 'same_name', 'no_picture', 'outside_steps', 'sent_early']);
 export interface Advice { id: CheckId; nodeId: string; title: string; text: string }
 
 const HEADING_MAX = 60;
@@ -96,6 +99,7 @@ export function checkDesign(document: PopupDesignDocument, format: PopupFormat, 
     const inside: Surroundings = node === root ? around : { ...around, ...(grounds ? { grounds } : {}), ...(node.type === 'container' && hex(p.color) ? { color: hex(p.color)! } : {}) };
     for (const child of node.children ?? []) walk(child, inside);
   };
+  checkAnswersAndSteps(root, format, add);
   walk(root, start);
 
   if (!root.children?.length) { add('empty', root.id, 'Nothing in it yet', 'The design is empty, so visitors would see an empty window.'); return found; }
@@ -104,6 +108,42 @@ export function checkDesign(document: PopupDesignDocument, format: PopupFormat, 
 }
 
 const all = (node: PopupNode): PopupNode[] => [node, ...(node.children ?? []).flatMap(all)];
+
+type Add = (id: CheckId, nodeId: string, title: string, text: string) => void;
+
+function checkAnswersAndSteps(root: PopupNode, format: PopupFormat, add: Add): void {
+  const steps = format === 'multi_step' ? (root.children ?? []).filter((n) => n.type === 'step') : [];
+  const outside = steps.length > 0 ? (root.children ?? []).filter((n) => n.type !== 'step') : [];
+  if (outside.length > 0) add('outside_steps', outside[0]!.id, 'Not shown to visitors', `${outside.length === 1 ? 'One part is' : `${outside.length} parts are`} in no step, and visitors see only the steps. Drag ${outside.length === 1 ? 'it' : 'them'} into a step in Layers.`);
+
+  const nodes = all(root);
+  const fields = nodes.filter((n) => ANSWER_TYPES.has(n.type));
+  const buttons = nodes.filter((n) => n.type === 'button');
+  // As the website script does it: a button sends the form it is in or, in no form, everything. The last step sends all steps.
+  const sending = (part: PopupNode): boolean => all(part).some((n) => n.type === 'button' && (n.props.action as { type?: unknown } | undefined)?.type === 'submit_form');
+  const forms = nodes.filter((n) => n.type === 'form');
+  const inForms = new Set(forms.flatMap(all));
+  const sendsAll = steps.length > 0 ? sending(root) : buttons.some((b) => !inForms.has(b) && sending(b));
+  const lost = sendsAll ? undefined : fields.find((f) => !forms.some((form) => all(form).includes(f) && sending(form)));
+  // Without any button there is other advice below: a form with one field can still be sent with the Enter key.
+  if (lost && buttons.length > 0) add('not_sent', buttons[0]!.id, 'Answers are not saved', 'No button sends what visitors fill in, so it is lost. Select the button and choose “Submit form” under “When clicked”.');
+
+  // Sending ends the pop-up. A step before the last one that offers no way on hides all that follow.
+  const action = (n: PopupNode): unknown => (n.type === 'button' ? (n.props.action as { type?: unknown } | undefined)?.type : undefined);
+  const early = steps.slice(0, -1).find((step) => sending(step) && !all(step).some((n) => action(n) === 'next_step'));
+  if (early) add('sent_early', all(early).find((n) => action(n) === 'submit_form')!.id, 'The next steps are never shown', 'This button sends the answers at once. Choose “Next step” under “When clicked”, and put a “Submit form” button in the last step.');
+
+  const names = new Map<string, PopupNode>();
+  for (const field of fields) {
+    const name = text(field.props.name);
+    if (!name) continue;
+    if (names.has(name)) { add('same_name', field.id, 'One answer replaces another', `Two fields have the field name “${name}”, so only the last answer is saved. Give each field its own name.`); break; }
+    names.set(name, field);
+  }
+
+  const picture = nodes.find((n) => n.type === 'image' && !text(n.props.src));
+  if (picture) add('no_picture', picture.id, 'An image without a picture', 'Visitors do not see it. Choose a picture, or delete it.');
+}
 
 function checkMainButton(root: PopupNode, start: Surroundings, format: PopupFormat, add: (id: CheckId, nodeId: string, title: string, text: string) => void): void {
   const nodes = all(root);

@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { ROOT_NODE, useEditor, type Node } from '@craftjs/core';
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import type { PopupFormat } from '../websiteApi';
-import { LIBRARY_ITEMS } from './componentLibrary';
-import { insertComponent } from './ComponentLibraryPanel';
+import { addStep } from './addStep';
 import { autoLayerName } from './layerNaming';
 import { moveSibling, siblingReorderBounds } from './layerReorder';
 import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
@@ -57,7 +56,6 @@ function stepLabel(node: Node, position: number): string {
 
 const FOCUS_RING = 'focus:outline-none focus:ring-2 focus:ring-primary-500'; // 8D.4G convention (see LayersPanel.tsx's own buttons)
 
-const STEP_LIBRARY_ITEM = LIBRARY_ITEMS.find((item) => item.type === 'step')!;
 
 function StepTab({ id, position, isActive, onActivate }: { id: string; position: number; isActive: boolean; onActivate: () => void }): JSX.Element {
   const { query, actions, node } = useEditor((state) => ({ node: state.nodes[id] as Node | undefined }));
@@ -120,7 +118,7 @@ function StepTab({ id, position, isActive, onActivate }: { id: string; position:
   );
 }
 
-export function StepStrip({ format }: { format: PopupFormat }): JSX.Element | null {
+export function StepStrip({ format, schemaVersion }: { format: PopupFormat; schemaVersion?: string }): JSX.Element | null {
   const { query, actions, root } = useEditor((state) => ({ root: state.nodes[ROOT_NODE] as Node | undefined }));
   const { activeStepId, setActiveStepId } = useStepIsolation();
 
@@ -133,16 +131,15 @@ export function StepStrip({ format }: { format: PopupFormat }): JSX.Element | nu
   // strip isn't shown at all (`firstStepId` is `null` for a non-multi_step format, since `root` only
   // yields root-level steps, and `step` nodes aren't placed there outside `multi_step` authoring).
   useEffect(() => {
-    if (activeStepId === null && firstStepId !== null) setActiveStepId(firstStepId);
+    // Also when the open step is gone, for example because adding it was undone: every other step stays hidden otherwise.
+    if (format === 'multi_step' && (activeStepId === null || !stepIds.includes(activeStepId))) setActiveStepId(firstStepId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStepId, firstStepId]);
+  }, [activeStepId, stepIds.join()]);
 
   if (format !== 'multi_step' || !root) return null;
 
-  function addStep(): void {
-    // Always at the campaign root, regardless of what's currently selected (the acceptance criterion this
-    // checkpoint is built around) — never ComponentLibraryPanel's selection-following `targetContainerId`.
-    const id = insertComponent(query, actions, STEP_LIBRARY_ITEM, ROOT_NODE);
+  function add(): void {
+    const id = addStep(query, actions, schemaVersion);
     if (id) { actions.selectNode(id); setActiveStepId(id); }
   }
 
@@ -164,7 +161,7 @@ export function StepStrip({ format }: { format: PopupFormat }): JSX.Element | nu
       ))}
       <button
         type="button"
-        onClick={addStep}
+        onClick={add}
         aria-label="Add step"
         title="Add step"
         data-testid="step-strip-add"
