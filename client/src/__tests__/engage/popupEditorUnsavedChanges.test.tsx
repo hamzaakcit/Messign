@@ -773,7 +773,8 @@ describe('popup editor: draft recovery (8D.6B)', () => {
     await waitFor(() => expect(readRecoverySnapshot(campaign().id)).not.toBeNull());
 
     fireEvent.click(screen.getByTestId('toolbar-exit'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.getByTestId('popup-discard')).toHaveTextContent('Discard changes'));
+    fireEvent.click(screen.getByTestId('popup-discard'));
     expect(readRecoverySnapshot(campaign().id)).toBeNull();
   });
 });

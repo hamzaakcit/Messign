@@ -238,7 +238,8 @@ describe('leaving the editor (C4)', () => {
     insert('text');
     leave();
     await waitFor(() => expect(api.save).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole('button', { name: 'Leave now' }));
+    expect(screen.getByTestId('popup-discard')).toHaveTextContent('Leave now');
+    fireEvent.click(screen.getByTestId('popup-discard'));
     expect(onExit).toHaveBeenCalledOnce();
     expect(readRecoverySnapshot('camp-1')).not.toBeNull();
   });
