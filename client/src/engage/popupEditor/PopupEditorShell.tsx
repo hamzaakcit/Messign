@@ -17,9 +17,10 @@ import { StepStrip } from './StepStrip';
 import { addStep } from './addStep';
 import { StepIsolationProvider, useStepIsolation } from './stepIsolation';
 import { PopupPreview } from './PopupPreview';
-import { getPopupCampaign, savePopupDraft, type PopupCampaign, type PopupFormat, type PopupVersion, type WebsiteInstallation } from '../websiteApi';
+import { getPopupCampaign, publishPopupDraft, savePopupDraft, type PopupCampaign, type PopupFormat, type PopupVersion, type WebsiteInstallation } from '../websiteApi';
 import { Button, ErrorLine } from '../ui';
 import { useEditorKeyboardShortcuts } from './editorKeyboardShortcuts';
+import { PUBLISHED_TEXT, looksTheSame, shownWhen, waitingText } from './liveChanges';
 import { capHistoryEntries } from './editorHistory';
 import { useDebouncedCallback } from '../../hooks';
 import {
@@ -70,8 +71,9 @@ const FOCUS_RING = 'focus:outline-none focus:ring-2 focus:ring-primary-500';
 const AUTOSAVE_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
 
 function EditorToolbar({
-  installation, campaign, draft, variantName, viewport, onViewport, saveState, retrying, onSave, onExit, dirty, canUndo, canRedo, onUndo, onRedo, onPreview,
+  installation, campaign, draft, variantName, viewport, onViewport, saveState, retrying, onSave, onExit, dirty, canUndo, canRedo, onUndo, onRedo, onPreview, publishing,
 }: {
+  publishing: boolean;
   installation: WebsiteInstallation; campaign: PopupCampaign; draft: PopupVersion; variantName: string | null; viewport: EditorViewport;
   onViewport: (v: EditorViewport) => void; saveState: SaveState; retrying: boolean; onSave: () => void; onExit: () => void; dirty: boolean;
   canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; onPreview: () => void;
@@ -143,7 +145,7 @@ function EditorToolbar({
         <button
           type="button"
           onClick={onSave}
-          disabled={saveState === 'saving'}
+          disabled={saveState === 'saving' || publishing}
           data-testid="toolbar-save"
           className={`flex items-center gap-1.5 rounded-md bg-primary-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60 ${FOCUS_RING}`}
         >
@@ -505,10 +507,11 @@ function EditorInner({
       const stillDirty = stableStringify(current) !== stableStringify(document);
       setDirty(stillDirty);
       setSaveState(stillDirty ? 'idle' : 'saved');
+      const latest = latestRef.current;
       onSaved(
         variantId
-          ? { ...campaign, variants: campaign.variants.map((v) => (v.id === variantId ? { ...v, draft: version } : v)) }
-          : { ...campaign, draft: version },
+          ? { ...latest, variants: latest.variants.map((v) => (v.id === variantId ? { ...v, draft: version } : v)) }
+          : { ...latest, draft: version },
       );
       // Phase 8D.6A: document B (the edit made while A was saving) didn't itself re-run the dirty-check
       // effect below — `nodes` already changed and was handled when the edit happened, back when the
@@ -570,7 +573,7 @@ function EditorInner({
   // re-captures `callbackRef.current` to this render's closure on every render, so by the time the timeout
   // actually fires it already sees whatever `saveState` was current as of the last render before then.
   const triggerAutosave = useDebouncedCallback(() => {
-    if (saveState === 'saving' || saveState === 'conflict') return;
+    if (saveState === 'saving' || saveState === 'conflict' || publishingRef.current) return;
     // Nothing left to save: a manual Save already stored the edit, or it was undone. Saving again would only move the
     // draft's revision, and another tab that had just opened the draft would get a conflict nobody caused.
     if (!dirty) {
@@ -579,6 +582,34 @@ function EditorInner({
     }
     save.mutate();
   }, AUTOSAVE_DEBOUNCE_MS);
+
+  // PX-19, A5: publishing from the editor, for a pop-up that is live, scheduled or paused. `campaign` stays as it was when
+  // the editor opened (see `ackRef`), so what a publish changes is kept here.
+  const latestRef = useRef(campaign);
+  const variantOf = (c: PopupCampaign) => (variantId ? c.variants.find((v) => v.id === variantId) : c.variants.find((v) => v.position === 0));
+  const [published, setPublished] = useState<PopupVersion | null>((variantId ? variantOf(campaign)?.current : campaign.current) ?? null);
+  const publishingRef = useRef(false);
+  const publish = useMutation({
+    // Always saves first: the server publishes the draft it has, and the save makes sure that it is this one. Someone
+    // else's newer draft is a conflict here, and nothing is published.
+    mutationFn: async () => {
+      publishingRef.current = true; // no autosave in between: the draft row is a new one after publishing
+      clearRetry();
+      await save.mutateAsync();
+      return publishPopupDraft(installation.id, campaign.id, variantId);
+    },
+    onSuccess: (fresh) => {
+      const next = draftOf(fresh, variantId);
+      ackRef.current = { revision: next.revision, draftId: next.id };
+      latestRef.current = fresh;
+      setPublished((variantId ? variantOf(fresh)?.current : fresh.current) ?? null);
+      onSaved(fresh);
+    },
+    onSettled: () => {
+      publishingRef.current = false;
+      triggerAutosave(); // an edit made while this ran was not saved yet
+    },
+  });
 
   async function reloadLatestDraft(): Promise<void> {
     // An explicit, confirmed discard of local edits in favor of the server's current draft (ConflictBanner
@@ -619,6 +650,12 @@ function EditorInner({
     () => (nodes[CRAFT_ROOT_ID] ? craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion) : draft.designDocument),
     [nodes], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const reaches = shownWhen(campaign);
+  const shown = reaches !== null && variantOf(campaign)?.status === 'running' ? reaches : null;
+  const publishedDocument = useMemo(
+    () => published && craftNodesToPopupDocument(popupDocumentToCraftNodes(published.designDocument), schemaVersion), [published, schemaVersion],
+  );
+  const waiting = shown !== null && published !== null && !looksTheSame(liveDocument, publishedDocument!);
   function selectByDocumentId(id: string): void {
     const key = id === liveDocument.root.id ? CRAFT_ROOT_ID : Object.keys(nodes).find((k) => ((nodes[k]!.data.custom as { msId?: string }).msId ?? k) === id);
     if (key) actions.selectNode(key);
@@ -629,7 +666,7 @@ function EditorInner({
       <EditorToolbar
         installation={installation} campaign={campaign} draft={draft} variantName={variantName} viewport={viewport} onViewport={onViewport}
         saveState={saveState} retrying={retrying} dirty={dirty} onSave={() => { clearRetry(); save.mutate(); }} onExit={requestExit}
-        canUndo={canUndo} canRedo={canRedo} onUndo={() => actions.history.undo()} onRedo={() => actions.history.redo()}
+        publishing={publish.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={() => actions.history.undo()} onRedo={() => actions.history.redo()}
         onPreview={() => setPreviewDocument(craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion))}
       />
       {previewDocument && (
@@ -657,6 +694,17 @@ function EditorInner({
       )}
       {recovery && <RecoveryBanner savedAt={recovery.savedAt} onRestore={restoreRecovery} onDiscard={discardRecovery} />}
       {saveState === 'conflict' && <ConflictBanner onReload={reloadLatestDraft} />}
+      {shown !== null && (waiting || publish.isSuccess) && (
+        <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-app-border px-4 py-2 ${waiting ? 'bg-amber-500/5' : ''}`} data-testid="editor-live-changes">
+          <p role="status" className="text-sm text-app-text">{waiting ? waitingText(shown, published!.publishedAt) : PUBLISHED_TEXT[shown]}</p>
+          {waiting && (
+            <Button kind="primary" onClick={() => publish.mutate()} disabled={publish.isPending || saveState === 'saving' || saveState === 'conflict'} testId="editor-publish-changes">
+              {publish.isPending ? 'Publishing…' : 'Publish changes'}
+            </Button>
+          )}
+          {!save.isError && <ErrorLine error={publish.error} />}
+        </div>
+      )}
       {save.isError && saveState !== 'conflict' && <div className="border-b border-app-border bg-red-50 px-4 py-2"><ErrorLine error={save.error} /></div>}
       <StepIsolationProvider>
         <StepStrip format={draft.format} schemaVersion={schemaVersion} />

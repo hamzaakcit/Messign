@@ -13,7 +13,16 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not verified:** a real iPhone or Safari (only its engine), a real screen reader, a real shop video.
 - **Not done:** AI background removal and AI pictures. Prices are in ADR-061; the owner decides.
 - **Owner step:** none. No migration, no new setting.
-- **Next:** PX-17 and PX-18 wait for the owner. PX-19: A5 is in another PR, then B1 to B5.
+- **Next:** PX-17 and PX-18 wait for the owner. PX-19: B1 to B4 (below).
+
+## 2026-12-30 · A changed pop-up says that its changes are not live (PX-19, A5)
+- **Why:** after changing a live pop-up the app said "Saved", "Active" and "Live now", while visitors kept the old text. The only button for it was far down, and showed even when nothing had changed.
+- **Done:** the editor says which version visitors see and has "Publish changes" there. The list marks the pop-up "Changes not live", and Results says it at the top. Also for scheduled and paused pop-ups.
+- **Safe:** publishing from the editor saves first, so a newer version by someone else is never published unseen. Saving alone still never changes what visitors see.
+- **Also fixed:** opening the editor again after going live from Results used an old copy, and the first save could fail with a false "someone else saved" warning.
+- **Tested** as a visitor before and after publishing. 15 rules broken on purpose were all noticed.
+- **Next:** B1 to B4 (saving blocked by an unfinished link, an erased address, the email permission text, a hidden button action).
+- **Owner step:** none. No migration.
 
 ## 2026-12-30 · Pop-ups built by hand no longer lose answers (PX-19, A1 to A4)
 - **Why:** the app said "Live now" while a hand-built form saved nothing, two fields kept one answer, an image without a picture hid the whole pop-up, and the first content of a multi-step pop-up was never shown.
@@ -21,7 +30,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Pop-ups made before** are not changed. The design check names these problems in the editor and before publishing, and Results shows them for a live pop-up.
 - **Tested** by building the pop-ups in a real browser and opening them as a visitor with the real script. 23 rules broken on purpose were all noticed.
 - **Not covered:** see "Still possible" in `docs/quality/popup-editor-audit-px19.md`.
-- **Next:** A5 (changes to a live pop-up do not go live, and nothing says so), then B1 to B4.
+- **Next:** A5 (above), then B1 to B4.
 - **Owner step:** none. No migration.
 
 ## 2026-12-30 · The pop-up editor, looked at properly (PX-19)
