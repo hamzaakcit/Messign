@@ -23,9 +23,17 @@ const FOCUS_RING_INSET = 'focus:outline-none focus:ring-2 focus:ring-primary-500
  *      empty container's `children`) — a freshly reset property is indistinguishable from one never set.
  */
 
+/** A browser passes a click on the words of a <label> on to its first control. Where that is a button, a click on the name
+ * of a setting pressed "Reset", or the first of its choices, and the setting was lost (PX-19). */
+function pressNothing(e: React.MouseEvent<HTMLLabelElement>): void {
+  const target = e.target as HTMLElement;
+  const onWords = !target.closest('button, input, select, textarea') && target.closest('label') === e.currentTarget;
+  if (onWords && e.currentTarget.control instanceof HTMLButtonElement) e.preventDefault();
+}
+
 function FieldShell({ label, onReset, children }: { label: string; onReset?: () => void; children: React.ReactNode }): JSX.Element {
   return (
-    <label className="block text-xs">
+    <label className="block text-xs" onClick={pressNothing}>
       <span className="flex items-center justify-between font-medium text-app-text">
         {label}
         {onReset && (
@@ -51,17 +59,24 @@ function FieldShell({ label, onReset, children }: { label: string; onReset?: () 
  * just a length cap. Deliberately does not revert the draft on invalid blur (unlike `UrlPropertyField`):
  * reverting *and* leaving the error visible are mutually exclusive once `valid` is recomputed from the
  * now-reverted draft on the next render, so the two cannot both be true at once — showing the user what
- * they typed, with the reason it didn't save, is the more useful of the two. */
+ * they typed, with the reason it didn't save, is the more useful of the two.
+ *
+ * `required`: the server refuses the whole design when this one is empty, so an empty draft is not written either
+ * (PX-19, B3): it would stop every later save, of everything. */
+const EMPTY_HINT = 'This cannot be empty. The last text stays until you write a new one.';
 export function TextPropertyField({
-  label, value, onCommit, onReset, maxLength, placeholder, pattern, patternHint, testId,
+  label, value, onCommit, onReset, maxLength, placeholder, pattern, patternHint, required, testId,
 }: {
+  required?: boolean;
   label: string; value: string; onCommit: (v: string) => void; onReset?: () => void;
   maxLength?: number; placeholder?: string; pattern?: RegExp; patternHint?: string; testId?: string;
 }): JSX.Element {
   const [draft, setDraft] = useState(value);
   const [touched, setTouched] = useState(false);
   useEffect(() => setDraft(value), [value]);
-  const valid = !pattern || draft.length === 0 || pattern.test(draft);
+  const empty = required === true && draft.trim() === '';
+  const valid = !empty && (!pattern || draft.length === 0 || pattern.test(draft));
+  const hint = empty ? EMPTY_HINT : patternHint;
   return (
     <FieldShell label={label} onReset={onReset}>
       <input
@@ -69,6 +84,7 @@ export function TextPropertyField({
         placeholder={placeholder}
         maxLength={maxLength}
         data-testid={testId}
+        aria-invalid={touched && !valid}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => {
           setTouched(true);
@@ -77,18 +93,21 @@ export function TextPropertyField({
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
         className={`${inputClass} ${touched && !valid ? 'border-red-500' : ''}`}
       />
-      {touched && !valid && patternHint && <p className="mt-1 text-[11px] text-red-600" role="alert">{patternHint}</p>}
+      {touched && !valid && hint && <p className="mt-1 text-[11px] text-red-600" role="alert">{hint}</p>}
     </FieldShell>
   );
 }
 
 export function MultilinePropertyField({
-  label, value, onCommit, onReset, maxLength, testId,
+  label, value, onCommit, onReset, maxLength, required, testId,
 }: {
+  required?: boolean;
   label: string; value: string; onCommit: (v: string) => void; onReset?: () => void; maxLength?: number; testId?: string;
 }): JSX.Element {
   const [draft, setDraft] = useState(value);
+  const [touched, setTouched] = useState(false);
   useEffect(() => setDraft(value), [value]);
+  const empty = required === true && draft.trim() === '';
   return (
     <FieldShell label={label} onReset={onReset}>
       <textarea
@@ -97,9 +116,11 @@ export function MultilinePropertyField({
         data-testid={testId}
         rows={3}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => { if (draft !== value) onCommit(draft); }}
-        className={`${inputClass} resize-none`}
+        aria-invalid={touched && empty}
+        onBlur={() => { setTouched(true); if (!empty && draft !== value) onCommit(draft); }}
+        className={`${inputClass} resize-none ${touched && empty ? 'border-red-500' : ''}`}
       />
+      {touched && empty && <p className="mt-1 text-[11px] text-red-600" role="alert">{EMPTY_HINT}</p>}
     </FieldShell>
   );
 }
@@ -153,7 +174,8 @@ export function SelectPropertyField<T extends string>({
 }
 
 /** A small button-row choice — used for alignment, button style and similar short enums where a dropdown
- * would be slower to scan than three or four visible options (spec §4's "segmented control"). */
+ * would be slower to scan than three or four visible options (spec §4's "segmented control"). More than four do not fit
+ * in one row of the panel and were cut off (PX-19, B4), so they stand in two columns. */
 export function SegmentedPropertyField<T extends string>({
   label, value, options, onCommit, onReset, testId,
 }: {
@@ -161,7 +183,7 @@ export function SegmentedPropertyField<T extends string>({
 }): JSX.Element {
   return (
     <FieldShell label={label} onReset={onReset}>
-      <div role="group" aria-label={label} className="flex overflow-hidden rounded-md border border-app-border" data-testid={testId}>
+      <div role="group" aria-label={label} className={`overflow-hidden rounded-md border border-app-border ${options.length > 4 ? 'grid grid-cols-2' : 'flex'}`} data-testid={testId}>
         {options.map((o) => (
           <button
             key={o.value}
@@ -235,9 +257,18 @@ export function ColorPropertyField({
   );
 }
 
+/** The address to store for what a person typed, or null. "www.shop.com/sale" gets the https:// people leave out. */
+export function fullAddress(typed: string): string | null {
+  const words = typed.trim();
+  const address = /^\/\//.test(words) ? `https:${words}`
+    : /^[^\s/?#:@]+\.\p{L}[\p{L}\d-]+(:\d+)?([/?#]|$)/u.test(words) ? `https://${words}` : words;
+  return isSafeHttpUrlLocal(address) ? address : null;
+}
+
 /** A URL field never commits a value the renderer would reject — `isSafeHttpUrl`'s rule (http/https only,
  * ≤2000 chars) is checked locally before `onCommit`, mirroring (not replacing) the server's own check. An
- * invalid draft shows an inline error and is never written to the canonical document. */
+ * invalid draft is never written to the canonical document; it stays in the field with the reason, to be
+ * corrected and not typed again (PX-19, B2). */
 export function UrlPropertyField({
   label, value, onCommit, onReset, testId,
 }: {
@@ -246,22 +277,27 @@ export function UrlPropertyField({
   const [draft, setDraft] = useState(value);
   const [touched, setTouched] = useState(false);
   useEffect(() => setDraft(value), [value]);
-  const valid = isSafeHttpUrlLocal(draft);
+  const address = fullAddress(draft);
   return (
     <FieldShell label={label} onReset={onReset}>
       <input
         value={draft}
         placeholder="https://example.com"
         data-testid={testId}
+        aria-invalid={touched && !address}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => {
           setTouched(true);
-          if (valid && draft !== value) onCommit(draft);
-          else if (!valid) setDraft(value);
+          if (!address) return;
+          setDraft(address);
+          if (address !== value) onCommit(address);
         }}
-        className={`${inputClass} ${touched && !valid ? 'border-red-500' : ''}`}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+        className={`${inputClass} ${touched && !address ? 'border-red-500' : ''}`}
       />
-      {touched && !valid && <p className="mt-1 text-[11px] text-red-600" role="alert">Must be an http(s) URL.</p>}
+      {touched && !address && (
+        <p className="mt-1 text-[11px] text-red-600" role="alert">Write a full web address, like https://www.example.com/sale.{value ? ' The last one stays until then.' : ''}</p>
+      )}
     </FieldShell>
   );
 }

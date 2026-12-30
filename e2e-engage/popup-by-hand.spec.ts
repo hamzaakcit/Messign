@@ -98,6 +98,12 @@ async function visit(browser: Browser, siteKey: string): Promise<Page> {
   return shop;
 }
 
+/** The script may still be asking something: a request that is answered after the browser closed would fail the test. */
+async function leave(shop: Page): Promise<void> {
+  await shop.context().unrouteAll({ behavior: 'ignoreErrors' });
+  await shop.context().close();
+}
+
 test.use({ actionTimeout: 15_000 });
 test('a form, an image and steps built by hand do for a visitor what the editor shows', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -154,7 +160,7 @@ test('a form, an image and steps built by hand do for a visitor what the editor 
   };
   const offer = await build(page, 'Offer', null, async () => { await add(page, 'heading', 'button'); await heading('Ten percent'); });
   await goLive(page);
-  const sees = async (words: string) => { const at = await visit(browser, siteKey); await expect(at.getByRole('dialog').getByRole('heading')).toHaveText(words); await at.context().close(); };
+  const sees = async (words: string) => { const at = await visit(browser, siteKey); await expect(at.getByRole('dialog').getByRole('heading')).toHaveText(words); await leave(at); };
   await sees('Ten percent'); // and on without a reload: the editor opens what was just published
   await expect(page.getByTestId(`popup-row-${offer}`)).toBeVisible();
   await expect(page.getByTestId(`popup-waiting-${offer}`)).toHaveCount(0);
@@ -183,4 +189,36 @@ test('a form, an image and steps built by hand do for a visitor what the editor 
   await expect(page.getByTestId(`popup-row-${offer}`)).toBeVisible();
   await expect(page.getByTestId(`popup-waiting-${offer}`)).toHaveCount(0);
   await pause(offer);
+
+  // Nothing in the panel stops the saving, and no choice is out of reach.
+  const link = await build(page, 'Link', null, async () => {
+    await add(page, 'heading', 'button');
+    const panel = (await page.getByTestId('properties-panel').boundingBox())!;
+    for (const choice of ['close', 'open_url', 'next_step', 'previous_step', 'submit_form', 'enable_push']) {
+      const box = (await page.getByTestId(`prop-button-action-${choice}`).boundingBox())!;
+      expect(box.x, choice).toBeGreaterThanOrEqual(panel.x);
+      expect(box.x + box.width, choice).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    await page.getByTestId('prop-button-action-enable_push').click();
+    await expect(page.getByTestId('prop-button-action-enable-push-notice')).toBeVisible();
+    // A click on the name of a setting changes nothing.
+    await page.getByTestId('properties-panel').getByText('When clicked', { exact: true }).click();
+    await expect(page.getByTestId('prop-button-action-enable_push')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('prop-button-action-close').click();
+    await page.getByTestId('prop-button-action-open_url').click();
+    if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-link.png') });
+    await page.getByTestId('prop-button-label').fill('To the sale');
+    await page.getByTestId('toolbar-save').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved');
+    // The choice is still open, and the address needs no https://.
+    await page.getByTestId('prop-button-action-url').fill('www.shop.example.com/indirim');
+    await page.getByTestId('prop-button-action-url').press('Enter');
+    await expect(page.getByTestId('prop-button-action-url')).toHaveValue('https://www.shop.example.com/indirim');
+  });
+  await goLive(page);
+  const buyer = await visit(browser, siteKey);
+  const goes = buyer.waitForRequest((r) => r.url() === 'https://www.shop.example.com/indirim');
+  await buyer.getByRole('dialog').getByRole('button', { name: 'To the sale' }).or(buyer.getByRole('dialog').getByRole('link', { name: 'To the sale' })).click();
+  await goes;
+  await pause(link);
 });

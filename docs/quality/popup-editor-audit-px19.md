@@ -1,6 +1,6 @@
 # Pop-up editor audit (PX-19)
 
-**Date:** 2026-12-30 · **Version:** `main` at `5fcd9e6d` · **A1 to A5 fixed** on 2026-12-30, see the end. The list itself is unchanged and describes the version above.
+**Date:** 2026-12-30 · **Version:** `main` at `5fcd9e6d` · **A1 to A5 and B1 to B4 fixed** on 2026-12-30 and 31, see the end. The list itself is unchanged and describes the version above.
 
 ## How it was done
 
@@ -75,12 +75,17 @@ A pop-up in Safari or Firefox, a screen reader, the AI writer with the real mode
 
 None of this needs a migration.
 
-## Fixed since: A1 to A5
+## Fixed since: A1 to A5, B1 to B4
 
 - **A1:** when a pop-up asks for something and nothing sends it yet, a new button is set to "Submit form". Further buttons close the pop-up, as before.
 - **A2:** every new or copied field gets a field name of its own (`field`, `field_2`). Results show the answers under these names.
 - **A3:** the website script leaves out an image without a picture and shows the rest. This also repairs pop-ups that are already published, once the new script is live.
 - **A4:** the first "Add step" makes what is already there Step 1. With steps, a component goes into the open step, never next to them.
 - **A5:** saving still never changes a live pop-up. Now the editor says that visitors see the version of a given time, with "Publish changes" next to it; the list marks the pop-up "Changes not live"; Results says it at the top. The same goes for a pop-up that is scheduled or paused. The button shows only when the design really differs: before, it was offered after every publish, also with nothing to publish.
+- **B1:** "Open a link" goes into the design once there is an address. Until then the button keeps doing what it did, and the panel says so. Everything else is saved as usual.
+- **B2:** `www.shop.com/indirim` gets its `https://`. What cannot be an address stays in the field, with the reason.
+- **B3:** the Email Permission text, field names and the coupon code cannot be emptied any more: the last text stays, and the field says so. These are all the texts the server requires.
+- **B4:** more than four choices stand in two columns, so "Turn on notifications" can be seen and clicked.
+- **Found on the way and fixed:** a click on the *name* of a setting pressed its first choice or its reset arrow (a click on "When clicked" made the button "Close pop-up"); a second click on "Open a link" erased the address; half-typed text carried over to the next component.
 - **For pop-ups made before:** nothing is changed in them. The design check names these problems in the editor and before publishing, and Results shows them for a pop-up that is live.
 - **Still possible:** a button added *before* the first field keeps "Close pop-up", and a component can be dragged out of a step. A "Submit form" button in a step before the last one sends at once, and the steps after it are not shown. The design check names all three.
