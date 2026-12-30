@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Editor, Frame, useEditor, type SerializedNodes } from '@craftjs/core';
 import { LayoutGrid, Layers as LayersIcon, Monitor, Redo2, Save, Smartphone, Tablet, Undo2, X, Eye } from 'lucide-react';
-import { craftNodesToPopupDocument, popupDocumentToCraftNodes } from './craftSchema';
+import { CRAFT_ROOT_ID, craftNodesToPopupDocument, popupDocumentToCraftNodes } from './craftSchema';
 import type { PopupDesignDocument } from '../../../../sdk/src/popupSchema.js';
 import { stableStringify } from './documentEquality';
 import { CRAFT_RESOLVER } from './craftComponents';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 import { LayersPanel } from './LayersPanel';
 import { PropertiesPanel } from './PropertiesPanel';
+import { DesignAdvice } from './DesignAdvice';
+import { EarlierVersions } from './EarlierVersions';
 import { CAMPAIGN_FORMAT_LABELS, FormatCanvas, languageOf, type EditorViewport } from './FormatCanvas';
 import { StepStrip } from './StepStrip';
 import { StepIsolationProvider } from './stepIsolation';
@@ -603,6 +605,16 @@ function EditorInner({
   // reopening Preview always takes a fresh snapshot, so it's never more than one click stale.
   const [previewDocument, setPreviewDocument] = useState<PopupDesignDocument | null>(null);
 
+  // PX-15: the design as it is now, for the check next to it. A mere selection does not change `nodes`.
+  const liveDocument = useMemo(
+    () => (nodes[CRAFT_ROOT_ID] ? craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion) : draft.designDocument),
+    [nodes], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  function selectByDocumentId(id: string): void {
+    const key = id === liveDocument.root.id ? CRAFT_ROOT_ID : Object.keys(nodes).find((k) => ((nodes[k]!.data.custom as { msId?: string }).msId ?? k) === id);
+    if (key) actions.selectNode(key);
+  }
+
   return (
     <div className="flex h-full flex-col">
       <EditorToolbar
@@ -648,6 +660,17 @@ function EditorInner({
           </div>
           <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
             <PropertiesPanel installationId={installation.id} />
+            <details className="border-t border-app-border p-4" data-testid="editor-design-check" open>
+              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-app-muted">Design check</summary>
+              <div className="mt-2"><DesignAdvice document={liveDocument} format={draft.format} onSelect={selectByDocumentId} /></div>
+            </details>
+            <details className="border-t border-app-border p-4" data-testid="editor-earlier-versions">
+              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-app-muted">Earlier versions</summary>
+              <div className="mt-2">
+                <EarlierVersions installationId={installation.id} campaignId={campaign.id} variantId={variantId} format={draft.format}
+                  onBringBack={(document) => actions.deserialize(popupDocumentToCraftNodes(document))} />
+              </div>
+            </details>
           </div>
         </div>
       </StepIsolationProvider>

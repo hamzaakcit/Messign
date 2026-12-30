@@ -7,6 +7,18 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Worst:** a sign-up form built by hand saves no answers; two text fields keep only the last answer; an Image without a picture hides the whole pop-up; the first content of a multi-step pop-up is never shown; changes to a live pop-up do not go live and nothing says so.
 - **Not affected:** pop-ups from templates or made by AI send their forms correctly.
 - **Next:** the owner chooses what to fix first. The fixes start after PR 261 (PX-15), which changes the same files.
+## 2026-12-30 · Pop-ups with AI: questions instead of an empty field, and one piece at a time (PX-15)
+- **Why:** the result depended on how well a marketer writes a description, every change touched the whole design, and nobody looked it over before it went live.
+- **Done (ADR-060):** a few questions write the description, with Turkish shopping days; free text stays. AI can rewrite only the headline, a text or the button, and the server refuses the change if anything else moved. Another picture needs no AI. Every step can be opened again. In the editor: "Rewrite with AI", a design check and the versions published before. "Surprise me" gives three ideas. Drafts can take the tone of pop-ups the shop published, without their offers.
+- **Honest limits in the screens:** a cart reminder stays closed until the website reports carts. "Surprise me" makes three requests on the monthly AI budget. The design check is advice and never blocks.
+- **Days:** 11.11, Black Friday and Cyber Monday added. "Çılgın Pazartesi" left out: no shop found that uses the name.
+- **Also fixed:** the check for personal data could be slowed down on purpose. A crafted text of 10,200 characters, sent by a signed-in shop admin, held the server for 94 seconds for every shop. The same text now takes a few milliseconds, and the check finds the same things.
+- **Browser tests:** each sign-in used three of the 100 login tries, so `main` was at 99 and any new test broke the run. The demo sign-in of the development build no longer reaches the server in the two largest files.
+- **Tests:** server 3,761, client 2,134, SDK 399 and all 32 browser tests passed on fresh databases. Type-checks clean. Used in a real browser at computer and phone width.
+- **Not verified:** the real AI model. A local stand-in answered, so how good the new texts are is not known yet.
+- **Not done:** AI steps are not kept after saving; that needs a new table. The editor itself is still made for a computer.
+- **Owner step:** none. No migration, no new setting.
+- **Remaining / next:** merge after the owner's yes. PX-16 to PX-19 wait for the owner.
 - **Blockers:** none.
 
 ## 2026-12-29 · A cart reminder by push (PX-10, first part)

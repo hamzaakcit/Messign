@@ -716,11 +716,44 @@ export async function createPopupCampaign(installationId: string, input: CreateP
   });
 }
 /** What the marketer asked for. */
-export interface AiPopupRequest { brief: string; language: 'tr' | 'en'; link?: string; imageUrl?: string }
-/** One version that AI made (PX-04). Not saved anywhere: `idea` and `changes` go back to the server as they came. */
+/** What a pop-up is for and who it is for (PX-15). The description says it too; these also decide what the pop-up can do. */
+export type AiPopupGoal = 'email' | 'code' | 'push' | 'cart';
+export type AiPopupAudience = 'new' | 'returning';
+export interface AiPopupRequest {
+  brief: string; language: 'tr' | 'en'; link?: string; imageUrl?: string | null; goal?: AiPopupGoal | null; audience?: AiPopupAudience | null;
+  /** Take the tone from headlines this website published before. */
+  useVoice?: boolean;
+}
+/** The parts of a version that can be changed by themselves. */
+export type AiPopupPiece = 'heading' | 'text' | 'button' | 'eyebrow' | 'note' | 'success' | 'picture';
+/** One version that AI made (PX-04). Not saved anywhere: `idea`, `changes` and `basis` go back to the server as they came. */
 export interface AiPopupVersion {
   name: string; format: PopupFormat; document: PopupDesignDocument; trigger: PopupTrigger; endsAt: string | null;
   idea: Record<string, unknown>; changes: string[];
+  /** Both are missing from a server older than PX-15. */
+  basis?: { brief: string; goal: AiPopupGoal | null; audience: AiPopupAudience | null; imageUrl: string | null };
+  pieces?: AiPopupPiece[];
+}
+export interface AiShoppingDay { id: string; name: string; when: string | null; about: string; sale: boolean; line: string }
+/** The days that can be chosen, and the published lines that the tone would come from. */
+export async function getPopupAiForm(installationId: string): Promise<{ days: AiShoppingDay[]; voice: string[] }> {
+  return fetchAPI(installationPath(installationId, '/popup-ai/form'));
+}
+/** Three ideas without a description. Three requests to the model, and nothing is saved. */
+export async function surprisePopupsWithAi(installationId: string, input: { language: 'tr' | 'en'; round: number; useVoice?: boolean }): Promise<{ versions: AiPopupVersion[]; leftOut: number }> {
+  return post(installationPath(installationId, '/popup-ai/surprise'), input);
+}
+/** One piece of a version. The server refuses the change when anything else would move. */
+export async function changePopupPieceWithAi(
+  installationId: string, input: AiPopupRequest & Pick<AiPopupVersion, 'idea' | 'changes'> & { piece: AiPopupPiece; wish?: string; picture?: string },
+): Promise<{ version: AiPopupVersion; unchanged: boolean }> {
+  return post(installationPath(installationId, '/popup-ai/piece'), input);
+}
+/** Other words for one component in the editor. Only the words come back; nothing is saved. */
+export async function rewritePopupWordsWithAi(
+  installationId: string, input: { language: 'tr' | 'en'; piece: 'heading' | 'text' | 'button'; words: string; around: string; wish: string; useVoice?: boolean },
+): Promise<{ words: string; unchanged: boolean }> {
+  return post(installationPath(installationId, '/popup-ai/rewrite'), input);
 }
 export async function proposePopupsWithAi(installationId: string, input: AiPopupRequest): Promise<{ versions: AiPopupVersion[]; leftOut: number }> {
   return post(installationPath(installationId, '/popup-ai/versions'), input);
@@ -742,8 +775,8 @@ export async function updatePopupDisplaySettings(installationId: string, campaig
     body: JSON.stringify(settings),
   });
 }
-export async function listPopupCampaignVersions(installationId: string, campaignId: string): Promise<PopupVersion[]> {
-  const body = await fetchAPI<{ versions: PopupVersion[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/versions`);
+export async function listPopupCampaignVersions(installationId: string, campaignId: string, variantId?: string): Promise<PopupVersion[]> {
+  const body = await fetchAPI<{ versions: PopupVersion[] }>(`/engage/website/installations/${encodeURIComponent(installationId)}/popup-campaigns/${encodeURIComponent(campaignId)}/versions${variantId ? `?variantId=${encodeURIComponent(variantId)}` : ''}`);
   return body.versions;
 }
 /** Autosave/explicit-save both call this — it only ever touches the campaign's one open draft (ADR-027);

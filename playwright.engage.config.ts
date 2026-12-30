@@ -69,6 +69,9 @@ export default defineConfig({
         ENGAGE_PUBLIC_APP_URL: 'https://app.example.com',
         ENGAGE_PUBLIC_API_URL: 'https://api.example.com',
         REDIS_URL: '',
+        // No test asks a real AI model. popup-ai-creation.spec.ts answers at this address, and otherwise nobody does.
+        ANTHROPIC_API_KEY: testSecret('anthropic'),
+        ANTHROPIC_BASE_URL: 'http://127.0.0.1:3299',
       },
     },
     {
