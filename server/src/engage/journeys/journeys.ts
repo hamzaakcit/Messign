@@ -4,6 +4,7 @@ import { currentSendMode, type SendMode } from '../messaging/gate.js';
 import { healthOf, loadWhatsappVersionOn } from '../whatsapp/templates.js';
 import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
 import { popupAndCodeIssues } from './popupJourney.js';
+import { cartReportIssues } from './cartJourney.js';
 import { stopJourneyPushes, websiteIssues } from './pushJourney.js';
 
 /**
@@ -212,6 +213,8 @@ export async function activateJourneyVersionOn(c: Tx, orgId: string, userId: str
   const definition = await checkDefinition(c, orgId, v.definition);
   const notSendable = await whatsappStepProblems(c, orgId, definition, currentSendMode());
   if (notSendable.length) throw new JourneyInputError('A WhatsApp template in this journey cannot be sent yet', notSendable);
+  const notReported = await cartReportIssues(c, orgId, definition);
+  if (notReported.length) throw new JourneyInputError('The website has to report its carts and orders first', notReported);
   await c.query(
     `UPDATE engage.journey_versions SET deactivated_by = $3, deactivated_at = clock_timestamp()
       WHERE organization_id = $1 AND journey_id = $2 AND activated_at IS NOT NULL AND deactivated_at IS NULL`,

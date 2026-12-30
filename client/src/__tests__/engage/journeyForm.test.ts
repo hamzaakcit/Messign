@@ -180,3 +180,13 @@ describe('a journey for pop-up answers (PX-11)', () => {
     expect(newStep('wait_code_end', []).id).toBe('wait-code-end-1');
   });
 });
+
+describe('a journey for a cart left on the website (PX-10)', () => {
+  const website = '6f1c2c2e-7b1a-4e3a-9c2d-1a2b3c4d5e6f';
+  const stored = { trigger: { type: 'cart_left', website, after_minutes: 90 }, exit_when: [], re_entry: 'after_exit', holdout_percent: 0, steps: [{ id: 'reminder', type: 'push', title: 'Sepetiniz' }] };
+  it('round-trips, and takes the steps of a browser', () => {
+    const r = definitionToForm(stored);
+    expect(r.ok && formToDefinition(r.form, 'https://shop.example')).toEqual(stored);
+    expect(STEP_TYPES.filter((t) => stepFits(t, 'cart_left'))).toEqual(['delay', 'push', 'exit']);
+  });
+});

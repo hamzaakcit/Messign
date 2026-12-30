@@ -16,6 +16,16 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Remaining / next:** merge after the owner's yes. PX-16 to PX-19 wait for the owner.
 - **Blockers:** none.
 
+## 2026-12-29 · A cart reminder by push (PX-10, first part)
+- **Why:** a subscriber who leaves a full cart is the one a notification helps most, and the email reminder reaches only customers the shop sends us.
+- **Done (ADR-059):** Website → Push has a **Cart reminder** next to the welcome push: one switch, a text, and how long to wait. The wait counts from the visitor's last visit. An order or an emptied cart cancels it, also when it already waits for the morning. Journeys has the same start, "A subscriber leaves a cart on the website", for more than one push.
+- **It cannot be switched on** until the website has reported a cart and an order. The screen shows the code for both, and warns when no order came for a week.
+- **Tested** on a real database and in the browser with the real website script. Twelve rules broken on purpose were all noticed.
+- **Also fixed:** the pop-up settings showed a line of code for shop events that the website script ignores (`Messign('track', 'cart_add')` instead of `Messign('track', { name: 'cart_add' })`). The browser test found it.
+- **Not covered:** an order in another browser does not cancel it. The text cannot name products. No real shop reports orders yet, and messign.com has no cart.
+- **Owner:** migration 184 before the merge; D-19 (g), a question for the legal check.
+- **Next:** back in stock and price drop need product data; PX-12 needs a shop's orders.
+
 ## 2026-12-29 · One busy shop no longer uses up another's website requests (WP-47)
 - **Why:** the website limits were one number for every shop and each server process counted for itself. Also found: the per-address limits, and the general engage limit of 600 a minute per address, counted all shops together, so one shop could get another's visitors refused.
 - **Done (ADR-058):** counted in Redis, so a second process does not double them. Each website has its own counts, also per address. A large shop gets its own numbers from one variable. A refused request says how long to wait, and the script waits quietly instead of asking again every few seconds.

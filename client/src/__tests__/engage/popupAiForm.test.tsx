@@ -210,7 +210,7 @@ describe('the questions (PX-15)', () => {
   it('say what a cart reminder needs, and that no shop system does it yet', () => {
     show(json({}), null, { questions: true });
     fireEvent.click(screen.getByTestId('popup-ai-goal-cart'));
-    expect(screen.getByTestId('popup-ai-goal-note')).toHaveTextContent("Messign('track', 'cart_add')");
+    expect(screen.getByTestId('popup-ai-goal-note')).toHaveTextContent("Messign('track', { name: 'cart_add' });");
     expect(screen.getByTestId('popup-ai-goal-note')).toHaveTextContent('No shop system does that by itself yet');
   });
 

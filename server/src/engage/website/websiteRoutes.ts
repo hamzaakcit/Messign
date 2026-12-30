@@ -26,6 +26,7 @@ import {
 import { getPushLimits, savePushLimits } from './pushLimits.js';
 import { getPushOptIn, parseOptInDays, savePushAskAgain } from './pushOptIn.js';
 import { getSignupCode, setUpSignupCode } from '../journeys/signupCode.js';
+import { getCartReminder, saveCartReminder, stopCartReminder } from './cartReminder.js';
 import { getWelcomePush, saveWelcomePush, stopWelcomePush } from './welcomePush.js';
 import { getTestSendProgress, listTestSendCandidates, sendTestPushNotification, type SendTestPushInput } from './pushTestSend.js';
 import {
@@ -438,6 +439,31 @@ websiteAdminRouter.post('/installations/:id/push-welcome/stop', requireEngageUse
     if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
     res.setHeader('Cache-Control', 'no-store');
     res.json(await stopWelcomePush(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!));
+  });
+});
+
+/** The push for a cart that was left on the website (PX-10): the same, with how long to wait. */
+websiteAdminRouter.get('/installations/:id/push-cart', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getCartReminder(req.engageUser!.organizationId, req.params.id!));
+  });
+});
+
+websiteAdminRouter.put('/installations/:id/push-cart', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await saveCartReminder(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!, (req.body ?? {}) as Omit<SendTestPushInput, 'subscriptionId'>));
+  });
+});
+
+websiteAdminRouter.post('/installations/:id/push-cart/stop', requireEngageUser, requireEngageAdmin, (req, res) => {
+  void run(res, async () => {
+    if (!UUID_RE.test(req.params.id ?? '')) throw new WebsiteError(400, 'Invalid installation', 'invalid');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await stopCartReminder(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!));
   });
 });
 

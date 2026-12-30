@@ -1,5 +1,5 @@
 import { BRIEF_MAX } from '../copyDraftText';
-import type { AiPopupAudience, AiPopupGoal, AiShoppingDay } from '../websiteApi';
+import { trackCode, type AiPopupAudience, type AiPopupGoal, type AiShoppingDay } from '../websiteApi';
 
 /**
  * The guided description (PX-15, ADR-060): a marketer answers a few questions and this writes the description that the AI
@@ -28,7 +28,7 @@ export const GOALS: ReadonlyArray<{ value: BriefGoal; label: string; note: strin
   { value: 'email', label: 'Collect email addresses', note: 'The pop-up gets a form with an email field.' },
   { value: 'code', label: 'Give a discount code', note: 'The pop-up shows your code, which a visitor can copy. The code has to exist in your shop already: Messign does not create it.' },
   { value: 'push', label: 'Ask for browser notifications', note: 'The button turns on notifications. Only visitors whose browser can do that, who accepted marketing and who have not turned them on yet see this pop-up.' },
-  { value: 'cart', label: 'Remind of a cart left waiting', note: "This pop-up stays closed until your website reports carts: Messign('track', 'cart_add'). No shop system does that by itself yet, so ask your developer first. You can make the design now." },
+  { value: 'cart', label: 'Remind of a cart left waiting', note: `This pop-up stays closed until your website reports carts: ${trackCode('cart_add')} No shop system does that by itself yet, so ask your developer first. You can make the design now.` },
   { value: 'tell', label: 'Announce something', note: 'A sale, a day or something new. The button can lead to a page of your shop.' },
 ];
 export const OFFERS: ReadonlyArray<{ value: Offer; label: string }> = [

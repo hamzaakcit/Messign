@@ -21,7 +21,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | 5. Visitor subscribes | Pop-up button asks the browser | How many saw, clicked, allowed or refused; help on iPhone, where the site must first be on the home screen | PX-08 |
 | 6. Write a push | A form with "Icon URL", "Image URL" and "Action id" | AI writing, picture picker, real previews, drafts, a question before sending to everyone | PX-06 |
 | 7. Send | At once or at a set time | Quiet hours; a limit per person per week; the visitor's own time zone | PX-07 |
-| 8. Follow up | A welcome push, or several, for each new subscriber | Cart reminder, a form answer that starts a journey | PX-10, 11 |
+| 8. Follow up | A welcome push, or several, for each new subscriber | Back in stock and price drop (the cart reminder and the form answer are done) | PX-10, 11 |
 | 9. Measure | Accepted, clicks | Received and closed; one line from pop-up to order | PX-02, 12 |
 | 10. Improve | A/B test for pop-ups, winner picked by hand | A/B test for push; advice that says when a result means something | PX-13 |
 | 11. Every device | Real push seen in Chrome and Firefox on a Mac; pop-ups checked in three engines and at phone sizes (`docs/quality/device-list.md`) | Safari, Android, iPhone, Windows on real devices | PX-14 |
@@ -48,7 +48,7 @@ Phase 7 (push) and Phase 8 (pop-ups) built the engine: it is safe, consent-check
 | WP | Title | What the person gets | Done when | Migration |
 |---|---|---|---|---|
 | PX-09 (done, ADR-049) | Push inside Journeys | "Send a push" as a step of a journey that starts with a subscription, through the same send gate; a welcome push ready to switch on. Not in a customer's journey: ADR-049 says why | A new subscriber gets the welcome push without anybody doing anything | yes |
-| PX-10 | Cart and product reminders | Reminder after a cart is left, stopped by an order; back in stock and price drop where the shop sends product data | An order cancels the reminder | likely |
+| PX-10 | Cart and product reminders (**cart reminder done, 2026-12-29, ADR-059**; the rest waits for product data) | Reminder after a cart is left, stopped by an order; back in stock and price drop where the shop sends product data | An order cancels the reminder | yes (184) |
 | PX-11 (done, ADR-050) | Pop-up answers start a journey | A form answer starts a journey; one discount code per person instead of one for all | Subscribe on a pop-up, get the code by email, get a reminder before it ends | yes |
 
 ### Stage D: measure and improve

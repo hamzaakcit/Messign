@@ -266,6 +266,16 @@ test('a new website can be added and turned on, tested in one browser, and then 
     expect(await visit(visitor)).toBe(0);
     await expect(bar.getByRole('button', { name: 'Tümünü kabul et' })).toBeVisible();
     if (process.env.SETUP_SHOT) await visitor.screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-consent-bar.png') });
+    // Whoever accepts is counted, and the shop's own code reports a cart and an order (PX-10).
+    const reported = visitor.waitForResponse((r) => r.url().endsWith('/website/v1/events') && (r.request().postData() ?? '').includes('order_completed'));
+    await bar.getByRole('button', { name: 'Tümünü kabul et' }).click();
+    await expect(bar).toHaveCount(0);
+    await visitor.evaluate(() => {
+      const messign = (window as unknown as { Messign: (...a: unknown[]) => void }).Messign;
+      messign('track', { name: 'cart_add' });
+      messign('track', { name: 'order_completed' });
+    });
+    expect((await reported).status()).toBe(200);
     expect(escaped).toEqual([]);
   } finally {
     await visitorContext.close();
@@ -319,6 +329,8 @@ test('a new website can be added and turned on, tested in one browser, and then 
   if (process.env.SETUP_SHOT) await page.getByTestId('popup-results').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-codes-ready.png') });
 
   // A push notification is kept as a draft, opens again as it was, and is not offered to nobody (this site has no subscribers).
+  // For the cart reminder further down: the answer for a website that has reported its carts, but no order.
+  await page.route(/\/push-cart$/, async (r) => r.fulfill({ json: { ...await (await r.fetch()).json(), reports: { cart: new Date().toISOString(), order: null } } }));
   await page.getByTestId('website-area-push').click();
   await expect(page.getByTestId('push-opt-in-empty')).toBeVisible();
   await page.getByTestId('push-ask-again-edit').click();
@@ -351,6 +363,30 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await page.getByTestId('push-welcome-save').click();
   await expect(page.getByTestId('push-welcome-state')).toHaveText('On');
   if (process.env.SETUP_SHOT) await page.getByTestId('push-welcome').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-welcome-on.png') });
+  // The cart reminder can be set up, because the shop page reported a cart and an order above (PX-10).
+  // At first it hears of a cart only, and asks for the orders.
+  await expect(page.getByTestId('push-cart-report-order')).toContainText("Messign('track', { name: 'order_completed' });");
+  await expect(page.getByTestId('push-cart-edit')).toHaveCount(0);
+  if (process.env.SETUP_SHOT) await page.getByTestId('push-cart').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-cart-first.png') });
+  await page.unroute(/\/push-cart$/);
+  await page.getByTestId('push-cart-again').click();
+  await expect(page.getByTestId('push-cart-state')).toHaveText('Off');
+  await page.getByTestId('push-cart-edit').click();
+  await page.getByTestId('push-cart-wait').selectOption('180');
+  await page.getByTestId('push-cart-page').fill('sepet');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('push-cart').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-cart.png') });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('push-cart').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-cart-phone.png') });
+    await page.setViewportSize(size);
+  }
+  await page.getByTestId('push-cart-save').click();
+  await expect(page.getByTestId('push-cart-state')).toHaveText('On');
+  await expect(page.getByTestId('push-cart-summary')).toContainText('3 hours after their last visit');
+  if (process.env.SETUP_SHOT) {
+    await page.getByTestId('push-cart').screenshot({ path: process.env.SETUP_SHOT.replace('.png', '-cart-on.png') });
+  }
   await expect(page.getByTestId('push-limits-summary')).toContainText('from 22:00 to 09:00');
   await page.getByTestId('push-limits-edit').click();
   await page.getByTestId('push-quiet-end').fill('08:30');

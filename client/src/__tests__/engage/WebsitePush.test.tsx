@@ -2,7 +2,9 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EngageHub } from '@/engage/EngageHub';
+import { trackCode } from '@/engage/websiteApi';
 import { useAuthStore } from '@/stores/authStore';
+import { parseTrackCommand } from '../../../../sdk/src/schema';
 
 /**
  * Phase 7e: the push campaign builder and reporting view. The API is faked.
@@ -57,6 +59,8 @@ const OPT_IN = { days: 30, askAgainDays: 14, subscribers: { now: 0, added: 0, en
 
 const NO_WELCOME = { on: false, journeyId: null, content: null, simple: true, results: { waiting: 0, sent: 0, received: 0, clicked: 0, notSent: 0 }, heldReason: null };
 
+const NO_REMINDER = { ...NO_WELCOME, afterMinutes: null, reports: { cart: null, order: null }, closedFirst: 0 };
+
 function lists(url: string, method: string): Response | null {
   if (url.includes('/push-audience-estimate') && method === 'POST') return json({ estimate: 3, atLimit: 0, quiet: 0 });
   if (method !== 'GET') return null;
@@ -69,6 +73,7 @@ function lists(url: string, method: string): Response | null {
   if (url.endsWith('/push-limits')) return json(LIMITS);
   if (url.includes('/push-opt-in')) return json(OPT_IN);
   if (url.endsWith('/push-welcome')) return json(NO_WELCOME);
+  if (url.endsWith('/push-cart')) return json(NO_REMINDER);
   if (url.includes('/engage/website/installations')) return json({ installations: [shopInstallation] });
   return null;
 }
@@ -776,5 +781,81 @@ describe('the welcome push (PX-09)', () => {
     expect(await screen.findByTestId('push-welcome-journeys')).toHaveTextContent('its texts are changed there');
     expect(screen.queryByTestId('push-welcome-edit')).toBeNull();
     expect(screen.getByTestId('push-welcome-stop')).toBeInTheDocument();
+  });
+});
+
+describe('the cart reminder (PX-10)', () => {
+  it('shows code that the website script takes', () => {
+    const messign = vi.fn();
+    new Function('Messign', trackCode('order_completed'))(messign);
+    expect(messign.mock.calls).toEqual([['track', expect.anything()]]);
+    expect(parseTrackCommand(messign.mock.calls[0]![1])).toMatchObject({ name: 'order_completed' });
+  });
+
+  const now = () => new Date().toISOString();
+  const CONTENT = { title: 'Sepetiniz', body: null, destinationUrl: 'https://shop.example/sepet', iconUrl: null, imageUrl: null };
+  const READY = () => ({ ...NO_REMINDER, reports: { cart: now(), order: now() } });
+  const ON = () => ({ ...READY(), on: true, journeyId: 'j2', content: CONTENT, afterMinutes: 180, closedFirst: 12, results: { waiting: 0, sent: 40, received: 30, clicked: 5, notSent: 0 } });
+  const serve = (answers: object[], afterSave: () => object = ON) => {
+    let last = answers[0]!;
+    mockApi((url, method) => {
+      if (url.endsWith('/push-cart') && method === 'PUT') { last = afterSave(); return json(last); }
+      if (url.endsWith('/push-cart/stop')) { last = { ...ON(), on: false }; return json(last); }
+      if (url.endsWith('/push-cart')) { last = answers.shift() ?? last; return json(last); }
+      if (url.endsWith('/brand-look')) return json({ look: null });
+      if (url.endsWith('/push-campaigns')) return json({ campaigns: [] });
+      return lists(url, method) ?? json({}, 404);
+    });
+  };
+  const press = (id: string) => fireEvent.click(screen.getByTestId(id));
+
+  it('says what the website has to report first, and can be set up once it did', async () => {
+    serve([{ ...NO_REMINDER, reports: { cart: now(), order: null } }, READY()]);
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-cart-report-order')).toHaveTextContent("not reported yetMessign('track', { name: 'order_completed' });");
+    expect(screen.getByTestId('push-cart-report-cart')).not.toHaveTextContent('Messign(');
+    expect(screen.queryByTestId('push-cart-edit')).toBeNull();
+    press('push-cart-again');
+    expect(await screen.findByTestId('push-cart-edit')).toBeInTheDocument();
+    expect(screen.queryByTestId('push-cart-reports')).toBeNull();
+  });
+
+  it('is switched on with a text and a wait, and says what became of it', async () => {
+    serve([READY()]);
+    renderHub();
+    await openPush();
+    await screen.findByTestId('push-cart-edit');
+    press('push-cart-edit');
+    expect(screen.getByTestId('push-cart-title-input')).toHaveValue('Sepetiniz sizi bekliyor');
+    expect(screen.getByTestId('push-cart-wait')).toHaveValue('60');
+    fireEvent.change(screen.getByTestId('push-cart-wait'), { target: { value: '180' } });
+    fireEvent.change(screen.getByTestId('push-cart-page'), { target: { value: 'sepet' } });
+    press('push-cart-save');
+    await waitFor(() => expect(screen.getByTestId('push-cart-state')).toHaveTextContent('On'));
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ title: 'Sepetiniz sizi bekliyor', destinationUrl: 'https://shop.example/sepet', afterMinutes: 180 });
+    expect(screen.getByTestId('push-cart-summary')).toHaveTextContent('3 hours after their last visit. An order cancels it.');
+    expect(screen.getByTestId('push-cart-results')).toHaveTextContent('40 sent · 30 reached the browser · 5 clicked · 12 ordered or emptied the cart first');
+    expect(screen.queryByTestId('push-cart-quiet')).toBeNull();
+  });
+
+  it.each([[null, 'No order was reported in the last 30 days'], [new Date(Date.now() - 9 * 86_400_000).toISOString(), 'The last order was reported']])('warns when no order was reported for a week (%s)', async (order, text) => {
+    serve([{ ...ON(), reports: { cart: now(), order } }]);
+    renderHub();
+    await openPush();
+    expect(await screen.findByTestId('push-cart-quiet')).toHaveTextContent(text);
+    expect(screen.getByTestId('push-cart-stop')).toBeInTheDocument();
+    expect(screen.queryByTestId('push-cart-reports')).toBeNull();
+  });
+
+  it('asks before it is turned off', async () => {
+    serve([ON()]);
+    renderHub();
+    await openPush();
+    await screen.findByTestId('push-cart-stop');
+    press('push-cart-stop');
+    expect(calls.some((c) => c.url.endsWith('/push-cart/stop'))).toBe(false);
+    press('push-cart-stop-confirm');
+    await waitFor(() => expect(screen.getByTestId('push-cart-state')).toHaveTextContent('Off'));
   });
 });

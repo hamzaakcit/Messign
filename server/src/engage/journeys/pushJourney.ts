@@ -1,11 +1,12 @@
 import type { PoolClient } from 'pg';
 import { errorFields, logError } from '../log.js';
 import { isHttpsUrl, isSameOrigin } from '../website/pushCampaigns.js';
-import type { DefinitionIssue, JourneyDefinition, JourneyStep } from './definition.js';
+import { runsForBrowsers, type DefinitionIssue, type JourneyDefinition, type JourneyStep } from './definition.js';
 import { enroll } from './enroll.js';
 
 /**
- * Journeys for new push subscribers (PX-09, ADR-049): what starts them, and what a push step does.
+ * Journeys for new push subscribers (PX-09, ADR-049): what starts them, and what a push step does. The push step is also that of
+ * the journeys for a cart left on the website (cartJourney.ts).
  *
  * A push step does not send. It queues a send on a row of engage.website_push_campaigns that belongs to the step, and the push
  * dispatcher (website/pushDispatch.ts) does the rest as for any campaign: the send switches, the website's state, consent right
@@ -16,7 +17,7 @@ type PushStep = Extract<JourneyStep, { type: 'push' }>;
 
 /** The website exists, and every page a push opens is on it: the worker in the browser refuses any other. */
 export async function websiteIssues(c: PoolClient, orgId: string, d: JourneyDefinition): Promise<DefinitionIssue[]> {
-  if (d.trigger.type !== 'push_subscribed') return [];
+  if (!runsForBrowsers(d) || !('website' in d.trigger)) return [];
   const origin = (await c.query<{ origin: string }>(
     `SELECT origin FROM engage.website_installations WHERE organization_id = $1 AND id = $2`, [orgId, d.trigger.website])).rows[0]?.origin;
   if (!origin) return [{ path: 'trigger.website', message: 'no website with this id' }];

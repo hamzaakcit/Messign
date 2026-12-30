@@ -43,6 +43,24 @@ describe('journey definition v1', () => {
     }).ok).toBe(true);
   });
 
+  describe('a journey for a cart left on the website (PX-10)', () => {
+    const website = '0b8f3a52-6c1d-4e7f-9a2b-3c4d5e6f7a8b';
+    const push = { id: 'reminder', type: 'push', title: 'Your cart' };
+    const journey = (over: Record<string, unknown> = {}) => ({ trigger: { type: 'cart_left', website, after_minutes: 60 }, steps: [push], ...over });
+    it('waits, pushes and ends, without a holdout, once or again for the next cart', () => {
+      expect(validateDefinition(journey())).toMatchObject({ ok: true, definition: { holdout_percent: 0, re_entry: 'never' } });
+      expect(validateDefinition(journey({ re_entry: 'after_exit', steps: [push, { id: 'w', type: 'delay', minutes: 1440 }, { ...push, id: 'again' }] })).ok).toBe(true);
+    });
+    it.each<[string, unknown, RegExp]>([
+      ['a wait that is too short', journey({ trigger: { type: 'cart_left', website, after_minutes: 14 } }), /after_minutes/],
+      ['a wait of more than a day', journey({ trigger: { type: 'cart_left', website, after_minutes: 1441 } }), /after_minutes/],
+      ['no wait', journey({ trigger: { type: 'cart_left', website } }), /after_minutes/],
+      ['an email', journey({ steps: [{ id: 'm', type: 'message', channel: 'email', template: 't', purpose: 'marketing' }] }), /a cart left on the website knows the browser, not the customer/],
+      ['an exit event', journey({ exit_when: [{ event: 'order_completed' }] }), /ends on an order by itself/],
+      ['a holdout', journey({ holdout_percent: 10 }), /holdout must be 0/],
+    ])('refuses %s', (_, definition, why) => { expect(errorsOf(definition).join()).toMatch(why); });
+  });
+
   describe('a journey for new push subscribers (PX-09)', () => {
     const website = '0b8f3a52-6c1d-4e7f-9a2b-3c4d5e6f7a8b';
     const push = { id: 'hello', type: 'push', title: 'Hello' };

@@ -131,7 +131,7 @@ describe('journey definitions', () => {
     [undefined, [{ path: '(root)', message: 'Required' }]],
     [{}, [{ path: 'trigger', message: 'Required' }, { path: 'steps', message: 'Required' }]],
     [journey({ trigger: { type: 'webhook' } }),
-      [{ path: 'trigger.type', message: "Invalid discriminator value. Expected 'event' | 'api' | 'segment' | 'date_attribute' | 'push_subscribed' | 'popup_answered'" }]],
+      [{ path: 'trigger.type', message: "Invalid discriminator value. Expected 'event' | 'api' | 'segment' | 'date_attribute' | 'push_subscribed' | 'popup_answered' | 'cart_left'" }]],
     [journey({ trigger: 'event' }), [{ path: 'trigger', message: 'Expected object, received string' }]],
     [journey({ steps: [] }), [{ path: 'steps', message: 'Array must contain at least 1 element(s)' }]],
     [journey({ steps: [{ id: 'd', type: 'delay', minutes: 1.5 }] }), [{ path: 'steps[0].minutes', message: 'Expected integer, received float' }]],

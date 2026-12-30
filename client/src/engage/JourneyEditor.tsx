@@ -4,7 +4,7 @@ import {
   ApiIssues, addJourneyVersion, createJourney, listSegments, listTemplates, validateJourney, type Issue,
 } from './builderApi';
 import {
-  OPS, STEP_TYPES, definitionToForm, emptyForm, emptyLeaf, formToDefinition, newStep, stepFits, whatsappOrEmailSteps,
+  OPS, STEP_TYPES, definitionToForm, emptyForm, emptyLeaf, formToDefinition, newStep, stepFits, runsForBrowsers, whatsappOrEmailSteps,
   type JourneyForm, type LeafForm, type Op, type StepForm, type StepType,
 } from './journeyForm';
 import { PageField, TextLink } from './PushComposer';
@@ -183,7 +183,7 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
   const [form, setForm] = useState<JourneyForm>(start.ok ? start.form : emptyForm());
   const [mode, setMode] = useState<'form' | 'json'>(start.ok ? 'form' : 'json');
   const [json, setJson] = useState(() => JSON.stringify(start.ok ? formToDefinition(start.form) : initialDefinition, null, 2));
-  const websites = useQuery({ queryKey: ['engage', 'website', 'installations'], queryFn: listWebsiteInstallations, enabled: form.trigger.type === 'push_subscribed' || form.trigger.type === 'popup_answered' });
+  const websites = useQuery({ queryKey: ['engage', 'website', 'installations'], queryFn: listWebsiteInstallations, enabled: runsForBrowsers(form.trigger.type) || form.trigger.type === 'popup_answered' });
   const sites = websites.data?.installations ?? [];
   const site = sites.find((w) => w.id === form.trigger.website);
   const popups = useQuery({ queryKey: ['engage', 'website', 'popup-campaigns', site?.id], queryFn: () => listPopupCampaigns(site!.id), enabled: form.trigger.type === 'popup_answered' && Boolean(site) });
@@ -240,9 +240,10 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
   const setTriggerType = (type: JourneyForm['trigger']['type']) => {
     const [only] = form.steps;
     const untouched = form.steps.length === 1 && only && ((only.id === 'wait' && only.type === 'delay' && only.minutes === '60') || (only.type === 'push' && !only.title && !only.body));
-    setForm({ ...form, trigger: { ...t, type }, ...(untouched ? { steps: type === 'push_subscribed' ? [newStep('push', [])] : emptyForm().steps } : {}) });
+    setForm({ ...form, trigger: { ...t, type }, ...(untouched ? { steps: runsForBrowsers(type) ? [newStep('push', [])] : emptyForm().steps } : {}) });
   };
-  const forBrowser = t.type === 'push_subscribed';
+  const forBrowser = runsForBrowsers(t.type);
+  const forCart = t.type === 'cart_left';
   const forAnswer = t.type === 'popup_answered';
   const setStep = (i: number, s: StepForm) => setForm({ ...form, steps: form.steps.map((x, j) => (j === i ? s : x)) });
   const move = (i: number, dir: -1 | 1) => {
@@ -282,7 +283,7 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Starts when">
                 <Select value={t.type} onChange={setTriggerType} ariaLabel="Trigger" testId="trigger-type"
-                  options={[{ value: 'event', label: 'An event arrives' }, { value: 'api', label: 'Your system calls the trigger API' }, { value: 'segment', label: 'On a schedule, for a segment' }, { value: 'date_attribute', label: "Around a date in the customer's record" }, { value: 'popup_answered', label: 'Someone sends the form of a pop-up' }, { value: 'push_subscribed', label: 'Someone subscribes to notifications' }]} />
+                  options={[{ value: 'event', label: 'An event arrives' }, { value: 'api', label: 'Your system calls the trigger API' }, { value: 'segment', label: 'On a schedule, for a segment' }, { value: 'date_attribute', label: "Around a date in the customer's record" }, { value: 'popup_answered', label: 'Someone sends the form of a pop-up' }, { value: 'push_subscribed', label: 'Someone subscribes to notifications' }, { value: 'cart_left', label: 'A subscriber leaves a cart on the website' }]} />
               </Field>
               {t.type === 'event' && <Field label="Event"><TextInput value={t.event} onChange={(event) => setTrigger({ event })} placeholder="cart_updated" ariaLabel="Trigger event" mono /></Field>}
               {(forBrowser || forAnswer) && (
@@ -291,6 +292,7 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
                     options={[{ value: '', label: websites.isPending ? 'Loading…' : sites.length ? 'Choose a website' : 'No websites yet' }, ...sites.map((w) => ({ value: w.id, label: new URL(w.origin).host }))]} />
                 </Field>
               )}
+              {forCart && <Field label="Minutes after the last visit" hint="15 to 1440"><TextInput value={t.afterMinutes} onChange={(afterMinutes) => setTrigger({ afterMinutes })} ariaLabel="Minutes after the last visit" /></Field>}
               {forAnswer && site && (
                 <Field label="Pop-up">
                   <Select value={t.popup} onChange={(popup) => setTrigger({ popup })} ariaLabel="Pop-up" testId="trigger-popup"
@@ -315,7 +317,8 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
                 <Field label="At (local time)" hint="HH:MM, in your time zone"><TextInput value={t.atLocalTime} onChange={(atLocalTime) => setTrigger({ atLocalTime })} ariaLabel="At local time" /></Field>
               </>}
             </div>
-            {forBrowser && <p className="mt-2 text-xs text-app-muted" data-testid="push-trigger-note">Runs for each browser that subscribes after you activate it. It can wait, send a push and end. Your quiet hours and weekly limit count here too.</p>}
+            {forCart && <p className="mt-2 text-xs text-app-muted" data-testid="cart-trigger-note">Runs for a subscriber who put something in the cart and has not been on the website for that long. An order or an emptied cart ends it, always. Your quiet hours and weekly limit count here too. The website has to report <code className="font-mono">cart_add</code> and <code className="font-mono">order_completed</code> before you can activate it.</p>}
+            {forBrowser && !forCart && <p className="mt-2 text-xs text-app-muted" data-testid="push-trigger-note">Runs for each browser that subscribes after you activate it. It can wait, send a push and end. Your quiet hours and weekly limit count here too.</p>}
             {forAnswer && <p className="mt-2 text-xs text-app-muted" data-testid="popup-trigger-note">Runs for the customer whose form is saved after you activate it. An email reaches only those who agreed to emails, so start with a branch on <code className="font-mono">reachable.email</code>.</p>}
             {t.type === 'date_attribute' && <p className="mt-2 text-xs text-app-muted" data-testid="date-trigger-note">Runs once a day. Each customer is enrolled once per year, around the month and day of that date (the year does not matter). A date that was missed is not made up later.</p>}
             {t.type === 'event' && <div className="mt-3"><OptionalLeaf leaf={t.filter} onChange={(filter) => setTrigger({ filter })} scopes="event.total or attributes.tier" label="Trigger filter" toggle="Only when the event or customer matches" /></div>}
@@ -337,7 +340,7 @@ export function JourneyEditor({ target, initialDefinition, onSaved }: JourneyEdi
 
           <Card title="Settings">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={forBrowser ? 'Does someone who subscribes again get it again?' : 'Can a customer enter again?'}>
+              <Field label={forCart ? 'Does it start again with the next cart?' : forBrowser ? 'Does someone who subscribes again get it again?' : 'Can a customer enter again?'}>
                 <Select value={t.type === 'date_attribute' ? 'after_exit' : form.reEntry} onChange={(reEntry) => setForm({ ...form, reEntry })} ariaLabel="Re-entry" disabled={t.type === 'date_attribute'}
                   options={[{ value: 'never', label: 'No, once only' }, { value: 'after_exit', label: 'Yes, after the previous time ended' }]} />
                 {t.type === 'date_attribute' && <p className="mt-1 text-xs text-app-muted" data-testid="reentry-note">A date comes round every year, so customers can enter again.</p>}

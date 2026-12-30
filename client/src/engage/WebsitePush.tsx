@@ -14,6 +14,7 @@ import { formFromDraft, type PushForm } from './pushForm';
 import { PushPreview } from './PushPreview';
 import { TestOutcome, TextSwitch } from './PushTest';
 import { PushVisibilityHelp } from './pushVisibility';
+import { PushCart } from './PushCart';
 import { PushWelcome } from './PushWelcome';
 import { Button, Empty, ErrorLine } from './ui';
 
@@ -291,6 +292,7 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
 
       <PushOptIn installation={installation} />
       <PushWelcome installation={installation} />
+      <PushCart installation={installation} />
       <PushLimits installation={installation} />
 
       {q.isPending && (

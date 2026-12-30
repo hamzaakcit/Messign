@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
+import { followCart } from '../journeys/cartJourney.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
 import { authenticateSiteKey, type ResolvedSite } from './authenticate.js';
@@ -225,8 +226,15 @@ async function recordEvents(c: PoolClient, site: ResolvedSite, submission: Submi
 
   if (toInsert.length > 0) {
     // In the order of their ids, so two requests with the same events never wait for each other in a circle.
+    const ids = new Map<string, string>();
     for (const event of [...toInsert].sort((a, b) => (a.clientEventId < b.clientEventId ? -1 : 1))) {
-      await insertOne(c, site, submission.clientConsentId, visitorId, published, event);
+      const id = await insertOne(c, site, submission.clientConsentId, visitorId, published, event);
+      if (id) ids.set(event.clientEventId, id);
+    }
+    // In the order the page sent them: an order after a full cart is not the same as a full cart after an order.
+    if (visitorId) {
+      await followCart(c, site.organizationId, site.installationId, visitorId,
+        toInsert.flatMap((event) => (ids.has(event.clientEventId) ? [{ id: ids.get(event.clientEventId)!, name: event.name }] : [])));
     }
     // Last, because all of a website's events count on one row and wait for it. Over the cap, everything above is rolled back.
     const allowed = await consumeEventQuotaOn(c, site.organizationId, site.installationId, utcDay(), toInsert.length, forSite(site.installationId, eventsInstallDayLimit()));
@@ -239,11 +247,12 @@ async function recordEvents(c: PoolClient, site: ResolvedSite, submission: Submi
 /**
  * A savepoint per event: a concurrent request for the same (installation, clientEventId) loses the
  * website_event_keys primary-key race and is treated as an already-accepted replay, not an error —
- * the same idempotency contract consent.ts and visitors.ts already give the rest of this API.
+ * the same idempotency contract consent.ts and visitors.ts already give the rest of this API. Returns the event's id, or null
+ * for such a replay.
  */
 async function insertOne(
   c: PoolClient, site: ResolvedSite, clientConsentId: string, visitorId: string | null, policyVersion: number, event: IncomingEvent,
-): Promise<void> {
+): Promise<string | null> {
   await c.query('SAVEPOINT website_event_insert');
   try {
     const inserted = await c.query<{ id: string }>(
@@ -261,9 +270,11 @@ async function insertOne(
       [site.organizationId, site.installationId, event.clientEventId, inserted.rows[0]!.id, event.occurredAt],
     );
     await c.query('RELEASE SAVEPOINT website_event_insert');
+    return inserted.rows[0]!.id;
   } catch (err) {
     await c.query('ROLLBACK TO SAVEPOINT website_event_insert');
     if ((err as { code?: string }).code !== '23505') throw err;
+    return null;
   }
 }
 

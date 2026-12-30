@@ -18,7 +18,7 @@ No code changes accompany this document. It ends with a proposed sub-phase break
 
 ```
 Messign('page')                 → a page_view with { url, referrer, title } filled in by the SDK
-Messign('track', name, props)   → one named event, validated client-side against the same shape the server enforces
+Messign('track', { name, properties }) → one named event, validated client-side against the same shape the server enforces
 
            ↓ (same consent read the banner already uses — no second consent system)
 

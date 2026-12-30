@@ -493,8 +493,11 @@ export const pushOptInKey = (installationId: string, days?: number): Array<strin
 export async function getPushOptIn(installationId: string, days: number): Promise<PushOptIn> {
   return fetchAPI<PushOptIn>(`${pushOptInPath(installationId)}?days=${days}`);
 }
-/** The push that every new subscriber gets (PX-09). */
-export interface WelcomePush {
+/** What the shop's own code has to say for an event: shown to people who copy it, so it must be what the website script takes. */
+export const trackCode = (event: string): string => `Messign('track', { name: '${event}' });`;
+
+/** A journey with one push behind one switch: the welcome push (PX-09) and the cart reminder (PX-10). */
+export interface ReadyPush {
   on: boolean;
   journeyId: string | null;
   content: { title: string; body: string | null; destinationUrl: string | null; iconUrl: string | null; imageUrl: string | null } | null;
@@ -503,14 +506,31 @@ export interface WelcomePush {
   results: { waiting: number; sent: number; received: number; clicked: number; notSent: number };
   heldReason: PushCampaign['heldReason'];
 }
+export type ReadyPushInput = Omit<SendTestPushInput, 'subscriptionId'>;
 export const welcomePushKey = (installationId: string) => ['engage', 'website', 'push-welcome', installationId] as const;
 const welcomePushPath = (installationId: string) => `/engage/website/installations/${encodeURIComponent(installationId)}/push-welcome`;
-export const getWelcomePush = (installationId: string): Promise<WelcomePush> => fetchAPI<WelcomePush>(welcomePushPath(installationId));
+export const getWelcomePush = (installationId: string): Promise<ReadyPush> => fetchAPI<ReadyPush>(welcomePushPath(installationId));
 /** Switches it on with this text, or changes the text of the one that is on. */
-export const saveWelcomePush = (installationId: string, content: Omit<SendTestPushInput, 'subscriptionId'>): Promise<WelcomePush> =>
-  fetchAPI<WelcomePush>(welcomePushPath(installationId), { method: 'PUT', body: JSON.stringify(content) });
-export const stopWelcomePush = (installationId: string): Promise<WelcomePush> =>
-  fetchAPI<WelcomePush>(`${welcomePushPath(installationId)}/stop`, { method: 'POST', body: JSON.stringify({}) });
+export const saveWelcomePush = (installationId: string, content: ReadyPushInput): Promise<ReadyPush> =>
+  fetchAPI<ReadyPush>(welcomePushPath(installationId), { method: 'PUT', body: JSON.stringify(content) });
+export const stopWelcomePush = (installationId: string): Promise<ReadyPush> =>
+  fetchAPI<ReadyPush>(`${welcomePushPath(installationId)}/stop`, { method: 'POST', body: JSON.stringify({}) });
+
+export interface CartReminder extends ReadyPush {
+  /** Minutes after the visitor's last sign of life. Null: never made. */
+  afterMinutes: number | null;
+  /** When the website last reported a cart and an order; null: not in the last 30 days. */
+  reports: { cart: string | null; order: string | null };
+  /** Carts that were ordered, or emptied, before their reminder went out. */
+  closedFirst: number;
+}
+export const cartReminderKey = (installationId: string) => ['engage', 'website', 'push-cart', installationId] as const;
+const cartReminderPath = (installationId: string) => `/engage/website/installations/${encodeURIComponent(installationId)}/push-cart`;
+export const getCartReminder = (installationId: string): Promise<CartReminder> => fetchAPI<CartReminder>(cartReminderPath(installationId));
+export const saveCartReminder = (installationId: string, content: ReadyPushInput & { afterMinutes: number }): Promise<CartReminder> =>
+  fetchAPI<CartReminder>(cartReminderPath(installationId), { method: 'PUT', body: JSON.stringify(content) });
+export const stopCartReminder = (installationId: string): Promise<CartReminder> =>
+  fetchAPI<CartReminder>(`${cartReminderPath(installationId)}/stop`, { method: 'POST', body: JSON.stringify({}) });
 
 export async function savePushAskAgain(installationId: string, askAgainDays: number): Promise<{ askAgainDays: number }> {
   return fetchAPI<{ askAgainDays: number }>(pushOptInPath(installationId), { method: 'PUT', body: JSON.stringify({ askAgainDays }) });
