@@ -340,6 +340,8 @@ describe.skipIf(!adminUrl)('a cart left on the website (real Postgres, HTTP)', (
     });
   });
 
+  // Changing engage.enrollments waits until no other test file writes to it, and one that removes thousands of customers holds it for
+  // 20 seconds or more. Hence the time limit.
   it('a fault in the journeys never costs the events', async () => {
     const s = await shop();
     const a = await subscribe(s);
@@ -353,5 +355,5 @@ describe.skipIf(!adminUrl)('a cart left on the website (real Postgres, HTTP)', (
     }
     expect(await enrollments(s)).toHaveLength(0);
     expect((await f.admin.query(`SELECT count(*)::int AS n FROM engage.website_events WHERE organization_id = $1 AND visitor_id IS NOT NULL AND name = 'cart_add'`, [s.org])).rows[0].n).toBe(2);
-  });
+  }, 120_000);
 });

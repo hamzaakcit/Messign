@@ -315,6 +315,8 @@ describe.skipIf(!adminUrl)('push inside journeys (real Postgres, HTTP)', () => {
     });
   });
 
+  // Changing engage.enrollments waits until no other test file writes to it, and one that removes thousands of customers holds it for
+  // 20 seconds or more. Hence the time limit.
   it('a subscription is kept when its journey cannot start', async () => {
     const s = await site();
     await turnOn(s);
@@ -326,5 +328,5 @@ describe.skipIf(!adminUrl)('push inside journeys (real Postgres, HTTP)', () => {
     } finally {
       await f.admin.query('ALTER TABLE engage.enrollments DROP CONSTRAINT px09_refuse');
     }
-  });
+  }, 120_000);
 });
