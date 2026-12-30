@@ -186,3 +186,20 @@ export function canInsertComponentType(containerId: string, childType: string, h
   const container = helpers(containerId).get();
   return canAcceptChildType(schemaTypeOf(container), childType) && canInsertOneMore(container, helpers);
 }
+
+/**
+ * Where a click in the library puts a component (PX-19, C1): into `containerId`, or, when it does not fit there, right
+ * after it in the nearest block around it that takes it. An image clicked while a form field is selected lands next to
+ * the form. Null: no block around it takes it either, for example because the pop-up is full.
+ */
+export function placeFor(containerId: string, childType: string, helpers: NodeHelpersType): { containerId: string; index?: number } | null {
+  let id = containerId;
+  let index: number | undefined;
+  while (!canInsertComponentType(id, childType, helpers)) {
+    const { parent } = helpers(id).get().data;
+    if (!parent) return null;
+    index = helpers(parent).childNodes().indexOf(id) + 1;
+    id = parent;
+  }
+  return { containerId: id, index };
+}

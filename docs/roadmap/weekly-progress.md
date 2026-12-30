@@ -2,12 +2,19 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · Fewer surprises in the pop-up editor (PX-19, C1 to C4)
+- **Why:** some clicks showed nothing, Backspace could delete a whole component, and leaving asked about edits that were being saved anyway.
+- **Done:** a component that does not fit goes next to the block, with a line that says so. Results open under their own pop-up. Backspace in a tick box or color box deletes nothing. Leaving saves first, and asks only when that fails.
+- **Tested** in a real browser with a list of 24 pop-ups. 18 rules broken on purpose are all noticed.
+- **Next:** the rest of the C items, or PX-17 and PX-18.
+- **Owner step:** none. No migration.
+
 ## 2026-12-31 · The pop-up editor no longer stops saving (PX-19, B1 to B4)
 - **Why:** choosing "Open a link", or emptying the Email Permission text, stopped every later save. An address without `https://` was erased, and "Turn on notifications" was cut off.
 - **Done:** an unfinished link or an emptied required text is not written into the design, and the field says so. `www.shop.com` gets its `https://`. All six button actions can be seen.
 - **Also fixed:** a click on the name of a setting reset it or pressed its first choice.
 - **Tested** in a real browser up to the visitor's click on the link. 13 rules broken on purpose are all noticed. A test now compares every text field of the panel with what the server accepts.
-- **Next:** C1 to C4 (small ones), or PX-17 and PX-18. B5 (editing on a phone) only if shops ask for it.
+- **Next:** C1 to C4 (above). B5 (editing on a phone) only if shops ask for it.
 - **Owner step:** none. No migration.
 
 ## 2026-12-30 · A changed pop-up says that its changes are not live (PX-19, A5)
