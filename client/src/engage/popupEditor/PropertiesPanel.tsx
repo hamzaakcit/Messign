@@ -69,14 +69,14 @@ function GenericField({
       return (
         <TextPropertyField
           label={field.label} value={String(value ?? '')} maxLength={field.control.maxLength} placeholder={field.control.placeholder}
-          pattern={field.control.pattern} patternHint={field.control.patternHint}
+          pattern={field.control.pattern} patternHint={field.control.patternHint} required={field.control.required}
           onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
         />
       );
     case 'multiline':
       return (
         <MultilinePropertyField
-          label={field.label} value={String(value ?? '')} maxLength={field.control.maxLength}
+          label={field.label} value={String(value ?? '')} maxLength={field.control.maxLength} required={field.control.required}
           onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
         />
       );
@@ -436,6 +436,7 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
 
       {hasRegistryEntry ? (
         <RegistryFields
+          key={`fields-${selected.id}`} // what is half typed for one component must not turn up in the next one
           type={selected.type} isRoot={isRoot} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
           installationId={installationId}
         />
