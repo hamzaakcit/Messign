@@ -510,6 +510,7 @@ test('a new website can be added and turned on, tested in one browser, and then 
   await openSetup(page);
   await page.getByTestId('website-area-popups').click();
   await page.getByTestId('popup-ai').click();
+  await page.getByTestId('popup-ai-own-words').click();
   await page.getByTestId('popup-ai-brief').fill('A discount for ayse@example.com on the first order');
   await page.getByTestId('popup-ai-create').click();
   await expect(page.getByTestId('popup-ai-form').getByRole('alert')).toContainText('personal data');

@@ -14,9 +14,11 @@ import { normalizePhone } from '../profiles.js';
 
 export type PersonalDataKind = 'email' | 'phone' | 'iban' | 'national_id' | 'card_number';
 
-const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/giu;
+// One character before the @ is enough to know there is an address. Reading the whole name there made the search quadratic:
+// a crafted text of 10,000 characters held the server for over a minute.
+const EMAIL = /[\p{L}\p{N}._%+-]@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/giu;
 /** "ayse [at] example [dot] com", "ayse at gmail dot com": the spelled-out form people type to avoid a filter. */
-const EMAIL_SPELLED = /[\p{L}\p{N}._%+-]+\s*(?:\[at\]|\(at\)|\sat\s|@)\s*[\p{L}\p{N}-]+(?:\s*(?:\[dot\]|\(dot\)|\sdot\s|\.)\s*[\p{L}\p{N}-]+)*\s*(?:\[dot\]|\(dot\)|\sdot\s)\s*\p{L}{2,}/iu;
+const EMAIL_SPELLED = /[\p{L}\p{N}._%+-]\s*(?:\[at\]|\(at\)|\sat\s|@)\s*[\p{L}\p{N}-]+(?:\s*(?:\[dot\]|\(dot\)|\sdot\s|\.)\s*[\p{L}\p{N}-]+)*\s*(?:\[dot\]|\(dot\)|\sdot\s)\s*\p{L}{2,}/iu;
 const PHONE_CANDIDATE = /(?<![\w+])\+?\d(?:[\s().-]{0,3}\d){7,20}(?![\w])/g;
 const IBAN_TR = /\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/i;
 const NATIONAL_ID = /(?<!\d)[1-9]\d{10}(?!\d)/;

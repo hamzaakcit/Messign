@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useEditor } from '@craftjs/core';
+import { useEditor, type SerializedNodes } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
 import {
@@ -8,6 +8,9 @@ import {
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
 import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
+import { craftNodesToPopupDocument } from './craftSchema';
+import { languageOf } from './FormatCanvas';
+import { isRewritable, REWRITABLE, RewriteWithAi, type RewritableType } from './RewriteWithAi';
 import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
 import {
   isFieldOverriddenAt, resolveResponsiveProps, type Breakpoint, type ResponsiveOverrides, type StyleOverrides,
@@ -336,6 +339,15 @@ function useCommitBeforeLeaving(): void {
   }, []);
 }
 
+/** What the pop-up says besides one component, so that new words for it fit and repeat nothing. */
+function otherWords(nodes: SerializedNodes, except: string): string {
+  return Object.entries(nodes)
+    .filter(([id]) => id !== except)
+    .flatMap(([, node]) => [node.props.text, node.props.label, node.props.successMessage])
+    .filter((words): words is string => typeof words === 'string' && words.trim() !== '')
+    .join('\n');
+}
+
 export function PropertiesPanel({ installationId }: { installationId: string }): JSX.Element {
   useCommitBeforeLeaving();
   const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
@@ -435,6 +447,16 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
           </div>
           <p className="pt-2 text-xs text-app-muted">Full editing controls for this component arrive in a later update.</p>
         </>
+      )}
+
+      {isRewritable(selected.type) && (
+        <RewriteWithAi
+          key={selected.id} installationId={installationId} type={selected.type}
+          words={String(selected.props[REWRITABLE[selected.type].key] ?? '')}
+          around={() => otherWords(query.getSerializedNodes(), selected.id)}
+          language={() => languageOf(craftNodesToPopupDocument(query.getSerializedNodes()))}
+          onUse={(words) => { const { key } = REWRITABLE[selected.type as RewritableType]; setProp((p) => { p[key] = words; }); }}
+        />
       )}
 
       {!isRoot && (

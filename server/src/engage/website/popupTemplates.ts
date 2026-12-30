@@ -7,6 +7,7 @@ import { designPopup, type DesignContent, type DesignParts } from './popupDesign
 import { DEFAULT_LOOK, type PopupPalette } from './popupDress.js';
 import { validatePopupDesign, type PopupDesignDocument, type PopupFormat } from './popupSchema.js';
 import { closeAction, enablePushAction, openUrlAction } from './popupTemplateBuilders.js';
+import { endOfDay, SHOPPING_DAYS, type NextTime } from './shoppingDays.js';
 import type { AudienceRule } from './pushAudience.js';
 
 /**
@@ -53,7 +54,7 @@ interface Definition {
   check?: string;
   endsAt?: (now: Date) => string;
   /** The last day it is of use, and that day in words. */
-  day?: (now: Date) => { last: number; words: string };
+  day?: NextTime;
   tr: Words; en: Words;
 }
 
@@ -73,10 +74,9 @@ const SUN = palette('#fffbeb', '#292524', '#f59e0b', null, '#292524', '#ffffff',
 
 // ---- When, who and how often -------------------------------------------------------------------------------------------
 
-const DAY = 86_400_000;
 const after = (seconds: number): PopupTrigger => ({ type: 'delay', afterSeconds: seconds });
-const NEW: AudienceRule = { new_visitors: { sinceDays: 30 } };
-const BACK: AudienceRule = { returning_visitors: true };
+export const NEW: AudienceRule = { new_visitors: { sinceDays: 30 } };
+export const BACK: AudienceRule = { returning_visitors: true };
 /** Opens over the page: once per visit, not every day, and it stops after a few times. */
 const calm = (days: number, times: number): PopupFrequencyCaps => (
   { maxImpressionsPerSession: 1, maxImpressionsPerVisitor: times, cooldownMinutes: days * 1440, suppressAfterConversion: true });
@@ -84,35 +84,6 @@ const calm = (days: number, times: number): PopupFrequencyCaps => (
 const STAYS: PopupFrequencyCaps = { suppressAfterConversion: true, suppressAfterDismiss: true };
 /** Part of the page, so there is nothing to close. */
 const IN_PAGE: PopupFrequencyCaps = { suppressAfterConversion: true };
-
-// ---- Days. Everything in Türkiye time (UTC+3 all year) --------------------------------------------------------------------
-
-const HOURS_AHEAD = 3 * 3_600_000;
-const atMidnight = (year: number, month: number, day: number): number => Date.UTC(year, month - 1, day) - HOURS_AHEAD;
-const yearOf = (now: Date): number => new Date(now.getTime() + HOURS_AHEAD).getUTCFullYear();
-/** The end of the day `days` from now. */
-const endOfDay = (now: Date, days: number): string => {
-  const local = new Date(now.getTime() + HOURS_AHEAD + days * DAY);
-  return new Date(atMidnight(local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate() + 1) - 60_000).toISOString();
-};
-const inWords = (at: number, day = true): string => new Date(at).toLocaleDateString('en-GB', { timeZone: 'Europe/Istanbul', ...(day ? { day: 'numeric' } : {}), month: 'long', year: 'numeric' });
-
-/** The next time this day comes, today included. */
-function next(dayIn: (year: number) => number, wholeMonth = false) {
-  return (now: Date): { last: number; words: string } => {
-    const lasts = (year: number): number => {
-      const at = new Date(dayIn(year) + HOURS_AHEAD);
-      return wholeMonth ? atMidnight(year, at.getUTCMonth() + 2, 1) : dayIn(year) + DAY;
-    };
-    const year = lasts(yearOf(now)) > now.getTime() ? yearOf(now) : yearOf(now) + 1;
-    return { last: lasts(year), words: inWords(dayIn(year), !wholeMonth) };
-  };
-}
-const fixedDay = (month: number, day: number) => next((year) => atMidnight(year, month, day));
-const month = (value: number) => next((year) => atMidnight(year, value, 1), true);
-/** For example the second Sunday of May. */
-const sundayOf = (value: number, which: number) => next((year) => (
-  atMidnight(year, value, 1 + ((7 - new Date(Date.UTC(year, value - 1, 1)).getUTCDay()) % 7) + (which - 1) * 7)));
 
 const OFFER = 'The discount and the code are examples. Use a code that works in your shop.';
 const DISCOUNT = 'The discount is an example.';
@@ -259,55 +230,55 @@ const DEFINITIONS: Definition[] = [
   {
     id: 'new-year', category: 'occasions', name: 'New Year', description: 'Gifts for the New Year, with a countdown to midnight.',
     format: 'centered_modal', layout: 'top_band', look: RED, trigger: after(5), caps: calm(3, 3), check: PAGE,
-    day: fixedDay(12, 31), endsAt: (now) => new Date(fixedDay(12, 31)(now).last).toISOString(),
+    day: SHOPPING_DAYS['new-year'].next, endsAt: (now) => new Date(SHOPPING_DAYS['new-year'].next(now).last).toISOString(),
     tr: { eyebrow: 'Yılbaşı', heading: 'Yeni yıla hediyelerle girin', text: 'Sevdikleriniz için yılbaşı seçkimiz hazır. Yeni yıla kalan süre:', button: 'Hediyelere bak', ended: 'Mutlu yıllar!' },
     en: { eyebrow: 'New Year', heading: 'Start the new year with a gift', text: 'Our New Year selection is ready. Time left until midnight:', button: 'See the gifts', ended: 'Happy New Year!' },
   },
   {
     id: 'valentines-day', category: 'occasions', name: "Valentine's Day", description: 'Gift ideas for 14 February.',
-    format: 'centered_modal', layout: 'side_panel', look: ROSE, trigger: after(5), caps: calm(3, 3), check: PAGE, day: fixedDay(2, 14),
+    format: 'centered_modal', layout: 'side_panel', look: ROSE, trigger: after(5), caps: calm(3, 3), check: PAGE, day: SHOPPING_DAYS['valentines-day'].next,
     tr: { highlight: '14 Şubat', eyebrow: 'Sevgililer Günü', heading: 'Kalpten bir hediye seçin', text: 'Sevgililer Günü için seçtiklerimiz burada.', button: 'Hediyeleri gör' },
     en: { highlight: '14 Feb', eyebrow: "Valentine's Day", heading: 'Choose a gift from the heart', text: "Our picks for Valentine's Day are here.", button: 'See the gifts' },
   },
   {
     id: 'childrens-day', category: 'occasions', name: "Children's Day (23 April)", description: 'For the National Sovereignty and Children’s Day.',
-    format: 'centered_modal', layout: 'side_panel', look: SUN, trigger: after(5), caps: calm(3, 3), check: PAGE, day: fixedDay(4, 23),
+    format: 'centered_modal', layout: 'side_panel', look: SUN, trigger: after(5), caps: calm(3, 3), check: PAGE, day: SHOPPING_DAYS['childrens-day'].next,
     tr: { highlight: '23 Nisan', eyebrow: 'Çocuk Bayramı', heading: 'Çocukların bayramı kutlu olsun', text: 'Bu güne özel seçkimizle onları sevindirin.', button: 'Seçkiyi gör' },
     en: { highlight: '23 April', eyebrow: "Children's Day", heading: "Happy Children's Day", text: 'Make them smile with our selection for the day.', button: 'See the selection' },
   },
   {
     id: 'mothers-day', category: 'occasions', name: "Mother's Day", description: 'Gift ideas for the second Sunday of May.',
-    format: 'centered_modal', layout: 'solid', look: ROSE, trigger: after(5), caps: calm(3, 3), check: PAGE, day: sundayOf(5, 2),
+    format: 'centered_modal', layout: 'solid', look: ROSE, trigger: after(5), caps: calm(3, 3), check: PAGE, day: SHOPPING_DAYS['mothers-day'].next,
     tr: { eyebrow: 'Anneler Günü', heading: 'Annenize güzel bir sürpriz yapın', text: 'Anneler Günü için hediye önerilerimize göz atın.', button: 'Hediyeleri gör' },
     en: { eyebrow: "Mother's Day", heading: 'Surprise your mother', text: "Take a look at our gift ideas for Mother's Day.", button: 'See the gifts' },
   },
   {
     id: 'fathers-day', category: 'occasions', name: "Father's Day", description: 'Gift ideas for the third Sunday of June.',
-    format: 'centered_modal', layout: 'side_panel', look: OCEAN, trigger: after(5), caps: calm(3, 3), check: PAGE, day: sundayOf(6, 3),
+    format: 'centered_modal', layout: 'side_panel', look: OCEAN, trigger: after(5), caps: calm(3, 3), check: PAGE, day: SHOPPING_DAYS['fathers-day'].next,
     tr: { eyebrow: 'Babalar Günü', heading: 'Babanız için en güzel hediye', text: 'Babalar Günü için hediye önerilerimize göz atın.', button: 'Hediyeleri gör' },
     en: { eyebrow: "Father's Day", heading: 'The right gift for your father', text: "Take a look at our gift ideas for Father's Day.", button: 'See the gifts' },
   },
   {
     id: 'back-to-school', category: 'occasions', name: 'Back to school', description: 'Everything for the first day of school, in September.',
-    format: 'slide_in', layout: 'top_band', look: SUN, trigger: after(5), caps: calm(3, 3), check: PAGE, day: month(9),
+    format: 'slide_in', layout: 'top_band', look: SUN, trigger: after(5), caps: calm(3, 3), check: PAGE, day: SHOPPING_DAYS['back-to-school'].next,
     tr: { eyebrow: 'Okula dönüş', heading: 'Yeni döneme hazır mısınız?', text: 'Okul için gerekenleri tek sayfada topladık.', button: 'Okul listesine bak' },
     en: { eyebrow: 'Back to school', heading: 'Ready for the new term?', text: 'We put everything for school on one page.', button: 'See the school list' },
   },
   {
     id: 'republic-day', category: 'occasions', name: 'Republic Day (29 October)', description: 'A greeting for Republic Day, without an offer.',
-    format: 'centered_modal', layout: 'side_panel', look: RED, trigger: after(5), caps: calm(1, 1), day: fixedDay(10, 29), check: PAGE,
+    format: 'centered_modal', layout: 'side_panel', look: RED, trigger: after(5), caps: calm(1, 1), day: SHOPPING_DAYS['republic-day'].next, check: PAGE,
     tr: { highlight: '29 Ekim', eyebrow: 'Cumhuriyet Bayramı', heading: 'Cumhuriyet Bayramımız kutlu olsun', text: 'Bu büyük günü hep birlikte kutluyoruz.', button: 'Alışverişe devam et' },
     en: { highlight: '29 Oct', eyebrow: 'Republic Day', heading: 'Happy Republic Day', text: 'We are celebrating this great day together.', button: 'Continue shopping' },
   },
   {
     id: 'november-sale', category: 'occasions', name: 'November sale', description: 'For the big discount weeks in November.',
-    format: 'centered_modal', layout: 'top_band', look: NIGHT, trigger: after(3), caps: calm(1, 4), day: month(11), check: DISCOUNT,
+    format: 'centered_modal', layout: 'top_band', look: NIGHT, trigger: after(3), caps: calm(1, 4), day: SHOPPING_DAYS['november-sale'].next, check: DISCOUNT,
     tr: { highlight: '%30', eyebrow: 'Kasım indirimleri', heading: 'Kasım boyunca indirim', button: 'İndirimlere git', note: 'Seçili ürünlerde geçerlidir.' },
     en: { highlight: '30%', eyebrow: 'November sale', heading: 'Off all through November', button: 'Go to the sale', note: 'On selected products.' },
   },
   {
     id: 'teachers-day', category: 'occasions', name: "Teachers' Day", description: 'Gift ideas for 24 November.',
-    format: 'slide_in', layout: 'top_band', look: FOREST, trigger: after(5), caps: calm(3, 3), check: PAGE, day: fixedDay(11, 24),
+    format: 'slide_in', layout: 'top_band', look: FOREST, trigger: after(5), caps: calm(3, 3), check: PAGE, day: SHOPPING_DAYS['teachers-day'].next,
     tr: { highlight: '24 Kasım', eyebrow: 'Öğretmenler Günü', heading: 'Öğretmeninize teşekkür edin', text: 'Öğretmenler Günü için küçük hediyeler seçtik.', button: 'Hediyeleri gör' },
     en: { highlight: '24 Nov', eyebrow: "Teachers' Day", heading: 'Say thank you to a teacher', text: "We chose small gifts for Teachers' Day.", button: 'See the gifts' },
   },

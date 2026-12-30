@@ -6,8 +6,10 @@ export function aiProblemText(code: string): string {
   switch (code) {
     case 'number_not_in_brief': return 'The AI wrote a number that is not in your description. Write discounts, prices and dates in digits, then try again.';
     case 'coupon_not_in_brief': return 'The AI made up a discount code. Put the code in your description, or say that there is none.';
+    case 'coupon_missing': return 'The pop-up is for giving a discount code, but there is none in it. Put the code in your description and try again.';
     case 'link_not_allowed': return 'The AI wrote a web address in the text. Put the address in the link field instead, then try again.';
     case 'markup_not_allowed': return 'The AI wrote code instead of plain text. Try again.';
+    case 'more_than_the_piece': return 'The change would have moved other parts of the pop-up too, so nothing was changed. Try again, or change the whole version.';
     default: return reasonText(code);
   }
 }
