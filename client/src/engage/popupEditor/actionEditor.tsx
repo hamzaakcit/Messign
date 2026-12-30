@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { SegmentedPropertyField, TogglePropertyField, UrlPropertyField } from './propertyControls';
 
 /**
@@ -37,37 +38,53 @@ export function ActionPropertyField({
   label: string; value: unknown; onCommit: (next: ButtonAction) => void; testId?: string;
 }): JSX.Element {
   const action: ButtonAction = isButtonAction(value) ? value : { type: 'close' };
+  const address = action.type === 'open_url' ? action.url : '';
+  // "Open a link" without an address is not written into the design: the server would refuse it, and with it every save
+  // of everything else (PX-19, B1). Until there is one, the button keeps doing what it did.
+  const [choosingLink, setChoosingLink] = useState(false);
+  useEffect(() => setChoosingLink(false), [action.type, address]);
+  const linkOpen = choosingLink || action.type === 'open_url';
+  function choose(type: ButtonAction['type']): void {
+    setChoosingLink(type === 'open_url' && action.type !== 'open_url');
+    if (type !== 'open_url' && type !== action.type) onCommit({ type });
+  }
   return (
     <div className="space-y-2">
       <SegmentedPropertyField
         label={label}
-        value={action.type}
+        value={linkOpen ? 'open_url' : action.type}
         options={ACTION_OPTIONS.map(({ value: v, label: l }) => ({ value: v, label: l }))}
-        onCommit={(type) => onCommit(type === 'open_url' ? { type: 'open_url', url: '' } : { type })}
+        onCommit={choose}
         testId={testId}
       />
-      {action.type === 'open_url' && (
+      {linkOpen && (
         <>
           <UrlPropertyField
             label="URL"
-            value={action.url}
-            onCommit={(url) => onCommit({ ...action, url })}
+            value={address}
+            onCommit={(url) => onCommit(action.type === 'open_url' ? { ...action, url } : { type: 'open_url', url })}
             testId={testId ? `${testId}-url` : undefined}
           />
-          <TogglePropertyField
-            label="Open in a new tab"
-            value={action.newTab === true}
-            onCommit={(newTab) => onCommit({ ...action, newTab })}
-            testId={testId ? `${testId}-new-tab` : undefined}
-          />
+          {action.type === 'open_url' && address ? (
+            <TogglePropertyField
+              label="Open in a new tab"
+              value={action.newTab === true}
+              onCommit={(newTab) => onCommit({ ...action, newTab })}
+              testId={testId ? `${testId}-new-tab` : undefined}
+            />
+          ) : (
+            <p className="text-xs text-app-muted" data-testid={testId ? `${testId}-needs-address` : undefined}>
+              Write the address to finish.{action.type === 'open_url' ? '' : ` Until then it stays “${ACTION_OPTIONS.find((o) => o.value === action.type)!.label}”.`}
+            </p>
+          )}
         </>
       )}
-      {action.type === 'submit_form' && (
+      {!linkOpen && action.type === 'submit_form' && (
         <p className="text-xs text-app-muted" data-testid={testId ? `${testId}-submit-form-notice` : undefined}>
           Sends the answers of the form this button is in. You find them in the campaign's Results.
         </p>
       )}
-      {action.type === 'enable_push' && (
+      {!linkOpen && action.type === 'enable_push' && (
         <p className="text-xs text-app-muted" data-testid={testId ? `${testId}-enable-push-notice` : undefined}>
           Asks the visitor's browser to allow notifications. The pop-up shows only to visitors who accepted website marketing in the consent bar, in a browser that can receive notifications and does not yet. On an iPhone or iPad it shows the steps to add your site to the Home Screen. Whoever closes the offer is left alone for some days: see the Push area. Your site also needs the notification file: see Website → Setup, step 2.
         </p>

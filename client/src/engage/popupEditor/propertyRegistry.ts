@@ -24,8 +24,9 @@
  */
 
 export type ControlKind =
-  | { kind: 'text'; maxLength?: number; placeholder?: string; pattern?: RegExp; patternHint?: string }
-  | { kind: 'multiline'; maxLength?: number }
+  /** `required`: the server refuses an empty one, and the whole design with it. */
+  | { kind: 'text'; maxLength?: number; placeholder?: string; pattern?: RegExp; patternHint?: string; required?: boolean }
+  | { kind: 'multiline'; maxLength?: number; required?: boolean }
   | { kind: 'number'; min: number; max: number; step?: number }
   | { kind: 'select'; options: ReadonlyArray<{ value: string; label: string }>; numeric?: boolean }
   | { kind: 'segmented'; options: ReadonlyArray<{ value: string; label: string }> }
@@ -82,7 +83,7 @@ const FIELD_NAME_HINT = 'Lowercase letters, numbers and underscores only, starti
  * shares the schema shape but not this helper, since it has no `placeholder`). */
 function textFieldEntries(): PropertyFieldDef[] {
   return [
-    { key: 'name', label: 'Field name', group: 'content', optional: false, default: 'field_name', control: { kind: 'text', maxLength: 64, pattern: FIELD_NAME_PATTERN, patternHint: FIELD_NAME_HINT } },
+    { key: 'name', label: 'Field name', group: 'content', optional: false, default: 'field_name', control: { kind: 'text', maxLength: 64, required: true, pattern: FIELD_NAME_PATTERN, patternHint: FIELD_NAME_HINT } },
     { key: 'label', label: 'Label', group: 'content', optional: false, default: 'Label', control: { kind: 'text', maxLength: 150 } },
     { key: 'placeholder', label: 'Placeholder', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },
     { key: 'required', label: 'Required field', group: 'content', optional: true, default: false, control: { kind: 'toggle' } },
@@ -166,7 +167,7 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
   email_field: textFieldEntries(),
   phone_field: textFieldEntries(),
   checkbox: [
-    { key: 'name', label: 'Field name', group: 'content', optional: false, default: 'opt_in', control: { kind: 'text', maxLength: 64, pattern: FIELD_NAME_PATTERN, patternHint: FIELD_NAME_HINT } },
+    { key: 'name', label: 'Field name', group: 'content', optional: false, default: 'opt_in', control: { kind: 'text', maxLength: 64, required: true, pattern: FIELD_NAME_PATTERN, patternHint: FIELD_NAME_HINT } },
     { key: 'label', label: 'Label', group: 'content', optional: false, default: 'Checkbox', control: { kind: 'text', maxLength: 150 } },
     { key: 'required', label: 'Required field', group: 'content', optional: true, default: false, control: { kind: 'toggle' } },
   ],
@@ -183,7 +184,7 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     },
   ],
   coupon_code: [
-    { key: 'code', label: 'Coupon code', group: 'content', optional: false, default: 'CODE10', control: { kind: 'text', maxLength: 64, pattern: /^[A-Za-z0-9_-]{1,64}$/, patternHint: 'Letters, numbers, underscores and hyphens only.' } },
+    { key: 'code', label: 'Coupon code', group: 'content', optional: false, default: 'CODE10', control: { kind: 'text', maxLength: 64, required: true, pattern: /^[A-Za-z0-9_-]{1,64}$/, patternHint: 'Letters, numbers, underscores and hyphens only.' } },
     { key: 'revealLabel', label: 'Reveal button label', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 100 } },
   ],
   close_button: [
@@ -194,7 +195,7 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     {
       key: 'label', label: 'What the visitor agrees to', group: 'content', optional: false, default: 'I want to receive marketing emails',
       hint: 'These words are kept with each permission. The box is never ticked for the visitor, and the form can be sent without it.',
-      control: { kind: 'multiline', maxLength: 300 },
+      control: { kind: 'multiline', maxLength: 300, required: true },
     },
   ],
   // `category` options mirror CONSENT_CATEGORIES in server/src/engage/website/popupSchema.ts by hand,
