@@ -10,12 +10,12 @@ import { DEFAULT_HOLDOUT_PERCENT, type JourneyDefinition } from './definition.js
 type Tx = Parameters<Parameters<typeof withEngageTenant>[1]>[0];
 
 export interface EnrollInput {
-  journeyId: string; versionId: string; kind: 'event' | 'api' | 'segment' | 'date' | 'push_subscribed' | 'popup_answered'; key: string;
+  journeyId: string; versionId: string; kind: 'event' | 'api' | 'segment' | 'date' | 'push_subscribed' | 'popup_answered' | 'cart_left'; key: string;
   requestHash: string | null; payload: Record<string, unknown>; enteredAt: Date; definition: JourneyDefinition; now: Date;
   /** One of a whole audience (a campaign, a scheduled segment): it waits behind what single customers started. */
   bulk?: boolean;
 }
-/** Who it is for: a customer, or the browser that subscribed to push (PX-09). */
+/** Who it is for: a customer, or a browser that subscribed to push (PX-09, PX-10). */
 export type EnrollSubject = { profileId: string } | { visitorId: string };
 export type EnrollOutcome = { id: string } | { refused: 'already_in_journey' | 're_entry_not_allowed' };
 

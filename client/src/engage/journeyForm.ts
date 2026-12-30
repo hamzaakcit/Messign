@@ -9,9 +9,10 @@ import { pageAddress } from './pushForm';
 
 export const STEP_TYPES = ['delay', 'wait_until', 'branch', 'message', 'push', 'code', 'wait_code_end', 'exit'] as const;
 export type StepType = (typeof STEP_TYPES)[number];
-/** What a journey for new push subscribers can do: it knows the browser, not the customer (PX-09, ADR-049). */
+/** What a journey for a browser can do: it does not know the customer (PX-09, PX-10; ADR-049, ADR-059). */
 const BROWSER_STEPS: readonly StepType[] = ['delay', 'push', 'exit'];
-export const stepFits = (type: StepType, trigger: JourneyForm['trigger']['type']): boolean => (trigger === 'push_subscribed' ? BROWSER_STEPS.includes(type) : type !== 'push');
+export const runsForBrowsers = (trigger: unknown): boolean => trigger === 'push_subscribed' || trigger === 'cart_left';
+export const stepFits = (type: StepType, trigger: JourneyForm['trigger']['type']): boolean => (runsForBrowsers(trigger) ? BROWSER_STEPS.includes(type) : type !== 'push');
 export const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'exists', 'not_exists'] as const;
 export type Op = (typeof OPS)[number];
 
@@ -40,15 +41,17 @@ export interface StepForm {
 }
 export interface JourneyForm {
   trigger: {
-    type: 'event' | 'api' | 'segment' | 'date_attribute' | 'push_subscribed' | 'popup_answered';
+    type: 'event' | 'api' | 'segment' | 'date_attribute' | 'push_subscribed' | 'popup_answered' | 'cart_left';
     event: string; filter: LeafForm | null;
     segment: string; segmentVersion: string; everyDays: string; atLocalTime: string;
     /** date_attribute (WP-25): the customer attribute that holds a date, and the days from that date (negative = before). */
     attribute: string; offsetDays: string;
-    /** push_subscribed and popup_answered: the website's id. */
+    /** push_subscribed, popup_answered and cart_left: the website's id. */
     website: string;
     /** popup_answered: the pop-up's id. */
     popup: string;
+    /** cart_left: minutes after the visitor's last sign of life. */
+    afterMinutes: string;
   };
   exitEvents: string[];
   reEntry: 'never' | 'after_exit';
@@ -86,7 +89,7 @@ export function whatsappOrEmailSteps(existing: readonly StepForm[]): StepForm[] 
 
 export function emptyForm(): JourneyForm {
   return {
-    trigger: { type: 'event', event: 'cart_updated', filter: null, segment: '', segmentVersion: '1', everyDays: '7', atLocalTime: '10:00', attribute: '', offsetDays: '-7', website: '', popup: '' },
+    trigger: { type: 'event', event: 'cart_updated', filter: null, segment: '', segmentVersion: '1', everyDays: '7', atLocalTime: '10:00', attribute: '', offsetDays: '-7', website: '', popup: '', afterMinutes: '60' },
     exitEvents: [], reEntry: 'never', holdoutPercent: '10',
     steps: [{ ...newStep('delay', []), id: 'wait' }],
   };
@@ -123,13 +126,14 @@ const int = (s: string): number => (/^-?\d+$/.test(s.trim()) ? Number(s.trim()) 
 /** `origin`: the address of the chosen website, for the pages a push opens. A page that is not on it goes as typed, and the server says so. */
 export function formToDefinition(f: JourneyForm, origin?: string): Record<string, unknown> {
   const t = f.trigger;
-  const forBrowser = t.type === 'push_subscribed';
+  const forBrowser = runsForBrowsers(t.type);
   const noHoldout = forBrowser || t.type === 'popup_answered';
   const trigger =
     t.type === 'api' ? { type: 'api' }
       : t.type === 'segment' ? { type: 'segment', segment: t.segment.trim(), segment_version: int(t.segmentVersion), every_days: int(t.everyDays), at_local_time: t.atLocalTime.trim() }
         : t.type === 'date_attribute' ? { type: 'date_attribute', attribute: t.attribute.trim(), offset_days: int(t.offsetDays), at_local_time: t.atLocalTime.trim() }
           : t.type === 'push_subscribed' ? { type: 'push_subscribed', website: t.website }
+          : t.type === 'cart_left' ? { type: 'cart_left', website: t.website, after_minutes: int(t.afterMinutes) }
           : t.type === 'popup_answered' ? { type: 'popup_answered', website: t.website, popup: t.popup }
           : { type: 'event', event: t.event.trim(), ...(t.filter ? { filter: leafToCondition(t.filter) } : {}) };
   const next = (s: StepForm) => (s.next ? { next: s.next } : {});
@@ -156,7 +160,7 @@ export function formToDefinition(f: JourneyForm, origin?: string): Record<string
   });
   return {
     trigger,
-    // Nothing is known about a new subscriber but the browser: no events to stop on, no orders to compare.
+    // Nothing is known but the browser: no events to choose from (an order ends a cart_left journey by itself), no orders to compare.
     exit_when: forBrowser ? [] : f.exitEvents.map((e) => e.trim()).filter(Boolean).map((event) => ({ event })),
     // A date-attribute journey comes round every year for the same customer, so the server requires re-entry (WP-25).
     re_entry: t.type === 'date_attribute' ? 'after_exit' : f.reEntry,
@@ -180,6 +184,8 @@ export function definitionToForm(def: unknown): FormConversion {
     f.trigger = { ...f.trigger, type: 'date_attribute', attribute: String(t.attribute ?? ''), offsetDays: String(t.offset_days ?? ''), atLocalTime: String(t.at_local_time ?? '') };
   } else if (t.type === 'push_subscribed') {
     f.trigger = { ...f.trigger, type: 'push_subscribed', website: String(t.website ?? '') };
+  } else if (t.type === 'cart_left') {
+    f.trigger = { ...f.trigger, type: 'cart_left', website: String(t.website ?? ''), afterMinutes: String(t.after_minutes ?? '') };
   } else if (t.type === 'popup_answered') {
     f.trigger = { ...f.trigger, type: 'popup_answered', website: String(t.website ?? ''), popup: String(t.popup ?? '') };
   } else if (t.type === 'event') {

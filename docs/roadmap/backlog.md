@@ -89,7 +89,7 @@ Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export
 
 ### Pop-ups and push, second round (PX)
 
-Detail: `popup-push-journey-roadmap.md`. Next: the device steps of PX-14, by a person (PX-10 and PX-12 wait for shop events).
+Detail: `popup-push-journey-roadmap.md`. Next: the device steps of PX-14, by a person (the rest of PX-10 waits for product data, PX-12 for a shop's order events).
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
@@ -103,7 +103,7 @@ Detail: `popup-push-journey-roadmap.md`. Next: the device steps of PX-14, by a p
 | PX-07b | Push campaigns: pace and a fair share between shops | P1 | done (ADR-047; migration 175 before the merge) | A big audience is finished without expired sends |
 | PX-08 | Opt-in figures, iPhone steps, subscription renewal | P1 | done (ADR-048; migration 177 before the merge) | The screen shows where people drop out |
 | PX-09 | Push as a journey step; welcome push | P1 | done (ADR-049; migration 178 before the merge; only in journeys that start with a subscription) | A new subscriber gets the welcome push by itself |
-| PX-10 | Cart, back-in-stock and price-drop push | P2 | todo (needs shop events) | An order cancels the reminder |
+| PX-10 | Cart, back-in-stock and price-drop push | P2 | partly done: the cart reminder (ADR-059; migration 184 before the merge; needs a site that reports carts and orders; D-19 (g) before a real shop). Back in stock and price drop wait for product data | An order cancels the reminder |
 | PX-11 | A pop-up answer starts a journey; one code per person | P2 | done (ADR-050; migration 179 before the merge; legal check D-19 before a real shop) | Subscribe, get the code, get a reminder |
 | PX-12 | One line from pop-up to order | P2 | todo (needs order events) | Each number can be traced to its events |
 | PX-13 | A/B test for push | P2 | done (ADR-051; migration 180 before the merge) | No winner is named on chance |

@@ -40,3 +40,8 @@ Three more things: the worker file at `https://<shop>/messign-push-sw.js` (Setup
 **Website marketing**, and the pop-up "Push opt-in prompt". That pop-up shows only to visitors who accepted marketing, in a browser that has not refused
 notifications. Notifications are sent only with `SEND_MODE=live`; in sandbox only the test send works. Go through
 `docs/engagement-platform/website-push-pilot-checklist.md` in real browsers before the first campaign.
+
+**Cart reminder.** Website → Push → Cart reminder sends one notification to a subscriber who left something in the cart. The website first has to
+report carts and orders (`docs/engagement-platform/SDK.md`, "Carts and orders"); the screen shows the two lines of code and whether they arrived. Try it
+once yourself: accept the consent bar, put something in the cart and complete a test order, then press **Check again**. It has to be reported on every
+way to pay, or buyers who pay the other way are reminded. An order that the same person makes in another browser does not cancel the reminder.

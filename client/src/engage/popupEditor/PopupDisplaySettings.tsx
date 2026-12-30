@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  updatePopupDisplaySettings, type PopupCampaign, type PopupFrequencyCaps, type PopupTrigger, type WebsiteInstallation,
+  updatePopupDisplaySettings, type PopupCampaign, type PopupFrequencyCaps, type PopupTrigger, type WebsiteInstallation, trackCode,
 } from '../websiteApi';
 import { AudienceBuilder, audienceFormFrom, audienceRuleFrom, conditionIssue, NEEDS_VISITOR } from '../audienceBuilder';
 import { Button, ErrorLine, Field, Select, inputClass } from '../ui';
@@ -19,7 +19,7 @@ interface TriggerOption {
   number?: { key: NumberKey; label: string; min: number; max: number; start: number };
   text?: { key: 'pattern' | 'eventName'; label: string; placeholder: string };
 }
-const needsEvent = (name: string): string => `Your website has to report this: Messign('track', '${name}').`;
+const needsEvent = (name: string): string => `Your website has to report this: ${trackCode(name)}`;
 const TRIGGERS: TriggerOption[] = [
   { value: 'page_load', label: 'When the page opens' },
   { value: 'delay', label: 'After some time on the page', number: { key: 'afterSeconds', label: 'Seconds', min: 1, max: 600, start: 10 } },

@@ -30,6 +30,17 @@ The same screen has a **Consent bar** choice: not shown (the default), English o
 
 `Messign('page')` reports the visit, once the visitor has accepted analytics. Rules such as "has viewed a page" need it. A site that changes pages without reloading calls it again for each page.
 
+**Carts and orders (ADR-059).** The shop's own code reports them, once the visitor has accepted analytics:
+
+| Call | When |
+| --- | --- |
+| `Messign('track', { name: 'cart_add' });` | Something was put in the cart |
+| `Messign('track', { name: 'checkout_started' });` | The payment page opened (optional) |
+| `Messign('track', { name: 'order_completed' });` | The order is complete, on the page that says thank you |
+| `Messign('track', { name: 'cart_cleared' });` | The visitor emptied the cart (optional) |
+
+The cart reminder needs `cart_add` and `order_completed`: without the second one, buyers would be reminded of what they already bought, so the server refuses to switch it on. Do not put names, addresses or order numbers in these calls.
+
 **Who becomes a visitor (ADR-057).** With the first event after a saved yes to analytics, the script asks the server for an anonymous visitor token and keeps it in the browser. It lets the results count different people and lets a pop-up know a returning visitor. Without that yes there is no token, unless the visitor turns on notifications. Withdrawing Essential deletes it. It ends after 180 days.
 
 The order matters. The runtime ignores `popups` and `consentBanner` until a site key is active, and the loader adds its own `init` after everything already queued, so a queued `popups` with the key only in `data-site-key` does nothing. This form is an inline script, so a strict Content Security Policy needs a nonce or hash for it. Pop-up form answers are saved with or without a visitor token (see **Pop-up forms**).
