@@ -5,7 +5,7 @@ import { listPopupTemplates } from '../server/src/engage/website/popupTemplates.
 import { accepted, openShop, type Shop } from './shop.js';
 
 /** Every ready-made pop-up in every browser and phone size. `BROWSER_SHOTS=<folder>` keeps a picture of each. */
-const templates = listPopupTemplates({ language: 'tr', now: new Date('2026-12-27T10:00:00Z') });
+const templates = listPopupTemplates({ language: 'tr' });
 let shop: Shop;
 test.beforeAll(async () => { shop = await openShop(); });
 test.afterAll(async () => { await shop.close(); });

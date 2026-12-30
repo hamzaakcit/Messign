@@ -12,7 +12,10 @@ import { consentTransition } from '../server/src/engage/website/consent.js';
  */
 
 const PUBLIC = path.resolve(__dirname, '..', 'client', 'public');
-const SDK = path.join(PUBLIC, 'sdk', 'v1');
+/** `SHOP_SDK=<folder>` serves another build of the script, for example the one of the release before this one. */
+const SDK = process.env.SHOP_SDK ? path.resolve(process.env.SHOP_SDK) : path.join(PUBLIC, 'sdk', 'v1');
+const MEDIA = path.join(__dirname, 'media');
+const MEDIA_TYPES: Record<string, string> = { '.webp': 'image/webp', '.gif': 'image/gif', '.webm': 'video/webm' };
 const API_IN_FILES = 'https://server-production-7283.up.railway.app';
 const API = '/api/engage/website/v1';
 export const SITE_KEY = `msk_abcdefgh_Qz7_${'0'.repeat(28)}`;
@@ -32,6 +35,8 @@ export interface Shop {
   publicKey: string;
   /** What each browser's consent subject has decided, kept by the server's own rule. */
   decisions: Map<string, Map<string, 'granted' | 'denied' | 'withdrawn'>>;
+  /** The pictures and videos that browsers asked for, oldest first. */
+  media: string[];
   /** More for the `<head>` of every page. */
   head: string;
   close(): Promise<void>;
@@ -109,13 +114,25 @@ async function serve(shop: Shop, req: IncomingMessage, res: ServerResponse): Pro
     const file = path.join(SDK, path.basename(pathname));
     return existsSync(file) ? js(readFileSync(file, 'utf8')) : send(404, 'text/plain', 'no such file');
   }
+  if (pathname.startsWith('/media/')) {
+    const file = path.join(MEDIA, path.basename(pathname));
+    shop.media.push(path.basename(pathname));
+    if (!existsSync(file)) return send(404, 'text/plain', 'no such file');
+    const body = readFileSync(file);
+    // Safari asks for a video piece by piece, and does not play one from a server that cannot answer so.
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+    const from = range ? Number(range[1]) : 0;
+    const to = range?.[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+    return send(range ? 206 : 200, MEDIA_TYPES[path.extname(file)] ?? 'application/octet-stream', body.subarray(from, to + 1),
+      { 'Accept-Ranges': 'bytes', ...(range ? { 'Content-Range': `bytes ${from}-${to}/${body.length}` } : {}) });
+  }
   if (pathname === '/favicon.ico' || pathname === '/from-the-worker') return send(404, 'text/plain', 'from the server');
   send(200, 'text/html; charset=utf-8', page(shop, pathname));
 }
 
 export async function openShop(): Promise<Shop> {
   if (!existsSync(SDK) || !readdirSync(SDK).includes('loader.js')) throw new Error('Build the SDK first: node client/scripts/build-sdk.mjs');
-  const shop: Shop = { origin: '', api: '', calls: [], campaign: null, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxxTx4ywHEzOazZVutdQAXAmLnGiyMk5Y9iuQT3zaCGI2P_yO8Yc', decisions: new Map(), head: '', close: async () => undefined };
+  const shop: Shop = { origin: '', api: '', calls: [], media: [], campaign: null, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxxTx4ywHEzOazZVutdQAXAmLnGiyMk5Y9iuQT3zaCGI2P_yO8Yc', decisions: new Map(), head: '', close: async () => undefined };
   const server: Server = createServer((req, res) => { serve(shop, req, res).catch((err: unknown) => { res.writeHead(500); res.end(String(err)); }); });
   await new Promise<void>((ready) => { server.listen(0, '127.0.0.1', ready); });
   const { port } = server.address() as AddressInfo;

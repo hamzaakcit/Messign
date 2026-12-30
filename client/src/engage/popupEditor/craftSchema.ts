@@ -55,6 +55,7 @@ export const DISPLAY_NAMES: Record<string, string> = {
   coupon_code: 'Coupon Code', close_button: 'Close Button', consent_checkbox: 'Consent Checkbox',
   email_permission: 'Email Permission',
   container: 'Container', columns: 'Columns', form: 'Form', step: 'Step',
+  carousel: 'Carousel', testimonial: 'Customer Rating', icon: 'Icon', step_progress: 'Step Progress', corner_badge: 'Corner Badge',
 };
 export const UNKNOWN_RESOLVED_NAME = 'unknown';
 

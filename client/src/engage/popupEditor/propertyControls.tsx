@@ -405,7 +405,8 @@ export function ImagePropertyField({
                   <button
                     key={asset.url}
                     type="button"
-                    onClick={() => choose(asset.url)}
+                    // The field is a <label>: a browser passes this click on to its first button, which is by then "Reset" (PX-16).
+                    onClick={(e) => { e.preventDefault(); choose(asset.url); }}
                     title={asset.name}
                     data-testid={testId ? `${testId}-asset-${asset.name}` : undefined}
                     className={`aspect-square overflow-hidden rounded ${FOCUS_RING} ${asset.url === value ? 'ring-2 ring-primary-500' : ''}`}

@@ -18,10 +18,13 @@ const count = (node: PopupNode): number => 1 + (node.children ?? []).reduce((sum
  * it does not fit.
  */
 export function withFirstStep(document: PopupDesignDocument): { document: PopupDesignDocument; added: string } | null {
-  const loose = document.root.children ?? [];
+  const children = document.root.children ?? [];
+  // A step progress stands next to the steps and belongs to all of them (PX-16).
+  const progress = children.filter((node) => node.type === 'step_progress');
+  const loose = children.filter((node) => node.type !== 'step_progress');
   if (loose.length === 0 || loose.some((node) => node.type === 'step')) return null;
   const added = newStep();
-  const root: PopupNode = { ...document.root, children: [newStep(loose), added] };
+  const root: PopupNode = { ...document.root, children: [...progress, newStep(loose), added] };
   if (depth(root) > MAX_DEPTH || count(root) > MAX_NODES) return null;
   return { document: { ...document, root }, added: added.id };
 }

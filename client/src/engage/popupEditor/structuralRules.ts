@@ -10,7 +10,7 @@ import { ROOT_NODE, type Node, type NodeHelpersType, type NodeRules } from '@cra
  *
  * ## The matrix
  *
- * 18 canonical types total: 14 leaf types that never carry children, 4 container types that do.
+ * Leaf types never carry children, container types do.
  *
  * | Type (craft.rules key)                                                                      | Root-eligible | Has children | Allowed child types |
  * |----------------------------------------------------------------------------------------------|---------------|--------------|----------------------|
@@ -18,7 +18,8 @@ import { ROOT_NODE, type Node, type NodeHelpersType, type NodeRules } from '@cra
  * | `columns`                                                                                      | no            | yes          | any of the 19 |
  * | `step`                                                                                         | no            | yes          | any of the 19 |
  * | `form`                                                                                         | no            | yes          | `input_field`, `email_field`, `phone_field`, `checkbox`, `consent_checkbox`, `email_permission`, `button`, `text`, `heading` only (`FORM_ALLOWED_CHILD_TYPES`) — every other type, containers included, is rejected |
- * | `heading`, `text`, `image`, `button`, `input_field`, `email_field`, `phone_field`, `checkbox`, `divider`, `spacer`, `countdown`, `coupon_code`, `close_button`, `consent_checkbox`, `email_permission` (15 leaves) | no | no (not `isCanvas`) | n/a |
+ * | `carousel` (PX-16)                                                                             | no            | yes          | `image` only |
+ * | `heading`, `text`, `image`, `button`, `input_field`, `email_field`, `phone_field`, `checkbox`, `divider`, `spacer`, `countdown`, `coupon_code`, `close_button`, `consent_checkbox`, `email_permission`, `testimonial`, `icon`, `step_progress`, `corner_badge` | no | no (not `isCanvas`) | n/a |
  *
  * Global caps, independent of type (`popupSchema.ts`'s own constants): `MAX_NODES` = 300 total nodes in
  * the whole document, `MAX_NODE_DEPTH` = 10 nesting levels (root counts as depth 1, matching
@@ -71,7 +72,7 @@ import { ROOT_NODE, type Node, type NodeHelpersType, type NodeRules } from '@cra
 const MAX_NODES = 300;
 const MAX_NODE_DEPTH = 10;
 const MAX_CHILDREN = 30;
-const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step']);
+const CONTAINER_TYPES = new Set(['container', 'columns', 'form', 'step', 'carousel']);
 const FORM_ALLOWED_CHILD_TYPES = new Set([
   'input_field', 'email_field', 'phone_field', 'checkbox', 'consent_checkbox', 'email_permission', 'button', 'text', 'heading',
 ]);
@@ -85,6 +86,7 @@ const FORM_ALLOWED_CHILD_TYPES = new Set([
  */
 function canAcceptChildType(parentType: string, childType: string): boolean {
   if (!CONTAINER_TYPES.has(parentType)) return false;
+  if (parentType === 'carousel') return childType === 'image';
   if (parentType === 'form') return FORM_ALLOWED_CHILD_TYPES.has(childType);
   return true;
 }
