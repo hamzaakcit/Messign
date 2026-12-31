@@ -8,12 +8,16 @@ import type { EngageAccess } from '../engageAccess';
 import { EngagePanels, EngageSectionBody, useEngageWorkspace, type Tab } from '../engageWorkspace';
 import { allowEngageLeave } from '../leaveGuard';
 import { useAttention } from '../useAttention';
+import { CustomersSection } from '../CustomersPage';
 import { AccountPage } from './AccountPage';
+import { AddCustomersPage } from './AddCustomersPage';
+import { AddPeople } from './AddPeople';
 import { BrandPage } from './BrandPage';
 import { BrandMark } from './BrandMark';
 import { InFrameProvider } from './frameContext';
 import { HomePage } from './HomePage';
-import { Notice, PageHead } from './parts';
+import { ListProgress } from './ListProgress';
+import { LwButton, Notice, PageHead } from './parts';
 import { firstTab, hrefOf, pageOf, PAGES, tabInAddress, viewsFor, type PlacePage } from './places';
 import { useFrameAddress } from './useFrameAddress';
 import './frame.css';
@@ -83,7 +87,7 @@ export function EngageFrame({ access, lucy, emailStudio }: { access: EngageAcces
 
   // A new page starts at its top, and a screen reader hears its title. A change within a page keeps the place and focus.
   const mainRef = useRef<HTMLElement>(null);
-  const shownPage = page?.id ?? companyId;
+  const shownPage = page?.views.find((v) => v.tab === tab)?.behind ? tab : page?.id ?? companyId;
   const lastPage = useRef(shownPage);
   const panelOpen = workspace.panel !== null;
   useEffect(() => {
@@ -159,29 +163,43 @@ function Place({ page, tab, access, go, workspace }: {
   const { id } = page;
   const view = page.views.find((v) => v.tab === tab)!;
   const views = viewsFor(page, access.isAdmin);
+  /** The list of customers that was just sent, so the Customers page can say how it went. */
+  const [sentList, setSentList] = useState<string | null>(null);
+  useEffect(() => { if (tab !== 'customers') setSentList(null); }, [tab]);
   const allowed = access.isAdmin || !view.adminOnly;
   // On a phone the switch is wider than the screen: the open part is always in sight.
   const switchRef = useRef<HTMLElement>(null);
   useEffect(() => { switchRef.current?.querySelector('[aria-current]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }, [tab]);
+  const adminOnly = <Notice testId="admin-only">Only an admin of your shop can see and change this. Ask your admin if you need something from here.</Notice>;
+  const { behind } = view;
+  if (behind) {
+    return (
+      <>
+        <PlaceLink to={hrefOf(behind)} onGo={() => go(behind)} className="lw-back"><ArrowLeft size={18} aria-hidden />{page.label}</PlaceLink>
+        {tab === 'customers-add' && allowed ? <AddCustomersPage onAdded={(list) => { setSentList(list); go('customers'); }} /> : (
+          <>
+            <PageHead title={view.label} text={id === 'lucy' ? 'One message for email, SMS and WhatsApp. Lucy writes a draft for each, you change it and copy it. Nothing is sent from here.' : undefined} />
+            {allowed ? <div className="lw-old"><EngageSectionBody workspace={workspace} /></div> : adminOnly}
+          </>
+        )}
+      </>
+    );
+  }
   return (
     <>
-      {id === 'lucy' ? (
-        <>
-          <PlaceLink to={hrefOf('lucy')} onGo={() => go('lucy')} className="lw-back"><ArrowLeft size={18} aria-hidden />Lucy</PlaceLink>
-          <PageHead title={view.label} text="One message for email, SMS and WhatsApp. Lucy writes a draft for each, you change it and copy it. Nothing is sent from here." />
-        </>
-      ) : <PageHead title={page.label} text={page.text} />}
-      {id !== 'lucy' && views.length > 1 && (
+      <PageHead title={page.label} text={page.text} />
+      {views.length > 1 && (
         <nav ref={switchRef} className="lw-views" aria-label={`${page.label}: parts`}>
           {views.map((v) => (
             <PlaceLink key={v.tab} to={hrefOf(v.tab)} onGo={() => go(v.tab)} current={v.tab === tab} testId={`view-${v.tab}`}>{v.label}</PlaceLink>
           ))}
         </nav>
       )}
-      {!allowed ? <Notice testId="admin-only">Only an admin of your shop can see and change this. Ask your admin if you need something from here.</Notice>
+      {!allowed ? adminOnly
         : tab === 'brand' ? <BrandPage onSetUp={() => go('site-setup')} />
           : tab === 'account' ? <AccountPage />
-            : <div className="lw-old"><EngageSectionBody workspace={workspace} /></div>}
+            : tab === 'customers' ? <People isAdmin={access.isAdmin} sentList={sentList} go={go} workspace={workspace} />
+              : <div className="lw-old"><EngageSectionBody workspace={workspace} /></div>}
       {id === 'results' && (
         <p className="lw-foot">
           The results of an email or an automatic message are on its own page.{' '}
@@ -189,6 +207,28 @@ function Place({ page, tab, access, go, workspace }: {
         </p>
       )}
     </>
+  );
+}
+
+/** Everybody the shop can write to. The list itself is still the old one (LW-04). */
+function People({ isAdmin, sentList, go, workspace }: {
+  isAdmin: boolean; sentList: string | null; go: (tab: Tab) => void; workspace: ReturnType<typeof useEngageWorkspace>;
+}): JSX.Element {
+  const [adding, setAdding] = useState(false);
+  const nobody = isAdmin ? (
+    <Notice testId="nobody-yet" action={<div className="lw-row"><LwButton kind="main" onClick={() => go('customers-add')} testId="add-your-customers">Add your customers</LwButton><LwButton onClick={() => go('site-popups')}>Make a sign-up pop-up</LwButton></div>}>
+      <b>Nobody here yet.</b> Bring the customers you already have, or let visitors sign up on your website.
+    </Notice>
+  ) : <Notice testId="nobody-yet"><b>Nobody here yet.</b> An admin of your shop can add your customers.</Notice>;
+  return (
+    <div className="lw-old">
+      {isAdmin && <ListProgress added={sentList} />}
+      <CustomersSection onOpen={(id) => workspace.open({ kind: 'customer', id })} onNew={isAdmin ? () => setAdding(true) : undefined} newLabel="Add people" nobody={nobody} />
+      <AddPeople
+        open={adding} onClose={() => setAdding(false)}
+        onFile={() => go('customers-add')} onOne={() => workspace.open({ kind: 'customer-new' })} onWebsite={() => go('site-popups')}
+      />
+    </div>
   );
 }
 

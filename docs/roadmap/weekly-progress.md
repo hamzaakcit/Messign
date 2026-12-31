@@ -2,6 +2,19 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · A shop adds its own customers from a file (LW-03)
+- **Why:** a list could be loaded only through the API or by us, with our column names, dates as `YYYY-MM-DD` and a customer number in every row. No shop has such a file.
+- **Done (ADR-063):** in the new look, Customers, "Add people", "From a file". The screen reads what a store or a Turkish Excel writes, matches the columns itself, and shows before anything is added how many people are new, how many get emails, who does not and why, and which rows are left out. Only the chosen columns leave the computer. Then it adds them, and the Customers page says how far it is.
+- **No customer number is needed**, neither in a list nor when adding one person by hand. The list shows names.
+- **Permission:** a yes needs its date and its place; both can be said once for the whole list. Without a date a person is added and gets no email. **A yes in a file never undoes a no that the person gave.** Until now a newer file could do that, also through the API.
+- **Also fixed:** after signing in, or after a session ended, the page that was asked for opens. Before, everybody landed on the first page.
+- **Checked:** server 3,855 and client 2,390 tests passed on fresh databases; type-checks and the release build are clean. A browser test signs in, chooses a file as a Turkish Excel writes it, checks and adds it, at 320, 390, 1024 and 1440 pixels without sideways scrolling, with the automatic accessibility check. 18 rules broken on purpose; two had no test and got one.
+- **Found by measuring:** the check of 100,000 people did not end within five minutes for a new shop. Two questions to the database compared everybody with everybody. Now the check takes 20 seconds and adding 26 on this computer, also for lists with customer numbers.
+- **Not verified:** a real export of each store, a real phone, a real screen reader, two hours of use by a real shop.
+- **Not done:** reading Excel files (`.xlsx`) directly; the screen says how to save one as CSV. The list of people itself is still the old one (LW-04).
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-04, people and one person.
+
 ## 2026-12-31 · The frame of the new Lucy workspace, off by default (LW-02)
 - **Why:** the owner approved a new design of the whole product. The page had up to eight tabs, tabs inside tabs, and words only we understand.
 - **Done (ADR-062):** six places in a menu (Lucy, Campaigns, Customers, Results, Brand, Settings), a bar at the bottom on a phone, a light look, and an address for every place, so Back, reload and a copied link work. The old screens are inside, in the new colors. They get their new design one by one.

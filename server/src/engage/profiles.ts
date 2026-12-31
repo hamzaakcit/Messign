@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from './db.js';
 import { ERASED_CHANNELS, holdErasures, isErasedOn } from './erasedIdentifiers.js';
@@ -13,6 +14,9 @@ export class ProfileInputError extends Error {}
 export class ProfileNotFoundError extends Error {}
 /** The value is already the active identifier of a different profile in this tenant. */
 export class IdentifierConflictError extends Error {}
+
+/** The ID of a person who came without the shop's customer number. It is ours, so screens do not show it (ADR-063). */
+export const ownId = (): string => `list_${randomUUID()}`;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CustomerDataRequests } from './CustomerDataRequests';
-import { getCustomerTrail, type CustomerTrail, type TrailDecision, type TrailMessage } from './customersApi';
+import { getCustomerTrail, isOwnId, type CustomerTrail, type TrailDecision, type TrailMessage } from './customersApi';
 import { formatTime } from './CustomersPage';
 
 /**
@@ -93,10 +93,12 @@ function Message({ m }: { m: TrailMessage }): JSX.Element {
 
 function Trail({ t }: { t: CustomerTrail }): JSX.Element {
   const p = t.profile;
+  const name = [p.attributes.first_name, p.attributes.last_name].filter((x) => typeof x === 'string' && x).join(' ') || null;
   return (
     <>
       <header>
-        <h1 className="mt-2 break-all font-mono text-lg font-bold text-app-text">{p.erasedAt ? 'Deleted customer' : p.externalId}</h1>
+        <h1 className={`mt-2 break-all text-lg font-bold text-app-text ${isOwnId(p.externalId) ? '' : 'font-mono'}`}>{p.erasedAt ? 'Deleted customer' : isOwnId(p.externalId) ? name ?? p.identifiers.email ?? 'Customer' : p.externalId}</h1>
+        {name && !p.erasedAt && !isOwnId(p.externalId) && <p className="mt-1 text-sm font-medium text-app-text">{name}</p>}
         {p.erasedAt ? (
           <p className="mt-1 text-sm text-app-muted" data-testid="customer-erased">
             This customer&apos;s data was deleted on {formatTime(p.erasedAt)}. The consent and message records below stay, without anything that says who it was.
@@ -201,7 +203,7 @@ export function CustomerDetailPage({ id, isAdmin = false }: { id: string; isAdmi
       )}
       {query.data && <Trail t={query.data} />}
       {query.data && isAdmin && !query.data.profile.erasedAt && (
-        <CustomerDataRequests id={id} externalId={query.data.profile.externalId} onErased={() => void qc.invalidateQueries({ queryKey: ['engage'] })} />
+        <CustomerDataRequests id={id} externalId={query.data.profile.externalId} email={query.data.profile.identifiers.email ?? null} onErased={() => void qc.invalidateQueries({ queryKey: ['engage'] })} />
       )}
     </div>
   );

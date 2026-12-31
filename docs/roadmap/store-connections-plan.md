@@ -33,7 +33,7 @@ Not known: what a shop has to pay its platform for this access. Paraşüt's guid
 
 | WP | Piece | Size |
 |---|---|---|
-| SC-01 | The shared part: connection record **DB**, keys, first load and regular check, a made-up shop for tests, state and "try again" in Settings | L |
+| SC-01 | The shared part: connection record **DB**, keys, first load and regular check, a made-up shop for tests, state and "try again" in Settings. The store's customer number takes over a person who came from a list or a pop-up with the same address (ADR-063) | L |
 | SC-02 | IdeaSoft | M |
 | SC-03 | T-Soft | M |
 | SC-04 | ikas (read version 2 first) | M |

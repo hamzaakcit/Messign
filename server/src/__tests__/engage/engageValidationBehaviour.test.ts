@@ -113,7 +113,8 @@ describe('ingestion API: defaults and accepted values', () => {
 describe('adding a customer by hand', () => {
   it('trims, fills the consent defaults and keeps its own messages', () => {
     expect(data(createCustomerSchema, { external_id: ' c1 ' })).toStrictEqual({ external_id: 'c1', email_consent: false, whatsapp_consent: false });
-    expect(issues(createCustomerSchema, { external_id: '   ' })).toEqual([{ path: 'external_id', message: 'Enter a customer ID' }]);
+    // The customer ID may be left out (LW-03). createCustomer asks for an address then.
+    expect(data(createCustomerSchema, { external_id: '   ' })).toStrictEqual({ external_id: '', email_consent: false, whatsapp_consent: false });
   });
 });
 

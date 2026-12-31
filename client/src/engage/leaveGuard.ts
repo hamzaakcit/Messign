@@ -1,7 +1,7 @@
 /** Lets an editor stop a hub tab change while a draft is unsaved. The second row: places of the new frame (ADR-062). */
 
 export type EngageLeaveTab = 'lucy' | 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'lucy-messages' | 'website' | 'settings'
-  | 'site-popups' | 'site-results' | 'site-setup' | 'brand' | 'account' | 'offers';
+  | 'customers-add' | 'site-popups' | 'site-results' | 'site-setup' | 'brand' | 'account' | 'offers';
 
 type LeaveGuard = (next: EngageLeaveTab) => boolean;
 
