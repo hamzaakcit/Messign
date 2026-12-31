@@ -1,6 +1,6 @@
 # ADR-013: Segments are immutable, pinned by the journeys that use them, evaluated in SQL; a scheduled run enrolls each customer once
 
-- **Status:** Accepted (2026-11-10, WP-36)
+- **Status:** Accepted (2026-11-10, WP-36); extended by ADR-064 (names, removal, ready-made groups, `orders.count_180d`)
 - **Context:** The tenants that cannot send events yet (Q-A) go live on imported data: win-back ("ordered before, not for 90 days") and new-release mailings need an audience defined over order history, attributes and consent, and a way to start a journey for that audience on a schedule. Two risks: an audience that changes behind an approved journey (principle 7), and a scheduled run that enrolls someone twice or whose counts cannot be trusted ("Segment counts match SQL").
 - **Decision:**
   1. **Segments** (`engage.segments`, immutable `engage.segment_versions`; migration `124_engage_segments.sql`). A segment is one condition tree (`all`/`any`/`not`, at most four levels) over `attributes.<name>`, `orders.<metric>` and `consent.email`. Order metrics come from the customer's `order_completed` events up to the moment of evaluation: `count`, `count_30d/90d/365d`, `total_spent`, `total_spent_365d`, `days_since_last`, `days_since_first` (whole days; empty for a customer who never ordered). Erased customers are never members. A change is a new version; the engage role cannot update or delete versions.

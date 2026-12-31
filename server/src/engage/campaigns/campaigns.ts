@@ -7,7 +7,7 @@ import type { JourneyDefinition } from '../journeys/definition.js';
 import { JourneyConflictError, activateJourneyVersionOn, approveJourneyVersionOn, createJourneyOn } from '../journeys/journeys.js';
 import { buildSegmentQuery, readsOrders } from '../segments/compile.js';
 import type { SegmentDefinition } from '../segments/definition.js';
-import { countSegmentOn } from '../segments/segments.js';
+import { LATEST_VERSION, countSegmentOn } from '../segments/segments.js';
 import { healthOf, loadWhatsappVersionOn } from '../whatsapp/templates.js';
 import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
 
@@ -128,9 +128,8 @@ async function loadTemplateAndSegment(c: Tx, orgId: string, templateId: string, 
     template = { id: t.id, key: t.key, name: t.name, version: Number(t.version), channel: 'email', subject: t.subject, hasUnsubscribe: t.has_unsubscribe, whatsapp: null };
   }
   const s = (await c.query<{ id: string; key: string; name: string; version: number; definition: SegmentDefinition }>(
-    `SELECT s.id, s.key, s.name, v.version, v.definition
-       FROM engage.segments s JOIN engage.segment_versions v ON v.organization_id = s.organization_id AND v.segment_id = s.id
-      WHERE s.organization_id = $1 AND s.id = $2 ORDER BY v.version DESC LIMIT 1`, [orgId, segmentId])).rows[0];
+    `SELECT s.id, s.key, COALESCE(l.renamed, s.name) AS name, l.version, l.definition
+       FROM engage.segments s ${LATEST_VERSION} WHERE s.organization_id = $1 AND s.id = $2`, [orgId, segmentId])).rows[0];
   if (!s) throw new CampaignInputError('The campaign is not valid', [{ path: 'segmentId', message: 'this segment does not exist' }]);
   return {
     template,

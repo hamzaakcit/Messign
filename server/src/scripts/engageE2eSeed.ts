@@ -74,6 +74,15 @@ async function main(): Promise<void> {
   const blockedCustomer = await pick('blocked');
   if (!sentCustomer || !blockedCustomer) throw new Error('The simulation produced no sent or no blocked message');
 
+  // Customers with a history, for the groups (LW-05): some bought lately, some long ago, one never.
+  const X = await import('../engage/import/run.js');
+  const names = ['Zeynep Arslan', 'Can Yıldız', 'Elif Şahin', 'Mert Aydın', 'Selin Kaya', 'Kerem Doğan', 'Derya Çelik', 'Onur Koç', 'Ece Polat', 'Burak Ünal', 'İpek Sezer'];
+  const day = (ago: number): string => new Date(Date.now() - ago * 86_400_000).toISOString();
+  await X.runImport(org, 'profiles', ['external_id,first_name,last_name,email,consent_email,consent_recorded_at,consent_evidence_ref', ...names.map((n, i) =>
+    `shop-${i},${n.split(' ')[0]},${n.split(' ')[1]},shop-${i}-${suffix}@example.com,${i % 4 === 3 ? ',,' : `yes,${day(300)},checkout form`}`)].join('\n'));
+  await X.runImport(org, 'orders', ['order_id,external_id,ordered_at,total,currency', ...names.slice(0, 10).flatMap((_, i) =>
+    (i < 5 ? [20, 70, 150] : i < 8 ? [210, 260] : [240]).map((ago, k) => `shop-${i}-${k},shop-${i},${day(ago + i)},${450 * (k + 1)},TRY`))].join('\n'));
+
   // A website installation for the pop-up editor browser tests (Phase 8D.3 Finalization §8/§15) — the
   // campaign itself is created through the UI in those tests, the same way templates/segments/journeys are.
   // `ENGAGE_WEBSITE_ENVIRONMENT` must match what the webServer entry in playwright.engage.config.ts sets,

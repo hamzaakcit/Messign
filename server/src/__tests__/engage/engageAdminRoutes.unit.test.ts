@@ -19,6 +19,7 @@ const READS_WITH_A_BODY = [
   'POST /email-studio/projects/:projectId/export-to-campaign',
   'POST /journeys/validate',
   'POST /segments/preview',
+  'POST /segments/size',
   'POST /templates/:id/preview',
 ];
 /** Asks the video service how an ordered video is doing. Nothing is ordered. */

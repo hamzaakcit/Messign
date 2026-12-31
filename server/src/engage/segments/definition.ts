@@ -7,7 +7,7 @@ import { isObject, measureCondition, MAX_CONDITION_LIST, MAX_CONDITION_NODES, MA
  *
  *   attributes.<name>   the customer's attributes (any operator; a missing value never matches a comparison)
  *   orders.<metric>     from the customer's order_completed events, counted up to the moment of evaluation:
- *                         count, count_30d, count_90d, count_365d          number of orders (all time / in the window)
+ *                         count, count_30d, count_90d, count_180d, count_365d   number of orders (all time / in the window)
  *                         total_spent, total_spent_365d                    sum of the orders' `total` (orders without one add 0)
  *                         days_since_last, days_since_first                whole days; empty (no match) for a customer who never ordered
  *   consent.email, consent.whatsapp   'granted' | 'revoked' (empty for a customer without a record)
@@ -19,7 +19,7 @@ import { isObject, measureCondition, MAX_CONDITION_LIST, MAX_CONDITION_NODES, MA
 
 export const SEGMENT_SCHEMA_VERSION = 1;
 
-export const ORDER_METRICS = ['count', 'count_30d', 'count_90d', 'count_365d', 'total_spent', 'total_spent_365d', 'days_since_last', 'days_since_first'] as const;
+export const ORDER_METRICS = ['count', 'count_30d', 'count_90d', 'count_180d', 'count_365d', 'total_spent', 'total_spent_365d', 'days_since_last', 'days_since_first'] as const;
 export type OrderMetric = (typeof ORDER_METRICS)[number];
 export const CONSENT_FIELDS = ['email', 'whatsapp'] as const;
 export const CONTACT_FIELDS = ['email', 'phone'] as const;

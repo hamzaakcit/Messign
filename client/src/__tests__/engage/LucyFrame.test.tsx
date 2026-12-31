@@ -124,7 +124,7 @@ describe('the six places', () => {
     }
   });
 
-  it('hold every section of the old page', async () => {
+  it('hold the sections of the old page that have not moved yet', async () => {
     mockApi({ sites: [SITE] });
     show('/marketing?section=campaigns');
     await title('Campaigns');
@@ -132,9 +132,6 @@ describe('the six places', () => {
       fireEvent.click(screen.getByTestId(`view-${view}`));
       expect(await screen.findByTestId(testId)).toBeInTheDocument();
     }
-    fireEvent.click(menu('customers'));
-    fireEvent.click(await screen.findByTestId('view-segments'));
-    expect(await screen.findByTestId('hub-segments')).toBeInTheDocument();
   });
 
   it('the website parts are on the page they belong to, with the only website already chosen', async () => {

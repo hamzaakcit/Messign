@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { requireEngageAdmin, requireEngageUser } from './middleware/auth.js';
 import { CustomerErasureError, eraseCustomer, exportCustomer } from './customerData.js';
 import { CustomerExistsError, createCustomer, createCustomerSchema } from './customerEntry.js';
@@ -6,6 +6,9 @@ import { describeIssues } from './ingest.js';
 import { IdentifierConflictError, ProfileInputError } from './profiles.js';
 import { ProfileNotFoundError, getProfile } from './profiles.js';
 import { ProfileListInputError, countPeople, listProfiles, stopEmails } from './people.js';
+import { ruleOfGroup } from './segments/groups.js';
+import { SegmentNotFoundError } from './segments/segments.js';
+import type { SegmentDefinition } from './segments/definition.js';
 import { getProfileTrail } from './profileTrail.js';
 import { errorFields, logError } from './log.js';
 import './types.js';
@@ -61,25 +64,33 @@ profileRouter.post('/:id/erase', requireEngageUser, requireEngageAdmin, async (r
   }
 });
 
-/** Customer list (WP-19, LW-04): newest first, ?q= parts of a name, address or number, ?who= one part of it, ?cursor=, ?limit= (1-100). */
+/** ?group= the id of a group, or the key of one that every shop has: only the people in it (LW-05). */
+const groupOf = async (req: Request): Promise<SegmentDefinition | undefined> => {
+  const ref = str(req.query.group);
+  return ref ? ruleOfGroup(req.engageUser!.organizationId, ref) : undefined;
+};
+
+/** Customer list (WP-19, LW-04): newest first, ?q= parts of a name, address or number, ?who= one part of it, ?group=, ?cursor=, ?limit= (1-100). */
 profileRouter.get('/', requireEngageUser, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
     const limit = str(req.query.limit) ? Number(req.query.limit) : undefined;
-    res.json(await listProfiles(req.engageUser!.organizationId, { q: str(req.query.q), who: str(req.query.who), cursor: str(req.query.cursor), limit: Number.isFinite(limit) ? limit : undefined }));
+    res.json(await listProfiles(req.engageUser!.organizationId, { q: str(req.query.q), who: str(req.query.who), rule: await groupOf(req), cursor: str(req.query.cursor), limit: Number.isFinite(limit) ? limit : undefined }));
   } catch (err) {
     if (err instanceof ProfileListInputError) return void res.status(400).json({ error: err.message });
+    if (err instanceof SegmentNotFoundError) return void res.status(404).json({ error: err.message });
     logError('profile list failed', errorFields(err));
     res.status(500).json({ error: 'Request failed' });
   }
 });
 
-/** How many people get emails, have not said yes, get none, and have no address (LW-04). */
+/** How many people get emails, have not said yes, get none, and have no address (LW-04); of one group with ?group=. */
 profileRouter.get('/counts', requireEngageUser, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await countPeople(req.engageUser!.organizationId));
+    res.json(await countPeople(req.engageUser!.organizationId, await groupOf(req)));
   } catch (err) {
+    if (err instanceof SegmentNotFoundError) return void res.status(404).json({ error: err.message });
     logError('people count failed', errorFields(err));
     res.status(500).json({ error: 'Request failed' });
   }

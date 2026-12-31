@@ -1,4 +1,6 @@
 import { withEngageTenant } from './db.js';
+import { ORDERS_CTE, compileCondition, readsOrders } from './segments/compile.js';
+import type { SegmentDefinition } from './segments/definition.js';
 import {
   ProfileInputError, ProfileNotFoundError, STOPPED_IN_APP, WAS_NEVER_GIVEN, addSuppressionOn, normalizeEmail, recordConsentOn,
 } from './profiles.js';
@@ -33,8 +35,8 @@ const activeAddress = (type: 'email' | 'phone'): string =>
  * Lookups per person instead of joins, on purpose: without statistics about a new shop the database compares everybody with
  * everybody when it joins these tables (ADR-063).
  */
-const ADDRESSES = `CROSS JOIN LATERAL (SELECT ${activeAddress('email')} AS email OFFSET 0) a`;
-const STATUS = `CROSS JOIN LATERAL (SELECT CASE WHEN a.email IS NULL THEN 'none' ELSE COALESCE(
+export const ADDRESSES = `CROSS JOIN LATERAL (SELECT ${activeAddress('email')} AS email OFFSET 0) a`;
+export const STATUS = `CROSS JOIN LATERAL (SELECT CASE WHEN a.email IS NULL THEN 'none' ELSE COALESCE(
     (SELECT CASE WHEN x.reason IN ('hard_bounce', 'invalid') THEN 'bad' ELSE 'no' END FROM engage.suppressions x
       WHERE x.organization_id = p.organization_id AND x.channel = 'email' AND x.value_normalized = a.email),
     (SELECT CASE WHEN cs.status = 'granted' THEN 'yes' WHEN ${WAS_NEVER_GIVEN('cs')} THEN 'ask' ELSE 'no' END FROM engage.consent_state cs
@@ -51,7 +53,27 @@ export const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu,
 const LETTERS = Array.from({ length: 0x180 - 0xc0 }, (_, i) => String.fromCharCode(0xc0 + i)).filter((l) => /^[a-z]$/.test(fold(l)));
 const FROM = `I${LETTERS.join('')}`;
 const TO = fold(FROM);
-const NAME = `concat_ws(' ', p.attributes->>'first_name', p.attributes->>'last_name')`;
+export const NAME = `concat_ws(' ', p.attributes->>'first_name', p.attributes->>'last_name')`;
+
+/**
+ * The people `p` to choose from: everybody, or only those a group's rule finds (LW-05). The statement has the organization in $1
+ * and the moment of the question in $2. The group is found once and as a whole, newest first; what a statement asks about its
+ * people is then looked up for each of them. So a page costs the same for a small and a large group, and in a new shop, where
+ * the database has no statistics yet and would otherwise add up all orders again for every person.
+ */
+function peopleOf(rule: SegmentDefinition | undefined, firstParam: number): { first: string; from: string; params: unknown[] } {
+  if (!rule) return { first: '', from: 'engage.profiles p', params: [] };
+  const c = compileCondition(rule.where, firstParam);
+  const orders = readsOrders(rule.where);
+  return {
+    first: `${orders ? `${ORDERS_CTE},` : 'WITH'} m AS MATERIALIZED (
+      SELECT p.id, p.created_at FROM engage.profiles p ${orders ? 'LEFT JOIN o ON o.profile_id = p.id' : ''}
+       WHERE p.organization_id = $1 AND p.erased_at IS NULL AND $2::timestamptz IS NOT NULL AND (${c.where}))`,
+    from: `(SELECT id FROM m ORDER BY created_at DESC, id DESC OFFSET 0) m
+           CROSS JOIN LATERAL (SELECT * FROM engage.profiles x WHERE x.organization_id = $1 AND x.id = m.id OFFSET 0) p`,
+    params: c.params,
+  };
+}
 
 const literal = (s: string): string => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
@@ -82,17 +104,19 @@ function decodeCursor(raw: string): { createdAt: string; id: string } {
   return { createdAt, id };
 }
 
-/** Newest first, 1-100 per page. `who` leaves out everybody else, and always the customers whose data was deleted. */
-export async function listProfiles(orgId: string, opts: { q?: string; who?: string; cursor?: string; limit?: number } = {}): Promise<{ profiles: ProfileListItem[]; nextCursor: string | null }> {
+/** Newest first, 1-100 per page. `who` and `rule` leave out everybody else, and always the customers whose data was deleted. */
+export async function listProfiles(orgId: string, opts: { q?: string; who?: string; rule?: SegmentDefinition; cursor?: string; limit?: number } = {}): Promise<{ profiles: ProfileListItem[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 50), 1), 100);
   const search = readSearch(opts.q ?? '');
   const who = opts.who as PeoplePart | undefined;
   if (who !== undefined && !PEOPLE_PARTS.includes(who)) throw new ProfileListInputError('Unknown part of the list');
   const after = opts.cursor ? decodeCursor(opts.cursor) : null;
+  const people = peopleOf(opts.rule, 10);
 
   return withEngageTenant(orgId, async (c) => {
     const r = await c.query(
-      `SELECT f.*, ${activeAddress('phone')} AS phone,
+      `${people.first}
+       SELECT f.*, ${activeAddress('phone')} AS phone,
               (SELECT cs.status FROM engage.consent_state cs WHERE cs.organization_id = p.organization_id AND cs.profile_id = p.id
                   AND cs.channel = 'email' AND cs.purpose = 'marketing') AS email_consent,
               EXISTS (SELECT 1 FROM engage.suppressions s WHERE s.organization_id = p.organization_id AND s.channel = 'email'
@@ -101,19 +125,19 @@ export async function listProfiles(orgId: string, opts: { q?: string; who?: stri
               (SELECT max(e.occurred_at) FROM engage.events e WHERE e.organization_id = p.organization_id AND e.profile_id = p.id
                   AND e.name = 'order_completed') AS last_order_at
          FROM (SELECT p.id, p.organization_id, p.external_id, ${NAME} AS name, p.created_at, p.erased_at, a.email, st.status
-                 FROM engage.profiles p ${ADDRESSES} ${STATUS}
-                WHERE p.organization_id = $1
-                  AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM engage.identifiers i WHERE i.organization_id = p.organization_id AND i.profile_id = p.id
-                                                    AND i.type = 'email' AND i.value_normalized = $2))
-                  AND ($3::text[] IS NULL OR (p.external_id LIKE $4 AND p.external_id !~ '^(list|popup_lead)_')
-                       OR concat_ws(' ', lower(translate(${NAME}, '${FROM}', '${TO}')), a.email, ${activeAddress('phone')}) LIKE ALL ($3::text[]))
-                  AND ($5::timestamptz IS NULL OR (p.created_at, p.id) < ($5::timestamptz, $6::uuid))
-                  AND ($7::text IS NULL OR (p.erased_at IS NULL AND ($7 = 'all' OR CASE st.status WHEN 'bad' THEN 'no' ELSE st.status END = $7)))
+                 FROM ${people.from} ${ADDRESSES} ${STATUS}
+                WHERE p.organization_id = $1 AND $2::timestamptz IS NOT NULL
+                  AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM engage.identifiers i WHERE i.organization_id = p.organization_id AND i.profile_id = p.id
+                                                    AND i.type = 'email' AND i.value_normalized = $3))
+                  AND ($4::text[] IS NULL OR (p.external_id LIKE $5 AND p.external_id !~ '^(list|popup_lead)_')
+                       OR concat_ws(' ', lower(translate(${NAME}, '${FROM}', '${TO}')), a.email, ${activeAddress('phone')}) LIKE ALL ($4::text[]))
+                  AND ($6::timestamptz IS NULL OR (p.created_at, p.id) < ($6::timestamptz, $7::uuid))
+                  AND ($8::text IS NULL OR (p.erased_at IS NULL AND ($8 = 'all' OR CASE st.status WHEN 'bad' THEN 'no' ELSE st.status END = $8)))
                 ORDER BY p.created_at DESC, p.id DESC
-                LIMIT $8) f
+                LIMIT $9) f
          JOIN engage.profiles p ON p.organization_id = f.organization_id AND p.id = f.id
         ORDER BY f.created_at DESC, f.id DESC`,
-      [orgId, search.email, search.words, search.idStart, after?.createdAt ?? null, after?.id ?? null, who ?? null, limit + 1]);
+      [orgId, new Date().toISOString(), search.email, search.words, search.idStart, after?.createdAt ?? null, after?.id ?? null, who ?? null, limit + 1, ...people.params]);
     const rows = r.rows.slice(0, limit);
     const profiles = rows.map((x): ProfileListItem => ({
       id: x.id, externalId: x.external_id, name: x.name.trim() || null, email: x.email ?? null, phone: x.phone ?? null, status: x.status,
@@ -127,12 +151,13 @@ export async function listProfiles(orgId: string, opts: { q?: string; who?: stri
 
 export interface PeopleCounts { all: number; yes: number; ask: number; no: number; none: number }
 
-/** How many people are in each part of the list. */
-export async function countPeople(orgId: string): Promise<PeopleCounts> {
+/** How many people are in each part of the list, or of one group. */
+export async function countPeople(orgId: string, rule?: SegmentDefinition): Promise<PeopleCounts> {
+  const people = peopleOf(rule, 3);
   return withEngageTenant(orgId, async (c) => {
     const r = await c.query<{ status: PersonStatus; n: number }>(
-      `SELECT st.status, count(*)::int AS n FROM engage.profiles p ${ADDRESSES} ${STATUS}
-        WHERE p.organization_id = $1 AND p.erased_at IS NULL GROUP BY 1`, [orgId]);
+      `${people.first} SELECT st.status, count(*)::int AS n FROM ${people.from} ${ADDRESSES} ${STATUS}
+        WHERE p.organization_id = $1 AND p.erased_at IS NULL AND $2::timestamptz IS NOT NULL GROUP BY 1`, [orgId, new Date().toISOString(), ...people.params]);
     const of = (...parts: PersonStatus[]): number => r.rows.filter((x) => parts.includes(x.status)).reduce((sum, x) => sum + x.n, 0);
     return { all: of('yes', 'ask', 'no', 'bad', 'none'), yes: of('yes'), ask: of('ask'), no: of('no', 'bad'), none: of('none') };
   });
