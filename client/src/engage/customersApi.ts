@@ -55,17 +55,18 @@ export interface CustomerTrail {
 }
 
 /** `who` leaves out everybody else, and always the customers whose data was deleted. */
-export function listCustomers(params: { q?: string; who?: PeoplePart | 'all'; cursor?: string | null; limit?: number } = {}): Promise<CustomerPage> {
+export function listCustomers(params: { q?: string; who?: PeoplePart | 'all'; group?: string | null; cursor?: string | null; limit?: number } = {}): Promise<CustomerPage> {
   const sp = new URLSearchParams();
   if (params.q?.trim()) sp.set('q', params.q.trim());
   if (params.who) sp.set('who', params.who);
+  if (params.group) sp.set('group', params.group);
   if (params.cursor) sp.set('cursor', params.cursor);
   if (params.limit) sp.set('limit', String(params.limit));
   const qs = sp.toString();
   return fetchAPI<CustomerPage>(`/engage/profiles${qs ? `?${qs}` : ''}`);
 }
 
-export const countPeople = (): Promise<PeopleCounts> => fetchAPI<PeopleCounts>('/engage/profiles/counts');
+export const countPeople = (group?: string | null): Promise<PeopleCounts> => fetchAPI<PeopleCounts>(`/engage/profiles/counts${group ? `?group=${encodeURIComponent(group)}` : ''}`);
 
 /** Stops emails to one person for good (admins). Neither the shop nor a later file can undo it. */
 export function stopEmails(id: string): Promise<{ stopped: true }> {

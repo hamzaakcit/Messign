@@ -15,6 +15,7 @@ import { BrandMark } from './BrandMark';
 import { InFrameProvider } from './frameContext';
 import { HomePage } from './HomePage';
 import { LwButton, Notice, PageHead } from './parts';
+import { GroupsPage, useGroups } from './GroupsPage';
 import { PeoplePage, usePeopleCounts } from './PeoplePage';
 import { firstTab, hrefOf, pageOf, PAGES, tabInAddress, viewsFor, type PlacePage } from './places';
 import { useFrameAddress } from './useFrameAddress';
@@ -167,6 +168,9 @@ function Place({ page, tab, access, go, workspace }: {
   const allowed = access.isAdmin || !view.adminOnly;
   const people = usePeopleCounts(tab === 'customers');
   const [adding, setAdding] = useState(false);
+  const groups = useGroups(tab === 'segments');
+  const [making, setMaking] = useState(false);
+  const canMake = tab === 'segments' && access.isAdmin && groups.data?.hasOrders === true;
   /** While there is nobody yet, the page itself says how to begin. */
   const canAdd = tab === 'customers' && access.isAdmin && !people.isPending && people.data?.all !== 0;
   // On a phone the switch is wider than the screen: the open part is always in sight.
@@ -189,7 +193,8 @@ function Place({ page, tab, access, go, workspace }: {
   }
   return (
     <>
-      <PageHead title={page.label} text={page.text} action={canAdd && <LwButton onClick={() => setAdding(true)} testId="new-customer"><Plus size={19} aria-hidden />Add people</LwButton>} />
+      <PageHead title={page.label} text={page.text} action={canAdd ? <LwButton onClick={() => setAdding(true)} testId="new-customer"><Plus size={19} aria-hidden />Add people</LwButton>
+        : canMake && <LwButton onClick={() => setMaking(true)} testId="make-group"><Plus size={19} aria-hidden />Make a group</LwButton>} />
       {views.length > 1 && (
         <nav ref={switchRef} className="lw-views" aria-label={`${page.label}: parts`}>
           {views.map((v) => (
@@ -201,7 +206,10 @@ function Place({ page, tab, access, go, workspace }: {
         : tab === 'brand' ? <BrandPage onSetUp={() => go('site-setup')} />
           : tab === 'account' ? <AccountPage />
             : tab === 'customers' ? <PeoplePage isAdmin={access.isAdmin} counts={people} adding={adding} setAdding={setAdding} sentList={sentList} go={go} />
-              : <div className="lw-old"><EngageSectionBody workspace={workspace} /></div>}
+              : tab === 'segments' ? (
+                <GroupsPage isAdmin={access.isAdmin} groups={groups} making={making} setMaking={setMaking} onAddPeople={() => go('customers-add')}
+                  onWrite={(segmentId) => workspace.show('campaigns', { kind: 'campaign-new', segmentId })} />
+              ) : <div className="lw-old"><EngageSectionBody workspace={workspace} /></div>}
       {id === 'results' && (
         <p className="lw-foot">
           The results of an email or an automatic message are on its own page.{' '}

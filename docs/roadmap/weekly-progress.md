@@ -2,6 +2,20 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · Groups in one sentence (LW-05)
+- **Why:** a group needed a key, rules or JSON, and a new version for every change. Its number was not the number of people an email reaches, nobody could see who is in it, and it could not be renamed or removed.
+- **Done (ADR-064):** in the new look, Customers, Groups. Every shop starts with four: everyone, bought in the last six months, have not bought for six months, never bought anything. Each card says how many people get emails, of how many.
+- **Making one** is one sentence: "People who bought twice or more, but not in the last 3 months, and spent any amount". The number of people changes while it is written, the group names itself, and it can go straight on to the email.
+- **Its number opens the people in it:** the same list, search and parts as for everybody, with an address of its own.
+- **Changing and removing:** a new name, a new rule or a removal is a new version, so nothing that was sent to a group is lost. A group that an active automation goes to cannot be removed; the message says which one.
+- **While no order is known** there is only "Everyone", and a sentence that says why.
+- **Found by a test:** going back and choosing another group could open the new email with no group chosen, because the closing panel lent its choices to the next one. Each group now opens its own.
+- **Found by measuring:** the people of a group did not appear within minutes in a new shop with 100,000 people. Now they take one to six seconds in the first minutes after such a list is loaded, and under two seconds after that. The cards take one to two seconds.
+- **Checked:** server 3,872 and client 2,474 tests passed on fresh databases. Three tests of the journey engine ran out of time in the full server run on a busy computer; that file passes on its own (33 of 33), and making it independent of speed is a separate piece of work. Type-checks and the release build are clean. 27 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. 16 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, orders of a real shop.
+- **Not done:** the email screen behind "Write to them" is still the old one, and its number can be higher than the card, because it also counts addresses that stopped working; nobody gets an email because of it. The last check (LW-12) shows one number. A sentence knows only orders, not the city or what somebody bought.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-06, state and connections in one sentence, and stopping all emails.
 ## 2026-12-31 · The last two journey tests that measured real time
 - **Why:** "a flood of events leaves time for the customers whose wait is over (WP-32)" and "the time limit is kept" (WP-45) gave the tick a real budget, so a slow CI runner could fail them and delay a release.
 - **Done:** in both, the budget's time stands still and only the work moves it on: an event or a customer's run in the first, a customer's step in the second. The first now gives exactly 36 events and 4 customers; which of the two is faster is up to the machine, so the 36th event waits for the customers. The second gives 10 to 13 runs of 200: ten use up the time, and those already in hand are finished. Only the tests changed, nothing in the engine.

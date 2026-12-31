@@ -46,7 +46,7 @@ export type Panel =
   | { kind: 'journey-version'; id: string; from: number }
   | { kind: 'code-lists' }
   | { kind: 'campaign'; id: string }
-  | { kind: 'campaign-new'; templateId?: string }
+  | { kind: 'campaign-new'; templateId?: string; segmentId?: string }
   | { kind: 'segment'; id: string }
   | { kind: 'segment-new' }
   | { kind: 'template'; id: string }
@@ -280,8 +280,11 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       case 'code-lists': return <CodeListsPanel isAdmin={workspace.isAdmin} />;
       case 'campaign': return <CampaignPanel id={p.id} isAdmin={workspace.isAdmin} />;
       case 'campaign-new': return (
+        // Another group is another campaign: the panel that is still sliding away must not lend its choices to the next one.
         <NewCampaignPanel
+          key={`${p.templateId}|${p.segmentId}`}
           initialTemplateId={p.templateId}
+          initialSegmentId={p.segmentId}
           onSent={(id) => { void refreshAll(); show('campaigns', { kind: 'campaign', id }); }}
         />
       );

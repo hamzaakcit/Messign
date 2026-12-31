@@ -5,6 +5,7 @@ import { Check, ChevronRight, Search } from 'lucide-react';
 import type { Tab } from '../engageWorkspace';
 import { countPeople, isOwnId, listCustomers, type CustomerListItem, type PeopleCounts, type PeoplePart } from '../customersApi';
 import { ago, count, STATUS_WORDS } from '../people/words';
+import { peopleIn, useGroups } from './GroupsPage';
 import { AddOnePerson } from './AddOnePerson';
 import { AddPeople } from './AddPeople';
 import { ListProgress } from './ListProgress';
@@ -16,7 +17,7 @@ import './people.css';
 
 /** Everybody the shop knows (LW-04): how many of them get its emails, finding somebody, and opening one person. */
 
-export const usePeopleCounts = (enabled: boolean): UseQueryResult<PeopleCounts> => useQuery({ queryKey: ['engage', 'customers', 'counts'], queryFn: countPeople, enabled });
+export const usePeopleCounts = (enabled: boolean): UseQueryResult<PeopleCounts> => useQuery({ queryKey: ['engage', 'customers', 'counts'], queryFn: () => countPeople(), enabled });
 
 interface Part { id: PeoplePart; label: string; labelOne: string; hint: string; one: string; many: string }
 const PARTS: readonly Part[] = [
@@ -26,41 +27,63 @@ const PARTS: readonly Part[] = [
   { id: 'none', label: 'have no email address', labelOne: 'has no email address', hint: 'You know only their phone or customer number', one: 'without an email address', many: 'without an email address' },
 ];
 
-/** The address holds the open person, so Back closes it, and a reload or a copied link opens it again. */
-function useOpenPerson(): { id: string | null; open: (id: string) => void; close: () => void } {
+/** The address holds the group and the open person, so Back leaves them, and a reload or a copied link opens them again. */
+function usePlace(): { group: string | null; leaveGroup: () => void; id: string | null; open: (id: string) => void; close: () => void } {
   const [params] = useSearchParams();
   const { state } = useLocation();
   const navigate = useNavigate();
+  const group = params.get('group') || null;
+  const list = group ? peopleIn(group) : hrefOf('customers');
   return {
+    group,
+    leaveGroup: () => void navigate(hrefOf('customers')),
     id: params.get('person'),
-    open: (id) => void navigate(`${hrefOf('customers')}&person=${encodeURIComponent(id)}`, { state: { fromList: true } }),
-    close: () => void ((state as { fromList?: boolean } | null)?.fromList ? navigate(-1) : navigate(hrefOf('customers'), { replace: true })),
+    open: (id) => void navigate(`${list}&person=${encodeURIComponent(id)}`, { state: { fromList: true } }),
+    close: () => void ((state as { fromList?: boolean } | null)?.fromList ? navigate(-1) : navigate(list, { replace: true })),
   };
 }
 
-export function PeoplePage({ isAdmin, counts, adding, setAdding, sentList, go }: {
+/** One group of people: how many of them get emails, and what the shop calls it. */
+function useGroup(ref: string | null): { counts: UseQueryResult<PeopleCounts>; name: string; gone: boolean } {
+  const counts = useQuery({ queryKey: ['engage', 'customers', 'counts', ref], queryFn: () => countPeople(ref), enabled: ref !== null });
+  const name = useGroups(ref !== null).data?.groups.find((g) => g.ref === ref)?.name ?? 'this group';
+  return { counts, name, gone: (counts.error as { status?: number } | null)?.status === 404 };
+}
+
+export function PeoplePage({ isAdmin, counts: everyone, adding, setAdding, sentList, go }: {
   isAdmin: boolean; counts: UseQueryResult<PeopleCounts>; adding: boolean; setAdding: (open: boolean) => void; sentList: string | null; go: (tab: Tab) => void;
 }): JSX.Element {
-  const person = useOpenPerson();
+  const place = usePlace();
+  const { group } = place;
+  const chosen = useGroup(group);
+  const counts = group ? chosen.counts : everyone;
   const [one, setOne] = useState(false);
   const [part, setPart] = useState<PeoplePart | null>(null);
-  const nobody = counts.data?.all === 0;
+  useEffect(() => setPart(null), [group]);
+  const nobody = everyone.data?.all === 0;
   return (
     <div className="lw-people">
       {isAdmin && <ListProgress added={sentList} />}
-      {nobody ? <Nobody isAdmin={isAdmin} go={go} onOne={() => setOne(true)} /> : (
-        <>
-          {counts.data ? <Reach counts={counts.data} part={part} onPart={setPart} /> : counts.isPending && <div className="lw-reach lw-reach-wait" aria-hidden />}
-          <List part={part} total={part ? counts.data?.[part] : undefined} onEveryone={() => setPart(null)} onOpen={person.open} />
-        </>
-      )}
+      {nobody ? <Nobody isAdmin={isAdmin} go={go} onOne={() => setOne(true)} />
+        : group && (chosen.gone || counts.data?.all === 0) ? (
+          <div className="lw-notice" data-testid="group-empty">
+            <p>{chosen.gone ? <><b>This group is not there any more.</b> Somebody deleted it. The people are still in your list.</> : <><b>Nobody is in “{chosen.name}” right now.</b> The group fills by itself.</>}</p>
+            <LwButton onClick={place.leaveGroup}>Show everyone</LwButton>
+          </div>
+        ) : (
+          <>
+            {counts.data ? <Reach counts={counts.data} group={group && chosen.name} part={part} onPart={setPart} /> : counts.isPending && <div className="lw-reach lw-reach-wait" aria-hidden />}
+            <List key={group} part={part} group={group} groupName={chosen.name} total={part ? counts.data?.[part] : group ? counts.data?.all : undefined}
+              onEveryone={() => { setPart(null); if (group) place.leaveGroup(); }} onOpen={place.open} />
+          </>
+        )}
       {isAdmin && (
         <>
           <AddPeople open={adding} onClose={() => setAdding(false)} onFile={() => go('customers-add')} onOne={() => setOne(true)} onWebsite={() => go('site-popups')} />
-          <AddOnePerson open={one} onClose={() => setOne(false)} onAdded={(id) => { setOne(false); person.open(id); }} />
+          <AddOnePerson open={one} onClose={() => setOne(false)} onAdded={(id) => { setOne(false); place.open(id); }} />
         </>
       )}
-      <PersonPanel id={person.id} isAdmin={isAdmin} onClose={person.close} />
+      <PersonPanel id={place.id} isAdmin={isAdmin} onClose={place.close} />
     </div>
   );
 }
@@ -85,12 +108,12 @@ function Nobody({ isAdmin, go, onOne }: { isAdmin: boolean; go: (tab: Tab) => vo
 }
 
 /** One bar for everybody, and under it what each part means. A part is also the filter of the list. */
-function Reach({ counts, part, onPart }: { counts: PeopleCounts; part: PeoplePart | null; onPart: (part: PeoplePart | null) => void }): JSX.Element {
+function Reach({ counts, group, part, onPart }: { counts: PeopleCounts; group: string | null; part: PeoplePart | null; onPart: (part: PeoplePart | null) => void }): JSX.Element {
   const shown = PARTS.filter((p) => p.id !== 'none' || counts.none > 0);
   const share = (id: PeoplePart): number => Math.round((counts[id] / counts.all) * 100);
   return (
     <section className="lw-reach" aria-label="Who gets your emails" data-testid="reach">
-      <p className="lw-reach-sum"><b>{count(counts.yes)}</b> <span>of {count(counts.all)} {counts.all === 1 ? 'person' : 'people'} can get your emails</span></p>
+      <p className="lw-reach-sum"><b>{count(counts.yes)}</b> <span>of {count(counts.all)} {counts.all === 1 ? 'person' : 'people'}{group && ` in “${group}”`} can get your emails</span></p>
       <div className="lw-reach-bar" role="img" aria-label={shown.map((p) => `${share(p.id)}% ${p.label}`).join(', ')}>
         {shown.filter((p) => counts[p.id] > 0).map((p) => <i key={p.id} className={`lw-part-${p.id}`} style={{ flexGrow: counts[p.id] }}>{share(p.id) >= 8 ? `${share(p.id)}%` : ''}</i>)}
       </div>
@@ -105,7 +128,9 @@ function Reach({ counts, part, onPart }: { counts: PeopleCounts; part: PeoplePar
   );
 }
 
-function List({ part, total, onEveryone, onOpen }: { part: PeoplePart | null; total: number | undefined; onEveryone: () => void; onOpen: (id: string) => void }): JSX.Element {
+function List({ part, group, groupName, total, onEveryone, onOpen }: {
+  part: PeoplePart | null; group: string | null; groupName: string; total: number | undefined; onEveryone: () => void; onOpen: (id: string) => void;
+}): JSX.Element {
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -113,19 +138,19 @@ function List({ part, total, onEveryone, onOpen }: { part: PeoplePart | null; to
     return () => window.clearTimeout(t);
   }, [input]);
   const query = useInfiniteQuery({
-    queryKey: ['engage', 'customers', 'people', part, q],
-    queryFn: ({ pageParam }) => listCustomers({ q, who: part ?? 'all', cursor: pageParam, limit: 50 }),
+    queryKey: ['engage', 'customers', 'people', group, part, q],
+    queryFn: ({ pageParam }) => listCustomers({ q, who: part ?? 'all', group, cursor: pageParam, limit: 50 }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     placeholderData: keepPreviousData,
   });
   const rows = query.data?.pages.flatMap((p) => p.profiles) ?? [];
   const words = PARTS.find((p) => p.id === part);
-  /** The whole number is known for a part of the list. A search counts what it found so far. */
+  /** The whole number is known for a group and for a part of the list. A search counts what it found so far. */
   const n = q || total === undefined ? rows.length : total;
   const more = Boolean(q) && query.hasNextPage;
   const single = n === 1 && !more;
-  const who = `${count(n)}${more ? '+' : ''} ${single ? 'person' : 'people'}${words ? ` ${single ? words.one : words.many}` : ''}${q ? ` ${single ? 'matches' : 'match'} “${q}”` : ''}`;
+  const who = `${count(n)}${more ? '+' : ''} ${single ? 'person' : 'people'}${group ? ` in “${groupName}”` : ''}${words ? ` ${single ? words.one : words.many}` : ''}${q ? ` ${single ? 'matches' : 'match'} “${q}”` : ''}`;
   return (
     <section aria-labelledby="lw-people-title">
       <div className="lw-people-head">
@@ -135,7 +160,7 @@ function List({ part, total, onEveryone, onOpen }: { part: PeoplePart | null; to
           <input type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Name, email or phone" aria-label="Look for a person" autoComplete="off" spellCheck={false} />
         </label>
       </div>
-      {(part || q) && query.data && (
+      {(part || q || group) && query.data && (
         <div className="lw-filter">
           <span role="status" data-testid="people-found">{who}</span>
           <button type="button" className="lw-link" onClick={() => { setInput(''); setQ(''); onEveryone(); }}>Show everyone</button>

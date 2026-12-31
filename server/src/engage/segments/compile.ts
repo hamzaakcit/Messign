@@ -19,6 +19,7 @@ const METRICS: Record<string, string> = {
   count: 'COALESCE(o.cnt, 0)::numeric',
   count_30d: 'COALESCE(o.cnt30, 0)::numeric',
   count_90d: 'COALESCE(o.cnt90, 0)::numeric',
+  count_180d: 'COALESCE(o.cnt180, 0)::numeric',
   count_365d: 'COALESCE(o.cnt365, 0)::numeric',
   total_spent: 'COALESCE(o.total, 0)::numeric',
   total_spent_365d: 'COALESCE(o.total365, 0)::numeric',
@@ -96,13 +97,14 @@ export function compileCondition(root: SegmentCondition, firstParam: number): Co
   return { where: walk(root), params };
 }
 
-/** Order totals of the tenant, per customer, up to the evaluation time $2 (windows end at $2). */
-const ORDERS_CTE = `
+/** Order totals of the tenant ($1), per customer, up to the evaluation time $2 (windows end at $2). A statement joins it as `o`. */
+export const ORDERS_CTE = `
 WITH o AS (
   SELECT e.profile_id,
          count(*)::int AS cnt,
          count(*) FILTER (WHERE e.occurred_at > $2::timestamptz - interval '30 days')::int AS cnt30,
          count(*) FILTER (WHERE e.occurred_at > $2::timestamptz - interval '90 days')::int AS cnt90,
+         count(*) FILTER (WHERE e.occurred_at > $2::timestamptz - interval '180 days')::int AS cnt180,
          count(*) FILTER (WHERE e.occurred_at > $2::timestamptz - interval '365 days')::int AS cnt365,
          COALESCE(sum(e.total), 0) AS total,
          COALESCE(sum(e.total) FILTER (WHERE e.occurred_at > $2::timestamptz - interval '365 days'), 0) AS total365,
