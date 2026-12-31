@@ -339,12 +339,18 @@ describe.skipIf(!adminUrl)('journey tick (real Postgres, non-bypass role)', () =
     it('the time limit is kept', async () => {
       const a = await shop('a');
       await campaign(a, 200);
-      watch(20);
-      const t0 = Date.now();
-      const s = await E.runJourneyTick({ ...only(a), budgetMs: 300 });
-      expect(Date.now() - t0).toBeLessThan(900);
-      expect(s.runs).toBeGreaterThan(0);
-      expect(s.runs).toBeLessThan(150);
+      // The time the tick measures its limit with stands still, and only a customer's step moves it on, by 100 ms: how fast the
+      // machine is changes nothing. The time is up when the tenth step begins; those in hand by then are finished.
+      let time = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => time);
+      const w = watch(0, () => { time += 100; });
+      try {
+        const s = await E.runJourneyTick({ ...only(a), budgetMs: 1000 });
+        expect(s).toMatchObject({ runs: w.seen.length, errors: 0 });
+        expect(s.runs).toBeGreaterThanOrEqual(10);
+        expect(s.runs).toBeLessThan(10 + TICK_CONCURRENCY);
+        expect(await states(a)).toEqual({ end: s.runs, active: 200 - s.runs });
+      } finally { clock.mockRestore(); }
     }, 60_000);
 
     it('a journey that is stopped sends nothing more, except to those already being handled', async () => {
