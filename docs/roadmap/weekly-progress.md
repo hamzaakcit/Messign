@@ -2,6 +2,18 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · The last two journey tests that measured real time
+- **Why:** "a flood of events leaves time for the customers whose wait is over (WP-32)" and "the time limit is kept" (WP-45) gave the tick a real budget, so a slow CI runner could fail them and delay a release.
+- **Done:** in both, the budget's time stands still and only the work moves it on: an event or a customer's run in the first, a customer's step in the second. The first now gives exactly 36 events and 4 customers; which of the two is faster is up to the machine, so the 36th event waits for the customers. The second gives 10 to 13 runs of 200: ten use up the time, and those already in hand are finished. Only the tests changed, nothing in the engine.
+- **Checked:** 11 of 11 runs passed with sixteen busy processes beside them, with a slowed database connection, and with both; also with an engine whose customers, or whose events, are slow. With an engine that puts events first the first test fails (40 events, no customer); with one that ignores the time limit both fail (60 events; 200 runs). Every server test passed on fresh local databases together with LW-04 (3,871, run in parts), type-check clean.
+- **Remaining:** in earlier attempts of the first half, tests in two other files failed now and then. `engageTablesThatGrow`, three times: a deadlock between making a month of `website_events` and another file's teardown that deletes its shops (proposed as its own task). `engageWebsitePopupStats`, once: two tests ran into their 15 seconds; the cause is not known.
+
+## 2026-12-31 · A journey test no longer depends on the speed of the machine
+- **Why:** "time that the waiting customers do not need goes back to the events (WP-32)" failed once in CI on PR 274 (11 events instead of more than 13) and held up a release. It measured real time, so a slow runner had less of the budget left for events.
+- **Done:** in this test the budget's time stands still, and only an event moves it on. The whole budget is then exactly 24 events, half of it 12. Only the test changed, nothing in the engine.
+- **Checked:** with eight busy processes beside it 6 of 6 runs passed; with a slowed database connection 2 of 2, where the old test failed 2 of 2 (7 and 8 events). With an engine that stops the events at half the budget it fails (12), with one that ignores the time limit too (30). Server 3,855 tests passed on a fresh local database, type-check clean.
+- **Remaining:** "a flood of events leaves time for the customers whose wait is over" in the same file, and "the time limit is kept" in `engageJourneyTick`, still measure real time.
+
 ## 2026-12-31 · Everybody a shop knows, and one person in plain words (LW-04)
 - **Why:** the list was a table with an ID and technical words, search knew only the address and the ID, and "why did this customer not get my email?" was answered with codes such as `no_consent`. To stop emails to one person who asked by phone, a shop had to write to us.
 - **Done:** in the new look, Customers starts with how many people can get emails, and how many said yes, have not said yes, get none, or have no address. Each of these is also a filter. Search takes a part of the name, the address or the phone number, with or without Turkish letters.
