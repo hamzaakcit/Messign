@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, CalendarDays, Clapperboard, LayoutTemplate, MoreHorizontal, Store, Tag, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarDays, Clapperboard, LayoutTemplate, MoreHorizontal, Plus, Store, Tag, type LucideIcon } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ROUTES } from '@/lib/routes';
 import { useAuthStore } from '@/stores/authStore';
@@ -8,16 +8,14 @@ import type { EngageAccess } from '../engageAccess';
 import { EngagePanels, EngageSectionBody, useEngageWorkspace, type Tab } from '../engageWorkspace';
 import { allowEngageLeave } from '../leaveGuard';
 import { useAttention } from '../useAttention';
-import { CustomersSection } from '../CustomersPage';
 import { AccountPage } from './AccountPage';
 import { AddCustomersPage } from './AddCustomersPage';
-import { AddPeople } from './AddPeople';
 import { BrandPage } from './BrandPage';
 import { BrandMark } from './BrandMark';
 import { InFrameProvider } from './frameContext';
 import { HomePage } from './HomePage';
-import { ListProgress } from './ListProgress';
 import { LwButton, Notice, PageHead } from './parts';
+import { PeoplePage, usePeopleCounts } from './PeoplePage';
 import { firstTab, hrefOf, pageOf, PAGES, tabInAddress, viewsFor, type PlacePage } from './places';
 import { useFrameAddress } from './useFrameAddress';
 import './frame.css';
@@ -167,6 +165,10 @@ function Place({ page, tab, access, go, workspace }: {
   const [sentList, setSentList] = useState<string | null>(null);
   useEffect(() => { if (tab !== 'customers') setSentList(null); }, [tab]);
   const allowed = access.isAdmin || !view.adminOnly;
+  const people = usePeopleCounts(tab === 'customers');
+  const [adding, setAdding] = useState(false);
+  /** While there is nobody yet, the page itself says how to begin. */
+  const canAdd = tab === 'customers' && access.isAdmin && !people.isPending && people.data?.all !== 0;
   // On a phone the switch is wider than the screen: the open part is always in sight.
   const switchRef = useRef<HTMLElement>(null);
   useEffect(() => { switchRef.current?.querySelector('[aria-current]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }, [tab]);
@@ -187,7 +189,7 @@ function Place({ page, tab, access, go, workspace }: {
   }
   return (
     <>
-      <PageHead title={page.label} text={page.text} />
+      <PageHead title={page.label} text={page.text} action={canAdd && <LwButton onClick={() => setAdding(true)} testId="new-customer"><Plus size={19} aria-hidden />Add people</LwButton>} />
       {views.length > 1 && (
         <nav ref={switchRef} className="lw-views" aria-label={`${page.label}: parts`}>
           {views.map((v) => (
@@ -198,7 +200,7 @@ function Place({ page, tab, access, go, workspace }: {
       {!allowed ? adminOnly
         : tab === 'brand' ? <BrandPage onSetUp={() => go('site-setup')} />
           : tab === 'account' ? <AccountPage />
-            : tab === 'customers' ? <People isAdmin={access.isAdmin} sentList={sentList} go={go} workspace={workspace} />
+            : tab === 'customers' ? <PeoplePage isAdmin={access.isAdmin} counts={people} adding={adding} setAdding={setAdding} sentList={sentList} go={go} />
               : <div className="lw-old"><EngageSectionBody workspace={workspace} /></div>}
       {id === 'results' && (
         <p className="lw-foot">
@@ -207,28 +209,6 @@ function Place({ page, tab, access, go, workspace }: {
         </p>
       )}
     </>
-  );
-}
-
-/** Everybody the shop can write to. The list itself is still the old one (LW-04). */
-function People({ isAdmin, sentList, go, workspace }: {
-  isAdmin: boolean; sentList: string | null; go: (tab: Tab) => void; workspace: ReturnType<typeof useEngageWorkspace>;
-}): JSX.Element {
-  const [adding, setAdding] = useState(false);
-  const nobody = isAdmin ? (
-    <Notice testId="nobody-yet" action={<div className="lw-row"><LwButton kind="main" onClick={() => go('customers-add')} testId="add-your-customers">Add your customers</LwButton><LwButton onClick={() => go('site-popups')}>Make a sign-up pop-up</LwButton></div>}>
-      <b>Nobody here yet.</b> Bring the customers you already have, or let visitors sign up on your website.
-    </Notice>
-  ) : <Notice testId="nobody-yet"><b>Nobody here yet.</b> An admin of your shop can add your customers.</Notice>;
-  return (
-    <div className="lw-old">
-      {isAdmin && <ListProgress added={sentList} />}
-      <CustomersSection onOpen={(id) => workspace.open({ kind: 'customer', id })} onNew={isAdmin ? () => setAdding(true) : undefined} newLabel="Add people" nobody={nobody} />
-      <AddPeople
-        open={adding} onClose={() => setAdding(false)}
-        onFile={() => go('customers-add')} onOne={() => workspace.open({ kind: 'customer-new' })} onWebsite={() => go('site-popups')}
-      />
-    </div>
   );
 }
 

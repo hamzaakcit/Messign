@@ -2,6 +2,19 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · Everybody a shop knows, and one person in plain words (LW-04)
+- **Why:** the list was a table with an ID and technical words, search knew only the address and the ID, and "why did this customer not get my email?" was answered with codes such as `no_consent`. To stop emails to one person who asked by phone, a shop had to write to us.
+- **Done:** in the new look, Customers starts with how many people can get emails, and how many said yes, have not said yes, get none, or have no address. Each of these is also a filter. Search takes a part of the name, the address or the phone number, with or without Turkish letters.
+- **One person** opens at the side, with an address of its own: whether they get emails and since when, what they bought, and what happened, newest first: what they got, what they did not get and why, what they agreed to. Nothing in it is guessed: every sentence comes from a record. Where the records are cut because there are too many, the story ends and says so.
+- **Stop emailing them** (admins): for good, with the person who did it on record. A later file or form does not undo it (ADR-063).
+- **Adding one person** needs a name and an address; phone, WhatsApp and customer number are one click away.
+- **Also fixed:** somebody whose file had only an empty box could not say yes on a sign-up pop-up; they were refused as unsubscribed. And looking at a hundred products pushed a customer's orders out of their history.
+- **Checked:** server 3,866 and client 2,454 tests passed on fresh databases; type-checks and the release build are clean. Browser tests with a real server at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. 13 rules broken on purpose, all noticed by a test. With 100,000 people: the numbers in half a second, the first page at once, a search in under a second.
+- **Not verified:** a real phone, a real screen reader, a shop with a million people (a search would want its own index then).
+- **Not done:** the groups are still the old screen (LW-05). A stop covers email only; WhatsApp and SMS follow when these channels can send.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-05, groups.
+
 ## 2026-12-31 · A shop adds its own customers from a file (LW-03)
 - **Why:** a list could be loaded only through the API or by us, with our column names, dates as `YYYY-MM-DD` and a customer number in every row. No shop has such a file.
 - **Done (ADR-063):** in the new look, Customers, "Add people", "From a file". The screen reads what a store or a Turkish Excel writes, matches the columns itself, and shows before anything is added how many people are new, how many get emails, who does not and why, and which rows are left out. Only the chosen columns leave the computer. Then it adds them, and the Customers page says how far it is.

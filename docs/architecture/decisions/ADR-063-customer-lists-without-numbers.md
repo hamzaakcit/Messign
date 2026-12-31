@@ -14,7 +14,8 @@ A shop could load its customers only through the API or an operator. The file ha
 4. **What the person did stands above what a file says**, for every import:
    - A yes in a file never undoes a no that the person gave (unsubscribe link, form, STOP, İYS), whatever its date. A no that only the shop sent gives way to a newer yes.
    - A no in a file takes effect whatever the clocks say. Only a no with an older date than the yes gives way to it.
-   - An empty box at checkout is not a refusal. It is `not_given`: it takes back a yes that came from the shop, never one the person gave on a form. An unknown word is no answer at all, and the screen shows it.
+   - An empty box at checkout is not a refusal. It is `not_given`: it takes back a yes that came from the shop, never one the person gave on a form. An unknown word is no answer at all, and the screen shows it. Somebody with only a `not_given` never said no: they are shown as "has not said yes" and can still say yes on a sign-up form (LW-04; before, the form refused them as unsubscribed).
+   - An admin can stop emails to one person (LW-04). It is recorded as that person's own no, with who did it and when, and the address is blocked. Nobody can undo it: not a file, not a form, not the admin. It blocks every email from here, also about an order.
 5. **A yes needs its date and its place.** Both can be said once for the whole list, and the record says that it was said for everybody. Without a date the person is added and gets no email.
 6. **Every yes leads back to its file:** place, file name and import id are in the evidence.
 7. **One list per shop at a time**, and a chunk that meets a sign-up of the same person is written again. Checks and lists of other shops do not wait.

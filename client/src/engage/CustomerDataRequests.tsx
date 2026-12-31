@@ -1,26 +1,13 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { eraseCustomer, exportCustomer, isOwnId } from './customersApi';
+import { failure, saveCustomer } from './people/data';
 import { Button, Field, TextInput } from './ui';
 
 /**
  * When a customer asks for their data, or asks for it to be deleted (WP-35). Admins only. Deleting cannot be undone, so it
  * takes typing the customer ID, or the email address of somebody who came without one.
  */
-
-function save(name: string, doc: unknown): void {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-const failure = (err: unknown): string => {
-  const status = (err as { status?: number }).status;
-  return status === 409 || status === 400 ? (err as Error).message : 'That did not work. Nothing was changed. Try again.';
-};
 
 export function CustomerDataRequests({ id, externalId, email, onErased }: { id: string; externalId: string; email: string | null; onErased: () => void }): JSX.Element {
   const noNumber = isOwnId(externalId);
@@ -31,7 +18,7 @@ export function CustomerDataRequests({ id, externalId, email, onErased }: { id: 
   const [typed, setTyped] = useState('');
   const download = useMutation({
     mutationFn: () => exportCustomer(id),
-    onSuccess: (doc) => save(noNumber ? 'customer.json' : `customer-${externalId.replace(/[^A-Za-z0-9._-]+/g, '_')}.json`, doc),
+    onSuccess: (doc) => saveCustomer(externalId, doc),
   });
   const erase = useMutation({ mutationFn: () => eraseCustomer(id, externalId), onSuccess: onErased });
 
