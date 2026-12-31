@@ -67,7 +67,8 @@ const FULL_NAME = /^((musteri|uye|kisi) )?(ad|adi|isim|ismi) ?(ve )?(soyad|soyad
 const PERMISSION = /izin|izni|onay|riza|ileti|bulten|abone|kampanya|consent|permission|subscri|newsletter|marketing|opt ?(in|out)|accepts/;
 /** Permission for something else, or no permission at all. */
 const NOT_EMAIL = /sms|telefon|phone|whatsapp|arama|cagri|kvkk|aydinlatma|sozlesme|cerez|cookie|terms/;
-const TIME = /tarih|zaman|date|time| at$/;
+/** "izin tarihi", "opt-in time", "subscribed at" */
+const isTime = (name: string): boolean => /tarih|zaman|date|time/.test(name) || name.endsWith(' at');
 
 const SAMPLE = 300;
 const share = (cells: string[], fits: (c: string) => boolean): number => {
@@ -86,9 +87,9 @@ export function guessColumns(file: CustomerFile): Columns {
   };
   const email = best((n, i) => { const s = share(column(i), (c) => LOOKS_LIKE_EMAIL.test(c)); return s < 0.5 ? 0 : s + (/mail|posta/.test(n) ? 0.2 : 0); })
     || best((n) => (/^(e ?)?(mail|posta)( (adresi|address))?$/.test(n) ? 1 : 0));
-  const yes = best((n, i) => (String(i) === email || !PERMISSION.test(n) || TIME.test(n) || (NOT_EMAIL.test(n) && !/mail|posta/.test(n)) || share(column(i), (c) => readAnswer(c) !== null) < 0.6
+  const yes = best((n, i) => (String(i) === email || !PERMISSION.test(n) || isTime(n) || (NOT_EMAIL.test(n) && !/mail|posta/.test(n)) || share(column(i), (c) => readAnswer(c) !== null) < 0.6
     ? 0 : 1 + (/mail|posta/.test(n) ? 1 : 0)));
-  const when = best((n, i) => (!PERMISSION.test(n) || !TIME.test(n) || (NOT_EMAIL.test(n) && !/mail|posta/.test(n)) || share(column(i), (c) => readDay(c) !== null || readDay(c, true) !== null) < 0.6
+  const when = best((n, i) => (!PERMISSION.test(n) || !isTime(n) || (NOT_EMAIL.test(n) && !/mail|posta/.test(n)) || share(column(i), (c) => readDay(c) !== null || readDay(c, true) !== null) < 0.6
     ? 0 : 1 + (/mail|posta/.test(n) ? 1 : 0)));
   const last = best((n) => (LAST_NAME.test(n) ? 1 : 0));
   const first = best((n) => (FIRST_NAME.test(n) ? 2 : last && n === 'name' ? 1 : 0));

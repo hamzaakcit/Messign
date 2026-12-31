@@ -103,6 +103,7 @@ describe('the first guess', () => {
     ['a store with names in two columns', 'Üye No;Adı;Soyadı;E-mail;Telefon;SMS İzni;E-Mail İzni;Kayıt Tarihi', '7;Ayşe;Kaya;a@example.com;0532;1;0;14.03.2026', { email: '3', name: '1+2', yes: '6', when: '' }],
     ['an English export', 'First Name,Last Name,Email,Accepts Email Marketing,Accepts SMS Marketing,Total Spent', 'Ayşe,Kaya,a@example.com,yes,no,10', { email: '2', name: '0+1', yes: '3', when: '' }],
     ['a newsletter tool', 'Email Address,Name,Status,Opt-in time', 'a@example.com,Ayşe Kaya,x,2026-03-14 10:00:00', { email: '0', name: '1', yes: '', when: '' }],
+    ['a tool that writes "at" for a date', 'email,newsletter,newsletter_subscribed_at', 'a@example.com,yes,2026-03-14', { email: '0', name: '', yes: '1', when: '2' }],
     ['a column with a misleading name', 'mail,iletisim', 'evet,a@example.com', { email: '1', name: '', yes: '', when: '' }],
     ['a privacy notice, which is not a yes to emails', 'email,KVKK onayı', 'a@example.com,evet', { email: '0', name: '', yes: '', when: '' }],
     ['a list with nothing it knows', 'code,city', '7,Izmir', { email: '', name: '', yes: '', when: '' }],
