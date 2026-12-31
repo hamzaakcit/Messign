@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · The last two journey tests that measured real time
+- **Why:** "a flood of events leaves time for the customers whose wait is over (WP-32)" and "the time limit is kept" (WP-45) gave the tick a real budget, so a slow CI runner could fail them and delay a release.
+- **Done:** in both, the budget's time stands still and only the work moves it on: an event or a customer's run in the first, a customer's step in the second. The first now gives exactly 36 events and 4 customers; which of the two is faster is up to the machine, so the 36th event waits for the customers. The second gives 10 to 13 runs of 200: ten use up the time, and those already in hand are finished. Only the tests changed, nothing in the engine.
+- **Checked:** 11 of 11 runs passed with sixteen busy processes beside them, with a slowed database connection, and with both; also with an engine whose customers, or whose events, are slow. With an engine that puts events first the first test fails (40 events, no customer); with one that ignores the time limit both fail (60 events; 200 runs). SUITE
+- **Remaining:** nothing here.
+
 ## 2026-12-31 · A journey test no longer depends on the speed of the machine
 - **Why:** "time that the waiting customers do not need goes back to the events (WP-32)" failed once in CI on PR 274 (11 events instead of more than 13) and held up a release. It measured real time, so a slow runner had less of the budget left for events.
 - **Done:** in this test the budget's time stands still, and only an event moves it on. The whole budget is then exactly 24 events, half of it 12. Only the test changed, nothing in the engine.
