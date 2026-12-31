@@ -2,6 +2,12 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · A journey test no longer depends on the speed of the machine
+- **Why:** "time that the waiting customers do not need goes back to the events (WP-32)" failed once in CI on PR 274 (11 events instead of more than 13) and held up a release. It measured real time, so a slow runner had less of the budget left for events.
+- **Done:** in this test the budget's time stands still, and only an event moves it on. The whole budget is then exactly 24 events, half of it 12. Only the test changed, nothing in the engine.
+- **Checked:** with eight busy processes beside it 6 of 6 runs passed; with a slowed database connection 2 of 2, where the old test failed 2 of 2 (7 and 8 events). With an engine that stops the events at half the budget it fails (12), with one that ignores the time limit too (30). Server 3,855 tests passed on a fresh local database, type-check clean.
+- **Remaining:** "a flood of events leaves time for the customers whose wait is over" in the same file, and "the time limit is kept" in `engageJourneyTick`, still measure real time.
+
 ## 2026-12-31 · A shop adds its own customers from a file (LW-03)
 - **Why:** a list could be loaded only through the API or by us, with our column names, dates as `YYYY-MM-DD` and a customer number in every row. No shop has such a file.
 - **Done (ADR-063):** in the new look, Customers, "Add people", "From a file". The screen reads what a store or a Turkish Excel writes, matches the columns itself, and shows before anything is added how many people are new, how many get emails, who does not and why, and which rows are left out. Only the chosen columns leave the computer. Then it adds them, and the Customers page says how far it is.

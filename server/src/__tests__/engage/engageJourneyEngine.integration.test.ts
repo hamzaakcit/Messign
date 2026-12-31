@@ -9,6 +9,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, type TestApp } from './helpers/httpApp.js';
 
+/** Called when a journey's filter looks at an event, or a condition at a customer: here a test says what that costs. */
+const hook = vi.hoisted(() => ({ look: null as null | (() => void) }));
+vi.mock('../../engage/journeys/conditions.js', async (load) => {
+  const real = await load<typeof import('../../engage/journeys/conditions.js')>();
+  return { ...real, matches: ((c, ctx) => { hook.look?.(); return real.matches(c, ctx); }) as typeof real.matches };
+});
+
 const MIN = 60_000;
 const cartJourney = (over: Record<string, unknown> = {}) => ({
   trigger: { type: 'event', event: 'cart_updated' },
@@ -423,12 +430,19 @@ describe.skipIf(!adminUrl)('journey executor (real Postgres, non-bypass role)', 
     // Carts the journey's filter refuses: each is looked at, nobody is enrolled, so nobody's wait can be over.
     const c = await journey(cartJourney({ trigger: { type: 'event', event: 'cart_updated', filter: { field: 'event.cart_id', op: 'eq', value: 'another' } } }));
     for (let i = 0; i < 30; i++) await track(c.org, await person(c.org), 'cart_updated', 0);
-    // 100 ms an event: half of the budget is enough for at most 13, all of it for about 22.
-    const slowClock = () => { const until = Date.now() + 100; while (Date.now() < until) { /* busy */ } return at(0); };
-    const s = await E.runJourneyTick({ now: slowClock, batch: 1, budgetMs: 2400, onlyOrganizations: [c.org] });
-    expect(s).toMatchObject({ enrolled: 0, runs: 0, errors: 0 });
-    expect(s.triggers).toBeGreaterThan(13);
-  }, 30_000);
+    // The time the tick measures its budget with stands still, and only an event moves it on, by 100 ms: how fast the machine
+    // is changes nothing. All of the budget is then enough for exactly 24 events, half of it for 12.
+    let time = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => time);
+    hook.look = () => { time += 100; };
+    try {
+      const s = await E.runJourneyTick({ now: () => at(0), batch: 1, budgetMs: 2400, onlyOrganizations: [c.org] });
+      expect(s).toMatchObject({ triggers: 24, enrolled: 0, runs: 0, errors: 0 });
+    } finally {
+      hook.look = null;
+      clock.mockRestore();
+    }
+  }, 60_000);
 
   describe('enrolling a whole chunk at once (WP-32)', () => {
     const many = async (c: Ctx, ids: string[], key: string, def: Record<string, unknown> = {}) => {
