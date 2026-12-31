@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · Only an admin creates and publishes emails in the AI Email Studio (LW-01)
+- **Why:** every member of a shop could generate and revise emails (this spends the shop's AI budget) and publish them as templates, although only an admin may create a template anywhere else.
+- **Done:** the server asks for an admin on these three routes. A member still opens every design and version, and the screens say who can change them instead of failing on a click.
+- **Checked:** all other engage routes that change something. No other one was open. A new test walks every engage route and fails when one has no check; it noticed when the fix was taken out again.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-02, the frame of the new Lucy workspace.
+
 ## 2026-12-31 · New components, picture tools and moving backgrounds for pop-ups (PX-16)
 - **Why:** a pop-up could show one picture and text. Shops want several products, customer words, and a stronger look.
 - **Done (ADR-061):** picture carousel, customer rating, 18 icons, step progress and corner badge. Pictures can be cropped, zoomed, kept on what matters and tinted; the file stays as it is. A picture, and a video or GIF, can lie behind the whole pop-up.

@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Filter, Globe, Mail, Send, Settings, Sparkles, Users, Workflow } from 'lucide-react';
 import { SlideOverPanel } from '@/components/ui/SlideOverPanel';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
-import { getProductSurface, type ProductSurface } from '@/lib/productSurface';
 import { useAuthStore } from '@/stores/authStore';
-import { engageMeQuery, hasAnsweredEngageMe } from './engageMe';
 import { CampaignPanel, CampaignsSection, NewCampaignPanel } from './CampaignsView';
 import { CustomerDetailPage } from './CustomerDetailPage';
 import { NewCustomerPanel } from './NewCustomerPanel';
@@ -22,6 +20,8 @@ import { useAttention } from './useAttention';
 import { allowEngageLeave } from './leaveGuard';
 import { VisitorDetail, WebsiteSection } from './WebsiteView';
 import { LucyMessagesView } from './LucyMessagesView';
+
+export { useEngageAccess, type EngageAccess } from './engageAccess';
 
 /**
  * The engage parts of the Lucy page (ADR-015, ADR-016): the sections as tabs, the "Go to" tiles and quick actions,
@@ -93,35 +93,6 @@ export const TILE_BTN =
   'inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-app-border bg-app-card px-2 py-1.5 text-xs font-medium text-app-text shadow-sm transition-colors hover:bg-app-hover sm:justify-start';
 export const PRIMARY_CREATE =
   'inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary-500/40 bg-primary-500/10 px-2 py-1.5 text-xs font-medium text-app-text transition-colors hover:bg-primary-500/20 sm:justify-start';
-
-export interface EngageAccess {
-  /** Whether the engage sections can be shown to this user on this page. */
-  available: boolean;
-  /** Whether this user may create and change journeys, segments and templates (tenant admin). */
-  isAdmin: boolean;
-  /**
-   * `engage`: a tenant, who gets the engage page without the Company-OS Lucy chat and tools (ADR-009). `all`: the
-   * platform organization, who gets both on one page (ADR-016). Unknown (`undefined`) when engage is not available.
-   */
-  product?: 'engage' | 'all';
-  /** True while the answer is still on its way (only on the `all` surface). */
-  loading: boolean;
-}
-
-/**
- * On the engage surface every user is a tenant user, so engage is always there. On the `all` surface the engage API
- * answers for the organizations that may use it (a tenant, or the platform organization once an operator enabled it,
- * ADR-016) and refuses the rest; a refusal means "no engage here" and the page stays as it was. On `workspace` the
- * engage API is not mounted at all, so nothing is asked.
- */
-export function useEngageAccess(surface: ProductSurface = getProductSurface()): EngageAccess {
-  const storeAdmin = useAuthStore((s) => s.isAdmin);
-  const userId = useAuthStore((s) => s.user?.id);
-  const probe = useQuery({ ...engageMeQuery(userId), enabled: surface === 'all' });
-  if (surface === 'engage') return { available: true, isAdmin: Boolean(storeAdmin), product: 'engage', loading: false };
-  if (surface === 'all' && probe.data) return { available: true, isAdmin: probe.data.role === 'admin', product: probe.data.product, loading: false };
-  return { available: false, isAdmin: false, loading: surface === 'all' && !hasAnsweredEngageMe(probe) };
-}
 
 export interface EngageWorkspace {
   tab: Tab;

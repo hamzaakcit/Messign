@@ -31,12 +31,15 @@ interface EmailStudioPageProps {
   onExportHtmlToCampaign?: (payload: CampaignExportResponse) => void;
   /** Primary export CTA label (Lucy draft vs campaign vs templates). */
   exportLabel?: string;
+  /** Emails can be opened and copied, but not created, changed or published (the server refuses it, too). */
+  readOnly?: boolean;
 }
 
 export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
   socket = null,
   onExportHtmlToCampaign,
   exportLabel = 'Use in Campaign',
+  readOnly = false,
 }) => {
   const liveSocket = socket ?? getSocket();
   const [copiedHtml, setCopiedHtml] = React.useState(false);
@@ -118,7 +121,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
               Zero-Touch AI Email Architect
             </h1>
           </div>
-          <button
+          {!readOnly && <button
             type="button"
             onClick={() => {
               setActiveProject(null);
@@ -129,11 +132,17 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
           >
             <Plus className="w-3.5 h-3.5" />
             New
-          </button>
+          </button>}
         </div>
 
+        {readOnly && (
+          <p className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 text-sm leading-relaxed text-zinc-300" data-testid="email-studio-read-only">
+            Only an admin can create, change or publish emails. You can open the designs below and look at every version.
+          </p>
+        )}
+
         {/* Single-Prompt Creation Form */}
-        <form
+        {!readOnly && <form
           onSubmit={handleGenerateNew}
           className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex flex-col gap-4"
         >
@@ -233,7 +242,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
               </>
             )}
           </button>
-        </form>
+        </form>}
 
         {/* Live Multi-Agent Pipeline Progress Card */}
         {(pipelineStatus.isRunning || pipelineStatus.stage === 'failed') && (
@@ -319,7 +328,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
                 {copiedHtml ? 'HTML Copied' : 'Copy Production HTML'}
               </button>
 
-              {onExportHtmlToCampaign && activeProjectId && activeGeneration.compiled_html && (
+              {!readOnly && onExportHtmlToCampaign && activeProjectId && activeGeneration.compiled_html && (
                 <button
                   type="button"
                   disabled={exportMutation.isPending}
@@ -350,7 +359,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
         <EmailLiveCanvas generation={activeGeneration} />
 
         {/* Simple AI revision bar */}
-        {activeGeneration && (
+        {!readOnly && activeGeneration && (
           <div className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {(language === 'tr'
