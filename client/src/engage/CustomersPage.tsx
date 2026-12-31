@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { isOwnId, listCustomers, type CustomerListItem } from './customersApi';
 import { Button } from './ui';
 
-/** Engage customer list (WP-19): newest first, search by email or the start of an external id. */
+/** Engage customer list (WP-19): newest first, search by parts of a name, an address or a phone number, or the start of an external id. */
 
 export const formatTime = (v: string | null): string => (v ? new Date(v).toLocaleString() : '—');
 
@@ -23,13 +23,8 @@ function Who({ c }: { c: CustomerListItem }): JSX.Element {
   return <><span className="block text-sm">{c.name}</span>{number && <span className="text-app-muted">{number}</span>}</>;
 }
 
-/**
- * The customers section of the Lucy hub: search, the list, and opening one customer in a panel. The new look names the
- * button itself and says what to do while there is nobody yet.
- */
-export function CustomersSection({ onOpen, onNew, newLabel = 'Add customer', nobody }: {
-  onOpen: (id: string) => void; onNew?: () => void; newLabel?: string; nobody?: ReactNode;
-}): JSX.Element {
+/** The customers section of the Lucy hub: search, the list, and opening one customer in a panel. The new look has its own (shell/PeoplePage). */
+export function CustomersSection({ onOpen, onNew }: { onOpen: (id: string) => void; onNew?: () => void }): JSX.Element {
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -44,20 +39,19 @@ export function CustomersSection({ onOpen, onNew, newLabel = 'Add customer', nob
     getNextPageParam: (last) => last.nextCursor,
   });
   const rows = query.data?.pages.flatMap((p) => p.profiles) ?? [];
-  if (nobody && query.isSuccess && rows.length === 0 && !q && !input) return <div data-testid="hub-customers">{nobody}</div>;
 
   return (
     <div data-testid="hub-customers">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-app-muted">Every customer, with their consent, messages and journeys.</p>
-          {onNew && <Button kind="primary" onClick={onNew} testId="new-customer">{newLabel}</Button>}
+          {onNew && <Button kind="primary" onClick={onNew} testId="new-customer">Add customer</Button>}
         </div>
         <input
           type="search"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Search by email or customer ID"
+          placeholder="Search by name, email, phone or customer ID"
           aria-label="Search customers"
           className="input-theme mt-4 text-sm sm:max-w-sm"
         />

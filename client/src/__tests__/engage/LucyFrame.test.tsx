@@ -25,6 +25,7 @@ function mockApi({ me, sites = [], attention = [] }: Server = {}): void {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith('/engage/me')) return me ? json(me) : json({}, 403);
+    if (url.endsWith('/engage/profiles/counts')) return json({ all: 0, yes: 0, ask: 0, no: 0, none: 0 });
     if (url.includes('/engage/profiles')) return json({ profiles: [], nextCursor: null });
     if (url.endsWith('/engage/segments')) return json({ segments: [] });
     if (url.endsWith('/engage/journeys')) return json({ journeys: [] });

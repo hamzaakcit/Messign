@@ -201,5 +201,31 @@ describe.skipIf(!adminUrl)('customer list and audit trail (real Postgres, HTTP)'
       // A suppression of an address the customer used to have is still shown.
       expect(trail.suppressions).toEqual([{ channel: 'email', value: oldEmail, reason: 'hard_bounce', createdAt: expect.any(String) }]);
     });
+
+    it('looking at a hundred products pushes nothing out, and a list that was cut says from when on it is complete', async () => {
+      const t = await tenant();
+      const p = await P.upsertProfile(t.org, { externalId: 'busy', email: `busy-${u()}@example.com` });
+      const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+      const track = async (name: string, minutes: number[]) => {
+        for (let i = 0; i < minutes.length; i += 50) {
+          await I.trackEvents(t.org, minutes.slice(i, i + 50).map((m) => ({ client_event_id: `${name}-${m}`, external_id: 'busy', name, occurred_at: at(m), properties: { product_id: 'p-1' } })));
+        }
+      };
+      const trail = async () => (await get(t, `/profiles/${p.id}/trail`)).json as { events: Array<{ name: string; occurredAt: string }>; completeFrom: string | null };
+      const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+      await track('gift_card_used', [5000]);
+      await track('product_viewed', range(1, 120));
+      const views = await trail();
+      expect(views.events).toHaveLength(101);
+      expect(views.events[100]!.name).toBe('gift_card_used');
+      expect(views.completeFrom).toBeNull();
+
+      await track('store_visited', range(200, 99));
+      expect((await trail()).completeFrom, 'exactly a hundred is everything').toBeNull();
+      await track('store_visited', [150]);
+      const cut = await trail();
+      expect(cut.events.some((e) => e.name === 'gift_card_used')).toBe(false);
+      expect(cut.completeFrom).toBe(cut.events.filter((e) => e.name === 'store_visited').pop()!.occurredAt);
+    });
   });
 });
