@@ -35,7 +35,7 @@ export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'tem
  * Places that only the new frame has (ADR-062): the parts of the website section, each on the page it belongs to, and its
  * own screens.
  */
-export type FramePlace = 'site-popups' | 'site-results' | 'site-setup' | 'brand' | 'account' | 'offers';
+export type FramePlace = 'customers-add' | 'site-popups' | 'site-results' | 'site-setup' | 'brand' | 'account' | 'offers';
 /** `lucy` is the Company-OS chat on the Lucy page, and the first page in the new frame. */
 export type Tab = 'lucy' | Section | FramePlace;
 export type Panel =

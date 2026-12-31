@@ -76,6 +76,27 @@ describe('a customer\'s data requests (WP-35)', () => {
     expect(screen.queryByTestId('customer-data-requests')).toBeNull();
   });
 
+  it('somebody without a customer number is deleted by typing their email address, and our own ID is never on the screen (LW-03)', async () => {
+    const own = 'list_0b8e1c5e-1111-4222-8333-444455556666';
+    const post = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') return post(input, init);
+      const t = trail(erased ? '2026-12-24T10:00:00Z' : null);
+      return json(erased ? t : { ...t, profile: { ...t.profile, externalId: own, attributes: { first_name: 'Ayşe', last_name: 'Kaya' } } });
+    }) as typeof fetch;
+    open();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ayşe Kaya' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('customer-export'));
+    await waitFor(() => expect(saved.map((s) => s.name)).toEqual(['customer.json']));
+    fireEvent.click(screen.getByTestId('customer-erase'));
+    expect(document.body.textContent).not.toContain('list_');
+    expect(screen.getByTestId('customer-erase-submit')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Type the email address to confirm'), { target: { value: 'ayse@example.com' } });
+    fireEvent.click(screen.getByTestId('customer-erase-submit'));
+    expect(await screen.findByRole('heading', { name: 'Deleted customer' })).toBeInTheDocument();
+    expect(calls[1]).toEqual({ path: `${ID}/erase`, body: { confirm: own } });
+  });
+
   it('shows why a deletion was refused, and closing the form forgets what was typed', async () => {
     answer = () => json({ error: 'This customer\'s data is in use right now. Nothing was deleted. Try again in a minute.', code: 'busy' }, 409);
     open();

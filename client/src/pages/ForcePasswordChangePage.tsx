@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { authAPI } from '@/lib/api';
+import { pageAfterSignIn } from '@/lib/afterSignIn';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
@@ -36,6 +37,7 @@ export function ForcePasswordChangePage() {
   const [isLoading, setIsLoading] = useState(false);
   const { setMustChangePassword } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const strength = passwordStrength(newPassword);
   const allMet = REQUIREMENTS.every((r) => r.test(newPassword));
@@ -56,7 +58,7 @@ export function ForcePasswordChangePage() {
     try {
       await authAPI.changePassword(currentPassword, newPassword);
       setMustChangePassword(false);
-      navigate('/dashboard', { replace: true });
+      navigate(pageAfterSignIn(location), { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to change password');
     } finally {

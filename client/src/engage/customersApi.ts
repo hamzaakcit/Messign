@@ -3,9 +3,12 @@ import { fetchAPI } from '@/lib/apiCore';
 /** Engage customer list and audit trail (WP-19). Mirrors server/src/engage/profileTrail.ts. */
 
 export interface CustomerListItem {
-  id: string; externalId: string; email: string | null; emailConsent: 'granted' | 'revoked' | null;
+  id: string; externalId: string; name: string | null; email: string | null; emailConsent: 'granted' | 'revoked' | null;
   suppressed: boolean; erased: boolean; createdAt: string; lastEventAt: string | null;
 }
+/** An ID that Messign made itself (a list without customer numbers, a form on the website). It says nothing to a person. */
+export const isOwnId = (externalId: string): boolean => /^(list|popup_lead)_[0-9a-f-]{36}$/.test(externalId);
+
 export interface CustomerPage { profiles: CustomerListItem[]; nextCursor: string | null }
 
 export interface TrailDecision {
@@ -54,7 +57,7 @@ export function getCustomerTrail(id: string): Promise<CustomerTrail> {
 }
 
 export interface NewCustomerInput {
-  external_id: string; email?: string | null; phone?: string | null; email_consent: boolean; whatsapp_consent?: boolean; consent_note?: string | null;
+  external_id: string | null; first_name?: string | null; last_name?: string | null; email?: string | null; phone?: string | null; email_consent: boolean; whatsapp_consent?: boolean; consent_note?: string | null;
 }
 /** Everything stored about one customer (WP-35). `incomplete` names the parts too large for one document. */
 export function exportCustomer(id: string): Promise<Record<string, unknown> & { incomplete: string[] }> {

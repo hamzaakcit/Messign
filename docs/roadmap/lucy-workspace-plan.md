@@ -48,7 +48,7 @@ Approved by the owner on 2026-12-31. The design is a clickable prototype on the 
 ## Where the design is ahead of the product
 
 1. **A store cannot be connected today.** Carts and orders arrive only when the shop's developer sends them. This is its own track (`store-connections-plan.md`). Until then the screen says so and gives the page for the developer, and a cart reminder is not suggested as a first step.
-2. **A list needs more than an email address.** The server wants a customer number in every row, and a date and a source for each email permission. LW-03 asks for the date and the source once per file and settles what happens to lists without a number.
+2. **A list needs more than an email address.** Settled in LW-03 (ADR-063): no customer number is needed, and the date and the place of the permission can be said once for the whole list. Without a date a person is added and gets no email. Excel files (`.xlsx`) are not read yet; the screen says how to save one as CSV.
 3. **Emails do not wait while a required record is missing.** Live sending refuses them. With the stop button they wait and expire after 24 hours. LW-06 makes the words and the behavior the same.
 
 ## Stops for the owner

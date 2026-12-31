@@ -14,7 +14,7 @@ const iso = (v: unknown): string | null => (v ? new Date(v as string).toISOStrin
 export class ProfileListInputError extends Error {}
 
 export interface ProfileListItem {
-  id: string; externalId: string; email: string | null; emailConsent: 'granted' | 'revoked' | null;
+  id: string; externalId: string; name: string | null; email: string | null; emailConsent: 'granted' | 'revoked' | null;
   suppressed: boolean; erased: boolean; createdAt: string; lastEventAt: string | null;
 }
 
@@ -41,7 +41,7 @@ export async function listProfiles(orgId: string, opts: { q?: string; cursor?: s
 
   return withEngageTenant(orgId, async (c) => {
     const r = await c.query(
-      `SELECT p.id, p.external_id, p.created_at, p.erased_at, ie.value_normalized AS email, cs.status AS email_consent,
+      `SELECT p.id, p.external_id, concat_ws(' ', p.attributes->>'first_name', p.attributes->>'last_name') AS name, p.created_at, p.erased_at, ie.value_normalized AS email, cs.status AS email_consent,
               EXISTS (SELECT 1 FROM engage.suppressions s WHERE s.organization_id = p.organization_id AND s.channel = 'email'
                        AND s.value_normalized = ie.value_normalized) AS suppressed,
               (SELECT max(e.occurred_at) FROM engage.events e WHERE e.organization_id = p.organization_id AND e.profile_id = p.id) AS last_event_at
@@ -58,7 +58,7 @@ export async function listProfiles(orgId: string, opts: { q?: string; cursor?: s
       [orgId, prefix, email, after?.createdAt ?? null, after?.id ?? null, limit + 1]);
     const rows = r.rows.slice(0, limit);
     const profiles = rows.map((x): ProfileListItem => ({
-      id: x.id, externalId: x.external_id, email: x.email ?? null, emailConsent: x.email_consent ?? null,
+      id: x.id, externalId: x.external_id, name: x.name.trim() || null, email: x.email ?? null, emailConsent: x.email_consent ?? null,
       suppressed: x.suppressed, erased: Boolean(x.erased_at), createdAt: iso(x.created_at)!, lastEventAt: iso(x.last_event_at),
     }));
     const last = rows.at(-1);

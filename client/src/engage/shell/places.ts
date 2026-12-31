@@ -4,13 +4,14 @@ import type { Tab } from '../engageWorkspace';
 /** The six places of the new frame (ADR-062) and which of the engage sections each one holds. */
 export type PageId = 'lucy' | 'campaigns' | 'customers' | 'results' | 'brand' | 'settings';
 
-export interface View { tab: Tab; label: string; adminOnly?: boolean }
+/** `behind` is a page that a button opens: it is not in the switch and has a way back instead. */
+export interface View { tab: Tab; label: string; adminOnly?: boolean; behind?: Tab }
 export interface PlacePage { id: PageId; label: string; icon: LucideIcon; text: string; views: View[] }
 
 export const PAGES: readonly PlacePage[] = [
   {
     id: 'lucy', label: 'Lucy', icon: Sparkles, text: '',
-    views: [{ tab: 'lucy', label: 'Home' }, { tab: 'lucy-messages', label: 'Write with Lucy', adminOnly: true }],
+    views: [{ tab: 'lucy', label: 'Home' }, { tab: 'lucy-messages', label: 'Write with Lucy', adminOnly: true, behind: 'lucy' }],
   },
   {
     id: 'campaigns', label: 'Campaigns', icon: Send, text: 'Everything you make, and how it is doing.',
@@ -23,7 +24,7 @@ export const PAGES: readonly PlacePage[] = [
   },
   {
     id: 'customers', label: 'Customers', icon: Users, text: 'Everyone you can write to, and what they agreed to.',
-    views: [{ tab: 'customers', label: 'People' }, { tab: 'segments', label: 'Groups' }],
+    views: [{ tab: 'customers', label: 'People' }, { tab: 'segments', label: 'Groups' }, { tab: 'customers-add', label: 'Add your customers', adminOnly: true, behind: 'customers' }],
   },
   {
     id: 'results', label: 'Results', icon: BarChart2, text: 'What happens on your website.',
@@ -44,7 +45,8 @@ export const PAGES: readonly PlacePage[] = [
 ];
 
 export const pageOf = (tab: Tab): PlacePage | null => PAGES.find((p) => p.views.some((v) => v.tab === tab)) ?? null;
-export const viewsFor = (page: PlacePage, isAdmin: boolean): View[] => page.views.filter((v) => isAdmin || !v.adminOnly);
+/** The parts in the switch of a page. */
+export const viewsFor = (page: PlacePage, isAdmin: boolean): View[] => page.views.filter((v) => !v.behind && (isAdmin || !v.adminOnly));
 /** Where the menu item leads: the first part this person may see, or the page itself, which then says who can. */
 export const firstTab = (page: PlacePage, isAdmin: boolean): Tab => (viewsFor(page, isAdmin)[0] ?? page.views[0]!).tab;
 

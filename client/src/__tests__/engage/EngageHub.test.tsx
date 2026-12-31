@@ -376,7 +376,7 @@ describe('segments (WP-20)', () => {
   it('counts a new segment before saving, then saves it and opens it', async () => {
     const lapsed = { id: 's1', key: 'lapsed', name: 'Lapsed', createdAt: '', latestVersion: 1 };
     mockApi((url, method) => {
-      if (url.includes('/preview')) return json({ count: 42, sample: [{ id: 'p1', externalId: 'c-1' }], evaluatedAt: '' });
+      if (url.includes('/preview')) return json({ count: 42, sample: [{ id: 'p0', externalId: 'list_0b8e1c5e-1111-4222-8333-444455556666' }, { id: 'p1', externalId: 'c-1' }], evaluatedAt: '' });
       if (method === 'POST' && url.endsWith('/engage/segments')) return json({ segment: lapsed, version: { id: 'sv1', version: 1, definition: {}, createdAt: '' } }, 201);
       if (method === 'GET' && url.endsWith('/engage/segments/s1')) return json({ segment: lapsed, versions: [{ id: 'sv1', version: 1, definition: {}, createdAt: '' }] });
       return lists(url, method) ?? json({}, 404);
@@ -387,7 +387,7 @@ describe('segments (WP-20)', () => {
     fireEvent.change(await screen.findByLabelText('Segment name'), { target: { value: 'Lapsed' } });
     fireEvent.change(screen.getByLabelText('Segment key'), { target: { value: 'lapsed' } });
     fireEvent.click(screen.getByTestId('count-segment'));
-    expect(await screen.findByTestId('segment-count')).toHaveTextContent('42 customers match now');
+    expect(await screen.findByTestId('segment-count')).toHaveTextContent('42 customers match now (for example c-1)');
     expect(posted('/preview')[0]!.body).toEqual({ definition: { where: { all: [
       { field: 'orders.count', op: 'gte', value: 1 }, { field: 'orders.days_since_last', op: 'gte', value: 90 }, { field: 'consent.email', op: 'eq', value: 'granted' },
     ] } } });

@@ -6,11 +6,13 @@ import { Button, ErrorLine, Field, TextInput } from './ui';
 /**
  * Add one customer by hand (admins, Customers page). A marketing consent (email, or WhatsApp from WP-40b) needs a note of where
  * the customer agreed: the server keeps it as the evidence and refuses consent without it, so the form asks for it first.
- * WhatsApp consent also needs the phone number.
+ * WhatsApp consent also needs the phone number. The customer ID may stay empty: many shops do not know it.
  */
 export function NewCustomerPanel({ onSaved }: { onSaved: (id: string) => void }): JSX.Element {
   const qc = useQueryClient();
   const [externalId, setExternalId] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
@@ -20,7 +22,9 @@ export function NewCustomerPanel({ onSaved }: { onSaved: (id: string) => void })
 
   const save = useMutation({
     mutationFn: () => createCustomer({
-      external_id: externalId.trim(),
+      external_id: externalId.trim() || null,
+      first_name: firstName.trim() || null,
+      last_name: lastName.trim() || null,
       email: email.trim() || null,
       phone: phone.trim() || null,
       email_consent: consent,
@@ -36,20 +40,26 @@ export function NewCustomerPanel({ onSaved }: { onSaved: (id: string) => void })
   const consentNeedsEmail = consent && !email.trim();
   const consentNeedsPhone = waConsent && !phone.trim();
   const consentNeedsNote = anyConsent && !note.trim();
-  const canSave = externalId.trim().length > 0 && !consentNeedsEmail && !consentNeedsPhone && !consentNeedsNote && !save.isPending;
+  const canSave = [externalId, email, phone].some((v) => v.trim()) && !consentNeedsEmail && !consentNeedsPhone && !consentNeedsNote && !save.isPending;
 
   return (
     <div data-testid="new-customer-panel">
-      <p className="mb-3 text-sm text-app-muted">Add a customer you already have. The customer ID is the one your store uses, so the same customer is not added twice.</p>
+      <p className="mb-3 text-sm text-app-muted">Add a customer you already have. An email address is enough.</p>
       <div className="mb-3 grid gap-3 sm:grid-cols-2">
-        <Field label="Customer ID" hint="from your store or system">
-          <TextInput value={externalId} onChange={setExternalId} placeholder="kitap-1001" ariaLabel="Customer ID" testId="customer-external-id" mono />
+        <Field label="First name">
+          <TextInput value={firstName} onChange={setFirstName} placeholder="" ariaLabel="First name" testId="customer-first-name" />
+        </Field>
+        <Field label="Last name">
+          <TextInput value={lastName} onChange={setLastName} placeholder="" ariaLabel="Last name" testId="customer-last-name" />
         </Field>
         <Field label="Email">
           <TextInput value={email} onChange={setEmail} placeholder="name@example.com" ariaLabel="Email" testId="customer-email" />
         </Field>
         <Field label="Phone" hint="needed for WhatsApp">
           <TextInput value={phone} onChange={setPhone} placeholder="+90 5xx xxx xx xx" ariaLabel="Phone" testId="customer-phone" />
+        </Field>
+        <Field label="Customer ID" hint="only if your store has one">
+          <TextInput value={externalId} onChange={setExternalId} placeholder="kitap-1001" ariaLabel="Customer ID" testId="customer-external-id" mono />
         </Field>
       </div>
 

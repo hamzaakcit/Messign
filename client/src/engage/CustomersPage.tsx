@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { listCustomers, type CustomerListItem } from './customersApi';
+import { isOwnId, listCustomers, type CustomerListItem } from './customersApi';
 import { Button } from './ui';
 
 /** Engage customer list (WP-19): newest first, search by email or the start of an external id. */
@@ -15,8 +15,21 @@ function ConsentBadge({ c }: { c: CustomerListItem }): JSX.Element {
   return <span className="text-xs text-app-muted">none</span>;
 }
 
-/** The customers section of the Lucy hub: search, the list, and opening one customer in a panel. */
-export function CustomersSection({ onOpen, onNew }: { onOpen: (id: string) => void; onNew?: () => void }): JSX.Element {
+/** Who a row is: the name when there is one, and the shop's own customer number. */
+function Who({ c }: { c: CustomerListItem }): JSX.Element {
+  if (c.erased) return <span className="text-app-muted">Deleted customer</span>;
+  const number = isOwnId(c.externalId) ? null : <span className="font-mono text-xs">{c.externalId}</span>;
+  if (!c.name) return number ?? <span className="text-app-muted">No name</span>;
+  return <><span className="block text-sm">{c.name}</span>{number && <span className="text-app-muted">{number}</span>}</>;
+}
+
+/**
+ * The customers section of the Lucy hub: search, the list, and opening one customer in a panel. The new look names the
+ * button itself and says what to do while there is nobody yet.
+ */
+export function CustomersSection({ onOpen, onNew, newLabel = 'Add customer', nobody }: {
+  onOpen: (id: string) => void; onNew?: () => void; newLabel?: string; nobody?: ReactNode;
+}): JSX.Element {
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -31,13 +44,14 @@ export function CustomersSection({ onOpen, onNew }: { onOpen: (id: string) => vo
     getNextPageParam: (last) => last.nextCursor,
   });
   const rows = query.data?.pages.flatMap((p) => p.profiles) ?? [];
+  if (nobody && query.isSuccess && rows.length === 0 && !q && !input) return <div data-testid="hub-customers">{nobody}</div>;
 
   return (
     <div data-testid="hub-customers">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-app-muted">Every customer, with their consent, messages and journeys.</p>
-          {onNew && <Button kind="primary" onClick={onNew} testId="new-customer">Add customer</Button>}
+          {onNew && <Button kind="primary" onClick={onNew} testId="new-customer">{newLabel}</Button>}
         </div>
         <input
           type="search"
@@ -59,7 +73,7 @@ export function CustomersSection({ onOpen, onNew }: { onOpen: (id: string) => vo
             <table className="w-full text-left text-sm">
               <thead className="bg-app-muted/10 text-xs uppercase text-app-muted">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Customer ID</th>
+                  <th className="px-3 py-2 font-medium">Customer</th>
                   <th className="px-3 py-2 font-medium">Email</th>
                   <th className="px-3 py-2 font-medium">Email consent</th>
                   <th className="hidden px-3 py-2 font-medium sm:table-cell">Last event</th>
@@ -75,7 +89,7 @@ export function CustomersSection({ onOpen, onNew }: { onOpen: (id: string) => vo
                     tabIndex={0}
                     className="cursor-pointer border-t border-app-border hover:bg-app-muted/10 focus:bg-app-muted/10 focus:outline-none"
                   >
-                    <td className="px-3 py-2 font-mono text-xs text-app-text">{c.erased ? <span className="font-sans text-app-muted">Deleted customer</span> : c.externalId}</td>
+                    <td className="px-3 py-2 text-app-text"><Who c={c} /></td>
                     <td className="px-3 py-2 text-app-text">{c.email ?? <span className="text-app-muted">—</span>}</td>
                     <td className="px-3 py-2"><ConsentBadge c={c} /></td>
                     <td className="hidden px-3 py-2 text-app-muted sm:table-cell">{formatTime(c.lastEventAt)}</td>

@@ -46,7 +46,7 @@
 .lw-wide > * { max-width: none; }
 .lw-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 44px 0 4px; }
 .lw-head h1 { margin: 0; font-size: clamp(32px, 3.3vw, 46px); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; outline: 0; }
-.lw-head p { max-width: 64ch; margin-top: 10px; color: var(--lw-muted); font-size: 17px; }
+.lw-head p { max-width: 64ch; margin-top: 10px; color: var(--lw-muted); font-size: 17px; text-wrap: pretty; }
 .lw-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 14px 0 -34px -4px; padding: 0 12px 0 4px; color: var(--lw-muted); font-weight: 600; }
 .lw-back:hover { color: var(--lw-ink); }
 .lw-views { display: inline-flex; max-width: 100%; gap: 0; margin: 22px 0 4px; padding: 4px; border-radius: 14px; background: var(--lw-field); overflow-x: auto; scrollbar-width: none; }

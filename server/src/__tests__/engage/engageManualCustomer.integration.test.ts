@@ -109,9 +109,28 @@ describe.skipIf(!adminUrl)('adding one customer by hand (real Postgres, HTTP)', 
     expect(r.status).toBe(409);
   });
 
-  it('a missing customer ID is a field error, not a crash', async () => {
+  it('without a customer ID the person gets one of ours, their name and their consent; the same address again writes nothing (LW-03)', async () => {
     const t = await tenant();
-    const r = await app.http('/profiles', { token: t.admin, body: { email: `x-${u()}@example.com` } });
+    const body = { external_id: null, first_name: ' Ayşe ', last_name: 'Kaya', email: `x-${u()}@example.com`, email_consent: true, consent_note: 'Paper form' };
+    const r = await app.http('/profiles', { token: t.admin, body });
+    expect(r.status).toBe(201);
+    expect(r.json.externalId).toMatch(/^list_[0-9a-f-]{36}$/);
+    expect(r.json.attributes).toEqual({ first_name: 'Ayşe', last_name: 'Kaya' });
+    expect(await consentRows(t.org, String(r.json.externalId))).toHaveLength(1);
+    expect((await app.http('/profiles', { token: t.admin, body: { ...body, external_id: '  ' } })).status).toBe(409);
+    expect((await f.engage.withEngageTenant(t.org, (c) => c.query('SELECT 1 FROM engage.profiles'))).rowCount).toBe(1);
+  });
+
+  it('nothing that says who it is: refused in words', async () => {
+    const t = await tenant();
+    const r = await app.http('/profiles', { token: t.admin, body: { first_name: 'Ayşe' } });
+    expect(r.status).toBe(400);
+    expect(r.json.error).toBe('Enter an email address, a phone number or a customer ID');
+  });
+
+  it('a wrong field is a field error, not a crash', async () => {
+    const t = await tenant();
+    const r = await app.http('/profiles', { token: t.admin, body: { external_id: 7, email: `x-${u()}@example.com` } });
     expect(r.status).toBe(400);
     expect(Array.isArray(r.json.issues)).toBe(true);
   });

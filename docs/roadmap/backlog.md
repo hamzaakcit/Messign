@@ -66,11 +66,11 @@ The approved new design of the whole product, moved in piece by piece behind a s
 
 | WP | Title | Pri | Status | Acceptance (short) |
 |---|---|---|---|---|
-| LW-01 | Only an admin creates and publishes emails in the AI Email Studio | P0 | done (hamzaakcit/Messign#272, not merged yet) | A member is refused by the server; a test fails when any engage route that changes something has no admin check |
-| LW-02 | The frame: six places, phone bar, the switch | P0 | done (ADR-062, not merged yet) | Off for everybody; every old section has a place and an address; no sideways scrolling at 320, 390, 1024 and 1440 |
-| LW-03 | Upload a customer list | P0 | todo (next) | A file is checked before anything is written; a person without a permission date gets no email |
-| LW-04 … LW-22 | See the plan | P0–P1 | todo | One at a time, in the order of the plan |
-| SC-01 … SC-08 | Store connections: IdeaSoft, T-Soft, ikas, Shopify, Ticimax, WooCommerce | P0 | todo | After LW-14, before LW-21. A person without a dated permission gets no email |
+| LW-01 | Only an admin creates and publishes emails in the AI Email Studio | P0 | done (hamzaakcit/Messign#272) | A member is refused by the server; a test fails when any engage route that changes something has no admin check |
+| LW-02 | The frame: six places, phone bar, the switch | P0 | done (ADR-062, hamzaakcit/Messign#273) | Off for everybody; every old section has a place and an address; no sideways scrolling at 320, 390, 1024 and 1440 |
+| LW-03 | Upload a customer list | P0 | done (ADR-063, not merged yet) | A file is checked before anything is written; a person without a permission date gets no email |
+| LW-04 … LW-22 | See the plan | P0–P1 | todo (LW-04 next) | One at a time, in the order of the plan |
+| SC-01 … SC-08 | Store connections: IdeaSoft, T-Soft, ikas, Shopify, Ticimax, WooCommerce | P0 | todo | After LW-14, before LW-21. A person without a dated permission gets no email. The store's customer number takes over a person who came from a list or a pop-up (ADR-063) |
 
 ## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)
 
