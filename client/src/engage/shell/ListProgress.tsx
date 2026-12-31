@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listImports, type ImportRecord } from '../addCustomers/importsApi';
-import { count, plural } from './AddCustomersPage';
+import { count, plural } from '../people/words';
 
 /** How the last list of customers is doing, on the Customers page (LW-03). It goes on when the person leaves or reloads. */
 

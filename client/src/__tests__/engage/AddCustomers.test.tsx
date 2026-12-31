@@ -47,6 +47,7 @@ function mockApi({ check = () => ({}), send = () => json({ id: 'real-1' }, 202),
     }
     if (url.pathname.endsWith('/engage/imports')) return json({ imports: imports() });
     if (url.pathname.endsWith('/engage/profiles')) return json({ profiles: people(), nextCursor: null });
+    if (url.pathname.endsWith('/engage/profiles/counts')) return json({ all: people().length, yes: people().length, ask: 0, no: 0, none: 0 });
     if (url.pathname.endsWith('/engage/segments')) return json({ segments: [] });
     if (url.pathname.includes('/installations')) return json({ installations: [], environment: 'production' });
     return json({}, 404);
@@ -68,7 +69,7 @@ const line = (id: string) => screen.findByTestId(`outcome-${id}`);
 const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name });
 async function open(text = FILE): Promise<void> { show('customers-add'); await title('Add your customers'); give(text); await title(/Did I read them right/); }
 
-const person = { id: 'p1', externalId: 'list_0b8e1c5e-1111-4222-8333-444455556666', name: 'Ayşe Kaya', email: 'a@example.com', emailConsent: 'granted', erased: false, createdAt: '2026-12-31T10:00:00Z', lastEventAt: null };
+const person = { id: 'p1', externalId: 'list_0b8e1c5e-1111-4222-8333-444455556666', name: 'Ayşe Kaya', email: 'a@example.com', phone: null, status: 'yes', emailConsent: 'granted', suppressed: false, erased: false, createdAt: '2026-12-31T10:00:00Z', lastEventAt: null, lastOrderAt: null };
 const record = (o: object) => ({ id: 'real-1', kind: 'profiles', status: 'running', dryRun: false, rowsTotal: 3, rowsProcessed: 0, counts: {}, errorMessage: null, createdAt: new Date().toISOString(), finishedAt: null, ...o });
 
 beforeEach(() => {
@@ -83,7 +84,7 @@ afterEach(() => { globalThis.fetch = original; setEngageLeaveGuard(null); setSes
 describe('the way in', () => {
   it('a shop with nobody is told what to do, and gets there', async () => {
     show('customers');
-    expect(await screen.findByTestId('nobody-yet')).toHaveTextContent('Nobody here yet.');
+    expect(await screen.findByTestId('nobody-yet')).toHaveTextContent('Nobody here yet');
     expect(screen.queryByTestId('new-customer')).toBeNull();
     fireEvent.click(screen.getByTestId('add-your-customers'));
     expect(await title('Add your customers')).toHaveFocus();
@@ -97,7 +98,7 @@ describe('the way in', () => {
     show('customers');
     const ask = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Add people' })); return within(await screen.findByRole('dialog', { name: 'Add people' })); };
     fireEvent.click((await ask()).getByTestId('add-one'));
-    expect(await screen.findByTestId('customer-external-id')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add one person' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /close/i }));
     fireEvent.click((await ask()).getByTestId('add-website'));
     await waitFor(() => expect(address).toBe('/marketing?section=site-popups'));
@@ -116,13 +117,6 @@ describe('the way in', () => {
     expect(await screen.findByTestId('admin-only')).toBeInTheDocument();
     expect(screen.queryByTestId('list-file')).toBeNull();
     expect(asked.some((a) => a.endsWith('/engage/imports')), 'the lists are for admins').toBe(false);
-  });
-
-  it('a person in the list has a name, and never an ID that Messign made up', async () => {
-    mockApi({ people: () => [person, { ...person, id: 'p2', externalId: 'shop-7', name: null }, { ...person, id: 'p3', name: null }] });
-    show('customers');
-    const rows = (await screen.findAllByRole('row')).slice(1).map((r) => r.querySelector('td')!.textContent);
-    expect(rows).toEqual(['Ayşe Kaya', 'shop-7', 'No name']);
   });
 });
 

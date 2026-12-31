@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { ERASED_CHANNELS, erasedAmong, holdErasures } from '../erasedIdentifiers.js';
-import { normalizeEmail, normalizePhone, ownId, type ConsentChannel } from '../profiles.js';
+import { NEVER_GIVEN, STOPPED_IN_APP, normalizeEmail, normalizePhone, ownId, type ConsentChannel } from '../profiles.js';
 import { CsvError, type CsvTable } from './csv.js';
 
 /**
@@ -171,7 +171,7 @@ export function parseProfileRows(table: CsvTable, sink: ErrorSink, counts: Impor
         if (when.getTime() > now + FUTURE_SKEW_MS) { sink.add(line, 'consent_recorded_at', 'consent_in_future', 'consent_recorded_at is in the future; consent skipped'); counts.consents_skipped++; continue; }
         row.consents.set(channel, { status: 'granted', recordedAt: when, evidence: { evidence_ref: evidenceRef.slice(0, 300), ...(ip ? { ip: ip.slice(0, 64) } : {}), recorded_at: when.toISOString() } });
       } else if (raw === NOT_GIVEN) {
-        row.consents.set(channel, { status: NOT_GIVEN, recordedAt: null, evidence: { reason: 'the shop has no yes for this customer' } });
+        row.consents.set(channel, { status: NOT_GIVEN, recordedAt: null, evidence: { reason: NEVER_GIVEN } });
       } else if (REVOKE.has(raw)) {
         const when = recordedRaw ? parseWhen(recordedRaw) : null;
         row.consents.set(channel, { status: 'revoked', recordedAt: when && when.getTime() <= now ? when : null, evidence: evidenceRef ? { evidence_ref: evidenceRef.slice(0, 300) } : {} });
@@ -351,7 +351,10 @@ async function writeIdentifiers(c: PoolClient, orgId: string, live: Array<{ row:
   }
 }
 
-/** Answers that came with the shop's own data. Every other source is the person: an unsubscribe link, a form, STOP, İYS. */
+/**
+ * Answers that came with the shop's own data. Every other source is the person: an unsubscribe link, a form, STOP, İYS. So is
+ * a "no" that an admin recorded for somebody who asked for it (people.ts).
+ */
 const FROM_THE_SHOP = `('import', 'api')`;
 
 /**
@@ -368,7 +371,7 @@ async function writeConsents(c: PoolClient, orgId: string, live: Array<{ row: Pr
     `SELECT s.profile_id, s.channel, s.status, s.updated_at,
             EXISTS (SELECT 1 FROM engage.consents k
                      WHERE k.organization_id = s.organization_id AND k.profile_id = s.profile_id AND k.channel = s.channel AND k.purpose = s.purpose
-                       AND k.status = s.status AND k.source NOT IN ${FROM_THE_SHOP}
+                       AND k.status = s.status AND (k.source NOT IN ${FROM_THE_SHOP} OR k.evidence->>'method' = '${STOPPED_IN_APP}')
                        AND NOT EXISTS (SELECT 1 FROM engage.consents o
                                         WHERE o.organization_id = k.organization_id AND o.profile_id = k.profile_id AND o.channel = k.channel
                                           AND o.purpose = k.purpose AND o.status <> k.status AND o.recorded_at > k.recorded_at)) AS by_person

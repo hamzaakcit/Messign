@@ -1,8 +1,9 @@
 import { withEngageTenant } from './db.js';
-import { ProfileNotFoundError, getProfile, normalizeEmail, type ProfileView } from './profiles.js';
+import { getPersonFacts, type PersonFacts } from './people.js';
+import { ProfileNotFoundError, getProfile, type ProfileView } from './profiles.js';
 
 /**
- * Customer list and per-customer audit trail for tenant users (WP-19). Read only, inside the tenant's own context.
+ * Per-customer audit trail for tenant users (WP-19; the list is in people.ts). Read only, inside the tenant's own context.
  * The trail answers "why did (or didn't) this person get this message": every message with its delivery events and
  * every send-gate decision, each decision with the consent record that was in force when it was taken, plus the
  * consent ledger, the address suppressions, the journeys the customer was in (step by step) and recent events.
@@ -10,61 +11,6 @@ import { ProfileNotFoundError, getProfile, normalizeEmail, type ProfileView } fr
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const iso = (v: unknown): string | null => (v ? new Date(v as string).toISOString() : null);
-
-export class ProfileListInputError extends Error {}
-
-export interface ProfileListItem {
-  id: string; externalId: string; name: string | null; email: string | null; emailConsent: 'granted' | 'revoked' | null;
-  suppressed: boolean; erased: boolean; createdAt: string; lastEventAt: string | null;
-}
-
-/** Cursor: createdAt and id of the last row, base64url. Newest first. */
-const encodeCursor = (createdAt: string, id: string) => Buffer.from(`${createdAt}|${id}`).toString('base64url');
-function decodeCursor(raw: string): { createdAt: string; id: string } {
-  const [createdAt, id] = Buffer.from(raw, 'base64url').toString('utf8').split('|');
-  if (!createdAt || !id || !UUID_RE.test(id) || Number.isNaN(Date.parse(createdAt))) throw new ProfileListInputError('Invalid cursor');
-  return { createdAt, id };
-}
-
-/**
- * Newest first, 1-100 per page. `q`: an email address (exact, any address the customer ever had) or the start of an
- * external id.
- */
-export async function listProfiles(orgId: string, opts: { q?: string; cursor?: string; limit?: number } = {}): Promise<{ profiles: ProfileListItem[]; nextCursor: string | null }> {
-  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 50), 1), 100);
-  const q = opts.q?.trim() ?? '';
-  if (q.length > 200) throw new ProfileListInputError('Search is too long');
-  const after = opts.cursor ? decodeCursor(opts.cursor) : null;
-  const email = q.includes('@') ? normalizeEmail(q) : null;
-  if (q.includes('@') && !email) return { profiles: [], nextCursor: null };
-  const prefix = q && !email ? `${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
-
-  return withEngageTenant(orgId, async (c) => {
-    const r = await c.query(
-      `SELECT p.id, p.external_id, concat_ws(' ', p.attributes->>'first_name', p.attributes->>'last_name') AS name, p.created_at, p.erased_at, ie.value_normalized AS email, cs.status AS email_consent,
-              EXISTS (SELECT 1 FROM engage.suppressions s WHERE s.organization_id = p.organization_id AND s.channel = 'email'
-                       AND s.value_normalized = ie.value_normalized) AS suppressed,
-              (SELECT max(e.occurred_at) FROM engage.events e WHERE e.organization_id = p.organization_id AND e.profile_id = p.id) AS last_event_at
-         FROM engage.profiles p
-         LEFT JOIN engage.identifiers ie ON ie.organization_id = p.organization_id AND ie.profile_id = p.id AND ie.type = 'email' AND ie.is_active
-         LEFT JOIN engage.consent_state cs ON cs.organization_id = p.organization_id AND cs.profile_id = p.id AND cs.channel = 'email' AND cs.purpose = 'marketing'
-        WHERE p.organization_id = $1
-          AND ($2::text IS NULL OR p.external_id LIKE $2)
-          AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM engage.identifiers i WHERE i.organization_id = p.organization_id AND i.profile_id = p.id
-                                            AND i.type = 'email' AND i.value_normalized = $3))
-          AND ($4::timestamptz IS NULL OR (p.created_at, p.id) < ($4::timestamptz, $5::uuid))
-        ORDER BY p.created_at DESC, p.id DESC
-        LIMIT $6`,
-      [orgId, prefix, email, after?.createdAt ?? null, after?.id ?? null, limit + 1]);
-    const rows = r.rows.slice(0, limit);
-    const profiles = rows.map((x): ProfileListItem => ({
-      id: x.id, externalId: x.external_id, name: x.name.trim() || null, email: x.email ?? null, emailConsent: x.email_consent ?? null,
-      suppressed: x.suppressed, erased: Boolean(x.erased_at), createdAt: iso(x.created_at)!, lastEventAt: iso(x.last_event_at),
-    }));
-    const last = rows.at(-1);
-    return { profiles, nextCursor: r.rows.length > limit && last ? encodeCursor(new Date(last.created_at).toISOString(), last.id) : null };
-  });
-}
 
 export interface TrailConsent { id: string; channel: string; status: string; source: string; recordedAt: string; evidence: Record<string, unknown> }
 export interface TrailDecision {
@@ -85,7 +31,7 @@ export interface TrailEnrollment {
   cohort: string; triggerKind: string; enteredAt: string; endedAt: string | null; currentStep: string;
   steps: Array<{ stepId: string; stepType: string; status: string; outcome: string | null; startedAt: string; wakeAt: string | null; doneAt: string | null; messageId: string | null }>;
 }
-export interface ProfileTrail {
+export interface ProfileTrail extends PersonFacts {
   profile: ProfileView;
   identifiers: Array<{ type: string; value: string; active: boolean; firstSeenAt: string; deactivatedAt: string | null }>;
   consents: TrailConsent[];
@@ -93,21 +39,36 @@ export interface ProfileTrail {
   enrollments: TrailEnrollment[];
   messages: TrailMessage[];
   events: Array<{ id: string; name: string; occurredAt: string; receivedAt: string; properties: Record<string, unknown> }>;
+  /** Only the newest of each kind are here. Before this moment something is missing; null when everything is here. */
+  completeFrom: string | null;
 }
+
+/** Events that come by the hundred. They have their own limit, so they never push an order or a cart out of the list. */
+const MANY = ['product_viewed', 'profile_attribute_changed'];
 
 export const TRAIL_LIMITS = { messages: 100, enrollments: 50, events: 100, consents: 200 } as const;
 
 export async function getProfileTrail(orgId: string, profileId: string): Promise<ProfileTrail> {
   if (!UUID_RE.test(profileId)) throw new ProfileNotFoundError('Profile not found');
   const profile = await getProfile(orgId, profileId);
+  const facts = await getPersonFacts(orgId, profileId);
   return withEngageTenant(orgId, async (c) => {
     const args = [orgId, profileId];
+    let completeFrom: Date | null = null;
+    /** One more than the limit is read, to know whether there is more. */
+    const newest = <T>(rows: T[], limit: number, at: (row: T) => Date): T[] => {
+      if (rows.length <= limit) return rows;
+      const kept = rows.slice(0, limit);
+      const from = at(kept[limit - 1]!);
+      if (!completeFrom || from > completeFrom) completeFrom = from;
+      return kept;
+    };
     const identifiers = (await c.query(
       `SELECT type, value_normalized, is_active, first_seen_at, deactivated_at FROM engage.identifiers
         WHERE organization_id = $1 AND profile_id = $2 AND type IN ('email', 'phone') ORDER BY first_seen_at DESC`, args)).rows;
-    const consents = (await c.query(
+    const consents = newest((await c.query(
       `SELECT id, channel, status, source, recorded_at, evidence FROM engage.consents
-        WHERE organization_id = $1 AND profile_id = $2 ORDER BY recorded_at DESC, id LIMIT ${TRAIL_LIMITS.consents}`, args)).rows;
+        WHERE organization_id = $1 AND profile_id = $2 ORDER BY recorded_at DESC, id LIMIT ${TRAIL_LIMITS.consents + 1}`, args)).rows, TRAIL_LIMITS.consents, (r) => r.recorded_at);
     // Suppressions are per address: every address this customer ever had.
     const suppressions = (await c.query(
       `SELECT s.channel, s.value_normalized, s.reason, s.created_at FROM engage.suppressions s
@@ -115,7 +76,7 @@ export async function getProfileTrail(orgId: string, profileId: string): Promise
           SELECT 1 FROM engage.identifiers i WHERE i.organization_id = s.organization_id AND i.profile_id = $2
              AND i.value_normalized = s.value_normalized AND (i.type = 'email') = (s.channel = 'email'))
         ORDER BY s.created_at DESC`, args)).rows;
-    const enrollments = (await c.query(
+    const enrollments = newest((await c.query(
       `SELECT e.id, j.key, j.name, v.version, e.status, e.end_reason, e.cohort, e.trigger_kind, e.entered_at, e.ended_at, e.current_step,
               COALESCE((SELECT jsonb_agg(jsonb_build_object('stepId', s.step_id, 'stepType', s.step_type, 'status', s.status, 'outcome', s.outcome,
                          'startedAt', s.started_at, 'wakeAt', s.wake_at, 'doneAt', s.done_at, 'messageId', s.message_id) ORDER BY s.id)
@@ -123,8 +84,8 @@ export async function getProfileTrail(orgId: string, profileId: string): Promise
          FROM engage.enrollments e
          JOIN engage.journeys j ON j.organization_id = e.organization_id AND j.id = e.journey_id
          JOIN engage.journey_versions v ON v.organization_id = e.organization_id AND v.id = e.journey_version_id
-        WHERE e.organization_id = $1 AND e.profile_id = $2 ORDER BY e.created_at DESC LIMIT ${TRAIL_LIMITS.enrollments}`, args)).rows;
-    const messages = (await c.query(
+        WHERE e.organization_id = $1 AND e.profile_id = $2 ORDER BY e.created_at DESC LIMIT ${TRAIL_LIMITS.enrollments + 1}`, args)).rows, TRAIL_LIMITS.enrollments, (r) => r.entered_at);
+    const messages = newest((await c.query(
       `SELECT m.id, m.channel, m.purpose, m.status, m.error_code, m.created_at,
               m.content->>'subject' AS subject, m.content->>'template_id' AS template_id, (m.content->>'template_version')::int AS template_version,
               m.content->'render_error'->>'code' AS render_error,
@@ -143,10 +104,14 @@ export async function getProfileTrail(orgId: string, profileId: string): Promise
          LEFT JOIN engage.enrollment_steps st ON st.organization_id = m.organization_id AND st.message_id = m.id
          LEFT JOIN engage.enrollments en ON en.organization_id = st.organization_id AND en.id = st.enrollment_id
          LEFT JOIN engage.journeys jj ON jj.organization_id = en.organization_id AND jj.id = en.journey_id
-        WHERE m.organization_id = $1 AND m.profile_id = $2 ORDER BY m.created_at DESC LIMIT ${TRAIL_LIMITS.messages}`, args)).rows;
-    const events = (await c.query(
+        WHERE m.organization_id = $1 AND m.profile_id = $2 ORDER BY m.created_at DESC LIMIT ${TRAIL_LIMITS.messages + 1}`, args)).rows, TRAIL_LIMITS.messages, (r) => r.created_at);
+    const eventsNamed = async (condition: string, limit: number) => (await c.query(
       `SELECT id, name, occurred_at, received_at, properties FROM engage.events
-        WHERE organization_id = $1 AND profile_id = $2 ORDER BY occurred_at DESC LIMIT ${TRAIL_LIMITS.events}`, args)).rows;
+        WHERE organization_id = $1 AND profile_id = $2 AND name ${condition} ORDER BY occurred_at DESC LIMIT ${limit}`, [...args, MANY])).rows;
+    const events = [
+      ...newest(await eventsNamed('<> ALL($3)', TRAIL_LIMITS.events + 1), TRAIL_LIMITS.events, (r) => r.occurred_at),
+      ...await eventsNamed('= ANY($3)', TRAIL_LIMITS.events),
+    ].sort((a, b) => b.occurred_at.getTime() - a.occurred_at.getTime());
 
     const isoDeep = <T extends Record<string, unknown>>(o: T, keys: string[]): T => {
       const out: Record<string, unknown> = { ...o };
@@ -155,6 +120,7 @@ export async function getProfileTrail(orgId: string, profileId: string): Promise
     };
     return {
       profile,
+      ...facts,
       identifiers: identifiers.map((r) => ({ type: r.type, value: r.value_normalized, active: r.is_active, firstSeenAt: iso(r.first_seen_at)!, deactivatedAt: iso(r.deactivated_at) })),
       consents: consents.map((r) => ({ id: r.id, channel: r.channel, status: r.status, source: r.source, recordedAt: iso(r.recorded_at)!, evidence: r.evidence })),
       suppressions: suppressions.map((r) => ({ channel: r.channel, value: r.value_normalized, reason: r.reason, createdAt: iso(r.created_at)! })),
@@ -176,6 +142,7 @@ export async function getProfileTrail(orgId: string, profileId: string): Promise
         })) as TrailDecision[],
       })),
       events: events.map((r) => ({ id: r.id, name: r.name, occurredAt: iso(r.occurred_at)!, receivedAt: iso(r.received_at)!, properties: r.properties })),
+      completeFrom: iso(completeFrom),
     };
   });
 }

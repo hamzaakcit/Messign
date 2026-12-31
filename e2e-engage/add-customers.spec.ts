@@ -105,8 +105,9 @@ test('a shop adds its customers from a file', async ({ page }) => {
   await page.getByTestId('list-add').click();
   await expect(page.getByTestId('list-done')).toHaveText('5 people are in. 2 of them get your emails.');
   await expect(page).toHaveURL(/section=customers$/);
-  const row = page.getByRole('row').filter({ hasText: `isil-${x}@example.com` });
+  const row = page.getByTestId('people').getByRole('button').filter({ hasText: `isil-${x}@example.com` });
   await expect(row).toContainText('Işıl Şahin');
+  await expect(row).toContainText('Said yes to emails');
   await expect(row).not.toContainText('list_');
   await shot(page, 'add-1440-done');
 

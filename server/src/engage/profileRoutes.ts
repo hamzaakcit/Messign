@@ -5,7 +5,8 @@ import { CustomerExistsError, createCustomer, createCustomerSchema } from './cus
 import { describeIssues } from './ingest.js';
 import { IdentifierConflictError, ProfileInputError } from './profiles.js';
 import { ProfileNotFoundError, getProfile } from './profiles.js';
-import { ProfileListInputError, getProfileTrail, listProfiles } from './profileTrail.js';
+import { ProfileListInputError, countPeople, listProfiles, stopEmails } from './people.js';
+import { getProfileTrail } from './profileTrail.js';
 import { errorFields, logError } from './log.js';
 import './types.js';
 
@@ -60,15 +61,40 @@ profileRouter.post('/:id/erase', requireEngageUser, requireEngageAdmin, async (r
   }
 });
 
-/** Customer list (WP-19): newest first, ?q= email or external-id prefix, ?cursor=, ?limit= (1-100). */
+/** Customer list (WP-19, LW-04): newest first, ?q= parts of a name, address or number, ?who= one part of it, ?cursor=, ?limit= (1-100). */
 profileRouter.get('/', requireEngageUser, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
     const limit = str(req.query.limit) ? Number(req.query.limit) : undefined;
-    res.json(await listProfiles(req.engageUser!.organizationId, { q: str(req.query.q), cursor: str(req.query.cursor), limit: Number.isFinite(limit) ? limit : undefined }));
+    res.json(await listProfiles(req.engageUser!.organizationId, { q: str(req.query.q), who: str(req.query.who), cursor: str(req.query.cursor), limit: Number.isFinite(limit) ? limit : undefined }));
   } catch (err) {
     if (err instanceof ProfileListInputError) return void res.status(400).json({ error: err.message });
     logError('profile list failed', errorFields(err));
+    res.status(500).json({ error: 'Request failed' });
+  }
+});
+
+/** How many people get emails, have not said yes, get none, and have no address (LW-04). */
+profileRouter.get('/counts', requireEngageUser, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await countPeople(req.engageUser!.organizationId));
+  } catch (err) {
+    logError('people count failed', errorFields(err));
+    res.status(500).json({ error: 'Request failed' });
+  }
+});
+
+/** Stops emails to one person for good (admins only, LW-04). */
+profileRouter.post('/:id/stop-emails', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    await stopEmails(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id ?? '');
+    res.json({ stopped: true });
+  } catch (err) {
+    if (err instanceof ProfileNotFoundError) return void res.status(404).json({ error: 'Profile not found' });
+    if (err instanceof ProfileInputError) return void res.status(409).json({ error: err.message });
+    logError('stopping emails failed', errorFields(err));
     res.status(500).json({ error: 'Request failed' });
   }
 });
