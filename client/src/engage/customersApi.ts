@@ -1,10 +1,17 @@
 import { fetchAPI } from '@/lib/apiCore';
 
-/** Engage customer list and audit trail (WP-19). Mirrors server/src/engage/profileTrail.ts. */
+/** Engage customer list and audit trail (WP-19, LW-04). Mirrors server/src/engage/people.ts and profileTrail.ts. */
+
+/** What an email to a person would meet: yes, nobody asked them yet, no, an address that does not work, no address. */
+export type PersonStatus = 'yes' | 'ask' | 'no' | 'bad' | 'none';
+/** The parts of the list. An address that does not work is in `no`. */
+export type PeoplePart = 'yes' | 'ask' | 'no' | 'none';
+export type PeopleCounts = Record<PeoplePart | 'all', number>;
 
 export interface CustomerListItem {
-  id: string; externalId: string; name: string | null; email: string | null; emailConsent: 'granted' | 'revoked' | null;
-  suppressed: boolean; erased: boolean; createdAt: string; lastEventAt: string | null;
+  id: string; externalId: string; name: string | null; email: string | null; phone: string | null; status: PersonStatus;
+  emailConsent: 'granted' | 'revoked' | null; suppressed: boolean; erased: boolean;
+  createdAt: string; lastEventAt: string | null; lastOrderAt: string | null;
 }
 /** An ID that Messign made itself (a list without customer numbers, a form on the website). It says nothing to a person. */
 export const isOwnId = (externalId: string): boolean => /^(list|popup_lead)_[0-9a-f-]{36}$/.test(externalId);
@@ -29,6 +36,8 @@ export interface TrailEnrollment {
   steps: Array<{ stepId: string; stepType: string; status: string; outcome: string | null; startedAt: string; wakeAt: string | null; doneAt: string | null; messageId: string | null }>;
 }
 export interface CustomerTrail {
+  status: PersonStatus;
+  orders: { count: number; totals: Array<{ currency: string | null; amount: number }> };
   profile: {
     id: string; externalId: string; attributes: Record<string, unknown>; timezone: string | null; locale: string | null;
     createdAt: string; updatedAt: string; erasedAt: string | null;
@@ -41,15 +50,26 @@ export interface CustomerTrail {
   enrollments: TrailEnrollment[];
   messages: TrailMessage[];
   events: Array<{ id: string; name: string; occurredAt: string; receivedAt: string; properties: Record<string, unknown> }>;
+  /** Only the newest of each kind are here: before this moment something is missing. Null when everything is here. */
+  completeFrom: string | null;
 }
 
-export function listCustomers(params: { q?: string; cursor?: string | null; limit?: number } = {}): Promise<CustomerPage> {
+/** `who` leaves out everybody else, and always the customers whose data was deleted. */
+export function listCustomers(params: { q?: string; who?: PeoplePart | 'all'; cursor?: string | null; limit?: number } = {}): Promise<CustomerPage> {
   const sp = new URLSearchParams();
   if (params.q?.trim()) sp.set('q', params.q.trim());
+  if (params.who) sp.set('who', params.who);
   if (params.cursor) sp.set('cursor', params.cursor);
   if (params.limit) sp.set('limit', String(params.limit));
   const qs = sp.toString();
   return fetchAPI<CustomerPage>(`/engage/profiles${qs ? `?${qs}` : ''}`);
+}
+
+export const countPeople = (): Promise<PeopleCounts> => fetchAPI<PeopleCounts>('/engage/profiles/counts');
+
+/** Stops emails to one person for good (admins). Neither the shop nor a later file can undo it. */
+export function stopEmails(id: string): Promise<{ stopped: true }> {
+  return fetchAPI(`/engage/profiles/${encodeURIComponent(id)}/stop-emails`, { method: 'POST', body: '{}' });
 }
 
 export function getCustomerTrail(id: string): Promise<CustomerTrail> {

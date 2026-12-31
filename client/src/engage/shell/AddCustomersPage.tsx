@@ -4,6 +4,7 @@ import { FileUp } from 'lucide-react';
 import { EVERYBODY, fold, guessColumns, isMonthFirst, lineInFile, prepare, readDay, type Columns, type Prepared } from '../addCustomers/columns';
 import { FileProblem, LOOKS_LIKE_EMAIL, readCustomerFile, type CustomerFile } from '../addCustomers/customerFile';
 import { checkList, sendList, type ListCounts } from '../addCustomers/importsApi';
+import { count, plural } from '../people/words';
 import { LwButton, PageHead } from './parts';
 import './addCustomers.css';
 
@@ -13,8 +14,6 @@ import './addCustomers.css';
  */
 
 const TITLE = 'Add your customers';
-export const count = (n: number): string => n.toLocaleString('en-US');
-export const plural = (n: number, one: string, many: string): string => `${count(n)} ${n === 1 ? one : many}`;
 
 export function AddCustomersPage({ onAdded }: { onAdded: (importId: string) => void }): JSX.Element {
   const [chosen, setChosen] = useState<{ file: CustomerFile; id: number } | null>(null);
