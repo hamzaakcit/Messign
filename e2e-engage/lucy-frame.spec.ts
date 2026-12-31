@@ -17,7 +17,7 @@ const PLACES: ReadonlyArray<{ id: string; title: string; views: readonly string[
   { id: 'customers', title: 'Customers', views: ['customers', 'segments'] },
   { id: 'results', title: 'Results', views: [] },
   { id: 'brand', title: 'Brand', views: [] },
-  { id: 'settings', title: 'Settings', views: ['settings', 'site-setup', 'account'] },
+  { id: 'settings', title: 'Settings', views: [] },
 ];
 
 async function signIn(page: Page): Promise<void> {
@@ -85,7 +85,7 @@ test('the new look: off by default, six places with an address each, on a comput
   await page.reload();
   await expect(page.getByTestId('account-page')).toBeVisible();
   await page.goBack();
-  await expect(page.getByTestId('view-site-setup')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 1, name: 'Brand' })).toBeVisible();
 
   // An editor opens over the page and closes back to the list.
   await page.getByTestId('menu-lucy').click();

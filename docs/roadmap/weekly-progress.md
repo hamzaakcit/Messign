@@ -2,6 +2,21 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
+- **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
+- **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
+- **Four connections:** website, store, sending address and İYS, each with when it was last heard from. Each opens at the side with what to do. For a missing record: its type, its name, and a message to copy for a colleague.
+- **Stop all emails** says what waits, what goes on, what is not sent any more and what cannot be taken back. While nothing goes out, the first page and Campaigns say so too.
+- **Emails wait while a record of the address is gone** (old look too). Before, they were refused. What is older than 24 hours is not sent any more. The operator gets one alert for it, not a second one about late messages.
+- **A member** can read all of this and change none of it.
+- **Found while looking at the pictures:** a store that sends baskets but no orders was shown as working, although a reminder could then reach somebody who already bought. It now says so.
+- **Found while reading it again:** with two things not connected the sentence was broken ("Your website is Your store is not connected yet"). Fixed, with a test.
+- **Checked:** server 3,896 and client 2,515 tests passed on a fresh database; type-checks and the release builds are clean. All 61 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. 14 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, a real DNS record that disappears in live mode, a real İYS account.
+- **Not done:** the rules are still the old cards, one click behind Settings (LW-07 to LW-09). There is no email to the admin yet when a record disappears (LW-09).
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-07, the rules: monthly limit, quiet at night, how often.
+
 ## 2026-12-31 · Groups in one sentence (LW-05)
 - **Why:** a group needed a key, rules or JSON, and a new version for every change. Its number was not the number of people an email reaches, nobody could see who is in it, and it could not be renamed or removed.
 - **Done (ADR-064):** in the new look, Customers, Groups. Every shop starts with four: everyone, bought in the last six months, have not bought for six months, never bought anything. Each card says how many people get emails, of how many.
@@ -16,6 +31,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not done:** the email screen behind "Write to them" is still the old one, and its number can be higher than the card, because it also counts addresses that stopped working; nobody gets an email because of it. The last check (LW-12) shows one number. A sentence knows only orders, not the city or what somebody bought.
 - **Owner step:** none. No migration, no new setting.
 - **Next:** LW-06, state and connections in one sentence, and stopping all emails.
+
 ## 2026-12-31 · The last two journey tests that measured real time
 - **Why:** "a flood of events leaves time for the customers whose wait is over (WP-32)" and "the time limit is kept" (WP-45) gave the tick a real budget, so a slow CI runner could fail them and delay a release.
 - **Done:** in both, the budget's time stands still and only the work moves it on: an event or a customer's run in the first, a customer's step in the second. The first now gives exactly 36 events and 4 customers; which of the two is faster is up to the machine, so the 36th event waits for the customers. The second gives 10 to 13 runs of 200: ten use up the time, and those already in hand are finished. Only the tests changed, nothing in the engine.

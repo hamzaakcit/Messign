@@ -144,8 +144,26 @@ describe('the six places', () => {
     fireEvent.click(menu('results'));
     await waitFor(() => expect(parts()).toEqual(['Analytics', 'Visitors']));
     fireEvent.click(menu('settings'));
-    fireEvent.click(await screen.findByTestId('view-site-setup'));
+    fireEvent.click(await screen.findByTestId('settings-website'));
     await waitFor(() => expect(parts()).toEqual(['Setup', 'Consent policies']));
+    expect(await title('Your website')).toHaveFocus();
+    fireEvent.click(screen.getAllByRole('link', { name: 'Settings' })[0]!);
+    expect(await title('Settings')).toHaveFocus();
+  });
+
+  it('the old cards of the rules are behind Settings, and so is the way back', async () => {
+    show('/marketing?section=settings-rules');
+    expect(await title('Rules and costs')).toBeInTheDocument();
+    expect(menu('settings')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('your own account is the last part of Settings, with an address of its own', async () => {
+    show();
+    await screen.findByText('What do you want to make?');
+    fireEvent.click(menu('me'));
+    await waitFor(() => expect(address).toBe('/marketing?section=account'));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'You' })).toHaveFocus());
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
   });
 
   it('without a website, pop-ups and brand lead to connecting one', async () => {

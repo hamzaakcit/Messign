@@ -71,6 +71,35 @@ export const getEmailDomain = (): Promise<EmailDomainView> => fetchAPI<EmailDoma
 export const checkEmailDomain = (dkimSelectors: string[] | null): Promise<EmailDomainView> =>
   fetchAPI<EmailDomainView>('/engage/settings/email-domain/check', { method: 'POST', body: JSON.stringify(dkimSelectors === null ? {} : { dkimSelectors }) });
 
+/** Whether emails go out, and how the four connections are doing (LW-06). Mirrors server/src/engage/settings/state.ts; everybody may read it. */
+export type ConnectionState = 'ok' | 'wait' | 'bad' | 'none';
+export interface SiteState {
+  id: string; origin: string; state: ConnectionState;
+  reason: 'unconfirmed' | 'proof_ended' | 'proof_ending' | 'test_mode' | 'no_visit' | null;
+  proof: { code: string; method: 'dns' | 'file' | null; endsAt: string } | null;
+  lastVisitAt: string | null;
+}
+export interface ShopState {
+  sending: 'on' | 'stopped' | 'never';
+  stopped: { at: string; by: 'you' | 'admin' | 'messign' } | null;
+  sendMode: TenantSettings['readiness']['sendMode'];
+  missing: Array<ReadinessProblem & { items?: string[] }>;
+  waiting: { email: number; other: number };
+  whatsapp: boolean;
+  connections: {
+    website: { state: ConnectionState; sites: SiteState[] };
+    store: { state: ConnectionState; reason: 'quiet' | 'no_order' | null; lastOrderAt: string | null; lastCartAt: string | null };
+    email: {
+      state: ConnectionState; domain: string | null; from: string | null; senderName: string | null;
+      reason: 'no_account' | 'several_accounts' | 'not_checked' | 'check_old' | 'records_missing' | null;
+      checkedAt: string | null;
+      records: { spf: string; dkim: Array<{ selector: string; code: string }>; dmarc: string } | null;
+    };
+    iys: { state: ConnectionState; lastPullAt: string | null; data: Record<string, unknown> | null };
+  };
+}
+export const getShopState = (): Promise<ShopState> => fetchAPI<ShopState>('/engage/settings/state');
+
 /** What needs an admin's attention (the email domain lost by the scheduled re-check, the İYS sync late or stale). */
 export interface AttentionItem {
   /** Derived by server/src/engage/settings/attention.ts, or the rule of an open ops alert (WP-29). */

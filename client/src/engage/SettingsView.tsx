@@ -5,6 +5,7 @@ import {
   setBudgetCap, setSendEnabled, setSenderName, updateGateSettings, type Channel, type EmailDomainCheck, type IysView, type TenantSettings,
 } from './settingsApi';
 import { attentionText } from './attentionText';
+import { STATE_KEY } from './state/useShopState';
 import { ATTENTION_KEY, useAttention } from './useAttention';
 import { dkimText, dmarcText, spfText } from './emailDomainText';
 import { WhatsappCard } from './WhatsappSettingsCard';
@@ -31,7 +32,7 @@ const money = (minor: number, currency: string): string =>
 /** A save that replaces the whole settings view on success and shows the server's reasons on refusal. */
 function useSettingsSave<A>(run: (input: A) => Promise<TenantSettings>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: run, onSuccess: (s) => { qc.setQueryData(KEY, s); } });
+  return useMutation({ mutationFn: run, onSuccess: (s) => { qc.setQueryData(KEY, s); void qc.invalidateQueries({ queryKey: STATE_KEY }); } });
 }
 
 function Card({ title, children, testId }: { title: string; children: ReactNode; testId: string }): JSX.Element {

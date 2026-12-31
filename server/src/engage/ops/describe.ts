@@ -26,7 +26,7 @@ export function describeCondition(c: Pick<Condition, 'rule' | 'subject' | 'data'
     case 'gate_denials_spike': return `${n(d.count)} sends denied with ${s(d.code)} in ${n(d.windowMinutes)} minutes (usually ${n(d.usual)})`;
     case 'messages_stuck': return `${n(d.overdue)} messages waiting past their time (oldest ${n(d.oldestMinutes)} min), ${n(d.staleSending)} stuck while sending`;
     case 'trigger_outbox_stuck': return `${n(d.pending)} events waiting to start journeys (oldest ${n(d.oldestMinutes)} min), ${n(d.failed)} failed`;
-    case 'email_domain_lost': return 'the sending domain no longer passes its authentication check; live email is blocked';
+    case 'email_domain_lost': return 'the sending domain no longer passes its authentication check; live email waits until it does';
     case 'iys_sync': return `the İYS sync needs attention: ${n(d.breached)} past the limit, ${n(d.atRisk)} at risk, ${n(d.failed)} refused`;
     case 'whatsapp_template_unhealthy': return `${n(d.count)} WhatsApp template(s) in use are paused, disabled, rejected or rated red at Meta: ${templates(d.templates)}`;
     case 'whatsapp_template_check_failing': return `the WhatsApp template check failed ${n(d.failures)} times in a row (${s(d.code)}); template statuses are getting old`;
