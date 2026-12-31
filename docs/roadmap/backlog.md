@@ -60,6 +60,18 @@
 | WP-46 | Tables that only grow: remove handled `trigger_outbox` rows, daily summaries for pop-up results and order totals, how long website events are kept (found by WP-32) | P2 | — | done (2026-12-29, ADR-056, `docs/quality/tables-that-grow-wp46.md`; needs migration 183 before the merge; daily order totals measured and left out) | Size and screen times stay level after a year of a large shop's events |
 | WP-47 | Website request limits per shop, counted across server processes (found by WP-32) | P2 | — | done (2026-12-30, ADR-058; no migration; a large shop's numbers are an owner step) | A large shop has its own numbers; a second server process does not double them |
 
+## Lucy workspace track (parallel, started 2026-12-31)
+
+The approved new design of the whole product, moved in piece by piece behind a switch. All pieces, their order and the rules: `lucy-workspace-plan.md` (ADR-062). Store connections: `store-connections-plan.md`.
+
+| WP | Title | Pri | Status | Acceptance (short) |
+|---|---|---|---|---|
+| LW-01 | Only an admin creates and publishes emails in the AI Email Studio | P0 | done (hamzaakcit/Messign#272, not merged yet) | A member is refused by the server; a test fails when any engage route that changes something has no admin check |
+| LW-02 | The frame: six places, phone bar, the switch | P0 | done (ADR-062, not merged yet) | Off for everybody; every old section has a place and an address; no sideways scrolling at 320, 390, 1024 and 1440 |
+| LW-03 | Upload a customer list | P0 | todo (next) | A file is checked before anything is written; a person without a permission date gets no email |
+| LW-04 … LW-22 | See the plan | P0–P1 | todo | One at a time, in the order of the plan |
+| SC-01 … SC-08 | Store connections: IdeaSoft, T-Soft, ikas, Shopify, Ticimax, WooCommerce | P0 | todo | After LW-14, before LW-21. A person without a dated permission gets no email |
+
 ## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)
 
 Detail: `phase8-popups-plan.md`. WP-31/34/35 (security hardening, erasure/export, business-start dry run) remain open P0 items on the main Engage table — Phase 8 proceeds in parallel per Hamza's 2026-12-01 decision, not in place of them. Full 8A–8L enterprise scope approved (no narrow-slice detour); AI generation (8K) deferred to the end; architecture (own schema, Craft.js editor shell, Shadow-DOM SDK renderer) confirmed.

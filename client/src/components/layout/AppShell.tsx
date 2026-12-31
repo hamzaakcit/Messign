@@ -105,6 +105,7 @@ export function AppShell() {
   const setView = useUIStore(s => s.setView);
   const currentView = useUIStore(s => s.currentView);
   const focusMode = useUIStore(s => s.focusMode);
+  const ownFrame = useUIStore(s => s.ownFrame);
   const commandSurfaceOpen = useUIStore(s => s.commandSurfaceOpen);
   const closeCommandSurface = useUIStore(s => s.closeCommandSurface);
   const toggleCommandSurface = useUIStore(s => s.toggleCommandSurface);
@@ -113,7 +114,7 @@ export function AppShell() {
   const updateUser = useAuthStore(s => s.updateUser);
   const { recentPages, trackPage } = useRecentPages();
   const surface = useEffectiveSurface();
-  const showCompanyOsWidgets = surface !== 'engage';
+  const showCompanyOsWidgets = surface !== 'engage' && !ownFrame;
   /** Chat, projects, tasks, badges, activities, leaderboard: Company-OS data an engage session has no access to (ADR-017). */
   const loadsCompanyOsData = mountsFrozenModules(surface);
 
@@ -236,7 +237,7 @@ export function AppShell() {
     };
   }, [updateUser]);
 
-  const showSidebar = !focusMode && leftSidebarOpen;
+  const showSidebar = !focusMode && !ownFrame && leftSidebarOpen;
   const sidebarCollapsed = effectiveSidebarCollapsed(leftSidebarCollapsed, isMobile);
 
   return (
@@ -276,7 +277,7 @@ export function AppShell() {
       </div>
 
       {/* Mobile overlay */}
-      {isMobile && leftSidebarOpen && (
+      {isMobile && showSidebar && (
         <div
           className="fixed inset-0 bg-black/50 z-30"
           onClick={() => useUIStore.getState().toggleLeftSidebar()}
@@ -284,7 +285,7 @@ export function AppShell() {
       )}
 
       {/* Focus mode exit pill */}
-      {focusMode && (
+      {focusMode && !ownFrame && (
         <div className="fixed top-0 left-1/2 -translate-x-1/2 z-50 group">
           <button
             onClick={toggleFocusMode}
@@ -299,7 +300,7 @@ export function AppShell() {
       {user && showCompanyOsWidgets && <OnboardingWalkthrough />}
 
       {/* Mobile bottom tab bar */}
-      {isMobile && user && !focusMode && <MobileTabBar />}
+      {isMobile && user && !focusMode && !ownFrame && <MobileTabBar />}
     </div>
   );
 }
