@@ -35,7 +35,7 @@
 button.lw-set:hover b { color: var(--lw-violet); }
 .lw-set > svg { color: var(--lw-muted); }
 .lw-set b { display: block; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
-.lw-set small { display: block; max-width: 72ch; color: var(--lw-muted); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lw-set small { display: block; max-width: 72ch; color: var(--lw-muted); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
 .lw-set .lw-btn { min-height: 44px; }
 .lw-set .lw-btn-red { color: #a4343a; }
 .lw-set-red .lw-set-icon { background: #fbe6e1; color: #a4343a; }
@@ -88,4 +88,47 @@ button.lw-set:hover b { color: var(--lw-violet); }
   .lw-part { gap: 10px; margin-top: 34px; }
   .lw-set { gap: 14px; }
   .lw-side-icon { width: 52px; height: 52px; border-radius: 17px; }
+}
+
+/* the rules of every email: a row that opens (LW-07) */
+.lw-rules-wait { height: 219px; }
+.lw-rule-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--lw-violet); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.lw-rule-tag > svg:last-child { color: var(--lw-muted); transition: transform .18s; }
+.lw-rule-saved { color: #1f6b41; }
+.lw-rule[aria-expanded='true'] .lw-rule-tag > svg:last-child { transform: rotate(180deg); }
+.lw-rule-form { max-width: 640px; padding: 6px 4px 30px 66px; }
+.lw-rule-label { display: block; padding: 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+.lw-amount { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 17px; font-weight: 700; }
+.lw-amount .lw-input { width: 190px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.lw-amount .lw-input[aria-invalid] { border-color: #a4343a; }
+.lw-rule-form .lw-hint { max-width: 60ch; }
+.lw-rule-form .lw-rule-is { min-height: 21px; color: var(--lw-ink); font-weight: 600; }
+.lw-meter-block { margin-bottom: 22px; }
+.lw-meter { height: 10px; border-radius: 5px; background: #e6e2f2; overflow: hidden; }
+.lw-meter i { display: block; height: 100%; border-radius: 5px; background: var(--lw-violet); }
+.lw-meter-full i { background: #a4343a; }
+.lw-rule-form .lw-rule-tick { margin-top: 0; }
+.lw-rule-tick small { display: block; margin-top: 2px; color: var(--lw-muted); font-size: 14.5px; line-height: 1.45; }
+.lw-hours { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 12px; }
+.lw-hours label { display: block; margin-bottom: 6px; font-size: 14.5px; font-weight: 600; }
+.lw .lw-hours select { width: 132px; min-height: 48px; padding: 0 38px 0 14px; border: 1.5px solid #8b8ea8; border-radius: 14px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23474b70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 13px center; color: var(--lw-ink); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; appearance: none; }
+.lw-choices { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.lw-choices legend { margin-bottom: 8px; }
+.lw-choices label { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; margin-left: -14px; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.lw-choices label:hover { background: #f6f4fb; }
+.lw-choices label:has(:checked) { background: #f1ecf9; }
+.lw-choices input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--lw-violet); }
+.lw-rule-do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.lw-night { display: flex; align-items: center; gap: 10px; margin: 24px 0 12px; color: #4d4a70; font-size: 15.5px; font-weight: 600; }
+.lw-night svg { flex: none; color: var(--lw-violet); }
+
+@media (max-width: 760px) {
+  .lw-rule-form { padding: 4px 4px 26px; }
+  .lw-rules-wait { height: 260px; }
+  .lw-rule.lw-set { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .lw-rule-tag { font-size: 0; gap: 0; }
+  .lw-rule-saved { font-size: 14px; gap: 5px; }
+  .lw-rule-do .lw-btn { flex: 1 1 140px; }
+  .lw-hours > div { flex: 1 1 110px; }
+  .lw .lw-hours select { width: 100%; }
 }

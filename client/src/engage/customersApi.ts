@@ -19,7 +19,7 @@ export const isOwnId = (externalId: string): boolean => /^(list|popup_lead)_[0-9
 export interface CustomerPage { profiles: CustomerListItem[]; nextCursor: string | null }
 
 export interface TrailDecision {
-  id: string; decision: 'allow' | 'deny' | 'defer'; code: string; reasons: Array<{ rule?: string; code?: string }>;
+  id: string; decision: 'allow' | 'deny' | 'defer'; code: string; reasons: Array<{ rule?: string; code?: string; event?: string }>;
   sendMode: string; createdAt: string; retryAt: string | null;
   consentInForce: { id: string; status: string; source: string; recordedAt: string } | null;
 }

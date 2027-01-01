@@ -1,6 +1,7 @@
 import { proofReason } from '../attentionText';
 import { count, onDay, plural } from '../people/words';
 import type { AttentionItem, ConnectionState, ShopState, SiteState } from '../settingsApi';
+import { almostUsed, amount, city, nextMonth } from './rules';
 
 /**
  * How the state of a shop is said (LW-06): one sentence for the whole, a few words for each connection. The server decides what
@@ -18,7 +19,7 @@ export interface Sentence {
   text: string;
   /** What is still missing, one per line. */
   list?: string[];
-  action?: { label: string; do: 'let-go' | 'turn-on' | 'rules' | ConnectionId };
+  action?: { label: string; do: 'let-go' | 'turn-on' | 'rules' | 'limit' | ConnectionId };
 }
 
 export const ADDRESS_ITEM = 'email_domain_authenticated';
@@ -39,6 +40,7 @@ const MISSING: Record<string, string> = {
   email_account_ambiguous: 'Two sending addresses are active. Only one can be.',
   no_rate_card: 'The price of an email is not set.',
   no_budget_cap: 'Your monthly limit is not set.',
+  currency_mismatch: 'Your monthly limit and the price of an email are in different currencies.',
   public_links_missing: 'The unsubscribe links are not ready. Your Messign contact does this.',
 };
 const ITEMS: Record<string, string> = {
@@ -52,6 +54,16 @@ export function missingWords(s: Pick<ShopState, 'missing' | 'sendMode'>): string
     if (p.code === 'readiness_missing' && p.items) return p.items.map((i) => ITEMS[i] ?? p.message);
     return [MISSING[p.code] ?? p.message];
   });
+}
+
+/** The first thing somebody in the shop can do about it: the limit is a choice, the address needs their domain, the rest is on the page behind. */
+function helps(s: ShopState): Sentence['action'] {
+  const codes = s.missing.map((p) => p.code);
+  if (codes.includes('no_budget_cap')) return { label: 'Set the limit', do: 'limit' };
+  if (codes.includes('currency_mismatch')) return { label: 'Set the limit again', do: 'limit' };
+  if (codes.includes('no_rate_card')) return { label: 'Set the price', do: 'rules' };
+  if (codes.some((c) => c === 'no_email_account' || c === 'email_account_ambiguous') || s.missing.some((p) => p.items?.includes(ADDRESS_ITEM))) return { label: 'Show the address', do: 'email' };
+  return { label: 'Open more settings', do: 'rules' };
 }
 
 /** Live emails wait for nothing but the records of the address (ADR-065). */
@@ -81,9 +93,24 @@ export function holdOf(s: ShopState, now = new Date()): Sentence | null {
     };
   }
   if (s.sending === 'on' && s.sendMode !== 'off' && s.missing.length) {
-    return { tone: 'red', title: 'Your emails cannot go out', text: 'This is missing:', list: missingWords(s), action: { label: 'Open the rules', do: 'rules' } };
+    return { tone: 'red', title: 'Your emails cannot go out', text: 'This is missing:', list: missingWords(s), action: helps(s) };
+  }
+  const { limit } = s.rules;
+  if (s.sending === 'on' && s.sendMode !== 'off' && limit?.reached) {
+    return {
+      tone: 'red', title: 'Your monthly limit is reached',
+      text: `${amount(limit.spentMinor, limit.currency)} of ${amount(limit.capMinor, limit.currency)} are used. No email goes out until ${nextMonth(limit)}, and what is due before then is not sent later. Your pop-ups keep working.`,
+      action: { label: 'Raise the limit', do: 'limit' },
+    };
   }
   return null;
+}
+
+/** Not a problem, but somebody who sends something now would wonder: it goes out when the night is over. Null by day. */
+export function quietNow(s: ShopState, here = Intl.DateTimeFormat().resolvedOptions().timeZone): string | null {
+  const { quiet, timezone } = s.rules;
+  if (!quiet?.now || s.sending !== 'on' || s.sendMode === 'off' || holdOf(s)) return null;
+  return `It is quiet until ${quiet.end}${timezone === here ? '' : `, ${city(timezone)} time`}. Campaigns and reminders go out then.`;
 }
 
 /** Of the three a shop connects itself. İYS comes with Messign. */
@@ -97,10 +124,12 @@ function connected(s: ShopState): Record<'website' | 'store' | 'email', boolean>
 }
 
 /** Works today, but somebody should look. The first one is said, the tile shows each. */
-function look(s: ShopState, now: Date): { text: string; what: ConnectionId } | null {
+function look(s: ShopState, now: Date): { text: string; what: ConnectionId | 'limit' } | null {
   const { website, store, iys } = s.connections;
+  const { limit } = s.rules;
   const ending = website.sites.find((w) => w.reason === 'proof_ending');
   if (ending) return { text: `The proof that ${site(ending.origin)} is yours ends ${onDay(ending.proof!.endsAt, now)}. Then your pop-ups stop.`, what: 'website' };
+  if (almostUsed(limit)) return { text: `${amount(limit.spentMinor, limit.currency)} of ${amount(limit.capMinor, limit.currency)} are used this month. At the limit no more emails go out until ${nextMonth(limit)}.`, what: 'limit' };
   if (iys.state === 'wait') return { text: `İYS: ${tileText('iys', s, now).toLowerCase()}.`, what: 'iys' };
   if (store.reason === 'no_order') return { text: 'Your store tells me about baskets, but not about orders. A reminder could reach somebody who already bought.', what: 'store' };
   if (store.reason === 'quiet') return { text: `Your store has sent nothing since ${lastFromStore(store, now).at}.`, what: 'store' };
@@ -136,7 +165,7 @@ export function sentenceOf(s: ShopState, critical = 0, now = new Date()): Senten
     if (n < 3) return { tone: 'calm', title: `${NUMBER[n]} of three ${n === 1 ? 'is' : 'are'} connected`, text: later };
   }
   if (s.sendMode === 'off') return { tone: 'calm', title: 'Emails do not go out yet', text: 'Messign has not turned on sending here. You can prepare everything until then.' };
-  if (s.sending !== 'on') return { tone: 'calm', title: 'Emails are not turned on yet', text: 'This is still missing:', list: missingWords(s), action: { label: 'Open the rules', do: 'rules' } };
+  if (s.sending !== 'on') return { tone: 'calm', title: 'Emails are not turned on yet', text: 'This is still missing:', list: missingWords(s), action: helps(s) };
   if (s.sendMode === 'sandbox') return { tone: 'calm', title: 'Messign is in test mode', text: 'Emails go only to the addresses on your test list.' };
   const see = look(s, now);
   if (see) return { tone: 'calm', title: 'Your emails go out', text: see.text, action: { label: 'Show me', do: see.what } };

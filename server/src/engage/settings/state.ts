@@ -1,15 +1,15 @@
 import { withEngageTenant } from '../db.js';
 import { readinessOn, type ReadinessProblem } from '../campaigns/campaigns.js';
 import { iysSlaReport } from '../iys/report.js';
-import { currentSendMode, emailDomainProven, type SendMode } from '../messaging/gate.js';
+import { currentSendMode, emailDomainProven, priceOn, spentThisMonth, type SendMode } from '../messaging/gate.js';
 import { verificationOpen } from '../website/audience.js';
 import { processWebsiteEnvironment } from '../website/environment.js';
 import { websitesLosingVerification } from '../website/verificationAttention.js';
 import { getEmailDomain } from './emailDomain.js';
 
 /**
- * Whether emails go out, and how the four connections of a shop are doing (LW-06): the website, the store, the sending address
- * and İYS. Everybody in the shop may read it, so it holds states, dates, the shop's own domains and counts: no keys, no people.
+ * Whether emails go out, how the four connections of a shop are doing (LW-06), and the rules every email follows (LW-07): the
+ * website, the store, the sending address and İYS; the monthly limit, the quiet hours and how often. Everybody in the shop may read it, so it holds states, dates, the shop's own domains and counts: no keys, no people.
  * Nothing here is a rule of its own. What stops an email is the gate's business (gate.ts); this says what the gate would say.
  */
 
@@ -34,6 +34,16 @@ export interface StateView {
   /** Messages that could leave now and are not too old yet. At most WAITING_MAX + 1 are counted. */
   waiting: { email: number; other: number };
   whatsapp: boolean;
+  rules: {
+    /** In minor units. `reached`: the next campaign email does not fit any more. `renewsOn`: the first day of the next month, in the shop's time zone. */
+    limit: { capMinor: number; spentMinor: number; currency: string; reached: boolean; renewsOn: string } | null;
+    /** What one campaign email costs. */
+    price: { unitMinor: number; currency: string } | null;
+    /** `now`: it is quiet at this moment, so campaigns and reminders wait until `end`. */
+    quiet: { start: string; end: string; now: boolean } | null;
+    often: { max: number; windowHours: number };
+    timezone: string;
+  };
   connections: {
     website: { state: ConnectionState; sites: SiteState[] };
     /** `no_order`: baskets arrive but no order does, so nothing would stop a reminder. */
@@ -68,6 +78,28 @@ async function sendingOn(c: Tx, orgId: string, userId: string): Promise<Pick<Sta
   if (!off) return { sending: 'never', stopped: null };
   const by = off.actor === `user:${userId}` ? 'you' : off.actor.startsWith('user:') ? 'admin' : 'messign';
   return { sending: 'stopped', stopped: { at: off.occurred_at.toISOString(), by } };
+}
+
+/** The three rules, and how much of the month is used. The sums are the gate's own (gate.ts). */
+async function rulesOn(c: Tx, orgId: string, emailConfig: Record<string, unknown> | undefined, now: Date): Promise<StateView['rules']> {
+  const s = (await c.query<{ timezone: string; start: string | null; end: string | null; max: number; hours: number; quiet_now: boolean; renews: string }>(
+    `SELECT timezone, to_char(quiet_hours_start, 'HH24:MI') AS start, to_char(quiet_hours_end, 'HH24:MI') AS "end", frequency_cap_max AS max, frequency_cap_window_hours AS hours,
+            engage.quiet_hours_end($2::timestamptz, timezone, quiet_hours_start, quiet_hours_end) IS NOT NULL AS quiet_now,
+            to_char(date_trunc('month', $2::timestamptz AT TIME ZONE timezone) + interval '1 month', 'YYYY-MM-DD') AS renews
+       FROM engage.tenant_settings WHERE organization_id = $1`, [orgId, now])).rows[0]!;
+  const cap = (await c.query<{ cap: string; currency: string }>(
+    `SELECT monthly_cap_minor::text AS cap, currency FROM engage.budget_caps WHERE organization_id = $1 AND channel = 'email'`, [orgId])).rows[0];
+  const price = await priceOn(c, orgId, 'email', 'marketing', emailConfig, now);
+  const spentMinor = cap ? await spentThisMonth(c, orgId, 'email', cap.currency, s.timezone, now) : 0;
+  return {
+    limit: cap ? {
+      capMinor: Number(cap.cap), spentMinor, currency: cap.currency, renewsOn: s.renews,
+      reached: price?.currency === cap.currency && spentMinor + Number(price.unit_cost_minor) > Number(cap.cap),
+    } : null,
+    price: price ? { unitMinor: Number(price.unit_cost_minor), currency: price.currency } : null,
+    quiet: s.start && s.end ? { start: s.start, end: s.end, now: s.quiet_now } : null,
+    often: { max: s.max, windowHours: s.hours }, timezone: s.timezone,
+  };
 }
 
 async function waitingOn(c: Tx, orgId: string): Promise<StateView['waiting']> {
@@ -139,10 +171,12 @@ async function emailState(orgId: string, sender: { from: string | null; senderNa
 export async function getState(orgId: string, userId: string, now: Date = new Date()): Promise<StateView> {
   const sendMode = currentSendMode();
   const s = await withEngageTenant(orgId, async (c) => {
-    const accounts = (await c.query<{ channel: string; from: string | null }>(`SELECT channel, config->>'from_address' AS from FROM engage.channel_accounts WHERE organization_id = $1 AND status = 'active'`, [orgId])).rows;
+    const accounts = (await c.query<{ channel: string; config: Record<string, unknown> }>(`SELECT channel, config FROM engage.channel_accounts WHERE organization_id = $1 AND status = 'active'`, [orgId])).rows;
     const senderName = (await c.query<{ sender_name: string | null }>('SELECT sender_name FROM engage.tenant_settings WHERE organization_id = $1', [orgId])).rows[0]?.sender_name ?? null;
+    const email = accounts.find((a) => a.channel === 'email')?.config;
     return {
-      channels: accounts.map((a) => a.channel), sender: { from: accounts.find((a) => a.channel === 'email')?.from ?? null, senderName }, ...await sendingOn(c, orgId, userId),
+      channels: accounts.map((a) => a.channel), sender: { from: typeof email?.from_address === 'string' ? email.from_address : null, senderName }, ...await sendingOn(c, orgId, userId),
+      rules: await rulesOn(c, orgId, email, now),
       missing: (await readinessOn(c, orgId, sendMode)).problems.filter((p) => p.code !== 'tenant_send_disabled' && p.code !== 'send_mode_off'),
       waiting: await waitingOn(c, orgId), proven: await emailDomainProven(c, orgId, now),
       website: await websiteOn(c, orgId, now), store: await storeOn(c, orgId, now),
@@ -150,7 +184,7 @@ export async function getState(orgId: string, userId: string, now: Date = new Da
   });
   const iys = s.channels.includes('iys') ? await iysSlaReport(orgId, now) : null;
   return {
-    sending: s.sending, stopped: s.stopped, sendMode, missing: s.missing, waiting: s.waiting, whatsapp: s.channels.includes('whatsapp'),
+    sending: s.sending, stopped: s.stopped, sendMode, missing: s.missing, waiting: s.waiting, whatsapp: s.channels.includes('whatsapp'), rules: s.rules,
     connections: {
       website: s.website, store: s.store, email: await emailState(orgId, s.sender, s.proven),
       iys: !iys ? { state: 'none', lastPullAt: null, data: null } : {

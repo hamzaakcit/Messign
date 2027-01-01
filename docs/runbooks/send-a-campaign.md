@@ -35,6 +35,8 @@ In **sandbox** mode only addresses on the sandbox allow-list receive the email; 
 - **Customers with consent** is how many were added to the campaign. Customers without consent for the channel (and, for WhatsApp, without a number) are left out and are not listed as blocked.
 - **Waiting** (WhatsApp): a WhatsApp account may start conversations with a limited number of new customers a day (250 at first). Beyond it, messages wait for the window and are sent then (`account_pacing`). A message that would expire first is blocked with `account_limit_reached`.
 - Messages are **delivered**, or **blocked** by the send gate (suppressed address, not on the allow-list, quiet hours deferral, frequency cap, budget). The customer's page shows each decision and the consent in force at that moment.
+- **At night** a campaign waits. A shop created since 2027-01-01 starts quiet from 21:00 to 09:00 (ADR-066); Settings, "Quiet at night" changes it. Older shops keep what they had.
+- A message of an automation that waited is refused with `no_longer_needed` when the customer has ordered meanwhile, and with `journey_stopped` when the automation was stopped. Both are as intended.
 - A campaign that ended early says why (the journey was stopped, the segment version could not be found, or nobody in the segment had consent when it looked).
 
 ## For operators

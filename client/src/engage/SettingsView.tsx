@@ -6,6 +6,7 @@ import {
 } from './settingsApi';
 import { attentionText } from './attentionText';
 import { STATE_KEY } from './state/useShopState';
+import { useInFrame } from './shell/frameContext';
 import { ATTENTION_KEY, useAttention } from './useAttention';
 import { dkimText, dmarcText, spfText } from './emailDomainText';
 import { WhatsappCard } from './WhatsappSettingsCard';
@@ -68,20 +69,22 @@ function SaveErrors({ error }: { error: unknown }): JSX.Element | null {
 
 export function SettingsSection(): JSX.Element {
   const q = useQuery({ queryKey: KEY, queryFn: getSettings });
+  /** In the new look Settings itself has the state, stopping, the limit, the quiet hours and how often (LW-06, LW-07). */
+  const inFrame = useInFrame();
   if (q.isLoading) return <p className="mt-6 text-sm text-app-muted">Loading settings…</p>;
   if (q.error || !q.data) return <ErrorLine error={q.error ?? new Error('Settings could not be loaded.')} />;
   const s = q.data;
   return (
     <div data-testid="hub-settings" className="space-y-4">
-      <AttentionCard />
-      <SendingCard s={s} />
+      {!inFrame && <AttentionCard />}
+      {!inFrame && <SendingCard s={s} />}
       <SenderCard s={s} />
       <ReadinessCard s={s} />
       <EmailDomainCard />
       <IysCard />
       <WhatsappCard />
-      <GateCard s={s} />
-      <CapsCard s={s} />
+      {inFrame ? <TimezoneCard s={s} /> : <GateCard s={s} />}
+      <CapsCard s={s} inFrame={inFrame} />
       <AccountsCard s={s} />
       <DeliveryHealthCard />
     </div>
@@ -303,6 +306,24 @@ function ReadinessRow({ channel, item, recorded }: {
   );
 }
 
+function TimezoneCard({ s }: { s: TenantSettings }): JSX.Element {
+  const [timezone, setTimezone] = useState(s.timezone);
+  const save = useSettingsSave(() => updateGateSettings({ timezone: timezone.trim() }));
+  return (
+    <Card title="Time zone" testId="settings-timezone">
+      <p className="text-xs text-app-muted">Quiet hours, dates and the month of your limit follow the clock of this place.</p>
+      <Field label="Time zone" hint="For example Europe/Istanbul">
+        <TextInput value={timezone} onChange={setTimezone} ariaLabel="Time zone" testId="gate-timezone" mono />
+      </Field>
+      <div className="flex items-center gap-2">
+        <Button kind="primary" onClick={() => save.mutate(undefined)} disabled={save.isPending || timezone.trim() === ''} testId="timezone-save">Save</Button>
+        {save.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
+      </div>
+      <SaveErrors error={save.error} />
+    </Card>
+  );
+}
+
 function GateCard({ s }: { s: TenantSettings }): JSX.Element {
   const [timezone, setTimezone] = useState(s.timezone);
   const [qStart, setQStart] = useState(s.quietHours?.start ?? '');
@@ -353,8 +374,9 @@ function GateCard({ s }: { s: TenantSettings }): JSX.Element {
   );
 }
 
-function CapsCard({ s }: { s: TenantSettings }): JSX.Element {
-  const [channel, setChannel] = useState<Channel>('email');
+/** `inFrame`: the limit for emails is a row of Settings, so only those of the other channels are set here. */
+function CapsCard({ s, inFrame }: { s: TenantSettings; inFrame: boolean }): JSX.Element {
+  const [channel, setChannel] = useState<Channel>(inFrame ? 'whatsapp' : 'email');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('TRY');
   const [localIssue, setLocalIssue] = useState<string | null>(null);
@@ -392,7 +414,7 @@ function CapsCard({ s }: { s: TenantSettings }): JSX.Element {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        <Field label="Channel"><Select value={channel} onChange={setChannel} options={CHANNEL_OPTIONS} ariaLabel="Cap channel" testId="cap-channel" /></Field>
+        <Field label="Channel"><Select value={channel} onChange={setChannel} options={inFrame ? CHANNEL_OPTIONS.filter((o) => o.value !== 'email') : CHANNEL_OPTIONS} ariaLabel="Cap channel" testId="cap-channel" /></Field>
         <Field label="Monthly cap"><TextInput value={amount} onChange={setAmount} ariaLabel="Monthly cap" testId="cap-amount" mono /></Field>
         <Field label="Currency"><TextInput value={currency} onChange={setCurrency} ariaLabel="Cap currency" testId="cap-currency" mono /></Field>
         <div className="flex items-end"><Button kind="primary" onClick={submitCap} disabled={amount.trim() === '' || capSave.isPending} testId="cap-save">Save cap</Button></div>

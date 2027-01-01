@@ -2,6 +2,21 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-01 · Three rules in plain words, and quiet nights (LW-07)
+- **Why:** the monthly limit, the quiet hours and how often somebody gets an email were set on technical cards (a currency code, "HH:MM", a window in hours). Nobody could see how much of the month was used, and a new shop's reminders could go out at 3 in the morning.
+- **Done (ADR-066):** in the new look, Settings has one row for each rule. It says the rule in one line, and an admin opens it and changes it there. A member reads them.
+- **Monthly limit:** how much is used and left, and how many emails an amount pays for while it is typed, the Turkish or the English way. The sentence on top says when four fifths are used and when the limit is reached, and leads straight to the field.
+- **Quiet at night:** new shops start quiet from 21:00 to 09:00. Shops that exist keep what they have. While it is quiet, Campaigns says when emails go out.
+- **How often:** one, two, three or five emails a week for each person. A rule set by hand before stays.
+- **Found while building it:** an email that waited through the night still went to somebody who had ordered meanwhile ("your basket is waiting" after the order). The gate now looks once more, and also refuses what belongs to an automation that was stopped.
+- **Also found:** a price and a limit in different currencies stopped every email, and nothing said so. It is now among the things that are missing, and saving the limit puts it right.
+- **The page behind** is now called "More settings" and has only what has no row yet: sender name, records, prices, time zone, accounts. The old look keeps everything.
+- **Checked:** server: in the full run on a fresh database 3,898 tests passed and 11 failed, all in two test files; both are repaired and pass (41 of 41). Ten failed because of a step this change adds to the shared test setup. The eleventh counted on 2027 being next year, so since today it would have failed on main as well; it now picks its year itself. Client: 2,575 of 2,576 in the full run; one test of the public homepage ran out of its 30 seconds on a busy computer and passes on its own. All 66 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. Type-checks and release builds are clean. 20 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, a real night with live emails.
+- **Not done:** an email to the admin at four fifths of the limit (LW-09). Limits for SMS and WhatsApp are still on the page behind. What waited through the night leaves all at once from 09:00 on.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-08, where answers go, and the company line under every email.
+
 ## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
 - **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
 - **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
