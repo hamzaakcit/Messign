@@ -2,7 +2,7 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
-## 2027-01-01 · Where answers go, and the company under every email (LW-08)
+## 2027-01-02 · Where answers go, and the company under every email (LW-08)
 - **Why:** an answer to an email went to the address it was sent from, which often nobody reads. And nothing made sure that an email says which company it is from; that was left to whoever wrote the template.
 - **Done (ADR-067):** two more rows in Settings, in the new look. An admin opens and changes them, a member reads them. The old look has one card for both.
 - **Where answers go:** an address somebody reads. If its domain clearly gets no email, the page says so and keeps what was typed. An address on another domain (Gmail, for example) is allowed, and the page says that too.
