@@ -32,6 +32,12 @@ export async function isEngageProductOrg(orgId: string): Promise<boolean> {
   return org.rows[0]?.product === 'engage';
 }
 
+/**
+ * A new shop sends no campaigns and reminders at night until it decides otherwise (ADR-066). It is written here and not as the
+ * column's default, so it is a choice made for a new shop and nothing changes for one that exists.
+ */
+export const NEW_SHOP_SETTINGS = `INSERT INTO engage.tenant_settings (organization_id, quiet_hours_start, quiet_hours_end) VALUES ($1, '21:00', '09:00')`;
+
 export function validateProvisionInput(body: unknown): ProvisionInput {
   const b = (body ?? {}) as Record<string, unknown>;
   const name = typeof b.name === 'string' ? b.name.trim() : '';
@@ -83,7 +89,7 @@ export async function provisionOrganization(client: PoolClient, input: Provision
        VALUES ($1, $2, $3, true, 'active')`,
       [authUserId, input.adminEmail, passwordHash],
     );
-    await client.query('INSERT INTO engage.tenant_settings (organization_id) VALUES ($1)', [orgId]);
+    await client.query(NEW_SHOP_SETTINGS, [orgId]);
     await client.query('COMMIT');
 
     return {

@@ -67,10 +67,13 @@ export async function readinessOn(c: Tx, orgId: string, mode: SendMode, channel:
     problems.push({ code: 'account_mode_mismatch', message: `The ${label} account is in ${accounts[0]!.mode} mode, but sending runs in ${mode} mode.` });
   }
   // The gate blocks every message without a rate card and a monthly budget cap, so a campaign without them would only record blocks.
-  const card = await c.query(`SELECT 1 FROM engage.rate_cards WHERE organization_id = $1 AND channel = $2 AND category = 'marketing' AND effective_from <= now() LIMIT 1`, [orgId, channel]);
-  if (!card.rowCount) problems.push({ code: 'no_rate_card', message: `No ${label} rate card is set up (the cost of a marketing message).` });
-  const cap = await c.query(`SELECT 1 FROM engage.budget_caps WHERE organization_id = $1 AND channel = $2 LIMIT 1`, [orgId, channel]);
-  if (!cap.rowCount) problems.push({ code: 'no_budget_cap', message: `No monthly ${label} budget cap is set up.` });
+  const cards = (await c.query<{ currency: string }>(
+    `SELECT DISTINCT ON (route) currency FROM engage.rate_cards WHERE organization_id = $1 AND channel = $2 AND category = 'marketing' AND effective_from <= now()
+      ORDER BY route, effective_from DESC, created_at DESC`, [orgId, channel])).rows;
+  if (!cards.length) problems.push({ code: 'no_rate_card', message: `No ${label} rate card is set up (the cost of a marketing message).` });
+  const cap = (await c.query<{ currency: string }>(`SELECT currency FROM engage.budget_caps WHERE organization_id = $1 AND channel = $2 LIMIT 1`, [orgId, channel])).rows[0];
+  if (!cap) problems.push({ code: 'no_budget_cap', message: `No monthly ${label} budget cap is set up.` });
+  else if (cards.length && !cards.some((r) => r.currency === cap.currency)) problems.push({ code: 'currency_mismatch', message: `The ${label} price and the monthly budget cap use different currencies.` });
   // A marketing email without a working unsubscribe link must not be created, so without the public origins no message can be.
   // A WhatsApp template carries no link: the customer stops with a reply or WhatsApp's own option.
   const links = channel === 'email' ? unsubscribeConfigProblems() : [];

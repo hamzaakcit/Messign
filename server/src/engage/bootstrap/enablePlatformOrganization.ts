@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { NEW_SHOP_SETTINGS } from './provisionOrganization.js';
 
 /**
  * The platform organization may use engage as well as the Company-OS modules (ADR-016, one Lucy page for both). An
@@ -49,7 +50,7 @@ export async function setPlatformEngage(client: PoolClient, on: boolean): Promis
     const product = on ? 'all' : 'workspace';
     const changed = org.product !== product;
     if (changed) await client.query('UPDATE organizations SET product = $2 WHERE id = $1', [org.id, product]);
-    if (on) await client.query('INSERT INTO engage.tenant_settings (organization_id) VALUES ($1) ON CONFLICT DO NOTHING', [org.id]);
+    if (on) await client.query(`${NEW_SHOP_SETTINGS} ON CONFLICT DO NOTHING`, [org.id]);
     await client.query('COMMIT');
     return { organizationId: org.id, slug, product, changed };
   } catch (err) {

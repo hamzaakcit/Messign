@@ -38,6 +38,12 @@ describe.skipIf(!adminUrl)('engage provisioning and auth (real Postgres)', () =>
     }
   });
 
+  it('a new shop is quiet at night, and sending is off (ADR-066)', async () => {
+    const t = await f.provisionTenant('Newshop', { asNew: true });
+    const s = await f.admin.query('SELECT send_enabled, quiet_hours_start::text AS s, quiet_hours_end::text AS e, frequency_cap_max AS n, frequency_cap_window_hours AS h FROM engage.tenant_settings WHERE organization_id = $1', [t.organization.id]);
+    expect(s.rows[0]).toEqual({ send_enabled: false, s: '21:00:00', e: '09:00:00', n: 3, h: 168 });
+  });
+
   it('rolls back completely on a duplicate slug', async () => {
     const email = `dup@dup-${f.suffix}.example.com`;
     const client = await f.admin.connect();

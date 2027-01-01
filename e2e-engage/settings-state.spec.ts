@@ -101,7 +101,7 @@ test('each connection opens at the side and gives the focus back; the pages behi
     await expect(page.getByTestId('connection-panel')).toHaveCount(0);
     await expect(page.getByTestId(`connection-${id}`)).toBeFocused();
   }
-  for (const [row, name] of [['settings-rules', 'Rules and costs'], ['settings-website', 'Your website']]) {
+  for (const [row, name] of [['settings-rules', 'More settings'], ['settings-website', 'Your website']]) {
     await page.getByTestId(row).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
     await page.getByRole('link', { name: 'Settings' }).first().click();
@@ -119,6 +119,10 @@ test('each connection opens at the side and gives the focus back; the pages behi
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 const GOOD = {
   sending: 'on', stopped: null, sendMode: 'live', missing: [], waiting: { email: 0, other: 0 }, whatsapp: false,
+  rules: {
+    limit: { capMinor: 150_000, spentMinor: 22_400, currency: 'TRY', reached: false, renewsOn: '2027-02-01' }, price: { unitMinor: 5, currency: 'TRY' },
+    quiet: { start: '21:00', end: '09:00', now: false }, often: { max: 3, windowHours: 168 }, timezone: 'Europe/Istanbul',
+  },
   connections: {
     website: { state: 'ok', sites: [{ id: 'w1', origin: 'https://www.aureaskin.example', state: 'ok', reason: null, proof: null, lastVisitAt: ago(4) }] },
     store: { state: 'ok', reason: null, lastOrderAt: ago(11), lastCartAt: ago(14) },

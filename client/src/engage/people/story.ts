@@ -19,10 +19,11 @@ const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
 // ---------------------------------------------------------------------------------------------------- why not
 
 /** Reasons that lie with the person come first: they are the answer even when the shop's setup was not complete either. */
-const ABOUT_THE_PERSON = ['suppressed', 'no_consent', 'no_recipient', 'frequency_cap'];
+const ABOUT_THE_PERSON = ['no_longer_needed', 'suppressed', 'no_consent', 'no_recipient', 'frequency_cap'];
 const WHY: Record<string, string> = {
   frequency_cap: 'They had just got other messages from you',
   expired: 'It was too late for it by then',
+  journey_stopped: 'You had stopped this automatic message',
   budget_exceeded: 'Your spending limit for the month was reached',
   not_allowlisted: 'Sending was in test mode, and this address was not on the test list',
   sender_identity_mismatch: 'Your sender name was not the same everywhere',
@@ -55,6 +56,7 @@ export function whyNot(t: CustomerTrail, m: TrailMessage): string {
   const d: TrailDecision | undefined = last(m.decisions);
   const codes = d ? [d.code, ...d.reasons.map((r) => r.code ?? '')] : [m.errorCode ?? ''];
   const code = ABOUT_THE_PERSON.find((c) => codes.includes(c)) ?? codes[0]!;
+  if (code === 'no_longer_needed') return d?.reasons.some((r) => r.code === code && r.event === 'order_completed') ? 'They had already ordered by then' : 'It was not needed any more by then';
   if (code === 'suppressed') return blockedWhy(t, m);
   if (code === 'no_consent') return `They had ${d?.consentInForce?.status === 'revoked' ? 'said no' : 'not said yes'} to ${channel(m.channel).to}`;
   if (code === 'no_recipient') return m.channel === 'email' ? 'There was no email address' : 'There was no phone number';
