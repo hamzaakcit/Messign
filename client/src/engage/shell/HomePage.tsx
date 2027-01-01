@@ -3,6 +3,7 @@ import { Clock, FileText, Mail, MousePointerClick, PenLine, type LucideIcon } fr
 import { ROUTES } from '@/lib/routes';
 import { useAuthStore } from '@/stores/authStore';
 import type { Panel, Tab } from '../engageWorkspace';
+import { HoldNotice } from './HoldNotice';
 import { LwButton, Notice, PageHead } from './parts';
 
 /**
@@ -14,8 +15,8 @@ function greeting(hour: number): string {
   return hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-export function HomePage({ isAdmin, attention, go, show }: {
-  isAdmin: boolean; attention: number; go: (tab: Tab) => void; show: (tab: Tab, panel: Panel) => void;
+export function HomePage({ isAdmin, held, attention, go, show }: {
+  isAdmin: boolean; held: boolean; attention: number; go: (tab: Tab) => void; show: (tab: Tab, panel: Panel) => void;
 }): JSX.Element {
   const navigate = useNavigate();
   const name = useAuthStore((s) => s.user?.name)?.trim().split(/\s+/)[0];
@@ -25,6 +26,7 @@ export function HomePage({ isAdmin, attention, go, show }: {
     return (
       <>
         <PageHead title={title} text="You can look at everything your shop makes." />
+        <HoldNotice isAdmin={false} go={go} />
         <Notice action={<div className="lw-row"><LwButton onClick={() => go('campaigns')}>Open Campaigns</LwButton><LwButton onClick={() => go('customers')}>Open Customers</LwButton></div>}>
           Only an admin of your shop can make, change and send things.
         </Notice>
@@ -42,7 +44,8 @@ export function HomePage({ isAdmin, attention, go, show }: {
   return (
     <>
       <PageHead title={title} text="What do you want to make?" />
-      {attention > 0 && (
+      <HoldNotice isAdmin go={go} />
+      {!held && attention > 0 && (
         <Notice testId="home-attention" action={<LwButton onClick={() => go('settings')}>Open Settings</LwButton>}>
           {attention === 1 ? 'One thing needs your attention.' : `${attention} things need your attention.`}
         </Notice>

@@ -35,7 +35,7 @@ export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'tem
  * Places that only the new frame has (ADR-062): the parts of the website section, each on the page it belongs to, and its
  * own screens.
  */
-export type FramePlace = 'customers-add' | 'site-popups' | 'site-results' | 'site-setup' | 'brand' | 'account' | 'offers';
+export type FramePlace = 'customers-add' | 'site-popups' | 'site-results' | 'site-setup' | 'settings-rules' | 'brand' | 'account' | 'offers';
 /** `lucy` is the Company-OS chat on the Lucy page, and the first page in the new frame. */
 export type Tab = 'lucy' | Section | FramePlace;
 export type Panel =
@@ -204,7 +204,7 @@ export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace })
   if (tab === 'templates') return <TemplatesSection onOpen={(id) => open({ kind: 'template', id })} onNew={() => open({ kind: 'template-new' })} onDrafts={() => open({ kind: 'copy-drafts' })} />;
   if (tab === 'lucy-messages' && workspace.isAdmin) return <LucyMessagesView key={userId} />;
   if (tab === 'website' && workspace.isAdmin) return <WebsiteSection onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} />;
-  if (tab === 'settings' && workspace.isAdmin) return <SettingsSection />;
+  if ((tab === 'settings' || tab === 'settings-rules') && workspace.isAdmin) return <SettingsSection />;
   if (tab in WEBSITE_PARTS && workspace.isAdmin) {
     const place = tab as keyof typeof WEBSITE_PARTS;
     return (

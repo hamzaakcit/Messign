@@ -373,7 +373,7 @@ describe('needs attention', () => {
     expect(lost).toHaveTextContent('Email domain no longer authenticated');
     expect(lost).toHaveTextContent('shop.example');
     expect(lost).toHaveTextContent('there is no DMARC record and there is no SPF record');
-    expect(lost).toHaveTextContent('Live email sending is blocked');
+    expect(lost).toHaveTextContent('Live emails wait until the records are back');
     expect(within(card).getByTestId('attention-iys_sync')).toHaveTextContent('2 opt-outs have waited over a day to be reported to İYS');
     expect(within(card).getAllByRole('listitem').map((li) => li.getAttribute('data-testid'))).toEqual(['attention-email_domain_lost', 'attention-iys_sync']);
   });

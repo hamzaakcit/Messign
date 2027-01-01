@@ -18,7 +18,7 @@ const PROOF_REASONS: Record<string, string> = {
   blocked_address: 'the domain points to a private address', rebinding: 'the address of the domain changed during the check',
   redirect: 'the file address redirects somewhere else', too_large: 'the file holds more than the code', http_404: 'the file is gone',
 };
-const proofReason = (code: string): string => PROOF_REASONS[code] ?? (code.startsWith('http_') ? `the site answered with error ${code.slice(5)}` : 'the check did not pass');
+export const proofReason = (code: string): string => PROOF_REASONS[code] ?? (code.startsWith('http_') ? `the site answered with error ${code.slice(5)}` : 'the check did not pass');
 
 function websiteText(d: Record<string, unknown>): { title: string; detail: string } {
   const site = typeof d.origin === 'string' ? d.origin.replace(/^https?:\/\//, '') : 'your website';
@@ -87,7 +87,7 @@ function opsAlertText(item: AttentionItem): { title: string; detail: string } | 
         const status = x.status === null || x.status === undefined ? 'not seen at Meta' : (META_STATUS_TEXT[String(x.status)] ?? String(x.status)).toLowerCase();
         return `${String(x.metaName)} (${status}${x.quality === 'RED' ? ', quality red' : ''})`;
       });
-      return { title: 'A WhatsApp template in use is stopped at Meta', detail: `${list.join(', ')}. Messages from a paused, disabled or rejected template are refused before they reach Meta, so journeys and campaigns that use it send nothing on WhatsApp. Fix or replace it in WhatsApp Manager; see the WhatsApp card below.` };
+      return { title: 'A WhatsApp template in use is stopped at Meta', detail: `${list.join(', ')}. Messages from a paused, disabled or rejected template are refused before they reach Meta, so journeys and campaigns that use it send nothing on WhatsApp. Fix or replace it in WhatsApp Manager.` };
     }
     case 'whatsapp_template_check_failing':
       return { title: 'The WhatsApp template check is failing', detail: `It failed ${num(d.failures)} times in a row. ${CHECK_ERROR_TEXT[String(d.code)] ?? `Meta answered ${String(d.code)}.`} Until it works, a template Meta pauses is only noticed through the webhook.` };
@@ -105,7 +105,7 @@ export function attentionText(item: AttentionItem): { title: string; detail: str
     const reasons = (Array.isArray(d.reasons) ? d.reasons : []).map((r) => REASONS[String(r)] ?? String(r));
     return {
       title: 'Email domain no longer authenticated',
-      detail: `The scheduled check of ${String(d.domain ?? 'your sending domain')} found that ${reasons.length ? reasons.join(' and ') : 'a record is missing'}. Live email sending is blocked until the records are back. Publish them, then press "Check now" under Email domain.`,
+      detail: `The scheduled check of ${String(d.domain ?? 'your sending domain')} found that ${reasons.length ? reasons.join(' and ') : 'a record is missing'}. Live emails wait until the records are back; one that waits for more than a day is not sent. Publish them, then press "Check now" under Email domain.`,
     };
   }
   const parts: string[] = [];

@@ -5,13 +5,17 @@ import type { Tab } from '../engageWorkspace';
 export type PageId = 'lucy' | 'campaigns' | 'customers' | 'results' | 'brand' | 'settings';
 
 /** `behind` is a page that a button opens: it is not in the switch and has a way back instead. */
-export interface View { tab: Tab; label: string; adminOnly?: boolean; behind?: Tab }
+/** `quiet` has an address, but no place in the switch. */
+export interface View { tab: Tab; label: string; text?: string; adminOnly?: boolean; behind?: Tab; quiet?: boolean }
 export interface PlacePage { id: PageId; label: string; icon: LucideIcon; text: string; views: View[] }
 
 export const PAGES: readonly PlacePage[] = [
   {
     id: 'lucy', label: 'Lucy', icon: Sparkles, text: '',
-    views: [{ tab: 'lucy', label: 'Home' }, { tab: 'lucy-messages', label: 'Write with Lucy', adminOnly: true, behind: 'lucy' }],
+    views: [
+      { tab: 'lucy', label: 'Home' },
+      { tab: 'lucy-messages', label: 'Write with Lucy', adminOnly: true, behind: 'lucy', text: 'One message for email, SMS and WhatsApp. Lucy writes a draft for each, you change it and copy it. Nothing is sent from here.' },
+    ],
   },
   {
     id: 'campaigns', label: 'Campaigns', icon: Send, text: 'Everything you make, and how it is doing.',
@@ -35,18 +39,19 @@ export const PAGES: readonly PlacePage[] = [
     views: [{ tab: 'brand', label: 'Look', adminOnly: true }],
   },
   {
-    id: 'settings', label: 'Settings', icon: Settings2, text: 'What Messign is connected to, and the rules it follows.',
+    id: 'settings', label: 'Settings', icon: Settings2, text: 'What I am connected to, and the rules I follow.',
     views: [
-      { tab: 'settings', label: 'Sending', adminOnly: true },
-      { tab: 'site-setup', label: 'Your website', adminOnly: true },
-      { tab: 'account', label: 'You' },
+      { tab: 'settings', label: 'Settings' },
+      { tab: 'account', label: 'You', quiet: true },
+      { tab: 'settings-rules', label: 'Rules and costs', adminOnly: true, behind: 'settings', text: 'These rules hold for every message, whoever makes it.' },
+      { tab: 'site-setup', label: 'Your website', adminOnly: true, behind: 'settings', text: 'The address, the code for your pages, and what visitors are asked.' },
     ],
   },
 ];
 
 export const pageOf = (tab: Tab): PlacePage | null => PAGES.find((p) => p.views.some((v) => v.tab === tab)) ?? null;
 /** The parts in the switch of a page. */
-export const viewsFor = (page: PlacePage, isAdmin: boolean): View[] => page.views.filter((v) => !v.behind && (isAdmin || !v.adminOnly));
+export const viewsFor = (page: PlacePage, isAdmin: boolean): View[] => page.views.filter((v) => !v.behind && !v.quiet && (isAdmin || !v.adminOnly));
 /** Where the menu item leads: the first part this person may see, or the page itself, which then says who can. */
 export const firstTab = (page: PlacePage, isAdmin: boolean): Tab => (viewsFor(page, isAdmin)[0] ?? page.views[0]!).tab;
 
