@@ -114,6 +114,7 @@ const rules = {
 };
 const GOOD = {
   sending: 'on', stopped: null, sendMode: 'live', missing: [], waiting: { email: 0, other: 0 }, whatsapp: false, rules,
+  sender: { replyTo: 'hello@aureaskin.example', company: { kind: 'company', name: 'Auréa Kozmetik Ticaret A.Ş.', number: '0265017991000011', address: null } },
   connections: {
     website: { state: 'ok', sites: [{ id: 'w1', origin: 'https://www.aureaskin.example', state: 'ok', reason: null, proof: null, lastVisitAt: ago(4) }] },
     store: { state: 'ok', reason: null, lastOrderAt: ago(11), lastCartAt: ago(14) },

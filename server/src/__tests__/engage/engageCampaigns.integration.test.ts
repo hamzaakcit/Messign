@@ -232,7 +232,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const live = await tenant();
     const idsLive = await content(live);
     const r4 = await withMode('live', () => app.http('/campaigns', { token: live.admin, body: body(idsLive) }));
-    expect((r4.json.problems as Array<{ code: string }>).map((p) => p.code).sort()).toEqual(['account_mode_mismatch', 'readiness_missing']);
+    expect((r4.json.problems as Array<{ code: string }>).map((p) => p.code).sort()).toEqual(['account_mode_mismatch', 'no_company', 'no_reply_address', 'readiness_missing']);
 
     const two = await tenant();
     await creds.createAccount(two.org, two.userId, { channel: 'email', provider: 'mock', mode: 'test', label: `second-${u()}`, config: {}, secrets: { webhook_secret: `whsec_${u()}` } });

@@ -34,6 +34,12 @@ describe('Unlayer HTML', () => {
     ]);
   });
 
+  it('accepts an "İ" before a style, which is two characters in lower case', () => {
+    const t = parseTemplate({ subject: 's', html: '<html><head><title>İNDİRİM</title><style>p{color:red}</style></head><body><p title="{{first_name}}">{{first_name}}</p></body></html>' });
+    const r = renderTemplate(t, { attributes: { first_name: 'İpek' } });
+    expect(r.ok && r.html).toContain('<p title="İpek">İpek</p>');
+    expect(() => parseTemplate({ subject: 's', html: '<title>İİİ</title><style>p{color:{{x}}}</style>' })).toThrow(/inside <style>/);
+  });
   it('renders it (snapshot of the parts that change)', () => {
     const r = renderTemplate(parseTemplate({ subject: '{{first_name | default: "Merhaba"}}, sepetiniz bekliyor', html: UNLAYER }), {
       attributes: { first_name: 'Ayşe' },

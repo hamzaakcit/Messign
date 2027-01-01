@@ -1,6 +1,7 @@
 import { withEngageTenant } from '../db.js';
 import { buildUnsubscribeLinks } from '../unsubscribe.js';
 import { createMessageOn, MessageInputError, type MessageRow } from '../messaging/messages.js';
+import { SENDER_DETAILS_COLS, senderDetailsOf, withSenderDetails, type SenderDetails, type SenderDetailsRow } from '../messaging/senderDetails.js';
 import { parseTemplate, renderTemplate, TemplateSyntaxError, type RenderIssue, type VariableRef } from './render.js';
 
 /**
@@ -141,6 +142,11 @@ async function loadVersion(c: Tx, orgId: string, templateId: string, version?: n
   return toVersion(r.rows[0]);
 }
 
+/** What the shop says about itself, as it is written into every email (LW-08). Read inside the caller's transaction. */
+async function senderDetailsOn(c: Tx, orgId: string): Promise<SenderDetails> {
+  return senderDetailsOf((await c.query<SenderDetailsRow>(`SELECT ${SENDER_DETAILS_COLS} FROM engage.tenant_settings s WHERE s.organization_id = $1`, [orgId])).rows[0]);
+}
+
 /** The tenant's sender name, or null when it has not been set. Read inside the caller's transaction. */
 export async function senderNameOn(c: Tx, orgId: string): Promise<string | null> {
   const r = await c.query<{ sender_name: string | null }>(`SELECT sender_name FROM engage.tenant_settings WHERE organization_id = $1`, [orgId]);
@@ -181,9 +187,11 @@ export async function previewTemplate(orgId: string, templateId: string, input: 
     const r = renderTemplate(parseTemplate({ subject: v.subject, html: v.html, text: v.text }), {
       attributes, payload, system: { unsubscribe_url: PREVIEW_UNSUBSCRIBE_URL, ...(sender ? { sender_name: sender } : {}) },
     });
-    return r.ok
-      ? { version: v.version, subject: r.subject, html: r.html, text: r.text, errors: [], variables: v.variables }
-      : { version: v.version, subject: null, html: null, text: null, errors: r.errors, variables: v.variables };
+    if (r.ok) {
+      const { html, text } = withSenderDetails({ html: r.html, text: r.text }, await senderDetailsOn(c, orgId)) as { html: string | null; text: string | null };
+      return { version: v.version, subject: r.subject, html, text, errors: [], variables: v.variables };
+    }
+    return { version: v.version, subject: null, html: null, text: null, errors: r.errors, variables: v.variables };
   });
 }
 

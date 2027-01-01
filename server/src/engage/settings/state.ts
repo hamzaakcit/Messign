@@ -1,6 +1,7 @@
 import { withEngageTenant } from '../db.js';
 import { readinessOn, type ReadinessProblem } from '../campaigns/campaigns.js';
 import { iysSlaReport } from '../iys/report.js';
+import { SENDER_DETAILS_COLS, senderDetailsOf, type SenderDetails, type SenderDetailsRow } from '../messaging/senderDetails.js';
 import { currentSendMode, emailDomainProven, priceOn, spentThisMonth, type SendMode } from '../messaging/gate.js';
 import { verificationOpen } from '../website/audience.js';
 import { processWebsiteEnvironment } from '../website/environment.js';
@@ -34,6 +35,8 @@ export interface StateView {
   /** Messages that could leave now and are not too old yet. At most WAITING_MAX + 1 are counted. */
   waiting: { email: number; other: number };
   whatsapp: boolean;
+  /** Where answers go and who an email is from (LW-08). It stands in every email, so everybody may see it. */
+  sender: SenderDetails;
   rules: {
     /** In minor units. `reached`: the next campaign email does not fit any more. `renewsOn`: the first day of the next month, in the shop's time zone. */
     limit: { capMinor: number; spentMinor: number; currency: string; reached: boolean; renewsOn: string } | null;
@@ -172,10 +175,10 @@ export async function getState(orgId: string, userId: string, now: Date = new Da
   const sendMode = currentSendMode();
   const s = await withEngageTenant(orgId, async (c) => {
     const accounts = (await c.query<{ channel: string; config: Record<string, unknown> }>(`SELECT channel, config FROM engage.channel_accounts WHERE organization_id = $1 AND status = 'active'`, [orgId])).rows;
-    const senderName = (await c.query<{ sender_name: string | null }>('SELECT sender_name FROM engage.tenant_settings WHERE organization_id = $1', [orgId])).rows[0]?.sender_name ?? null;
+    const own = (await c.query<{ sender_name: string | null } & SenderDetailsRow>(`SELECT s.sender_name, ${SENDER_DETAILS_COLS} FROM engage.tenant_settings s WHERE s.organization_id = $1`, [orgId])).rows[0];
     const email = accounts.find((a) => a.channel === 'email')?.config;
     return {
-      channels: accounts.map((a) => a.channel), sender: { from: typeof email?.from_address === 'string' ? email.from_address : null, senderName }, ...await sendingOn(c, orgId, userId),
+      channels: accounts.map((a) => a.channel), from: { from: typeof email?.from_address === 'string' ? email.from_address : null, senderName: own?.sender_name ?? null }, sender: senderDetailsOf(own), ...await sendingOn(c, orgId, userId),
       rules: await rulesOn(c, orgId, email, now),
       missing: (await readinessOn(c, orgId, sendMode)).problems.filter((p) => p.code !== 'tenant_send_disabled' && p.code !== 'send_mode_off'),
       waiting: await waitingOn(c, orgId), proven: await emailDomainProven(c, orgId, now),
@@ -184,9 +187,9 @@ export async function getState(orgId: string, userId: string, now: Date = new Da
   });
   const iys = s.channels.includes('iys') ? await iysSlaReport(orgId, now) : null;
   return {
-    sending: s.sending, stopped: s.stopped, sendMode, missing: s.missing, waiting: s.waiting, whatsapp: s.channels.includes('whatsapp'), rules: s.rules,
+    sending: s.sending, stopped: s.stopped, sendMode, missing: s.missing, waiting: s.waiting, whatsapp: s.channels.includes('whatsapp'), sender: s.sender, rules: s.rules,
     connections: {
-      website: s.website, store: s.store, email: await emailState(orgId, s.sender, s.proven),
+      website: s.website, store: s.store, email: await emailState(orgId, s.from, s.proven),
       iys: !iys ? { state: 'none', lastPullAt: null, data: null } : {
         state: iys.health === 'ok' ? 'ok' : iys.health === 'critical' ? 'bad' : 'wait', lastPullAt: iys.pull.lastPullAt,
         data: { pullStatus: iys.pull.status, pullErrorCode: iys.pull.lastErrorCode, late: iys.push.late, atRisk: iys.push.atRisk, breached: iys.push.breached, failed: iys.push.failed, deadlineMissed: iys.push.deadlineMissed },

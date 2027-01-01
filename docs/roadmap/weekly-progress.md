@@ -2,6 +2,22 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-01 · Where answers go, and the company under every email (LW-08)
+- **Why:** an answer to an email went to the address it was sent from, which often nobody reads. And nothing made sure that an email says which company it is from; that was left to whoever wrote the template.
+- **Done (ADR-067):** two more rows in Settings, in the new look. An admin opens and changes them, a member reads them. The old look has one card for both.
+- **Where answers go:** an address somebody reads. If its domain clearly gets no email, the page says so and keeps what was typed. An address on another domain (Gmail, for example) is allowed, and the page says that too.
+- **At the bottom of every email:** the company with its registered name and MERSIS number, or a sole trader with name and tax or identity number, and an address if wanted. The page shows what people will see while it is typed. A number whose check digits do not fit is doubted, never refused.
+- **Every email gets them from the server** when it is made: campaigns, automations, the Studio, imported templates. The preview of a template shows the same. An email that already has them in its own footer does not get them twice.
+- **Live campaign emails without them are refused,** and sending cannot be turned on in live mode until both are set. What a customer waits for, such as an order confirmation, is not held up by this.
+- **The log** says that they changed and who did it, never to what: a sole trader's are personal.
+- **Found while building it:** a template with a capital "İ" in front of its styles, for example in the title, could not be saved ("a variable inside <style> is not allowed"). Fixed, with a test.
+- **Found while looking at the pictures:** in the long form the message about a wrong field stood at the very end, out of sight on a phone. It now stands right under the field, for the monthly limit as well.
+- **Checked:** server: in the full run on fresh databases 3,928 tests passed and five failed. Two ran out of their 15 seconds on a busy computer and pass on their own. Three need last month's table, which a new database does not have early in a month; they fail on main in the same way and pass with the test setup of hamzaakcit/Messign#280. Client: all 2,598. All 71 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check; the lines at the bottom were changed a little after that, and the 10 of Settings were run again. Type-checks and release builds are clean. 27 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, a real answer to a real email through Amazon SES. The numbers are not looked up in the trade registry.
+- **Not done:** the MERSIS number in SMS, which has to be settled before SMS goes live.
+- **Owner step:** migration 185, before this is merged.
+- **Next:** LW-09, what changed and who did it, and an email to the admin when something stops.
+
 ## 2027-01-01 · Website events of a month without a table are stored
 - **Why:** the public events endpoint accepts an event of up to 400 days ago, but only the hourly job makes months, for the next two days. One event of an older month got a 500, and every other event of the request was lost with it. Our script sends the browser's clock and keeps nothing between pages, so this happens to a browser whose clock is wrong, and on a newly set up database early in a month.
 - **Done:** when an event cannot be stored because its month is missing, the request is undone, the month is made, and the request runs once more. An ordinary request costs nothing extra.

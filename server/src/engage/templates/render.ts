@@ -63,6 +63,12 @@ function findTokens(source: string, part: string): Array<{ start: number; end: n
 }
 
 const startsWithIgnoreCase = (s: string, at: number, word: string) => s.slice(at, at + word.length).toLowerCase() === word;
+/** Not html.toLowerCase().indexOf(...): "İ" becomes two characters in lower case, so every position after one would be off. */
+function closingTag(html: string, tag: string, from: number): number {
+  const re = new RegExp(`</${tag}`, 'gi');
+  re.lastIndex = from;
+  return re.exec(html)?.index ?? -1;
+}
 const isTagNameChar = (ch: string) => /[A-Za-z0-9:-]/.test(ch);
 const isSpace = (ch: string) => ch === ' ' || ch === '\n' || ch === '\t' || ch === '\r' || ch === '\f';
 
@@ -157,7 +163,7 @@ function classifyHtml(html: string, tokens: Array<{ start: number; end: number; 
         state = 'data'; i = next; continue;
       }
       case 'raw': {
-        const close = html.toLowerCase().indexOf(`</${rawTag}`, i);
+        const close = closingTag(html, rawTag, i);
         const next = close < 0 ? html.length : close;
         for (const t of tokens) if (t.start >= i && t.start < next) invalid(`<${rawTag}>`);
         i = next;

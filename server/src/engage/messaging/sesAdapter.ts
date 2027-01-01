@@ -175,9 +175,12 @@ export function createSesAdapter(deps: Partial<SesDeps> = {}): ChannelAdapter {
       const listHeaders = /^https:\/\/[^\s<>]+$/.test(oneClick)
         ? [{ Name: 'List-Unsubscribe', Value: `<${oneClick}>` }, { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' }]
         : [];
+      // Where answers go (LW-08). Without one, mail programs answer the address the email came from.
+      const replyTo = typeof req.content.reply_to === 'string' && EMAIL_RE.test(req.content.reply_to) ? req.content.reply_to : null;
       const body = JSON.stringify({
         FromEmailAddress: cfg.from,
         Destination: { ToAddresses: [req.to] },
+        ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
         Content: { Simple: {
           Subject: { Data: subject, Charset: 'UTF-8' },
           Body: { ...(html ? { Html: { Data: html, Charset: 'UTF-8' } } : {}), ...(text ? { Text: { Data: text, Charset: 'UTF-8' } } : {}) },

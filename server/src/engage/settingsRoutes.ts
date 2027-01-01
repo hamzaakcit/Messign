@@ -9,6 +9,7 @@ import { EmailDomainError, getEmailDomain, runEmailDomainCheck } from './setting
 import { listAccounts } from './credentials.js';
 import { checkConnection } from './iys/connection.js';
 import { iysSlaReport } from './iys/report.js';
+import { setCompany, setReplyTo } from './settings/senderDetails.js';
 import { getState } from './settings/state.js';
 import { attentionWithAlerts, getDeliveryHealth } from './ops/health.js';
 import { listAudit, verifyAuditChain } from './audit.js';
@@ -79,6 +80,24 @@ settingsRouter.put('/sender', requireEngageUser, requireEngageAdmin, async (req,
   try {
     const u = req.engageUser!;
     await setSenderName(u.organizationId, u.userId, body(req.body).senderName);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getTenantSettings(u.organizationId));
+  } catch (err) { fail(res, err); }
+});
+
+settingsRouter.put('/reply', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    await setReplyTo(u.organizationId, u.userId, body(req.body).replyTo);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getTenantSettings(u.organizationId));
+  } catch (err) { fail(res, err); }
+});
+
+settingsRouter.put('/company', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    await setCompany(u.organizationId, u.userId, body(req.body).company);
     res.setHeader('Cache-Control', 'no-store');
     res.json(await getTenantSettings(u.organizationId));
   } catch (err) { fail(res, err); }

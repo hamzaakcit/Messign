@@ -55,6 +55,16 @@ describe('SES send', () => {
   const okFetch = () => vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(JSON.stringify({ MessageId: '0100018f-abc' }), { status: 200 }));
   const req = { idempotencyKey: 'k', channel: 'email' as const, to: 'reader@example.com', content: { subject: 'Merhaba', html: '<p>Hi</p>', text: 'Hi' } };
 
+  it('says where answers go, and leaves out what is not one address', async () => {
+    const sent = async (reply_to: unknown): Promise<Record<string, unknown>> => {
+      const f = okFetch();
+      await createSesAdapter({ fetch: f as unknown as typeof fetch }).send({ ...req, content: { ...req.content, reply_to } }, account());
+      return JSON.parse(f.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    };
+    expect((await sent('merhaba@demo.example.com')).ReplyToAddresses).toEqual(['merhaba@demo.example.com']);
+    for (const v of [undefined, '', 5, 'not an address', 'a@b.example, c@d.example', '"x" <a@b.example>']) expect(await sent(v), String(v)).not.toHaveProperty('ReplyToAddresses');
+  });
+
   it('posts a signed SendEmail v2 request and returns the SES MessageId', async () => {
     const f = okFetch();
     const ses = createSesAdapter({ fetch: f as unknown as typeof fetch, now: () => new Date('2026-11-08T10:00:00Z') });

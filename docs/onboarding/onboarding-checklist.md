@@ -43,6 +43,9 @@ column is the exact problem code (`readinessOn` in `server/src/engage/campaigns/
 | `no_rate_card` | No marketing rate card (the cost of one message) | Settings > Budget caps and rates | Tenant admin |
 | `no_budget_cap` | No monthly budget cap for the channel | Settings > Budget caps and rates | Tenant admin |
 | `public_links_missing` | `ENGAGE_PUBLIC_APP_URL` or `ENGAGE_PUBLIC_API_URL` is not an https URL on the server, so unsubscribe links cannot be built | Operator sets both variables in Railway | Messign operator |
+| `no_company` | Live mode only: the company details that stand at the bottom of every email are not set | Settings > At the bottom of every email: trade name and MERSIS number, or for a sole trader name and tax or T.C. identity number **[LC]** | Tenant admin |
+| `no_reply_address` | Live mode only: nobody said where answers to an email go | Settings > Where answers go: an address somebody reads | Tenant admin |
+| `company_missing` | Live mode only: a campaign email does not carry the two above, for example because it was made before they were set. It is denied. Not shown by the readiness check: it appears as a gate denial | Set both, then make the email again | Tenant admin |
 | `readiness_missing` | Live mode only: one of the items in section A is not recorded for the channel | Record it (section A) | Tenant admin |
 | `sender_identity_mismatch` | The email account's From name differs from the sender name in Settings. Every message is denied. Not shown by the readiness check: it appears as a gate denial and as an attention item | Make them the same text. The sender name: Settings > Sender name. The From name: the account's `from_name` setting, changed by rotating the account (`POST /api/engage/channel-accounts/:id/rotate` with `config.from_name`, or a new `engage:add-account --config from_name=...`). No sender name set, or no From name on the account, is not a mismatch | Tenant admin and operator |
 <!-- setup-codes:end -->
@@ -69,6 +72,7 @@ date; the rest is the same day.
 | 1 | Processor agreement signed (kit part 1) **[LC]**; hosting and transfer position confirmed **[LC]** (pilot gates 1 and 2) | Signed copy stored; `dpa_signed` recorded for each channel to be used |
 | 2 | Create the tenant: `npm run engage:provision` (operator terminal). The admin changes the one-time password at first login | The admin signs in at `https://<app host>/login`, opens **Marketing** and sees the **Settings** tab |
 | 3 | Settings > Sender name: the name customers know the shop by | Saved; the card no longer says "Not set" |
+| 3a | Settings > Where answers go, and At the bottom of every email: an address somebody reads, and the company details | Both rows show what was entered; a preview of a template ends with these lines |
 | 4 | Email: DNS records on the sending subdomain, ESP account, `engage:add-account` with `from_name` **equal to the sender name** | Settings > Channel accounts shows one active email account in the right mode |
 | 5 | Settings > Email domain: name the DKIM selectors, run the check | The item `email_domain_authenticated` shows "Checked" |
 | 6 | Settings > Budget caps and rates: a marketing and a transactional rate card and a monthly cap for each channel | The Sending card no longer lists them. The amount is the cost of **one** message in the currency you choose, at least 0.01. An email can cost less than that: enter 0.01, and set the cap knowing that the counted cost is then too high |
