@@ -51,14 +51,17 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
       }
     }
   });
-  // Every monthly event partition of the retention window exists before any test runs. Creating one needs an exclusive
-  // lock on engage.events, which waits for other files' long transactions while every other query on events queues
-  // behind it: under a fully parallel suite that turned into random timeouts far from the cause.
-  // The upper bound matches ensure_event_partition's own accepted window (now() + 2 days, migration 114). A fixture
+  // Every month of the retention window exists before any test runs, for both tables that are kept in months. Creating one
+  // needs an exclusive lock on the table, which waits for other files' long transactions while every other query on it queues
+  // behind: under a fully parallel suite that turned into random timeouts far from the cause. And a test that writes an event
+  // of some days ago must not depend on another file having made last month: early in a month, a fresh database has only this one.
+  // The upper bound matches the functions' own accepted window (now() + 2 days, migrations 114 and 148). A fixture
   // that backdates a "future" event right up to that limit (engageSegments.integration.test.ts) needs next month's
   // partition to already exist near a month boundary; "+1 day" was one day short of that and failed only then.
-  await admin.query(`SELECT engage.ensure_event_partition(GREATEST(m, now() - interval '399 days'))
-                       FROM generate_series(date_trunc('month', now() - interval '399 days'), now() + interval '2 days', interval '1 month') AS m`);
+  for (const ensure of ['ensure_event_partition', 'ensure_website_event_partition']) {
+    await admin.query(`SELECT engage.${ensure}(GREATEST(m, now() - interval '399 days'))
+                         FROM generate_series(date_trunc('month', now() - interval '399 days'), now() + interval '2 days', interval '1 month') AS m`);
+  }
 
   const u = new URL(adminUrl!);
   u.username = 'messign_engage';
@@ -130,16 +133,23 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
 }
 
 /**
- * Deletes test organizations. The delete cascades from organizations into engage.events, while creating an event
- * partition (another test file, at the same moment) locks engage.events and then organizations (the partition's
- * foreign key): opposite orders, so each could wait for the other. Locking engage.events first gives the delete the
- * creator's order. (Not the partition advisory lock: that made every teardown wait for the slowest one.)
+ * For a transaction that deletes organizations: run this first. The delete cascades from organizations into the tables that
+ * are kept in months, while creating a month (another test file, at the same moment) locks such a table and then
+ * organizations (its foreign key): opposite orders, so each could wait for the other. Locking these tables first gives the
+ * delete the creator's order; among themselves they are in the order of ensureUpcomingEventPartitions, which creates months
+ * of both in one transaction. (Not the partition advisory locks: those made every teardown wait for the slowest one.)
+ * A new table kept in months belongs here too; engagePartitions.integration.test.ts fails without it.
  */
+export async function lockMonthlyTables(c: pg.PoolClient): Promise<void> {
+  await c.query('LOCK TABLE engage.events, engage.website_events IN ROW EXCLUSIVE MODE');
+}
+
+/** Deletes test organizations. Every test that deletes one uses this, or lockMonthlyTables in its own transaction. */
 export async function deleteOrganizations(admin: pg.Pool, ids: string[]): Promise<void> {
   const c = await admin.connect();
   try {
     await c.query('BEGIN');
-    await c.query('LOCK TABLE engage.events IN ROW EXCLUSIVE MODE');
+    await lockMonthlyTables(c);
     await c.query('DELETE FROM organizations WHERE id = ANY($1)', [ids]);
     await c.query('COMMIT');
   } catch (err) {

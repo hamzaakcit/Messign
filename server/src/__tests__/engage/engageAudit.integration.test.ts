@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'crypto';
-import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { adminUrl, deleteOrganizations, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 
 interface Row { seq: number; actor: string; action: string; subject_type: string; subject_id: string | null; details: Record<string, unknown>; prev_hash: string; entry_hash: string }
@@ -297,7 +297,7 @@ describe.skipIf(!adminUrl)('engage audit log (real Postgres, HTTP)', () => {
 
     it('is not deleted with the organization row', async () => {
       const t = await tenant();
-      await f.admin.query('DELETE FROM organizations WHERE id = $1', [t.org]).catch(() => undefined); // may be refused by legacy rows; either way the log stays
+      await deleteOrganizations(f.admin, [t.org]).catch(() => undefined); // may be refused by legacy rows; either way the log stays
       expect((await rows(t.org)).length).toBeGreaterThanOrEqual(1);
     });
   });
