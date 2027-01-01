@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
-import { withEngageTenant } from '../db.js';
+import { withEngageScheduler, withEngageTenant } from '../db.js';
 import { followCart } from '../journeys/cartJourney.js';
 import { logInfo } from '../log.js';
 import { verificationOpen } from './audience.js';
@@ -29,7 +29,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const NON_ESSENTIAL: readonly ConsentCategory[] = ['analytics', 'personalization', 'website_marketing'];
 const MAX_BATCH = 20;
 const MAX_PROPERTIES_JSON = 4000;
-const WINDOW_PAST_DAYS = 400;
+/** One day less than the database makes a month for, so that whatever is accepted here can be stored (as in ingest.ts). */
+const WINDOW_PAST_DAYS = 399;
 const WINDOW_FUTURE_DAYS = 2;
 
 interface IncomingEvent {
@@ -165,7 +166,12 @@ async function serveEvents(req: Request, res: Response): Promise<void> {
 
   if (!await allowEventsWriteInstall(site.installationId, res)) return void send(res, codeReply(429, 'Rate limit exceeded', 'rate_limited'));
 
-  const reply = await withEngageTenant(site.organizationId, (c) => recordEvents(c, site, parsed));
+  const record = (): Promise<Reply> => withEngageTenant(site.organizationId, (c) => recordEvents(c, site, parsed));
+  const reply = await record().catch(async (err: unknown) => {
+    if (!monthIsMissing(err)) throw err;
+    await makeMonths(parsed.events); // everything above was rolled back, so nothing is stored or counted twice
+    return record();
+  });
   logInfo('website events', { installationId: site.installationId, result: reply.status === 200 ? 'recorded' : String(reply.body.code ?? 'error') });
   send(res, reply);
 }
@@ -185,6 +191,25 @@ async function installationGate(site: ResolvedSite): Promise<Reply | null> {
     return codeReply(403, 'Domain verification is not current', code);
   }
   return null;
+}
+
+/** An event was to be stored, and its month has no table. A broken CHECK has the same code, but names the table of the month. */
+function monthIsMissing(err: unknown): boolean {
+  const e = err as { code?: string; table?: string };
+  return e.code === '23514' && e.table === 'website_events';
+}
+
+/**
+ * The hourly job (partitions.ts) makes only the coming days, and a browser with a wrong clock sends events of any month. One is
+ * made only when an event that passed every check needs it, and never more than fourteen: the database refuses anything older
+ * than 400 days, and each is made once.
+ * In a transaction of its own, because making a month locks engage.website_events for everybody, then website_installations
+ * and organizations. Held until the request's own transaction ends, that lock would make every website wait for whatever this
+ * request waits for; taken in the middle of it, two requests could wait for each other.
+ */
+async function makeMonths(events: IncomingEvent[]): Promise<void> {
+  await withEngageScheduler((c) => c.query(
+    'SELECT engage.ensure_website_event_partition(at) FROM unnest($1::timestamptz[]) AS at', [events.map((event) => event.occurredAt)]));
 }
 
 /**
