@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-01 · Server tests no longer block each other over a new month of website events
+- **Why:** `engageTablesThatGrow` failed now and then with "deadlock detected" when test files ran side by side. Making a month locks `engage.website_events` and then `organizations`; another file's teardown locked `organizations` first and reached `website_events` later. `engage.events` was already protected against this, `website_events` was not.
+- **Done:** the teardown locks both tables that are kept in months before it deletes a shop, and every engage test that deletes a shop does it this way. A new test fails when a table kept in months is missing there. Only tests changed.
+- **Found while checking:** early in a month, `engageWebsitePushOptIn` passed on a fresh database only when another file had already made last month (it failed alone today). The months of `website_events` are now made before any test, as those of `engage.events` already were.
+- **Checked:** before, the two ways to make a month failed in 10 of 10 tries against the teardown; after, in none of 10. Full server run on fresh databases, in two halves side by side: 3,901 tests passed, no deadlock, one failed (next point). Type-check clean.
+- **Open, blocks CI from today:** "over a whole year of daily runs" in `engageDateTrigger` simulates the year 2027, which has begun. The run of 1 January is now before the journey was switched on. It fails the same way without this change. Proposed as its own task.
+- **Seen in the product, not changed:** (1) a website event of up to 400 days ago is accepted, but nothing makes its month: when that table is missing, the request gets a 500 and its other events are lost too. Proposed as its own task. (2) Deleting a customer while a month of `engage.events` is made can deadlock; the deletion and the order import try again by themselves, an event request gets an error and can be sent again, the hourly job runs again an hour later. The product has no code that deletes a shop; by hand in SQL, lock `engage.events` and `engage.website_events` first.
+- **Owner step:** none. No migration, no new setting.
+
 ## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
 - **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
 - **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
