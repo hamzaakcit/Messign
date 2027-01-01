@@ -65,9 +65,9 @@ function findTokens(source: string, part: string): Array<{ start: number; end: n
 const startsWithIgnoreCase = (s: string, at: number, word: string) => s.slice(at, at + word.length).toLowerCase() === word;
 /** Not html.toLowerCase().indexOf(...): "İ" becomes two characters in lower case, so every position after one would be off. */
 function closingTag(html: string, tag: string, from: number): number {
-  const re = new RegExp(`</${tag}`, 'gi');
-  re.lastIndex = from;
-  return re.exec(html)?.index ?? -1;
+  let at = html.indexOf('</', from);
+  while (at >= 0 && !startsWithIgnoreCase(html, at + 2, tag)) at = html.indexOf('</', at + 2);
+  return at;
 }
 const isTagNameChar = (ch: string) => /[A-Za-z0-9:-]/.test(ch);
 const isSpace = (ch: string) => ch === ' ' || ch === '\n' || ch === '\t' || ch === '\r' || ch === '\f';
