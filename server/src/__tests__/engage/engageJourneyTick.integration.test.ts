@@ -10,10 +10,11 @@ import { drain, TICK_CONCURRENCY, workInLanes, type Lane } from '../../engage/jo
 
 const sleep = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
-/** What happens inside a message step, in the step's transaction: before the message is made, and after. */
+/** What happens inside a message step, in the step's transaction: before the message is made, and after. `enroll`: an event is about to enroll somebody, in its transaction. */
 const hook = vi.hoisted(() => ({
   before: null as null | ((org: string, profileId: string) => Promise<void> | void),
   after: null as null | ((org: string, profileId: string) => Promise<void> | void),
+  enroll: null as null | (() => Promise<void>),
 }));
 vi.mock('../../engage/templates/templates.js', async (load) => {
   const real = await load<typeof import('../../engage/templates/templates.js')>();
@@ -23,6 +24,10 @@ vi.mock('../../engage/templates/templates.js', async (load) => {
     await hook.after?.(org, input.profileId);
     return out;
   }) as typeof real.createTemplatedMessageOn };
+});
+vi.mock('../../engage/journeys/enroll.js', async (load) => {
+  const real = await load<typeof import('../../engage/journeys/enroll.js')>();
+  return { ...real, enroll: (async (...a) => { await hook.enroll?.(); return real.enroll(...a); }) as typeof real.enroll };
 });
 
 describe('lanes', () => {
@@ -119,13 +124,29 @@ describe.skipIf(!adminUrl)('journey tick (real Postgres, non-bypass role)', () =
   const waitUntil = (s: Shop, ids: string[], minutes: number) => sql(s.org, `UPDATE engage.enrollments SET next_run_at = $2 WHERE status = 'active' AND profile_id = ANY($1::uuid[])`, [ids, at(minutes)]);
   const only = (...s: Shop[]) => ({ now, onlyOrganizations: s.map((x) => x.org) });
   /** Everybody whose message step ran, in that order; each step takes `ms`. While `onStep` works, the steps after it wait: a slow machine changes nothing. */
-  function watch(ms = 10, onStep?: (n: number, profileId: string) => Promise<void> | void): { seen: string[]; most: () => number } {
-    const seen: string[] = []; let open = 0; let most = 0; let busy: Promise<void> | void;
+  function watch(ms = 10, onStep?: (n: number, profileId: string) => Promise<void> | void): { seen: string[] } {
+    const seen: string[] = []; let busy: Promise<void> | void;
     hook.before = async (_org, id) => {
-      seen.push(id); most = Math.max(most, ++open);
-      try { await busy; busy = onStep?.(seen.length, id) ?? busy; await busy; await sleep(ms); } finally { open--; }
+      seen.push(id);
+      await busy; busy = onStep?.(seen.length, id) ?? busy; await busy; await sleep(ms);
     };
-    return { seen, most: () => most };
+    return { seen };
+  }
+  /**
+   * Whoever is in a message step, or is about to be enrolled by an event, stays there until the tick has come to a standstill:
+   * no database connection is at work besides theirs, so nobody else is on the way. Then they go on together. So as many meet
+   * as the tick handles at once, no fewer and no more, and how fast the machine is changes nothing.
+   */
+  function meet(): { most: () => number } {
+    const pool = f.engage.getEngagePool();
+    let inside = 0; let most = 0; let still: Promise<void> | null = null;
+    const standstill = async () => { do await sleep(1); while (pool.totalCount - pool.idleCount + pool.waitingCount > inside); };
+    hook.before = hook.enroll = async () => {
+      most = Math.max(most, ++inside);
+      await (still ??= standstill());
+      inside--; still = null;
+    };
+    return { most: () => most };
   }
   const states = async (s: Shop) => Object.fromEntries((await sql(s.org, `SELECT COALESCE(end_reason, status) AS k, count(*)::int AS n FROM engage.enrollments GROUP BY 1`)).rows.map((r) => [r.k, r.n])) as Record<string, number>;
   /** How many messages each customer has. */
@@ -154,16 +175,16 @@ describe.skipIf(!adminUrl)('journey tick (real Postgres, non-bypass role)', () =
     X = await import('../../engage/journeys/dateTrigger.js');
     creds = await import('../../engage/credentials.js');
   }, 90_000);
-  afterEach(() => { hook.before = null; hook.after = null; D.allowDispatching(); });
+  afterEach(() => { hook.before = null; hook.after = null; hook.enroll = null; D.allowDispatching(); });
   afterAll(async () => { vi.restoreAllMocks(); await f?.teardown(); });
 
   describe('a fair share', () => {
     it('several customers at once, never more than allowed, and everybody gets one message', async () => {
       const a = await shop('a'); const b = await shop('b');
       const ids = await campaign(a, 60); const others = await campaign(b, 60);
-      const w = watch();
+      const m = meet();
       expect(await E.runJourneyTick(only(a, b))).toMatchObject({ runs: 120, errors: 0 });
-      expect(w.most()).toBe(TICK_CONCURRENCY); // for all shops together
+      expect(m.most()).toBe(TICK_CONCURRENCY); // for all shops together
       await onceEach(a, ids); await onceEach(b, others);
     }, 60_000);
 
@@ -233,17 +254,17 @@ describe.skipIf(!adminUrl)('journey tick (real Postgres, non-bypass role)', () =
 
     it('a campaign leaves turns for its own shop\'s events, and the events leave turns for the campaign', async () => {
       const a = await shop('a');
-      await campaign(a, 200);
-      await event(a, await people(a, 200), 'cart_updated', 0);
-      watch(5);
-      expect(await E.runJourneyTick({ ...only(a), now: () => at(1) })).toMatchObject({ triggers: 200, enrolled: 200, errors: 0 });
-      // When a hundred of the one kind were through, how many of the other were?
+      await campaign(a, 100);
+      await event(a, await people(a, 100), 'cart_updated', 0);
+      meet();
+      expect(await E.runJourneyTick({ ...only(a), now: () => at(1) })).toMatchObject({ triggers: 100, enrolled: 100, errors: 0 });
+      // When fifty of the one kind were through, how many of the other were? About as many: each has two of the four turns. With one turn in four it would be 24.
       const through = (await sql(a.org,
         `WITH ev AS (SELECT processed_at AS t FROM engage.trigger_outbox), cu AS (SELECT updated_at AS t FROM engage.enrollments WHERE is_bulk)
-         SELECT (SELECT count(*)::int FROM ev WHERE t < (SELECT t FROM cu ORDER BY t OFFSET 99 LIMIT 1)) AS events,
-                (SELECT count(*)::int FROM cu WHERE t < (SELECT t FROM ev ORDER BY t OFFSET 99 LIMIT 1)) AS customers`)).rows[0];
-      expect(through.events).toBeGreaterThan(20);
-      expect(through.customers).toBeGreaterThan(20);
+         SELECT (SELECT count(*)::int FROM ev WHERE t < (SELECT t FROM cu ORDER BY t OFFSET 49 LIMIT 1)) AS events,
+                (SELECT count(*)::int FROM cu WHERE t < (SELECT t FROM ev ORDER BY t OFFSET 49 LIMIT 1)) AS customers`)).rows[0];
+      expect(through.events).toBeGreaterThan(30);
+      expect(through.customers).toBeGreaterThan(30);
     }, 60_000);
 
     it('the events of one customer are handled one after the other, in the order they came in', async () => {
