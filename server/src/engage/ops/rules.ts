@@ -12,6 +12,9 @@ export const SYSTEMIC_DENIALS: ReadonlySet<string> = new Set([
   'budget_exceeded', 'no_budget_cap', 'no_rate_card', 'currency_mismatch', 'content_template_invalid', 'sender_id_invalid',
 ]);
 
+/** Refusals that the shop or its customer wanted (ADR-066): however many there are, nothing is wrong. */
+const WANTED_DENIALS: ReadonlySet<string> = new Set(['no_longer_needed', 'journey_stopped']);
+
 /** A provider refusing our credentials, as the adapters name it. */
 const AUTH_FAILURE = /^(wa_190|ses_(unrecognized_client|invalid_signature|expired_token|access_denied|invalid_client_token|signature_does_not_match|missing_authentication|credentials_missing)[a-z_]*)$/;
 export const isAuthFailure = (code: string): boolean => AUTH_FAILURE.test(code);
@@ -73,7 +76,7 @@ export function evaluateRules(s: Snapshot, t: Thresholds): Condition[] {
     if (SYSTEMIC_DENIALS.has(code)) {
       const severity = pick(d.count, t.denialSystemicWarning, t.denialSystemicCritical);
       if (severity) out.push({ rule: 'gate_denials_systemic', subject: code, severity, data: { code, count: d.count, windowMinutes: t.windowMinutes } });
-    } else if (d.count >= t.denialSpikeMin && d.count >= t.denialSpikeFactor * Math.max(1, d.baseline)) {
+    } else if (!WANTED_DENIALS.has(code) && d.count >= t.denialSpikeMin && d.count >= t.denialSpikeFactor * Math.max(1, d.baseline)) {
       out.push({ rule: 'gate_denials_spike', subject: code, severity: 'warning', data: { code, count: d.count, usual: round(d.baseline, 1), windowMinutes: t.windowMinutes } });
     }
   }

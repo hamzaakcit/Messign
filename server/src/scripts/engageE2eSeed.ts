@@ -57,7 +57,8 @@ async function main(): Promise<void> {
   const J = await import('../engage/journeys/journeys.js');
   const S = await import('../engage/simulator/cartSimulator.js');
   const R = await import('../engage/simulator/runCartSimulation.js');
-  await db.withEngageTenant(org, (c) => c.query(`UPDATE engage.tenant_settings SET send_enabled = true WHERE organization_id = $1`, [org]));
+  // A new shop is quiet at night (ADR-066). Not this one: the tests send emails at any hour.
+  await db.withEngageTenant(org, (c) => c.query(`UPDATE engage.tenant_settings SET send_enabled = true, quiet_hours_start = NULL, quiet_hours_end = NULL WHERE organization_id = $1`, [org]));
   await M.addRateCard(org, { channel: 'email', category: 'marketing', unitCostMinor: 1, currency: 'TRY' });
   await M.setBudgetCap(org, 'email', 1_000_000, 'TRY');
   await creds.createAccount(org, t.admin.userId, { channel: 'email', provider: 'mock', mode: 'test', label: 'Mock sender', config: {}, secrets: { webhook_secret: `whsec_${suffix}` } });

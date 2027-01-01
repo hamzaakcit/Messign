@@ -43,7 +43,7 @@ export const PAGES: readonly PlacePage[] = [
     views: [
       { tab: 'settings', label: 'Settings' },
       { tab: 'account', label: 'You', quiet: true },
-      { tab: 'settings-rules', label: 'Rules and costs', adminOnly: true, behind: 'settings', text: 'These rules hold for every message, whoever makes it.' },
+      { tab: 'settings-rules', label: 'More settings', adminOnly: true, behind: 'settings', text: 'The sender name, prices, the time zone, and what your Messign contact sets up with you.' },
       { tab: 'site-setup', label: 'Your website', adminOnly: true, behind: 'settings', text: 'The address, the code for your pages, and what visitors are asked.' },
     ],
   },

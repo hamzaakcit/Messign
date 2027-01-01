@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, StopCircle, Globe, Lock, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { attentionText } from '../attentionText';
 import type { Tab } from '../engageWorkspace';
@@ -9,14 +9,15 @@ import { useAttention } from '../useAttention';
 import { AccountPage } from './AccountPage';
 import { CONNECTION_ICON, ConnectionPanel, STATE_ICON } from './ConnectionPanel';
 import { LwButton } from './parts';
+import { RuleRows, type RuleId } from './RuleRows';
 import { SendingDialog, type SendingChange } from './SendingDialog';
 import './people.css';
 import './addCustomers.css';
 import './settings.css';
 
 /**
- * Settings of the new look (LW-06): the state of the shop in one sentence, its four connections, and the button that stops all
- * emails. The rules still have their old cards on a page behind this one, until each gets its own row (LW-07 to LW-09).
+ * Settings of the new look: the state of the shop in one sentence and its four connections (LW-06), the three rules of every
+ * email (LW-07), and the button that stops all emails. What has no row yet is on a page behind this one.
  */
 export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab) => void }): JSX.Element {
   const query = useShopState(true);
@@ -24,10 +25,20 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
   const [open, setOpen] = useState<ConnectionId | null>(null);
   const [change, setChange] = useState<SendingChange | null>(null);
   const [said, setSaid] = useState('');
+  const [rule, setRule] = useState<RuleId | null>(null);
+  /** The sentence above sends somebody to the limit: the field is then in sight and ready to type in. */
+  const [toLimit, setToLimit] = useState(0);
+  useEffect(() => {
+    if (!toLimit) return;
+    const field = document.getElementById('rule-limit');
+    field?.closest('li')?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
+  }, [toLimit]);
   const s = query.data;
   const sentence = s && sentenceOf(s, others.filter((o) => o.severity === 'critical').length);
   const act = (a: NonNullable<Sentence['action']>): void => {
     if (a.do === 'rules') go('settings-rules');
+    else if (a.do === 'limit') { setRule('limit'); setToLimit((n) => n + 1); }
     else if (a.do === 'let-go' || a.do === 'turn-on') setChange(a.do);
     else setOpen(a.do);
   };
@@ -49,10 +60,11 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
           })}
         </Part>
       )}
-      {isAdmin && (
-        <Part id="emails" title="Emails" text="The rules for everything that goes out, whoever makes it.">
-          <Row icon={SlidersHorizontal} title="Rules and costs" text="Your monthly limit, quiet hours, how often, and the sender name" onOpen={() => go('settings-rules')} testId="settings-rules" />
-          {s?.sending === 'on' && (
+      {(isAdmin || s) && (
+        <Part id="emails" title="Emails" text="These rules hold for every email, whoever makes it.">
+          {s ? <RuleRows s={s} isAdmin={isAdmin} open={rule} setOpen={setRule} onSaved={setSaid} /> : !query.isError && <li className="lw-rules-wait" aria-hidden />}
+          {isAdmin && <Row icon={SlidersHorizontal} title="More settings" text="Sender name, prices, time zone, and what your Messign contact sets up" onOpen={() => go('settings-rules')} testId="settings-rules" />}
+          {isAdmin && s?.sending === 'on' && (
             <li>
               <div className="lw-set">
                 <span className="lw-set-icon" aria-hidden><StopCircle size={22} strokeWidth={1.8} /></span>
@@ -84,7 +96,7 @@ function State({ s, sentence, isAdmin, act, open }: {
 }): JSX.Element {
   const { tone, title, text, list, action } = sentence;
   /** A member may look at a connection, but not change what goes out. */
-  const may = action && (isAdmin || (action.do !== 'let-go' && action.do !== 'turn-on' && action.do !== 'rules'));
+  const may = action && (isAdmin || CONNECTIONS.some((c) => c.id === action.do));
   return (
     <section className={`lw-state lw-state-${tone}`} aria-label="Whether everything works" data-testid="state">
       <div className="lw-state-head">

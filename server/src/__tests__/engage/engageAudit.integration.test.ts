@@ -39,7 +39,7 @@ describe.skipIf(!adminUrl)('engage audit log (real Postgres, HTTP)', () => {
 
   interface Tn { org: string; userId: string; admin: string; member: string }
   async function tenant(): Promise<Tn> {
-    const t = await f.provisionTenant(`Audit ${u()}`);
+    const t = await f.provisionTenant(`Audit ${u()}`, { asNew: true }); // its log begins with its creation
     const org = t.organization.id;
     const member = `member-${u()}`;
     await f.admin.query(
@@ -77,7 +77,7 @@ describe.skipIf(!adminUrl)('engage audit log (real Postgres, HTTP)', () => {
 
   it('records settings changes with who made them, and only the values that changed', async () => {
     const t = await tenant();
-    const gate = await app.http('/settings/gate', { method: 'PUT', token: t.admin, body: { timezone: 'Europe/Istanbul', quietHours: { start: '21:00', end: '09:00' }, frequencyCap: { max: 5, windowHours: 24 } } });
+    const gate = await app.http('/settings/gate', { method: 'PUT', token: t.admin, body: { timezone: 'Europe/Istanbul', quietHours: { start: '22:00', end: '08:00' }, frequencyCap: { max: 5, windowHours: 24 } } });
     expect(gate.status).toBe(200);
     const sender = await app.http('/settings/sender', { method: 'PUT', token: t.admin, body: { senderName: 'Demo Kitap' } });
     expect(sender.status).toBe(200);
@@ -85,8 +85,8 @@ describe.skipIf(!adminUrl)('engage audit log (real Postgres, HTTP)', () => {
     expect(changes).toHaveLength(2);
     expect(changes[0]!.actor).toBe(`user:${t.userId}`);
     expect(changes[0]!.details).toMatchObject({
-      quiet_hours_start: { from: null, to: '21:00:00' },
-      quiet_hours_end: { from: null, to: '09:00:00' },
+      quiet_hours_start: { from: '21:00:00', to: '22:00:00' },
+      quiet_hours_end: { from: '09:00:00', to: '08:00:00' },
       frequency_cap_max: { from: 3, to: 5 },
       frequency_cap_window_hours: { from: 168, to: 24 },
     });
