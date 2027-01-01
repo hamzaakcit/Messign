@@ -325,6 +325,85 @@ describe.skipIf(!adminUrl)('journey messages, branch, re-entry and holdout (real
     });
   });
 
+  describe('a message that had to wait is looked at once more before it goes (ADR-066)', () => {
+    const day = (n: number, h: number, m: number) => { const d = new Date(Date.now() + n * 24 * 3600_000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m)); };
+    const night = day(1, 20, 30); // 23:30 in Istanbul
+    const morning = day(2, 6, 1); // 09:01
+    const waiting = async (def: unknown = cartJourney()): Promise<{ t: Tn; c: { id: string; ext: string }; journeyId: string; messageId: string }> => {
+      const t = await tenant();
+      await sql(t.org, `UPDATE engage.tenant_settings SET quiet_hours_start = '21:00', quiet_hours_end = '09:00' WHERE organization_id = $1`, [t.org]);
+      const c = await customer(t);
+      const j = await journey(t, def);
+      await E.runEnrollment(t.org, await cart(t, c.ext), at(61));
+      const m = (await messages(t))[0]!;
+      await f.admin.query(`UPDATE engage.messages SET expires_at = $2 WHERE id = $1`, [m.id, day(2, 20, 0)]);
+      process.env.SEND_MODE = 'sandbox';
+      expect(await M.evaluateGate(t.org, m.id, { now: night })).toMatchObject({ kind: 'defer', code: 'quiet_hours', retryAt: day(2, 6, 0) });
+      return { t, c, journeyId: j.id, messageId: m.id };
+    };
+    const judge = (w: { t: Tn; messageId: string }) => M.evaluateGate(w.t.org, w.messageId, { now: morning });
+
+    it('goes out in the morning when nothing happened', async () => {
+      const w = await waiting();
+      expect(await judge(w)).toMatchObject({ kind: 'allow' });
+    });
+    it('is not sent to somebody who ordered during the night, and the reason is kept', async () => {
+      const w = await waiting();
+      await track(w.t, w.c.ext, 'order_completed', 120);
+      expect(await judge(w)).toMatchObject({ kind: 'deny', code: 'no_longer_needed', reasons: [{ rule: 'journey', code: 'no_longer_needed', event: 'order_completed' }] });
+      const d = (await sql(w.t.org, `SELECT decision, code FROM engage.send_decisions WHERE message_id = $1 ORDER BY id DESC LIMIT 1`, [w.messageId])).rows[0];
+      expect(d).toEqual({ decision: 'deny', code: 'no_longer_needed' });
+    });
+    it('the dispatcher closes it, so it is not asked again', async () => {
+      const w = await waiting();
+      await sql(w.t.org, `UPDATE engage.tenant_settings SET quiet_hours_start = NULL, quiet_hours_end = NULL WHERE organization_id = $1`, [w.t.org]);
+      await sql(w.t.org, 'UPDATE engage.messages SET next_attempt_at = now() WHERE id = $1', [w.messageId]); // the morning has come
+      await track(w.t, w.c.ext, 'order_completed', 120);
+      const send = vi.spyOn(mock.mockAdapter, 'send');
+      try {
+        expect(await M.dispatchDueAcrossTenants({ onlyOrganizations: [w.t.org] })).toEqual({ blocked: 1 });
+        expect(await M.dispatchDueAcrossTenants({ onlyOrganizations: [w.t.org] })).toEqual({});
+        expect(send).not.toHaveBeenCalled();
+      } finally { send.mockRestore(); }
+      expect((await messages(w.t))[0]).toMatchObject({ status: 'blocked' });
+    });
+    it('the filter of the event counts, an order from before the cart does not, and neither does somebody else\'s', async () => {
+      const w = await waiting(cartJourney({ exit_when: [{ event: 'order_completed', filter: { field: 'event.order_id', op: 'eq', value: 'another' } }] }));
+      await track(w.t, w.c.ext, 'order_completed', 120);
+      expect(await judge(w)).toMatchObject({ kind: 'allow' });
+      const before = await waiting();
+      await track(before.t, before.c.ext, 'order_completed', -30);
+      await track(before.t, (await customer(before.t)).ext, 'order_completed', 120);
+      expect(await judge(before)).toMatchObject({ kind: 'allow' });
+    });
+    it('the event that started the journey does not end it', async () => {
+      const w = await waiting(cartJourney({ exit_when: [{ event: 'cart_updated' }] }));
+      expect(await judge(w)).toMatchObject({ kind: 'allow' });
+      await track(w.t, w.c.ext, 'cart_updated', 90);
+      expect(await judge(w)).toMatchObject({ kind: 'deny', code: 'no_longer_needed' });
+    });
+    it('is not sent once the automation was stopped; a newer version in its place does not take it back', async () => {
+      const w = await waiting();
+      await J.addJourneyVersion(w.t.org, w.t.userId, w.journeyId, cartJourney({ steps: [{ id: 'wait', type: 'delay', minutes: 90 }, remind] }));
+      await J.approveJourneyVersion(w.t.org, w.t.userId, w.journeyId, 2);
+      await J.activateJourneyVersion(w.t.org, w.t.userId, w.journeyId, 2);
+      expect(await judge(w)).toMatchObject({ kind: 'allow' });
+      const s = await waiting();
+      await J.deactivateJourney(s.t.org, s.t.userId, s.journeyId);
+      expect(await judge(s)).toMatchObject({ kind: 'deny', code: 'journey_stopped' });
+    });
+    it('a message of its own, without an automation, is not touched by an order', async () => {
+      const t = await tenant();
+      const c = await customer(t);
+      const account = (await creds.listAccounts(t.org))[0]!.id;
+      const { message } = await M.createMessage(t.org, { profileId: c.id, channel: 'email', purpose: 'marketing', channelAccountId: account, idempotencyKey: `own-${u()}`,
+        content: { subject: 'Hi', html: '<a href="https://example.com/u/x">unsubscribe</a>', unsubscribe_url: 'https://example.com/u/x', unsubscribe_one_click_url: 'https://api.example.com/api/engage/unsubscribe/t' } });
+      await track(t, c.ext, 'order_completed', 120);
+      process.env.SEND_MODE = 'sandbox';
+      expect(await M.evaluateGate(t.org, message.id)).toMatchObject({ kind: 'allow' });
+    });
+  });
+
   it('the dispatcher work list returns ids only, and only due queued messages', async () => {
     const t = await tenant();
     const c = await customer(t);

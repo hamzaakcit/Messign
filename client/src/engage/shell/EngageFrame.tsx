@@ -213,7 +213,7 @@ function Place({ page, tab, access, go, workspace }: {
           ))}
         </nav>
       )}
-      {(tab === 'campaigns' || tab === 'journeys') && <HoldNotice isAdmin={access.isAdmin} go={go} />}
+      {(tab === 'campaigns' || tab === 'journeys') && <HoldNotice isAdmin={access.isAdmin} go={go} quiet />}
       {!allowed ? adminOnly
         : tab === 'brand' ? <BrandPage onSetUp={() => go('site-setup')} />
           : tab === 'settings' || tab === 'account' ? <SettingsPage isAdmin={access.isAdmin} go={go} />

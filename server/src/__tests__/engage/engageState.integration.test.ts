@@ -113,6 +113,70 @@ describe.skipIf(!adminUrl)('the state of a shop (real Postgres, HTTP)', () => {
     });
   });
 
+  describe('the rules (LW-07)', () => {
+    const put = (t: Tn, path: string, body: unknown) => app.http(path, { method: 'PUT', token: t.admin, body });
+
+    it('a new shop: no limit and no price yet, quiet from 21:00 to 09:00, three a week, read by everybody', async () => {
+      const p = await f.provisionTenant(`Rules ${u()}`, { asNew: true });
+      const r = await read(token(p.admin.authUserId, p.organization.id));
+      expect(r.rules).toMatchObject({ limit: null, price: null, quiet: { start: '21:00', end: '09:00' }, often: { max: 3, windowHours: 168 }, timezone: 'Europe/Istanbul' });
+      const t = await tenant();
+      await priced(t);
+      expect((await read(t.member)).rules).toEqual((await read(t.admin)).rules);
+    });
+
+    it('quiet follows the clock of the shop, across midnight', async () => {
+      const t = await tenant();
+      expect((await put(t, '/settings/gate', { timezone: 'Europe/Istanbul', quietHours: { start: '22:30', end: '08:00' }, frequencyCap: { max: 2, windowHours: 168 } })).status).toBe(200);
+      for (const [at, now] of [['2027-03-10T19:29:00Z', false], ['2027-03-10T19:30:00Z', true], ['2027-03-11T04:59:00Z', true], ['2027-03-11T05:00:00Z', false]] as const) {
+        expect((await state(t, new Date(at))).rules, at).toMatchObject({ quiet: { start: '22:30', end: '08:00', now }, often: { max: 2, windowHours: 168 } });
+      }
+      expect((await put(t, '/settings/gate', { timezone: 'Europe/Istanbul', quietHours: null, frequencyCap: { max: 2, windowHours: 168 } })).status).toBe(200);
+      expect((await read(t.admin)).rules.quiet).toBeNull();
+    });
+
+    it('what is used counts from the first of the month in the shop\'s time zone, and the limit is reached when the gate says so', async () => {
+      const t = await tenant();
+      const a = await account(t);
+      await admin(`UPDATE engage.tenant_settings SET send_enabled = true WHERE organization_id = $1`, [t.org]);
+      await M.addRateCard(t.org, { channel: 'email', category: 'transactional', unitCostMinor: 40, currency: 'TRY' });
+      await M.addRateCard(t.org, { channel: 'email', category: 'marketing', unitCostMinor: 40, currency: 'TRY' });
+      await M.setBudgetCap(t.org, 'email', 100, 'TRY');
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const p = await customer(t);
+        const email = (await admin(`SELECT value_normalized AS v FROM engage.identifiers WHERE profile_id = $1 AND type = 'email'`, [p])).rows[0].v as string;
+        await M.addAllowlistEntry(t.org, 'email', email);
+        ids.push(await message(t, a, p));
+      }
+      const now = new Date(Date.now() + 3 * 3600_000); // the month in Istanbul
+      expect((await state(t)).rules.limit).toMatchObject({ capMinor: 100, spentMinor: 0, currency: 'TRY', reached: false });
+      expect(await M.evaluateGate(t.org, ids[0]!)).toMatchObject({ kind: 'allow' });
+      expect((await state(t)).rules.limit).toMatchObject({ spentMinor: 40, reached: false });
+      expect(await M.evaluateGate(t.org, ids[1]!)).toMatchObject({ kind: 'allow' });
+      expect((await state(t)).rules).toMatchObject({ limit: { spentMinor: 80, reached: true }, price: { unitMinor: 40, currency: 'TRY' } });
+      expect(await M.evaluateGate(t.org, ids[2]!)).toMatchObject({ kind: 'deny', code: 'budget_exceeded' });
+      // Next month it starts again.
+      const [y, m] = [now.getUTCFullYear(), now.getUTCMonth()];
+      const later = (await state(t, new Date(Date.UTC(y, m + 1, 15)))).rules.limit!;
+      expect(later).toMatchObject({ spentMinor: 0, reached: false });
+      const after = new Date(Date.UTC(y, m + 2, 1));
+      expect(later.renewsOn).toBe(`${after.getUTCFullYear()}-${String(after.getUTCMonth() + 1).padStart(2, '0')}-01`);
+      // 22:30 UTC on the last of January is already February in Istanbul.
+      expect((await state(t, new Date('2027-01-31T20:30:00Z'))).rules.limit!.renewsOn).toBe('2027-02-01');
+      expect((await state(t, new Date('2027-01-31T22:30:00Z'))).rules.limit!.renewsOn).toBe('2027-03-01');
+    });
+
+    it('the price is the one in effect; one that starts later does not count yet', async () => {
+      const t = await tenant();
+      await account(t);
+      await M.addRateCard(t.org, { channel: 'email', category: 'marketing', unitCostMinor: 4, currency: 'TRY' });
+      await admin(`INSERT INTO engage.rate_cards (organization_id, channel, category, unit_cost_minor, currency, effective_from) VALUES ($1, 'email', 'marketing', 900, 'TRY', now() + interval '3 days')`, [t.org]);
+      expect((await read(t.admin)).rules.price).toEqual({ unitMinor: 4, currency: 'TRY' });
+      expect((await state(t, new Date(Date.now() + 4 * DAY))).rules.price).toEqual({ unitMinor: 900, currency: 'TRY' });
+    });
+  });
+
   describe('sending', () => {
     it('is told apart: never on, on, stopped by you, by another admin, by Messign', async () => {
       const t = await tenant();
@@ -143,6 +207,15 @@ describe.skipIf(!adminUrl)('the state of a shop (real Postgres, HTTP)', () => {
       const off = await read(t.admin);
       expect(off.sendMode).toBe('off');
       expect(off.missing.map((p) => p.code)).not.toContain('send_mode_off');
+    });
+    it('notices a price and a limit in different currencies, which would stop every email', async () => {
+      const t = await tenant();
+      await account(t);
+      await M.addRateCard(t.org, { channel: 'email', category: 'marketing', unitCostMinor: 3, currency: 'USD' });
+      await M.setBudgetCap(t.org, 'email', 100_000, 'TRY');
+      expect((await read(t.admin)).missing.map((p) => p.code)).toContain('currency_mismatch');
+      await M.setBudgetCap(t.org, 'email', 100_000, 'USD');
+      expect((await read(t.admin)).missing.map((p) => p.code)).not.toContain('currency_mismatch');
     });
     it('counts what could leave now: not what is planned for later, not what is too old', async () => {
       const t = await tenant();

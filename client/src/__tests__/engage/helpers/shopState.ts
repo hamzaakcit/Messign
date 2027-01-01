@@ -5,6 +5,10 @@ export const NOW = new Date(2026, 11, 31, 10, 0);
 export const at = (day: number, hour: number, minute = 0, month = 11): string => new Date(2026, month, day, hour, minute).toISOString();
 export const GOOD: ShopState = {
   sending: 'on', stopped: null, sendMode: 'live', missing: [], waiting: { email: 0, other: 0 }, whatsapp: false,
+  rules: {
+    limit: { capMinor: 150_000, spentMinor: 22_400, currency: 'TRY', reached: false, renewsOn: '2027-01-01' }, price: { unitMinor: 5, currency: 'TRY' },
+    quiet: { start: '21:00', end: '09:00', now: false }, often: { max: 3, windowHours: 168 }, timezone: 'Europe/Istanbul',
+  },
   connections: {
     website: { state: 'ok', sites: [{ id: 'w1', origin: 'https://www.shop.example', state: 'ok', reason: null, proof: null, lastVisitAt: at(31, 8, 38) }] },
     store: { state: 'ok', reason: null, lastOrderAt: at(31, 8, 28), lastCartAt: at(31, 8, 5) },
