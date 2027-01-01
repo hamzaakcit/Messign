@@ -16,6 +16,18 @@ const DAY = 86_400_000;
 const istanbul = (date: string, time = '10:00') => new Date(`${date}T${time}:00+03:00`);
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+const hasLeapDay = (y: number) => new Date(Date.UTC(y, 1, 29)).getUTCMonth() === 1;
+/**
+ * The year the runs are in. A journey is switched on at the real time and a run before that moment enrolls nobody, so the
+ * whole year must still be ahead, whatever today is (a fixed 2027 failed on 1 January 2027). It has no 29 February and
+ * the year after it does, which the leap day checks need. The extra day keeps a test run at New Year away from the edge.
+ */
+const YEAR = (() => {
+  let y = new Date(Date.now() + DAY).getUTCFullYear() + 1;
+  while (hasLeapDay(y) || !hasLeapDay(y + 1)) y++;
+  return y;
+})();
+const NEXT_YEAR = YEAR + 1;
 
 describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () => {
   let f: TenancyFixture;
@@ -110,7 +122,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       await customers(t, [...spread.map(({ ext, value }) => ({ ext, value })), ...specials, ...ignored]);
       const { journeyId } = await journey(t);
 
-      for (let day = Date.UTC(2027, 0, 1); day <= Date.UTC(2027, 11, 31); day += DAY) await E.runTenantTick(t.org, istanbul(isoDay(day)));
+      for (let day = Date.UTC(YEAR, 0, 1); day <= Date.UTC(YEAR, 11, 31); day += DAY) await E.runTenantTick(t.org, istanbul(isoDay(day)));
 
       const all = await enrollments(t, journeyId);
       const byExt = new Map<string, typeof all>();
@@ -118,15 +130,15 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       for (const s of spread) {
         const mine = byExt.get(s.ext) ?? [];
         expect(mine, s.ext).toHaveLength(1);
-        expect(mine[0]!.payload.occasion_date, s.ext).toBe(`2027-${s.month_day}`);
+        expect(mine[0]!.payload.occasion_date, s.ext).toBe(`${YEAR}-${s.month_day}`);
         expect(mine[0]).toMatchObject({ trigger_kind: 'date', status: 'completed' });
-        expect(mine[0]!.trigger_key).toBe(`date:2027-${s.month_day}:${(await sql(t.org, `SELECT id FROM engage.profiles WHERE external_id = $1`, [s.ext])).rows[0]!.id}`);
+        expect(mine[0]!.trigger_key).toBe(`date:${YEAR}-${s.month_day}:${(await sql(t.org, `SELECT id FROM engage.profiles WHERE external_id = $1`, [s.ext])).rows[0]!.id}`);
       }
-      // 29 February is celebrated on 28 February in 2027, by both spellings of the date.
-      expect(byExt.get('leap-plain')!.map((e) => e.payload.occasion_date)).toEqual(['2027-02-28']);
-      expect(byExt.get('leap-iso')!.map((e) => e.payload.occasion_date)).toEqual(['2027-02-28']);
-      expect(byExt.get('feb28')!.map((e) => e.payload.occasion_date)).toEqual(['2027-02-28']);
-      expect(byExt.get('jan15')!.map((e) => e.payload.occasion_date)).toEqual(['2027-01-15']);
+      // 29 February is celebrated on 28 February in a year without one, by both spellings of the date.
+      expect(byExt.get('leap-plain')!.map((e) => e.payload.occasion_date)).toEqual([`${YEAR}-02-28`]);
+      expect(byExt.get('leap-iso')!.map((e) => e.payload.occasion_date)).toEqual([`${YEAR}-02-28`]);
+      expect(byExt.get('feb28')!.map((e) => e.payload.occasion_date)).toEqual([`${YEAR}-02-28`]);
+      expect(byExt.get('jan15')!.map((e) => e.payload.occasion_date)).toEqual([`${YEAR}-01-15`]);
       // Nothing else: garbage, other attributes, no attribute, erased.
       expect([...byExt.keys()].filter((k) => k.startsWith('x-'))).toEqual([]);
       expect(all).toHaveLength(spread.length + specials.length);
@@ -134,18 +146,18 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const runs = (await sql(t.org, `SELECT count(*)::int AS n, count(*) FILTER (WHERE status = 'done')::int AS done, sum(enrolled)::int AS enrolled, sum(skipped)::int AS skipped FROM engage.date_runs WHERE journey_id = $1`, [journeyId])).rows[0];
       expect(runs).toEqual({ n: 365, done: 365, enrolled: spread.length + specials.length, skipped: 0 });
 
-      // The next year's occasion is a new occurrence: the same customers enter again, and the leap day waits for 29 February 2028.
-      await E.runTenantTick(t.org, istanbul('2028-01-15'));
-      await E.runTenantTick(t.org, istanbul('2028-02-28'));
+      // The next year's occasion is a new occurrence: the same customers enter again, and the leap day waits for 29 February.
+      await E.runTenantTick(t.org, istanbul(`${NEXT_YEAR}-01-15`));
+      await E.runTenantTick(t.org, istanbul(`${NEXT_YEAR}-02-28`));
       const afterFeb28 = await enrollments(t, journeyId);
       const dates = (ext: string) => afterFeb28.filter((e) => e.ext === ext).map((e) => e.payload.occasion_date);
-      expect(dates('jan15')).toEqual(['2027-01-15', '2028-01-15']);
-      expect(dates('feb28')).toEqual(['2027-02-28', '2028-02-28']);
-      expect(dates('leap-plain')).toEqual(['2027-02-28']); // 2028 has a 29 February: not on the 28th
-      await E.runTenantTick(t.org, istanbul('2028-02-29'));
+      expect(dates('jan15')).toEqual([`${YEAR}-01-15`, `${NEXT_YEAR}-01-15`]);
+      expect(dates('feb28')).toEqual([`${YEAR}-02-28`, `${NEXT_YEAR}-02-28`]);
+      expect(dates('leap-plain')).toEqual([`${YEAR}-02-28`]); // that year has a 29 February: not on the 28th
+      await E.runTenantTick(t.org, istanbul(`${NEXT_YEAR}-02-29`));
       const afterLeap = await enrollments(t, journeyId);
-      expect(afterLeap.filter((e) => e.ext === 'leap-plain').map((e) => e.payload.occasion_date)).toEqual(['2027-02-28', '2028-02-29']);
-      expect(afterLeap.filter((e) => e.ext === 'leap-iso').map((e) => e.payload.occasion_date)).toEqual(['2027-02-28', '2028-02-29']);
+      expect(afterLeap.filter((e) => e.ext === 'leap-plain').map((e) => e.payload.occasion_date)).toEqual([`${YEAR}-02-28`, `${NEXT_YEAR}-02-29`]);
+      expect(afterLeap.filter((e) => e.ext === 'leap-iso').map((e) => e.payload.occasion_date)).toEqual([`${YEAR}-02-28`, `${NEXT_YEAR}-02-29`]);
       expect(afterLeap.filter((e) => e.ext === 'feb28')).toHaveLength(2);
     }, 180_000);
 
@@ -153,12 +165,12 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const t = await tenant();
       await customers(t, Array.from({ length: 12 }, (_, i) => ({ ext: `c-${pad(i)}`, value: `198${i % 10}-03-10` })));
       const { journeyId } = await journey(t);
-      const now = istanbul('2027-03-10');
+      const now = istanbul(`${YEAR}-03-10`);
       const [a, b] = await Promise.all([D.runDateSchedule(t.org, journeyId, now, { chunk: 3 }), D.runDateSchedule(t.org, journeyId, now, { chunk: 3 })]);
       expect([a.status, b.status].sort()).toEqual(expect.arrayContaining(['done']));
       expect([a.status, b.status].filter((s) => s === 'done')).toHaveLength(1);
       expect(await D.runDateSchedule(t.org, journeyId, now)).toEqual({ status: 'already_done' });
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10', '23:00'))).toEqual({ status: 'already_done' }); // same local day
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`, '23:00'))).toEqual({ status: 'already_done' }); // same local day
       const all = await enrollments(t, journeyId);
       expect(all).toHaveLength(12);
       expect(new Set(all.map((e) => e.trigger_key)).size).toBe(12);
@@ -169,10 +181,10 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const t = await tenant();
       await customers(t, Array.from({ length: 6 }, (_, i) => ({ ext: `c-${i}`, value: '1980-03-10' })));
       const { journeyId } = await journey(t);
-      const now = istanbul('2027-03-10');
+      const now = istanbul(`${YEAR}-03-10`);
       // A worker claimed the day and died before enrolling anyone.
       await sql(t.org, `INSERT INTO engage.date_runs (organization_id, journey_id, journey_version_id, slot_date, slot_at, occurrence_date)
-                        SELECT $1, $2, v.id, '2027-03-10', $3, '2027-03-10' FROM engage.journey_versions v WHERE v.journey_id = $2`, [t.org, journeyId, istanbul('2027-03-10', '09:30')]);
+                        SELECT $1, $2, v.id, '${YEAR}-03-10', $3, '${YEAR}-03-10' FROM engage.journey_versions v WHERE v.journey_id = $2`, [t.org, journeyId, istanbul(`${YEAR}-03-10`, '09:30')]);
       expect(await D.runDateSchedule(t.org, journeyId, now)).toEqual({ status: 'in_progress' });
       await f.admin.query(`UPDATE engage.date_runs SET claimed_at = now() - interval '11 minutes' WHERE journey_id = $1`, [journeyId]);
       expect(await D.runDateSchedule(t.org, journeyId, now, { chunk: 2 })).toMatchObject({ status: 'done', matched: 6, enrolled: 6 });
@@ -183,8 +195,8 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const t = await tenant();
       await customers(t, [{ ext: 'slow', value: '1980-03-10' }]);
       const { journeyId } = await journey(t, { steps: [{ id: 'wait', type: 'delay', minutes: 525_600 }, { id: 'done', type: 'exit' }] });
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10'))).toMatchObject({ status: 'done', enrolled: 1, skipped: 0 });
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2028-03-10'))).toMatchObject({ status: 'done', matched: 1, enrolled: 0, skipped: 1 });
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`))).toMatchObject({ status: 'done', enrolled: 1, skipped: 0 });
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${NEXT_YEAR}-03-10`))).toMatchObject({ status: 'done', matched: 1, enrolled: 0, skipped: 1 });
       expect(await enrollments(t, journeyId)).toHaveLength(1);
     });
   });
@@ -199,10 +211,10 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const before = await journey(t, { offset: -7 });
       const same = await journey(t, { offset: 0 });
       const after = await journey(t, { offset: 3 });
-      const now = istanbul('2027-03-10');
-      expect(await D.runDateSchedule(t.org, before.journeyId, now)).toMatchObject({ occasionDay: '2027-03-17', enrolled: 1 });
-      expect(await D.runDateSchedule(t.org, same.journeyId, now)).toMatchObject({ occasionDay: '2027-03-10', enrolled: 1 });
-      expect(await D.runDateSchedule(t.org, after.journeyId, now)).toMatchObject({ occasionDay: '2027-03-07', enrolled: 1 });
+      const now = istanbul(`${YEAR}-03-10`);
+      expect(await D.runDateSchedule(t.org, before.journeyId, now)).toMatchObject({ occasionDay: `${YEAR}-03-17`, enrolled: 1 });
+      expect(await D.runDateSchedule(t.org, same.journeyId, now)).toMatchObject({ occasionDay: `${YEAR}-03-10`, enrolled: 1 });
+      expect(await D.runDateSchedule(t.org, after.journeyId, now)).toMatchObject({ occasionDay: `${YEAR}-03-07`, enrolled: 1 });
       expect(await exts(t, before.journeyId)).toEqual(['on-17']);
       expect(await exts(t, same.journeyId)).toEqual(['on-10']);
       expect(await exts(t, after.journeyId)).toEqual(['on-07']);
@@ -212,9 +224,9 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const t = await tenant();
       await customers(t, [{ ext: 'd9', value: '1980-03-09' }, { ext: 'd10', value: '1980-03-10' }]);
       const { journeyId, activatedAt } = await journey(t);
-      expect(activatedAt.getTime()).toBeLessThan(istanbul('2027-03-09').getTime());
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10', '09:29'))).toMatchObject({ status: 'done', slotDate: '2027-03-09', occasionDay: '2027-03-09' });
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10', '09:30'))).toMatchObject({ status: 'done', slotDate: '2027-03-10', occasionDay: '2027-03-10' });
+      expect(activatedAt.getTime()).toBeLessThan(istanbul(`${YEAR}-03-09`).getTime());
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`, '09:29'))).toMatchObject({ status: 'done', slotDate: `${YEAR}-03-09`, occasionDay: `${YEAR}-03-09` });
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`, '09:30'))).toMatchObject({ status: 'done', slotDate: `${YEAR}-03-10`, occasionDay: `${YEAR}-03-10` });
       expect(await exts(t, journeyId)).toEqual(['d10', 'd9']);
     });
 
@@ -223,7 +235,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       await sql(t.org, `UPDATE engage.tenant_settings SET timezone = 'Pacific/Auckland' WHERE organization_id = $1`, [t.org]);
       const { journeyId } = await journey(t);
       // 22:00 UTC on 10 March is 01:00 on the 11th in Istanbul (the 10th's run is the latest) but 11:00 on the 11th in Auckland.
-      expect(await D.runDateSchedule(t.org, journeyId, new Date('2027-03-10T22:00:00Z'))).toMatchObject({ status: 'done', slotDate: '2027-03-11' });
+      expect(await D.runDateSchedule(t.org, journeyId, new Date(`${YEAR}-03-10T22:00:00Z`))).toMatchObject({ status: 'done', slotDate: `${YEAR}-03-11` });
     });
 
     it('never runs before the first scheduled moment after activation', async () => {
@@ -239,7 +251,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       await customers(t, [{ ext: 'missed-a', value: '1980-03-07' }, { ext: 'missed-b', value: '1980-03-08' }, { ext: 'today', value: '1980-03-10' }]);
       const { journeyId } = await journey(t);
       // Nothing ran on the 7th, 8th and 9th; the next run is on the 10th.
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10'))).toMatchObject({ status: 'done', matched: 1 });
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`))).toMatchObject({ status: 'done', matched: 1 });
       expect(await exts(t, journeyId)).toEqual(['today']);
       expect((await sql(t.org, `SELECT count(*)::int AS n FROM engage.date_runs WHERE journey_id = $1`, [journeyId])).rows[0]!.n).toBe(1);
     });
@@ -254,9 +266,9 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
         return { t, ...(await journey(t)) };
       };
       const exact = await mk();
-      expect(await D.runDateSchedule(exact.t.org, exact.journeyId, istanbul('2027-03-10'), { chunk: 4, maxRun: 20 })).toMatchObject({ status: 'done', matched: 20, enrolled: 20, truncated: false });
+      expect(await D.runDateSchedule(exact.t.org, exact.journeyId, istanbul(`${YEAR}-03-10`), { chunk: 4, maxRun: 20 })).toMatchObject({ status: 'done', matched: 20, enrolled: 20, truncated: false });
       const capped = await mk();
-      expect(await D.runDateSchedule(capped.t.org, capped.journeyId, istanbul('2027-03-10'), { chunk: 4, maxRun: 10 })).toMatchObject({ status: 'done', matched: 10, enrolled: 10, truncated: true });
+      expect(await D.runDateSchedule(capped.t.org, capped.journeyId, istanbul(`${YEAR}-03-10`), { chunk: 4, maxRun: 10 })).toMatchObject({ status: 'done', matched: 10, enrolled: 10, truncated: true });
       expect(await enrollments(capped.t, capped.journeyId)).toHaveLength(10);
     });
 
@@ -265,11 +277,11 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       await customers(t, [{ ext: 'c', value: '1980-03-10' }]);
       const { journeyId } = await journey(t);
       await J.deactivateJourney(t.org, t.userId, journeyId);
-      expect(await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10'))).toEqual({ status: 'not_date' });
+      expect(await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`))).toEqual({ status: 'not_date' });
       const ev = await J.createJourney(t.org, t.userId, { key: 'ev', name: 'Ev', definition: { trigger: { type: 'event', event: 'cart_updated' }, steps: [{ id: 'x', type: 'exit' }] } });
       await J.approveJourneyVersion(t.org, t.userId, ev.journey.id, 1);
       await J.activateJourneyVersion(t.org, t.userId, ev.journey.id, 1);
-      expect(await D.runDateSchedule(t.org, ev.journey.id, istanbul('2027-03-10'))).toEqual({ status: 'not_date' });
+      expect(await D.runDateSchedule(t.org, ev.journey.id, istanbul(`${YEAR}-03-10`))).toEqual({ status: 'not_date' });
     });
 
     it('the tick runs due date journeys for the tenants it is given, and no other', async () => {
@@ -278,11 +290,11 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       for (const t of [a, b]) await customers(t, [{ ext: 'c', value: '1980-03-10' }]);
       const ja = await journey(a);
       const jb = await journey(b);
-      const out = await E.runJourneyTick({ now: () => istanbul('2027-03-10'), onlyOrganizations: [a.org] });
+      const out = await E.runJourneyTick({ now: () => istanbul(`${YEAR}-03-10`), onlyOrganizations: [a.org] });
       expect(out.dateRuns).toBe(1);
       expect(await enrollments(a, ja.journeyId)).toHaveLength(1);
       expect(await enrollments(b, jb.journeyId)).toHaveLength(0);
-      expect((await E.runTenantTick(b.org, istanbul('2027-03-10'))).dateRuns).toBe(1);
+      expect((await E.runTenantTick(b.org, istanbul(`${YEAR}-03-10`))).dateRuns).toBe(1);
       expect(await enrollments(b, jb.journeyId)).toHaveLength(1);
     });
 
@@ -292,7 +304,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       await customers(a, [{ ext: 'only-a', value: '1980-03-10' }]);
       await customers(b, [{ ext: 'only-b', value: '1980-03-10' }]);
       const jb = await journey(b);
-      await D.runDateSchedule(b.org, jb.journeyId, istanbul('2027-03-10'));
+      await D.runDateSchedule(b.org, jb.journeyId, istanbul(`${YEAR}-03-10`));
       expect(await exts(b, jb.journeyId)).toEqual(['only-b']);
       expect((await sql(a.org, `SELECT count(*)::int AS n FROM engage.enrollments`)).rows[0]!.n).toBe(0);
     });
@@ -326,7 +338,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       await J.approveJourneyVersion(t.org, t.userId, out.journeyId, 1);
       await J.activateJourneyVersion(t.org, t.userId, out.journeyId, 1);
 
-      const tick = await E.runTenantTick(t.org, istanbul('2027-03-10'));
+      const tick = await E.runTenantTick(t.org, istanbul(`${YEAR}-03-10`));
       expect(tick).toMatchObject({ dateRuns: 1, enrolled: 2 });
       const msgs = (await sql(t.org, `SELECT p.external_id, m.content->>'subject' AS subject, m.content->'render_error' AS render_error, m.purpose FROM engage.messages m JOIN engage.profiles p ON p.id = m.profile_id ORDER BY p.external_id`)).rows;
       expect(msgs).toEqual([
@@ -334,7 +346,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
         { external_id: 'in-a-week-2', subject: 'Özel gününüz yaklaşıyor', render_error: null, purpose: 'marketing' },
       ]);
       // The same day again changes nothing.
-      await E.runTenantTick(t.org, istanbul('2027-03-10', '18:00'));
+      await E.runTenantTick(t.org, istanbul(`${YEAR}-03-10`, '18:00'));
       expect((await sql(t.org, `SELECT count(*)::int AS n FROM engage.messages`)).rows[0]!.n).toBe(2);
     });
   });
@@ -345,13 +357,13 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
       const t = await tenant();
       await customers(t, [{ ext: 'c', value: '1980-03-10' }]);
       const { journeyId } = await journey(t);
-      await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10'));
-      await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-11'));
+      await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`));
+      await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-11`));
       const r = await app.http(`/journeys/${journeyId}/date-runs`, { token: t.member });
       expect(r.status).toBe(200);
       const runs = r.json.runs as Array<{ slotDate: string; occasionDay: string; status: string; matched: number }>;
-      expect(runs.map((x) => x.slotDate)).toEqual(['2027-03-11', '2027-03-10']);
-      expect(runs[1]).toMatchObject({ status: 'done', matched: 1, occasionDay: '2027-03-10' });
+      expect(runs.map((x) => x.slotDate)).toEqual([`${YEAR}-03-11`, `${YEAR}-03-10`]);
+      expect(runs[1]).toMatchObject({ status: 'done', matched: 1, occasionDay: `${YEAR}-03-10` });
       expect((await app.http(`/journeys/${journeyId}/date-runs`, {})).status).toBe(401);
       expect((await app.http(`/journeys/${journeyId}/date-runs`, { token: (await tenant()).member })).status).toBe(404);
     });
@@ -359,7 +371,7 @@ describe.skipIf(!adminUrl)('date-attribute trigger (real Postgres, HTTP)', () =>
     it('the engage role cannot change a finished run, make counts that do not add up, or delete one; the work list shows ids only', async () => {
       const t = await tenant();
       const { journeyId } = await journey(t);
-      await D.runDateSchedule(t.org, journeyId, istanbul('2027-03-10'));
+      await D.runDateSchedule(t.org, journeyId, istanbul(`${YEAR}-03-10`));
       await expect(sql(t.org, `UPDATE engage.date_runs SET matched = 5 WHERE journey_id = $1`, [journeyId])).rejects.toThrow(/finished date run|matched/);
       await expect(sql(t.org, `UPDATE engage.date_runs SET slot_date = '2030-01-01' WHERE journey_id = $1`, [journeyId])).rejects.toThrow();
       await expect(sql(t.org, `DELETE FROM engage.date_runs WHERE journey_id = $1`, [journeyId])).rejects.toThrow(/permission denied/);

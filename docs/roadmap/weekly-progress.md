@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-01 · Tests that stopped working because 2027 began
+- **Why:** "over a whole year of daily runs" in `engageDateTrigger` played the year 2027. A journey starts nobody before the moment it was switched on, and since 1 January the first runs lie before that moment. The test failed on every branch and made every pull request with server changes red. The product is right.
+- **Done:** the file now takes the next year that lies wholly ahead, has no 29 February and is followed by a year that has one (2031 today). The same holds for its other tests, which used 10 March 2027: 14 of the 17 would have failed by July. Only tests changed.
+- **Also fixed:** in `engageVisitorAdmin` three visitors ended on 1 January 2027. From 31 January the clean-up that other test files run could have deleted them in the middle of the test. They now end 30 days after the run.
+- **Checked:** the file passes today and with the clock of both the tests and the database set to 20 July 2027, 31 December 2027, 29 February 2028 and 1 June 2031. It fails when the product enrolls a day off, forgets the 28 February rule, uses it in a leap year too, or leaves the year out of the key. With the clock in November 2028 every server (3,901), client (2,515) and SDK (454) test passes, so no other fixed date of 2027 or 2028 is waiting. Type-check clean.
+- **Full server run today:** 3,902 passed on a fresh database together with pull request 280. Without it, two other files can fail early in a month (`engageWebsitePopupAnalytics`, `engageWebsitePushOptIn`: no table for last month's website events, unless another file made it first); 280 fixes that. In one run on a very busy computer the clean-up of `engageImportList` took over a minute; alone it passes.
+- **Not covered:** three client tests of push notices (two in `WebsitePush`, one in `pushTest`) use 2031 as "later" and fail once it has passed. The browser tests were not run with another date.
+- **Owner step:** none. No migration, no new setting.
+
 ## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
 - **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
 - **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
