@@ -86,6 +86,16 @@ export interface ShopState {
   missing: Array<ReadinessProblem & { items?: string[] }>;
   waiting: { email: number; other: number };
   whatsapp: boolean;
+  /** The rules every email follows (LW-07). Money in minor units. */
+  rules: {
+    /** `reached`: the next campaign email does not fit any more. `renewsOn`: the first day of the next month, "2027-02-01". */
+    limit: { capMinor: number; spentMinor: number; currency: string; reached: boolean; renewsOn: string } | null;
+    price: { unitMinor: number; currency: string } | null;
+    /** `now`: it is quiet at this moment. Times are the shop's, "21:00". */
+    quiet: { start: string; end: string; now: boolean } | null;
+    often: { max: number; windowHours: number };
+    timezone: string;
+  };
   connections: {
     website: { state: ConnectionState; sites: SiteState[] };
     store: { state: ConnectionState; reason: 'quiet' | 'no_order' | null; lastOrderAt: string | null; lastCartAt: string | null };
@@ -98,7 +108,12 @@ export interface ShopState {
     iys: { state: ConnectionState; lastPullAt: string | null; data: Record<string, unknown> | null };
   };
 }
-export const getShopState = (): Promise<ShopState> => fetchAPI<ShopState>('/engage/settings/state');
+/** A release reaches the website minutes before the server, so the answer may still be without the rules. Then it counts as not reached, and is asked again. */
+export const getShopState = async (): Promise<ShopState> => {
+  const s = await fetchAPI<Omit<ShopState, 'rules'> & Partial<Pick<ShopState, 'rules'>>>('/engage/settings/state');
+  if (!s.rules) throw new Error('The server does not know the rules yet.');
+  return { ...s, rules: s.rules };
+};
 
 /** What needs an admin's attention (the email domain lost by the scheduled re-check, the İYS sync late or stale). */
 export interface AttentionItem {

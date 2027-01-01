@@ -33,7 +33,7 @@ describe('the one sentence', () => {
     const old = shop({ missing: RECORDS_GONE }, { email: { state: 'wait', reason: 'check_old' } });
     expect(say(old)).toMatchObject({ title: 'Your emails are on hold', text: expect.stringContaining('have to be checked again'), action: { label: 'Check them now', do: 'email' } });
     const more = shop({ missing: [{ ...RECORDS_GONE[0]!, items: ['dpa_signed', 'email_domain_authenticated'] }] }, { email: LOST });
-    expect(say(more)).toMatchObject({ title: 'Your emails cannot go out', list: ['The agreement about your customers’ data is not signed.', 'The records of your sending address are not confirmed.'], action: { do: 'rules' } });
+    expect(say(more)).toMatchObject({ title: 'Your emails cannot go out', list: ['The agreement about your customers’ data is not signed.', 'The records of your sending address are not confirmed.'], action: { do: 'email' } });
     expect(say(shop({ missing: [...RECORDS_GONE, { code: 'no_budget_cap', message: 'x' }] }, { email: LOST })).title).toBe('Your emails cannot go out');
   });
 
@@ -54,7 +54,7 @@ describe('the one sentence', () => {
     // An address that nobody confirmed is not connected.
     expect(say(shop(fresh, { ...NONE, website: { state: 'wait', sites: [site({ state: 'wait', reason: 'unconfirmed' })] } })).title).toBe('Nothing is connected yet');
     expect(say(shop({ sending: 'never' }, { store: NONE.store }))).toMatchObject({ title: 'Your emails are ready', action: { do: 'turn-on' } });
-    expect(say(shop({ sending: 'never', missing: [{ code: 'no_budget_cap', message: 'x' }] }))).toMatchObject({ title: 'Emails are not turned on yet', list: ['Your monthly limit is not set.'], action: { do: 'rules' } });
+    expect(say(shop({ sending: 'never', missing: [{ code: 'no_budget_cap', message: 'x' }] }))).toMatchObject({ title: 'Emails are not turned on yet', list: ['Your monthly limit is not set.'], action: { do: 'limit' } });
     expect(holdOf(shop({ sending: 'never', missing: fresh.missing }), NOW)).toBeNull();
   });
 

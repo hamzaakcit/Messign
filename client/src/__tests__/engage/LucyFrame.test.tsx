@@ -153,7 +153,7 @@ describe('the six places', () => {
 
   it('the old cards of the rules are behind Settings, and so is the way back', async () => {
     show('/marketing?section=settings-rules');
-    expect(await title('Rules and costs')).toBeInTheDocument();
+    expect(await title('More settings')).toBeInTheDocument();
     expect(menu('settings')).toHaveAttribute('aria-current', 'page');
   });
 

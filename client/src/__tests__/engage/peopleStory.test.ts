@@ -85,10 +85,15 @@ describe('why a message did not go out', () => {
 
   it.each([
     ['frequency_cap', 'They had just got other messages from you'], ['budget_exceeded', 'Your spending limit for the month was reached'], ['expired', 'It was too late for it by then'],
+    ['journey_stopped', 'You had stopped this automatic message'], ['no_longer_needed', 'It was not needed any more by then'],
     ['not_allowlisted', 'Sending was in test mode, and this address was not on the test list'], ['readiness_missing', 'Sending was not completely set up yet'],
     ['render_missing_value', 'Something it says about the person was missing'], ['content_something_new', 'The message itself was not complete'], ['a_code_of_tomorrow', 'Sending was not completely set up yet'],
   ])('%s', (code, words) => { expect(blocked(code)).toBe(NOT + words); });
 
+  it('an order during the night is the reason, whatever else was true by then', () => {
+    const reasons = [{ rule: 'journey', code: 'no_longer_needed', event: 'order_completed' }, { rule: 'frequency', code: 'frequency_cap' }];
+    expect(blocked('no_longer_needed', { reasons })).toBe(`${NOT}They had already ordered by then`);
+  });
   it('the last decision counts, and an old message without one still gets a reason', () => {
     expect(said(base({ messages: [message({ status: 'blocked', journey: null, decisions: [decision('quiet_hours', { decision: 'defer' }), decision('expired')] })] }))).toBe(`${NOT}It was too late for it by then`);
     expect(said(base({ messages: [message({ status: 'blocked', journey: null, errorCode: 'no_consent' })] }))).toBe(`${NOT}They had not said yes to emails`);

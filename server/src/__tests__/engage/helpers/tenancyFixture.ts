@@ -26,7 +26,8 @@ export interface TenancyFixture {
   provision: typeof import('../../../engage/bootstrap/provisionOrganization.js');
   auth: typeof import('../../../engage/middleware/auth.js');
   keys: typeof import('../../../engage/apiKeys.js');
-  provisionTenant: (name: string) => Promise<Tenant>;
+  /** `asNew`: with the quiet hours a new shop starts with. Without it there are none, so a test does not depend on the time of day. */
+  provisionTenant: (name: string, opts?: { asNew?: boolean }) => Promise<Tenant>;
   teardown: (opts?: { keepOrganizations?: boolean }) => Promise<void>;
 }
 
@@ -93,7 +94,7 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
      VALUES ($1, $1, $2, $3, 'Platform Admin', 'admin', 'active')`, [platformOrgId, platformUser, `root@platform-${suffix}.example.com`]);
   process.env.PLATFORM_ORG_SLUG = `platform-${suffix}`;
 
-  async function provisionTenant(name: string): Promise<Tenant> {
+  async function provisionTenant(name: string, opts: { asNew?: boolean } = {}): Promise<Tenant> {
     const client = await admin.connect();
     try {
       const t = await provision.provisionOrganization(client, {
@@ -101,6 +102,7 @@ export async function setupTenancyFixture(): Promise<TenancyFixture> {
       });
       created.push(t.organization.id);
       authUserIds.push(t.admin.authUserId);
+      if (!opts.asNew) await client.query('UPDATE engage.tenant_settings SET quiet_hours_start = NULL, quiet_hours_end = NULL WHERE organization_id = $1', [t.organization.id]);
       return t;
     } finally {
       client.release();

@@ -18,6 +18,8 @@ const DECISION_TEXT: Record<string, string> = {
   frequency_cap: 'frequency cap reached',
   budget_exceeded: 'monthly budget reached',
   expired: 'too old to send',
+  no_longer_needed: 'not needed any more (for example, the customer ordered)',
+  journey_stopped: 'the journey was stopped',
   no_recipient: 'no address for this channel',
   readiness_missing: 'legal setup incomplete',
   account_mode_mismatch: 'account mode does not match the send mode',

@@ -79,9 +79,9 @@ describe('the state', () => {
   });
 
   it('the button of the sentence leads to what helps', async () => {
-    state = shop({ sending: 'never', missing: [{ code: 'no_budget_cap', message: 'x' }] });
+    state = shop({ sending: 'never', missing: [{ code: 'no_rate_card', message: 'x' }] });
     show();
-    fireEvent.click(await screen.findByRole('button', { name: /limit|rules|missing/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set the price' }));
     expect(go).toHaveBeenCalledWith('settings-rules');
   });
 });

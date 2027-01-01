@@ -12,6 +12,7 @@ import { customerChannelsOn } from './channels.js';
 import { matches, type ConditionContext } from './conditions.js';
 import { defaultNext, readsChannels, type JourneyDefinition, type JourneyStep } from './definition.js';
 import { enroll } from './enroll.js';
+import { eventsSince, exitEventOn } from './exitEvents.js';
 import { queueStepPush } from './pushJourney.js';
 import { runSegmentSchedule } from '../segments/runs.js';
 import { runDateSchedule } from './dateTrigger.js';
@@ -59,7 +60,6 @@ export const RETRY_DELAY_MS = 5 * 60_000;
 /** While a code list is empty, whoever waits for a code is tried again this often, for this long after they began to wait. */
 export const CODE_RETRY_MS = 60 * 60_000;
 export const CODE_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
-const MAX_EVENTS_SCANNED = 500;
 
 export class JourneyTriggerError extends Error {
   constructor(message: string, public readonly code: 'not_found' | 'profile_not_found' | 'not_api_triggered' | 'key_reused') { super(message); }
@@ -244,8 +244,6 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
     if (!e) return { status: 'skipped' };
 
     const def = e.definition;
-    // The event that started the enrollment never counts as a later event (an exit or a wait on the same name).
-    const triggerEventId = e.trigger_kind === 'event' ? e.trigger_key.slice('event:'.length) : null;
     const base: ConditionContext = { attributes: e.attributes ?? {}, payload: e.payload ?? {} };
     let current: string | null = e.current_step;
     let last = e.current_step;
@@ -264,11 +262,6 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         [orgId, e.id, step, until]);
       return { status: 'waiting', step, until, ...pushed() };
     };
-    const eventsSince = (names: string[], from: Date, to: Date | null) => c.query<{ name: string; properties: Record<string, unknown> }>(
-      `SELECT name, properties FROM engage.events
-        WHERE organization_id = $1 AND profile_id = $2 AND name = ANY($3::text[]) AND occurred_at >= $4
-          AND ($5::timestamptz IS NULL OR occurred_at <= $5) AND ($6::uuid IS NULL OR id <> $6::uuid)
-        ORDER BY occurred_at LIMIT ${MAX_EVENTS_SCANNED}`, [orgId, e.profile_id, names, from, to, triggerEventId]).then((r) => r.rows);
 
     if (e.erased_at) return end('exited', 'profile_erased');
     // Activating a newer version leaves running enrollments on theirs; stopping the journey stops them.
@@ -276,12 +269,8 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
 
     // Exit conditions first, on every run, before any step: an order that arrives (even out of order, with an
     // earlier timestamp than other events) ends the enrollment before anything else happens.
-    const exitWhen = def.exit_when ?? [];
-    if (exitWhen.length) {
-      const evs = await eventsSince([...new Set(exitWhen.map((x) => x.event))], e.entered_at, null);
-      const hit = evs.some((ev) => exitWhen.some((x) => x.event === ev.name && matches(x.filter, { ...base, event: ev.properties })));
-      if (hit) return end('exited', 'exit_event');
-    }
+    // The send gate asks the same once more for an email that had to wait (ADR-066).
+    if (await exitEventOn(c, orgId, e, def.exit_when)) return end('exited', 'exit_event');
 
     const index = new Map(def.steps.map((s, i) => [s.id, i]));
     // The definition is acyclic, so a run visits each step at most once; the bound is a second line of defence.
@@ -375,7 +364,7 @@ export async function runEnrollment(orgId: string, enrollmentId: string, now: Da
         continue;
       }
       // wait_until: an event that happened between the start of the step and its deadline continues the journey.
-      const evs = await eventsSince([step.event], s.started_at, s.wake_at);
+      const evs = await eventsSince(c, orgId, e, [step.event], s.started_at, s.wake_at);
       if (evs.some((ev) => matches(step.filter, { ...base, event: ev.properties }))) {
         await done('matched', defaultNext(def.steps, i));
         continue;
