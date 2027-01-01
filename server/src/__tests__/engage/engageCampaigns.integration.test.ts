@@ -139,6 +139,9 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     delete process.env.SEND_MODE;
     spies.forEach((s) => s.mockRestore());
     await app?.close();
+    // The tests before this one left these tables empty, and that is what the database may still believe about them: then it
+    // reads all 150,000 enrollments again for each of the 150,000 customers it removes, never ends, and holds up every test after it.
+    await f?.admin.query('ANALYZE engage.profiles, engage.consents, engage.consent_state, engage.enrollments, engage.enrollment_steps');
     await f?.teardown();
   }, 300_000); // removing 150,000 customers takes over a minute on a busy machine
 
