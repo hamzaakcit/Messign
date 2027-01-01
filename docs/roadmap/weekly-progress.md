@@ -10,6 +10,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Seen in the product, not changed:** deleting a customer while a month of `engage.events` is made can deadlock; the deletion and the order import try again by themselves, an event request gets an error and can be sent again, the hourly job runs again an hour later. The product has no code that deletes a shop; by hand in SQL, lock `engage.events` and `engage.website_events` first.
 - **Owner step:** none. No migration, no new setting.
 
+## 2027-01-01 · No other test waits for a date in 2027 or 2028
+- **Why:** the yearly test in `engageDateTrigger` stopped working when 2027 began (fixed in pull request 281). This looked for other tests with the same fault.
+- **Done:** one found. In `engageVisitorAdmin` three visitors ended on 1 January 2027. From 31 January the clean-up that other test files run could have deleted them in the middle of the test. They now end 30 days after the run. Only this test changed.
+- **Checked:** with a clean-up in the middle and the clock in July 2027 the old test loses all three visitors; the new one keeps them in November 2028. With the clock of the tests and the database in November 2028, every server (3,901), client (2,515) and SDK (454) test passed, with the yearly test fixed in the same way as in 281. Type-check clean.
+- **Found, not changed here:** early in a month, `engageWebsitePopupAnalytics` and `engageWebsitePushOptIn` can fail on a fresh database, because last month's table for website events is there only if another file made it first. Pull request 280 fixes that; together with it the full server run passed today (3,902).
+- **Not covered:** three client tests of push notices (two in `WebsitePush`, one in `pushTest`) use 2031 as "later" and fail once it has passed. The browser tests were not run with another date.
+- **Owner step:** none. No migration, no new setting.
+
 ## 2027-01-01 · Website events of a month without a table are stored
 - **Why:** the public events endpoint accepts an event of up to 400 days ago, but only the hourly job makes months, for the next two days. One event of an older month got a 500, and every other event of the request was lost with it. Our script sends the browser's clock and keeps nothing between pages, so this happens to a browser whose clock is wrong, and on a newly set up database early in a month.
 - **Done:** when an event cannot be stored because its month is missing, the request is undone, the month is made, and the request runs once more. An ordinary request costs nothing extra.
