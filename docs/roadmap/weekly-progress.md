@@ -18,6 +18,15 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Owner step:** migration 185, before this is merged.
 - **Next:** LW-09, what changed and who did it, and an email to the admin when something stops.
 
+## 2027-01-02 · The journey test that counted how many customers meet
+- **Why:** "several customers at once, never more than allowed" (WP-45) failed once in CI on PR 283 (3 instead of 4) and held up a change that had nothing to do with it. Each customer stayed in the step for only 10 ms, so on a slow machine the four never met. With a slowed database connection the old test failed the same way.
+- **Done:** whoever is in the step now stays until nothing else of the tick is at work, and then all go on together. So as many meet as the tick handles at once, no fewer and no more. There is no time limit in it: an engine that handles three fails at once.
+- **A second test had the same fault:** "a campaign leaves turns for its own shop's events" counted how many customers were through beside a hundred events. The same engine gave 21 to 35, and the test needs 21. It had not failed yet. It now works the same way, with half as many customers and events, and asks for more than 60 in 100 instead of more than 20.
+- **The other tests in the file** stay as they are. With slow, unsteady and stalling connections and with every core busy, those that count an order kept a wide margin (for example 7 where 12 is the limit).
+- **Checked:** both passed 10 of 10 runs with every core of the computer busy, half of them with a slow, unsteady or stalling database connection as well. The whole file passed like that too. With an engine that handles three, five or eight at once, or a fifth one only from the middle on, the first test fails and names that number. With one that puts events first, the campaign first, or gives the campaign one turn in four, the second fails. Only tests changed, nothing in the engine.
+- **Full server run** on fresh databases, in three parts side by side: 3,917 passed, 9 skipped, three failed. Those three write into December, which a fresh database does not have today (`engageWebsitePopupAnalytics` twice, `engageWebsitePushOptIn`); pull request 280, merged since, repairs them. Type-check clean.
+- **Remaining:** nothing here.
+
 ## 2027-01-01 · Server tests no longer block each other over a new month of website events
 - **Why:** `engageTablesThatGrow` failed now and then with "deadlock detected" when test files ran side by side. Making a month locks `engage.website_events` and then `organizations`; another file's teardown locked `organizations` first and reached `website_events` later. `engage.events` was already protected against this, `website_events` was not.
 - **Done:** the teardown locks both tables that are kept in months before it deletes a shop, and every engage test that deletes a shop does it this way. A new test fails when a table kept in months is missing there. Only tests changed.
