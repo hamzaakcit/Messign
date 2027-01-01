@@ -9,6 +9,7 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Found, not changed here:** early in a month, `engageWebsitePopupAnalytics` and `engageWebsitePushOptIn` can fail on a fresh database, because last month's table for website events is there only if another file made it first. Pull request 280 fixes that; together with it the full server run passed today (3,902).
 - **Not covered:** three client tests of push notices (two in `WebsitePush`, one in `pushTest`) use 2031 as "later" and fail once it has passed. The browser tests were not run with another date.
 - **Owner step:** none. No migration, no new setting.
+
 ## 2027-01-01 · Three rules in plain words, and quiet nights (LW-07)
 - **Why:** the monthly limit, the quiet hours and how often somebody gets an email were set on technical cards (a currency code, "HH:MM", a window in hours). Nobody could see how much of the month was used, and a new shop's reminders could go out at 3 in the morning.
 - **Done (ADR-066):** in the new look, Settings has one row for each rule. It says the rule in one line, and an admin opens it and changes it there. A member reads them.
