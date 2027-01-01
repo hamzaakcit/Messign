@@ -9,14 +9,15 @@ import { EmailDomainError, getEmailDomain, runEmailDomainCheck } from './setting
 import { listAccounts } from './credentials.js';
 import { checkConnection } from './iys/connection.js';
 import { iysSlaReport } from './iys/report.js';
+import { getState } from './settings/state.js';
 import { attentionWithAlerts, getDeliveryHealth } from './ops/health.js';
 import { listAudit, verifyAuditChain } from './audit.js';
 import './types.js';
 
 /**
- * Tenant settings (WP-22). Only a tenant admin reads or changes them: the settings show the channel accounts, the
- * readiness and the caps, and every write is one the send gate depends on. Writes answer with the whole settings view,
- * so the screen never shows a stale state. Turning sending on is refused with the reasons while readiness is missing.
+ * Tenant settings (WP-22). Only a tenant admin reads or changes them, except the state (LW-06), which everybody in the
+ * shop may read. The settings show the channel accounts, the readiness and the caps, and every write is one the send gate
+ * depends on. Writes answer with the whole settings view, so the screen never shows a stale state. Turning sending on is refused with the reasons while readiness is missing.
  * Channel accounts are managed by /api/engage/channel-accounts (secrets never pass through the browser).
  */
 export const settingsRouter = Router();
@@ -36,6 +37,15 @@ settingsRouter.get('/', requireEngageUser, requireEngageAdmin, async (req, res) 
   try {
     res.setHeader('Cache-Control', 'no-store');
     res.json(await getTenantSettings(req.engageUser!.organizationId));
+  } catch (err) { fail(res, err); }
+});
+
+/** Whether emails go out, and how the four connections are doing (LW-06). For everybody in the shop: a member sees that emails are stopped. */
+settingsRouter.get('/state', requireEngageUser, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getState(u.organizationId, u.userId));
   } catch (err) { fail(res, err); }
 });
 

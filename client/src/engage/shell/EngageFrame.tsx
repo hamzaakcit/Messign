@@ -7,16 +7,19 @@ import { useAuthStore } from '@/stores/authStore';
 import type { EngageAccess } from '../engageAccess';
 import { EngagePanels, EngageSectionBody, useEngageWorkspace, type Tab } from '../engageWorkspace';
 import { allowEngageLeave } from '../leaveGuard';
+import { holdOf } from '../state/words';
+import { useShopState } from '../state/useShopState';
 import { useAttention } from '../useAttention';
-import { AccountPage } from './AccountPage';
 import { AddCustomersPage } from './AddCustomersPage';
 import { BrandPage } from './BrandPage';
 import { BrandMark } from './BrandMark';
 import { InFrameProvider } from './frameContext';
+import { HoldNotice } from './HoldNotice';
 import { HomePage } from './HomePage';
 import { LwButton, Notice, PageHead } from './parts';
 import { GroupsPage, useGroups } from './GroupsPage';
 import { PeoplePage, usePeopleCounts } from './PeoplePage';
+import { SettingsPage } from './SettingsPage';
 import { firstTab, hrefOf, pageOf, PAGES, tabInAddress, viewsFor, type PlacePage } from './places';
 import { useFrameAddress } from './useFrameAddress';
 import './frame.css';
@@ -81,19 +84,27 @@ export function EngageFrame({ access, lucy, emailStudio }: { access: EngageAcces
   const companyId = page ? null : onHub ? 'offers' : COMPANY_LINKS.find((l) => pathname.startsWith(l.to))?.id ?? null;
 
   const attention = useAttention(access.isAdmin).data ?? [];
-  const dot = attention.length > 0 ? <Dot critical={attention.some((a) => a.severity === 'critical')} /> : null;
+  const shop = useShopState().data;
+  const held = shop !== undefined && holdOf(shop) !== null;
+  const dot = held || attention.length > 0 ? <Dot critical={held || attention.some((a) => a.severity === 'critical')} /> : null;
   const go = (to: Tab): void => { if (onHub) workspace.goTo(to); else void navigate(hrefOf(to)); };
 
   // A new page starts at its top, and a screen reader hears its title. A change within a page keeps the place and focus.
   const mainRef = useRef<HTMLElement>(null);
-  const shownPage = page?.views.find((v) => v.tab === tab)?.behind ? tab : page?.id ?? companyId;
-  const lastPage = useRef(shownPage);
+  const view = page?.views.find((v) => v.tab === tab);
+  const shownPage = view?.behind || view?.quiet ? tab : page?.id ?? companyId;
+  const lastPage = useRef(shownPage === 'account' ? null : shownPage);
   const panelOpen = workspace.panel !== null;
   useEffect(() => {
     if (lastPage.current === shownPage) return;
     lastPage.current = shownPage;
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-    if (!panelOpen) (mainRef.current?.querySelector<HTMLElement>('h1[tabindex]') ?? mainRef.current)?.focus({ preventScroll: true });
+    const main = mainRef.current;
+    if (!main) return;
+    main.scrollTop = 0;
+    // "You" is the last part of Settings and has its own address.
+    const you = shownPage === 'account' ? main.querySelector<HTMLElement>('#settings-you-title') : null;
+    you?.scrollIntoView?.({ block: 'center' });
+    if (!panelOpen) (you ?? main.querySelector<HTMLElement>('h1[tabindex]') ?? main).focus({ preventScroll: true });
   }, [shownPage, panelOpen]);
 
   const item = (p: PlacePage, kind: 'menu' | 'bar' | 'more', after?: () => void): JSX.Element => {
@@ -138,7 +149,7 @@ export function EngageFrame({ access, lucy, emailStudio }: { access: EngageAcces
         <main ref={mainRef} id="main-content" className={wide ? 'lw-main lw-wide' : 'lw-main'} tabIndex={-1}>
           <ErrorBoundary resetKey={`${pathname}-${tab}`}>
             {isEmailStudio ? emailStudio : !page ? lucy : (
-              tab === 'lucy' ? <HomePage isAdmin={access.isAdmin} attention={attention.length} go={go} show={workspace.show} />
+              tab === 'lucy' ? <HomePage isAdmin={access.isAdmin} held={held} attention={attention.length} go={go} show={workspace.show} />
                 : <Place page={page} tab={tab} access={access} go={go} workspace={workspace} />
             )}
           </ErrorBoundary>
@@ -184,7 +195,7 @@ function Place({ page, tab, access, go, workspace }: {
         <PlaceLink to={hrefOf(behind)} onGo={() => go(behind)} className="lw-back"><ArrowLeft size={18} aria-hidden />{page.label}</PlaceLink>
         {tab === 'customers-add' && allowed ? <AddCustomersPage onAdded={(list) => { setSentList(list); go('customers'); }} /> : (
           <>
-            <PageHead title={view.label} text={id === 'lucy' ? 'One message for email, SMS and WhatsApp. Lucy writes a draft for each, you change it and copy it. Nothing is sent from here.' : undefined} />
+            <PageHead title={view.label} text={view.text} />
             {allowed ? <div className="lw-old"><EngageSectionBody workspace={workspace} /></div> : adminOnly}
           </>
         )}
@@ -202,9 +213,10 @@ function Place({ page, tab, access, go, workspace }: {
           ))}
         </nav>
       )}
+      {(tab === 'campaigns' || tab === 'journeys') && <HoldNotice isAdmin={access.isAdmin} go={go} />}
       {!allowed ? adminOnly
         : tab === 'brand' ? <BrandPage onSetUp={() => go('site-setup')} />
-          : tab === 'account' ? <AccountPage />
+          : tab === 'settings' || tab === 'account' ? <SettingsPage isAdmin={access.isAdmin} go={go} />
             : tab === 'customers' ? <PeoplePage isAdmin={access.isAdmin} counts={people} adding={adding} setAdding={setAdding} sentList={sentList} go={go} />
               : tab === 'segments' ? (
                 <GroupsPage isAdmin={access.isAdmin} groups={groups} making={making} setMaking={setMaking} onAddPeople={() => go('customers-add')}

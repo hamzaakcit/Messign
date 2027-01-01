@@ -70,8 +70,9 @@ The approved new design of the whole product, moved in piece by piece behind a s
 | LW-02 | The frame: six places, phone bar, the switch | P0 | done (ADR-062, hamzaakcit/Messign#273) | Off for everybody; every old section has a place and an address; no sideways scrolling at 320, 390, 1024 and 1440 |
 | LW-03 | Upload a customer list | P0 | done (ADR-063, hamzaakcit/Messign#274) | A file is checked before anything is written; a person without a permission date gets no email |
 | LW-04 | People and one person | P0 | done (ADR-063, hamzaakcit/Messign#275) | The numbers are the list; every message that did not go out has its reason in plain words; a stop is for good, whatever a later file says |
-| LW-05 | Groups in one sentence | P0 | done (ADR-064, not merged yet) | The number on a card is the number of people in the list behind it; nothing that was sent to a group is lost when it is changed or removed |
-| LW-06 … LW-22 | See the plan | P0–P1 | todo (LW-06 next) | One at a time, in the order of the plan |
+| LW-05 | Groups in one sentence | P0 | done (ADR-064, hamzaakcit/Messign#278) | The number on a card is the number of people in the list behind it; nothing that was sent to a group is lost when it is changed or removed |
+| LW-06 | State and connections in one sentence; stop all emails | P0 | done (ADR-065, not merged yet) | The sentence is what the gate would do; emails wait while a record is gone; everybody in the shop can read it, only an admin can stop or start |
+| LW-07 … LW-22 | See the plan | P0–P1 | todo (LW-07 next) | One at a time, in the order of the plan |
 | SC-01 … SC-08 | Store connections: IdeaSoft, T-Soft, ikas, Shopify, Ticimax, WooCommerce | P0 | todo | After LW-14, before LW-21. A person without a dated permission gets no email. The store's customer number takes over a person who came from a list or a pop-up (ADR-063) |
 
 ## Website pop-ups track (parallel — Phase 8, do not displace the Engage table)

@@ -15,6 +15,7 @@ import { sanitizeDisplayName } from './sesAdapter.js';
  *
  * Rule order (ADR-004 item 4, plus expiry and the sandbox allow-list):
  *   SEND_MODE off -> hold (no row)           tenant send_enabled false -> hold (no row)
+ *   live email whose DNS records are gone (and nothing else is missing) -> hold (no row): it waits until they are back (ADR-065)
  *   expiry -> account active and mode-compatible -> readiness (live only) -> recipient -> allow-list (sandbox only)
  *   -> suppression -> consent (marketing) -> quiet hours (marketing, defers) -> frequency cap (marketing)
  *   -> rate card + monthly budget -> content checks -> WhatsApp template (approved at Meta, category, mapping; WP-40a)
@@ -67,7 +68,7 @@ export interface GateReason {
 }
 
 export type GateResult =
-  | { kind: 'hold'; code: 'send_mode_off' | 'tenant_send_disabled' | 'gate_unavailable' }
+  | { kind: 'hold'; code: 'send_mode_off' | 'tenant_send_disabled' | 'email_domain_missing' | 'gate_unavailable' }
   | { kind: 'allow'; decisionId: string; recipient: string }
   | { kind: 'defer'; decisionId: string; code: DeferCode; retryAt: Date }
   | { kind: 'deny'; decisionId: string; code: string; reasons: GateReason[] };
@@ -120,6 +121,13 @@ export function checkContent(channel: Channel, purpose: 'marketing' | 'transacti
   return codes;
 }
 
+/** Is there a check of the email domain that passed and still counts? Only live sending asks. */
+export async function emailDomainProven(c: PoolClient, orgId: string, now: Date | string): Promise<boolean> {
+  return (await c.query(
+    `SELECT 1 FROM engage.tenant_readiness WHERE organization_id = $1 AND channel = 'email' AND item = $2 AND recorded_at > $4::timestamptz - make_interval(days => $3)`,
+    [orgId, EMAIL_DOMAIN_ITEM, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, now])).rows.length > 0;
+}
+
 interface MessageRow {
   id: string; profile_id: string; channel: Channel; purpose: 'marketing' | 'transactional'; channel_account_id: string;
   content: Record<string, unknown>; status: string; expired: boolean; expires_at: Date; gate_allowed_at: Date | null;
@@ -142,7 +150,7 @@ export type WebPushHold = 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_d
 export const WEB_PUSH_HOLD_MESSAGE: Record<WebPushHold, string> = {
   send_mode_off: 'Sending is switched off on this server (SEND_MODE).',
   send_mode_sandbox: 'This server is in sandbox mode: push campaigns are not delivered to visitors.',
-  tenant_send_disabled: 'Sending is not enabled for this organization yet.',
+  tenant_send_disabled: 'Sending is off for your shop. An admin can turn it on in Settings.',
 };
 
 /**
@@ -208,6 +216,9 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
           AND (item <> $3 OR recorded_at > $5::timestamptz - make_interval(days => $4))`,
       [orgId, m.channel, EMAIL_DOMAIN_ITEM, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, now])).rows.map((r) => r.item));
     const missing = REQUIRED_READINESS[m.channel].filter((i) => !have.has(i));
+    // The records can vanish and come back by themselves, so the email waits, as it does while an admin has stopped sending. One
+    // that is too old by now is refused like any other. Everything else that is missing was never there: refused, with the reason.
+    if (missing.length === 1 && missing[0] === EMAIL_DOMAIN_ITEM && reasons.length === 0) return { kind: 'hold', code: 'email_domain_missing' };
     if (missing.length) reasons.push({ rule: 'readiness', code: 'readiness_missing', missing });
   }
 

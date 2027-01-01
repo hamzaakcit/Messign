@@ -28,6 +28,9 @@ export async function takeSnapshot(orgId: string, t: Thresholds, now: Date = new
   const overdueCutoff = new Date(now.getTime() - t.overdueMinutes * 60_000);
   const staleCutoff = new Date(now.getTime() - t.staleSendingMinutes * 60_000);
   const windowsPerDay = (24 * 60) / t.windowMinutes;
+  const attention = await getAttention(orgId, now);
+  /** Live emails wait while the domain's records are gone (gate.ts). That has its own alert; "messages are late" would say it twice. */
+  const emailsWait = currentSendMode() === 'live' && attention.some((a) => a.code === 'email_domain_lost');
 
   const m = await withEngageTenant(orgId, async (c) => {
     const accounts = (await c.query<{ id: string; channel: AccountStats['channel']; provider: string; label: string; mode: string; config: Record<string, unknown> }>(
@@ -67,7 +70,8 @@ export async function takeSnapshot(orgId: string, t: Thresholds, now: Date = new
       // A campaign may take hours (its account's own limit); its messages are late only when none of the shop's has been let through lately.
       `SELECT count(*) AS n, extract(epoch FROM ($2::timestamptz - min(next_attempt_at))) AS oldest FROM engage.messages
         WHERE organization_id = $1 AND status = 'queued' AND next_attempt_at < $3
-          AND (send_priority < 2 OR NOT EXISTS (SELECT 1 FROM engage.messages r WHERE r.organization_id = $1 AND r.gate_allowed_at >= $3))`, [orgId, now, overdueCutoff])).rows[0]!;
+          AND NOT ($4 AND channel = 'email')
+          AND (send_priority < 2 OR NOT EXISTS (SELECT 1 FROM engage.messages r WHERE r.organization_id = $1 AND r.gate_allowed_at >= $3))`, [orgId, now, overdueCutoff, emailsWait])).rows[0]!;
     const stale = (await c.query<{ n: string }>(
       `SELECT count(*) AS n FROM engage.messages WHERE organization_id = $1 AND status = 'sending' AND claimed_at < $2`, [orgId, staleCutoff])).rows[0]!;
     const outbox = (await c.query<{ pending: string; oldest: string | null; failed: string }>(
@@ -110,5 +114,5 @@ export async function takeSnapshot(orgId: string, t: Thresholds, now: Date = new
   };
 
   const chain = await verifyAuditChain(orgId);
-  return { at: now, accounts, denials: { byCode }, queue, attention: await getAttention(orgId, now), auditChain: { ok: chain.ok, entries: chain.entries, firstBadSeq: chain.firstBadSeq } };
+  return { at: now, accounts, denials: { byCode }, queue, attention, auditChain: { ok: chain.ok, entries: chain.entries, firstBadSeq: chain.firstBadSeq } };
 }

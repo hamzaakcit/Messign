@@ -33,7 +33,8 @@ export class CampaignInputError extends Error {
   constructor(message: string, public readonly issues: Array<{ path: string; message: string }> = []) { super(message); }
 }
 export class CampaignNotFoundError extends Error {}
-export interface ReadinessProblem { code: string; message: string }
+/** `items`: which readiness items are not there, when the code is `readiness_missing`. */
+export interface ReadinessProblem { code: string; message: string; items?: string[] }
 export class CampaignNotReadyError extends Error {
   constructor(public readonly problems: ReadinessProblem[]) { super('Sending is not ready for this organization'); }
 }
@@ -57,7 +58,7 @@ export async function readinessOn(c: Tx, orgId: string, mode: SendMode, channel:
   const label = channel === 'whatsapp' ? 'WhatsApp' : 'email';
   if (mode === 'off') problems.push({ code: 'send_mode_off', message: 'Sending is switched off on this server (SEND_MODE).' });
   const settings = (await c.query<{ send_enabled: boolean }>(`SELECT send_enabled FROM engage.tenant_settings WHERE organization_id = $1`, [orgId])).rows[0];
-  if (!settings?.send_enabled) problems.push({ code: 'tenant_send_disabled', message: 'Sending is not enabled for this organization yet.' });
+  if (!settings?.send_enabled) problems.push({ code: 'tenant_send_disabled', message: 'Sending is off for your shop. An admin can turn it on in Settings.' });
   const accounts = (await c.query<{ mode: string }>(
     `SELECT mode FROM engage.channel_accounts WHERE organization_id = $1 AND channel = $2 AND status = 'active' ORDER BY created_at LIMIT 2`, [orgId, channel])).rows;
   if (accounts.length === 0) problems.push({ code: `no_${channel}_account`, message: `No ${label} sending account is set up.` });
@@ -80,7 +81,7 @@ export async function readinessOn(c: Tx, orgId: string, mode: SendMode, channel:
           AND (item <> $2 OR recorded_at > now() - make_interval(days => $3))`,
       [orgId, EMAIL_DOMAIN_ITEM, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, channel])).rows.map((r) => r.item));
     const missing = REQUIRED_READINESS[channel].filter((i) => !have.has(i));
-    if (missing.length) problems.push({ code: 'readiness_missing', message: `Readiness items not recorded yet: ${missing.join(', ')}.` });
+    if (missing.length) problems.push({ code: 'readiness_missing', message: `Readiness items not recorded yet: ${missing.join(', ')}.`, items: missing });
   }
   return { sendMode: mode, ready: problems.length === 0, problems };
 }

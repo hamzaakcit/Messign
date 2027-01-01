@@ -10,7 +10,7 @@ import { websitesLosingVerification } from '../website/verificationAttention.js'
  * item goes away when the cause does). Shown on the Settings screen and as a dot on its tab.
  *
  *   email_domain_lost  The scheduled re-check (ADR-020) found a record gone and removed `email_domain_authenticated`, so live
- *                      email sending is blocked until the records are back. It is the last check being an automatic one that
+ *                      emails wait until the records are back (ADR-065). It is the last check being an automatic one that
  *                      did not pass, with the readiness item absent: a failed check an admin ran themselves is not "lost",
  *                      they are looking at it, and a check that only could not reach DNS keeps the item and says nothing.
  *   iys_sync           The İYS sync is late, at risk, refused or stale (ADR-022): the report's health is warning or critical.

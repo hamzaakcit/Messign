@@ -130,14 +130,15 @@ describe.skipIf(!adminUrl)('onboarding checklist, followed through the API (real
     };
     expect(await passes()).toBe(true);
 
-    // Take each required item away: the readiness check names it and the gate refuses.
+    // Take each required item away: the readiness check names it and nothing goes out.
     for (const item of G.REQUIRED_READINESS.email) {
       const row = (await sql(t.org, `SELECT value, evidence_url FROM engage.tenant_readiness WHERE channel = 'email' AND item = $1`, [item])).rows[0];
       await sql(t.org, `DELETE FROM engage.tenant_readiness WHERE channel = 'email' AND item = $1`, [item]);
       const readiness = await C.getSendReadiness(t.org, 'live', 'email');
       expect(readiness.problems.find((p) => p.code === 'readiness_missing')?.message, item).toContain(item);
       const r = await M.dispatchMessage(t.org, await make());
-      expect(r, item).toEqual({ outcome: 'blocked', code: 'readiness_missing' });
+      // The records of the address can come back by themselves, so those emails wait (ADR-065). Everything else is refused.
+      expect(r, item).toEqual(item === 'email_domain_authenticated' ? { outcome: 'held', code: 'email_domain_missing' } : { outcome: 'blocked', code: 'readiness_missing' });
       await sql(t.org, `INSERT INTO engage.tenant_readiness (organization_id, channel, item, value, evidence_url) VALUES ($1, 'email', $2, $3, $4)`, [t.org, item, row.value, row.evidence_url]);
     }
     expect(await passes()).toBe(true);
