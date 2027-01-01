@@ -2,6 +2,17 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-01 · Website events of a month without a table are stored
+- **Why:** the public events endpoint accepts an event of up to 400 days ago, but only the hourly job makes months, for the next two days. One event of an older month got a 500, and every other event of the request was lost with it. Our script sends the browser's clock and keeps nothing between pages, so this happens to a browser whose clock is wrong, and on a newly set up database early in a month.
+- **Done:** when an event cannot be stored because its month is missing, the request is undone, the month is made, and the request runs once more. An ordinary request costs nothing extra.
+- **Making a month stops everybody for a moment,** so it has a short transaction of its own. At the start of the request's transaction, as for the API events, other websites waited for as long as that request waited (seen in a test).
+- **A wrong clock cannot make many:** only an event with consent, under the current policy, makes one. There are at most fourteen past months, and each is made once.
+- **The endpoint now accepts 399 days, not 400,** as the API already does. At exactly 400 the database could refuse the month a moment later.
+- **Checked:** six new tests, in a database of their own; before the change the first one got the 500. Eight requests of two websites that need the same new months at once are all stored, without a deadlock. Four rules broken on purpose, all noticed. Type-check clean.
+- **Full server run** on fresh databases, in two halves side by side: 3,897 passed, five failed. Three of them write into December, which a fresh database does not have today; they fail without this change too, and pass with pull request 280. One is the run over the year 2027, which has its own task. One counts a limit (`engageWebsitePush71`) and failed once while the computer was very busy; it passed in both later runs. With the test files of 280, all 46 files around website events pass (604 tests).
+- **Seen, not changed:** the API events (`ingest.ts`) still make their months at the start of the request's transaction, so by reading the code, a batch with an old event holds up the other batches until it is done. It needs a shop's own key, and no harm was seen.
+- **Owner step:** none. No migration, no new setting.
+
 ## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
 - **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
 - **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
