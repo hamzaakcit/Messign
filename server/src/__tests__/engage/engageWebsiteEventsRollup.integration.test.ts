@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { adminUrl, lockMonthlyTables, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, token, type TestApp } from './helpers/httpApp.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
 import { eventsRollupDeps, runEventsRollup } from '../../engage/website/eventsRollup.js';
@@ -147,7 +147,7 @@ describe.skipIf(!adminUrl)('website events rollup and stats (real Postgres, HTTP
     const deleting = await f.admin.connect();
     try {
       await deleting.query('BEGIN');
-      await deleting.query('LOCK TABLE engage.events IN ROW EXCLUSIVE MODE'); // as deleteOrganizations does
+      await lockMonthlyTables(deleting); // as deleteOrganizations does
       const pid = (await deleting.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
       await deleting.query('DELETE FROM organizations WHERE id = $1', [gone.org]);
       expect(await runEventsRollup({ onlyOrganizations: [other.org] })).toMatchObject({ organizations: 1, bucketsUpdated: 1, failed: 0 });

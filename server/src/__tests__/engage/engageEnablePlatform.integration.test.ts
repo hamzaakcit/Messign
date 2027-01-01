@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
-import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { adminUrl, deleteOrganizations, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 
 function res(): Response {
   const r: Partial<Response> = {};
@@ -40,7 +40,7 @@ describe.skipIf(!adminUrl)('the platform organization and engage (real Postgres)
   it('the product column accepts workspace, engage and all, and nothing else', async () => {
     for (const product of ['workspace', 'engage', 'all']) {
       const o = await f.admin.query<{ id: string }>(`INSERT INTO organizations (name, slug, product) VALUES ($1, $2, $3) RETURNING id`, [`P ${product}`, `p-${product}-${f.suffix}`, product]);
-      await f.admin.query('DELETE FROM organizations WHERE id = $1', [o.rows[0]!.id]);
+      await deleteOrganizations(f.admin, [o.rows[0]!.id]);
     }
     await expect(f.admin.query(`INSERT INTO organizations (name, slug, product) VALUES ('Bad', $1, 'both')`, [`bad-${f.suffix}`])).rejects.toThrow(/organizations_product_check/);
   });

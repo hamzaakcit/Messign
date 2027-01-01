@@ -18,6 +18,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Owner step:** migration 185, before this is merged.
 - **Next:** LW-09, what changed and who did it, and an email to the admin when something stops.
 
+## 2027-01-01 · Server tests no longer block each other over a new month of website events
+- **Why:** `engageTablesThatGrow` failed now and then with "deadlock detected" when test files ran side by side. Making a month locks `engage.website_events` and then `organizations`; another file's teardown locked `organizations` first and reached `website_events` later. `engage.events` was already protected against this, `website_events` was not.
+- **Done:** the teardown locks both tables that are kept in months before it deletes a shop, and every engage test that deletes a shop does it this way. A new test fails when a table kept in months is missing there. Only tests changed.
+- **Found while checking:** early in a month, `engageWebsitePushOptIn` passed on a fresh database only when another file had already made last month (it failed alone today). The months of `website_events` are now made before any test, as those of `engage.events` already were.
+- **Checked:** before, the two ways to make a month failed in 10 of 10 tries against the teardown; after, in none of 10. Full server run together with LW-07 and PR 282, on fresh databases, in two halves side by side: 3,920 tests passed, 1 failed, no deadlock. The failure: a test in `engageWebsiteConsent` waited 21 seconds for a table that another connection held, most likely the teardown of a shop with 150,000 customers; the teardown takes as long without this change, and the file passed three times beside the files that make months. Type-check clean.
+- **Seen in the product, not changed:** deleting a customer while a month of `engage.events` is made can deadlock; the deletion and the order import try again by themselves, an event request gets an error and can be sent again, the hourly job runs again an hour later. The product has no code that deletes a shop; by hand in SQL, lock `engage.events` and `engage.website_events` first.
+- **Owner step:** none. No migration, no new setting.
+
 ## 2027-01-01 · No other test waits for a date in 2027 or 2028
 - **Why:** the yearly test in `engageDateTrigger` stopped working when 2027 began (fixed in pull request 281). This looked for other tests with the same fault.
 - **Done:** one found. In `engageVisitorAdmin` three visitors ended on 1 January 2027. From 31 January the clean-up that other test files run could have deleted them in the middle of the test. They now end 30 days after the run. Only this test changed.
