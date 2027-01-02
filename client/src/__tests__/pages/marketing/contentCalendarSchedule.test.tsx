@@ -12,7 +12,13 @@ vi.hoisted(() => {
 });
 
 vi.mock('sonner', () => ({ toast: { message: vi.fn(), success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/stores/authStore', () => ({ useAuthStore: () => ({ user: { authUserId: 'u1', id: 'u1' } }) }));
+const auth = vi.hoisted(() => ({ role: 'manager' }));
+vi.mock('@/stores/authStore', () => ({
+  useAuthStore: (selector?: (s: unknown) => unknown) => {
+    const state = { user: { authUserId: 'u1', id: 'u1', role: auth.role } };
+    return selector ? selector(state) : state;
+  },
+}));
 vi.mock('@/pages/marketing/components/ContentDetailPanel', () => ({ ContentDetailPanel: () => null }));
 
 const today = new Date();
@@ -133,6 +139,24 @@ describe('calendar', () => {
     fireEvent.dragStart(chip);
     fireEvent.drop(screen.getByTestId(`day-${day(12)}`));
     await waitFor(() => expect(marketingAPI.scheduleContent).toHaveBeenCalledWith('u1', 'ready-1', day(12)));
+  });
+
+  it('lets another role look, but not drag a post to a day', async () => {
+    auth.role = 'member';
+    vi.mocked(marketingAPI.scheduleContent).mockClear();
+    render(
+      <MemoryRouter>
+        <ContentCalendarTab />
+      </MemoryRouter>,
+    );
+    const tray = await screen.findByTestId('ready-tray');
+    expect(tray).toHaveTextContent('Approved, not scheduled');
+    const chip = await within(tray).findByRole('button');
+    expect(chip).toHaveAttribute('draggable', 'false');
+    fireEvent.dragStart(chip);
+    fireEvent.drop(screen.getByTestId(`day-${day(15)}`));
+    expect(marketingAPI.scheduleContent).not.toHaveBeenCalled();
+    auth.role = 'manager';
   });
 
   it('refuses to drop a draft on a day', async () => {

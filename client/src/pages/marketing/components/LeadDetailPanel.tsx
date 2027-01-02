@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { marketingAPI, type Lead } from '@/lib/marketingApi';
+import { useCanWriteMarketing } from '../lib/marketingWrite';
+import { MarketingReadOnlyNote } from './MarketingReadOnlyNote';
 import { useAuthStore } from '@/stores/authStore';
 
 interface LeadDetailPanelProps {
@@ -30,6 +32,7 @@ function scoreVariant(score: number): 'red' | 'orange' | 'green' {
 }
 
 export function LeadDetailPanel({ leadId, onUpdated }: LeadDetailPanelProps) {
+  const canWrite = useCanWriteMarketing();
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const userId = user?.authUserId || user?.id || '';
@@ -136,7 +139,8 @@ export function LeadDetailPanel({ leadId, onUpdated }: LeadDetailPanelProps) {
         <p>Converted: {lead.converted_at ? new Date(lead.converted_at).toLocaleString() : 'Not converted'}</p>
       </InfoCard>
 
-      <div className="rounded-xl border border-app-border bg-app-surface-tertiary p-4 space-y-3">
+      {canWrite ? null : <MarketingReadOnlyNote />}
+      <div hidden={!canWrite} className="rounded-xl border border-app-border bg-app-surface-tertiary p-4 space-y-3">
         <div className="flex items-center gap-3">
           <select className="rounded-lg border border-app-border bg-app-card px-3 py-2 text-sm text-app-text" value={selectedSignal} onChange={(e) => setSelectedSignal(e.target.value)}>
             {signalOptions.map((signal) => (

@@ -5,10 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MarketingLayout } from '@/pages/marketing/MarketingLayout';
 
+const auth = vi.hoisted(() => ({ role: 'manager' }));
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: (selector?: (s: { user: { authUserId: string; id: string; role: string }; accessToken: string }) => unknown) => {
     const state = {
-      user: { authUserId: 'u1', id: 'u1', role: 'member' },
+      user: { authUserId: 'u1', id: 'u1', role: auth.role },
       accessToken: 'tok',
     };
     return selector ? selector(state) : state;
@@ -128,6 +129,22 @@ describe('shop counter', () => {
     expect(screen.queryByRole('button', { name: /Kürk Mantolu Madonna/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Message Lucy')).not.toBeInTheDocument();
     expect(screen.queryByText('Live stats')).not.toBeInTheDocument();
+  });
+
+  it('shows another role the offers without a way to make one', async () => {
+    auth.role = 'member';
+    renderLucy();
+    expect(await screen.findByTestId('marketing-read-only')).toHaveTextContent('Only a manager or admin');
+    expect(screen.queryByRole('button', { name: 'Ask Lucy' })).not.toBeInTheDocument();
+    auth.role = 'manager';
+  });
+
+  it('does not open Lucy Studio for another role, whatever link brought them', async () => {
+    auth.role = 'member';
+    renderLucy('/marketing/offer/new');
+    expect(await screen.findByTestId('marketing-read-only')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    auth.role = 'manager';
   });
 
   it('opens Lucy only when asked', async () => {

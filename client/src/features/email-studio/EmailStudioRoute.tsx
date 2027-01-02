@@ -9,6 +9,7 @@ import { marketingAPI } from '@/lib/marketingApi';
 import { EmailStudioPage } from './EmailStudioPage';
 import { fetchAPI } from '@/lib/apiCore';
 import { useEngageReadOnly } from '@/engage/engageAccess';
+import { useCanWriteMarketing } from '@/pages/marketing/lib/marketingWrite';
 import {
   useEmailStudioProjectDetail,
   usePublishStudioTemplateMutation,
@@ -54,7 +55,11 @@ export function EmailStudioRoute(): JSX.Element {
     useEmailStudioStore((s) => s.activeProjectId),
   );
   const publishMutation = usePublishStudioTemplateMutation();
-  const readOnly = useEngageReadOnly();
+  const engageReadOnly = useEngageReadOnly();
+  const canWriteMarketing = useCanWriteMarketing();
+
+  // A link into a marketing draft or campaign writes back to it, which the server allows a manager or admin only.
+  const readOnly = engageReadOnly || (Boolean(contentId || campaignId) && !canWriteMarketing);
 
   const persistToContent = async (payload: CampaignExportResponse): Promise<void> => {
     if (!contentId || !userId) return;
@@ -77,7 +82,7 @@ export function EmailStudioRoute(): JSX.Element {
 
   // Auto-save compiled HTML back to the Lucy email child when generation completes.
   useEffect(() => {
-    if (!contentId || !userId) return;
+    if (!contentId || !userId || !canWriteMarketing) return;
     if (pipelineStatus.stage !== 'completed') return;
     const gens = projectDetail?.generations ?? [];
     const ready = gens.find((g) => g.compiled_html) ?? null;
@@ -104,7 +109,7 @@ export function EmailStudioRoute(): JSX.Element {
     })();
     // persistToContent closes over latest projectDetail intentionally
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stamp-gated
-  }, [contentId, userId, pipelineStatus.stage, projectDetail?.generations]);
+  }, [contentId, userId, canWriteMarketing, pipelineStatus.stage, projectDetail?.generations]);
 
   const handleExportToCampaign = (payload: CampaignExportResponse): void => {
     void (async () => {
@@ -174,6 +179,7 @@ export function EmailStudioRoute(): JSX.Element {
         <EmailStudioPage
           socket={socket}
           readOnly={readOnly}
+          readOnlyMessage={engageReadOnly ? undefined : 'Only a manager or admin can change this email. You can open it and look at every version.'}
           onExportHtmlToCampaign={handleExportToCampaign}
           exportLabel={
             campaignId ? 'Apply to campaign'

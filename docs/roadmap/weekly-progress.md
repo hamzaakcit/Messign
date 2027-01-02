@@ -2,6 +2,13 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-02 · Only a manager or admin changes things in Company-OS marketing
+- **Why:** the marketing module has always declared itself for managers and admins, but that was not applied to its web addresses. The owner chose: managers and admins only.
+- **Done:** one guard ahead of every route under `/api/marketing`, decided by method, so a route added later is covered too. Everybody else in the organization can still read. The screens show them a read-only view, with a line saying who can make changes. Engage screens and engage roles are unchanged.
+- **Who notices:** anybody with another role who made offers or edited there. To give them that back, set their role to manager (Admin, Employees). A change of role takes up to a minute.
+- **Not covered:** only `/api/marketing` changed.
+- **Owner step:** none. No migration, no new setting.
+
 ## 2027-01-02 · What changed, who did it, and who hears when something breaks (LW-09)
 - **Why:** the log has known who changed what for a long time, but no screen showed it. And when something broke, a shop only found out by opening Settings. A shop that does not look for a day loses the emails that waited.
 - **Done (ADR-068):** two more parts of Settings, in the new look: People and Records.

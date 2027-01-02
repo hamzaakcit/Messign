@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireJwt } from '../../../middleware/authMiddleware.js';
 import { reimbursementAuth } from '../../../middleware/reimbursementAuth.js';
+import { marketingWriteRole } from '../../../middleware/marketingWriteRole.js';
 import campaignsRouter from '../../../routes/marketing/campaigns.js';
 import contentRouter from '../../../routes/marketing/content.js';
 import lucyStudioRouter from '../../../routes/marketing/lucyStudio.js';
@@ -29,6 +30,8 @@ const router = Router();
 /** After global optionalJwt, require a valid Bearer so req.userId is set (optionalJwt skips invalid/fingerprint-mismatch tokens silently). */
 router.use(requireJwt);
 router.use(reimbursementAuth);
+/** Reading is open to the organization; changing anything takes a manager or admin. Keep this ahead of every router. */
+router.use(marketingWriteRole);
 router.use('/campaigns', campaignsRouter);
 router.use('/content', contentRouter);
 router.use('/lucy-studio', lucyStudioRouter);

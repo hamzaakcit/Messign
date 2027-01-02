@@ -28,6 +28,7 @@ vi.mock('@/features/email-studio/components/EmailLiveCanvas', () => ({ EmailLive
 
 import { EmailStudioRoute } from '@/features/email-studio/EmailStudioRoute';
 import { useEmailStudioStore } from '@/features/email-studio/stores/useEmailStudioStore';
+import { useAuthStore } from '@/stores/authStore';
 import { ContentEmailStudioControls } from '@/pages/marketing/components/ContentEmailStudioControls';
 
 const show = (ui: JSX.Element) => render(
@@ -71,5 +72,24 @@ describe('the email studio for a member', () => {
     expect(screen.getByTestId('content-email-studio-controls').textContent).toContain('Only an admin');
     expect(screen.queryByTestId('studio-prepare-send')).toBeNull();
     expect(screen.queryByTestId('studio-quick-fixes')).toBeNull();
+  });
+});
+
+describe('a link into a marketing draft, for somebody who may not change marketing', () => {
+  const at = (url: string) => render(
+    <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[url]}><EmailStudioRoute /></MemoryRouter></QueryClientProvider>,
+  );
+  beforeEach(() => {
+    access.readOnly = false; // an admin in engage, but not a manager or admin of the organization
+    useAuthStore.setState({ user: { id: 'u1', role: 'member' } as never });
+  });
+  it.each(['?contentId=c1', '?campaignId=c1'])('opens %s to look at, and says who can change it', (query) => {
+    at(`/marketing/email-studio${query}`);
+    expect(screen.getByTestId('email-studio-read-only').textContent).toContain('Only a manager or admin');
+    expect(screen.queryByRole('button', { name: /generate agency-grade email/i })).toBeNull();
+  });
+  it('leaves their own engage work alone', () => {
+    at('/marketing/email-studio');
+    expect(screen.queryByTestId('email-studio-read-only')).toBeNull();
   });
 });

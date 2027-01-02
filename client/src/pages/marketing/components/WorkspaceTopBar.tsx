@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, LayoutGrid, Mail, Plus, Sparkles, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
+import { useCanWriteMarketing } from '../lib/marketingWrite';
 
 // ---------------------------------------------------------------------------
 // Tab definitions
@@ -43,6 +44,7 @@ function getActiveTabId(pathname: string): string | null {
 export function WorkspaceTopBar(): JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
+  const canWrite = useCanWriteMarketing();
 
   const activeTab = getActiveTabId(location.pathname);
 
@@ -78,14 +80,16 @@ export function WorkspaceTopBar(): JSX.Element {
       {/* Spacer */}
       <div className="flex-1 min-w-0" />
 
-      <button
-        type="button"
-        onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
-        className="flex shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1c1917] text-white hover:bg-[#292524] transition-colors"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>Ask Lucy</span>
-      </button>
+      {canWrite ? (
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
+          className="flex shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1c1917] text-white hover:bg-[#292524] transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Ask Lucy</span>
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -7,9 +7,12 @@ vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-const auth = vi.hoisted(() => ({ role: 'employee' }));
+const auth = vi.hoisted(() => ({ role: 'manager' }));
 vi.mock('@/stores/authStore', () => ({
-  useAuthStore: () => ({ user: { authUserId: 'user-1', id: 'user-1', role: auth.role } }),
+  useAuthStore: (selector?: (s: unknown) => unknown) => {
+    const state = { user: { authUserId: 'user-1', id: 'user-1', role: auth.role } };
+    return selector ? selector(state) : state;
+  },
 }));
 
 vi.mock('@/pages/marketing/MarketingContext', () => ({
@@ -176,7 +179,7 @@ describe('offer sheet on the detail panel', () => {
     } as never);
     vi.mocked(marketingAPI.updateContent).mockClear();
     render(<ContentDetailPanel contentId="offer-1" onUpdated={() => undefined} />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'In review' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Back to draft' }));
     await waitFor(() => expect(marketingAPI.updateContent).toHaveBeenCalledWith('user-1', 'child-1', { status: 'draft' }));
@@ -344,17 +347,18 @@ describe('offer sheet on the detail panel', () => {
     render(<ContentDetailPanel contentId="offer-1" onUpdated={() => undefined} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(marketingAPI.updateContent).toHaveBeenCalledWith('user-1', 'child-1', { status: 'approved' });
-    auth.role = 'employee';
   });
 
-  it('shows "In review" without Approve to someone who cannot approve', async () => {
+  it('shows another role the offer to read, with nothing to press', async () => {
+    auth.role = 'member';
     vi.mocked(marketingAPI.listContent).mockResolvedValueOnce({
-      data: [{ id: 'child-1', channel: 'instagram', parent_content_id: 'offer-1', body: 'x', image_url: 'y', title: 'Window drop', status: 'in_review' }],
+      data: [{ id: 'child-1', channel: 'instagram', parent_content_id: 'offer-1', body: 'The novel is in the window.', image_url: 'y', title: 'Window post', status: 'in_review' }],
     } as never);
     render(<ContentDetailPanel contentId="offer-1" onUpdated={() => undefined} />);
-    const button = await screen.findByRole('button', { name: 'In review' });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', 'A manager or admin approves it.');
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(await screen.findByText('The novel is in the window.')).toBeInTheDocument();
+    expect(screen.getByTestId('content-read-only')).toHaveTextContent('Only a manager or admin');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    auth.role = 'manager';
   });
 });

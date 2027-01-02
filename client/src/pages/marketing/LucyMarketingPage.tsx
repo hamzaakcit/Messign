@@ -20,6 +20,8 @@ import {
 import { usedCampaigns } from '@/pages/marketing/lib/offerCampaign';
 import { cn } from '@/lib/utils';
 import { useMarketingContext } from './MarketingContext';
+import { useCanWriteMarketing } from './lib/marketingWrite';
+import { MarketingReadOnlyNote } from './components/MarketingReadOnlyNote';
 
 const MORE_LINKS: Array<{ label: string; path: string }> = [
   { label: 'Calendar', path: ROUTES.MARKETING_CALENDAR },
@@ -46,6 +48,7 @@ export function LucyMarketingPage(): JSX.Element {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const access = useEngageAccess();
+  const canWrite = useCanWriteMarketing();
   const inFrame = useInFrame();
   const engage = inFrame ? { available: false, isAdmin: false } : access;
   const workspace = useEngageWorkspace('lucy', engage.isAdmin);
@@ -156,13 +159,15 @@ export function LucyMarketingPage(): JSX.Element {
           <button type="button" className="mb-1 text-sm" onClick={() => navigate(ROUTES.MARKETING_REELS)}>
             Saved Reels
           </button>
-          <button
-            type="button"
-            className="ml-auto min-h-10 rounded-xl bg-[#573868] px-4 text-sm font-medium text-white hover:bg-[#69487b]"
-            onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
-          >
-            Ask Lucy
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className="ml-auto min-h-10 rounded-xl bg-[#573868] px-4 text-sm font-medium text-white hover:bg-[#69487b]"
+              onClick={() => navigate(ROUTES.MARKETING_OFFER_NEW)}
+            >
+              Ask Lucy
+            </button>
+          ) : null}
         </header>
         {moreOpen ? (
           <div className="border-b border-[#e7e0d6] px-4 py-2">
@@ -194,6 +199,7 @@ export function LucyMarketingPage(): JSX.Element {
           {onOffers ? (
             <div className="mx-auto w-full max-w-xl">
               <h1 className="text-lg font-medium">{setup.brandName}</h1>
+              {canWrite ? null : <MarketingReadOnlyNote className="mt-3" />}
               {loading ? <p className="mt-4 text-sm text-[#78716c]">Loading offers</p> : null}
               {loadError ? (
                 <div className="mt-4 rounded-2xl border border-[#e7e0d6] bg-white p-5">

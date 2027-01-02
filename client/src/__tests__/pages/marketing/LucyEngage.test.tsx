@@ -14,7 +14,7 @@ import { MarketingLayout } from '@/pages/marketing/MarketingLayout';
 
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: (selector?: (s: { user: { authUserId: string; id: string; role: string }; accessToken: string }) => unknown) => {
-    const state = { user: { authUserId: 'u1', id: 'u1', role: 'member' }, accessToken: 'tok' };
+    const state = { user: { authUserId: 'u1', id: 'u1', role: 'manager' }, accessToken: 'tok' };
     return selector ? selector(state) : state;
   },
 }));

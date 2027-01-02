@@ -25,6 +25,7 @@ import {
   type ContentItem,
 } from '@/lib/marketingApi';
 import { ContentDetailPanel } from '../components/ContentDetailPanel';
+import { useCanWriteMarketing } from '../lib/marketingWrite';
 import { calendarChip } from '../lib/calendarChip';
 import { localDateKey, monthGridLength, monthRange, readyToSchedule, scheduleDropRule, trayLabel } from '../lib/calendarSchedule';
 
@@ -78,6 +79,7 @@ export function ContentCalendarTab(): JSX.Element {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuthStore();
   const userId = user?.authUserId || user?.id || '';
+  const canWrite = useCanWriteMarketing();
 
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [calendar, setCalendar] = useState<ContentCalendarDay[]>([]);
@@ -153,7 +155,7 @@ export function ContentCalendarTab(): JSX.Element {
   }, [calendarMap, anchorDate, month]);
 
   const handleDrop = async (dayDate: string) => {
-    if (!dragged) return;
+    if (!dragged || !canWrite) return;
     const rule = scheduleDropRule(dragged);
     if (!rule.ok) {
       setDragged(null);
@@ -184,7 +186,7 @@ export function ContentCalendarTab(): JSX.Element {
     ) : null;
     if (chip.kind === 'instagram') {
       return (
-        <button key={item.id} draggable onDragStart={() => setDragged(item)} onClick={(e) => { e.stopPropagation(); setSelectedContentId(item.id); }} className="w-full text-left group">
+        <button key={item.id} draggable={canWrite} onDragStart={() => setDragged(item)} onClick={(e) => { e.stopPropagation(); setSelectedContentId(item.id); }} className="w-full text-left group">
           <div className={cn('rounded-md border px-2 py-1 text-[10px] transition-all', channelBg(item.channel), 'hover:ring-1 hover:ring-[#a8a29e]')}>
             <div className="flex items-center gap-1">
               {chip.thumb ? (
@@ -202,7 +204,7 @@ export function ContentCalendarTab(): JSX.Element {
     }
     if (chip.kind === 'email') {
       return (
-        <button key={item.id} draggable onDragStart={() => setDragged(item)} onClick={(e) => { e.stopPropagation(); setSelectedContentId(item.id); }} className="w-full text-left group">
+        <button key={item.id} draggable={canWrite} onDragStart={() => setDragged(item)} onClick={(e) => { e.stopPropagation(); setSelectedContentId(item.id); }} className="w-full text-left group">
           <div className={cn('rounded-md border px-2 py-1 text-[10px] transition-all', channelBg(item.channel), 'hover:ring-1 hover:ring-[#a8a29e]')}>
             <div className="text-[8px] uppercase tracking-wide opacity-70">Subject</div>
             <div className="truncate font-medium">{chip.subject}</div>
@@ -212,7 +214,7 @@ export function ContentCalendarTab(): JSX.Element {
       );
     }
     return (
-      <button key={item.id} draggable onDragStart={() => setDragged(item)} onClick={(e) => { e.stopPropagation(); setSelectedContentId(item.id); }} className="w-full text-left group">
+      <button key={item.id} draggable={canWrite} onDragStart={() => setDragged(item)} onClick={(e) => { e.stopPropagation(); setSelectedContentId(item.id); }} className="w-full text-left group">
         <div className={cn('rounded-md border px-2 py-1 text-[10px] transition-all', channelBg(item.channel), 'hover:ring-1 hover:ring-[#a8a29e]')}>
           <div className="flex items-center gap-1">{channelIcon(item.channel)}<span className="truncate font-medium">{item.title}</span></div>
           {time}
@@ -246,7 +248,7 @@ export function ContentCalendarTab(): JSX.Element {
         </p>
       ) : null}
       <section className="mb-3 rounded-xl border border-[#e7e0d6] bg-white px-3 py-2" data-testid="ready-tray">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wider text-[#78716c]">Ready to schedule</h3>
+        <h3 className="text-[10px] font-semibold uppercase tracking-wider text-[#78716c]">{canWrite ? 'Ready to schedule' : 'Approved, not scheduled'}</h3>
         {ready.length === 0 ? (
           <p className="mt-1 text-xs text-[#78716c]">Nothing approved yet.</p>
         ) : (

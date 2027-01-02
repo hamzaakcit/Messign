@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { marketingAPI, type BrandProfileClient, type BrandProfileStats } from '@/lib/marketingApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useCanWriteMarketing } from '../lib/marketingWrite';
 
 const inputClass =
   'w-full rounded-lg border border-app-border bg-app-card px-3 py-2 text-sm text-app-text focus:outline-none focus:ring-1 focus:ring-primary-500';
@@ -126,6 +127,7 @@ function ColorPaletteEditor({ palette, onChange }: ColorPaletteEditorProps) {
 }
 
 export function BrandProfileManager() {
+  const canWrite = useCanWriteMarketing();
   const { user } = useAuthStore();
   const userId = user?.authUserId || user?.id || '';
 
@@ -302,17 +304,23 @@ export function BrandProfileManager() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-medium text-app-text">Brand Profiles</h3>
-        <button type="button" onClick={openCreate} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-500 text-app-text hover:bg-primary-600">
-          + Create Brand
-        </button>
+        {canWrite ? (
+          <button type="button" onClick={openCreate} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-500 text-app-text hover:bg-primary-600">
+            + Create Brand
+          </button>
+        ) : null}
       </div>
 
       {profiles.length === 0 ? (
         <div className="text-center py-12">
-          <p className="text-sm text-app-muted mb-3">No brand profiles yet. Create one to start managing brand voice consistency.</p>
-          <button type="button" onClick={openCreate} className="px-4 py-2 rounded-lg text-sm font-medium bg-primary-500 text-app-text hover:bg-primary-600">
-            Create First Brand
-          </button>
+          <p className="text-sm text-app-muted mb-3">
+            {canWrite ? 'No brand profiles yet. Create one to start managing brand voice consistency.' : 'No brand profiles yet. A manager or admin creates them.'}
+          </p>
+          {canWrite ? (
+            <button type="button" onClick={openCreate} className="px-4 py-2 rounded-lg text-sm font-medium bg-primary-500 text-app-text hover:bg-primary-600">
+              Create First Brand
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-2">
@@ -320,6 +328,7 @@ export function BrandProfileManager() {
             <button
               key={p.id}
               type="button"
+              disabled={!canWrite}
               onClick={() => openEdit(p)}
               className="w-full text-left p-4 rounded-lg border border-app-border bg-app-card/50 hover:bg-app-card transition-colors"
             >
