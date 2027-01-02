@@ -84,6 +84,13 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Owner step:** none. No migration, no new setting.
 - **Next:** LW-08, where answers go, and the company line under every email.
 
+## 2026-12-31 · Fewer surprises in the pop-up editor (PX-19, C1 to C4)
+- **Why:** some clicks showed nothing, Backspace could delete a whole component, and leaving asked about edits that were being saved anyway.
+- **Done:** a component that does not fit goes next to the block, with a line that says so. Results open under their own pop-up. Backspace in a tick box or color box deletes nothing. Leaving saves first, and asks only when that fails.
+- **Tested** in a real browser with a list of 24 pop-ups. 18 rules broken on purpose are all noticed.
+- **Next:** the rest of the C items, or PX-17 and PX-18.
+- **Owner step:** none. No migration.
+
 ## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
 - **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
 - **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
@@ -181,14 +188,14 @@ Append one entry per session: date · session · WP · done · remaining · next
 - **Not verified:** a real iPhone or Safari (only its engine), a real screen reader, a real shop video.
 - **Not done:** AI background removal and AI pictures. Prices are in ADR-061; the owner decides.
 - **Owner step:** none. No migration, no new setting.
-- **Next:** PX-17 and PX-18 wait for the owner. PX-19: C1 to C4.
+- **Next:** PX-17 and PX-18 wait for the owner. PX-19: C1 to C4 (above).
 
 ## 2026-12-31 · The pop-up editor no longer stops saving (PX-19, B1 to B4)
 - **Why:** choosing "Open a link", or emptying the Email Permission text, stopped every later save. An address without `https://` was erased, and "Turn on notifications" was cut off.
 - **Done:** an unfinished link or an emptied required text is not written into the design, and the field says so. `www.shop.com` gets its `https://`. All six button actions can be seen.
 - **Also fixed:** a click on the name of a setting reset it or pressed its first choice.
 - **Tested** in a real browser up to the visitor's click on the link. 13 rules broken on purpose are all noticed. A test now compares every text field of the panel with what the server accepts.
-- **Next:** C1 to C4 (small ones), or PX-17 and PX-18. B5 (editing on a phone) only if shops ask for it.
+- **Next:** C1 to C4 (above). B5 (editing on a phone) only if shops ask for it.
 - **Owner step:** none. No migration.
 
 ## 2026-12-30 · A changed pop-up says that its changes are not live (PX-19, A5)

@@ -127,11 +127,12 @@ describe('the canvas', () => {
 });
 
 describe('adding', () => {
-  it('a picture goes into the selected carousel, anything else goes next to it', async () => {
+  // Where a click puts the rest, next to the carousel: popupEditorFriction.test.tsx.
+  it('a carousel takes a picture and nothing else', async () => {
     const { add, saved } = await open(design([{ id: 'c', type: 'carousel', props: {}, children: [picture('p')] }]));
     add('image', 'c');
-    add('heading', 'c');
-    expect(saved().root.children!.map((n) => [n.type, n.children?.length ?? 0])).toEqual([['carousel', 2], ['heading', 0]]);
+    expect(add('heading', 'c')).toBeNull();
+    expect(saved().root.children!.map((n) => [n.type, n.children?.length ?? 0])).toEqual([['carousel', 2]]);
   });
   it('a step progress goes above the steps, also from inside one, and a first step leaves it there', async () => {
     const step = (id: string): PopupNode => ({ id, type: 'step', props: {}, children: [heading] });

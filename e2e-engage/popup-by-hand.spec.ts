@@ -13,6 +13,7 @@ const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', '
 const API = 'http://127.0.0.1:3201';
 const SDK_DIR = path.resolve('client/public/sdk/v1');
 const LABEL = 'Hand-built shop';
+const LONG_LABEL = 'Shop with a long list';
 const host = `hand-built-${Date.now().toString(36)}.example.com`;
 
 async function signIn(page: Page): Promise<void> {
@@ -33,8 +34,8 @@ async function api<T>(page: Page, url: string, method = 'GET', body?: unknown): 
 }
 
 /** A website that is live, with a key for its script. */
-async function makeShop(page: Page): Promise<{ id: string; siteKey: string }> {
-  const { id } = await api<{ id: string }>(page, '', 'POST', { origin: `https://${host}`, label: LABEL, environment: 'production' });
+async function makeShop(page: Page, at = host, label = LABEL): Promise<{ id: string; siteKey: string }> {
+  const { id } = await api<{ id: string }>(page, '', 'POST', { origin: `https://${at}`, label, environment: 'production' });
   const db = new pg.Client({ connectionString: process.env.ENGAGE_E2E_ADMIN_URL });
   await db.connect();
   try {
@@ -46,11 +47,11 @@ async function makeShop(page: Page): Promise<{ id: string; siteKey: string }> {
   return { id, siteKey };
 }
 
-async function openList(page: Page): Promise<void> {
+async function openList(page: Page, label = LABEL): Promise<void> {
   await page.goto('/marketing');
   await page.getByTestId('hub-tab-website').click();
   await page.getByTestId('website-area-popups').click();
-  await page.getByRole('button', { name: new RegExp(LABEL) }).click();
+  await page.getByRole('button', { name: new RegExp(label) }).click();
   await expect(page.getByTestId('website-popups')).toBeVisible();
 }
 
@@ -173,7 +174,7 @@ test('a form, an image and steps built by hand do for a visitor what the editor 
   await sees('Ten percent');
   await page.getByTestId('toolbar-exit').click();
   await expect(page.getByTestId(`popup-waiting-${offer}`)).toBeVisible();
-  await page.getByTestId(`popup-results-open-${offer}`).click();
+  await expect(page.getByTestId(`popup-results-open-${offer}`)).toHaveAttribute('aria-expanded', 'true'); // still open from before
   await expect(page.locator('[data-testid^=popup-waiting-changes-]')).toBeVisible();
   if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-results.png') });
   await page.getByTestId(`popup-row-${offer}`).click();
@@ -221,4 +222,45 @@ test('a form, an image and steps built by hand do for a visitor what the editor 
   await buyer.getByRole('dialog').getByRole('button', { name: 'To the sale' }).or(buyer.getByRole('dialog').getByRole('link', { name: 'To the sale' })).click();
   await goes;
   await pause(link);
+});
+
+/** PX-19, C1 to C4, where only a real browser can tell: what is on the screen after a click, and what a key does. */
+test('a click always shows something, a key never deletes by surprise, and leaving saves', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const { id: site } = await makeShop(page, `long-${host}`, LONG_LABEL);
+  for (let i = 1; i <= 24; i += 1) await api(page, `/${site}/popup-campaigns`, 'POST', { name: `Pop-up ${i}`, format: 'centered_modal' });
+  await openList(page, LONG_LABEL);
+
+  // Results of the last pop-up open where one can see them, and so do those of the one above it.
+  const rows = page.locator('[data-testid^=popup-row-]');
+  await expect(rows).toHaveCount(24);
+  for (const row of [rows.last(), rows.nth(20)]) {
+    await row.getByRole('button', { name: 'Results' }).click();
+    await expect(page.getByTestId('popup-results')).toHaveCount(1);
+    await expect(page.getByTestId('popup-results')).toContainText((await row.locator('p').first().textContent())!);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('popup-results-close')).toBeInViewport({ ratio: 1 });
+  }
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-results.png') });
+  await page.getByTestId('popup-results-close').click();
+
+  await rows.last().click();
+  await expect(page.getByTestId('editor-toolbar')).toBeVisible();
+  await add(page, 'form', 'email_field', 'countdown');
+  await expect(page.getByTestId('library-note')).toBeInViewport();
+  await expect(page.getByTestId('library-note')).toHaveText('Countdown does not fit into the Form, so it is now next to it.');
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-note.png') });
+
+  await add(page, 'button');
+  await page.getByTestId('prop-button-fullWidth').click();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByTestId('prop-button-fullWidth')).toBeChecked();
+
+  // Typed and left at once: no question, and the words are there the next time.
+  await page.getByTestId('prop-button-label').fill('Typed at the last moment');
+  await page.getByTestId('toolbar-exit').click();
+  await expect(page.getByTestId('website-popups')).toBeVisible();
+  await rows.last().click();
+  await expect(page.getByTestId('editor-canvas').getByText('Typed at the last moment')).toBeVisible();
 });

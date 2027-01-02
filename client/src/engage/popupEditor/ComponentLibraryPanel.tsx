@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, generateNodeId, type LibraryItem } from './componentLibrary';
 import { CRAFT_RESOLVER } from './craftComponents';
-import { canInsertComponentType } from './structuralRules';
+import { canInsertComponentType, placeFor } from './structuralRules';
 import { startingProps } from './insertDefaults';
 
 /**
@@ -53,16 +53,14 @@ export function insertComponent(
   actions: ReturnType<typeof useEditor>['actions'],
   item: LibraryItem,
   selectedContainerId: string,
+  index?: number,
 ): string | null {
   // Next to the steps and above them, so that one step progress serves every step.
   const above = item.type === 'step_progress';
-  const selected = query.getState().nodes[selectedContainerId];
-  // With a picture of a carousel selected, whatever is not a picture goes next to the carousel instead of nowhere.
-  const besideCarousel = item.type !== 'image' && (selected?.data.custom as { msType?: string } | undefined)?.msType === 'carousel';
-  const containerId = above ? ROOT_NODE : besideCarousel ? selected!.data.parent ?? ROOT_NODE : selectedContainerId;
+  const containerId = above ? ROOT_NODE : selectedContainerId;
   if (!canInsertComponentType(containerId, item.type, query.node)) return null;
   const id = generateNodeId(item.type);
-  actions.add(freshNode(query, item, id), containerId, above ? 0 : undefined);
+  actions.add(freshNode(query, item, id), containerId, above ? 0 : index);
   return id;
 }
 
@@ -127,8 +125,10 @@ export function ComponentLibraryPanel({ targetContainerId, onAddStep }: {
   /** In a multi-step pop-up a step always goes next to the others, never inside the one that is open. */
   onAddStep?: () => void;
 }): JSX.Element {
-  const { query, actions } = useEditor();
+  const { query, actions, selectedId } = useEditor((state) => ({ selectedId: Array.from(state.events.selected)[0] }));
   const [search, setSearch] = useState('');
+  // Said until something else is selected. `about`: what was selected right after the click.
+  const [note, setNote] = useState<{ text: string; about: string | undefined } | null>(null);
   const hasSteps = onAddStep !== undefined;
   const byCategory = useMemo(() => {
     const map = new Map<string, LibraryItem[]>();
@@ -139,8 +139,16 @@ export function ComponentLibraryPanel({ targetContainerId, onAddStep }: {
 
   function onInsert(item: LibraryItem): void {
     if (item.type === 'step' && onAddStep) { onAddStep(); return; }
-    const id = insertComponent(query, actions, item, targetContainerId);
-    if (id) actions.selectNode(id);
+    const place = item.type === 'step_progress' ? { containerId: ROOT_NODE, index: undefined } : placeFor(targetContainerId, item.type, query.node);
+    const id = place && insertComponent(query, actions, item, place.containerId, place.index);
+    if (!id) {
+      setNote({ text: `${item.label} was not added: there is no room left in this pop-up. Delete something first.`, about: selectedId });
+      return;
+    }
+    actions.selectNode(id);
+    const wanted = (query.node(targetContainerId).get().data.custom as { msType?: string }).msType;
+    const block = LIBRARY_ITEMS.find((i) => i.type === wanted)?.label ?? 'selected block';
+    setNote(place.index === undefined ? null : { text: `${item.label} does not fit into the ${block}, so it is now next to it.`, about: id });
   }
 
   return (
@@ -156,6 +164,12 @@ export function ComponentLibraryPanel({ targetContainerId, onAddStep }: {
           data-testid="library-search"
           className="input-theme w-full pl-8 text-sm"
         />
+      </div>
+      {/* Sticky: the click that needs it can be far down the list. */}
+      <div role="status" className="sticky top-0 z-10">
+        {note && note.about === selectedId && (
+          <p className="mx-1 mt-2 rounded-md border border-amber-500/40 bg-app-bg px-2 py-1.5 shadow text-xs text-app-text" data-testid="library-note">{note.text}</p>
+        )}
       </div>
       <div className="mt-2">
         {LIBRARY_CATEGORIES.map((cat) => (

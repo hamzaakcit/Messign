@@ -39,6 +39,12 @@ function isTextInputFocused(): boolean {
   return false;
 }
 
+/** Whether the keys belong to a field, of any kind. Undo passes a tick box or a color box, deleting does not: whoever
+ * presses Backspace there means the box, never the whole component (PX-19, C3). */
+function isFieldFocused(): boolean {
+  return isTextInputFocused() || document.activeElement?.tagName === 'INPUT';
+}
+
 export function useEditorKeyboardShortcuts(query: EditorQuery, actions: EditorActions): void {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
@@ -67,7 +73,7 @@ export function useEditorKeyboardShortcuts(query: EditorQuery, actions: EditorAc
       if (isCmdOrCtrl && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         duplicateNode(actions, query, selectedId);
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !isFieldFocused()) {
         e.preventDefault();
         deleteNode(actions, query, selectedId);
       }

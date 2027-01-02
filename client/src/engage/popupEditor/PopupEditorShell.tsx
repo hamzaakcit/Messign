@@ -318,7 +318,8 @@ function EditorInner({
   const recoveryKey = variantId ? `${campaign.id}:${variantId}` : campaign.id;
   const { query, actions, store, nodes } = useEditor((state) => ({ nodes: state.nodes }));
   const [saveState, setSaveState] = useState<SaveState>('idle');
-  const [confirmExit, setConfirmExit] = useState(false);
+  // PX-19, C4: leaving with unsaved edits saves them first and closes then. Only what cannot be saved needs a decision.
+  const [leaving, setLeaving] = useState(false);
   const [retrying, setRetrying] = useState(false); // Phase 8D.6A: a retry is currently scheduled, pending
 
   // Phase 8D.4D/E: Cmd/Ctrl+D, Delete/Backspace, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z / Ctrl+Y — see
@@ -406,6 +407,7 @@ function EditorInner({
     const current = craftNodesToPopupDocument(query.getSerializedNodes(), schemaVersion);
     const isDirty = stableStringify(current) !== stableStringify(baselineRef.current);
     setDirty(isDirty);
+    setLeaving(false); // whoever goes on editing is not leaving any more
     // A fresh edit after a save (or a failed one) makes that status stale — never leave a "Saved" badge
     // showing once the saved content and the live draft have diverged again.
     if (isDirty) {
@@ -476,7 +478,15 @@ function EditorInner({
     retryAttemptRef.current = 0;
     setRetrying(false);
   }
-  useEffect(() => () => { if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current); }, []);
+  useEffect(() => {
+    retryAttemptRef.current = 0;
+    return () => {
+      if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current);
+      // A save that fails after the editor closed is not tried again: it could overtake the editor opened next. The
+      // recovery copy offers the edits back there.
+      retryAttemptRef.current = AUTOSAVE_RETRY_DELAYS_MS.length;
+    };
+  }, []);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -620,12 +630,17 @@ function EditorInner({
   }
 
   function requestExit(): void {
-    if (dirty) {
-      setConfirmExit(true);
-      return;
-    }
-    onExit();
+    if (!dirty) { onExit(); return; }
+    setLeaving(true);
+    if (saveState === 'saving' || saveState === 'conflict' || publishingRef.current) return; // one is on its way, or cannot help
+    clearRetry();
+    save.mutate();
   }
+  useEffect(() => {
+    if (leaving && !dirty) onExit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, dirty]);
+  const cannotSave = saveState === 'error' || saveState === 'conflict';
 
   function restoreRecovery(): void {
     if (!recovery) return;
@@ -679,16 +694,18 @@ function EditorInner({
           onClose={() => setPreviewDocument(null)}
         />
       )}
-      {confirmExit && (
+      {leaving && dirty && (
         <div
           role="group" aria-labelledby="popup-discard-title" data-testid="popup-discard-guard"
           className="border-b border-app-border bg-amber-500/5 px-4 py-3"
         >
-          <p id="popup-discard-title" className="text-sm font-medium text-app-text">Discard unsaved changes?</p>
-          <p className="text-sm text-app-text">This campaign has edits that have not been saved. Leaving the editor discards them.</p>
+          <p id="popup-discard-title" className="text-sm font-medium text-app-text">{cannotSave ? 'Discard unsaved changes?' : 'Saving your changes…'}</p>
+          <p className="text-sm text-app-text">
+            {cannotSave ? 'Your last changes could not be saved. Leaving the editor discards them.' : 'The editor closes as soon as they are saved.'}
+          </p>
           <div className="mt-2 flex gap-2">
-            <Button kind="danger" onClick={() => { clearRecoverySnapshot(recoveryKey); onExit(); }} testId="popup-discard">Discard changes</Button>
-            <Button onClick={() => setConfirmExit(false)} testId="popup-keep-editing">Keep editing</Button>
+            <Button kind="danger" onClick={() => { if (cannotSave) clearRecoverySnapshot(recoveryKey); onExit(); }} testId="popup-discard">{cannotSave ? 'Discard changes' : 'Leave now'}</Button>
+            <Button onClick={() => setLeaving(false)} testId="popup-keep-editing">Keep editing</Button>
           </div>
         </div>
       )}

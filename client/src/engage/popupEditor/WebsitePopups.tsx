@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import {
@@ -77,29 +77,43 @@ function NewCampaignForm({ installation, onCreated, onCancel }: {
   );
 }
 
-function CampaignRow({ campaign, onOpen, onResults }: { campaign: PopupCampaign; onOpen: () => void; onResults: () => void }): JSX.Element {
+/** Results open under the pop-up they belong to (PX-19, C2). Low on the screen, or when closing another one above moved
+ * this one away, it comes to the top, so that a click always shows something. */
+function CampaignRow({ campaign, onOpen, onResults, results }: {
+  campaign: PopupCampaign; onOpen: () => void; onResults: () => void; results: ReactNode;
+}): JSX.Element {
+  const row = useRef<HTMLDivElement>(null);
+  const open = Boolean(results);
+  useEffect(() => {
+    if (!open || !row.current) return;
+    const { top } = row.current.getBoundingClientRect();
+    if (top < 0 || top > window.innerHeight / 2) row.current.scrollIntoView?.({ block: 'start' });
+  }, [open]);
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
-      data-testid={`popup-row-${campaign.id}`}
-      className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-app-border bg-app-card p-3 hover:bg-app-muted/5 focus:outline-none focus:ring-2 focus:ring-primary-500"
-    >
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-app-text">{campaign.name}</p>
-        <p className="text-xs text-app-muted">{CAMPAIGN_FORMAT_LABELS[campaign.draft.format]} · Created {formatTime(campaign.createdAt)}</p>
+    <div ref={row} className="scroll-mt-4 space-y-2">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onOpen}
+        onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
+        data-testid={`popup-row-${campaign.id}`}
+        className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-app-border bg-app-card p-3 hover:bg-app-muted/5 focus:outline-none focus:ring-2 focus:ring-primary-500"
+      >
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-app-text">{campaign.name}</p>
+          <p className="text-xs text-app-muted">{CAMPAIGN_FORMAT_LABELS[campaign.draft.format]} · Created {formatTime(campaign.createdAt)}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span onClick={(e) => e.stopPropagation()}>
+            <Button onClick={onResults} testId={`popup-results-open-${campaign.id}`} expanded={open}>Results</Button>
+          </span>
+          {waitingToPublish(campaign).length > 0 && (
+            <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700" data-testid={`popup-waiting-${campaign.id}`}>Changes not live</span>
+          )}
+          <StatusChip status={campaign.status} />
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <span onClick={(e) => e.stopPropagation()}>
-          <Button onClick={onResults} testId={`popup-results-open-${campaign.id}`}>Results</Button>
-        </span>
-        {waitingToPublish(campaign).length > 0 && (
-          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700" data-testid={`popup-waiting-${campaign.id}`}>Changes not live</span>
-        )}
-        <StatusChip status={campaign.status} />
-      </div>
+      {results}
     </div>
   );
 }
@@ -213,15 +227,6 @@ export function WebsitePopups({ installation, onDirtyChange }: {
       {writingWithAi && <PopupAiForm installation={installation} onCreated={afterCreate} onCancel={() => setWritingWithAi(false)} />}
       {browsingTemplates && <TemplateGallery installation={installation} onCreated={afterCreate} onCancel={() => setBrowsingTemplates(false)} />}
       {showAnalyticsSummary && <PopupAnalyticsSummary installation={installation} onClose={() => setShowAnalyticsSummary(false)} />}
-      {resultsId && list.data && (() => {
-        const campaign = list.data!.find((c) => c.id === resultsId);
-        return campaign ? (
-          <CampaignResults
-            installation={installation} campaign={campaign} onClose={() => setResultsId(null)}
-            onEditVariant={(variantId) => { setResultsId(null); openEditor(campaign.id, variantId); }}
-          />
-        ) : null;
-      })()}
 
       {list.isPending && (
         <div className="space-y-2" aria-busy="true" aria-label="Loading campaigns" data-testid="popups-loading">
@@ -240,7 +245,16 @@ export function WebsitePopups({ installation, onDirtyChange }: {
       {!list.isPending && !list.isError && list.data!.length > 0 && (
         <div className="space-y-2">
           {list.data!.map((campaign) => (
-            <CampaignRow key={campaign.id} campaign={campaign} onOpen={() => openEditor(campaign.id)} onResults={() => setResultsId(campaign.id)} />
+            <CampaignRow
+              key={campaign.id} campaign={campaign} onOpen={() => openEditor(campaign.id)}
+              onResults={() => setResultsId(resultsId === campaign.id ? null : campaign.id)}
+              results={resultsId === campaign.id && (
+                <CampaignResults
+                  installation={installation} campaign={campaign} onClose={() => setResultsId(null)}
+                  onEditVariant={(variantId) => { setResultsId(null); openEditor(campaign.id, variantId); }}
+                />
+              )}
+            />
           ))}
         </div>
       )}

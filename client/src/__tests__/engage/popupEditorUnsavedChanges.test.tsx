@@ -113,8 +113,9 @@ describe('popup editor: unsaved-changes handling', () => {
     expect(screen.queryByTestId('popup-discard-guard')).toBeNull();
   });
 
-  it('marks the draft dirty on a real edit, and blocks exit until the user chooses', async () => {
+  it('marks the draft dirty on a real edit, and blocks exit until the user chooses, when it cannot be saved', async () => {
     const onExit = vi.fn();
+    saveMock.mockRejectedValue(new Error('Server is away'));
     renderShell(onExit, vi.fn());
     await insertHeading();
 
@@ -766,12 +767,14 @@ describe('popup editor: draft recovery (8D.6B)', () => {
   });
 
   it('explicitly discarding unsaved changes on exit also clears the recovery snapshot', async () => {
+    saveMock.mockRejectedValue(new Error('Server is away'));
     renderShell(vi.fn(), vi.fn());
     await insertHeading();
     await waitFor(() => expect(readRecoverySnapshot(campaign().id)).not.toBeNull());
 
     fireEvent.click(screen.getByTestId('toolbar-exit'));
-    fireEvent.click(await screen.findByTestId('popup-discard'));
+    await waitFor(() => expect(screen.getByTestId('popup-discard')).toHaveTextContent('Discard changes'));
+    fireEvent.click(screen.getByTestId('popup-discard'));
     expect(readRecoverySnapshot(campaign().id)).toBeNull();
   });
 });
