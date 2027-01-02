@@ -24,7 +24,7 @@ type Get = (c: Tx, orgId: string, id: string) => Promise<WorkPicture | null | un
 
 const EXAMPLE_NAME = 'Ayşe';
 const EXAMPLE_PAGE = 'https://preview.invalid/';
-const exampleFor = (name: string): string => (/name|isim|ad$/i.test(name) ? EXAMPLE_NAME : /url|link/i.test(name) ? EXAMPLE_PAGE : name.replace(/_/g, ' '));
+const exampleFor = (name: string): string => (/name|isim/i.test(name) || /ad$/i.test(name) ? EXAMPLE_NAME : /url|link/i.test(name) ? EXAMPLE_PAGE : name.replace(/_/g, ' '));
 
 /** A whole email with examples in it. Null when its text cannot be read (an old design may hold something a template may not). */
 function email(subject: string, html: string, sender: string | null): WorkPicture | null {

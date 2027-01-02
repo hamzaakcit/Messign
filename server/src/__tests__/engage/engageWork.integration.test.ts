@@ -130,7 +130,7 @@ describe.skipIf(!adminUrl)('the one list (real Postgres, HTTP)', () => {
     expect((await work(other)).items).toEqual([]);
     for (const what of ['picture', 'number']) {
       expect((await app.http(`/work/design/${id}/${what}`, { token: t.member })).status).toBe(200);
-      for (const path of [`/work/popup/${randomUUID()}/${what}`, `/work/email/${randomUUID()}/${what}`, `/work/automatic/${randomUUID()}/${what}`, `/work/notification/${randomUUID()}/${what}`, `/work/poster/${id}/${what}`, `/work/design/x/${what}`]) {
+      for (const path of [`/work/popup/${randomUUID()}/${what}`, `/work/email/${randomUUID()}/${what}`, `/work/automatic/${randomUUID()}/${what}`, `/work/notification/${randomUUID()}/${what}`, `/work/poster/${id}/${what}`, `/work/constructor/${id}/${what}`, `/work/__proto__/${id}/${what}`, `/work/design/x/${what}`]) {
         expect((await app.http(path, { token: t.admin })).status, path).toBe(404);
       }
     }

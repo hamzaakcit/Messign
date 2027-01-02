@@ -13,7 +13,7 @@ import './types.js';
  */
 export const workRouter = Router();
 
-const KINDS: readonly string[] = ['design', 'email', 'automatic', 'popup', 'notification'] satisfies WorkKind[];
+const KINDS: readonly WorkKind[] = ['design', 'email', 'automatic', 'popup', 'notification'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fail(res: Response, err: unknown): void {
@@ -21,9 +21,11 @@ function fail(res: Response, err: unknown): void {
   logError('work request failed', errorFields(err));
   res.status(500).json({ error: 'Request failed' });
 }
+/** The kind comes out of our own list and not out of the address: it chooses which function runs. */
 function thing(params: { kind?: string; id?: string }): [WorkKind, string] {
-  if (!KINDS.includes(params.kind ?? '') || !UUID_RE.test(params.id ?? '')) throw new WebsiteError(404, 'There is nothing with this id', 'not_found');
-  return [params.kind as WorkKind, params.id!];
+  const kind = KINDS.find((k) => k === params.kind);
+  if (!kind || !UUID_RE.test(params.id ?? '')) throw new WebsiteError(404, 'There is nothing with this id', 'not_found');
+  return [kind, params.id!];
 }
 
 workRouter.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
