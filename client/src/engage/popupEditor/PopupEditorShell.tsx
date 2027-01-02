@@ -305,6 +305,14 @@ function LeftSidebar({ targetContainerId, format, schemaVersion }: { targetConta
   );
 }
 
+/** A double click on words in the design: the first click selected the component, so its settings are there. All its words are
+ * marked, so that typing replaces them, and the design follows every letter (PX-19, C7). */
+function openWords(settings: HTMLElement | null): void {
+  const field = settings?.querySelector<HTMLInputElement | HTMLTextAreaElement>('[data-words] input, [data-words] textarea');
+  field?.focus();
+  field?.select();
+}
+
 function EditorInner({
   installation, campaign, variantId, viewport, onViewport, onExit, onSaved, onDirtyChange, onReload,
 }: {
@@ -671,6 +679,7 @@ function EditorInner({
     () => published && craftNodesToPopupDocument(popupDocumentToCraftNodes(published.designDocument), schemaVersion), [published, schemaVersion],
   );
   const waiting = shown !== null && published !== null && !looksTheSame(liveDocument, publishedDocument!);
+  const settingsRef = useRef<HTMLDivElement>(null);
   function selectByDocumentId(id: string): void {
     const key = id === liveDocument.root.id ? CRAFT_ROOT_ID : Object.keys(nodes).find((k) => ((nodes[k]!.data.custom as { msId?: string }).msId ?? k) === id);
     if (key) actions.selectNode(key);
@@ -727,13 +736,13 @@ function EditorInner({
         <StepStrip format={draft.format} schemaVersion={schemaVersion} />
         <div className="flex min-h-0 flex-1">
           <LeftSidebar targetContainerId={targetContainerId} format={draft.format} schemaVersion={schemaVersion} />
-          <div className="min-w-0 flex-1" data-testid="editor-canvas">
+          <div className="min-w-0 flex-1" data-testid="editor-canvas" onDoubleClick={() => openWords(settingsRef.current)}>
             <FormatCanvas format={draft.format} viewport={viewport} language={languageOf(draft.designDocument)} rootProps={nodes.ROOT?.data.props}>
               <Frame data={popupDocumentToCraftNodes(draft.designDocument)} />
             </FormatCanvas>
           </div>
-          <div className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
-            <PropertiesPanel installationId={installation.id} />
+          <div ref={settingsRef} className="w-72 shrink-0 overflow-y-auto border-l border-app-border bg-app-card">
+            <PropertiesPanel installationId={installation.id} viewport={viewport} onViewport={onViewport} />
             <details className="border-t border-app-border p-4" data-testid="editor-design-check" open>
               <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-app-muted">Design check</summary>
               <div className="mt-2"><DesignAdvice document={liveDocument} format={draft.format} onSelect={selectByDocumentId} /></div>

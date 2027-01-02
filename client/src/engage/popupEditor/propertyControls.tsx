@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
 import { inputClass, selectClass } from '../ui';
 import { listWebsiteAssets, uploadWebsiteAsset, type WebsiteAsset } from '../websiteApi';
@@ -14,10 +14,11 @@ const FOCUS_RING_INSET = 'focus:outline-none focus:ring-2 focus:ring-primary-500
  * Shared property-editing controls (Phase 8D.3B). Every control here follows the same two rules the
  * architecture audit (phase-8d3a-architecture-audit.md §3) set out:
  *
- *   1. Never persist an invalid or mid-edit value. A control that can be typed into (text/number/url)
- *      keeps its own local, uncommitted string state and only calls `onCommit` once the value parses to
- *      something the field's own validator accepts — so clearing a numeric box while retyping a number
- *      never writes NaN or "" into the canonical document, and a half-typed URL never reaches the canvas.
+ *   1. Never persist an invalid value. A control that can be typed into keeps what was typed as its own state and only
+ *      calls `onCommit` with something the field's own validator accepts — so clearing a numeric box while retyping a
+ *      number never writes NaN or "" into the canonical document. Words and numbers are committed while they are typed, so
+ *      that the design follows (PX-19, C7; the caller makes one undo step of it). An address or a date is not: half of one
+ *      shows nothing, and waits until the field is left.
  *   2. Resetting to default removes the key rather than writing the default value back in, mirroring the
  *      schema's own "absent means default" convention (the same one `craftSchema.ts` already uses for an
  *      empty container's `children`) — a freshly reset property is indistinguishable from one never set.
@@ -53,6 +54,27 @@ function FieldShell({ label, onReset, children }: { label: string; onReset?: () 
   );
 }
 
+/** What is being typed. Every valid state of it is passed on at once. While it is not valid, the design has the words from
+ * before the visit to the field, and not whichever letter was deleted last. */
+function useTyped(value: string, isValid: (typed: string) => boolean, onCommit: (v: string) => void): { draft: string; enter: () => void; type: (typed: string) => void } {
+  const [draft, setDraft] = useState(value);
+  const before = useRef(value);
+  const sent = useRef(value);
+  useEffect(() => {
+    if (value === sent.current) return; // our own words coming back
+    sent.current = value; before.current = value; setDraft(value);
+  }, [value]);
+  return {
+    draft,
+    enter: () => { before.current = value; },
+    type: (typed) => {
+      setDraft(typed);
+      const next = isValid(typed) ? typed : before.current;
+      if (next !== sent.current) { sent.current = next; onCommit(next); }
+    },
+  };
+}
+
 /** `pattern`/`patternHint`: when given, a draft that doesn't match is never written via `onCommit` and
  * stays visible with an inline error until the user fixes it or navigates away — used for the few text
  * props the server's zod shape constrains with a regex (`coupon_code.code`, field names) rather than
@@ -71,11 +93,12 @@ export function TextPropertyField({
   label: string; value: string; onCommit: (v: string) => void; onReset?: () => void;
   maxLength?: number; placeholder?: string; pattern?: RegExp; patternHint?: string; testId?: string;
 }): JSX.Element {
-  const [draft, setDraft] = useState(value);
+  const isEmpty = (typed: string): boolean => required === true && typed.trim() === '';
+  const isValid = (typed: string): boolean => !isEmpty(typed) && (!pattern || typed.length === 0 || pattern.test(typed));
+  const { draft, enter, type } = useTyped(value, isValid, onCommit);
   const [touched, setTouched] = useState(false);
-  useEffect(() => setDraft(value), [value]);
-  const empty = required === true && draft.trim() === '';
-  const valid = !empty && (!pattern || draft.length === 0 || pattern.test(draft));
+  const empty = isEmpty(draft);
+  const valid = isValid(draft);
   const hint = empty ? EMPTY_HINT : patternHint;
   return (
     <FieldShell label={label} onReset={onReset}>
@@ -85,11 +108,9 @@ export function TextPropertyField({
         maxLength={maxLength}
         data-testid={testId}
         aria-invalid={touched && !valid}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          setTouched(true);
-          if (valid && draft !== value) onCommit(draft);
-        }}
+        onFocus={enter}
+        onChange={(e) => type(e.target.value)}
+        onBlur={() => setTouched(true)}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
         className={`${inputClass} ${touched && !valid ? 'border-red-500' : ''}`}
       />
@@ -104,10 +125,10 @@ export function MultilinePropertyField({
   required?: boolean;
   label: string; value: string; onCommit: (v: string) => void; onReset?: () => void; maxLength?: number; testId?: string;
 }): JSX.Element {
-  const [draft, setDraft] = useState(value);
+  const isEmpty = (typed: string): boolean => required === true && typed.trim() === '';
+  const { draft, enter, type } = useTyped(value, (typed) => !isEmpty(typed), onCommit);
   const [touched, setTouched] = useState(false);
-  useEffect(() => setDraft(value), [value]);
-  const empty = required === true && draft.trim() === '';
+  const empty = isEmpty(draft);
   return (
     <FieldShell label={label} onReset={onReset}>
       <textarea
@@ -115,9 +136,10 @@ export function MultilinePropertyField({
         maxLength={maxLength}
         data-testid={testId}
         rows={3}
-        onChange={(e) => setDraft(e.target.value)}
+        onFocus={enter}
+        onChange={(e) => type(e.target.value)}
         aria-invalid={touched && empty}
-        onBlur={() => { setTouched(true); if (!empty && draft !== value) onCommit(draft); }}
+        onBlur={() => setTouched(true)}
         className={`${inputClass} resize-none ${touched && empty ? 'border-red-500' : ''}`}
       />
       {touched && empty && <p className="mt-1 text-[11px] text-red-600" role="alert">{EMPTY_HINT}</p>}
@@ -125,21 +147,35 @@ export function MultilinePropertyField({
   );
 }
 
-/** A number field never commits NaN or an out-of-range value — an invalid draft simply does not call
- * `onCommit`, and the input snaps back to the last valid committed value on blur. */
+/** A number field never commits NaN or an out-of-range value. While it is typed, what is not yet a number in the range (the
+ * "3" of "30") changes nothing. On leaving, the nearest number in the range counts, and for an empty box the number from
+ * before. Without a `value` the box is empty and says `placeholder`. */
 export function NumberPropertyField({
-  label, value, onCommit, onReset, min, max, step = 1, testId,
+  label, value, onCommit, onReset, min, max, step = 1, placeholder, testId,
 }: {
-  label: string; value: number; onCommit: (v: number) => void; onReset?: () => void; min: number; max: number; step?: number; testId?: string;
+  label: string; value: number | undefined; onCommit: (v: number) => void; onReset?: () => void; min: number; max: number; step?: number;
+  placeholder?: string; testId?: string;
 }): JSX.Element {
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
-  function commit(): void {
+  const [draft, setDraft] = useState(String(value ?? ''));
+  const before = useRef(value);
+  const sent = useRef(value);
+  useEffect(() => {
+    if (value === sent.current) return;
+    sent.current = value; before.current = value; setDraft(String(value ?? ''));
+  }, [value]);
+  function send(n: number): void {
+    if (n !== sent.current) { sent.current = n; onCommit(n); }
+  }
+  function type(typed: string): void {
+    setDraft(typed);
+    const n = Number(typed);
+    if (typed.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) send(n);
+  }
+  function leave(): void {
     const n = Number(draft);
-    if (draft.trim() === '' || !Number.isFinite(n)) { setDraft(String(value)); return; }
-    const clamped = Math.max(min, Math.min(max, n));
-    setDraft(String(clamped));
-    if (clamped !== value) onCommit(clamped);
+    const last = draft.trim() === '' || !Number.isFinite(n) ? before.current ?? sent.current : Math.max(min, Math.min(max, n));
+    setDraft(String(last ?? ''));
+    if (last !== undefined) send(last);
   }
   return (
     <FieldShell label={label} onReset={onReset}>
@@ -149,9 +185,11 @@ export function NumberPropertyField({
         min={min}
         max={max}
         step={step}
+        placeholder={placeholder}
         data-testid={testId}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
+        onFocus={() => { before.current = value; }}
+        onChange={(e) => type(e.target.value)}
+        onBlur={leave}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
         className={inputClass}
       />

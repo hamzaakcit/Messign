@@ -2,6 +2,15 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-02 · The design follows what you set (PX-19, C5 to C8)
+- **Why:** a phone setting changed nothing one could see, some settings did nothing at all, the design changed only after leaving a field, and the buttons of a step could not be found on a touch screen.
+- **Done:** the view of the design and the phone settings are one switch. Only settings that do something are offered, with the size the text really has. The design follows every letter, and one undo takes back the whole change. A double click on words opens them for writing. The open step has its buttons in sight, and a step with something in it is not deleted without a question, wherever that is done.
+- **Found on the way:** the text size box said 24 for every heading, also for one that is 32. "100%" wide on a phone could not be chosen, because the box already said 100.
+- **Not done:** writing inside the design itself: the double click opens the text in the settings on the right.
+- **Tested** in a real browser. 18 rules broken on purpose are all noticed.
+- **Next:** C9 to C13, or PX-17 and PX-18.
+- **Owner step:** none. No migration.
+
 ## 2027-01-02 · What changed, who did it, and who hears when something breaks (LW-09)
 - **Why:** the log has known who changed what for a long time, but no screen showed it. And when something broke, a shop only found out by opening Settings. A shop that does not look for a day loses the emails that waited.
 - **Done (ADR-068):** two more parts of Settings, in the new look: People and Records.

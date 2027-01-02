@@ -142,8 +142,17 @@ export function duplicateNode(actions: EditorActions, query: EditorQuery, nodeId
  * left alone — deleting a different row from the Layers panel shouldn't steal focus away from what the
  * marketer is actually looking at.
  */
-export function deleteNode(actions: EditorActions, query: EditorQuery, nodeId: string): void {
+/** The step strip asks before a whole step goes (PX-19, C8). It is told here, because a step can be deleted in four places:
+ * the strip, the layers, the settings and with the keyboard. There is one editor at a time. */
+let askFirst: ((nodeId: string) => boolean) | null = null;
+export function askBeforeDeleting(ask: (nodeId: string) => boolean): () => void {
+  askFirst = ask;
+  return () => { if (askFirst === ask) askFirst = null; };
+}
+
+export function deleteNode(actions: EditorActions, query: EditorQuery, nodeId: string, agreed = false): void {
   if (nodeId === ROOT_NODE) return;
+  if (!agreed && askFirst?.(nodeId)) return;
   const parentId = query.node(nodeId).get().data.parent;
   const selectedId = query.getEvent('selected').first() as string | undefined;
   const selectionAffected = selectedId !== undefined

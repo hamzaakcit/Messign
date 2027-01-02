@@ -110,8 +110,10 @@ describe('StepStrip (8D.5D)', () => {
       { id: 's3', type: 'step', props: { title: 'Step' } },
     ]));
     await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
-    expect(screen.getByLabelText('Move Step 1 earlier')).toBeDisabled();
+    await waitFor(() => expect(screen.getByLabelText('Move Step 1 earlier')).toBeDisabled());
+    fireEvent.click(screen.getByText('Step 3'));
     expect(screen.getByLabelText('Move Step 3 later')).toBeDisabled();
+    fireEvent.click(screen.getByText('Step 2'));
     fireEvent.click(screen.getByLabelText('Move Step 2 earlier'));
     await waitFor(() => expect(query.node('ROOT').get().data.nodes).toEqual(['s2', 's1', 's3']));
   });

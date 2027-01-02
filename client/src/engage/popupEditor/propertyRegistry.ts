@@ -61,6 +61,8 @@ export interface PropertyFieldDef {
    * the key is absent. For a required field (`optional: false`) this is only the seed value new instances
    * are created with (`craftComponents.tsx`'s `.craft.props`), never a state the control can revert to. */
   default: unknown;
+  /** Where that depends on the other settings: a first-level heading is larger than a third-level one. */
+  defaultFor?: (props: Record<string, unknown>) => unknown;
   /** Progressive disclosure (spec §15): hide this field unless a sibling prop currently equals the given
    * value — e.g. `countdown.expiredMessage` only makes sense once `expiredBehavior` is `show_message`.
    * Purely a display filter; never affects what is read, written or validated. */
@@ -76,8 +78,9 @@ export interface PropertyFieldDef {
 }
 
 const ALIGN_OPTIONS = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }] as const;
-const typography = (size: number): PropertyFieldDef[] => [
-  { key: 'fontSize', label: 'Text size (px)', group: 'style', optional: true, control: { kind: 'number', min: 8, max: 96 }, default: size },
+const HEADING_SIZES = [32, 24, 19, 16, 13, 11]; // what a browser makes of h1 to h6, at 16 for plain text
+const typography = (size: number, sizeFor: (props: Record<string, unknown>) => number): PropertyFieldDef[] => [
+  { key: 'fontSize', label: 'Text size (px)', group: 'style', optional: true, control: { kind: 'number', min: 8, max: 96 }, default: size, defaultFor: sizeFor },
   {
     key: 'weight', label: 'Weight', group: 'style', optional: true, default: undefined,
     control: { kind: 'segmented', options: [{ value: 'normal', label: 'Normal' }, { value: 'medium', label: 'Medium' }, { value: 'bold', label: 'Bold' }, { value: 'heavy', label: 'Heavy' }] },
@@ -107,13 +110,13 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
-    ...typography(24),
+    ...typography(24, (p) => HEADING_SIZES[Number(p.level ?? 2) - 1] ?? 24),
   ],
   text: [
     { key: 'text', label: 'Text', group: 'content', optional: false, control: { kind: 'multiline', maxLength: 2000 }, default: 'Text' },
     { key: 'align', label: 'Alignment', group: 'style', optional: true, control: { kind: 'segmented', options: ALIGN_OPTIONS }, default: 'left' },
     { key: 'color', label: 'Text color', group: 'style', optional: true, control: { kind: 'color' }, default: undefined },
-    ...typography(16),
+    ...typography(16, (p) => (p.variant === 'eyebrow' || p.variant === 'badge' ? 13 : p.variant === 'small' ? 12 : 16)),
     {
       key: 'variant', label: 'Kind of text', group: 'style', optional: true, default: 'normal',
       control: { kind: 'select', options: [{ value: 'normal', label: 'Normal' }, { value: 'eyebrow', label: 'Small line above a title' }, { value: 'badge', label: 'Label' }, { value: 'small', label: 'Small print' }] },
@@ -303,5 +306,9 @@ export const PROPERTY_REGISTRY: Record<string, PropertyFieldDef[]> = {
     { key: 'title', label: 'Step title', group: 'content', optional: true, default: '', control: { kind: 'text', maxLength: 150 } },
   ],
 };
+
+/** The setting with the words of a component, which a double click in the design opens. */
+export const wordsKey = (type: string): string | undefined =>
+  ['text', 'label', 'code', 'quote'].find((key) => PROPERTY_REGISTRY[type]?.some((f) => f.key === key));
 
 export const PROPERTY_GROUP_LABELS: Record<PropertyGroupName, string> = { content: 'Content', style: 'Style', layout: 'Layout' };

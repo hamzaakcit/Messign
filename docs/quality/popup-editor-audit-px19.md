@@ -1,6 +1,6 @@
 # Pop-up editor audit (PX-19)
 
-**Date:** 2026-12-30 · **Version:** `main` at `5fcd9e6d` · **A1 to A5, B1 to B4 and C1 to C4 fixed** on 2026-12-30 and 31, see the end. The list itself is unchanged and describes the version above.
+**Date:** 2026-12-30 · **Version:** `main` at `5fcd9e6d` · **A1 to A5, B1 to B4 and C1 to C8 fixed** between 2026-12-30 and 2027-01-02, see the end. The list itself is unchanged and describes the version above.
 
 ## How it was done
 
@@ -75,7 +75,7 @@ A pop-up in Safari or Firefox, a screen reader, the AI writer with the real mode
 
 None of this needs a migration.
 
-## Fixed since: A1 to A5, B1 to B4, C1 to C4
+## Fixed since: A1 to A5, B1 to B4, C1 to C8
 
 - **A1:** when a pop-up asks for something and nothing sends it yet, a new button is set to "Submit form". Further buttons close the pop-up, as before.
 - **A2:** every new or copied field gets a field name of its own (`field`, `field_2`). Results show the answers under these names.
@@ -91,5 +91,9 @@ None of this needs a migration.
 - **C2:** results open under their own pop-up, and the row comes up when it was low on the screen. The same button closes them.
 - **C3:** Backspace and Delete do nothing to the component while any field has the focus. Undo still works in a tick box and a color box.
 - **C4:** leaving saves first and closes then. The question comes only when saving fails.
+- **C5:** the view of the design and the Desktop, Tablet and Mobile choice in the settings are one switch. On a phone or tablet view a line says that the settings above it count on every screen.
+- **C6:** Tablet and Mobile offer only what changes something for a visitor. Which that is was measured with the website's own renderer, component by component (`responsiveFields.ts`). One that was set before stays, to be taken back. The boxes show the size the text really has; a width nobody set says "Automatic", so that 100% can be chosen. The normal text size box said 24 for every heading and now goes by its level.
+- **C7:** the design follows every letter and number. One visit to a field is one undo. While a text is not valid, the design shows the one from before. Addresses and dates still wait until the field is left. A double click on words in the design opens them in the settings, all marked, so one can type at once; the writing itself happens there and not inside the design.
+- **C8:** the open step has its four buttons always in sight, 32 by 32 px. Deleting a step with something in it asks first, also from Layers, the settings and the keyboard.
 - **For pop-ups made before:** nothing is changed in them. The design check names these problems in the editor and before publishing, and Results shows them for a pop-up that is live.
 - **Still possible:** a button added *before* the first field keeps "Close pop-up", and a component can be dragged out of a step. A "Submit form" button in a step before the last one sends at once, and the steps after it are not shown. The design check names all three.
