@@ -46,7 +46,7 @@ export function validateProvisionInput(body: unknown): ProvisionInput {
   const adminFullName = typeof b.adminFullName === 'string' ? b.adminFullName.trim() : '';
   if (name.length < 2 || name.length > 255) throw new ProvisionValidationError('name must be 2-255 characters');
   if (!SLUG_RE.test(slug)) throw new ProvisionValidationError('slug must be lowercase letters, digits and dashes (2-63 chars)');
-  if (!EMAIL_RE.test(adminEmail) || adminEmail.length > 255) throw new ProvisionValidationError('adminEmail is invalid');
+  if (adminEmail.length > 255 || !EMAIL_RE.test(adminEmail)) throw new ProvisionValidationError('adminEmail is invalid');
   if (adminFullName.length < 2 || adminFullName.length > 255) throw new ProvisionValidationError('adminFullName must be 2-255 characters');
   return { name, slug, adminEmail, adminFullName };
 }

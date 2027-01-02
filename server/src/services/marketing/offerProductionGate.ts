@@ -14,7 +14,7 @@ export interface OfferTruthRowRef {
   materials?: string;
 }
 
-const DISCOUNT = /(?:\d+(?:[.,]\d+)?\s*%|\b(?:off|indirim)\b)/i;
+const DISCOUNT = /(?:\d\s*%|\b(?:off|indirim)\b)/i; // one digit is enough to find a percentage
 
 /**
  * True when the brief already carries offer facts, so the gate applies.

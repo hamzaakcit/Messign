@@ -8,6 +8,8 @@
  * - general: greetings, thanks, "what can you do", ambiguous
  */
 
+import { textForMatching } from './matchText.js';
+
 export type QueryIntent = 'knowledge' | 'product' | 'system' | 'general';
 
 export interface ClassificationResult {
@@ -16,7 +18,7 @@ export interface ClassificationResult {
 }
 
 function isSystemIntent(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(system[- ]?wide|system)\s+(overview|summary)\b/i.test(q) ||
     /\b(give\s+me\s+a\s+)?system[- ]?wide\s+overview\b/i.test(q) ||
@@ -36,7 +38,7 @@ function isSystemIntent(query: string): boolean {
 }
 
 function isProductIntent(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     // Tasks
     /\b(my|me)\b.*\b(tasks|work|assignments)\b/i.test(q) ||
@@ -91,7 +93,7 @@ function isProductIntent(query: string): boolean {
 }
 
 function isKnowledgeIntent(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /\b(document|documents|guide|guides|policy|policies|sop|faq|handbook)\b/i.test(q) ||
     /\bhow\s+do\s+I\b/i.test(q) ||
@@ -107,7 +109,7 @@ function isKnowledgeIntent(query: string): boolean {
 }
 
 function isGeneralIntent(query: string): boolean {
-  const q = query.toLowerCase().trim();
+  const q = textForMatching(query);
   return (
     /^(hi|hello|hey|thanks|thank\s+you|ok|okay|bye|goodbye)\s*$/i.test(q) ||
     /\bwhat\s+can\s+I\s+ask\b/i.test(q) ||

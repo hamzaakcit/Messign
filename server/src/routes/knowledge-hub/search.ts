@@ -34,8 +34,8 @@ searchRouter.get('/', async (req: Request, res: Response) => {
 
 searchRouter.get('/suggestions', async (req: Request, res: Response) => {
   try {
-    const q = req.query.q as string;
-    if (!q || q.length < 2) { res.json([]); return; }
+    const q = req.query.q; // `?q=a&q=b` arrives as a list
+    if (typeof q !== 'string' || q.length < 2) { res.json([]); return; }
     const result = await query<{ id: string; title: string; slug: string }>(
       `SELECT id, title, slug FROM knowledge_documents
        WHERE status = 'published' AND title % $1

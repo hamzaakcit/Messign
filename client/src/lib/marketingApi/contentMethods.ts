@@ -178,7 +178,6 @@ export const contentMethods = {
       workspace_id?: string | null;
       /** When true, server merges resolved manifest + email_resolve into `body_design.va2_manifest`. */
       persist?: boolean;
-      webhook_url?: string;
       regenerate?: EmailResolveRegeneratePayload;
     },
     options?: { idempotencyKey?: string; signal?: AbortSignal },

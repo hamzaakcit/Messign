@@ -130,6 +130,10 @@ app.set('io', io);
 // Phase 5: will be replaced by cloud storage (Supabase Storage or R2); ephemeral disk is wiped on redeploy.
 const UPLOAD_DIR = process.env.UPLOAD_DIR || join(process.cwd(), 'uploads');
 
+// Rate limiting (relaxed in development for E2E tests and local dev)
+const isDev = process.env.NODE_ENV !== 'production' || process.env.E2E_TEST === '1';
+const apiLimits = limitsFor(isDev);
+
 // Security headers
 app.use(helmet({
   hsts: { maxAge: 63072000, includeSubDomains: true, preload: true },
@@ -153,6 +157,8 @@ app.use(helmet({
 // The resolve path answers its own CORS (no credentials). Every other route keeps the global middleware.
 mountHttpCors(app, globalCors);
 app.use(cookieParser());
+// Stored files and the health checks are outside `/api`, so its limits below do not cover them.
+app.use(['/uploads', '/health'], createFloodLimiter(apiLimits));
 app.use(
   compression({
     threshold: 1024,
@@ -236,9 +242,6 @@ app.get('/health', async (_req, res) => {
   res.status(statusCode).json(json);
 });
 
-// Rate limiting (relaxed in development for E2E tests and local dev)
-const isDev = process.env.NODE_ENV !== 'production' || process.env.E2E_TEST === '1';
-const apiLimits = limitsFor(isDev);
 // A flood cap per address first (before any token is verified); the per-person limit follows `optionalJwt` below.
 app.use('/api', createFloodLimiter(apiLimits));
 app.use('/api/auth/login', createLoginLimiter(isDev));

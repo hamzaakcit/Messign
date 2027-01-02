@@ -1,6 +1,6 @@
 import { existsSync } from 'fs';
 import { readFile, stat } from 'fs/promises';
-import { resolve, extname, basename } from 'path';
+import { resolve, extname, basename, sep } from 'path';
 import { Worker } from 'worker_threads';
 
 const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploads'));
@@ -8,7 +8,7 @@ const UPLOAD_BASE = resolve(process.env.UPLOAD_DIR || resolve(process.cwd(), 'up
 function resolveFilePath(uploadUrl: string): string {
   const cleaned = uploadUrl.replace(/^\/uploads\//, '');
   const resolved = resolve(UPLOAD_BASE, cleaned);
-  if (!resolved.startsWith(UPLOAD_BASE)) {
+  if (!resolved.startsWith(UPLOAD_BASE + sep)) { // the separator keeps a sibling such as `uploads-old` out
     throw new Error('Path traversal detected');
   }
   return resolved;
@@ -78,7 +78,7 @@ async function extractXlsx(rawFilePath: string): Promise<string> {
   // resolve(UPLOAD_BASE, rawFilePath) just returns it unchanged; this only
   // changes behavior for a relative or out-of-root input, which it rejects).
   const filePath = resolve(UPLOAD_BASE, rawFilePath);
-  if (!filePath.startsWith(UPLOAD_BASE)) {
+  if (!filePath.startsWith(UPLOAD_BASE + sep)) {
     throw new Error('Invalid file path');
   }
 
