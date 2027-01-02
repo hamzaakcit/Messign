@@ -605,6 +605,7 @@ test.describe('pop-up editor: step authoring and canvas isolation round-trip thr
     // afterward carry the heading. Reuses 8D.4's own structuralActions.ts/layerReorder.ts unchanged.
     await strip.getByLabel('Duplicate Step 1').click();
     await expect(tabs).toHaveCount(3);
+    await strip.getByRole('button', { name: 'Step 3', exact: true }).click(); // move, duplicate and delete stand on the open step
     await strip.getByLabel('Delete Step 3').click();
     await expect(tabs).toHaveCount(2);
 
@@ -664,7 +665,7 @@ test.describe('pop-up editor: history and dirty-check integration for responsive
 
     await page.getByTestId('responsive-breakpoint-tablet').click();
     const fontSize = page.getByTestId('responsive-tablet-fontSize');
-    await expect(fontSize).toHaveValue('16'); // inherited default — no override yet
+    await expect(fontSize).toHaveValue('24'); // what a second-level heading has by itself — no override yet
 
     await fontSize.fill('30');
     await fontSize.blur();
@@ -677,7 +678,7 @@ test.describe('pop-up editor: history and dirty-check integration for responsive
     // 8D.4F proved for structural edits.
     await page.keyboard.press(`${modifier}+z`);
     await expect(page.getByTestId('save-status')).toHaveCount(0);
-    await expect(fontSize).toHaveValue('16');
+    await expect(fontSize).toHaveValue('24');
 
     await page.keyboard.press(`${modifier}+Shift+z`);
     await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
@@ -707,7 +708,7 @@ test.describe('pop-up editor: history and dirty-check integration for responsive
     await expect(page.getByTestId('toolbar-undo')).toBeEnabled();
 
     await page.keyboard.press(`${modifier}+z`);
-    await expect(fontSize).toHaveValue('16'); // undo reaches back through the saved override edit
+    await expect(fontSize).toHaveValue('24'); // undo reaches back through the saved override edit
     await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes');
 
     // Saving this reverted state succeeds on its own merits — the earlier save's ackRef correctly still

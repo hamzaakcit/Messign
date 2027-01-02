@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEditor, type SerializedNodes } from '@craftjs/core';
 import { Copy, Trash2 } from 'lucide-react';
 import { LIBRARY_ITEMS } from './componentLibrary';
@@ -8,7 +8,7 @@ import {
 } from './propertyControls';
 import { ActionPropertyField } from './actionEditor';
 import { FocusPropertyField, IconPropertyField, StarsPropertyField, VideoPropertyField } from './partControls';
-import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
+import { PROPERTY_GROUP_LABELS, PROPERTY_REGISTRY, wordsKey, type PropertyFieldDef, type PropertyGroupName } from './propertyRegistry';
 import { craftNodesToPopupDocument } from './craftSchema';
 import { languageOf } from './FormatCanvas';
 import { isRewritable, REWRITABLE, RewriteWithAi, type RewritableType } from './RewriteWithAi';
@@ -16,6 +16,7 @@ import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions
 import {
   isFieldOverriddenAt, resolveResponsiveProps, type Breakpoint, type ResponsiveOverrides, type StyleOverrides,
 } from './responsiveOverrides';
+import { asDrawn, responsiveFieldsFor, type Drawn } from './responsiveFields';
 
 /**
  * Right sidebar (Phase 8D.3B/C/F). A registry-driven property editor for the component types
@@ -31,31 +32,24 @@ import {
  * neither duplicable nor deletable), via the same `structuralActions.ts` helpers `LayersPanel.tsx` and the
  * Cmd/Ctrl+D/Delete keyboard shortcuts use, so all three triggers share one behavior.
  *
- * Phase 8D.4E: the color field is this registry's one continuous control, so its `onCommit` goes through
- * `setPropThrottled` (`actions.history.throttle(300)`) instead of the plain `setProp` every other field
- * uses — grouping a drag through the browser's native color picker into one undo step, per the
- * architecture doc §7.
- *
- * `setPropThrottled` only hands Craft's own `history.throttle(300)` the *continuation* of a drag already
- * in progress on this exact node+key — not the drag's first tick. Craft's `throttleAdd` merges onto
- * whatever history entry is currently on top purely by elapsed time, with no idea which action produced
- * it; calling `history.throttle(300).setProp(...)` for a color drag's first tick right after an unrelated
- * action (inserting the node, selecting it) would merge the color change into THAT action's own entry if
- * the two landed within 300ms of each other — one undo would then wrongly revert both as a single step.
- * The first tick of every drag goes through the plain, un-throttled `setProp` instead, which always opens
- * its own fresh entry; only a second tick on the very same field within 300ms of the first is allowed to
- * merge, matching the architecture doc's "one undo reverses one adjustment" intent exactly.
+ * Some fields write many times for one change: a colour while the picker is dragged (Phase 8D.4E), words and numbers while
+ * they are typed (PX-19, C7). Those go through `setPropSteady`, so that one undo takes back the whole change. Its first
+ * write opens a history entry of its own, and the next ones join that entry as long as it is still the last one, for the
+ * same component and field, until the field is left (colours: until 300 ms pass). Craft's `history.throttle` alone goes by
+ * time only, and would also join a change to whatever happened just before it.
  */
+type SetProp = (cb: (p: Record<string, unknown>) => void) => void;
+type SetPropSteady = (key: string, cb: (p: Record<string, unknown>) => void, pauseMs?: number) => void;
 
 function readProp(props: Record<string, unknown>, field: PropertyFieldDef): unknown {
-  return props[field.key] ?? field.default;
+  return props[field.key] ?? field.defaultFor?.(props) ?? field.default;
 }
 
 function GenericField({
-  field, props, setProp, setPropThrottled, testIdBase, installationId,
+  field, props, setProp, setPropSteady, testIdBase, installationId,
 }: {
-  field: PropertyFieldDef; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
-  setPropThrottled: (key: string, value: unknown) => void; testIdBase: string; installationId: string;
+  field: PropertyFieldDef; props: Record<string, unknown>; setProp: SetProp;
+  setPropSteady: SetPropSteady; testIdBase: string; installationId: string;
 }): JSX.Element {
   const value = readProp(props, field);
   // A required field (`optional: false`) is always present (every node is created with it already set —
@@ -64,6 +58,7 @@ function GenericField({
   const hasOverride = field.optional && props[field.key] !== undefined;
   const onReset = hasOverride ? () => setProp((p) => { delete p[field.key]; }) : undefined;
   const testId = `${testIdBase}-${field.key}`;
+  const typed = (v: string | number): void => setPropSteady(field.key, (p) => { p[field.key] = v; });
   const put = (v: unknown): void => setProp((p) => { if (v === undefined) delete p[field.key]; else p[field.key] = v; });
 
   switch (field.control.kind) {
@@ -72,21 +67,21 @@ function GenericField({
         <TextPropertyField
           label={field.label} value={String(value ?? '')} maxLength={field.control.maxLength} placeholder={field.control.placeholder}
           pattern={field.control.pattern} patternHint={field.control.patternHint} required={field.control.required}
-          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+          onCommit={typed} onReset={onReset} testId={testId}
         />
       );
     case 'multiline':
       return (
         <MultilinePropertyField
           label={field.label} value={String(value ?? '')} maxLength={field.control.maxLength} required={field.control.required}
-          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+          onCommit={typed} onReset={onReset} testId={testId}
         />
       );
     case 'number':
       return (
         <NumberPropertyField
           label={field.label} value={Number(value ?? 0)} min={field.control.min} max={field.control.max} step={field.control.step}
-          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+          onCommit={typed} onReset={onReset} testId={testId}
         />
       );
     case 'select': {
@@ -122,19 +117,17 @@ function GenericField({
       // Phase 8D.4E (architecture doc §7): the one continuous control in today's registry — a native
       // `<input type="color">` fires onChange on every tick while the browser's own picker is dragged, so
       // committing straight through `setProp` would turn one color pick into dozens of undo steps.
-      // `actions.history.throttle(300)` groups everything within a 300ms window into one history entry —
-      // Craft's own primitive for exactly this, not a debounce built here.
       return (
         <ColorPropertyField
           label={field.label} value={value as string | undefined}
-          onCommit={(v) => setPropThrottled(field.key, v)} onReset={onReset} testId={testId}
+          onCommit={(v) => setPropSteady(field.key, (p) => { p[field.key] = v; }, 300)} onReset={onReset} testId={testId}
         />
       );
     case 'url':
       return (
         <TextPropertyField
           label={field.label} value={String(value ?? '')}
-          onCommit={(v) => setProp((p) => { p[field.key] = v; })} onReset={onReset} testId={testId}
+          onCommit={typed} onReset={onReset} testId={testId}
         />
       );
     case 'image':
@@ -178,10 +171,10 @@ function GenericField({
 }
 
 function RegistryFields({
-  type, isRoot, inCarousel, props, setProp, setPropThrottled, installationId,
+  type, isRoot, inCarousel, props, setProp, setPropSteady, installationId,
 }: {
-  type: string; isRoot: boolean; inCarousel: boolean; props: Record<string, unknown>; setProp: (cb: (p: Record<string, unknown>) => void) => void;
-  setPropThrottled: (key: string, value: unknown) => void; installationId: string;
+  type: string; isRoot: boolean; inCarousel: boolean; props: Record<string, unknown>; setProp: SetProp;
+  setPropSteady: SetPropSteady; installationId: string;
 }): JSX.Element {
   const fields = PROPERTY_REGISTRY[type] ?? [];
   if (fields.length === 0) {
@@ -200,9 +193,9 @@ function RegistryFields({
         return (
           <PropertyGroup key={group} title={PROPERTY_GROUP_LABELS[group]}>
             {groupFields.map((field) => (
-              <div key={field.key}>
+              <div key={field.key} {...(field.key === wordsKey(type) ? { 'data-words': '' } : {})}>
                 <GenericField
-                  field={field} props={props} setProp={setProp} setPropThrottled={setPropThrottled}
+                  field={field} props={props} setProp={setProp} setPropSteady={setPropSteady}
                   testIdBase={`prop-${type}`} installationId={installationId}
                 />
                 {field.hint && <p className="mt-1 text-xs text-app-muted">{field.hint}</p>}
@@ -223,7 +216,7 @@ const ALIGN_OPTIONS = [
 
 /**
  * Responsive-override inspector (Phase 8D.5C, architecture doc §3.4/§3.5). The breakpoint selector
- * (`useState` below) is deliberately pure component-local view state — it is never written to
+ * is the view the design is shown in, so that a change is always in sight (PX-19, C5) — it is never written to
  * `selected.props`, so switching it never calls `actions.setProp` and therefore never dirties the
  * document (`documentEquality.ts`'s structural diff) or opens a Craft history entry; only an actual field
  * edit does either of those.
@@ -236,20 +229,27 @@ const ALIGN_OPTIONS = [
  * inheriting from.
  */
 function ResponsiveSection({
-  baseProps, responsive, setProp,
+  type, inCarousel, baseProps, responsive, setProp, setPropSteady, breakpoint, onBreakpoint,
 }: {
-  baseProps: Record<string, unknown>; responsive: ResponsiveOverrides | undefined;
-  setProp: (cb: (p: Record<string, unknown>) => void) => void;
+  type: string; inCarousel: boolean; baseProps: Record<string, unknown>; responsive: ResponsiveOverrides | undefined;
+  setProp: SetProp; setPropSteady: SetPropSteady; breakpoint: Breakpoint; onBreakpoint: (b: Breakpoint) => void;
 }): JSX.Element {
-  const [breakpoint, setBreakpoint] = useState<Breakpoint>('desktop');
+  // After every change, and not once: another view or another size of the text changes what it has by itself.
+  const [drawn, setDrawn] = useState<Drawn>({});
+  useLayoutEffect(() => {
+    // By its mark, since Craft's own `dom` is the row in Layers while that panel is open.
+    const now = asDrawn(document.querySelector<HTMLElement>('.ms-canvas [data-ms-selected]'));
+    if (now.align !== drawn.align || now.fontSize !== drawn.fontSize || now.padding !== drawn.padding) setDrawn(now);
+  });
 
   function setOverride(field: keyof StyleOverrides, value: StyleOverrides[keyof StyleOverrides]): void {
     if (breakpoint === 'desktop') return; // nothing to write; desktop is edited via the fields above
-    setProp((p) => {
+    const write = (p: Record<string, unknown>): void => {
       const current = (p.responsive as ResponsiveOverrides | undefined) ?? {};
       const atBreakpoint = { ...(current[breakpoint] ?? {}), [field]: value };
       p.responsive = { ...current, [breakpoint]: atBreakpoint };
-    });
+    };
+    if (typeof value === 'number') setPropSteady(`${breakpoint}-${field}`, write); else setProp(write);
   }
   function resetOverride(field: keyof StyleOverrides): void {
     if (breakpoint === 'desktop') return;
@@ -266,6 +266,9 @@ function ResponsiveSection({
   }
 
   const resolved = resolveResponsiveProps(baseProps, responsive, breakpoint);
+  const useful = responsiveFieldsFor(type, baseProps, inCarousel);
+  /** One that was set before stays, or nobody could take it back. */
+  const offers = (field: Exclude<keyof StyleOverrides, 'hidden'>): boolean => useful.includes(field) || isFieldOverriddenAt(responsive, breakpoint, field);
 
   return (
     <PropertyGroup title="Responsive">
@@ -275,7 +278,7 @@ function ResponsiveSection({
             key={bp}
             type="button"
             aria-pressed={breakpoint === bp}
-            onClick={() => setBreakpoint(bp)}
+            onClick={() => onBreakpoint(bp)}
             data-testid={`responsive-breakpoint-${bp}`}
             className={`flex-1 px-2 py-1 text-xs capitalize focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset ${breakpoint === bp ? 'bg-primary-500/15 text-primary-600' : 'text-app-muted hover:bg-app-muted/10'}`}
           >
@@ -284,7 +287,7 @@ function ResponsiveSection({
         ))}
       </div>
       {breakpoint === 'desktop' ? (
-        <p className="text-[11px] text-app-muted">Desktop is the base design — edit it with the fields above. Switch to Tablet or Mobile to override it for smaller screens.</p>
+        <p className="text-[11px] text-app-muted">Desktop is the base design — edit it with the fields above. Switch to Tablet or Mobile to override it for smaller screens. The design switches with you.</p>
       ) : (
         <div className="space-y-2" data-testid={`responsive-overrides-${breakpoint}`}>
           <p className="text-[11px] text-app-muted">
@@ -297,41 +300,43 @@ function ResponsiveSection({
             onReset={isFieldOverriddenAt(responsive, breakpoint, 'hidden') ? () => resetOverride('hidden') : undefined}
             testId={`responsive-${breakpoint}-hidden`}
           />
-          <SegmentedPropertyField
+          {offers('align') && <SegmentedPropertyField
             label="Alignment"
-            value={resolved.align ?? 'left'}
+            value={resolved.align ?? drawn.align ?? 'left'}
             options={ALIGN_OPTIONS}
             onCommit={(v) => setOverride('align', v)}
             onReset={isFieldOverriddenAt(responsive, breakpoint, 'align') ? () => resetOverride('align') : undefined}
             testId={`responsive-${breakpoint}-align`}
-          />
-          <NumberPropertyField
+          />}
+          {offers('fontSize') && <NumberPropertyField
             label="Font size (px)"
-            value={resolved.fontSize ?? 16}
+            value={resolved.fontSize ?? drawn.fontSize}
             min={8}
             max={96}
             onCommit={(v) => setOverride('fontSize', v)}
             onReset={isFieldOverriddenAt(responsive, breakpoint, 'fontSize') ? () => resetOverride('fontSize') : undefined}
             testId={`responsive-${breakpoint}-fontSize`}
-          />
-          <NumberPropertyField
+          />}
+          {offers('padding') && <NumberPropertyField
             label="Padding (px)"
-            value={resolved.padding ?? 0}
+            value={resolved.padding ?? drawn.padding}
+            placeholder="Automatic"
             min={0}
             max={200}
             onCommit={(v) => setOverride('padding', v)}
             onReset={isFieldOverriddenAt(responsive, breakpoint, 'padding') ? () => resetOverride('padding') : undefined}
             testId={`responsive-${breakpoint}-padding`}
-          />
-          <NumberPropertyField
+          />}
+          {offers('widthPercent') && <NumberPropertyField
             label="Width (%)"
-            value={resolved.widthPercent ?? 100}
+            value={resolved.widthPercent}
+            placeholder="Automatic"
             min={1}
             max={100}
             onCommit={(v) => setOverride('widthPercent', v)}
             onReset={isFieldOverriddenAt(responsive, breakpoint, 'widthPercent') ? () => resetOverride('widthPercent') : undefined}
             testId={`responsive-${breakpoint}-widthPercent`}
-          />
+          />}
         </div>
       )}
     </PropertyGroup>
@@ -364,10 +369,17 @@ function otherWords(nodes: SerializedNodes, except: string): string {
     .join('\n');
 }
 
-export function PropertiesPanel({ installationId }: { installationId: string }): JSX.Element {
+export function PropertiesPanel({ installationId, viewport, onViewport }: {
+  installationId: string;
+  /** The view of the design. Without one, the panel keeps its own. */
+  viewport?: Breakpoint; onViewport?: (v: Breakpoint) => void;
+}): JSX.Element {
+  const [ownView, setOwnView] = useState<Breakpoint>('desktop');
+  const view = viewport ?? ownView;
   useCommitBeforeLeaving();
-  const lastThrottleCommitRef = useRef<{ nodeId: string; key: string; timestamp: number } | null>(null);
-  const { selected, actions, query } = useEditor((state) => {
+  /** The change in progress, and the history entry it is in. */
+  const lastWrite = useRef<{ nodeId: string; key: string; entry: number; at: number } | null>(null);
+  const { selected, actions, query, store } = useEditor((state) => {
     const [id] = Array.from(state.events.selected);
     if (!id || !state.nodes[id]) return { selected: null };
     const node = state.nodes[id];
@@ -395,22 +407,20 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
   const meta = LIBRARY_ITEMS.find((i) => i.type === selected.type);
   const hasRegistryEntry = selected.type in PROPERTY_REGISTRY;
   const setProp = (cb: (p: Record<string, unknown>) => void): void => actions.setProp(selected.id, cb);
-  const setPropThrottled = (key: string, value: unknown): void => {
-    const now = Date.now();
-    const last = lastThrottleCommitRef.current;
-    const continuingSameDrag = last !== null && last.nodeId === selected.id && last.key === key && now - last.timestamp < 300;
-    if (continuingSameDrag) {
-      actions.history.throttle(300).setProp(selected.id, (p) => { p[key] = value; });
-    } else {
-      actions.setProp(selected.id, (p) => { p[key] = value; });
-    }
-    lastThrottleCommitRef.current = { nodeId: selected.id, key, timestamp: now };
+  const setPropSteady: SetPropSteady = (key, cb, pauseMs = Infinity) => {
+    // Each entry has its own time of birth, which it keeps while it grows.
+    const entry = (): number => store.history.timeline[store.history.pointer]?.timestamp ?? 0;
+    const last = lastWrite.current;
+    const before = entry();
+    const goesOn = last !== null && last.nodeId === selected.id && last.key === key && last.entry === before && Date.now() - last.at < pauseMs;
+    if (goesOn) actions.history.throttle(Infinity).setProp(selected.id, cb); else actions.setProp(selected.id, cb);
+    lastWrite.current = { nodeId: selected.id, key, entry: entry(), at: Date.now() };
   };
   const isRoot = selected.id === 'ROOT';
   const canDuplicate = !isRoot && canDuplicateNode(query.node, selected.id);
 
   return (
-    <div data-testid="properties-panel" className="space-y-3 p-4">
+    <div data-testid="properties-panel" className="space-y-3 p-4" onBlur={() => { lastWrite.current = null; }}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-app-muted">Component</p>
@@ -451,10 +461,13 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
         </div>
       )}
 
+      {view !== 'desktop' && !isRoot && hasRegistryEntry && (
+        <p className="text-[11px] text-app-muted" data-testid="every-screen-note">These settings count on every screen. Those for {view} only are under Responsive, below.</p>
+      )}
       {hasRegistryEntry ? (
         <RegistryFields
           key={`fields-${selected.id}`} // what is half typed for one component must not turn up in the next one
-          type={selected.type} isRoot={isRoot} inCarousel={selected.inCarousel} props={selected.props} setProp={setProp} setPropThrottled={setPropThrottled}
+          type={selected.type} isRoot={isRoot} inCarousel={selected.inCarousel} props={selected.props} setProp={setProp} setPropSteady={setPropSteady}
           installationId={installationId}
         />
       ) : (
@@ -479,6 +492,9 @@ export function PropertiesPanel({ installationId }: { installationId: string }):
 
       {!isRoot && (
         <ResponsiveSection
+          key={`responsive-${selected.id}`}
+          type={selected.type} inCarousel={selected.inCarousel} setPropSteady={setPropSteady}
+          breakpoint={view} onBreakpoint={(v) => { setOwnView(v); onViewport?.(v); }}
           baseProps={selected.props}
           responsive={selected.props.responsive as ResponsiveOverrides | undefined}
           setProp={setProp}

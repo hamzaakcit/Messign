@@ -115,10 +115,12 @@ describe('popup editor: undo/redo (Phase 8D.4E)', () => {
     fireEvent.click(await screen.findByTestId('layer-h1'));
     const colorInput = await screen.findByTestId('prop-heading-color');
 
-    // Two rapid "ticks" of the browser's own native color picker, as if the same drag — both land inside
-    // history.throttle's 300ms window since this all runs synchronously in the test.
+    // Two rapid "ticks" of the browser's own native color picker, as if the same drag. The clock stands still
+    // for them: on a busy computer more than the 300 ms of one drag can pass between two lines of a test.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     fireEvent.change(colorInput, { target: { value: '#ff0000' } });
     fireEvent.change(colorInput, { target: { value: '#00ff00' } });
+    clock.mockRestore();
     await waitFor(() => expect(screen.getByTestId('toolbar-undo')).toBeEnabled());
 
     fireEvent.click(screen.getByTestId('toolbar-undo'));

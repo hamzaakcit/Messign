@@ -264,3 +264,69 @@ test('a click always shows something, a key never deletes by surprise, and leavi
   await rows.last().click();
   await expect(page.getByTestId('editor-canvas').getByText('Typed at the last moment')).toBeVisible();
 });
+
+/** PX-19, C5 to C8, where only a real browser can tell: real sizes, a real double click, real keys. */
+test('the design follows the view, the letters and the finger', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const { id: site } = await makeShop(page, `follow-${host}`, 'Shop that follows');
+  await api(page, `/${site}/popup-campaigns`, 'POST', { name: 'Follows', format: 'multi_step' });
+  await openList(page, 'Shop that follows');
+  await page.locator('[data-testid^=popup-row-]').first().click();
+  const canvas = page.getByTestId('editor-canvas');
+  const sizeOf = (words: string) => canvas.getByText(words, { exact: true }).evaluate((el) => getComputedStyle(el).fontSize);
+  await add(page, 'step', 'heading', 'text', 'button');
+
+  // A double click on words, then only the keyboard. The design has every letter at once.
+  await canvas.getByText('Heading', { exact: true }).dblclick();
+  await page.keyboard.type('Welcome back');
+  await expect(canvas.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('prop-heading-text')).toBeFocused();
+  await canvas.getByText('Button', { exact: true }).dblclick();
+  await page.keyboard.type('Show me');
+  await expect(canvas.getByText('Show me', { exact: true })).toBeVisible();
+  await page.getByTestId('toolbar-undo').click();
+  await expect(canvas.getByText('Button', { exact: true })).toBeVisible();
+  await expect(canvas.getByText('Welcome back', { exact: true })).toBeVisible();
+
+  // Every kind of text says the size it really has, on the computer and on a phone.
+  await canvas.getByText('Welcome back', { exact: true }).click();
+  for (const level of ['1', '2', '3', '4', '5', '6']) {
+    await page.getByTestId('prop-heading-level').selectOption(level);
+    const real = String(Math.round(parseFloat(await sizeOf('Welcome back'))));
+    await expect(page.getByTestId('prop-heading-fontSize')).toHaveValue(real);
+    await page.getByTestId('responsive-breakpoint-mobile').click();
+    await expect(page.getByTestId('responsive-mobile-fontSize')).toHaveValue(real);
+    await page.getByTestId('responsive-breakpoint-desktop').click();
+  }
+  await page.getByTestId('prop-heading-level').selectOption('1');
+
+  // A setting for the phone is in sight while it is typed, and only there.
+  await page.getByTestId('responsive-breakpoint-mobile').click();
+  await expect(page.getByTestId('simulated-page')).toHaveAttribute('data-viewport', 'mobile');
+  await page.getByTestId('responsive-mobile-fontSize').fill('20');
+  await expect.poll(() => sizeOf('Welcome back')).toBe('20px');
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-phone.png') });
+  await page.getByTestId('viewport-desktop').click();
+  await expect.poll(() => sizeOf('Welcome back')).toBe('32px');
+  await expect(page.getByTestId('responsive-breakpoint-desktop')).toHaveAttribute('aria-pressed', 'true');
+
+  // Nothing under the mouse, and the buttons of the open step are there, at least 32 by 32.
+  await page.mouse.move(700, 700);
+  for (const name of ['Move Step 1 earlier', 'Move Step 1 later', 'Duplicate Step 1', 'Delete Step 1']) {
+    const tool = page.getByTestId('step-strip').getByLabel(name);
+    await expect(tool).toBeVisible();
+    const box = (await tool.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(32);
+  }
+  await page.getByTestId('step-strip').getByLabel('Delete Step 1').click();
+  await expect(page.getByTestId('step-delete-guard')).toContainText('Delete Step 1 and everything in it?');
+  if (process.env.HAND_SHOT) await page.screenshot({ path: process.env.HAND_SHOT.replace('.png', '-step.png') });
+  await page.keyboard.press('Enter'); // the safe answer has the focus
+  await expect(canvas.getByText('Welcome back', { exact: true })).toBeVisible();
+  await page.getByTestId('step-strip').getByLabel('Delete Step 1').click();
+  await page.getByTestId('step-delete-confirm').click();
+  await expect(page.getByTestId('step-strip').getByRole('tab')).toHaveCount(0);
+  await page.getByTestId('toolbar-undo').click();
+  await expect(canvas.getByText('Welcome back', { exact: true })).toBeVisible();
+});

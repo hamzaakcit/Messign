@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ROOT_NODE, useEditor, type Node } from '@craftjs/core';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Copy, Plus, Trash2 } from 'lucide-react';
+import { Button } from '../ui';
 import type { PopupFormat } from '../websiteApi';
 import { addStep } from './addStep';
 import { autoLayerName } from './layerNaming';
 import { moveSibling, siblingReorderBounds } from './layerReorder';
-import { canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
+import { askBeforeDeleting, canDuplicateNode, deleteNode, duplicateNode } from './structuralActions';
 import { useStepIsolation } from './stepIsolation';
 
 /**
@@ -33,6 +34,9 @@ import { useStepIsolation } from './stepIsolation';
  * still also calls `actions.selectNode` (so the Properties panel shows the step's own props, matching
  * every other container's click-to-select behavior) — the two are set together, never one without the
  * other, but isolation is the one this strip's own highlight reads.
+ *
+ * Move, duplicate and delete stand on the open step only, always in sight and large enough for a finger (PX-19, C8): there
+ * is no mouse over a tab on a touch screen, and with the step open one sees what one is about to delete.
  */
 
 function schemaTypeOf(node: Node): string {
@@ -57,6 +61,19 @@ function stepLabel(node: Node, position: number): string {
 const FOCUS_RING = 'focus:outline-none focus:ring-2 focus:ring-primary-500'; // 8D.4G convention (see LayersPanel.tsx's own buttons)
 
 
+function StepTool({ label, title, disabled, danger, onClick, children }: {
+  label: string; title: string; disabled?: boolean; danger?: boolean; onClick: () => void; children: ReactNode;
+}): JSX.Element {
+  return (
+    <button
+      type="button" disabled={disabled} onClick={onClick} aria-label={label} title={title}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-app-text disabled:pointer-events-none disabled:opacity-30 ${danger ? 'hover:bg-danger/10 hover:text-danger' : 'hover:bg-app-muted/10'} ${FOCUS_RING}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function StepTab({ id, position, isActive, onActivate }: { id: string; position: number; isActive: boolean; onActivate: () => void }): JSX.Element {
   const { query, actions, node } = useEditor((state) => ({ node: state.nodes[id] as Node | undefined }));
   if (!node) return <></>; // deleted between this render being scheduled and committed - nothing to show
@@ -68,52 +85,21 @@ function StepTab({ id, position, isActive, onActivate }: { id: string; position:
       role="tab"
       aria-selected={isActive}
       data-testid={`step-strip-tab-${id}`}
-      className={`group flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+      className={`flex min-h-[2.25rem] shrink-0 items-center rounded-md border px-1 text-xs ${
         isActive ? 'border-primary-500 bg-primary-500/10 text-primary-600' : 'border-app-border text-app-muted hover:bg-app-muted/10'
       }`}
     >
-      <button type="button" onClick={onActivate} className={`max-w-[12rem] truncate text-left rounded ${FOCUS_RING}`}>
+      <button type="button" onClick={onActivate} className={`h-8 max-w-[12rem] truncate rounded px-1.5 text-left ${FOCUS_RING}`}>
         {label}
       </button>
-      <button
-        type="button"
-        disabled={!bounds.canMoveUp}
-        onClick={() => moveSibling(id, -1, query, actions)}
-        aria-label={`Move ${label} earlier`}
-        title="Move earlier"
-        className={`rounded opacity-0 group-hover:opacity-100 disabled:pointer-events-none disabled:opacity-20 hover:text-app-text ${FOCUS_RING}`}
-      >
-        ←
-      </button>
-      <button
-        type="button"
-        disabled={!bounds.canMoveDown}
-        onClick={() => moveSibling(id, 1, query, actions)}
-        aria-label={`Move ${label} later`}
-        title="Move later"
-        className={`rounded opacity-0 group-hover:opacity-100 disabled:pointer-events-none disabled:opacity-20 hover:text-app-text ${FOCUS_RING}`}
-      >
-        →
-      </button>
-      <button
-        type="button"
-        disabled={!canDuplicate}
-        onClick={() => duplicateNode(actions, query, id)}
-        aria-label={`Duplicate ${label}`}
-        title="Duplicate step"
-        className={`rounded opacity-0 group-hover:opacity-100 disabled:pointer-events-none disabled:opacity-20 hover:text-app-text ${FOCUS_RING}`}
-      >
-        <Copy className="h-3 w-3" />
-      </button>
-      <button
-        type="button"
-        onClick={() => deleteNode(actions, query, id)}
-        aria-label={`Delete ${label}`}
-        title="Delete step"
-        className={`rounded opacity-0 group-hover:opacity-100 hover:text-danger ${FOCUS_RING}`}
-      >
-        <Trash2 className="h-3 w-3" />
-      </button>
+      {isActive && (
+        <>
+          <StepTool label={`Move ${label} earlier`} title="Move earlier" disabled={!bounds.canMoveUp} onClick={() => moveSibling(id, -1, query, actions)}><ArrowLeft className="h-4 w-4" /></StepTool>
+          <StepTool label={`Move ${label} later`} title="Move later" disabled={!bounds.canMoveDown} onClick={() => moveSibling(id, 1, query, actions)}><ArrowRight className="h-4 w-4" /></StepTool>
+          <StepTool label={`Duplicate ${label}`} title="Duplicate step" disabled={!canDuplicate} onClick={() => duplicateNode(actions, query, id)}><Copy className="h-4 w-4" /></StepTool>
+          <StepTool label={`Delete ${label}`} title="Delete step" danger onClick={() => deleteNode(actions, query, id)}><Trash2 className="h-4 w-4" /></StepTool>
+        </>
+      )}
     </div>
   );
 }
@@ -136,7 +122,19 @@ export function StepStrip({ format, schemaVersion }: { format: PopupFormat; sche
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStepId, stepIds.join()]);
 
+  const [asked, setAsked] = useState<string | null>(null);
+  useEffect(() => {
+    if (format !== 'multi_step') return undefined;
+    return askBeforeDeleting((id) => {
+      const { parent, nodes } = query.node(id).get().data;
+      if (parent !== ROOT_NODE || nodes.length === 0 || schemaTypeOf(query.node(id).get()) !== 'step') return false;
+      setAsked(id);
+      return true;
+    });
+  }, [format, query]);
+
   if (format !== 'multi_step' || !root) return null;
+  const askedAt = stepIds.indexOf(asked ?? '');
 
   function add(): void {
     const id = addStep(query, actions, schemaVersion);
@@ -144,6 +142,7 @@ export function StepStrip({ format, schemaVersion }: { format: PopupFormat; sche
   }
 
   return (
+    <>
     <div
       role="tablist"
       aria-label="Campaign steps"
@@ -170,5 +169,17 @@ export function StepStrip({ format, schemaVersion }: { format: PopupFormat; sche
         <Plus className="h-3 w-3" /> Add step
       </button>
     </div>
+    {asked && askedAt >= 0 && (
+      <div
+        key={asked} role="group" aria-labelledby="step-delete-title" data-testid="step-delete-guard"
+        onKeyDown={(e) => { if (e.key === 'Escape') setAsked(null); }}
+        className="flex flex-wrap items-center gap-2 border-b border-app-border bg-amber-500/5 px-4 py-2"
+      >
+        <p id="step-delete-title" role="alert" className="mr-auto text-sm text-app-text">Delete {stepLabel(query.node(asked).get(), askedAt + 1)} and everything in it?</p>
+        <Button kind="danger" onClick={() => { setAsked(null); deleteNode(actions, query, asked, true); }} testId="step-delete-confirm">Delete step</Button>
+        <Button autoFocus onClick={() => setAsked(null)} testId="step-delete-keep">Keep it</Button>
+      </div>
+    )}
+    </>
   );
 }
