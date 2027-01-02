@@ -6,6 +6,7 @@ import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
 import { popupAndCodeIssues } from './popupJourney.js';
 import { cartReportIssues } from './cartJourney.js';
 import { stopJourneyPushes, websiteIssues } from './pushJourney.js';
+import { LATEST_VERSION } from '../segments/segments.js';
 
 /**
  * Journeys (WP-15): definitions, immutable versions, approval and activation. A version moves
@@ -67,7 +68,7 @@ async function missingSegments(c: Tx, orgId: string, refs: SegmentRef[]): Promis
   const issues: DefinitionIssue[] = [];
   for (const ref of refs) {
     const r = await c.query(
-      `SELECT 1 FROM engage.segments s JOIN engage.segment_versions v ON v.organization_id = s.organization_id AND v.segment_id = s.id
+      `SELECT 1 FROM engage.segments s ${LATEST_VERSION} JOIN engage.segment_versions v ON v.organization_id = s.organization_id AND v.segment_id = s.id
         WHERE s.organization_id = $1 AND s.key = $2 AND v.version = $3`, [orgId, ref.key, ref.version]);
     if (!r.rowCount) issues.push({ path: 'trigger.segment', message: `no segment "${ref.key}" version ${ref.version}` });
   }

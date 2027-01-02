@@ -36,6 +36,7 @@ const ReportHubPage = React.lazy(() => import('@/pages/reports/ReportHubPage').t
 export function MainContent() {
   const currentView = useUIStore((s) => s.currentView);
   const focusMode = useUIStore((s) => s.focusMode);
+  const ownFrame = useUIStore((s) => s.ownFrame);
   const location = useLocation();
   const isKnowledgeHub = location.pathname.startsWith('/knowledge-hub');
 
@@ -122,14 +123,19 @@ export function MainContent() {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-app transition-colors duration-200">
-      {!focusMode && <Header />}
-      <main id="main-content" className="flex-1 flex flex-col min-h-0 overflow-hidden animate-fade-in" role="main">
+      {!focusMode && !ownFrame && <Header />}
+      {/* A page with its own menu (ownFrame) marks its main part itself, after that menu. The element stays the same, so
+          the page is not drawn again when it takes over. */}
+      <div
+        {...(ownFrame ? {} : { id: 'main-content', role: 'main' })}
+        className="flex-1 flex flex-col min-h-0 overflow-hidden animate-fade-in"
+      >
         <ErrorBoundary resetKey={currentView}>
           <Suspense fallback={<PageSkeleton variant="dashboard" />}>
             {renderView()}
           </Suspense>
         </ErrorBoundary>
-      </main>
+      </div>
     </div>
   );
 }

@@ -3,8 +3,9 @@ import { requireEngageAdmin, requireEngageUser } from './middleware/auth.js';
 import { errorFields, logError } from './log.js';
 import {
   SegmentConflictError, SegmentInputError, SegmentNotFoundError,
-  addSegmentVersion, countSegmentVersion, createSegment, getSegment, listSegments, previewSegment,
+  addSegmentVersion, changeSegment, countSegmentVersion, createSegment, getSegment, listSegments, previewSegment, removeSegment,
 } from './segments/segments.js';
+import { listGroups, sizeOf, storeReadyGroup } from './segments/groups.js';
 import './types.js';
 
 /**
@@ -31,6 +32,30 @@ segmentRouter.get('/', requireEngageUser, async (req, res) => {
 /** How many customers a definition matches right now, and a few of them. Stores nothing. */
 segmentRouter.post('/preview', requireEngageUser, async (req, res) => {
   try { res.setHeader('Cache-Control', 'no-store'); res.json(await previewSegment(req.engageUser!.organizationId, body(req.body).definition)); } catch (err) { fail(res, err); }
+});
+
+/** The groups of the Customers page (LW-05): the ones every shop has and its own, each with how many people it holds. */
+segmentRouter.get('/groups', requireEngageUser, async (req, res) => {
+  try { res.setHeader('Cache-Control', 'no-store'); res.json(await listGroups(req.engageUser!.organizationId)); } catch (err) { fail(res, err); }
+});
+
+/** How many people a rule finds, and how many of them get emails, while it is being made. Stores nothing. */
+segmentRouter.post('/size', requireEngageUser, async (req, res) => {
+  try { res.setHeader('Cache-Control', 'no-store'); res.json(await sizeOf(req.engageUser!.organizationId, body(req.body).definition)); } catch (err) { fail(res, err); }
+});
+
+/** Makes a group that every shop has into a segment that a campaign can name. Doing it again changes nothing. */
+segmentRouter.post('/ready/:key', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try { res.json({ segment: await storeReadyGroup(req.engageUser!.organizationId, req.engageUser!.userId, req.params.key!) }); } catch (err) { fail(res, err); }
+});
+
+segmentRouter.put('/:id', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  const b = body(req.body);
+  try { res.json({ segment: await changeSegment(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!, { name: b.name, definition: b.definition }) }); } catch (err) { fail(res, err); }
+});
+
+segmentRouter.delete('/:id', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try { await removeSegment(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!); res.json({ removed: true }); } catch (err) { fail(res, err); }
 });
 
 segmentRouter.get('/:id', requireEngageUser, async (req, res) => {

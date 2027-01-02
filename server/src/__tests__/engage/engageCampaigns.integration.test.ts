@@ -139,6 +139,9 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     delete process.env.SEND_MODE;
     spies.forEach((s) => s.mockRestore());
     await app?.close();
+    // The tests before this one left these tables empty, and that is what the database may still believe about them: then it
+    // reads all 150,000 enrollments again for each of the 150,000 customers it removes, never ends, and holds up every test after it.
+    await f?.admin.query('ANALYZE engage.profiles, engage.consents, engage.consent_state, engage.enrollments, engage.enrollment_steps');
     await f?.teardown();
   }, 300_000); // removing 150,000 customers takes over a minute on a busy machine
 
@@ -232,7 +235,7 @@ describe.skipIf(!adminUrl)('one-off campaigns (real Postgres, HTTP, mock channel
     const live = await tenant();
     const idsLive = await content(live);
     const r4 = await withMode('live', () => app.http('/campaigns', { token: live.admin, body: body(idsLive) }));
-    expect((r4.json.problems as Array<{ code: string }>).map((p) => p.code).sort()).toEqual(['account_mode_mismatch', 'readiness_missing']);
+    expect((r4.json.problems as Array<{ code: string }>).map((p) => p.code).sort()).toEqual(['account_mode_mismatch', 'no_company', 'no_reply_address', 'readiness_missing']);
 
     const two = await tenant();
     await creds.createAccount(two.org, two.userId, { channel: 'email', provider: 'mock', mode: 'test', label: `second-${u()}`, config: {}, secrets: { webhook_secret: `whsec_${u()}` } });

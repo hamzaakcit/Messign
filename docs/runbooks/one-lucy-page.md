@@ -12,6 +12,8 @@ The Marketing page (`/marketing`) is one page. For the platform organization (Me
 | `all` | the platform organization, not enabled | the Lucy page as before |
 | `all` | a tenant | the engage page (never the Lucy chat or tools) |
 
+**The new look (ADR-062)** is a setting of one browser, for anyone who has engage: open `/marketing?look=new`. To leave it: Settings, You, "Back to the old look", or `/marketing?look=old`. Nothing on the server changes.
+
 On the `all` surface a tenant is refused every Company-OS route at the server and shown the engage pages only (ADR-017), so a tenant may sign in on either kind of deployment.
 
 ## Turn it on locally

@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
-import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
+import { adminUrl, deleteOrganizations, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 
 function res(): Response {
   const r: Partial<Response> = {};
@@ -40,7 +40,7 @@ describe.skipIf(!adminUrl)('the platform organization and engage (real Postgres)
   it('the product column accepts workspace, engage and all, and nothing else', async () => {
     for (const product of ['workspace', 'engage', 'all']) {
       const o = await f.admin.query<{ id: string }>(`INSERT INTO organizations (name, slug, product) VALUES ($1, $2, $3) RETURNING id`, [`P ${product}`, `p-${product}-${f.suffix}`, product]);
-      await f.admin.query('DELETE FROM organizations WHERE id = $1', [o.rows[0]!.id]);
+      await deleteOrganizations(f.admin, [o.rows[0]!.id]);
     }
     await expect(f.admin.query(`INSERT INTO organizations (name, slug, product) VALUES ('Bad', $1, 'both')`, [`bad-${f.suffix}`])).rejects.toThrow(/organizations_product_check/);
   });
@@ -49,9 +49,12 @@ describe.skipIf(!adminUrl)('the platform organization and engage (real Postgres)
     const before = await f.admin.query('SELECT product FROM organizations WHERE id = $1', [f.platformOrgId]);
     expect(before.rows[0].product).toBe('workspace');
     expect(await run(true)).toMatchObject({ organizationId: f.platformOrgId, product: 'all', changed: true });
-    const s = await f.admin.query('SELECT send_enabled FROM engage.tenant_settings WHERE organization_id = $1', [f.platformOrgId]);
-    expect(s.rows).toEqual([{ send_enabled: false }]);
+    const settings = async () => (await f.admin.query('SELECT send_enabled, quiet_hours_start::text AS s, quiet_hours_end::text AS e FROM engage.tenant_settings WHERE organization_id = $1', [f.platformOrgId])).rows;
+    expect(await settings()).toEqual([{ send_enabled: false, s: '21:00:00', e: '09:00:00' }]);
+    // What the organization chose since then stays.
+    await f.admin.query('UPDATE engage.tenant_settings SET quiet_hours_start = NULL, quiet_hours_end = NULL WHERE organization_id = $1', [f.platformOrgId]);
     expect(await run(true)).toMatchObject({ product: 'all', changed: false });
+    expect(await settings()).toEqual([{ send_enabled: false, s: null, e: null }]);
     expect(await run(false)).toMatchObject({ product: 'workspace', changed: true });
     expect((await f.admin.query('SELECT product FROM organizations WHERE id = $1', [f.platformOrgId])).rows[0].product).toBe('workspace');
     expect(await run(false)).toMatchObject({ product: 'workspace', changed: false });

@@ -299,7 +299,8 @@ describe.skipIf(!adminUrl)('tables that grow (real Postgres)', () => {
       expect((await runEngageCleanup()).droppedMonth).toBeNull();
     } finally { await reader.query('ROLLBACK'); reader.release(); }
 
-    let dropped = await drop();
+    // It gives up after two seconds when another test file uses the table, for example to delete its shops: then again.
+    let dropped = await drop().catch(() => null);
     for (let i = 0; dropped !== old && i < 20; i++) { await new Promise((r) => setTimeout(r, 250)); dropped = await drop().catch(() => null); }
     expect(dropped).toBe(old);
     expect(await drop()).toBeNull(); // every month that is left may still get an event, or is younger

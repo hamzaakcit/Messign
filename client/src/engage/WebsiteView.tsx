@@ -137,15 +137,26 @@ export function VisitorDetail({ id }: { id: string }): JSX.Element {
   );
 }
 
-type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push' | 'popups' | 'setup';
+export type WebsiteArea = 'visitors' | 'consent' | 'analytics' | 'push' | 'popups' | 'setup';
+const AREAS: ReadonlyArray<{ id: WebsiteArea; label: string }> = [
+  { id: 'visitors', label: 'Visitors' }, { id: 'consent', label: 'Consent policies' }, { id: 'analytics', label: 'Analytics' },
+  { id: 'push', label: 'Push' }, { id: 'popups', label: 'Pop-ups' }, { id: 'setup', label: 'Setup' },
+];
 type PendingMove =
   | { kind: 'section'; area: WebsiteArea; installationId: string }
   | { kind: 'hub'; tab: EngageLeaveTab };
 
-/** The Website section: installation cards, filters, and the visitor table. */
-export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) => void; onHubLeave?: (tab: EngageLeaveTab) => void }): JSX.Element {
+/**
+ * The Website section: installation cards, filters, and the visitor table. The new frame (ADR-062) shows its parts on
+ * different pages: `areas` are the parts for one of them, `place` is that page's name for the unsaved-work check, and
+ * `onSetUp` leads to the page with the setup.
+ */
+export function WebsiteSection({ onOpen, onHubLeave, areas, place = 'website', onSetUp }: {
+  onOpen: (id: string) => void; onHubLeave?: (tab: EngageLeaveTab) => void;
+  areas?: readonly WebsiteArea[]; place?: EngageLeaveTab; onSetUp?: () => void;
+}): JSX.Element {
   const [installationId, setInstallationId] = useState('');
-  const [area, setArea] = useState<WebsiteArea>('visitors');
+  const [area, setArea] = useState<WebsiteArea>(areas?.[0] ?? 'visitors');
   const [consentDirty, setConsentDirty] = useState(false);
   const [popupsDirty, setPopupsDirty] = useState(false);
   const [pushDirty, setPushDirty] = useState(false);
@@ -182,6 +193,10 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
     getNextPageParam: (last) => last.nextCursor,
   });
 
+  const sites = installations.data?.installations ?? [];
+  // On a page of its own a part opens with the first website; only the visitor list can show all of them together.
+  const selectedSite = sites.find((site) => site.id === installationId) ?? (areas && area !== 'visitors' ? sites[0] : undefined) ?? null;
+
   // Both the consent editor and the pop-up campaign editor track their own dirty state and report it here
   // (ConsentPolicies' `onDirtyChange`, PopupEditorShell's via WebsitePopups) — whichever one is the active
   // area is the one that can block a move away from it.
@@ -189,7 +204,7 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
 
   function requestMove(next: { area: WebsiteArea; installationId: string }): void {
     if (pendingMove) return;
-    const leaving = areaDirty && (next.area !== area || next.installationId !== installationId);
+    const leaving = areaDirty && (next.area !== area || next.installationId !== (selectedSite?.id ?? ''));
     if (leaving) {
       setPendingMove({ kind: 'section', ...next });
       return;
@@ -221,33 +236,42 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
       return undefined;
     }
     setEngageLeaveGuard((next) => {
-      if (next === 'website') return true;
+      if (next === place) return true;
       setPendingMove((current) => current ?? { kind: 'hub', tab: next });
       return false;
     });
     return () => setEngageLeaveGuard(null);
-  }, [areaDirty]);
+  }, [areaDirty, place]);
 
   if (statusOf(installations.error) === 403 || statusOf(visitors.error) === 403) {
     return <p role="alert" data-testid="website-unauthorized" className="text-sm text-app-muted">Only a tenant admin can view website visitors and consent policies.</p>;
   }
 
   const rows = visitors.data?.pages.flatMap((p) => p.visitors) ?? [];
-  const sites = installations.data?.installations ?? [];
   const serverEnvironment = installations.data?.environment ?? null;
-  const selectedSite = sites.find((site) => site.id === installationId) ?? null;
+  const shownAreas = areas ? AREAS.filter((a) => areas.includes(a.id)).sort((a, b) => areas.indexOf(a.id) - areas.indexOf(b.id)) : AREAS;
+  const canSetUp = !areas || areas.includes('setup');
 
   return (
     <div data-testid="hub-website">
-      <p className="text-sm text-app-muted">Choose a website to see its visitors, consent policy, pop-ups and setup. Creating new visitors is off unless it has been turned on for this workspace.</p>
-      <div role="tablist" aria-label="Website" className="mt-4 flex flex-wrap gap-1.5">
-        <button type="button" role="tab" aria-selected={area === 'visitors'} data-testid="website-area-visitors" onClick={() => requestMove({ area: 'visitors', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'visitors' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Visitors</button>
-        <button type="button" role="tab" aria-selected={area === 'consent'} data-testid="website-area-consent" onClick={() => requestMove({ area: 'consent', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'consent' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Consent policies</button>
-        <button type="button" role="tab" aria-selected={area === 'analytics'} data-testid="website-area-analytics" onClick={() => requestMove({ area: 'analytics', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'analytics' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Analytics</button>
-        <button type="button" role="tab" aria-selected={area === 'push'} data-testid="website-area-push" onClick={() => requestMove({ area: 'push', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'push' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Push</button>
-        <button type="button" role="tab" aria-selected={area === 'popups'} data-testid="website-area-popups" onClick={() => requestMove({ area: 'popups', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'popups' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Pop-ups</button>
-        <button type="button" role="tab" aria-selected={area === 'setup'} data-testid="website-area-setup" onClick={() => requestMove({ area: 'setup', installationId })} className={`rounded-md border px-3 py-1.5 text-sm ${area === 'setup' ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}>Setup</button>
-      </div>
+      {!areas && <p className="text-sm text-app-muted">Choose a website to see its visitors, consent policy, pop-ups and setup. Creating new visitors is off unless it has been turned on for this workspace.</p>}
+      {!(areas && installations.data && sites.length === 0) && (
+        <div role="tablist" aria-label="Website" className="mt-4 flex flex-wrap gap-1.5">
+          {shownAreas.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="tab"
+              aria-selected={area === a.id}
+              data-testid={`website-area-${a.id}`}
+              onClick={() => requestMove({ area: a.id, installationId: selectedSite?.id ?? '' })}
+              className={`rounded-md border px-3 py-1.5 text-sm ${area === a.id ? 'border-violet-400/60 bg-violet-500/10 text-app-text' : 'border-app-border text-app-muted'}`}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {installations.isPending && <SkeletonRows testId="installations-loading" label="Loading installations" />}
       {installations.error && statusOf(installations.error) !== 403 && (
@@ -256,38 +280,46 @@ export function WebsiteSection({ onOpen, onHubLeave }: { onOpen: (id: string) =>
           <Button onClick={() => void installations.refetch()} testId="retry-installations">Try again</Button>
         </div>
       )}
-      {sites.length > 0 && (
+      {sites.length > (areas && !canSetUp ? 1 : 0) && (
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Installations">
-          <button
-            type="button"
-            aria-pressed={installationId === ''}
-            onClick={() => requestMove({ area, installationId: '' })}
-            className={`shrink-0 rounded-md border px-3 py-2 text-left text-sm ${installationId === '' ? 'border-violet-400/60 bg-violet-500/10' : 'border-app-border'}`}
-          >
-            <span className="font-medium text-app-text">All installations</span>
-          </button>
+          {(!areas || area === 'visitors') && (
+            <button
+              type="button"
+              aria-pressed={!selectedSite}
+              onClick={() => requestMove({ area, installationId: '' })}
+              className={`shrink-0 rounded-md border px-3 py-2 text-left text-sm ${!selectedSite ? 'border-violet-400/60 bg-violet-500/10' : 'border-app-border'}`}
+            >
+              <span className="font-medium text-app-text">All installations</span>
+            </button>
+          )}
           {sites.map((site) => (
             <button
               key={site.id}
               type="button"
-              aria-pressed={installationId === site.id}
+              aria-pressed={selectedSite?.id === site.id}
               onClick={() => requestMove({ area, installationId: site.id })}
               data-testid={`installation-${site.id}`}
-              className={`shrink-0 rounded-md border px-3 py-2 text-left text-sm ${installationId === site.id ? 'border-violet-400/60 bg-violet-500/10' : 'border-app-border'}`}
+              className={`shrink-0 rounded-md border px-3 py-2 text-left text-sm ${selectedSite?.id === site.id ? 'border-violet-400/60 bg-violet-500/10' : 'border-app-border'}`}
             >
               <span className="block font-medium text-app-text">{installationName(site.label, site.origin)}</span>
               <span className="block text-xs text-app-muted">{site.origin}</span>
               <span className="mt-1 block text-xs text-app-muted">{site.environment} · {INSTALL_STATUS[site.status]} · {VERIFY_STATUS[site.verificationStatus]}{site.status === 'active' ? ` · ${MODE_LABEL[site.mode]}` : ''}</span>
             </button>
           ))}
-          {!adding && (
+          {!adding && canSetUp && (
             <button type="button" onClick={() => setAdding(true)} data-testid="website-add" className="shrink-0 rounded-md border border-dashed border-app-border px-3 py-2 text-sm text-app-text hover:bg-app-muted/10">
               Add website
             </button>
           )}
         </div>
       )}
-      {installations.data && (adding || sites.length === 0) && (
+      {installations.data && sites.length === 0 && !canSetUp && (
+        <div data-testid="website-none" className="mt-4 space-y-3">
+          <p className="text-sm text-app-text">Your website is not connected yet. It takes a few minutes, and you need one line of code on your pages.</p>
+          <Button kind="primary" onClick={onSetUp} testId="website-none-set-up">Connect your website</Button>
+        </div>
+      )}
+      {installations.data && canSetUp && (adding || sites.length === 0) && (
         <AddWebsite
           environment={serverEnvironment}
           first={sites.length === 0}

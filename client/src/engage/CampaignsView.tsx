@@ -77,17 +77,20 @@ const newKey = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()
 export function NewCampaignPanel({
   onSent,
   initialTemplateId = '',
+  initialSegmentId = '',
 }: {
   onSent: (id: string) => void;
   /** Prefill from Email Studio → publish-template deep link. */
   initialTemplateId?: string;
+  /** The group somebody chose to write to on the Customers page (LW-05). */
+  initialSegmentId?: string;
 }): JSX.Element {
   const qc = useQueryClient();
   const templates = useQuery({ queryKey: ['engage', 'templates'], queryFn: listTemplates });
   const segments = useQuery({ queryKey: ['engage', 'segments'], queryFn: listSegments });
   const [name, setName] = useState('');
   const [templateId, setTemplateId] = useState(initialTemplateId);
-  const [segmentId, setSegmentId] = useState('');
+  const [segmentId, setSegmentId] = useState(initialSegmentId);
   const [holdout, setHoldout] = useState('0');
   const [confirmed, setConfirmed] = useState(false);
   // One key per opened wizard: pressing Send twice, or a retry after a timeout, is the same campaign and sends nothing twice.

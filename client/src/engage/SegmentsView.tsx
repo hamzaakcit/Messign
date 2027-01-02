@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiIssues, addSegmentVersion, countSegmentVersion, createSegment, getSegment, listSegments, previewSegment, type Issue, type SegmentCount,
 } from './builderApi';
+import { isOwnId } from './customersApi';
 import { OPS, conditionToLeaf, leafToCondition, type LeafForm, type Op } from './journeyForm';
 import { Button, Card, Empty, ErrorLine, Field, Issues, Select, TextInput, formatTime, inputClass } from './ui';
 
@@ -52,6 +53,7 @@ function DefinitionEditor({ initial, onSave, saveLabel }: { initial?: unknown; o
   const [issues, setIssues] = useState<Issue[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [count, setCount] = useState<SegmentCount | null>(null);
+  const examples = (count?.sample ?? []).map((s) => s.externalId).filter((id) => !isOwnId(id)).slice(0, 5);
   const [busy, setBusy] = useState(false);
 
   const definition = (): unknown => {
@@ -110,7 +112,7 @@ function DefinitionEditor({ initial, onSave, saveLabel }: { initial?: unknown; o
       {count && (
         <p className="text-sm text-app-text" data-testid="segment-count">
           <strong>{count.count}</strong> customer{count.count === 1 ? '' : 's'} match now
-          {count.sample.length > 0 && <span className="text-app-muted"> (for example {count.sample.slice(0, 5).map((s) => s.externalId).join(', ')})</span>}
+          {examples.length > 0 && <span className="text-app-muted"> (for example {examples.join(', ')})</span>}
         </p>
       )}
       <div className="flex flex-wrap gap-2">

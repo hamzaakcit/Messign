@@ -12,6 +12,8 @@ import { eraseCustomer, exportCustomer } from '../../engage/customerData.js';
 import { runJourneyTick } from '../../engage/journeys/engine.js';
 import * as M from '../../engage/messaging/index.js';
 import { mockAdapter } from '../../engage/messaging/mockAdapter.js';
+import { runImport } from '../../engage/import/run.js';
+import { stopEmails } from '../../engage/people.js';
 import { recordConsent, upsertProfile } from '../../engage/profiles.js';
 import { applyUnsubscribe } from '../../engage/unsubscribe.js';
 import { clearWebsiteLimits } from '../../engage/website/limits.js';
@@ -204,6 +206,24 @@ describe.skipIf(!adminUrl)('from a pop-up answer to a code by email (real Postgr
     const by = new Map((await leads(s, p)).map((x) => [x.profileId, x.emailPermission]));
     expect([by.get(gone.id), by.get(phone.id), by.get(known.id)]).toEqual(['unsubscribed', 'no_address', 'already_given']);
     expect(await consents(s)).toHaveLength(before);
+  });
+
+  it('somebody the shop only had no yes from can still say yes; somebody an admin stopped cannot', async () => {
+    const s = await shop();
+    const p = await popup(s);
+    for (const [id, email] of [['p-1', 'eda@example.com'], ['p-2', 'suna@example.com']] as const) {
+      const c = await upsertProfile(s.org, { externalId: id, email });
+      await recordConsent(s.org, c.id, { channel: 'email', status: 'granted', source: 'api', evidence: { ref: 'old list' } });
+      // The next file of the shop says that there was never a yes.
+      const { counts } = await runImport(s.org, 'profiles', `external_id,email,consent_email\n${id},${email},not_given`);
+      expect(counts).toMatchObject({ people: { emailable: 0 } });
+      if (id === 'p-2') await stopEmails(s.org, s.userId, c.id);
+      await answer(s, p, { email, permission_email: true });
+    }
+    const state = await f.admin.query(
+      `SELECT p.external_id, s.status, (SELECT l.email_permission FROM engage.website_popup_leads l WHERE l.profile_id = p.id) AS answer
+         FROM engage.profiles p JOIN engage.consent_state s ON s.profile_id = p.id AND s.channel = 'email' WHERE p.organization_id = $1 ORDER BY 1`, [s.org]);
+    expect(state.rows).toEqual([{ external_id: 'p-1', status: 'granted', answer: 'given' }, { external_id: 'p-2', status: 'revoked', answer: 'unsubscribed' }]);
   });
 
   it('a form without the box records nothing and does not accept an answer to it; sending the form twice counts once', async () => {

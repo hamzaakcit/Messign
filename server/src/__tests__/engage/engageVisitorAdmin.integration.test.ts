@@ -304,18 +304,19 @@ describe.skipIf(!adminUrl)('visitor administration (real Postgres, HTTP)', () =>
     const visitors = [];
     for (let n = 0; n < 3; n += 1) visitors.push(await createVisitor(t, shop));
     const same = '2026-06-01T00:00:00.000Z';
+    // Still valid, whatever today is: the clean-up that other files run deletes what ended more than 30 days ago.
     await f.admin.query(
       `UPDATE engage.website_visitors
-          SET created_at = $2, first_seen_at = $2, expires_at = '2027-01-01T00:00:00.000Z'
+          SET created_at = $2, first_seen_at = $2, expires_at = now() + interval '30 days'
         WHERE id = $1`, [visitors[0]!.id, same]);
     await f.admin.query(
       `UPDATE engage.website_visitors
-          SET created_at = $2, first_seen_at = $2, expires_at = '2027-01-01T00:00:00.000Z'
+          SET created_at = $2, first_seen_at = $2, expires_at = now() + interval '30 days'
         WHERE id = $1`, [visitors[1]!.id, same]);
     await f.admin.query(
       `UPDATE engage.website_visitors
           SET created_at = '2026-05-01T00:00:00.000Z', first_seen_at = '2026-05-01T00:00:00.000Z',
-              expires_at = '2027-01-01T00:00:00.000Z'
+              expires_at = now() + interval '30 days'
         WHERE id = $1`, [visitors[2]!.id]);
     const expected = (await f.admin.query<{ id: string }>(
       `SELECT id::text AS id FROM engage.website_visitors

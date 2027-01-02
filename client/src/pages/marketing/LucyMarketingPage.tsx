@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   EngagePanels, EngageQuickActions, EngageSectionBody, EngageTabStrip, useEngageAccess, useEngageWorkspace,
 } from '@/engage/engageWorkspace';
+import { useInFrame } from '@/engage/shell/frameContext';
 import { ROUTES } from '@/lib/routes';
 import { marketingAPI, type ContentItem } from '@/lib/marketingApi';
 import { useAuthStore } from '@/stores/authStore';
@@ -30,7 +31,8 @@ const MORE_LINKS: Array<{ label: string; path: string }> = [
  * Shop counter at `/marketing`. Offers for the selected shop and one entry into Lucy Studio.
  *
  * Where the organization may use engage (ADR-016), the same page carries the engage sections as tabs after Offers,
- * their create actions under More, and their record panels.
+ * their create actions under More, and their record panels. In the new frame (ADR-062) those are in the frame's own menu
+ * and this page is only the offers.
  */
 export function LucyMarketingPage(): JSX.Element {
   const ctx = useMarketingContext();
@@ -43,7 +45,9 @@ export function LucyMarketingPage(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const engage = useEngageAccess();
+  const access = useEngageAccess();
+  const inFrame = useInFrame();
+  const engage = inFrame ? { available: false, isAdmin: false } : access;
   const workspace = useEngageWorkspace('lucy', engage.isAdmin);
   const onOffers = !engage.available || workspace.tab === 'lucy';
 

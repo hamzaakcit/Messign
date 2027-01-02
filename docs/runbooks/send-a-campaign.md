@@ -26,6 +26,8 @@ A campaign is refused before anything is written, with every reason. Each reason
 | The email account is in test mode, but sending runs live (or the reverse) | Sandbox needs a `test` account, live needs a `live` account. |
 | No email rate card, or no monthly budget cap | Settings > Budget caps and rates: the gate blocks every message without them. |
 | Unsubscribe links cannot be built | Set `ENGAGE_PUBLIC_APP_URL` (where the web app is served) and `ENGAGE_PUBLIC_API_URL` (where this API is reachable) to https URLs on the server. Without them no marketing message can be created. |
+| The company details under every email are not set (live only) | Settings > At the bottom of every email: trade name and MERSIS number, or a sole trader's name and tax or identity number. The server writes them into every email from then on (ADR-067). |
+| Where answers go is not set (live only) | Settings > Where answers go: an address somebody reads. It also stands at the bottom of every email. |
 | Readiness items not recorded yet (live only) | Record `dpa_signed` for the organization in Settings. `email_domain_authenticated` cannot be typed in: name the DKIM selectors in Settings > Email domain and run the check (it needs SPF, DKIM and DMARC in DNS, and a pass older than 30 days no longer counts). Messign also re-checks about once a day and renews the item, or removes it when a record is really gone; if the item disappears, open Settings > Email domain to see which record is missing). |
 
 In **sandbox** mode only addresses on the sandbox allow-list receive the email; the others show as blocked (`not_allowlisted`). That is the safe way to try a campaign.
@@ -35,6 +37,9 @@ In **sandbox** mode only addresses on the sandbox allow-list receive the email; 
 - **Customers with consent** is how many were added to the campaign. Customers without consent for the channel (and, for WhatsApp, without a number) are left out and are not listed as blocked.
 - **Waiting** (WhatsApp): a WhatsApp account may start conversations with a limited number of new customers a day (250 at first). Beyond it, messages wait for the window and are sent then (`account_pacing`). A message that would expire first is blocked with `account_limit_reached`.
 - Messages are **delivered**, or **blocked** by the send gate (suppressed address, not on the allow-list, quiet hours deferral, frequency cap, budget). The customer's page shows each decision and the consent in force at that moment.
+- **At night** a campaign waits. A shop created since 2027-01-01 starts quiet from 21:00 to 09:00 (ADR-066); Settings, "Quiet at night" changes it. Older shops keep what they had.
+- A message of an automation that waited is refused with `no_longer_needed` when the customer has ordered meanwhile, and with `journey_stopped` when the automation was stopped. Both are as intended.
+- A live campaign email that was made before the two above were set is refused with `company_missing`. Set both and send the campaign again.
 - A campaign that ended early says why (the journey was stopped, the segment version could not be found, or nobody in the segment had consent when it looked).
 
 ## For operators

@@ -8,9 +8,18 @@ import type { Thresholds } from './thresholds.js';
 
 /** Gate denials that mean something is wrong with the setup, not with a customer. Any run of them is worth a look. */
 export const SYSTEMIC_DENIALS: ReadonlySet<string> = new Set([
-  'gate_error', 'gate_unavailable', 'sender_identity_mismatch', 'readiness_missing', 'account_inactive', 'account_mode_mismatch',
+  'gate_error', 'gate_unavailable', 'sender_identity_mismatch', 'company_missing', 'readiness_missing', 'account_inactive', 'account_mode_mismatch',
   'budget_exceeded', 'no_budget_cap', 'no_rate_card', 'currency_mismatch', 'content_template_invalid', 'sender_id_invalid',
 ]);
+
+/** Refusals that the shop or its customer wanted (ADR-066): however many there are, nothing is wrong. */
+const WANTED_DENIALS: ReadonlySet<string> = new Set(['no_longer_needed', 'journey_stopped']);
+
+/** From this part of the monthly limit on the shop is told. The page has the same figure (client/src/engage/state/rules.ts). */
+export const LIMIT_NEAR = 0.8;
+
+/** What only the shop itself is told: reaching its own limit is its own choice, and nothing for an operator to do (ADR-068). */
+export const SHOP_ONLY: ReadonlySet<string> = new Set(['limit_near', 'limit_reached']);
 
 /** A provider refusing our credentials, as the adapters name it. */
 const AUTH_FAILURE = /^(wa_190|ses_(unrecognized_client|invalid_signature|expired_token|access_denied|invalid_client_token|signature_does_not_match|missing_authentication|credentials_missing)[a-z_]*)$/;
@@ -73,7 +82,7 @@ export function evaluateRules(s: Snapshot, t: Thresholds): Condition[] {
     if (SYSTEMIC_DENIALS.has(code)) {
       const severity = pick(d.count, t.denialSystemicWarning, t.denialSystemicCritical);
       if (severity) out.push({ rule: 'gate_denials_systemic', subject: code, severity, data: { code, count: d.count, windowMinutes: t.windowMinutes } });
-    } else if (d.count >= t.denialSpikeMin && d.count >= t.denialSpikeFactor * Math.max(1, d.baseline)) {
+    } else if (!WANTED_DENIALS.has(code) && d.count >= t.denialSpikeMin && d.count >= t.denialSpikeFactor * Math.max(1, d.baseline)) {
       out.push({ rule: 'gate_denials_spike', subject: code, severity: 'warning', data: { code, count: d.count, usual: round(d.baseline, 1), windowMinutes: t.windowMinutes } });
     }
   }
@@ -90,6 +99,12 @@ export function evaluateRules(s: Snapshot, t: Thresholds): Condition[] {
   if (q.outboxPending > 0 || q.outboxFailed > 0) {
     out.push({ rule: 'trigger_outbox_stuck', subject: '', severity: q.outboxFailed > 0 ? 'critical' : 'warning',
       data: { pending: q.outboxPending, failed: q.outboxFailed, oldestMinutes: Math.floor(q.oldestOutboxSeconds / 60) } });
+  }
+
+  // A limit of nothing is a way to send nothing, and a shop that sends nothing has no limit to reach.
+  if (s.limit && s.limit.capMinor > 0 && q.sendingOn && (s.limit.reached || s.limit.spentMinor >= s.limit.capMinor * LIMIT_NEAR)) {
+    const { reached, ...data } = s.limit;
+    out.push({ rule: reached ? 'limit_reached' : 'limit_near', subject: '', severity: 'warning', data });
   }
 
   // The audit log is evidence that ordinary changes were recorded; a chain that no longer verifies means an entry was edited or removed.

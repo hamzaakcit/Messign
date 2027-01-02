@@ -1,4 +1,5 @@
 import type { AttentionItem } from './settingsApi';
+import { amount } from './state/rules';
 import { formatTime } from './ui';
 import { CHECK_ERROR_TEXT, META_STATUS_TEXT } from './whatsappText';
 
@@ -18,7 +19,7 @@ const PROOF_REASONS: Record<string, string> = {
   blocked_address: 'the domain points to a private address', rebinding: 'the address of the domain changed during the check',
   redirect: 'the file address redirects somewhere else', too_large: 'the file holds more than the code', http_404: 'the file is gone',
 };
-const proofReason = (code: string): string => PROOF_REASONS[code] ?? (code.startsWith('http_') ? `the site answered with error ${code.slice(5)}` : 'the check did not pass');
+export const proofReason = (code: string): string => PROOF_REASONS[code] ?? (code.startsWith('http_') ? `the site answered with error ${code.slice(5)}` : 'the check did not pass');
 
 function websiteText(d: Record<string, unknown>): { title: string; detail: string } {
   const site = typeof d.origin === 'string' ? d.origin.replace(/^https?:\/\//, '') : 'your website';
@@ -42,6 +43,7 @@ const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const DENIAL_TEXT: Record<string, string> = {
   gate_error: 'the send check itself failed', gate_unavailable: 'the send check could not run',
   sender_identity_mismatch: 'the sender name in Settings does not match the From name of the email account',
+  company_missing: 'an email did not carry the company details and the reply address (set both in Settings)',
   readiness_missing: 'a setup step in the readiness list is not done', account_inactive: 'the channel account is not active',
   account_mode_mismatch: 'the channel account is in test mode while sending is live, or the other way round',
   budget_exceeded: 'the monthly budget cap is used up', no_budget_cap: 'no budget cap is set', no_rate_card: 'no price is set for the channel',
@@ -77,6 +79,11 @@ function opsAlertText(item: AttentionItem): { title: string; detail: string } | 
       return { title: 'Messages are waiting longer than expected', detail: `${num(d.overdue)} messages are past their send time (the oldest for ${num(d.oldestMinutes)} minutes) and ${num(d.staleSending)} are stuck while sending. If this does not clear by itself, contact your Messign contact.` };
     case 'trigger_outbox_stuck':
       return { title: 'Journey triggers are not being processed', detail: `${num(d.pending)} events are waiting to start journeys${num(d.failed) ? ` and ${num(d.failed)} failed` : ''}. If this does not clear by itself, contact your Messign contact.` };
+    case 'limit_near': case 'limit_reached': {
+      const [spent, cap] = [d.spentMinor, d.capMinor].map((v) => amount(num(v), String(d.currency)));
+      return item.code === 'limit_near' ? { title: 'Most of the monthly limit is used', detail: `${spent} of ${cap}. At the limit no more emails go out until the next month.` }
+        : { title: 'The monthly limit is reached', detail: `${spent} of ${cap} are used. No email goes out until the next month, and what is due before then is not sent later.` };
+    }
     case 'whatsapp_frequency_limited':
       return { title: 'Meta is holding back WhatsApp marketing messages', detail: `Meta did not deliver ${num(d.limited)} of ${num(d.sent)} WhatsApp messages in the last 24 hours (${pct(d.rate)}), to keep customers from getting too many marketing messages from businesses. These customers were not opted out. Send less often, or make the content more relevant; trying again at once does not help.` };
     case 'whatsapp_pacing_holding':
@@ -87,7 +94,7 @@ function opsAlertText(item: AttentionItem): { title: string; detail: string } | 
         const status = x.status === null || x.status === undefined ? 'not seen at Meta' : (META_STATUS_TEXT[String(x.status)] ?? String(x.status)).toLowerCase();
         return `${String(x.metaName)} (${status}${x.quality === 'RED' ? ', quality red' : ''})`;
       });
-      return { title: 'A WhatsApp template in use is stopped at Meta', detail: `${list.join(', ')}. Messages from a paused, disabled or rejected template are refused before they reach Meta, so journeys and campaigns that use it send nothing on WhatsApp. Fix or replace it in WhatsApp Manager; see the WhatsApp card below.` };
+      return { title: 'A WhatsApp template in use is stopped at Meta', detail: `${list.join(', ')}. Messages from a paused, disabled or rejected template are refused before they reach Meta, so journeys and campaigns that use it send nothing on WhatsApp. Fix or replace it in WhatsApp Manager.` };
     }
     case 'whatsapp_template_check_failing':
       return { title: 'The WhatsApp template check is failing', detail: `It failed ${num(d.failures)} times in a row. ${CHECK_ERROR_TEXT[String(d.code)] ?? `Meta answered ${String(d.code)}.`} Until it works, a template Meta pauses is only noticed through the webhook.` };
@@ -105,7 +112,7 @@ export function attentionText(item: AttentionItem): { title: string; detail: str
     const reasons = (Array.isArray(d.reasons) ? d.reasons : []).map((r) => REASONS[String(r)] ?? String(r));
     return {
       title: 'Email domain no longer authenticated',
-      detail: `The scheduled check of ${String(d.domain ?? 'your sending domain')} found that ${reasons.length ? reasons.join(' and ') : 'a record is missing'}. Live email sending is blocked until the records are back. Publish them, then press "Check now" under Email domain.`,
+      detail: `The scheduled check of ${String(d.domain ?? 'your sending domain')} found that ${reasons.length ? reasons.join(' and ') : 'a record is missing'}. Live emails wait until the records are back; one that waits for more than a day is not sent. Publish them, then press "Check now" under Email domain.`,
     };
   }
   const parts: string[] = [];

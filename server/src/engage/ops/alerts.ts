@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
+import { SHOP_ONLY } from './rules.js';
 import type { Thresholds } from './thresholds.js';
 import type { AlertRow, Condition, Severity } from './types.js';
 
@@ -76,7 +77,10 @@ export async function pendingNotices(orgId: string, t: Thresholds, now: Date = n
       WHERE organization_id = $1 AND (state = 'open' OR (resolved_notified_at IS NULL AND last_notified_at IS NOT NULL AND resolved_at > $2))
       ORDER BY opened_at, id`, [orgId, new Date(now.getTime() - 24 * 3_600_000)]))).rows.map(toAlert);
   const out: Notice[] = [];
-  for (const alert of rows) { const kind = noticeFor(alert, t, now); if (kind) out.push({ kind, alert }); }
+  for (const alert of rows) {
+    const kind = SHOP_ONLY.has(alert.rule) ? null : noticeFor(alert, t, now);
+    if (kind) out.push({ kind, alert });
+  }
   return out;
 }
 

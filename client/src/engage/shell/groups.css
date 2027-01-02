@@ -1,0 +1,61 @@
+/* Groups of people (LW-05). */
+.lw-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 24px; }
+.lw-group { display: flex; flex-direction: column; min-width: 0; min-height: 252px; padding: 20px; border: 1px solid var(--lw-line); border-radius: 24px; }
+.lw-group-wait { border-color: transparent; background: var(--lw-soft); }
+.lw-group h2 { margin-top: 14px; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
+.lw-group > p { margin-top: 6px; color: var(--lw-muted); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.lw-group-faces { display: flex; }
+.lw-group-faces .lw-face { width: 38px; height: 38px; font-size: 12.5px; box-shadow: 0 0 0 2.5px #fff; }
+.lw-group-faces .lw-face + .lw-face { margin-left: -5px; }
+.lw-group-faces svg { color: var(--lw-violet); }
+.lw-group-faces .lw-face:only-child:not([style]) { background: #f1ecf9; }
+.lw-group-size { display: block; margin-top: auto; padding-top: 14px; }
+.lw-group-size b { display: block; font-size: 32px; font-weight: 700; line-height: 1.15; letter-spacing: -.04em; }
+.lw-group-size span { color: var(--lw-muted); font-size: 14.5px; text-decoration: underline; text-decoration-color: #b9bad0; text-underline-offset: 3px; }
+.lw-group-size:hover span { color: var(--lw-ink); text-decoration-color: currentColor; }
+.lw-group-do { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 14px; }
+.lw-group-do .lw-btn { min-height: 44px; padding: 0 14px; font-size: 14.5px; }
+.lw-group-do span { display: flex; margin-right: -8px; }
+.lw-group-do span button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--lw-muted); }
+.lw-group-do span button:hover { background: var(--lw-soft); color: var(--lw-ink); }
+.lw-group-later { grid-column: span 3; justify-content: center; padding: 28px 32px; border: 0; background: var(--lw-lilac); }
+.lw-group-later h2 { margin: 0; font-size: 22px; letter-spacing: -.025em; }
+.lw-group-later > p { max-width: 44ch; margin-top: 10px; color: #4d4a70; font-size: 15.5px; line-height: 1.5; }
+
+/* one sentence, and how many people it finds */
+.lw-group-dialog { width: min(640px, calc(100vw - 32px)); }
+.lw-sentence { margin-top: 12px; font-size: 18px; font-weight: 600; line-height: 3.1; }
+.lw-sentence select { max-width: 100%; height: 46px; padding: 0 38px 0 14px; border: 1.5px solid #9d86cf; border-radius: 14px; appearance: none; background: #f8f5fd url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%234b32a0' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 11px center; color: #4b32a0; font-size: 16.5px; font-weight: 600; cursor: pointer; field-sizing: content; }
+.lw-sentence select { margin: 0 4px; }
+.lw-sentence span { white-space: nowrap; }
+.lw-group-dialog .lw-side-do { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lw-sentence select:focus-visible { outline: 2px solid var(--lw-blue); outline-offset: 2px; }
+.lw-size { display: flex; align-items: baseline; gap: 10px; min-height: 66px; margin-top: 14px; padding: 14px 20px; border-radius: 18px; background: #f6f4fb; transition: opacity .15s; }
+.lw-size-old { opacity: .55; }
+.lw-size b { font-size: 32px; line-height: 1.2; letter-spacing: -.04em; }
+.lw-size span { color: var(--lw-muted); font-weight: 600; }
+
+@media (max-width: 1180px) {
+  .lw-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lw-group-later { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .lw-groups { gap: 10px; margin-top: 18px; }
+  .lw-group { min-height: 236px; padding: 18px; border-radius: 20px; }
+  .lw-group-do { flex-wrap: wrap; }
+  .lw-sentence { font-size: 17px; line-height: 1.6; }
+  .lw-sentence select { display: block; width: 100%; margin: 8px 0; }
+  .lw-sentence span { white-space: normal; }
+  .lw-group-dialog .lw-side-do { grid-template-columns: minmax(0, 1fr); }
+}
+/* One card under the other: the faces move beside the name, so more groups fit on the screen. */
+@media (max-width: 560px) {
+  .lw-groups { grid-template-columns: minmax(0, 1fr); }
+  .lw-group { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; min-height: 0; }
+  .lw-group-wait { height: 190px; }
+  .lw-group > * { grid-column: 1 / -1; }
+  .lw-group h2 { grid-column: 1; grid-row: 1; align-self: center; margin: 0; }
+  .lw-group-faces { grid-column: 2; grid-row: 1; }
+  .lw-group-size { padding-top: 10px; }
+  .lw-group-later h2 { grid-column: 1 / -1; }
+}

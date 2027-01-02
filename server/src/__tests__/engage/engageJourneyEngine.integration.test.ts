@@ -9,6 +9,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { adminUrl, setupTenancyFixture, type TenancyFixture } from './helpers/tenancyFixture.js';
 import { startEngageApp, type TestApp } from './helpers/httpApp.js';
 
+/** `look`: a journey's filter looks at an event, or a condition at a customer; here a test says what that costs. `enroll`: an event is about to enroll somebody. */
+const hook = vi.hoisted(() => ({ look: null as null | ((ctx: { event?: unknown }) => void), enroll: null as null | (() => Promise<void>) }));
+vi.mock('../../engage/journeys/conditions.js', async (load) => {
+  const real = await load<typeof import('../../engage/journeys/conditions.js')>();
+  return { ...real, matches: ((c, ctx) => { hook.look?.(ctx); return real.matches(c, ctx); }) as typeof real.matches };
+});
+vi.mock('../../engage/journeys/enroll.js', async (load) => {
+  const real = await load<typeof import('../../engage/journeys/enroll.js')>();
+  return { ...real, enroll: (async (...a) => { await hook.enroll?.(); return real.enroll(...a); }) as typeof real.enroll };
+});
+
 const MIN = 60_000;
 const cartJourney = (over: Record<string, unknown> = {}) => ({
   trigger: { type: 'event', event: 'cart_updated' },
@@ -409,26 +420,49 @@ describe.skipIf(!adminUrl)('journey executor (real Postgres, non-bypass role)', 
   });
 
   it('a flood of events leaves time for the customers whose wait is over (WP-32)', async () => {
-    const c = await journey(cartJourney());
+    const c = await journey(cartJourney({ steps: [{ id: 'wait', type: 'delay', minutes: 60 },
+      { id: 'who', type: 'branch', branches: [{ when: { field: 'attributes.tier', op: 'eq', value: 'gold' }, next: 'finish' }], otherwise: 'finish' },
+      { id: 'finish', type: 'exit' }] }));
+    // Sixty new carts of somebody who has been through the journey: each is looked at, nobody is enrolled again. And four
+    // customers whose hour is over.
+    const before = await enrolled(c);
+    expect(await E.runEnrollment(c.org, before.id, at(60))).toMatchObject({ status: 'completed' });
+    for (let i = 0; i < 60; i++) await track(c.org, before.ext, 'cart_updated', 1);
     for (let i = 0; i < 4; i++) await enrolled(c);
-    for (let i = 0; i < 60; i++) await track(c.org, await person(c.org), 'cart_updated', 0);
-    // Every look at the clock takes 40 ms, so the 60 events alone need more than the whole budget.
-    const slowClock = () => { const until = Date.now() + 40; while (Date.now() < until) { /* busy */ } return at(61); };
-    const s = await E.runJourneyTick({ now: slowClock, batch: 1, budgetMs: 1500, onlyOrganizations: [c.org] });
-    expect(s.triggers).toBeLessThan(60);
-    expect(s.runs).toBeGreaterThan(1); // without the split: one round, at the very end
-  }, 30_000);
+    // The time the tick measures its budget with stands still, and only an event or a customer's run moves it on, by 100 ms. The
+    // budget is 40 of these: the events alone need more, so four are left for the customers only if the events do not go first.
+    let time = Date.now(); let events = 0; let customers = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => time);
+    hook.look = (ctx) => { time += 100; if (ctx.event) events++; else customers++; };
+    // Which of the two is faster is up to the machine, so the 36th event waits for the customers. Real time counts only when they
+    // never come: then the test goes on after 15 seconds, and fails.
+    hook.enroll = async () => { if (events === 36) await vi.waitFor(() => { expect(customers).toBe(4); }, 15_000).catch(() => undefined); };
+    try {
+      const s = await E.runJourneyTick({ now: () => at(61), batch: 1, budgetMs: 4000, onlyOrganizations: [c.org] });
+      expect(s).toMatchObject({ triggers: 36, enrolled: 0, runs: 4, errors: 0 });
+    } finally {
+      hook.look = null; hook.enroll = null;
+      clock.mockRestore();
+    }
+  }, 60_000);
 
   it('time that the waiting customers do not need goes back to the events (WP-32)', async () => {
     // Carts the journey's filter refuses: each is looked at, nobody is enrolled, so nobody's wait can be over.
     const c = await journey(cartJourney({ trigger: { type: 'event', event: 'cart_updated', filter: { field: 'event.cart_id', op: 'eq', value: 'another' } } }));
     for (let i = 0; i < 30; i++) await track(c.org, await person(c.org), 'cart_updated', 0);
-    // 100 ms an event: half of the budget is enough for at most 13, all of it for about 22.
-    const slowClock = () => { const until = Date.now() + 100; while (Date.now() < until) { /* busy */ } return at(0); };
-    const s = await E.runJourneyTick({ now: slowClock, batch: 1, budgetMs: 2400, onlyOrganizations: [c.org] });
-    expect(s).toMatchObject({ enrolled: 0, runs: 0, errors: 0 });
-    expect(s.triggers).toBeGreaterThan(13);
-  }, 30_000);
+    // The time the tick measures its budget with stands still, and only an event moves it on, by 100 ms: how fast the machine
+    // is changes nothing. All of the budget is then enough for exactly 24 events, half of it for 12.
+    let time = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => time);
+    hook.look = () => { time += 100; };
+    try {
+      const s = await E.runJourneyTick({ now: () => at(0), batch: 1, budgetMs: 2400, onlyOrganizations: [c.org] });
+      expect(s).toMatchObject({ triggers: 24, enrolled: 0, runs: 0, errors: 0 });
+    } finally {
+      hook.look = null;
+      clock.mockRestore();
+    }
+  }, 60_000);
 
   describe('enrolling a whole chunk at once (WP-32)', () => {
     const many = async (c: Ctx, ids: string[], key: string, def: Record<string, unknown> = {}) => {

@@ -1,6 +1,6 @@
 # ADR-020: The email domain readiness item comes from a DNS check, not from a statement
 
-- **Status:** Accepted (2026-11-20, WP-39)
+- **Status:** Accepted (2026-11-20, WP-39). Since ADR-065 a live email waits while the item is gone, instead of being refused.
 - **Context:** ADR-004 requires `email_domain_authenticated` before a live email send (the tenant's domain has SPF, DKIM and DMARC). Until now a tenant admin typed a value into Settings and the gate trusted it, so the one readiness item that DNS can settle was the one nobody checked. Gmail and Yahoo reject or spam-folder bulk mail that lacks these records, so a wrong "yes" costs the tenant its delivery and Messign its reputation.
 - **Decision:**
   1. **The item is set by a check, never by hand.** `POST /api/engage/settings/email-domain/check` (admin) looks up the domain of the tenant's one active email account's From address, read-only, and records the result. `PUT /settings/readiness/email/email_domain_authenticated` is refused (400, field `item`). Every other readiness item stays a statement the tenant makes.

@@ -358,7 +358,7 @@ describe.skipIf(!adminUrl)('send gate (real Postgres, non-bypass role)', () => {
       // Both items are 31 days old: only the one that reflects DNS has expired.
       await f.admin.query(`UPDATE engage.tenant_readiness SET recorded_at = now() - interval '31 days' WHERE organization_id = $1`, [t.org]);
       const stale = await M.evaluateGate(t.org, (await msg(t, live, p.id)).id);
-      expect(stale.kind === 'deny' && stale.reasons[0]).toEqual({ rule: 'readiness', code: 'readiness_missing', missing: ['email_domain_authenticated'] });
+      expect(stale).toEqual({ kind: 'hold', code: 'email_domain_missing' }); // it waits for the next check (ADR-065)
       // A fresh check (a new recorded_at) renews it.
       await f.admin.query(`UPDATE engage.tenant_readiness SET recorded_at = now() WHERE organization_id = $1 AND item = 'email_domain_authenticated'`, [t.org]);
       expect((await M.evaluateGate(t.org, (await msg(t, live, p.id)).id)).kind).toBe('allow');

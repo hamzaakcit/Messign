@@ -2,9 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addRateCard, checkEmailDomain, checkIys, disableChannelAccount, getDeliveryHealth, getEmailDomain, getIys, getSettings, issuesOf, problemsOf, recordReadinessItem,
-  setBudgetCap, setSendEnabled, setSenderName, updateGateSettings, type Channel, type EmailDomainCheck, type IysView, type TenantSettings,
+  setBudgetCap, setCompany, setReplyTo, setSendEnabled, setSenderName, updateGateSettings, type Channel, type Company, type EmailDomainCheck, type IysView, type TenantSettings,
 } from './settingsApi';
 import { attentionText } from './attentionText';
+import { STATE_KEY } from './state/useShopState';
+import { addressProblem, NUMBER, plainNumber } from './state/sender';
+import { useInFrame } from './shell/frameContext';
 import { ATTENTION_KEY, useAttention } from './useAttention';
 import { dkimText, dmarcText, spfText } from './emailDomainText';
 import { WhatsappCard } from './WhatsappSettingsCard';
@@ -31,7 +34,7 @@ const money = (minor: number, currency: string): string =>
 /** A save that replaces the whole settings view on success and shows the server's reasons on refusal. */
 function useSettingsSave<A>(run: (input: A) => Promise<TenantSettings>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: run, onSuccess: (s) => { qc.setQueryData(KEY, s); } });
+  return useMutation({ mutationFn: run, onSuccess: (s) => { qc.setQueryData(KEY, s); void qc.invalidateQueries({ queryKey: STATE_KEY }); } });
 }
 
 function Card({ title, children, testId }: { title: string; children: ReactNode; testId: string }): JSX.Element {
@@ -67,20 +70,23 @@ function SaveErrors({ error }: { error: unknown }): JSX.Element | null {
 
 export function SettingsSection(): JSX.Element {
   const q = useQuery({ queryKey: KEY, queryFn: getSettings });
+  /** In the new look Settings itself has the state, stopping, the limit, the quiet hours and how often (LW-06, LW-07). */
+  const inFrame = useInFrame();
   if (q.isLoading) return <p className="mt-6 text-sm text-app-muted">Loading settings…</p>;
   if (q.error || !q.data) return <ErrorLine error={q.error ?? new Error('Settings could not be loaded.')} />;
   const s = q.data;
   return (
     <div data-testid="hub-settings" className="space-y-4">
-      <AttentionCard />
-      <SendingCard s={s} />
+      {!inFrame && <AttentionCard />}
+      {!inFrame && <SendingCard s={s} />}
       <SenderCard s={s} />
+      {!inFrame && <WhoCard s={s} />}
       <ReadinessCard s={s} />
       <EmailDomainCard />
       <IysCard />
       <WhatsappCard />
-      <GateCard s={s} />
-      <CapsCard s={s} />
+      {inFrame ? <TimezoneCard s={s} /> : <GateCard s={s} />}
+      <CapsCard s={s} inFrame={inFrame} />
       <AccountsCard s={s} />
       <DeliveryHealthCard />
     </div>
@@ -151,6 +157,44 @@ function SenderCard({ s }: { s: TenantSettings }): JSX.Element {
         {save.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
       </div>
       <SaveErrors error={save.error} />
+    </Card>
+  );
+}
+
+/** Where answers go and who an email is from (LW-08). In the new look these are rows of Settings (shell/SenderRows.tsx). */
+function WhoCard({ s }: { s: TenantSettings }): JSX.Element {
+  const [replyTo, setReply] = useState(s.replyTo ?? '');
+  const [kind, setKind] = useState<Company['kind']>(s.company?.kind ?? 'company');
+  const [name, setName] = useState(s.company?.name ?? '');
+  const [number, setNumber] = useState(s.company?.number ?? '');
+  const [address, setAddress] = useState(s.company?.address ?? '');
+  const reply = useSettingsSave(() => setReplyTo(replyTo.trim()));
+  const replyProblem = addressProblem(reply.error, replyTo);
+  const company = useSettingsSave(() => setCompany({ kind, name: name.trim(), number: plainNumber(number), address: address.trim() || null }));
+  return (
+    <Card title="Reply address and company" testId="settings-who">
+      <p className="text-xs text-app-muted">
+        Both are written at the bottom of every email. Live campaign emails are not sent without them. Messign writes what you enter and does not verify it.
+      </p>
+      <Field label="Reply address" hint="Where answers to your emails go. Choose an address that somebody reads.">
+        <TextInput value={replyTo} onChange={setReply} ariaLabel="Reply address" testId="reply-to" placeholder="hello@yourshop.com" />
+      </Field>
+      <div className="flex items-center gap-2">
+        <Button kind="primary" onClick={() => reply.mutate(undefined)} disabled={reply.isPending || replyTo.trim() === ''} testId="reply-save">Save</Button>
+        {reply.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
+      </div>
+      {replyProblem ? <p role="alert" className="text-sm text-red-600" data-testid="reply-problem">{replyProblem}</p> : <SaveErrors error={reply.error} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="You are"><Select value={kind} onChange={setKind} options={[{ value: 'company', label: 'A company, or a registered trader' }, { value: 'trader', label: 'A sole trader (esnaf)' }]} ariaLabel="You are" testId="company-kind" /></Field>
+        <Field label={kind === 'company' ? 'Company name' : 'Name and surname'} hint={kind === 'company' ? 'as registered (ticaret unvanı)' : undefined}><TextInput value={name} onChange={setName} ariaLabel="Company name" testId="company-name" /></Field>
+        <Field label={NUMBER[kind].label} hint={NUMBER[kind].wrong}><TextInput value={number} onChange={setNumber} ariaLabel="Company number" testId="company-number" /></Field>
+        <Field label="Address" hint="optional"><TextInput value={address} onChange={setAddress} ariaLabel="Company address" testId="company-address" /></Field>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button kind="primary" onClick={() => company.mutate(undefined)} disabled={company.isPending || name.trim() === '' || number.trim() === ''} testId="company-save">Save</Button>
+        {company.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
+      </div>
+      <SaveErrors error={company.error} />
     </Card>
   );
 }
@@ -302,6 +346,24 @@ function ReadinessRow({ channel, item, recorded }: {
   );
 }
 
+function TimezoneCard({ s }: { s: TenantSettings }): JSX.Element {
+  const [timezone, setTimezone] = useState(s.timezone);
+  const save = useSettingsSave(() => updateGateSettings({ timezone: timezone.trim() }));
+  return (
+    <Card title="Time zone" testId="settings-timezone">
+      <p className="text-xs text-app-muted">Quiet hours, dates and the month of your limit follow the clock of this place.</p>
+      <Field label="Time zone" hint="For example Europe/Istanbul">
+        <TextInput value={timezone} onChange={setTimezone} ariaLabel="Time zone" testId="gate-timezone" mono />
+      </Field>
+      <div className="flex items-center gap-2">
+        <Button kind="primary" onClick={() => save.mutate(undefined)} disabled={save.isPending || timezone.trim() === ''} testId="timezone-save">Save</Button>
+        {save.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
+      </div>
+      <SaveErrors error={save.error} />
+    </Card>
+  );
+}
+
 function GateCard({ s }: { s: TenantSettings }): JSX.Element {
   const [timezone, setTimezone] = useState(s.timezone);
   const [qStart, setQStart] = useState(s.quietHours?.start ?? '');
@@ -352,8 +414,9 @@ function GateCard({ s }: { s: TenantSettings }): JSX.Element {
   );
 }
 
-function CapsCard({ s }: { s: TenantSettings }): JSX.Element {
-  const [channel, setChannel] = useState<Channel>('email');
+/** `inFrame`: the limit for emails is a row of Settings, so only those of the other channels are set here. */
+function CapsCard({ s, inFrame }: { s: TenantSettings; inFrame: boolean }): JSX.Element {
+  const [channel, setChannel] = useState<Channel>(inFrame ? 'whatsapp' : 'email');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('TRY');
   const [localIssue, setLocalIssue] = useState<string | null>(null);
@@ -391,7 +454,7 @@ function CapsCard({ s }: { s: TenantSettings }): JSX.Element {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        <Field label="Channel"><Select value={channel} onChange={setChannel} options={CHANNEL_OPTIONS} ariaLabel="Cap channel" testId="cap-channel" /></Field>
+        <Field label="Channel"><Select value={channel} onChange={setChannel} options={inFrame ? CHANNEL_OPTIONS.filter((o) => o.value !== 'email') : CHANNEL_OPTIONS} ariaLabel="Cap channel" testId="cap-channel" /></Field>
         <Field label="Monthly cap"><TextInput value={amount} onChange={setAmount} ariaLabel="Monthly cap" testId="cap-amount" mono /></Field>
         <Field label="Currency"><TextInput value={currency} onChange={setCurrency} ariaLabel="Cap currency" testId="cap-currency" mono /></Field>
         <div className="flex items-end"><Button kind="primary" onClick={submitCap} disabled={amount.trim() === '' || capSave.isPending} testId="cap-save">Save cap</Button></div>

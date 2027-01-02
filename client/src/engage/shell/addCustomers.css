@@ -1,0 +1,100 @@
+/* Adding a list of customers (LW-03): the choices on the left, what comes of them on the right, one button. */
+.lw-add { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 40px; align-items: start; margin-top: 30px; }
+.lw-add-do { grid-column: 1; }
+.lw-add-see { grid-column: 2; grid-row: 1 / span 2; min-width: 0; padding: 26px 28px 30px; border-radius: 28px; background: var(--lw-lilac); }
+.lw-add-see h2 { margin: 0 0 12px 4px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.lw-add-see .lw-sum + h2 { margin-top: 26px; }
+.lw-add-see > .lw-hint { margin: 0 4px 26px; color: #4d4a70; }
+.lw-add-go { grid-column: 1; margin-top: 26px; }
+.lw-add-go .lw-btn { width: 100%; min-height: 54px; font-size: 16.5px; }
+.lw-add-go .lw-hint { text-align: center; }
+
+.lw-drop { display: grid; justify-items: center; gap: 12px; padding: 34px 20px 30px; border: 2px dashed #c3bfe0; border-radius: 24px; background: var(--lw-soft); color: var(--lw-violet); text-align: center; }
+.lw-drop p { color: var(--lw-ink); font-weight: 600; }
+.lw-drop .lw-btn { max-width: 100%; white-space: normal; }
+@media (hover: none) { .lw-drop p { display: none; } } /* nothing to drop with a finger */
+.lw-drop-over { border-color: var(--lw-violet); background: var(--lw-lilac); }
+.lw-needs { display: grid; gap: 14px; margin-top: 26px; }
+.lw-needs li { color: var(--lw-muted); }
+.lw-needs b { display: block; color: var(--lw-ink); font-weight: 700; }
+.lw-hint { margin-top: 8px; color: var(--lw-muted); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lw-add-do > .lw-hint { margin-top: 22px; }
+.lw-problem { display: grid; justify-items: start; gap: 12px; margin-top: 14px; padding: 14px 18px; border-radius: 16px; background: #fbe6e1; color: #7d1f26; font-weight: 600; overflow-wrap: anywhere; }
+.lw-add-see .lw-problem { margin: 0 0 26px; }
+
+.lw-match { display: grid; gap: 14px; }
+.lw-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 4px 14px; align-items: start; }
+.lw-field > label { padding-top: 11px; font-weight: 600; line-height: 1.35; }
+.lw :is(.lw-field select, .lw-field input, .lw-where input[type='text']) { width: 100%; min-height: 46px; padding: 0 12px; border: 1.5px solid #8b8ea8; border-radius: 12px; background-color: #fff; color: var(--lw-ink); font-size: 16px; font-weight: 600; }
+.lw .lw-field select { padding-right: 38px; appearance: none; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23565a7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; }
+.lw :is(select, input):focus-visible { outline: 2px solid var(--lw-blue); outline-offset: 2px; }
+.lw-where { margin-top: 28px; }
+.lw-where legend { margin-bottom: 6px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.lw-where label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.lw-where input[type='radio'] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--lw-ink); }
+.lw-where input[type='text'] { margin: 4px 0 2px; }
+
+.lw-sum { overflow: hidden; border-radius: 22px; background: #fff; transition: opacity .15s; }
+.lw-sum-busy { opacity: .55; }
+.lw-sum li { display: grid; grid-template-columns: calc(var(--lw-digits) * 14px + 8px) minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px 24px 14px 20px; }
+.lw-sum li + li { border-top: 1px solid var(--lw-line); }
+.lw-sum b { font-size: 25px; font-weight: 700; letter-spacing: -.035em; text-align: right; font-variant-numeric: tabular-nums; }
+.lw-sum span { font-weight: 700; line-height: 1.35; }
+.lw-sum small { display: block; margin-top: 1px; color: var(--lw-muted); font-size: 14.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.lw-sum .lw-good { color: #1f6b41; }
+.lw-sum .lw-bad { color: #a4343a; }
+
+.lw-sample { overflow-x: auto; border-radius: 18px; background: #fff; }
+.lw-sample:focus-visible { outline: 2px solid var(--lw-blue); outline-offset: 2px; }
+.lw-sample table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lw-sample :is(th, td) { padding: 10px 16px; text-align: left; white-space: nowrap; }
+.lw-sample th { vertical-align: top; font-weight: 700; }
+.lw-sample th small { display: block; color: var(--lw-violet); font-size: 13px; font-weight: 600; }
+.lw-sample td { border-top: 1px solid var(--lw-line); }
+.lw-sample td i { color: var(--lw-muted); }
+.lw-sample :is(.lw-off, .lw-off small) { color: var(--lw-muted); font-weight: 500; }
+.lw-sample .lw-bad { background: #fbe6e1; color: #7d1f26; }
+
+@media (max-width: 1180px) {
+  .lw-add { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 26px; }
+  .lw-add > * { grid-column: 1; grid-row: auto; }
+  .lw-add-do { max-width: 560px; }
+  /* Down to the edge of the screen: the page has this much room below its end. */
+  .lw-add-go { position: sticky; bottom: -56px; z-index: 5; margin: -8px 0 -56px; padding: 14px 0 20px; background: #fff; }
+  .lw-add-go .lw-btn { max-width: 560px; }
+  .lw-add-go .lw-hint { max-width: 560px; }
+}
+@media (max-width: 760px) {
+  .lw-add { margin-top: 20px; }
+  .lw-add-see { margin: 0 -18px; padding: 22px 16px 24px; border-radius: 0; }
+  .lw-add-go { bottom: -36px; margin: -26px -18px -36px; padding: 12px 18px; border-top: 1px solid var(--lw-line); }
+  .lw-sum li { grid-template-columns: calc(var(--lw-digits) * 12px + 6px) minmax(0, 1fr); gap: 12px; padding: 13px 16px 13px 14px; }
+  .lw-sum b { font-size: 21px; }
+}
+/* On a low screen the button waits at the end instead of covering the choices. */
+@media (max-width: 1180px) and (max-height: 700px) { .lw-add-go { position: static; } }
+@media (max-width: 420px) {
+  .lw-field { grid-template-columns: minmax(0, 1fr); }
+  .lw-field > label { padding-top: 0; }
+}
+
+/* How the list is doing, on the Customers page */
+/* A little stronger than `.lw-notice`, whichever file the browser reads last. */
+.lw-notice.lw-notice-good { background: #dff1e6; color: #164a2d; }
+.lw-notice.lw-notice-bad { background: #fbe6e1; color: #7d1f26; }
+.lw-old > .lw-notice { margin: 10px 0 22px; }
+.lw-notice progress { width: 220px; max-width: 100%; height: 8px; accent-color: var(--lw-violet); }
+
+/* The dialog with the ways to add people. Drawn outside the frame. */
+.lw-shade { position: fixed; inset: 0; z-index: 60; background: rgba(20, 22, 58, .42); }
+.lw-dialog { position: fixed; top: 50%; left: 50%; z-index: 61; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 28px 28px 20px; overflow-y: auto; border-radius: 26px; background: #fff; color: var(--lw-ink); font-size: 15px; line-height: 1.5; font-weight: 500; translate: -50% -50%; }
+.lw-dialog h2 { font-size: 25px; font-weight: 700; letter-spacing: -.03em; }
+.lw-dialog ul { display: grid; margin: 14px -10px 0; }
+.lw-dialog li button { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 16px; align-items: center; width: 100%; padding: 12px 10px; border-radius: 18px; text-align: left; }
+.lw-dialog li button:hover { background: var(--lw-soft); }
+.lw-dialog button:focus-visible { outline: 2px solid var(--lw-blue); outline-offset: -2px; }
+.lw-dialog b { display: block; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.lw-dialog small { display: block; color: var(--lw-muted); font-size: 14.5px; }
+.lw-dialog-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #f1ecf9; color: var(--lw-violet); }
+.lw-dialog-close { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; }
+.lw-dialog-close:hover { background: var(--lw-soft); }

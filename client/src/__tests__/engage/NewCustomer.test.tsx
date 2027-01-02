@@ -48,12 +48,29 @@ describe('adding one customer by hand (Customers page)', () => {
     expect(screen.queryByTestId('new-customer')).toBeNull();
   });
 
-  it('Add customer is disabled until there is a customer ID', () => {
+  it('Add customer is disabled until something says who it is; a name alone does not', () => {
     mockApi(() => json({}));
     renderPanel();
+    fireEvent.change(screen.getByTestId('customer-first-name'), { target: { value: 'Ayşe' } });
     expect(screen.getByTestId('save-customer')).toBeDisabled();
-    fireEvent.change(screen.getByTestId('customer-external-id'), { target: { value: 'kitap-1' } });
-    expect(screen.getByTestId('save-customer')).toBeEnabled();
+    for (const field of ['customer-external-id', 'customer-email', 'customer-phone']) {
+      fireEvent.change(screen.getByTestId(field), { target: { value: 'x' } });
+      expect(screen.getByTestId('save-customer'), field).toBeEnabled();
+      fireEvent.change(screen.getByTestId(field), { target: { value: ' ' } });
+      expect(screen.getByTestId('save-customer'), field).toBeDisabled();
+    }
+  });
+
+  it('an email address is enough, and the name goes with it (LW-03)', async () => {
+    mockApi((url, method) => (method === 'POST' ? json({ id: 'p9', externalId: 'list_x' }, 201) : lists(url) ?? json({}, 404)));
+    const onSaved = vi.fn();
+    renderPanel(onSaved);
+    fireEvent.change(screen.getByTestId('customer-first-name'), { target: { value: ' Ayşe ' } });
+    fireEvent.change(screen.getByTestId('customer-last-name'), { target: { value: 'Kaya' } });
+    fireEvent.change(screen.getByTestId('customer-email'), { target: { value: 'ayse@example.com' } });
+    fireEvent.click(screen.getByTestId('save-customer'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('p9'));
+    expect(posted()[0]!.body).toMatchObject({ external_id: null, first_name: 'Ayşe', last_name: 'Kaya', email: 'ayse@example.com', email_consent: false });
   });
 
   it('email consent needs an email address and a note of where the customer agreed', () => {
@@ -86,7 +103,7 @@ describe('adding one customer by hand (Customers page)', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('p1'));
     expect(posted()[0]!.body).toEqual({
-      external_id: 'kitap-1', email: 'ayse@example.com', phone: null, email_consent: true, whatsapp_consent: false, consent_note: 'Paper form, 12 March',
+      external_id: 'kitap-1', first_name: null, last_name: null, email: 'ayse@example.com', phone: null, email_consent: true, whatsapp_consent: false, consent_note: 'Paper form, 12 March',
     });
   });
 
@@ -104,7 +121,7 @@ describe('adding one customer by hand (Customers page)', () => {
     fireEvent.click(screen.getByTestId('save-customer'));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('p3'));
     expect(posted()[0]!.body).toEqual({
-      external_id: 'kitap-3', email: null, phone: '+905001112233', email_consent: false, whatsapp_consent: true, consent_note: 'Store checkout, 20 November',
+      external_id: 'kitap-3', first_name: null, last_name: null, email: null, phone: '+905001112233', email_consent: false, whatsapp_consent: true, consent_note: 'Store checkout, 20 November',
     });
   });
 

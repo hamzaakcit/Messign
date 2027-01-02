@@ -1,9 +1,13 @@
 /**
  * HTTP API for AI Email Studio projects and async generation jobs.
+ *
+ * Everyone in the organization reads. Only a tenant admin generates or revises (it spends the AI budget) and publishes a
+ * template (it can be sent), as for templates and Lucy's drafts. `engageAdminRoutes.unit.test.ts` holds this rule for
+ * every engage route.
  */
 import { Router, type Response } from 'express';
 import { z, ZodError, webUrl, flattenIssues } from '../../utils/zod.js';
-import { requireEngageUser } from '../middleware/auth.js';
+import { requireEngageAdmin, requireEngageUser } from '../middleware/auth.js';
 import { errorFields, logError } from '../log.js';
 import { AiEmailRepository } from './aiEmailRepository.js';
 import {
@@ -87,7 +91,7 @@ emailStudioRouter.get('/projects', requireEngageUser, async (req, res) => {
   }
 });
 
-emailStudioRouter.post('/projects/generate', requireEngageUser, async (req, res) => {
+emailStudioRouter.post('/projects/generate', requireEngageUser, requireEngageAdmin, async (req, res) => {
   try {
     const body = CreateProjectAndGenerateSchema.parse(req.body);
     const organizationId = req.engageUser!.organizationId;
@@ -141,7 +145,7 @@ emailStudioRouter.get('/projects/:projectId', requireEngageUser, async (req, res
   }
 });
 
-emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, async (req, res) => {
+emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, requireEngageAdmin, async (req, res) => {
   try {
     const projectId = ProjectIdSchema.parse(req.params.projectId);
     const body = ReviseProjectSchema.parse(req.body);
@@ -250,7 +254,7 @@ emailStudioRouter.post('/projects/:projectId/export-to-campaign', requireEngageU
  * Creates (or versions) an Engage email template from the compiled Studio HTML so
  * the operator can send it through the live campaign / send-gate path.
  */
-emailStudioRouter.post('/projects/:projectId/publish-template', requireEngageUser, async (req, res) => {
+emailStudioRouter.post('/projects/:projectId/publish-template', requireEngageUser, requireEngageAdmin, async (req, res) => {
   try {
     const projectId = ProjectIdSchema.parse(req.params.projectId);
     const body = PublishTemplateSchema.parse(req.body ?? {});
