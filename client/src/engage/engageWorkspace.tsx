@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Filter, Globe, Mail, Send, Settings, Sparkles, Users, Workflow } from 'lucide-react';
 import { SlideOverPanel } from '@/components/ui/SlideOverPanel';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
-import { getProductSurface, type ProductSurface } from '@/lib/productSurface';
 import { useAuthStore } from '@/stores/authStore';
-import { engageMeQuery, hasAnsweredEngageMe } from './engageMe';
 import { CampaignPanel, CampaignsSection, NewCampaignPanel } from './CampaignsView';
 import { CustomerDetailPage } from './CustomerDetailPage';
 import { NewCustomerPanel } from './NewCustomerPanel';
@@ -20,8 +18,10 @@ import { CopyDraftsPanel } from './CopyDraftsView';
 import { SettingsSection } from './SettingsView';
 import { useAttention } from './useAttention';
 import { allowEngageLeave } from './leaveGuard';
-import { VisitorDetail, WebsiteSection } from './WebsiteView';
+import { VisitorDetail, WebsiteSection, type WebsiteArea } from './WebsiteView';
 import { LucyMessagesView } from './LucyMessagesView';
+
+export { useEngageAccess, type EngageAccess } from './engageAccess';
 
 /**
  * The engage parts of the Lucy page (ADR-015, ADR-016): the sections as tabs, the "Go to" tiles and quick actions,
@@ -31,8 +31,13 @@ import { LucyMessagesView } from './LucyMessagesView';
  */
 
 export type Section = 'customers' | 'journeys' | 'campaigns' | 'segments' | 'templates' | 'lucy-messages' | 'website' | 'settings';
-/** `lucy` is the Company-OS chat; only the Lucy page has it. */
-export type Tab = 'lucy' | Section;
+/**
+ * Places that only the new frame has (ADR-062): the parts of the website section, each on the page it belongs to, and its
+ * own screens.
+ */
+export type FramePlace = 'customers-add' | 'site-popups' | 'site-results' | 'site-setup' | 'settings-rules' | 'brand' | 'account' | 'offers';
+/** `lucy` is the Company-OS chat on the Lucy page, and the first page in the new frame. */
+export type Tab = 'lucy' | Section | FramePlace;
 export type Panel =
   | { kind: 'customer'; id: string }
   | { kind: 'customer-new' }
@@ -41,7 +46,7 @@ export type Panel =
   | { kind: 'journey-version'; id: string; from: number }
   | { kind: 'code-lists' }
   | { kind: 'campaign'; id: string }
-  | { kind: 'campaign-new'; templateId?: string }
+  | { kind: 'campaign-new'; templateId?: string; segmentId?: string }
   | { kind: 'segment'; id: string }
   | { kind: 'segment-new' }
   | { kind: 'template'; id: string }
@@ -94,41 +99,12 @@ export const TILE_BTN =
 export const PRIMARY_CREATE =
   'inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary-500/40 bg-primary-500/10 px-2 py-1.5 text-xs font-medium text-app-text transition-colors hover:bg-primary-500/20 sm:justify-start';
 
-export interface EngageAccess {
-  /** Whether the engage sections can be shown to this user on this page. */
-  available: boolean;
-  /** Whether this user may create and change journeys, segments and templates (tenant admin). */
-  isAdmin: boolean;
-  /**
-   * `engage`: a tenant, who gets the engage page without the Company-OS Lucy chat and tools (ADR-009). `all`: the
-   * platform organization, who gets both on one page (ADR-016). Unknown (`undefined`) when engage is not available.
-   */
-  product?: 'engage' | 'all';
-  /** True while the answer is still on its way (only on the `all` surface). */
-  loading: boolean;
-}
-
-/**
- * On the engage surface every user is a tenant user, so engage is always there. On the `all` surface the engage API
- * answers for the organizations that may use it (a tenant, or the platform organization once an operator enabled it,
- * ADR-016) and refuses the rest; a refusal means "no engage here" and the page stays as it was. On `workspace` the
- * engage API is not mounted at all, so nothing is asked.
- */
-export function useEngageAccess(surface: ProductSurface = getProductSurface()): EngageAccess {
-  const storeAdmin = useAuthStore((s) => s.isAdmin);
-  const userId = useAuthStore((s) => s.user?.id);
-  const probe = useQuery({ ...engageMeQuery(userId), enabled: surface === 'all' });
-  if (surface === 'engage') return { available: true, isAdmin: Boolean(storeAdmin), product: 'engage', loading: false };
-  if (surface === 'all' && probe.data) return { available: true, isAdmin: probe.data.role === 'admin', product: probe.data.product, loading: false };
-  return { available: false, isAdmin: false, loading: surface === 'all' && !hasAnsweredEngageMe(probe) };
-}
-
 export interface EngageWorkspace {
   tab: Tab;
   panel: Panel;
   isAdmin: boolean;
-  /** Shows a tab and closes any panel. */
-  goTo: (tab: Tab) => void;
+  /** Shows a tab and closes any panel. False when an editor with unsaved work refused. */
+  goTo: (tab: Tab) => boolean;
   /** Shows a tab and opens a panel over it (after a record was saved). */
   show: (tab: Tab, panel: Panel) => void;
   open: (panel: Panel) => void;
@@ -140,13 +116,14 @@ export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorksp
   const [panel, setPanel] = useState<Panel>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const deepLinkConsumed = useRef(false);
-  const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(null); }, []);
+  const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return false; setTab(t); setPanel(null); return true; }, []);
   const show = useCallback((t: Tab, p: Panel) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(p); }, []);
   const close = useCallback(() => setPanel(null), []);
 
   useEffect(() => {
-    if (deepLinkConsumed.current || !isAdmin) return;
     const engageTab = searchParams.get('engageTab');
+    if (!engageTab) deepLinkConsumed.current = false; // the next one is a new visit (the new frame stays drawn between them)
+    if (deepLinkConsumed.current || !isAdmin) return;
     const engagePanel = searchParams.get('engagePanel');
     const templateId = searchParams.get('templateId') ?? undefined;
     if (engageTab === 'templates' && engagePanel === 'template-new') {
@@ -209,6 +186,13 @@ export function EngageTabStrip({ workspace, withLucy = false, lucyLabel = 'Lucy'
   );
 }
 
+/** Which parts of the website section each place of the new frame shows. */
+const WEBSITE_PARTS = {
+  'site-popups': ['popups', 'push'],
+  'site-results': ['analytics', 'visitors'],
+  'site-setup': ['setup', 'consent'],
+} as const satisfies Partial<Record<Tab, readonly WebsiteArea[]>>;
+
 /** The section the workspace is on. Renders nothing while the Lucy chat tab is active. */
 export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace }): JSX.Element | null {
   const { tab, open } = workspace;
@@ -220,7 +204,16 @@ export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace })
   if (tab === 'templates') return <TemplatesSection onOpen={(id) => open({ kind: 'template', id })} onNew={() => open({ kind: 'template-new' })} onDrafts={() => open({ kind: 'copy-drafts' })} />;
   if (tab === 'lucy-messages' && workspace.isAdmin) return <LucyMessagesView key={userId} />;
   if (tab === 'website' && workspace.isAdmin) return <WebsiteSection onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} />;
-  if (tab === 'settings' && workspace.isAdmin) return <SettingsSection />;
+  if ((tab === 'settings' || tab === 'settings-rules') && workspace.isAdmin) return <SettingsSection />;
+  if (tab in WEBSITE_PARTS && workspace.isAdmin) {
+    const place = tab as keyof typeof WEBSITE_PARTS;
+    return (
+      <WebsiteSection
+        key={place} place={place} areas={WEBSITE_PARTS[place]}
+        onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} onSetUp={() => workspace.goTo('site-setup')}
+      />
+    );
+  }
   return null;
 }
 
@@ -287,8 +280,11 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       case 'code-lists': return <CodeListsPanel isAdmin={workspace.isAdmin} />;
       case 'campaign': return <CampaignPanel id={p.id} isAdmin={workspace.isAdmin} />;
       case 'campaign-new': return (
+        // Another group is another campaign: the panel that is still sliding away must not lend its choices to the next one.
         <NewCampaignPanel
+          key={`${p.templateId}|${p.segmentId}`}
           initialTemplateId={p.templateId}
+          initialSegmentId={p.segmentId}
           onSent={(id) => { void refreshAll(); show('campaigns', { kind: 'campaign', id }); }}
         />
       );
@@ -308,7 +304,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
       title={panel ? TITLES[panel.kind] : ''}
       width={panel ? PANEL_WIDTH[panel.kind] : 900}
     >
-      {panel && <div data-testid="hub-panel">{render(panel)}</div>}
+      {panel && <div data-testid="hub-panel" className="lw-panel">{render(panel)}</div>}
     </SlideOverPanel>
   );
 }

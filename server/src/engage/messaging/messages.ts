@@ -6,6 +6,7 @@ import { loadAccountSecrets, messagingChannel } from '../credentials.js';
 import { normalizeEmail } from '../profiles.js';
 import { ingestInbound, revokeFromRecipient, type InboundSummary } from '../whatsapp/inbound.js';
 import { applyTemplateUpdates } from '../whatsapp/templateStatus.js';
+import { SENDER_DETAILS_COLS, senderDetailsOf, withSenderDetails, type SenderDetailsRow } from './senderDetails.js';
 
 /**
  * The messages ledger (WP-10). Creating a message only records the intent; nothing is sent until dispatch (dispatch.ts),
@@ -30,7 +31,7 @@ export interface CreateMessageInput {
   purpose: Purpose;
   channelAccountId: string;
   idempotencyKey: string;
-  /** Already rendered (WP-14). Email: {subject, html?, text?}. SMS and WhatsApp: {text} or {template, variables}. */
+  /** Already rendered (WP-14). Email: {subject, html?, text?}, and who it is from is added here (LW-08). SMS and WhatsApp: {text} or {template, variables}. */
   content: Record<string, unknown>;
   maxAttempts?: number;
   /** One of many made for a whole audience (a campaign, a scheduled segment): it goes after what single customers wait for. */
@@ -123,16 +124,20 @@ export async function createMessageOn(c: Tx, orgId: string, input: CreateMessage
   if (!input.content || typeof input.content !== 'object' || Array.isArray(input.content)) throw new MessageInputError('content must be an object');
   const hash = requestHash(input);
   {
-    const acct = await c.query<{ provider: string }>(
-      `SELECT provider FROM engage.channel_accounts WHERE organization_id = $1 AND id = $2 AND channel = $3 AND status = 'active'`,
+    const acct = await c.query<{ provider: string } & SenderDetailsRow>(
+      `SELECT a.provider, ${SENDER_DETAILS_COLS} FROM engage.channel_accounts a LEFT JOIN engage.tenant_settings s ON s.organization_id = a.organization_id
+        WHERE a.organization_id = $1 AND a.id = $2 AND a.channel = $3 AND a.status = 'active'`,
       [orgId, input.channelAccountId, input.channel]);
     if (!acct.rows[0]) throw new MessageInputError('No active account of that channel for this tenant');
+    // Here, because every email passes here. The hash above is over the request without it, so a retry after the shop changed
+    // its details is still the same request.
+    const content = input.channel === 'email' ? withSenderDetails(input.content, senderDetailsOf(acct.rows[0])) : input.content;
     const ins = await c.query(
       `INSERT INTO engage.messages (organization_id, profile_id, channel, purpose, channel_account_id, provider, idempotency_key, request_hash, content, max_attempts, expires_at, send_priority)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, COALESCE($10, 5), now() + make_interval(secs => COALESCE($11, 86400)), $12)
        ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING ${COLS}`,
       [orgId, input.profileId, input.channel, input.purpose, input.channelAccountId, acct.rows[0].provider, input.idempotencyKey, hash,
-        JSON.stringify(input.content), input.maxAttempts ?? null, input.ttlSeconds ?? null, input.bulk ? 2 : input.purpose === 'transactional' ? 0 : 1]);
+        JSON.stringify(content), input.maxAttempts ?? null, input.ttlSeconds ?? null, input.bulk ? 2 : input.purpose === 'transactional' ? 0 : 1]);
     if (ins.rows[0]) return { message: toRow(ins.rows[0]), created: true };
     const existing = await c.query(
       `SELECT ${COLS}, request_hash FROM engage.messages WHERE organization_id = $1 AND idempotency_key = $2`, [orgId, input.idempotencyKey]);

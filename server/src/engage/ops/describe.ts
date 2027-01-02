@@ -26,13 +26,15 @@ export function describeCondition(c: Pick<Condition, 'rule' | 'subject' | 'data'
     case 'gate_denials_spike': return `${n(d.count)} sends denied with ${s(d.code)} in ${n(d.windowMinutes)} minutes (usually ${n(d.usual)})`;
     case 'messages_stuck': return `${n(d.overdue)} messages waiting past their time (oldest ${n(d.oldestMinutes)} min), ${n(d.staleSending)} stuck while sending`;
     case 'trigger_outbox_stuck': return `${n(d.pending)} events waiting to start journeys (oldest ${n(d.oldestMinutes)} min), ${n(d.failed)} failed`;
-    case 'email_domain_lost': return 'the sending domain no longer passes its authentication check; live email is blocked';
+    case 'email_domain_lost': return 'the sending domain no longer passes its authentication check; live email waits until it does';
     case 'iys_sync': return `the İYS sync needs attention: ${n(d.breached)} past the limit, ${n(d.atRisk)} at risk, ${n(d.failed)} refused`;
     case 'whatsapp_template_unhealthy': return `${n(d.count)} WhatsApp template(s) in use are paused, disabled, rejected or rated red at Meta: ${templates(d.templates)}`;
     case 'whatsapp_template_check_failing': return `the WhatsApp template check failed ${n(d.failures)} times in a row (${s(d.code)}); template statuses are getting old`;
     case 'website_verification_lapsing': return `the domain proof of website ${s(c.subject)} ${d.closed === true ? 'has expired and its pop-ups are off' : 'closes within 7 days and could not be renewed'} (${s(d.reason)})`;
     case 'whatsapp_frequency_limited': return `${via}: Meta held back ${n(d.limited)} of ${n(d.sent)} WhatsApp messages in 24 hours (131049, ${pct(d.rate)})`;
     case 'whatsapp_pacing_holding': return `${via}: ${n(d.overADay)} WhatsApp messages held over a day by the daily limit of ${n(d.limit)} new customers (${n(d.waiting)} waiting)`;
+    case 'limit_near': return `${n(d.spentMinor)} of ${n(d.capMinor)} ${s(d.currency)} (minor units) of the shop's monthly email limit are used`;
+    case 'limit_reached': return `the shop's monthly email limit is reached: ${n(d.spentMinor)} of ${n(d.capMinor)} ${s(d.currency)} (minor units); it starts again on ${s(d.renewsOn)}`;
     case 'audit_chain_broken': return `the audit log no longer verifies (first problem at entry ${n(d.firstBadSeq)} of ${n(d.entries)}); an entry was changed or removed, treat it as a security incident`;
     default: return c.rule;
   }

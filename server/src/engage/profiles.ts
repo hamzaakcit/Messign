@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import type { PoolClient } from 'pg';
 import { withEngageTenant } from './db.js';
 import { ERASED_CHANNELS, holdErasures, isErasedOn } from './erasedIdentifiers.js';
@@ -13,6 +14,20 @@ export class ProfileInputError extends Error {}
 export class ProfileNotFoundError extends Error {}
 /** The value is already the active identifier of a different profile in this tenant. */
 export class IdentifierConflictError extends Error {}
+
+/** The ID of a person who came without the shop's customer number. It is ours, so screens do not show it (ADR-063). */
+export const ownId = (): string => `list_${randomUUID()}`;
+
+/** Evidence of a "no" that an admin of the shop recorded for one person (people.ts). It counts as the person's own answer. */
+export const STOPPED_IN_APP = 'stopped_in_app';
+/** Evidence of a yes that the shop took back because it had none (`not_given` in a file). Not a "no" of the person. */
+export const NEVER_GIVEN = 'the shop has no yes for this customer';
+/** SQL: the state row `s` is "revoked" only because of that, so the person can still be asked. */
+export const WAS_NEVER_GIVEN = (s: string): string =>
+  `COALESCE((SELECT k.source = 'import' AND k.evidence->>'reason' = '${NEVER_GIVEN}' FROM engage.consents k
+              WHERE ${s}.status = 'revoked' AND k.organization_id = ${s}.organization_id AND k.profile_id = ${s}.profile_id
+                AND k.channel = ${s}.channel AND k.purpose = ${s}.purpose
+              ORDER BY k.recorded_at DESC, k.id DESC LIMIT 1), false)`;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -254,7 +269,7 @@ export async function recordConsentOn(c: PoolClient, orgId: string, profileId: s
   }
 }
 
-async function addSuppressionOn(c: PoolClient, orgId: string, channel: ConsentChannel, normalized: string, reason: SuppressionReason): Promise<void> {
+export async function addSuppressionOn(c: PoolClient, orgId: string, channel: ConsentChannel, normalized: string, reason: SuppressionReason): Promise<void> {
   await c.query(
     `INSERT INTO engage.suppressions (organization_id, channel, value_normalized, reason) VALUES ($1, $2, $3, $4)
      ON CONFLICT (organization_id, channel, value_normalized) DO NOTHING`, [orgId, channel, normalized, reason]);

@@ -6,7 +6,7 @@
 import { useState, useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, Sparkles } from 'lucide-react';
 import { LoginFalPaperPlanePanel, SnowEffect } from '@/components/login';
 import { LoginCrewStrip } from '@/components/login/LoginCrewStrip';
@@ -14,6 +14,7 @@ import { LoginWelcomeHeadline } from '@/components/login/LoginWelcomeHeadline';
 import { FloatingLoginField } from '@/components/login/FloatingLoginField';
 import { PaperplaneButtonSpinner } from '@/components/login/PaperplaneButtonSpinner';
 import { loginFormSchema, type LoginFormValues } from '@/components/login/loginSchema';
+import { pageAfterSignIn } from '@/lib/afterSignIn';
 import { useAuthStore } from '@/stores/authStore';
 
 export function LoginPage(): JSX.Element {
@@ -31,6 +32,7 @@ export function LoginPage(): JSX.Element {
   const { login, isLoading, error, loginError, clearError } = useAuthStore();
   const isAccountLocked = loginError?.code === 'ACCOUNT_LOCKED';
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { control, handleSubmit } = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -51,8 +53,8 @@ export function LoginPage(): JSX.Element {
     await login(data.email, data.password, data.rememberMe);
     const state = useAuthStore.getState();
     if (!state.isAuthenticated) return;
-    if (state.mustChangePassword) navigate('/force-password-change', { replace: true });
-    else navigate('/dashboard', { replace: true });
+    // A forced password change keeps the asked page too: the guard in App.tsx passes it on.
+    navigate(pageAfterSignIn(location), { replace: true });
   });
 
   return (

@@ -66,6 +66,8 @@ describe('ops rules', () => {
     expect(rules(snap({ denials: { byCode: { no_consent: { count: 40, baseline: 0 } } } }))).toEqual([]);
     expect(rules(snap({ denials: { byCode: { no_consent: { count: 60, baseline: 20 } } } }))).toEqual([]); // 3x the usual
     expect(rules(snap({ denials: { byCode: { no_consent: { count: 120, baseline: 20 } } } }))).toEqual(['gate_denials_spike:no_consent:warning']);
+    // The customer ordered, or the shop stopped the automation (ADR-066): nothing is wrong, however many there are.
+    for (const code of ['no_longer_needed', 'journey_stopped']) expect(rules(snap({ denials: { byCode: { [code]: { count: 5000, baseline: 0 } } } }))).toEqual([]);
   });
 
   it('stuck messages are judged only while sending is on; the outbox always', () => {

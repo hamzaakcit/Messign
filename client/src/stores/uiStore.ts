@@ -48,6 +48,8 @@ interface UIState {
   rightSidebarCollapsed: boolean;
   isMobile: boolean;
   focusMode: boolean;
+  /** The page draws its own menu (the new Lucy frame, ADR-062): the app's sidebar, header and phone tabs step aside. */
+  ownFrame: boolean;
   contextDrawerOpen: string | null;
   modalOpen: string | null;
   modalData: unknown;
@@ -61,6 +63,7 @@ interface UIState {
   setRightSidebarCollapsed: (collapsed: boolean) => void;
   setMobile: (isMobile: boolean) => void;
   toggleFocusMode: () => void;
+  setOwnFrame: (ownFrame: boolean) => void;
   openContextDrawer: (id: string) => void;
   closeContextDrawer: () => void;
   openModal: (modalId: string, data?: unknown) => void;
@@ -81,6 +84,7 @@ export const useUIStore = create<UIState>((set) => ({
   rightSidebarCollapsed: false,
   isMobile: false,
   focusMode: false,
+  ownFrame: false,
   contextDrawerOpen: null,
   modalOpen: null,
   modalData: null,
@@ -150,6 +154,7 @@ export const useUIStore = create<UIState>((set) => ({
     }),
 
   toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
+  setOwnFrame: (ownFrame) => set({ ownFrame }),
 
   openContextDrawer: (id) => set({ contextDrawerOpen: id }),
   closeContextDrawer: () => set({ contextDrawerOpen: null }),

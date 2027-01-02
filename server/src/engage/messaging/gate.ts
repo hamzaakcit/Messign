@@ -5,8 +5,11 @@ import type { PoolClient } from 'pg';
 import { withEngageTenant } from '../db.js';
 import type { Channel } from '../credentials.js';
 import { isErasedOn } from '../erasedIdentifiers.js';
+import type { JourneyDefinition } from '../journeys/definition.js';
+import { exitEventOn, type ExitSubject } from '../journeys/exitEvents.js';
 import { describeError, logError } from '../log.js';
 import { sanitizeDisplayName } from './sesAdapter.js';
+import { saysWhoSentIt } from './senderDetails.js';
 
 /**
  * The send gate (WP-11, ADR-004). `evaluateGate` is the only writer of engage.send_decisions (a test enforces it),
@@ -15,7 +18,9 @@ import { sanitizeDisplayName } from './sesAdapter.js';
  *
  * Rule order (ADR-004 item 4, plus expiry and the sandbox allow-list):
  *   SEND_MODE off -> hold (no row)           tenant send_enabled false -> hold (no row)
- *   expiry -> account active and mode-compatible -> readiness (live only) -> recipient -> allow-list (sandbox only)
+ *   live email whose DNS records are gone (and nothing else is missing) -> hold (no row): it waits until they are back (ADR-065)
+ *   the automation it belongs to is over or was stopped (ADR-066) -> expiry -> account active and mode-compatible -> readiness (live only)
+ *   -> a campaign email says who sent it and how to reach them (live only, ADR-067) -> recipient -> allow-list (sandbox only)
  *   -> suppression -> consent (marketing) -> quiet hours (marketing, defers) -> frequency cap (marketing)
  *   -> rate card + monthly budget -> content checks -> WhatsApp template (approved at Meta, category, mapping; WP-40a)
  *   -> WhatsApp account pacing (distinct recipients in 24 hours, defers; WP-40a)
@@ -67,7 +72,7 @@ export interface GateReason {
 }
 
 export type GateResult =
-  | { kind: 'hold'; code: 'send_mode_off' | 'tenant_send_disabled' | 'gate_unavailable' }
+  | { kind: 'hold'; code: 'send_mode_off' | 'tenant_send_disabled' | 'email_domain_missing' | 'gate_unavailable' }
   | { kind: 'allow'; decisionId: string; recipient: string }
   | { kind: 'defer'; decisionId: string; code: DeferCode; retryAt: Date }
   | { kind: 'deny'; decisionId: string; code: string; reasons: GateReason[] };
@@ -120,7 +125,48 @@ export function checkContent(channel: Channel, purpose: 'marketing' | 'transacti
   return codes;
 }
 
+/** Is there a check of the email domain that passed and still counts? Only live sending asks. */
+export async function emailDomainProven(c: PoolClient, orgId: string, now: Date | string): Promise<boolean> {
+  return (await c.query(
+    `SELECT 1 FROM engage.tenant_readiness WHERE organization_id = $1 AND channel = 'email' AND item = $2 AND recorded_at > $4::timestamptz - make_interval(days => $3)`,
+    [orgId, EMAIL_DOMAIN_ITEM, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, now])).rows.length > 0;
+}
+
+/** When the tenant's month began, for `$at` and `$zone`. The monthly limit counts from here, and so does what Settings shows. */
+const monthStart = (at: string, zone: string): string => `date_trunc('month', ${at}::timestamptz AT TIME ZONE ${zone}) AT TIME ZONE ${zone}`;
+
+/** What the gate has allowed this month on a channel, in minor units. */
+export async function spentThisMonth(c: PoolClient, orgId: string, channel: Channel, currency: string, timezone: string, now: Date | string): Promise<number> {
+  return Number((await c.query<{ s: string }>(
+    `SELECT COALESCE(sum(amount_minor), 0)::text AS s FROM engage.spend_buckets
+      WHERE organization_id = $1 AND channel = $2 AND currency = $3 AND bucket >= ${monthStart('$4', '$5')}`, [orgId, channel, currency, now, timezone])).rows[0]!.s);
+}
+
+interface PriceRow { id: string; unit_cost_minor: string; currency: string }
+/** The price in effect: the newest rate whose date has come. */
+export async function priceOn(c: PoolClient, orgId: string, channel: Channel, category: 'marketing' | 'transactional', accountConfig: Record<string, unknown> | undefined, now: Date | string): Promise<PriceRow | undefined> {
+  const route = typeof accountConfig?.route === 'string' && /^[a-z0-9_]{1,32}$/.test(accountConfig.route) ? accountConfig.route : 'default';
+  return (await c.query<PriceRow>(
+    `SELECT id, unit_cost_minor::text, currency FROM engage.rate_cards
+      WHERE organization_id = $1 AND channel = $2 AND category = $3 AND route = $4 AND effective_from <= $5::timestamptz
+      ORDER BY effective_from DESC, created_at DESC LIMIT 1`, [orgId, channel, category, route, now])).rows[0];
+}
+
+/** The automation a message belongs to. Null for a message that was made on its own. */
+interface FromJourney extends ExitSubject { exit_when: JourneyDefinition['exit_when'] | null; running: boolean }
+/**
+ * A message can wait for hours: for the end of the night, for an admin, for a DNS record. Meanwhile the customer may have ordered,
+ * or the shop may have stopped the automation. Pushes that wait are taken back in both cases (ADR-059); this does it for the rest.
+ */
+async function journeyOver(c: PoolClient, orgId: string, j: FromJourney | null): Promise<GateReason | null> {
+  if (!j) return null;
+  if (!j.running) return { rule: 'journey', code: 'journey_stopped' };
+  const event = await exitEventOn(c, orgId, j, j.exit_when);
+  return event ? { rule: 'journey', code: 'no_longer_needed', event } : null;
+}
+
 interface MessageRow {
+  from_journey: FromJourney | null;
   id: string; profile_id: string; channel: Channel; purpose: 'marketing' | 'transactional'; channel_account_id: string;
   content: Record<string, unknown>; status: string; expired: boolean; expires_at: Date; gate_allowed_at: Date | null;
   cost_estimate_minor: string | null; currency: string | null; rate_card_id: string | null;
@@ -142,7 +188,7 @@ export type WebPushHold = 'send_mode_off' | 'send_mode_sandbox' | 'tenant_send_d
 export const WEB_PUSH_HOLD_MESSAGE: Record<WebPushHold, string> = {
   send_mode_off: 'Sending is switched off on this server (SEND_MODE).',
   send_mode_sandbox: 'This server is in sandbox mode: push campaigns are not delivered to visitors.',
-  tenant_send_disabled: 'Sending is not enabled for this organization yet.',
+  tenant_send_disabled: 'Sending is off for your shop. An admin can turn it on in Settings.',
 };
 
 /**
@@ -185,9 +231,18 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
   if (!settings?.send_enabled) return { kind: 'hold', code: 'tenant_send_disabled' };
 
   const m = (await c.query<MessageRow>(
-    `SELECT id, profile_id, channel, purpose, channel_account_id, content, status, expires_at <= $3::timestamptz AS expired, expires_at,
-            gate_allowed_at, cost_estimate_minor::text, currency, rate_card_id
-       FROM engage.messages WHERE organization_id = $1 AND id = $2`, [orgId, messageId, now])).rows[0];
+    `SELECT m.id, m.profile_id, m.channel, m.purpose, m.channel_account_id, m.content, m.status, m.expires_at <= $3::timestamptz AS expired, m.expires_at,
+            m.gate_allowed_at, m.cost_estimate_minor::text, m.currency, m.rate_card_id,
+            (SELECT jsonb_build_object('profile_id', e.profile_id, 'trigger_kind', e.trigger_kind, 'trigger_key', e.trigger_key, 'entered_at', e.entered_at,
+                      'payload', e.payload, 'attributes', p.attributes, 'exit_when', v.definition->'exit_when',
+                      'running', EXISTS (SELECT 1 FROM engage.journey_versions a WHERE a.organization_id = e.organization_id AND a.journey_id = e.journey_id
+                                            AND a.activated_at IS NOT NULL AND a.deactivated_at IS NULL))
+               FROM engage.enrollment_steps s
+               JOIN engage.enrollments e ON e.organization_id = s.organization_id AND e.id = s.enrollment_id
+               JOIN engage.journey_versions v ON v.organization_id = e.organization_id AND v.id = e.journey_version_id
+               JOIN engage.profiles p ON p.organization_id = e.organization_id AND p.id = e.profile_id
+              WHERE s.organization_id = m.organization_id AND s.message_id = m.id) AS from_journey
+       FROM engage.messages m WHERE m.organization_id = $1 AND m.id = $2`, [orgId, messageId, now])).rows[0];
   if (!m) throw new Error('message not found');
   // Budget and frequency are counted against other messages: serialise decisions per tenant and channel.
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 7041101))', [`${orgId}:${m.channel}`]);
@@ -195,6 +250,8 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
   const reasons: GateReason[] = [];
   const marketing = m.purpose === 'marketing';
 
+  const over = await journeyOver(c, orgId, m.from_journey);
+  if (over) reasons.push(over);
   if (m.expired) reasons.push({ rule: 'expiry', code: 'expired' });
 
   const acct = (await c.query<{ mode: string; status: string; config: Record<string, unknown> }>(
@@ -208,6 +265,9 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
           AND (item <> $3 OR recorded_at > $5::timestamptz - make_interval(days => $4))`,
       [orgId, m.channel, EMAIL_DOMAIN_ITEM, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, now])).rows.map((r) => r.item));
     const missing = REQUIRED_READINESS[m.channel].filter((i) => !have.has(i));
+    // The records can vanish and come back by themselves, so the email waits, as it does while an admin has stopped sending. One
+    // that is too old by now is refused like any other. Everything else that is missing was never there: refused, with the reason.
+    if (missing.length === 1 && missing[0] === EMAIL_DOMAIN_ITEM && reasons.length === 0) return { kind: 'hold', code: 'email_domain_missing' };
     if (missing.length) reasons.push({ rule: 'readiness', code: 'readiness_missing', missing });
   }
 
@@ -253,13 +313,9 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
   }
 
   // Cost: a message the gate already allowed keeps its reservation (a retry is not charged twice).
-  const route = typeof acct?.config?.route === 'string' && /^[a-z0-9_]{1,32}$/.test(acct.config.route) ? acct.config.route : 'default';
   const card = m.gate_allowed_at
     ? (m.rate_card_id ? { id: m.rate_card_id, unit_cost_minor: m.cost_estimate_minor!, currency: m.currency! } : undefined)
-    : (await c.query<{ id: string; unit_cost_minor: string; currency: string }>(
-      `SELECT id, unit_cost_minor::text, currency FROM engage.rate_cards
-        WHERE organization_id = $1 AND channel = $2 AND category = $3 AND route = $4 AND effective_from <= $5::timestamptz
-        ORDER BY effective_from DESC, created_at DESC LIMIT 1`, [orgId, m.channel, m.purpose, route, now])).rows[0];
+    : await priceOn(c, orgId, m.channel, m.purpose, acct?.config, now);
   const cap = (await c.query<{ monthly_cap_minor: string; currency: string }>(
     `SELECT monthly_cap_minor::text, currency FROM engage.budget_caps WHERE organization_id = $1 AND channel = $2`, [orgId, m.channel])).rows[0];
   if (!card) reasons.push({ rule: 'budget', code: 'no_rate_card' });
@@ -270,7 +326,7 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
     } else {
       // The month's sum is kept per quarter of an hour (migration 173). This message's own reservation, on a retry, is taken out.
       const spent = BigInt((await c.query<{ s: string }>(
-        `WITH month AS (SELECT date_trunc('month', $5::timestamptz AT TIME ZONE $6) AT TIME ZONE $6 AS starts)
+        `WITH month AS (SELECT ${monthStart('$5', '$6')} AS starts)
          SELECT (COALESCE((SELECT sum(b.amount_minor) FROM engage.spend_buckets b
                             WHERE b.organization_id = $1 AND b.channel = $2 AND b.currency = $4 AND b.bucket >= month.starts), 0)
                - COALESCE((SELECT engage.message_spend(o.gate_allowed_at, o.status, o.provider_message_id, o.cost_estimate_minor) FROM engage.messages o
@@ -288,6 +344,8 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
   if (m.channel === 'email' && senderIdentityMismatch(acct?.config?.from_name, settings.sender_name)) {
     reasons.push({ rule: 'sender', code: 'sender_identity_mismatch' });
   }
+  // Who it is from, and how to reach them, belong in every campaign email to a real customer (ADR-067).
+  if (mode === 'live' && marketing && m.channel === 'email' && !m.content.render_error && !saysWhoSentIt(m.content)) reasons.push({ rule: 'sender', code: 'company_missing' });
 
   let pacingRetry: Date | null = null;
   if (m.channel === 'whatsapp' && typeof m.content.template === 'string' && !m.content.render_error) {

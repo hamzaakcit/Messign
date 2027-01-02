@@ -1,9 +1,12 @@
 # CSV import format (profiles and orders)
 
+**A shop that only wants to bring its customers does not need this page.** In the new look, Customers, "Add people", "From a file" reads the
+store's own export, matches the columns and shows what will happen (ADR-063). This page is for the API and for operators.
+
 What a tenant hands over at business start. Upload as `POST /api/engage/imports?kind=profiles|orders` (tenant admin,
 `Content-Type: text/csv`, up to 25 MB, add `&dry_run=1` to check a file without writing anything), or an operator runs
 `npm run engage:import -- --org <uuid> --kind profiles --file profiles.csv [--dry-run] [--all-problems]`
-(it lists the first 20 problems; `--all-problems` lists all of them).
+(it lists the first 20 problems; `--all-problems` lists all of them; `--match-email` as below).
 Poll `GET /api/engage/imports/:id` for the outcome. Send profiles before orders.
 
 General: UTF-8, first row is the header (column names are case-insensitive), `,` or `;` as separator, quotes for values
@@ -27,6 +30,19 @@ value, and a bad row never stops the file.
 A grant without a date and an evidence reference is **skipped and reported**; the profile is still imported. Revocations need
 no evidence. Imported revocations remove marketing consent but do not by themselves suppress the address.
 Imported consent is recorded with source `import`; it is not İYS consent.
+
+**What the person did stands above the file** (ADR-063). A yes in a file never undoes a no the person gave (unsubscribe link, form, STOP, İYS),
+nor any no that is newer than the yes: `consent_said_no`. `not_given` says "the shop has no yes for this customer", for example an empty box
+at checkout. It takes back a yes that came from the shop, but never one the person gave on a form, and records nothing otherwise.
+
+### A list without customer numbers
+
+Add `&match=email` (operator: `--match-email`). Then `email` is required and `external_id` must not be in the file. People are found by their
+email address; a new person gets an id of ours (`list_…`). A row without a valid address is left out (`missing_email`, `invalid_email`).
+Not for orders.
+
+The report of a profile import has the outcome in people: `counts.people` = `added`, `known`, `emailable` (a marketing email can reach them
+after this file) and `stopped` (they had a yes that this file took back). `counts.problems` has the number of rows and the first lines per code.
 
 ## orders.csv
 

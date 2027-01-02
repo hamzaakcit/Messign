@@ -2,6 +2,174 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-02 · What changed, who did it, and who hears when something breaks (LW-09)
+- **Why:** the log has known who changed what for a long time, but no screen showed it. And when something broke, a shop only found out by opening Settings. A shop that does not look for a day loses the emails that waited.
+- **Done (ADR-068):** two more parts of Settings, in the new look: People and Records.
+- **People:** everybody in the shop with what they may do. An admin chooses who gets an email when something breaks, and everybody may choose for themselves. By default an admin gets them and a member does not. If nobody does, the page says so in red.
+- **Records, for an admin:** what changed and who did it, one plain sentence for each entry, by day, and a second list for signing in. Also the day of the agreement about the customers' data. If an entry was changed after it was written, the page says so.
+- **More is written down:** pop-ups, websites, customer lists and notifications were not in the log. A new monthly limit now says what it was before.
+- **The email:** once when something breaks, once more after three days if nobody repaired it, and for some things when it is over. New: when four fifths of the monthly limit are used, and when it is reached. Everything there is to say at one moment is one email. Nobody hears about something only an operator can repair.
+- **These emails come from Messign's own address,** not from a shop's, and do not go through the send gate: they go to the people of the shop, never to a customer. They have a switch of their own, which is off until the owner has set up that address. Until then the page says that these emails are not switched on yet.
+- **Found on the way:** the check of LW-08 on GitHub hung twice, until its time limit. Removing the test shop with 150,000 customers never ended, because the database planned for empty tables. Fixed in hamzaakcit/Messign#284, with the cause proven on a local database.
+- **Checked:** server: in the full run on fresh databases 3,991 tests passed and two failed. Both are guards that speak up when something new is allowed: a route a member may use for themselves, and a second place that sends email. Both are now named there, with a stricter rule for the second, and pass. Client: all 2,622. All 76 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. Type-checks and release builds are clean. 34 rules broken on purpose: 33 noticed by a test, and the last one was a call that did nothing, which is gone. The email to a shop was looked at in a browser at two widths, not in a mail program.
+- **Not verified:** a real phone, a real screen reader, a real email through Amazon SES.
+- **Not done:** adding and removing people (LW-10).
+- **Owner steps:** migration 186, before this is merged. Messign's own address at Amazon SES (docs/runbooks/ops-monitoring.md), after the new look is the default and before the first live shop.
+- **Next:** LW-10, adding somebody, their role, and removing them.
+
+## 2027-01-02 · Where answers go, and the company under every email (LW-08)
+- **Why:** an answer to an email went to the address it was sent from, which often nobody reads. And nothing made sure that an email says which company it is from; that was left to whoever wrote the template.
+- **Done (ADR-067):** two more rows in Settings, in the new look. An admin opens and changes them, a member reads them. The old look has one card for both.
+- **Where answers go:** an address somebody reads. If its domain clearly gets no email, the page says so and keeps what was typed. An address on another domain (Gmail, for example) is allowed, and the page says that too.
+- **At the bottom of every email:** the company with its registered name and MERSIS number, or a sole trader with name and tax or identity number, and an address if wanted. The page shows what people will see while it is typed. A number whose check digits do not fit is doubted, never refused.
+- **Every email gets them from the server** when it is made: campaigns, automations, the Studio, imported templates. The preview of a template shows the same. An email that already has them in its own footer does not get them twice.
+- **Live campaign emails without them are refused,** and sending cannot be turned on in live mode until both are set. What a customer waits for, such as an order confirmation, is not held up by this.
+- **The log** says that they changed and who did it, never to what: a sole trader's are personal.
+- **Found while building it:** a template with a capital "İ" in front of its styles, for example in the title, could not be saved ("a variable inside <style> is not allowed"). Fixed, with a test.
+- **Found while looking at the pictures:** in the long form the message about a wrong field stood at the very end, out of sight on a phone. It now stands right under the field, for the monthly limit as well.
+- **Checked:** server: in the full run on fresh databases 3,928 tests passed and five failed. Two ran out of their 15 seconds on a busy computer and pass on their own. Three need last month's table, which a new database does not have early in a month; they fail on main in the same way and pass with the test setup of hamzaakcit/Messign#280. Client: all 2,598. All 71 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check; the lines at the bottom were changed a little after that, and the 10 of Settings were run again. Type-checks and release builds are clean. 27 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, a real answer to a real email through Amazon SES. The numbers are not looked up in the trade registry.
+- **Not done:** the MERSIS number in SMS, which has to be settled before SMS goes live.
+- **Owner step:** migration 185, before this is merged.
+- **Next:** LW-09, what changed and who did it, and an email to the admin when something stops.
+
+## 2027-01-02 · The journey test that counted how many customers meet
+- **Why:** "several customers at once, never more than allowed" (WP-45) failed once in CI on PR 283 (3 instead of 4) and held up a change that had nothing to do with it. Each customer stayed in the step for only 10 ms, so on a slow machine the four never met. With a slowed database connection the old test failed the same way.
+- **Done:** whoever is in the step now stays until nothing else of the tick is at work, and then all go on together. So as many meet as the tick handles at once, no fewer and no more. There is no time limit in it: an engine that handles three fails at once.
+- **A second test had the same fault:** "a campaign leaves turns for its own shop's events" counted how many customers were through beside a hundred events. The same engine gave 21 to 35, and the test needs 21. It had not failed yet. It now works the same way, with half as many customers and events, and asks for more than 60 in 100 instead of more than 20.
+- **The other tests in the file** stay as they are. With slow, unsteady and stalling connections and with every core busy, those that count an order kept a wide margin (for example 7 where 12 is the limit).
+- **Checked:** both passed 10 of 10 runs with every core of the computer busy, half of them with a slow, unsteady or stalling database connection as well. The whole file passed like that too. With an engine that handles three, five or eight at once, or a fifth one only from the middle on, the first test fails and names that number. With one that puts events first, the campaign first, or gives the campaign one turn in four, the second fails. Only tests changed, nothing in the engine.
+- **Full server run** on fresh databases, in three parts side by side: 3,917 passed, 9 skipped, three failed. Those three write into December, which a fresh database does not have today (`engageWebsitePopupAnalytics` twice, `engageWebsitePushOptIn`); pull request 280, merged since, repairs them. Type-check clean.
+- **Remaining:** nothing here.
+
+## 2027-01-01 · Server tests no longer block each other over a new month of website events
+- **Why:** `engageTablesThatGrow` failed now and then with "deadlock detected" when test files ran side by side. Making a month locks `engage.website_events` and then `organizations`; another file's teardown locked `organizations` first and reached `website_events` later. `engage.events` was already protected against this, `website_events` was not.
+- **Done:** the teardown locks both tables that are kept in months before it deletes a shop, and every engage test that deletes a shop does it this way. A new test fails when a table kept in months is missing there. Only tests changed.
+- **Found while checking:** early in a month, `engageWebsitePushOptIn` passed on a fresh database only when another file had already made last month (it failed alone today). The months of `website_events` are now made before any test, as those of `engage.events` already were.
+- **Checked:** before, the two ways to make a month failed in 10 of 10 tries against the teardown; after, in none of 10. Full server run together with LW-07 and PR 282, on fresh databases, in two halves side by side: 3,920 tests passed, 1 failed, no deadlock. The failure: a test in `engageWebsiteConsent` waited 21 seconds for a table that another connection held, most likely the teardown of a shop with 150,000 customers; the teardown takes as long without this change, and the file passed three times beside the files that make months. Type-check clean.
+- **Seen in the product, not changed:** deleting a customer while a month of `engage.events` is made can deadlock; the deletion and the order import try again by themselves, an event request gets an error and can be sent again, the hourly job runs again an hour later. The product has no code that deletes a shop; by hand in SQL, lock `engage.events` and `engage.website_events` first.
+- **Owner step:** none. No migration, no new setting.
+
+## 2027-01-01 · No other test waits for a date in 2027 or 2028
+- **Why:** the yearly test in `engageDateTrigger` stopped working when 2027 began (fixed in pull request 281). This looked for other tests with the same fault.
+- **Done:** one found. In `engageVisitorAdmin` three visitors ended on 1 January 2027. From 31 January the clean-up that other test files run could have deleted them in the middle of the test. They now end 30 days after the run. Only this test changed.
+- **Checked:** with a clean-up in the middle and the clock in July 2027 the old test loses all three visitors; the new one keeps them in November 2028. With the clock of the tests and the database in November 2028, every server (3,901), client (2,515) and SDK (454) test passed, with the yearly test fixed in the same way as in 281. Type-check clean.
+- **Found, not changed here:** early in a month, `engageWebsitePopupAnalytics` and `engageWebsitePushOptIn` can fail on a fresh database, because last month's table for website events is there only if another file made it first. Pull request 280 fixes that; together with it the full server run passed today (3,902).
+- **Not covered:** three client tests of push notices (two in `WebsitePush`, one in `pushTest`) use 2031 as "later" and fail once it has passed. The browser tests were not run with another date.
+- **Owner step:** none. No migration, no new setting.
+
+## 2027-01-01 · Website events of a month without a table are stored
+- **Why:** the public events endpoint accepts an event of up to 400 days ago, but only the hourly job makes months, for the next two days. One event of an older month got a 500, and every other event of the request was lost with it. Our script sends the browser's clock and keeps nothing between pages, so this happens to a browser whose clock is wrong, and on a newly set up database early in a month.
+- **Done:** when an event cannot be stored because its month is missing, the request is undone, the month is made, and the request runs once more. An ordinary request costs nothing extra.
+- **Making a month stops everybody for a moment,** so it has a short transaction of its own. At the start of the request's transaction, as for the API events, other websites waited for as long as that request waited (seen in a test).
+- **A wrong clock cannot make many:** only an event with consent, under the current policy, makes one. There are at most fourteen past months, and each is made once.
+- **The endpoint now accepts 399 days, not 400,** as the API already does. At exactly 400 the database could refuse the month a moment later.
+- **Checked:** six new tests, in a database of their own; before the change the first one got the 500. Eight requests of two websites that need the same new months at once are all stored, without a deadlock. Four rules broken on purpose, all noticed. Type-check clean.
+- **Full server run** on fresh databases, in two halves side by side: 3,897 passed, five failed. Three of them write into December, which a fresh database does not have today; they fail without this change too, and pass with pull request 280. One is the run over the year 2027, repaired on main since (LW-07). One counts a limit (`engageWebsitePush71`) and failed once while the computer was very busy; it passed in both later runs. With the test files of 280, all 46 files around website events pass (604 tests).
+- **Seen, not changed:** the API events (`ingest.ts`) still make their months at the start of the request's transaction, so by reading the code, a batch with an old event holds up the other batches until it is done. It needs a shop's own key, and no harm was seen.
+- **Owner step:** none. No migration, no new setting.
+
+## 2027-01-01 · Three rules in plain words, and quiet nights (LW-07)
+- **Why:** the monthly limit, the quiet hours and how often somebody gets an email were set on technical cards (a currency code, "HH:MM", a window in hours). Nobody could see how much of the month was used, and a new shop's reminders could go out at 3 in the morning.
+- **Done (ADR-066):** in the new look, Settings has one row for each rule. It says the rule in one line, and an admin opens it and changes it there. A member reads them.
+- **Monthly limit:** how much is used and left, and how many emails an amount pays for while it is typed, the Turkish or the English way. The sentence on top says when four fifths are used and when the limit is reached, and leads straight to the field.
+- **Quiet at night:** new shops start quiet from 21:00 to 09:00. Shops that exist keep what they have. While it is quiet, Campaigns says when emails go out.
+- **How often:** one, two, three or five emails a week for each person. A rule set by hand before stays.
+- **Found while building it:** an email that waited through the night still went to somebody who had ordered meanwhile ("your basket is waiting" after the order). The gate now looks once more, and also refuses what belongs to an automation that was stopped.
+- **Also found:** a price and a limit in different currencies stopped every email, and nothing said so. It is now among the things that are missing, and saving the limit puts it right.
+- **The page behind** is now called "More settings" and has only what has no row yet: sender name, records, prices, time zone, accounts. The old look keeps everything.
+- **Checked:** server: in the full run on a fresh database 3,898 tests passed and 11 failed, all in two test files; both are repaired and pass (41 of 41). Ten failed because of a step this change adds to the shared test setup. The eleventh counted on 2027 being next year, so since today it would have failed on main as well; it now picks its year itself. Client: 2,575 of 2,576 in the full run; one test of the public homepage ran out of its 30 seconds on a busy computer and passes on its own. All 66 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. Type-checks and release builds are clean. 20 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, a real night with live emails.
+- **Not done:** an email to the admin at four fifths of the limit (LW-09). Limits for SMS and WhatsApp are still on the page behind. What waited through the night leaves all at once from 09:00 on.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-08, where answers go, and the company line under every email.
+
+## 2026-12-31 · Whether everything works, and stopping all emails (LW-06)
+- **Why:** Settings had eleven technical cards, and nobody could tell from them whether emails go out, who had stopped them, or what to do. A DNS record that disappeared for an hour cost a shop its emails for good.
+- **Done (ADR-065):** in the new look, Settings starts with one sentence, the most serious thing first: "Everything works", "You stopped all emails", "Your emails are on hold", "Nothing is connected yet". It says who stopped them, when, how many emails wait, and has the button that helps.
+- **Four connections:** website, store, sending address and İYS, each with when it was last heard from. Each opens at the side with what to do. For a missing record: its type, its name, and a message to copy for a colleague.
+- **Stop all emails** says what waits, what goes on, what is not sent any more and what cannot be taken back. While nothing goes out, the first page and Campaigns say so too.
+- **Emails wait while a record of the address is gone** (old look too). Before, they were refused. What is older than 24 hours is not sent any more. The operator gets one alert for it, not a second one about late messages.
+- **A member** can read all of this and change none of it.
+- **Found while looking at the pictures:** a store that sends baskets but no orders was shown as working, although a reminder could then reach somebody who already bought. It now says so.
+- **Found while reading it again:** with two things not connected the sentence was broken ("Your website is Your store is not connected yet"). Fixed, with a test.
+- **Checked:** server 3,896 and client 2,515 tests passed on a fresh database; type-checks and the release builds are clean. All 61 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. 14 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, a real DNS record that disappears in live mode, a real İYS account.
+- **Not done:** the rules are still the old cards, one click behind Settings (LW-07 to LW-09). There is no email to the admin yet when a record disappears (LW-09).
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-07, the rules: monthly limit, quiet at night, how often.
+
+## 2026-12-31 · Groups in one sentence (LW-05)
+- **Why:** a group needed a key, rules or JSON, and a new version for every change. Its number was not the number of people an email reaches, nobody could see who is in it, and it could not be renamed or removed.
+- **Done (ADR-064):** in the new look, Customers, Groups. Every shop starts with four: everyone, bought in the last six months, have not bought for six months, never bought anything. Each card says how many people get emails, of how many.
+- **Making one** is one sentence: "People who bought twice or more, but not in the last 3 months, and spent any amount". The number of people changes while it is written, the group names itself, and it can go straight on to the email.
+- **Its number opens the people in it:** the same list, search and parts as for everybody, with an address of its own.
+- **Changing and removing:** a new name, a new rule or a removal is a new version, so nothing that was sent to a group is lost. A group that an active automation goes to cannot be removed; the message says which one.
+- **While no order is known** there is only "Everyone", and a sentence that says why.
+- **Found by a test:** going back and choosing another group could open the new email with no group chosen, because the closing panel lent its choices to the next one. Each group now opens its own.
+- **Found by measuring:** the people of a group did not appear within minutes in a new shop with 100,000 people. Now they take one to six seconds in the first minutes after such a list is loaded, and under two seconds after that. The cards take one to two seconds.
+- **Checked:** server 3,872 and client 2,474 tests passed on fresh databases. Three tests of the journey engine ran out of time in the full server run on a busy computer; that file passes on its own (33 of 33), and making it independent of speed is a separate piece of work. Type-checks and the release build are clean. 27 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. 16 rules broken on purpose, all noticed by a test.
+- **Not verified:** a real phone, a real screen reader, orders of a real shop.
+- **Not done:** the email screen behind "Write to them" is still the old one, and its number can be higher than the card, because it also counts addresses that stopped working; nobody gets an email because of it. The last check (LW-12) shows one number. A sentence knows only orders, not the city or what somebody bought.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-06, state and connections in one sentence, and stopping all emails.
+
+## 2026-12-31 · The last two journey tests that measured real time
+- **Why:** "a flood of events leaves time for the customers whose wait is over (WP-32)" and "the time limit is kept" (WP-45) gave the tick a real budget, so a slow CI runner could fail them and delay a release.
+- **Done:** in both, the budget's time stands still and only the work moves it on: an event or a customer's run in the first, a customer's step in the second. The first now gives exactly 36 events and 4 customers; which of the two is faster is up to the machine, so the 36th event waits for the customers. The second gives 10 to 13 runs of 200: ten use up the time, and those already in hand are finished. Only the tests changed, nothing in the engine.
+- **Checked:** 11 of 11 runs passed with sixteen busy processes beside them, with a slowed database connection, and with both; also with an engine whose customers, or whose events, are slow. With an engine that puts events first the first test fails (40 events, no customer); with one that ignores the time limit both fail (60 events; 200 runs). Every server test passed on fresh local databases together with LW-04 (3,871, run in parts), type-check clean.
+- **Remaining:** in earlier attempts of the first half, tests in two other files failed now and then. `engageTablesThatGrow`, three times: a deadlock between making a month of `website_events` and another file's teardown that deletes its shops (proposed as its own task). `engageWebsitePopupStats`, once: two tests ran into their 15 seconds; the cause is not known.
+
+## 2026-12-31 · A journey test no longer depends on the speed of the machine
+- **Why:** "time that the waiting customers do not need goes back to the events (WP-32)" failed once in CI on PR 274 (11 events instead of more than 13) and held up a release. It measured real time, so a slow runner had less of the budget left for events.
+- **Done:** in this test the budget's time stands still, and only an event moves it on. The whole budget is then exactly 24 events, half of it 12. Only the test changed, nothing in the engine.
+- **Checked:** with eight busy processes beside it 6 of 6 runs passed; with a slowed database connection 2 of 2, where the old test failed 2 of 2 (7 and 8 events). With an engine that stops the events at half the budget it fails (12), with one that ignores the time limit too (30). Server 3,855 tests passed on a fresh local database, type-check clean.
+- **Remaining:** "a flood of events leaves time for the customers whose wait is over" in the same file, and "the time limit is kept" in `engageJourneyTick`, still measure real time.
+
+## 2026-12-31 · Everybody a shop knows, and one person in plain words (LW-04)
+- **Why:** the list was a table with an ID and technical words, search knew only the address and the ID, and "why did this customer not get my email?" was answered with codes such as `no_consent`. To stop emails to one person who asked by phone, a shop had to write to us.
+- **Done:** in the new look, Customers starts with how many people can get emails, and how many said yes, have not said yes, get none, or have no address. Each of these is also a filter. Search takes a part of the name, the address or the phone number, with or without Turkish letters.
+- **One person** opens at the side, with an address of its own: whether they get emails and since when, what they bought, and what happened, newest first: what they got, what they did not get and why, what they agreed to. Nothing in it is guessed: every sentence comes from a record. Where the records are cut because there are too many, the story ends and says so.
+- **Stop emailing them** (admins): for good, with the person who did it on record. A later file or form does not undo it (ADR-063).
+- **Adding one person** needs a name and an address; phone, WhatsApp and customer number are one click away.
+- **Also fixed:** somebody whose file had only an empty box could not say yes on a sign-up pop-up; they were refused as unsubscribed. And looking at a hundred products pushed a customer's orders out of their history.
+- **Checked:** server 3,866 and client 2,454 tests passed on fresh databases; type-checks and the release build are clean. Browser tests with a real server at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. 13 rules broken on purpose, all noticed by a test. With 100,000 people: the numbers in half a second, the first page at once, a search in under a second.
+- **Not verified:** a real phone, a real screen reader, a shop with a million people (a search would want its own index then).
+- **Not done:** the groups are still the old screen (LW-05). A stop covers email only; WhatsApp and SMS follow when these channels can send.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-05, groups.
+
+## 2026-12-31 · A shop adds its own customers from a file (LW-03)
+- **Why:** a list could be loaded only through the API or by us, with our column names, dates as `YYYY-MM-DD` and a customer number in every row. No shop has such a file.
+- **Done (ADR-063):** in the new look, Customers, "Add people", "From a file". The screen reads what a store or a Turkish Excel writes, matches the columns itself, and shows before anything is added how many people are new, how many get emails, who does not and why, and which rows are left out. Only the chosen columns leave the computer. Then it adds them, and the Customers page says how far it is.
+- **No customer number is needed**, neither in a list nor when adding one person by hand. The list shows names.
+- **Permission:** a yes needs its date and its place; both can be said once for the whole list. Without a date a person is added and gets no email. **A yes in a file never undoes a no that the person gave.** Until now a newer file could do that, also through the API.
+- **Also fixed:** after signing in, or after a session ended, the page that was asked for opens. Before, everybody landed on the first page.
+- **Checked:** server 3,855 and client 2,390 tests passed on fresh databases; type-checks and the release build are clean. A browser test signs in, chooses a file as a Turkish Excel writes it, checks and adds it, at 320, 390, 1024 and 1440 pixels without sideways scrolling, with the automatic accessibility check. 18 rules broken on purpose; two had no test and got one.
+- **Found by measuring:** the check of 100,000 people did not end within five minutes for a new shop. Two questions to the database compared everybody with everybody. Now the check takes 20 seconds and adding 26 on this computer, also for lists with customer numbers.
+- **Not verified:** a real export of each store, a real phone, a real screen reader, two hours of use by a real shop.
+- **Not done:** reading Excel files (`.xlsx`) directly; the screen says how to save one as CSV. The list of people itself is still the old one (LW-04).
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-04, people and one person.
+
+## 2026-12-31 · The frame of the new Lucy workspace, off by default (LW-02)
+- **Why:** the owner approved a new design of the whole product. The page had up to eight tabs, tabs inside tabs, and words only we understand.
+- **Done (ADR-062):** six places in a menu (Lucy, Campaigns, Customers, Results, Brand, Settings), a bar at the bottom on a phone, a light look, and an address for every place, so Back, reload and a copied link work. The old screens are inside, in the new colors. They get their new design one by one.
+- **How to see it:** `/marketing?look=new`, in one browser only. Settings, You, "Back to the old look" ends it. Everybody else sees the old page.
+- **Written down:** the plan of all 22 pieces (`lucy-workspace-plan.md`), the plan for store connections to six platforms (`store-connections-plan.md`), and the owner's decisions D-20 and D-21.
+- **Checked:** every place at 320, 390, 1024 and 1440 pixels without sideways scrolling, and the automatic accessibility check on the new parts. Six rules broken on purpose; the test for the most important one (old look by default) was missing and was added.
+- **Not verified:** a real phone, a real screen reader. The Company-OS pages under More were opened with a pretended Messign account only.
+- **Still old inside:** the AI Email Studio is black and gold until LW-20. Some texts still say "segment" or "Open Website, then Setup".
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-03, upload a customer list.
+
+## 2026-12-31 · Only an admin creates and publishes emails in the AI Email Studio (LW-01)
+- **Why:** every member of a shop could generate and revise emails (this spends the shop's AI budget) and publish them as templates, although only an admin may create a template anywhere else.
+- **Done:** the server asks for an admin on these three routes. A member still opens every design and version, and the screens say who can change them instead of failing on a click.
+- **Checked:** all other engage routes that change something. No other one was open. A new test walks every engage route and fails when one has no check; it noticed when the fix was taken out again.
+- **Owner step:** none. No migration, no new setting.
+- **Next:** LW-02, the frame of the new Lucy workspace.
+
 ## 2026-12-31 · New components, picture tools and moving backgrounds for pop-ups (PX-16)
 - **Why:** a pop-up could show one picture and text. Shops want several products, customer words, and a stronger look.
 - **Done (ADR-061):** picture carousel, customer rating, 18 icons, step progress and corner badge. Pictures can be cropped, zoomed, kept on what matters and tinted; the file stays as it is. A picture, and a video or GIF, can lie behind the whole pop-up.

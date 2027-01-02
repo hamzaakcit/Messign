@@ -5,6 +5,7 @@ import { Toaster } from 'sonner'
 import App from './App'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { QueryProvider } from '@/providers/QueryProvider'
+import { signInAddress } from '@/lib/afterSignIn'
 import { setOnUnauthorized } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 /** Apply persisted light/dark (`data-theme`) before any route; Settings is not mounted on /login. */
@@ -28,8 +29,10 @@ window.addEventListener('unhandledrejection', (event) => {
 function AppWithAuthHandler() {
   useEffect(() => {
     setOnUnauthorized(() => {
+      if (window.location.pathname === '/login') return; // several calls can fail at once: the first one brought us here
+      const signIn = signInAddress(window.location); // read first: signing out already moves the page
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      window.location.href = signIn;
     });
   }, []);
   return <App />;

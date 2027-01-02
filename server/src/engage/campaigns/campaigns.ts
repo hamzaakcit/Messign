@@ -1,13 +1,14 @@
 import { createHash } from 'crypto';
 import { withEngageTenant } from '../db.js';
 import { currentSendMode, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, EMAIL_DOMAIN_ITEM, REQUIRED_READINESS, type SendMode } from '../messaging/gate.js';
+import { SENDER_DETAILS_COLS, senderDetailsOf, type SenderDetailsRow } from '../messaging/senderDetails.js';
 import { audienceOf, type CampaignChannel } from './enrollment.js';
 import { unsubscribeConfigProblems } from '../unsubscribe.js';
 import type { JourneyDefinition } from '../journeys/definition.js';
 import { JourneyConflictError, activateJourneyVersionOn, approveJourneyVersionOn, createJourneyOn } from '../journeys/journeys.js';
 import { buildSegmentQuery, readsOrders } from '../segments/compile.js';
 import type { SegmentDefinition } from '../segments/definition.js';
-import { countSegmentOn } from '../segments/segments.js';
+import { LATEST_VERSION, countSegmentOn } from '../segments/segments.js';
 import { healthOf, loadWhatsappVersionOn } from '../whatsapp/templates.js';
 import { getTemplateStatusOn } from '../whatsapp/templateStatus.js';
 
@@ -33,7 +34,8 @@ export class CampaignInputError extends Error {
   constructor(message: string, public readonly issues: Array<{ path: string; message: string }> = []) { super(message); }
 }
 export class CampaignNotFoundError extends Error {}
-export interface ReadinessProblem { code: string; message: string }
+/** `items`: which readiness items are not there, when the code is `readiness_missing`. */
+export interface ReadinessProblem { code: string; message: string; items?: string[] }
 export class CampaignNotReadyError extends Error {
   constructor(public readonly problems: ReadinessProblem[]) { super('Sending is not ready for this organization'); }
 }
@@ -57,7 +59,7 @@ export async function readinessOn(c: Tx, orgId: string, mode: SendMode, channel:
   const label = channel === 'whatsapp' ? 'WhatsApp' : 'email';
   if (mode === 'off') problems.push({ code: 'send_mode_off', message: 'Sending is switched off on this server (SEND_MODE).' });
   const settings = (await c.query<{ send_enabled: boolean }>(`SELECT send_enabled FROM engage.tenant_settings WHERE organization_id = $1`, [orgId])).rows[0];
-  if (!settings?.send_enabled) problems.push({ code: 'tenant_send_disabled', message: 'Sending is not enabled for this organization yet.' });
+  if (!settings?.send_enabled) problems.push({ code: 'tenant_send_disabled', message: 'Sending is off for your shop. An admin can turn it on in Settings.' });
   const accounts = (await c.query<{ mode: string }>(
     `SELECT mode FROM engage.channel_accounts WHERE organization_id = $1 AND channel = $2 AND status = 'active' ORDER BY created_at LIMIT 2`, [orgId, channel])).rows;
   if (accounts.length === 0) problems.push({ code: `no_${channel}_account`, message: `No ${label} sending account is set up.` });
@@ -66,21 +68,30 @@ export async function readinessOn(c: Tx, orgId: string, mode: SendMode, channel:
     problems.push({ code: 'account_mode_mismatch', message: `The ${label} account is in ${accounts[0]!.mode} mode, but sending runs in ${mode} mode.` });
   }
   // The gate blocks every message without a rate card and a monthly budget cap, so a campaign without them would only record blocks.
-  const card = await c.query(`SELECT 1 FROM engage.rate_cards WHERE organization_id = $1 AND channel = $2 AND category = 'marketing' AND effective_from <= now() LIMIT 1`, [orgId, channel]);
-  if (!card.rowCount) problems.push({ code: 'no_rate_card', message: `No ${label} rate card is set up (the cost of a marketing message).` });
-  const cap = await c.query(`SELECT 1 FROM engage.budget_caps WHERE organization_id = $1 AND channel = $2 LIMIT 1`, [orgId, channel]);
-  if (!cap.rowCount) problems.push({ code: 'no_budget_cap', message: `No monthly ${label} budget cap is set up.` });
+  const cards = (await c.query<{ currency: string }>(
+    `SELECT DISTINCT ON (route) currency FROM engage.rate_cards WHERE organization_id = $1 AND channel = $2 AND category = 'marketing' AND effective_from <= now()
+      ORDER BY route, effective_from DESC, created_at DESC`, [orgId, channel])).rows;
+  if (!cards.length) problems.push({ code: 'no_rate_card', message: `No ${label} rate card is set up (the cost of a marketing message).` });
+  const cap = (await c.query<{ currency: string }>(`SELECT currency FROM engage.budget_caps WHERE organization_id = $1 AND channel = $2 LIMIT 1`, [orgId, channel])).rows[0];
+  if (!cap) problems.push({ code: 'no_budget_cap', message: `No monthly ${label} budget cap is set up.` });
+  else if (cards.length && !cards.some((r) => r.currency === cap.currency)) problems.push({ code: 'currency_mismatch', message: `The ${label} price and the monthly budget cap use different currencies.` });
   // A marketing email without a working unsubscribe link must not be created, so without the public origins no message can be.
   // A WhatsApp template carries no link: the customer stops with a reply or WhatsApp's own option.
   const links = channel === 'email' ? unsubscribeConfigProblems() : [];
   if (links.length) problems.push({ code: 'public_links_missing', message: `Unsubscribe links cannot be built: ${links.join('; ')}.` });
+  // The gate refuses a live campaign email that does not say who sent it and how to reach them (ADR-067).
+  if (mode === 'live' && channel === 'email') {
+    const d = senderDetailsOf((await c.query<SenderDetailsRow>(`SELECT ${SENDER_DETAILS_COLS} FROM engage.tenant_settings s WHERE s.organization_id = $1`, [orgId])).rows[0]);
+    if (!d.company) problems.push({ code: 'no_company', message: 'The company details that stand at the bottom of every email are not set.' });
+    if (!d.replyTo) problems.push({ code: 'no_reply_address', message: 'The address that answers to an email go to is not set.' });
+  }
   if (mode === 'live') {
     const have = new Set((await c.query<{ item: string }>(
       `SELECT item FROM engage.tenant_readiness WHERE organization_id = $1 AND channel = $4
           AND (item <> $2 OR recorded_at > now() - make_interval(days => $3))`,
       [orgId, EMAIL_DOMAIN_ITEM, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, channel])).rows.map((r) => r.item));
     const missing = REQUIRED_READINESS[channel].filter((i) => !have.has(i));
-    if (missing.length) problems.push({ code: 'readiness_missing', message: `Readiness items not recorded yet: ${missing.join(', ')}.` });
+    if (missing.length) problems.push({ code: 'readiness_missing', message: `Readiness items not recorded yet: ${missing.join(', ')}.`, items: missing });
   }
   return { sendMode: mode, ready: problems.length === 0, problems };
 }
@@ -128,9 +139,8 @@ async function loadTemplateAndSegment(c: Tx, orgId: string, templateId: string, 
     template = { id: t.id, key: t.key, name: t.name, version: Number(t.version), channel: 'email', subject: t.subject, hasUnsubscribe: t.has_unsubscribe, whatsapp: null };
   }
   const s = (await c.query<{ id: string; key: string; name: string; version: number; definition: SegmentDefinition }>(
-    `SELECT s.id, s.key, s.name, v.version, v.definition
-       FROM engage.segments s JOIN engage.segment_versions v ON v.organization_id = s.organization_id AND v.segment_id = s.id
-      WHERE s.organization_id = $1 AND s.id = $2 ORDER BY v.version DESC LIMIT 1`, [orgId, segmentId])).rows[0];
+    `SELECT s.id, s.key, COALESCE(l.renamed, s.name) AS name, l.version, l.definition
+       FROM engage.segments s ${LATEST_VERSION} WHERE s.organization_id = $1 AND s.id = $2`, [orgId, segmentId])).rows[0];
   if (!s) throw new CampaignInputError('The campaign is not valid', [{ path: 'segmentId', message: 'this segment does not exist' }]);
   return {
     template,

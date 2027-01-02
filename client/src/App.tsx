@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout';
 import { useAuthStore } from '@/stores/authStore';
+import { pageAfterSignIn } from '@/lib/afterSignIn';
 import { connectSocket } from '@/lib/socket';
 import { NotificationSocketSubscriber } from '@/components/notifications/NotificationSocketSubscriber';
 import { AdminGuard } from '@/admin/AdminGuard';
@@ -87,9 +88,14 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
   if (mustChangePassword && location.pathname !== '/force-password-change') {
-    return <Navigate to="/force-password-change" replace />;
+    return <Navigate to="/force-password-change" state={{ from: location }} replace />;
   }
   return <>{children}</>;
+}
+
+/** Signed in already, or just now: on to the page that was asked for. */
+function SignedIn() {
+  return <Navigate to={pageAfterSignIn(useLocation())} replace />;
 }
 
 function MainApp() {
@@ -99,12 +105,13 @@ function MainApp() {
 
 function MainAppPages() {
   const { user } = useAuthStore();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   useEffectiveSurface(); // re-render if the session is narrowed to the engage surface
 
   /** AuthGuard should guarantee `user`; if not, recover instead of an infinite "Restoring session…". */
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (!isPathOnSurface(pathname)) {
@@ -213,7 +220,7 @@ function App() {
           {publicLocaleRoutes(LOCALE_REGISTRY, GROWTH_LOCALES)}
           {unavailableLocaleRoutes(LOCALE_REGISTRY)}
         </Route>
-        <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+        <Route path="/login" element={isAuthenticated ? <SignedIn /> : <LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         {['/growth', ...GROWTH_LOCALES.map((entry) => `/${entry.segment}/growth`)].map((path) =>
           <Route key={path} path={path} element={<Suspense fallback={null}><GrowthRedirect /></Suspense>} />)}

@@ -21,7 +21,7 @@ async function signIn(page: Page, s: Seed): Promise<void> {
 /** Opens a customer in the panel over the Lucy page. */
 async function openCustomer(page: Page, externalId: string): Promise<void> {
   await page.getByLabel('Search customers').fill(externalId);
-  await page.getByRole('cell', { name: externalId, exact: true }).click();
+  await page.getByRole('cell').getByText(externalId, { exact: true }).click(); // the name is in the same cell
   await expect(page.getByRole('heading', { name: externalId })).toBeVisible();
 }
 

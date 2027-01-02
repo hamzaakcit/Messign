@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { withEngageTenant } from '../db.js';
 import { isErasedOn } from '../erasedIdentifiers.js';
 import { startPopupJourneys } from '../journeys/popupJourney.js';
-import { normalizeEmail, normalizePhone, recordConsentOn, upsertProfileOn } from '../profiles.js';
+import { WAS_NEVER_GIVEN, normalizeEmail, normalizePhone, recordConsentOn, upsertProfileOn } from '../profiles.js';
 import { WebsiteError } from './errors.js';
 import { consumePopupLeadQuotaOn, utcDay } from './quota.js';
 import { forSite, popupLeadInstallDayLimit } from './limits.js';
@@ -218,7 +218,8 @@ async function emailPermissionOf(c: PoolClient, orgId: string, profileId: string
   if (!email) return 'no_address';
   const at = (await c.query<{ own: boolean; status: string | null; blocked: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM engage.identifiers WHERE organization_id = $1 AND profile_id = $2 AND type = 'email' AND value_normalized = $3 AND is_active) AS own,
-            (SELECT status FROM engage.consent_state WHERE organization_id = $1 AND profile_id = $2 AND channel = 'email' AND purpose = 'marketing') AS status,
+            (SELECT CASE WHEN ${WAS_NEVER_GIVEN('cs')} THEN NULL ELSE cs.status END FROM engage.consent_state cs
+              WHERE cs.organization_id = $1 AND cs.profile_id = $2 AND cs.channel = 'email' AND cs.purpose = 'marketing') AS status,
             EXISTS (SELECT 1 FROM engage.suppressions WHERE organization_id = $1 AND channel = 'email' AND value_normalized = $3) AS blocked`, [orgId, profileId, email])).rows[0]!;
   if (!at.own) return 'no_address';
   if (at.blocked || at.status === 'revoked' || await isErasedOn(c, orgId, 'email', email)) return 'unsubscribed';

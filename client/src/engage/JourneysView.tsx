@@ -165,7 +165,7 @@ export function JourneyPanel({ id, onNewVersion }: { id: string; onNewVersion: (
       </div>
       {!isAdmin && <p className="text-xs text-app-muted">Only a tenant admin can approve, activate or stop a journey.</p>}
       <ErrorLine error={stop.error} />
-      {confirming && <p className="text-sm text-amber-700">Stopping ends the journey for everyone in it now, and pushes that still wait are not sent. To run it again, publish and approve a new version.</p>}
+      {confirming && <p className="text-sm text-amber-700">Stopping ends the journey for everyone in it now, and messages that still wait are not sent. To run it again, publish and approve a new version.</p>}
       {triggers.some(runsForBrowsers) && <PushJourneyResults journeyId={id} forCart={triggers.includes('cart_left')} />}
       {!triggers.every(runsForBrowsers) && <JourneyResults journeyId={id} />}
       <Card title="Versions">

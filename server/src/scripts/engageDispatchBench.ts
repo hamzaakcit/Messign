@@ -128,7 +128,7 @@ async function main(): Promise<void> {
       org = t.organization.id; userId = t.admin.userId;
     } finally { client.release(); }
     const account = (await createAccount(org, userId, { channel: 'email', provider: 'mock', mode: 'test', label: 'bench', config: T.perSecond > 0 ? { max_per_second: T.perSecond } : {}, secrets: { webhook_secret: 'bench' } })).id;
-    await withEngageTenant(org, (c) => c.query(`UPDATE engage.tenant_settings SET send_enabled = true, frequency_cap_max = 1000 WHERE organization_id = $1`, [org]));
+    await withEngageTenant(org, (c) => c.query(`UPDATE engage.tenant_settings SET send_enabled = true, frequency_cap_max = 1000, quiet_hours_start = NULL, quiet_hours_end = NULL WHERE organization_id = $1`, [org]));
     for (const category of ['marketing', 'transactional'] as const) await M.addRateCard(org, { channel: 'email', category, unitCostMinor: 1, currency: 'TRY' });
     await M.setBudgetCap(org, 'email', 1_000_000_000, 'TRY');
     const people = Math.max(messages, 1);
