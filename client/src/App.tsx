@@ -32,6 +32,7 @@ import { ENGAGE_HOME_PATH, isPathOnSurface, mountsFrozenModules } from '@/lib/pr
 import { useEffectiveSurface } from '@/lib/useEffectiveSurface';
 import { SurfaceGate } from '@/engage/SurfaceGate';
 
+const JoinPage = lazy(() => import('@/engage/JoinPage').then((m) => ({ default: m.JoinPage })));
 const GrowthRedirect = lazy(() => import('@/site/growth/GrowthRedirect').then((m) => ({ default: m.GrowthRedirect })));
 const GrowthPage = lazy(() => import('@/site/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
 const SolutionsPage = lazy(() => import('@/site/growth/SolutionsPage').then((m) => ({ default: m.SolutionsPage })));
@@ -248,6 +249,8 @@ function App() {
           <Route key={path} path={path} element={<Suspense fallback={null}><SolutionsPage /></Suspense>} />)}
         {/* Public, no sign-in: the signed token in the link is the credential (engage unsubscribe, WP-13). */}
         <Route path="/u/:token" element={<UnsubscribePage />} />
+        {/* Public too: the secret of an invitation stands behind the # of its address (LW-10, ADR-069). */}
+        <Route path="/join" element={<Suspense fallback={null}><JoinPage /></Suspense>} />
         <Route path="/force-password-change" element={<RequireAuth><ForcePasswordChangePage /></RequireAuth>} />
         <Route path="/approvals" element={<Navigate to="/admin/reimbursements" replace />} />
         <Route path="/notifications" element={<AuthGuard><Navigate to="/dashboard" replace /></AuthGuard>} />

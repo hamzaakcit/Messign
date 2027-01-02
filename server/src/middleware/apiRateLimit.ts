@@ -58,11 +58,14 @@ export function createFloodLimiter(limits: ApiLimits): RequestHandler {
   });
 }
 
-/** For `/api/auth/login`: tries per address in a quarter of an hour. */
+/**
+ * For `/api/auth/login`: tries per address in a quarter of an hour. The browser tests sign in more than 100 times from one
+ * address, so they set a number of their own (playwright.engage.config.ts). In production it is always 10.
+ */
 export function createLoginLimiter(isDev: boolean): RequestHandler {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: isDev ? 100 : 10,
+    limit: isDev ? Number(process.env.E2E_LOGIN_LIMIT) || 100 : 10,
     keyGenerator: (req) => ipKeyGenerator(clientAddress(req)),
     message: { error: 'Too many login attempts' },
   });

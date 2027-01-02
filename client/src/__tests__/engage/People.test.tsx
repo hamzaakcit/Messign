@@ -128,6 +128,27 @@ describe('the list', () => {
     expect(screen.getByLabelText('Look for a person')).toHaveValue('');
   });
 
+  it('does not say that the people of the search before match the new one', async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((done) => { answer = done; });
+    mockApi({ list: (q) => ({ profiles: q.get('q') === 'zzz' ? [] : [person(q.get('q') === 'burak' ? { id: 'p2', name: 'Burak Can' } : {})], nextCursor: null }) });
+    const server = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (...a: Parameters<typeof fetch>) => { if (String(a[0]).includes('q=burak')) await held; return server(...a); }) as typeof fetch;
+    show();
+    await rows();
+    const look = (value: string) => fireEvent.change(screen.getByLabelText('Look for a person'), { target: { value } });
+    look('ayşe');
+    await waitFor(() => expect(screen.getByTestId('people-found')).toHaveTextContent('1 person matches “ayşe”'));
+    look('zzz');
+    expect(await screen.findByText(/^Nobody here/)).toBeInTheDocument();
+    look('burak');
+    await waitFor(() => expect(screen.getByTestId('people-found')).toHaveTextContent('Looking…'));
+    expect(screen.queryByText(/^Nobody here/)).toBeNull();
+    act(() => answer());
+    await waitFor(() => expect(screen.getByTestId('people-found')).toHaveTextContent('1 person matches “burak”'));
+    expect((await rows())[0]).toHaveTextContent('Burak Can');
+  });
+
   it('says so when nobody matches, and when the list cannot be read', async () => {
     mockApi({ list: (q) => ({ profiles: q.get('q') ? [] : [person()], nextCursor: null }) });
     const page = show();

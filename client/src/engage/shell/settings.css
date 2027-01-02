@@ -140,6 +140,7 @@ button.lw-set:hover b { color: var(--lw-violet); }
   .lw-rule-tag { font-size: 0; gap: 0; }
   .lw-rule-saved { font-size: 14px; gap: 5px; }
   .lw-rule-do .lw-btn { flex: 1 1 140px; }
+  .lw-rule-do .lw-rule-last { flex-basis: 100%; margin-left: 0; }
   .lw-hours > div { flex: 1 1 110px; }
   .lw .lw-hours select { width: 100%; }
 }
@@ -154,6 +155,16 @@ button.lw-set:hover b { color: var(--lw-violet); }
 .lw-nobody-hears { display: flex; gap: 9px; color: #a4343a; font-size: 15px; font-weight: 700; line-height: 1.45; }
 .lw-nobody-hears svg { flex: none; margin-top: 2px; }
 .lw-rule-address { overflow-wrap: anywhere; }
+/* adding somebody, their role, and removing them (LW-10) */
+.lw-roles small { display: block; color: var(--lw-muted); font-size: 14.5px; font-weight: 500; line-height: 1.45; }
+.lw-rule-form .lw-roles { margin-bottom: 22px; }
+.lw-dialog .lw-roles { margin-top: 22px; }
+.lw-only-admin { margin: 0 0 20px; }
+.lw-rule-form .lw-roles + .lw-rule-doubt { margin: -12px 0 22px; }
+.lw-rule-last { margin-left: auto; }
+.lw-rule-do .lw-btn-red { color: #a4343a; }
+.lw-dialog .lw-in-line { display: inline; font-size: inherit; color: var(--lw-ink); }
+.lw-the-link { text-overflow: ellipsis; font-size: 15px; }
 .lw-records .lw-views { display: inline-flex; margin: 0 0 4px; padding: 4px; border-radius: 14px; } /* also on a phone, where the switch of a page is as wide as the screen */
 .lw-records h3 { margin-top: 22px; font-size: 17px; letter-spacing: -.015em; }
 .lw-records .lw-story { margin-top: 12px; }

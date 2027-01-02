@@ -118,7 +118,7 @@ const SIGNINS = [
 for (const [width, height] of [[1440, 1000], [1024, 900], [390, 844], [320, 640]] as const) {
   test(`how the people and the list look at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    let team = { people: TEAM, canWrite: true };
+    let team = { people: TEAM, invitations: [], canWrite: true, manage: true };
     let intact = true;
     await page.route('**/api/engage/settings/people', (route) => route.fulfill({ json: team }));
     await page.route('**/api/engage/settings/records?*', (route) => {
@@ -153,7 +153,7 @@ for (const [width, height] of [[1440, 1000], [1024, 900], [390, 844], [320, 640]
     await checkAccess(page, '.lw-side');
 
     // Nobody hears, no email can leave yet, and the list is not whole.
-    team = { people: TEAM.map((p) => ({ ...p, alerts: false })), canWrite: false };
+    team = { ...team, people: TEAM.map((p) => ({ ...p, alerts: false })), canWrite: false };
     intact = false;
     await page.reload();
     await expect(page.getByTestId('nobody-hears')).toBeVisible();

@@ -5,22 +5,22 @@
 |---|---|---|
 | `ENGAGE_ALERT_WEBHOOK_URL` | An incoming-webhook URL of the chat the operators watch (Slack, Mattermost, Discord and similar). A secret: set it in Railway, never in the repository or in a chat. https only | Yes: without it alerts are stored and shown to tenants but nobody is told |
 | `ENGAGE_OPS_HEARTBEAT_URL` | A dead-man URL (any service that alerts when its URL is not called for 15 minutes); pinged after each clean run of the ops check | Recommended: it is the only thing that tells you the ops check itself stopped |
-| `ENGAGE_STAFF_MAIL_*` | Emails to the people of a shop when something of theirs breaks. Five values, see below | Yes, before the first live shop: without them the shop only finds out by opening Settings |
+| `ENGAGE_STAFF_MAIL_*` | Emails to the people of a shop: when something of theirs breaks, and the link of an invitation. Five values, see below | Yes, before the first live shop: without them the shop only finds out by opening Settings, and an admin has to send the link of an invitation themselves |
 | `ENGAGE_OPS_*` | Thresholds, for example `ENGAGE_OPS_FAIL_RATE_WARNING=0.3`, `ENGAGE_OPS_MIN_ATTEMPTS=20`. The names are the keys of `ops/thresholds.ts` in upper snake case. An invalid value is ignored | No |
 
 The job `engage/ops-check` runs every five minutes once the server has its job queue. Apply migration 136 first — locally with `npm run db:migrate:local`, against the real database with `npm run db:migrate:production -- --confirm-database <db>` (see docs/runbooks/release-and-rollback.md).
 
-## Emails to the people of a shop (ADR-068)
-These emails come from Messign, not from the shop. They need an address of Messign's own at Amazon SES, beside the accounts of the shops.
+## Emails to the people of a shop (ADR-068, ADR-069)
+These emails come from Messign, not from the shop. They need an address of Messign's own at Amazon SES, beside the accounts of the shops. With it, the link of an invitation goes out by email too.
 
 **Not before the new look is the default (LW-22).** The email says that it can be turned off in Settings under People, and the old look has no such part.
 
-1. Apply migration 186.
+1. Apply migrations 186 and 187.
 2. In Messign's own AWS account, in Frankfurt (`eu-central-1`): create an identity for `messign.com` and put the three DKIM records it shows into the DNS of messign.com. SPF and DMARC of the mailboxes stay as they are. `docs/runbooks/ses-sandbox-setup.md` shows the same steps for a shop.
 3. Ask Amazon to take the account out of the SES sandbox. Until then it only sends to addresses that are verified there.
 4. Create a user that may only do `ses:SendEmail`, only for this identity, and a key for it.
 5. Set in Railway, never in the repository or in a chat: `ENGAGE_STAFF_MAIL_REGION`, `ENGAGE_STAFF_MAIL_ACCESS_KEY_ID`, `ENGAGE_STAFF_MAIL_SECRET_ACCESS_KEY`, `ENGAGE_STAFF_MAIL_FROM` (for example `lucy@messign.com`) and, if answers should go somewhere, `ENGAGE_STAFF_MAIL_REPLY_TO`. `ENGAGE_PUBLIC_APP_URL` has to be there too, for the button in the email.
-6. Open Settings in Messign. Under People, the sentence "These emails are not switched on yet" is gone.
+6. Open Settings in Messign. Under People, the sentence "Emails when something breaks are not switched on yet" is gone, and "Add somebody" offers to send the invitation.
 
 If one of the values is missing, nothing is sent and nothing breaks. To stop these emails, remove `ENGAGE_STAFF_MAIL_FROM`. They do not depend on `SEND_MODE`, which is about messages to customers.
 

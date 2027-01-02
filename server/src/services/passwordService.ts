@@ -95,7 +95,8 @@ export async function validatePassword(
     strength += 20;
   }
 
-  const specialRegex = new RegExp(`[${p.specialCharsAllowed.replace(/[\]\\]/g, '\\$&')}]`);
+  // The hyphen too: between two signs it would mean "everything from + to =", and every digit would count as a sign.
+  const specialRegex = new RegExp(`[${p.specialCharsAllowed.replace(/[\]\\^-]/g, '\\$&')}]`);
   if (p.requireSpecialChars && !specialRegex.test(password)) {
     errors.push('Password must contain a special character');
   } else if (p.requireSpecialChars) {

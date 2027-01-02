@@ -2,16 +2,16 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import type { ShopState, TenantSettings } from '../settingsApi';
-import { RECORDS_KEY } from '../state/useRecords';
+import { askRecordsAgain } from '../state/useRecords';
 import { STATE_KEY } from '../state/useShopState';
 import { LwButton } from './parts';
 
 /**
  * One rule of every email as a row of Settings: it says the rule in one line; an admin opens it, changes it and is back at the
  * same row. One is open at a time. The rules themselves are in RuleRows.tsx (LW-07) and SenderRows.tsx (LW-08); the people of the
- * shop are rows of the same kind (PeopleRows.tsx, LW-09).
+ * shop, and who was invited, are rows of the same kind (PeopleRows.tsx, LW-09 and LW-10).
  */
-export type RuleId = 'limit' | 'quiet' | 'often' | 'reply' | 'company' | `person-${string}`;
+export type RuleId = 'limit' | 'quiet' | 'often' | 'reply' | 'company' | `person-${string}` | `invite-${string}`;
 export interface RowProps { s: ShopState; isAdmin: boolean; open: RuleId | null; setOpen: (id: RuleId | null) => void; onSaved: (said: string) => void }
 
 export interface FormProps<S = ShopState> { s: S; done: (said: string) => void; cancel: () => void }
@@ -61,7 +61,7 @@ export function useRuleSave<A>(run: (input: A) => Promise<TenantSettings>, done:
     mutationFn: run,
     onSuccess: async (settings) => {
       qc.setQueryData(['engage', 'settings'], settings);
-      void qc.invalidateQueries({ queryKey: RECORDS_KEY });
+      void askRecordsAgain(qc);
       await qc.invalidateQueries({ queryKey: STATE_KEY });
       done();
     },
@@ -71,8 +71,9 @@ export function useRuleSave<A>(run: (input: A) => Promise<TenantSettings>, done:
 /** What is wrong with a field, right under it: on a phone the end of the form is out of sight while somebody types. */
 export const Wrong = ({ children }: { children: ReactNode }): JSX.Element => <p role="alert" id="rule-problem" className="lw-rule-wrong" data-testid="rule-problem">{children}</p>;
 
-export function Frame({ children, problem, failed, busy, save, cancel, onSubmit }: {
-  children: ReactNode; problem?: string | null; failed: boolean; busy: boolean; save: string; cancel: () => void; onSubmit: () => void;
+/** `also`: one more button, apart from saving and leaving. */
+export function Frame({ children, problem, failed, busy, save, cancel, onSubmit, also }: {
+  children: ReactNode; also?: ReactNode; problem?: string | null; failed: boolean; busy: boolean; save: string; cancel: () => void; onSubmit: () => void;
 }): JSX.Element {
   const submit = (e: FormEvent): void => { e.preventDefault(); if (!busy) onSubmit(); };
   return (
@@ -82,6 +83,7 @@ export function Frame({ children, problem, failed, busy, save, cancel, onSubmit 
       <div className="lw-rule-do">
         <LwButton kind="main" type="submit" disabled={busy} testId="rule-save">{busy ? 'Saving…' : save}</LwButton>
         <LwButton onClick={cancel} disabled={busy} testId="rule-cancel">Cancel</LwButton>
+        {also}
       </div>
     </form>
   );

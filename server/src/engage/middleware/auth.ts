@@ -28,7 +28,8 @@ async function resolveUser(req: Request): Promise<{ ok: true; user: EngageUserCo
 
   const result = await getEngagePool().query<LookupRow>('SELECT * FROM engage.lookup_user($1)', [authUserId]);
   const row = result.rows[0];
-  if (!row) return { ok: false, failure: { status: 403, error: 'User not provisioned' } };
+  // 401, not 403: a person who was removed (LW-10) still holds a token for some minutes, and is signed out with this answer.
+  if (!row) return { ok: false, failure: { status: 401, error: 'User not provisioned' } };
   if (row.organization_id !== claimOrg) return { ok: false, failure: { status: 403, error: 'Organization mismatch for this session' } };
 
   return {

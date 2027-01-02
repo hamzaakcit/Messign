@@ -2,6 +2,21 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-02 · Adding somebody, their role, and removing them (LW-10)
+- **Why:** only Messign could add somebody to a shop, with a script and a temporary password. A shop has to do that itself, on the day somebody starts or leaves.
+- **Done (ADR-069):** in Settings under People, in the new look, for an admin.
+- **Adding:** an address and what the person may do. Messign makes a link that works once, for seven days. Whoever opens it sees who invites them and to which shop, chooses a name and a password, and is in. Nobody gets a password from somebody else. The link is shown once; if it gets lost, a new one replaces it.
+- **The role:** admin or member, changed in the row of the person, together with whether they hear when something breaks. Somebody is always an admin, also when two give it up at the same moment.
+- **Removing:** the person is signed out at once and cannot sign in any more. What they made stays, and the list of what changed still has their name. Invitations they had sent stop working.
+- **The email with the link** leaves from the same address as the emails of LW-09, which is not set up yet. Until then the page does not claim an email: the admin copies the link, or opens a ready email in their own mail program.
+- **Not in Messign's own workspace:** an account there opens far more than a shop, so nobody can be added, changed or removed there from this page. The database refuses it too.
+- **Found on the way:** signing in to a shop's account also wrote a row for it into the default organization when its own was missing. That would have brought a removed person back in the wrong place. Fixed. Making somebody an admin switched off their emails when something breaks; the tick now follows the role where it can be seen. Somebody joining at the moment their inviter is removed could have failed with an error; the order of the steps in the database is the same now. When a password is changed later, the server took any digit for the special sign it asks for; now it asks for what the page says. In the list of customers, while a new search was loading, the line above the list already said that the people of the search before match the new words; it says "Looking…" now. Something saved in Settings while the list of changes was loading for the first time was missing from it until the next visit; it is asked for again now.
+- **Checked:** server, in the full run on fresh databases, 4,027 tests passed and five ran out of time on a busy computer; repeated alone, all five passed. Client, all 2,670. Browser tests with a real server, 84 of 85; the one that failed was the customer search, and after that and the list of changes were repaired, all 42 tests of customers, groups, the team and Settings passed on the code of `main`. The new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. Migration 187 twice in a row. Rules broken on purpose, three in the database and two in the page: a test noticed each.
+- **Not verified:** a real phone, a real screen reader, a real email with a link.
+- **Not done:** "I forgot my password" (needs the same sending address, in the backlog as LW-10b); one person in two shops; changing the role of an open invitation.
+- **Owner steps:** migration 187, before this is merged.
+- **Next:** LW-11, one list of everything the shop has made.
+
 ## 2027-01-02 · What changed, who did it, and who hears when something breaks (LW-09)
 - **Why:** the log has known who changed what for a long time, but no screen showed it. And when something broke, a shop only found out by opening Settings. A shop that does not look for a day loses the emails that waited.
 - **Done (ADR-068):** two more parts of Settings, in the new look: People and Records.

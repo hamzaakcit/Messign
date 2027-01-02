@@ -33,6 +33,7 @@ describe.skipIf(!adminUrl)('emails to the people of a shop (real Postgres)', () 
     const email = (await admin(`SELECT email FROM reimbursement_users WHERE id = $1`, [t.admin.userId])).rows[0].email as string;
     return { org: t.organization.id, userId: t.admin.userId, email, name };
   };
+  const as = (t: Tn) => ({ organizationId: t.org, userId: t.userId, authUserId: 'x', role: 'admin', orgSlug: 'x', product: 'engage' });
   const person = async (t: Tn, role = 'employee', signIn = true): Promise<{ id: string; email: string }> => {
     const email = `p-${u()}@example.com`;
     const id = (await admin(`INSERT INTO reimbursement_users (organization_id, tenant_id, auth_user_id, email, full_name, role, status) VALUES ($1, $1, $2, $3, 'Mehmet Kaya', $4, 'active') RETURNING id`,
@@ -187,8 +188,8 @@ describe.skipIf(!adminUrl)('emails to the people of a shop (real Postgres)', () 
     await limited(t, 1000);
     await spend(t, 900, START);
     const [second, asked, silent, gone] = [await person(t, 'admin'), await person(t), await person(t), await person(t, 'admin', false)];
-    await A.setAlerts(t.org, t.userId, asked.id, true);
-    await A.setAlerts(t.org, t.userId, t.userId, false);
+    await A.setAlerts(as(t), asked.id, true);
+    await A.setAlerts(as(t), t.userId, false);
     const b = box();
     expect((await check([t], b.mail, START)).shopPeople).toBe(2);
     expect(b.got.map((x) => x.to).sort()).toEqual([second.email, asked.email].sort());
@@ -201,11 +202,11 @@ describe.skipIf(!adminUrl)('emails to the people of a shop (real Postgres)', () 
     const t = await tenant();
     await limited(t, 1000);
     await spend(t, 900, START);
-    await A.setAlerts(t.org, t.userId, t.userId, false);
+    await A.setAlerts(as(t), t.userId, false);
     const b = box();
     await check([t], b.mail, START);
     expect(b.got).toEqual([]);
-    await A.setAlerts(t.org, t.userId, t.userId, true);
+    await A.setAlerts(as(t), t.userId, true);
     await check([t], b.mail, after(5 * MIN));
     expect(b.got).toHaveLength(1);
   });

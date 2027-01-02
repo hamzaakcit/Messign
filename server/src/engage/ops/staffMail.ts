@@ -3,10 +3,11 @@ import { createSesAdapter, SES_PROVIDER } from '../messaging/sesAdapter.js';
 import { logError } from '../log.js';
 
 /**
- * Emails from Messign to the people who work in a shop (LW-09, ADR-068): something broke, or the limit is nearly used. They are
- * not messages of the shop to its customers. They leave from Messign's own address with Messign's own key, never through a
- * shop's account, and the send gate, which asks for a customer's consent, has nothing to say about them. What keeps them safe:
- * the address always comes from the shop's own team (people.ts), and nothing leaves until all the values below are set.
+ * Emails from Messign to the people who work in a shop: something broke (LW-09, ADR-068), or an admin invites somebody to join
+ * them (LW-10, ADR-069). They are not messages of the shop to its customers. They leave from Messign's own address with
+ * Messign's own key, never through a shop's account, and the send gate, which asks for a customer's consent, has nothing to say
+ * about them. What keeps them safe: the address comes from the shop's own team (people.ts) or is one an admin typed in by hand,
+ * a few an hour, with a text that is ours (team.ts); and nothing leaves until all the values below are set.
  */
 
 export interface StaffEmail { subject: string; html: string; text: string }

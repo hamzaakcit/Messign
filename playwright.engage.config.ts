@@ -62,6 +62,7 @@ export default defineConfig({
         ENGAGE_DATABASE_URL: engageUrl,
         ENABLE_PG_BOSS: 'true',
         SEND_MODE: 'sandbox',
+        E2E_LOGIN_LIMIT: '1000',
         JWT_SECRET: testSecret('jwt'),
         JWT_REFRESH_SECRET: testSecret('refresh'),
         ENGAGE_MASTER_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff',

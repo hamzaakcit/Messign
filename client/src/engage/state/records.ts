@@ -131,6 +131,13 @@ function say(r: ShopRecord, now: Date): { title: string; more?: string[]; icon: 
     case 'alerts.turned_on': return { title: `${about ?? 'Somebody'} gets an email when something breaks`, icon: 'person' };
     case 'alerts.turned_off': return { title: `${about ?? 'Somebody'} gets no more emails when something breaks`, icon: 'person' };
 
+    case 'team.invited': return { title: `${about ?? 'Somebody'} was invited${d.role === 'admin' ? ' as an admin' : ''}`, icon: 'person' };
+    case 'team.invited_again': return { title: `${about ?? 'Somebody'} got a new invitation`, more: ['The link before it stopped working'], icon: 'person' };
+    case 'team.invitation_taken_back': return { title: about ? `The invitation of ${about} was taken back` : 'An invitation was taken back', icon: 'person' };
+    case 'team.joined': return { title: `${about ?? 'Somebody'} joined${d.role === 'admin' ? ' as an admin' : ''}`, icon: 'person' };
+    case 'team.role_changed': return { title: `${about ?? 'Somebody'} is ${d.role === 'admin' ? 'an admin' : 'a member'} now`, icon: 'person' };
+    case 'team.removed': return { title: `${about ?? 'Somebody'} was removed from the team`, icon: 'person' };
+
     case 'auth.signed_in': return { title: 'Signed in', icon: 'signin' };
     case 'auth.sign_in_failed': return { title: 'A wrong password', more: num(d.attempts) > 1 ? [`For the ${ordinal(num(d.attempts))} time in a row`] : [], icon: 'warn' };
     case 'auth.account_locked': return { title: 'Too many wrong passwords', more: [`Nobody could sign in with this account for ${plural(num(d.minutes), 'minute', 'minutes')}`], icon: 'warn' };
@@ -148,7 +155,7 @@ export function recordWords(r: ShopRecord, now = new Date()): RecordWords {
 }
 
 export const whoWords = ({ kind, name }: ShopRecord['who']): string =>
-  (kind === 'you' ? 'You' : kind === 'person' ? name! : kind === 'gone' ? 'Somebody who left' : kind === 'store' ? 'Your store’s system' : 'Messign');
+  (kind === 'you' ? 'You' : kind === 'person' ? name! : kind === 'gone' ? (name ? `${name}, no longer here` : 'Somebody who left') : kind === 'store' ? 'Your store’s system' : 'Messign');
 export const clock = (at: string): string => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** One heading for each day, newest first. */

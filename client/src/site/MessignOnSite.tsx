@@ -5,14 +5,14 @@ import { skipsDevLoginScreen } from './paths';
 
 /**
  * Messign on messign.com: the code Website → Setup gives every shop, on our own public pages. It loads only when the build
- * has the website's (publishable) site key, and never on the signed-in app, sign-up or unsubscribe pages.
+ * has the website's (publishable) site key, and never on the signed-in app, or on the sign-up, invitation and unsubscribe pages.
  * `/messign-push-sw.js`, which push needs at the site's root, is written by client/scripts/build-sdk.mjs.
  */
 type Queue = ((...args: unknown[]) => void) & { q?: unknown[] };
 const LOADER_ID = 'messign-loader';
 
 export function isMessignPage(pathname: string): boolean {
-  return skipsDevLoginScreen(pathname) && pathname !== '/signup' && !pathname.startsWith('/u/');
+  return skipsDevLoginScreen(pathname) && !['/signup', '/join'].includes(pathname) && !pathname.startsWith('/u/');
 }
 
 export function MessignOnSite({ siteKey = import.meta.env.VITE_MESSIGN_SITE_KEY }: { siteKey?: string }): null {

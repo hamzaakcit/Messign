@@ -15,13 +15,13 @@ const SERVER = resolve(__dirname, '../../../../server/src');
 /** What the server can write: the codes in the log's own statements of the migrations, and the few that are written from code. */
 function actions(): string[] {
   const out = new Set<string>();
-  const logs = /'((?:alerts|allowlist|api_key|auth|budget_cap|campaign|channel_account|codes|copy_draft|customer|customers|journey|popup|push|rate_card|readiness|sending|settings|tenant|website)\.[a-z_]+)'/g;
+  const logs = /'((?:alerts|allowlist|api_key|auth|budget_cap|campaign|channel_account|codes|copy_draft|customer|customers|journey|popup|push|rate_card|readiness|sending|settings|team|tenant|website)\.[a-z_]+)'/g;
   const dir = resolve(SERVER, 'migrations');
   for (const f of readdirSync(dir).filter((n) => /^\d{3}_engage.*\.sql$/.test(n))) {
     const text = readFileSync(resolve(dir, f), 'utf8');
     if (text.includes('audit_append')) for (const m of text.matchAll(logs)) out.add(m[1]!);
   }
-  for (const f of ['engage/customerData.ts', 'engage/codes/codes.ts']) for (const m of readFileSync(resolve(SERVER, f), 'utf8').matchAll(logs)) out.add(m[1]!);
+  for (const f of ['engage/customerData.ts', 'engage/codes/codes.ts', 'engage/settings/team.ts']) for (const m of readFileSync(resolve(SERVER, f), 'utf8').matchAll(logs)) out.add(m[1]!);
   for (const m of readFileSync(resolve(SERVER, 'services/authService.ts'), 'utf8').matchAll(/recordEngageAuthEvent\([^;]*?'(auth\.[a-z_]+)'/g)) out.add(m[1]!);
   return [...out].sort();
 }
@@ -29,7 +29,7 @@ function actions(): string[] {
 it('every code the server can write has words of its own', () => {
   const all = actions();
   expect(all.length).toBeGreaterThan(50);
-  for (const expected of ['codes.added', 'customer.exported', 'customer.erased', 'auth.signed_in', 'auth.account_locked', 'popup.live', 'tenant.created']) expect(all).toContain(expected);
+  for (const expected of ['codes.added', 'customer.exported', 'customer.erased', 'auth.signed_in', 'auth.account_locked', 'popup.live', 'tenant.created', 'team.invited', 'team.invited_again', 'team.joined', 'team.removed']) expect(all).toContain(expected);
   expect(all.filter((a) => say(a)[0] === 'Something was changed')).toEqual([]);
 });
 it('never shows a code, a bracket or an empty word, also when a name is gone or a detail is missing', () => {
@@ -46,6 +46,15 @@ it('something newer than this page is listed without a guess', () => {
 });
 
 describe('the sentences', () => {
+  it('say who came, who went and what somebody may do', () => {
+    expect(say('team.invited', { role: 'admin' }, { about: 'selin@shop.example' })).toEqual(['selin@shop.example was invited as an admin']);
+    expect(say('team.invited_again', {}, { about: 'selin@shop.example' })).toEqual(['selin@shop.example got a new invitation', 'The link before it stopped working']);
+    expect(say('team.invitation_taken_back')).toEqual(['An invitation was taken back']);
+    expect(say('team.joined', { role: 'member' }, { about: 'Selin Ak' })).toEqual(['Selin Ak joined']);
+    expect(say('team.role_changed', { role: 'member' }, { about: 'Selin Ak' })).toEqual(['Selin Ak is a member now']);
+    expect(say('team.removed', {}, { about: 'Selin Ak' })).toEqual(['Selin Ak was removed from the team']);
+    expect([whoWords({ kind: 'gone', name: 'Selin Ak' }), whoWords({ kind: 'gone', name: null })]).toEqual(['Selin Ak, no longer here', 'Somebody who left']);
+  });
   it('say what a limit is now and what it was', () => {
     expect(say('budget_cap.set', { channel: 'email', monthly_cap_minor: 250_000, currency: 'TRY', was_minor: 100_000, was_currency: 'TRY' })).toEqual(['The monthly limit is 2,500 TL', 'Before it was 1,000 TL']);
     expect(say('budget_cap.set', { channel: 'email', monthly_cap_minor: 250_000, currency: 'TRY' })).toEqual(['The monthly limit is 2,500 TL']);

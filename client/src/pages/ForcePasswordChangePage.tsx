@@ -4,6 +4,7 @@ import { Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { authAPI } from '@/lib/api';
 import { pageAfterSignIn } from '@/lib/afterSignIn';
+import { PASSWORD_RULES } from '@/lib/passwordRules';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
@@ -17,14 +18,6 @@ function passwordStrength(pwd: string): number {
   if (/[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(pwd)) s += 20;
   return s;
 }
-
-const REQUIREMENTS = [
-  { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
-  { label: 'One uppercase letter (A-Z)', test: (p: string) => /[A-Z]/.test(p) },
-  { label: 'One lowercase letter (a-z)', test: (p: string) => /[a-z]/.test(p) },
-  { label: 'One number (0-9)', test: (p: string) => /[0-9]/.test(p) },
-  { label: 'One special character (!@#$%^&*)', test: (p: string) => /[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(p) },
-];
 
 export function ForcePasswordChangePage() {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -40,7 +33,7 @@ export function ForcePasswordChangePage() {
   const location = useLocation();
 
   const strength = passwordStrength(newPassword);
-  const allMet = REQUIREMENTS.every((r) => r.test(newPassword));
+  const allMet = PASSWORD_RULES.every((r) => r.test(newPassword));
   const match = newPassword && newPassword === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -177,7 +170,7 @@ export function ForcePasswordChangePage() {
             <div>
               <p className="text-xs font-medium text-[var(--app-text)] mb-2">Requirements</p>
               <ul className="space-y-1">
-                {REQUIREMENTS.map((r) => (
+                {PASSWORD_RULES.map((r) => (
                   <li
                     key={r.label}
                     className={cn(

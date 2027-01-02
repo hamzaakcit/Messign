@@ -31,13 +31,16 @@ describe('send boundary', () => {
     expect(resolvers.sort()).toEqual(['messaging/dispatch.ts', 'messaging/index.ts', 'messaging/messages.ts']);
   });
 
-  it('the emails outside the gate go to the people of a shop only: one file sends them, its addresses come from the team, and it reads no customer (ADR-068)', () => {
+  it('the emails outside the gate go to the people of a shop only: one file sends them, two use it, the addresses come from the team or from an invitation, and none reads a customer (ADR-068, ADR-069)', () => {
     const all = sources(ENGAGE).map((f) => ({ rel: relative(ENGAGE, f).replace(/\\/g, '/'), text: readFileSync(f, 'utf8') }));
-    expect(all.filter(({ rel, text }) => rel !== 'ops/staffMail.ts' && /\bstaffMail\s*\(/.test(text)).map(({ rel }) => rel)).toEqual(['ops/shopAlerts.ts']);
+    expect(all.filter(({ rel, text }) => rel !== 'ops/staffMail.ts' && /\bstaffMail\s*\(/.test(text)).map(({ rel }) => rel)).toEqual(['ops/shopAlerts.ts', 'settings/team.ts']);
     const { text } = all.find(({ rel }) => rel === 'ops/shopAlerts.ts')!;
     expect(text.match(/\bmail\(/g)).toHaveLength(1);
     expect(text).toMatch(/for \(const person of team\) \{\s*if \(await mail\(person\.email,/);
-    expect(text).not.toMatch(/engage\.(profiles|identifiers|messages|events)\b/);
+    const team = all.find(({ rel }) => rel === 'settings/team.ts')!.text;
+    expect(team.match(/\bmail\(/g)).toHaveLength(1);
+    expect(team).toMatch(/await mail\(link\.email, invitationEmail\(/); // the address of a stored invitation, and a text that is ours
+    for (const t of [text, team]) expect(t).not.toMatch(/engage\.(profiles|identifiers|messages|events)\b/);
   });
 
   it('only the gate writes send decisions', () => {

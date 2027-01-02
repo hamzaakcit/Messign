@@ -133,6 +133,11 @@ export const SEEDERS: Record<string, Seeder> = {
     const user = sees ? (await c.query<{ id: string }>(`SELECT id FROM public.reimbursement_users WHERE organization_id = $1 LIMIT 1`, [org])).rows[0]!.id : randomUUID();
     await c.query(`INSERT INTO engage.alert_choices (organization_id, user_id, wants) VALUES ($1, $2, true)`, [org, user]);
   },
+  invitations: async (c, org) => {
+    await c.query(`INSERT INTO engage.invitations (organization_id, email, role, token_hash, invited_by, expires_at) VALUES ($1, $2, 'member', $3, gen_random_uuid(), now() + interval '1 day')`,
+      [org, `seed-${randomUUID()}@example.com`, randomUUID().replace(/-/g, '').repeat(2)]);
+  },
+  former_people: async (c, org) => { await c.query(`INSERT INTO engage.former_people (organization_id, user_id, full_name) VALUES ($1, gen_random_uuid(), 'Seed')`, [org]); },
   api_keys: async (c, org) => {
     await c.query(
       `INSERT INTO engage.api_keys (organization_id, name, key_prefix, key_hash, scopes) VALUES ($1, 'seed', 'mke_seed', $2, '{ingest}')`,

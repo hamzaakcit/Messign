@@ -26,8 +26,8 @@ const READS_WITH_A_BODY = [
 const STATUS_CHECKS = ['POST /reel-videos/:contentId/:jobId/refresh'];
 /** What everybody may choose for themselves. The route itself refuses a member who names somebody else (engageRecords.integration.test.ts). */
 const FOR_ONESELF = ['PUT /settings/people/:id/alerts'];
-/** Called by visitors' browsers, mail programs and providers: each has its own proof (site key, link token, signature). */
-const PUBLIC = [/^POST \/website\/v1\//, /^POST \/unsubscribe\//, /^POST \/webhooks\//];
+/** Called by visitors' browsers, mail programs, providers and people who join: each has its own proof (site key, link token, signature, invitation). */
+const PUBLIC = [/^POST \/website\/v1\//, /^POST \/unsubscribe\//, /^POST \/webhooks\//, /^POST \/join\/(look)?$/];
 
 const mountOf = (layer: Layer): string => {
   const m = /^\^((?:\\\/[\w-]+)+)\\\/\?/.exec(layer.regexp.source);

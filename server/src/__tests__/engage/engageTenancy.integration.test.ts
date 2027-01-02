@@ -119,14 +119,14 @@ describe.skipIf(!adminUrl)('engage provisioning and auth (real Postgres)', () =>
       return { req, r, nextCalled };
     };
 
-    it('engage user: ok with a matching claim; 401 without a claim; 403 on mismatch or workspace org', async () => {
+    it('engage user: ok with a matching claim; 401 without a claim or a user (any more); 403 on mismatch or workspace org', async () => {
       const ok = await call(f.auth.requireEngageUser, f.A.admin.authUserId, f.A.organization.id);
       expect(ok.nextCalled).toBe(true);
       expect(ok.req.engageUser).toMatchObject({ organizationId: f.A.organization.id, role: 'admin' });
       expect((await call(f.auth.requireEngageUser, f.A.admin.authUserId, undefined)).r.status).toHaveBeenCalledWith(401);
       expect((await call(f.auth.requireEngageUser, f.A.admin.authUserId, f.B.organization.id)).r.status).toHaveBeenCalledWith(403);
       expect((await call(f.auth.requireEngageUser, f.platformUser, f.platformOrgId)).r.status).toHaveBeenCalledWith(403);
-      expect((await call(f.auth.requireEngageUser, 'nobody', f.A.organization.id)).r.status).toHaveBeenCalledWith(403);
+      expect((await call(f.auth.requireEngageUser, 'nobody', f.A.organization.id)).r.status).toHaveBeenCalledWith(401);
     });
 
     it('platform admin: only the platform org admin passes', async () => {
