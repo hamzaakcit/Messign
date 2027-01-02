@@ -42,6 +42,7 @@ const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const DENIAL_TEXT: Record<string, string> = {
   gate_error: 'the send check itself failed', gate_unavailable: 'the send check could not run',
   sender_identity_mismatch: 'the sender name in Settings does not match the From name of the email account',
+  company_missing: 'an email did not carry the company details and the reply address (set both in Settings)',
   readiness_missing: 'a setup step in the readiness list is not done', account_inactive: 'the channel account is not active',
   account_mode_mismatch: 'the channel account is in test mode while sending is live, or the other way round',
   budget_exceeded: 'the monthly budget cap is used up', no_budget_cap: 'no budget cap is set', no_rate_card: 'no price is set for the channel',

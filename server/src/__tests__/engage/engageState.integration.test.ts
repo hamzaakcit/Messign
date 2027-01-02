@@ -201,7 +201,7 @@ describe.skipIf(!adminUrl)('the state of a shop (real Postgres, HTTP)', () => {
       process.env.SEND_MODE = 'live';
       const s = await read(t.admin);
       expect(s.sendMode).toBe('live');
-      expect(s.missing.map((p) => p.code)).toEqual(['no_email_account', 'no_rate_card', 'no_budget_cap', 'readiness_missing']);
+      expect(s.missing.map((p) => p.code)).toEqual(['no_email_account', 'no_rate_card', 'no_budget_cap', 'no_company', 'no_reply_address', 'readiness_missing']);
       expect(s.missing.at(-1)!.items).toEqual(['dpa_signed', 'email_domain_authenticated']);
       delete process.env.SEND_MODE;
       const off = await read(t.admin);

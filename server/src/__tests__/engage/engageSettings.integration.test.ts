@@ -128,6 +128,8 @@ describe.skipIf(!adminUrl)('tenant settings and send_enabled readiness (real Pos
         expect(checked.status).toBe(200);
         expect((checked.json.lastCheck as { passed: boolean }).passed).toBe(true);
       } finally { D.emailDomainDeps.resolver = prior; }
+      // Who the emails are from and where answers go (LW-08).
+      await f.admin.query(`UPDATE engage.tenant_settings SET reply_to = 'hello@shop.example', company_kind = 'company', company_name = 'Shop A.Ş.', company_number = '0265017991000011' WHERE organization_id = $1`, [t.org]);
       const ok = await app.http('/settings/send-enabled', { method: 'PUT', token: t.admin, body: { enabled: true } });
       expect(ok.status).toBe(200);
       expect(await enabledInDb(t.org)).toBe(true);

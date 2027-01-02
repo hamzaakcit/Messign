@@ -19,7 +19,7 @@ export interface Sentence {
   text: string;
   /** What is still missing, one per line. */
   list?: string[];
-  action?: { label: string; do: 'let-go' | 'turn-on' | 'rules' | 'limit' | ConnectionId };
+  action?: { label: string; do: 'let-go' | 'turn-on' | 'rules' | 'limit' | 'reply' | 'company' | ConnectionId };
 }
 
 export const ADDRESS_ITEM = 'email_domain_authenticated';
@@ -41,6 +41,8 @@ const MISSING: Record<string, string> = {
   no_rate_card: 'The price of an email is not set.',
   no_budget_cap: 'Your monthly limit is not set.',
   currency_mismatch: 'Your monthly limit and the price of an email are in different currencies.',
+  no_company: 'Your company details are not at the bottom of your emails.',
+  no_reply_address: 'Nobody has chosen where answers go.',
   public_links_missing: 'The unsubscribe links are not ready. Your Messign contact does this.',
 };
 const ITEMS: Record<string, string> = {
@@ -62,6 +64,8 @@ function helps(s: ShopState): Sentence['action'] {
   if (codes.includes('no_budget_cap')) return { label: 'Set the limit', do: 'limit' };
   if (codes.includes('currency_mismatch')) return { label: 'Set the limit again', do: 'limit' };
   if (codes.includes('no_rate_card')) return { label: 'Set the price', do: 'rules' };
+  if (codes.includes('no_company')) return { label: 'Add your company', do: 'company' };
+  if (codes.includes('no_reply_address')) return { label: 'Choose where answers go', do: 'reply' };
   if (codes.some((c) => c === 'no_email_account' || c === 'email_account_ambiguous') || s.missing.some((p) => p.items?.includes(ADDRESS_ITEM))) return { label: 'Show the address', do: 'email' };
   return { label: 'Open more settings', do: 'rules' };
 }

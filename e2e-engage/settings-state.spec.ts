@@ -119,6 +119,7 @@ test('each connection opens at the side and gives the focus back; the pages behi
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 const GOOD = {
   sending: 'on', stopped: null, sendMode: 'live', missing: [], waiting: { email: 0, other: 0 }, whatsapp: false,
+  sender: { replyTo: 'hello@aureaskin.example', company: { kind: 'company', name: 'Auréa Kozmetik Ticaret A.Ş.', number: '0265017991000011', address: null } },
   rules: {
     limit: { capMinor: 150_000, spentMinor: 22_400, currency: 'TRY', reached: false, renewsOn: '2027-02-01' }, price: { unitMinor: 5, currency: 'TRY' },
     quiet: { start: '21:00', end: '09:00', now: false }, often: { max: 3, windowHours: 168 }, timezone: 'Europe/Istanbul',

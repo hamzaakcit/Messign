@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addRateCard, checkEmailDomain, checkIys, disableChannelAccount, getDeliveryHealth, getEmailDomain, getIys, getSettings, issuesOf, problemsOf, recordReadinessItem,
-  setBudgetCap, setSendEnabled, setSenderName, updateGateSettings, type Channel, type EmailDomainCheck, type IysView, type TenantSettings,
+  setBudgetCap, setCompany, setReplyTo, setSendEnabled, setSenderName, updateGateSettings, type Channel, type Company, type EmailDomainCheck, type IysView, type TenantSettings,
 } from './settingsApi';
 import { attentionText } from './attentionText';
 import { STATE_KEY } from './state/useShopState';
+import { addressProblem, NUMBER, plainNumber } from './state/sender';
 import { useInFrame } from './shell/frameContext';
 import { ATTENTION_KEY, useAttention } from './useAttention';
 import { dkimText, dmarcText, spfText } from './emailDomainText';
@@ -79,6 +80,7 @@ export function SettingsSection(): JSX.Element {
       {!inFrame && <AttentionCard />}
       {!inFrame && <SendingCard s={s} />}
       <SenderCard s={s} />
+      {!inFrame && <WhoCard s={s} />}
       <ReadinessCard s={s} />
       <EmailDomainCard />
       <IysCard />
@@ -155,6 +157,44 @@ function SenderCard({ s }: { s: TenantSettings }): JSX.Element {
         {save.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
       </div>
       <SaveErrors error={save.error} />
+    </Card>
+  );
+}
+
+/** Where answers go and who an email is from (LW-08). In the new look these are rows of Settings (shell/SenderRows.tsx). */
+function WhoCard({ s }: { s: TenantSettings }): JSX.Element {
+  const [replyTo, setReply] = useState(s.replyTo ?? '');
+  const [kind, setKind] = useState<Company['kind']>(s.company?.kind ?? 'company');
+  const [name, setName] = useState(s.company?.name ?? '');
+  const [number, setNumber] = useState(s.company?.number ?? '');
+  const [address, setAddress] = useState(s.company?.address ?? '');
+  const reply = useSettingsSave(() => setReplyTo(replyTo.trim()));
+  const replyProblem = addressProblem(reply.error, replyTo);
+  const company = useSettingsSave(() => setCompany({ kind, name: name.trim(), number: plainNumber(number), address: address.trim() || null }));
+  return (
+    <Card title="Reply address and company" testId="settings-who">
+      <p className="text-xs text-app-muted">
+        Both are written at the bottom of every email. Live campaign emails are not sent without them. Messign writes what you enter and does not verify it.
+      </p>
+      <Field label="Reply address" hint="Where answers to your emails go. Choose an address that somebody reads.">
+        <TextInput value={replyTo} onChange={setReply} ariaLabel="Reply address" testId="reply-to" placeholder="hello@yourshop.com" />
+      </Field>
+      <div className="flex items-center gap-2">
+        <Button kind="primary" onClick={() => reply.mutate(undefined)} disabled={reply.isPending || replyTo.trim() === ''} testId="reply-save">Save</Button>
+        {reply.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
+      </div>
+      {replyProblem ? <p role="alert" className="text-sm text-red-600" data-testid="reply-problem">{replyProblem}</p> : <SaveErrors error={reply.error} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="You are"><Select value={kind} onChange={setKind} options={[{ value: 'company', label: 'A company, or a registered trader' }, { value: 'trader', label: 'A sole trader (esnaf)' }]} ariaLabel="You are" testId="company-kind" /></Field>
+        <Field label={kind === 'company' ? 'Company name' : 'Name and surname'} hint={kind === 'company' ? 'as registered (ticaret unvanı)' : undefined}><TextInput value={name} onChange={setName} ariaLabel="Company name" testId="company-name" /></Field>
+        <Field label={NUMBER[kind].label} hint={NUMBER[kind].wrong}><TextInput value={number} onChange={setNumber} ariaLabel="Company number" testId="company-number" /></Field>
+        <Field label="Address" hint="optional"><TextInput value={address} onChange={setAddress} ariaLabel="Company address" testId="company-address" /></Field>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button kind="primary" onClick={() => company.mutate(undefined)} disabled={company.isPending || name.trim() === '' || number.trim() === ''} testId="company-save">Save</Button>
+        {company.isSuccess && <span className="text-xs text-app-muted">Saved.</span>}
+      </div>
+      <SaveErrors error={company.error} />
     </Card>
   );
 }

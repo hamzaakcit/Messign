@@ -8,7 +8,7 @@ import type { Thresholds } from './thresholds.js';
 
 /** Gate denials that mean something is wrong with the setup, not with a customer. Any run of them is worth a look. */
 export const SYSTEMIC_DENIALS: ReadonlySet<string> = new Set([
-  'gate_error', 'gate_unavailable', 'sender_identity_mismatch', 'readiness_missing', 'account_inactive', 'account_mode_mismatch',
+  'gate_error', 'gate_unavailable', 'sender_identity_mismatch', 'company_missing', 'readiness_missing', 'account_inactive', 'account_mode_mismatch',
   'budget_exceeded', 'no_budget_cap', 'no_rate_card', 'currency_mismatch', 'content_template_invalid', 'sender_id_invalid',
 ]);
 

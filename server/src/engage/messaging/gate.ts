@@ -9,6 +9,7 @@ import type { JourneyDefinition } from '../journeys/definition.js';
 import { exitEventOn, type ExitSubject } from '../journeys/exitEvents.js';
 import { describeError, logError } from '../log.js';
 import { sanitizeDisplayName } from './sesAdapter.js';
+import { saysWhoSentIt } from './senderDetails.js';
 
 /**
  * The send gate (WP-11, ADR-004). `evaluateGate` is the only writer of engage.send_decisions (a test enforces it),
@@ -18,7 +19,8 @@ import { sanitizeDisplayName } from './sesAdapter.js';
  * Rule order (ADR-004 item 4, plus expiry and the sandbox allow-list):
  *   SEND_MODE off -> hold (no row)           tenant send_enabled false -> hold (no row)
  *   live email whose DNS records are gone (and nothing else is missing) -> hold (no row): it waits until they are back (ADR-065)
- *   the automation it belongs to is over or was stopped (ADR-066) -> expiry -> account active and mode-compatible -> readiness (live only) -> recipient -> allow-list (sandbox only)
+ *   the automation it belongs to is over or was stopped (ADR-066) -> expiry -> account active and mode-compatible -> readiness (live only)
+ *   -> a campaign email says who sent it and how to reach them (live only, ADR-067) -> recipient -> allow-list (sandbox only)
  *   -> suppression -> consent (marketing) -> quiet hours (marketing, defers) -> frequency cap (marketing)
  *   -> rate card + monthly budget -> content checks -> WhatsApp template (approved at Meta, category, mapping; WP-40a)
  *   -> WhatsApp account pacing (distinct recipients in 24 hours, defers; WP-40a)
@@ -342,6 +344,8 @@ async function evaluateIn(c: PoolClient, orgId: string, messageId: string, mode:
   if (m.channel === 'email' && senderIdentityMismatch(acct?.config?.from_name, settings.sender_name)) {
     reasons.push({ rule: 'sender', code: 'sender_identity_mismatch' });
   }
+  // Who it is from, and how to reach them, belong in every campaign email to a real customer (ADR-067).
+  if (mode === 'live' && marketing && m.channel === 'email' && !m.content.render_error && !saysWhoSentIt(m.content)) reasons.push({ rule: 'sender', code: 'company_missing' });
 
   let pacingRetry: Date | null = null;
   if (m.channel === 'whatsapp' && typeof m.content.template === 'string' && !m.content.render_error) {

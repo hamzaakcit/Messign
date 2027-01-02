@@ -1,21 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, Gauge, Moon, Repeat, type LucideIcon } from 'lucide-react';
-import { setBudgetCap, updateGateSettings, type ShopState, type TenantSettings } from '../settingsApi';
+import { useRef, useState } from 'react';
+import { Gauge, Moon, Repeat } from 'lucide-react';
+import { setBudgetCap, updateGateSettings } from '../settingsApi';
 import {
   amount, city, emailsFor, hourChoices, left, limitProblem, limitText, nextMonth, oftenChoices, oftenText, oftenWords, parseAmount, quietText,
 } from '../state/rules';
-import { STATE_KEY } from '../state/useShopState';
-import { LwButton } from './parts';
+import { Frame, Rule, useRuleSave, Wrong, type FormProps, type RowProps } from './RuleRow';
 
-/**
- * The three rules of every email as rows of Settings (LW-07). A row says the rule in one line; an admin opens it, changes it and
- * is back at the same row. One is open at a time. The server checks every value again, and the send gate applies it.
- */
-export type RuleId = 'limit' | 'quiet' | 'often';
-
-interface RowProps { s: ShopState; isAdmin: boolean; open: RuleId | null; setOpen: (id: RuleId | null) => void; onSaved: (said: string) => void }
-
+/** The three rules of every email as rows of Settings (LW-07). The server checks every value again, and the send gate applies it. */
 export function RuleRows(p: RowProps): JSX.Element {
   const { rules } = p.s;
   return (
@@ -24,74 +15,6 @@ export function RuleRows(p: RowProps): JSX.Element {
       <Rule {...p} id="quiet" icon={Moon} title="Quiet at night" text={quietText(rules)} form={QuietForm} />
       <Rule {...p} id="often" icon={Repeat} title="How often" text={oftenText(rules)} form={OftenForm} />
     </>
-  );
-}
-
-interface FormProps { s: ShopState; done: (said: string) => void; cancel: () => void }
-
-function Rule({ s, isAdmin, open, setOpen, onSaved, id, icon: Icon, title, text, tag = 'Change', red = false, form: Form }: RowProps & {
-  id: RuleId; icon: LucideIcon; title: string; text: string; tag?: string; red?: boolean; form: (p: FormProps) => JSX.Element;
-}): JSX.Element {
-  const button = useRef<HTMLButtonElement>(null);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!saved) return undefined;
-    const t = setTimeout(() => setSaved(false), 4000);
-    return () => clearTimeout(t);
-  }, [saved]);
-  const isOpen = isAdmin && open === id;
-  /** Back at the row, where the new rule can be read. */
-  const back = (): void => { setOpen(null); button.current?.focus(); };
-  const line = (
-    <>
-      <span className="lw-set-icon" aria-hidden><Icon size={22} strokeWidth={1.8} /></span>
-      <span><b>{title}</b><small>{text}</small></span>
-    </>
-  );
-  return (
-    <li className={red ? 'lw-set-red' : undefined} data-testid={`rule-${id}`}>
-      {isAdmin ? (
-        <button ref={button} type="button" className="lw-set lw-rule" aria-expanded={isOpen} aria-controls={isOpen ? `rule-${id}-form` : undefined}
-          onClick={() => { setSaved(false); setOpen(isOpen ? null : id); }} data-testid={`rule-${id}-open`}>
-          {line}
-          <span className={`lw-rule-tag ${saved ? 'lw-rule-saved' : ''}`}>{saved ? <><Check size={17} strokeWidth={2.4} aria-hidden />Saved</> : isOpen ? '' : tag}<ChevronDown size={20} aria-hidden /></span>
-        </button>
-      ) : <div className="lw-set">{line}</div>}
-      {isOpen && (
-        <div id={`rule-${id}-form`} className="lw-rule-form">
-          <Form s={s} cancel={back} done={(said) => { setSaved(true); back(); onSaved(said); }} />
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** Saves, waits until the page shows the new rule, and then closes the row. */
-function useRuleSave<A>(run: (input: A) => Promise<TenantSettings>, done: () => void) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: async (settings) => {
-      qc.setQueryData(['engage', 'settings'], settings);
-      await qc.invalidateQueries({ queryKey: STATE_KEY });
-      done();
-    },
-  });
-}
-
-function Frame({ children, problem, failed, busy, save, cancel, onSubmit }: {
-  children: ReactNode; problem?: string | null; failed: boolean; busy: boolean; save: string; cancel: () => void; onSubmit: () => void;
-}): JSX.Element {
-  const submit = (e: FormEvent): void => { e.preventDefault(); if (!busy) onSubmit(); };
-  return (
-    <form onSubmit={submit} noValidate>
-      {children}
-      {(problem || failed) && <p role="alert" id="rule-problem" className="lw-problem" data-testid="rule-problem">{problem ?? 'That did not work, so nothing has changed. Try again.'}</p>}
-      <div className="lw-rule-do">
-        <LwButton kind="main" type="submit" disabled={busy} testId="rule-save">{busy ? 'Saving…' : save}</LwButton>
-        <LwButton onClick={cancel} disabled={busy} testId="rule-cancel">Cancel</LwButton>
-      </div>
-    </form>
   );
 }
 
@@ -109,7 +32,7 @@ function LimitForm({ s, done, cancel }: FormProps): JSX.Element {
   const rest = limit ? left(limit) : 0;
   const restEmails = limit ? emailsFor(rest, price, limit.currency) : null;
   return (
-    <Frame save="Save the limit" problem={problem} failed={save.isError} busy={save.isPending} cancel={cancel}
+    <Frame save="Save the limit" failed={save.isError && !problem} busy={save.isPending} cancel={cancel}
       onSubmit={() => {
         const wrong = limitProblem(minor, currency, s.rules);
         setProblem(wrong);
@@ -131,6 +54,7 @@ function LimitForm({ s, done, cancel }: FormProps): JSX.Element {
           onChange={(e) => { setTyped(e.target.value); setProblem(null); }} />
         <span aria-hidden>{unit}</span>
       </div>
+      {problem && <Wrong>{problem}</Wrong>}
       <p className="lw-hint lw-rule-is" id="rule-limit-is" aria-live="polite" data-testid="limit-is">
         {minor ? `${amount(minor, currency)} a month.${emails ? ` That is about ${emails} emails.` : ''}` : ' '}
       </p>

@@ -76,6 +76,7 @@ describe.skipIf(!adminUrl)('onboarding checklist, followed through the API (real
     expect((await mk(withAccount)).status).toBe(201);
     add(await codesOf(withAccount.org, 'sandbox')); // two active email accounts
 
+    seen.add('company_missing'); // the same, in engageSenderDetails.integration.test.ts
     seen.add('sender_identity_mismatch'); // the gate's own code, proven end to end in engageSenderName.integration.test.ts
     expect([...seen].sort()).toEqual([...documented].sort());
   });
@@ -97,6 +98,13 @@ describe.skipIf(!adminUrl)('onboarding checklist, followed through the API (real
     expect(acct.status).toBe(201);
     for (const category of ['marketing', 'transactional']) expect((await api('/settings/rate-cards', 'POST', { channel: 'email', category, unitCostMinor: 1, currency: 'TRY' })).status).toBe(201);
     expect((await api('/settings/budget-caps/email', 'PUT', { monthlyCapMinor: 100_000, currency: 'TRY' })).status).toBe(200);
+    expect(await problems()).toEqual(['tenant_send_disabled', 'no_company', 'no_reply_address', 'readiness_missing']);
+    // Step 3a. Whether the address can get email is asked of DNS, which this test does without.
+    const D = await import('../../engage/settings/senderDetails.js');
+    const dns = D.senderDetailsDeps.resolver;
+    D.senderDetailsDeps.resolver = { resolveMx: async () => [{ exchange: 'mx.shop.example' }], resolve4: async () => [], resolve6: async () => [] };
+    try { expect((await api('/settings/reply', 'PUT', { replyTo: 'merhaba@shop.example' })).status).toBe(200); } finally { D.senderDetailsDeps.resolver = dns; }
+    expect((await api('/settings/company', 'PUT', { company: { kind: 'company', name: 'Kitap Evi A.Ş.', number: '0265017991000011', address: null } })).status).toBe(200);
     expect(await problems()).toEqual(['tenant_send_disabled', 'readiness_missing']);
 
     // Section A: the items the gate requires for email. The domain item cannot be typed in (the API refuses it); the DNS check sets it,

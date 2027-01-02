@@ -5,6 +5,7 @@ import {
   addRateCard, GateConfigError, setBudgetCap, updateGateSettings, type RateCardInput,
 } from '../messaging/gateConfig.js';
 import { CHANNELS, listAccounts, type AccountMeta, type Channel } from '../credentials.js';
+import { SENDER_DETAILS_COLS, senderDetailsOf, type Company, type SenderDetailsRow } from '../messaging/senderDetails.js';
 import { logInfo } from '../log.js';
 
 /**
@@ -34,6 +35,9 @@ export interface TenantSettingsView {
   sendEnabled: boolean;
   /** The name customers know the shop by; {{sender_name}} in a template is filled from it. Null until a tenant sets it. */
   senderName: string | null;
+  /** Where answers go, and who an email is from (LW-08). */
+  replyTo: string | null;
+  company: Company | null;
   timezone: string;
   quietHours: QuietHours | null;
   frequencyCap: { max: number; windowHours: number };
@@ -66,8 +70,8 @@ export async function getTenantSettings(orgId: string): Promise<TenantSettingsVi
     const s = (await c.query<{
       send_enabled: boolean; sender_name: string | null; timezone: string; quiet_hours_start: string | null; quiet_hours_end: string | null;
       frequency_cap_max: number; frequency_cap_window_hours: number;
-    }>(`SELECT send_enabled, sender_name, timezone, quiet_hours_start::text, quiet_hours_end::text, frequency_cap_max, frequency_cap_window_hours
-          FROM engage.tenant_settings WHERE organization_id = $1`, [orgId])).rows[0];
+    } & SenderDetailsRow>(`SELECT send_enabled, sender_name, timezone, quiet_hours_start::text, quiet_hours_end::text, frequency_cap_max, frequency_cap_window_hours, ${SENDER_DETAILS_COLS}
+          FROM engage.tenant_settings s WHERE organization_id = $1`, [orgId])).rows[0];
     if (!s) throw new SettingsNotFoundError('Tenant settings not found');
     const readiness = await readinessOn(c, orgId, currentSendMode());
     const items = (await c.query<{ channel: Channel; item: string; value: string; evidence_url: string | null; recorded_at: string }>(
@@ -82,6 +86,7 @@ export async function getTenantSettings(orgId: string): Promise<TenantSettingsVi
     return {
       sendEnabled: s.send_enabled,
       senderName: s.sender_name,
+      ...senderDetailsOf(s),
       timezone: s.timezone,
       quietHours: s.quiet_hours_start && s.quiet_hours_end ? { start: hhmm(s.quiet_hours_start)!, end: hhmm(s.quiet_hours_end)! } : null,
       frequencyCap: { max: s.frequency_cap_max, windowHours: s.frequency_cap_window_hours },

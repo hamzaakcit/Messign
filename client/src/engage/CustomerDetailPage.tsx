@@ -25,6 +25,7 @@ const DECISION_TEXT: Record<string, string> = {
   account_mode_mismatch: 'account mode does not match the send mode',
   account_inactive: 'sending account disabled',
   sender_identity_mismatch: 'From name differs from the sender name in Settings',
+  company_missing: 'company details or reply address missing in the email',
   no_rate_card: 'no price set for this channel',
   no_budget_cap: 'no monthly budget set',
   currency_mismatch: 'price and budget currencies differ',

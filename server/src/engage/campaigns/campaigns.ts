@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { withEngageTenant } from '../db.js';
 import { currentSendMode, EMAIL_DOMAIN_CHECK_MAX_AGE_DAYS, EMAIL_DOMAIN_ITEM, REQUIRED_READINESS, type SendMode } from '../messaging/gate.js';
+import { SENDER_DETAILS_COLS, senderDetailsOf, type SenderDetailsRow } from '../messaging/senderDetails.js';
 import { audienceOf, type CampaignChannel } from './enrollment.js';
 import { unsubscribeConfigProblems } from '../unsubscribe.js';
 import type { JourneyDefinition } from '../journeys/definition.js';
@@ -78,6 +79,12 @@ export async function readinessOn(c: Tx, orgId: string, mode: SendMode, channel:
   // A WhatsApp template carries no link: the customer stops with a reply or WhatsApp's own option.
   const links = channel === 'email' ? unsubscribeConfigProblems() : [];
   if (links.length) problems.push({ code: 'public_links_missing', message: `Unsubscribe links cannot be built: ${links.join('; ')}.` });
+  // The gate refuses a live campaign email that does not say who sent it and how to reach them (ADR-067).
+  if (mode === 'live' && channel === 'email') {
+    const d = senderDetailsOf((await c.query<SenderDetailsRow>(`SELECT ${SENDER_DETAILS_COLS} FROM engage.tenant_settings s WHERE s.organization_id = $1`, [orgId])).rows[0]);
+    if (!d.company) problems.push({ code: 'no_company', message: 'The company details that stand at the bottom of every email are not set.' });
+    if (!d.replyTo) problems.push({ code: 'no_reply_address', message: 'The address that answers to an email go to is not set.' });
+  }
   if (mode === 'live') {
     const have = new Set((await c.query<{ item: string }>(
       `SELECT item FROM engage.tenant_readiness WHERE organization_id = $1 AND channel = $4

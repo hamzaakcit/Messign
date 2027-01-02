@@ -6,10 +6,16 @@ export type Channel = 'email' | 'sms' | 'whatsapp';
 
 export interface ReadinessProblem { code: string; message: string }
 
+/** `company`: in the trade registry, with a MERSIS number of 16 digits. `trader`: a sole trader, with a tax (10) or T.C. identity (11) number. */
+export interface Company { kind: 'company' | 'trader'; name: string; number: string; address: string | null }
+
 export interface TenantSettings {
   sendEnabled: boolean;
   /** The name customers know the shop by. {{sender_name}} in a template or a draft is filled from it. */
   senderName: string | null;
+  /** Where answers go, and who an email is from: both stand at the bottom of every email (LW-08). */
+  replyTo: string | null;
+  company: Company | null;
   timezone: string;
   quietHours: { start: string; end: string } | null;
   frequencyCap: { max: number; windowHours: number };
@@ -34,6 +40,12 @@ export const getSettings = (): Promise<TenantSettings> => fetchAPI<TenantSetting
 
 export const setSenderName = (senderName: string | null): Promise<TenantSettings> =>
   fetchAPI<TenantSettings>('/engage/settings/sender', { method: 'PUT', body: JSON.stringify({ senderName }) });
+
+export const setReplyTo = (replyTo: string): Promise<TenantSettings> =>
+  fetchAPI<TenantSettings>('/engage/settings/reply', { method: 'PUT', body: JSON.stringify({ replyTo }) });
+
+export const setCompany = (company: Company): Promise<TenantSettings> =>
+  fetchAPI<TenantSettings>('/engage/settings/company', { method: 'PUT', body: JSON.stringify({ company }) });
 
 export const setSendEnabled = (enabled: boolean): Promise<TenantSettings> =>
   fetchAPI<TenantSettings>('/engage/settings/send-enabled', { method: 'PUT', body: JSON.stringify({ enabled }) });
@@ -86,6 +98,7 @@ export interface ShopState {
   missing: Array<ReadinessProblem & { items?: string[] }>;
   waiting: { email: number; other: number };
   whatsapp: boolean;
+  sender: { replyTo: string | null; company: Company | null };
   /** The rules every email follows (LW-07). Money in minor units. */
   rules: {
     /** `reached`: the next campaign email does not fit any more. `renewsOn`: the first day of the next month, "2027-02-01". */
@@ -108,11 +121,11 @@ export interface ShopState {
     iys: { state: ConnectionState; lastPullAt: string | null; data: Record<string, unknown> | null };
   };
 }
-/** A release reaches the website minutes before the server, so the answer may still be without the rules. Then it counts as not reached, and is asked again. */
+/** A release reaches the website minutes before the server, so the answer may still be without its newest parts. Then it counts as not reached, and is asked again. */
 export const getShopState = async (): Promise<ShopState> => {
-  const s = await fetchAPI<Omit<ShopState, 'rules'> & Partial<Pick<ShopState, 'rules'>>>('/engage/settings/state');
-  if (!s.rules) throw new Error('The server does not know the rules yet.');
-  return { ...s, rules: s.rules };
+  const s = await fetchAPI<Omit<ShopState, 'rules' | 'sender'> & Partial<Pick<ShopState, 'rules' | 'sender'>>>('/engage/settings/state');
+  if (!s.rules || !s.sender) throw new Error('The server is one release behind.');
+  return { ...s, rules: s.rules, sender: s.sender };
 };
 
 /** What needs an admin's attention (the email domain lost by the scheduled re-check, the İYS sync late or stale). */

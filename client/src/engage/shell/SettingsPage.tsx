@@ -9,7 +9,9 @@ import { useAttention } from '../useAttention';
 import { AccountPage } from './AccountPage';
 import { CONNECTION_ICON, ConnectionPanel, STATE_ICON } from './ConnectionPanel';
 import { LwButton } from './parts';
-import { RuleRows, type RuleId } from './RuleRows';
+import { RuleRows } from './RuleRows';
+import type { RowProps, RuleId } from './RuleRow';
+import { SenderRows } from './SenderRows';
 import { SendingDialog, type SendingChange } from './SendingDialog';
 import './people.css';
 import './addCustomers.css';
@@ -17,7 +19,7 @@ import './settings.css';
 
 /**
  * Settings of the new look: the state of the shop in one sentence and its four connections (LW-06), the three rules of every
- * email (LW-07), and the button that stops all emails. What has no row yet is on a page behind this one.
+ * email (LW-07), where answers go and who an email is from (LW-08), and the button that stops all emails. What has no row yet is on a page behind this one.
  */
 export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab) => void }): JSX.Element {
   const query = useShopState(true);
@@ -26,19 +28,20 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
   const [change, setChange] = useState<SendingChange | null>(null);
   const [said, setSaid] = useState('');
   const [rule, setRule] = useState<RuleId | null>(null);
-  /** The sentence above sends somebody to the limit: the field is then in sight and ready to type in. */
-  const [toLimit, setToLimit] = useState(0);
+  /** The sentence above sends somebody to a row: its first field is then in sight and ready to type in. */
+  const [sentTo, setSentTo] = useState<{ id: RuleId } | null>(null);
   useEffect(() => {
-    if (!toLimit) return;
-    const field = document.getElementById('rule-limit');
+    if (!sentTo) return;
+    const field = document.getElementById(`rule-${sentTo.id}`);
     field?.closest('li')?.scrollIntoView({ block: 'center' });
     field?.focus({ preventScroll: true });
-  }, [toLimit]);
+  }, [sentTo]);
   const s = query.data;
+  const rows = (state: ShopState): RowProps => ({ s: state, isAdmin, open: rule, setOpen: setRule, onSaved: setSaid });
   const sentence = s && sentenceOf(s, others.filter((o) => o.severity === 'critical').length);
   const act = (a: NonNullable<Sentence['action']>): void => {
     if (a.do === 'rules') go('settings-rules');
-    else if (a.do === 'limit') { setRule('limit'); setToLimit((n) => n + 1); }
+    else if (a.do === 'limit' || a.do === 'reply' || a.do === 'company') { setRule(a.do); setSentTo({ id: a.do }); }
     else if (a.do === 'let-go' || a.do === 'turn-on') setChange(a.do);
     else setOpen(a.do);
   };
@@ -62,7 +65,7 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
       )}
       {(isAdmin || s) && (
         <Part id="emails" title="Emails" text="These rules hold for every email, whoever makes it.">
-          {s ? <RuleRows s={s} isAdmin={isAdmin} open={rule} setOpen={setRule} onSaved={setSaid} /> : !query.isError && <li className="lw-rules-wait" aria-hidden />}
+          {s ? <><RuleRows {...rows(s)} /><SenderRows {...rows(s)} /></> : !query.isError && <li className="lw-rules-wait" aria-hidden />}
           {isAdmin && <Row icon={SlidersHorizontal} title="More settings" text="Sender name, prices, time zone, and what your Messign contact sets up" onOpen={() => go('settings-rules')} testId="settings-rules" />}
           {isAdmin && s?.sending === 'on' && (
             <li>

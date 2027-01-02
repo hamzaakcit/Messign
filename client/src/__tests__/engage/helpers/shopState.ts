@@ -5,6 +5,7 @@ export const NOW = new Date(2026, 11, 31, 10, 0);
 export const at = (day: number, hour: number, minute = 0, month = 11): string => new Date(2026, month, day, hour, minute).toISOString();
 export const GOOD: ShopState = {
   sending: 'on', stopped: null, sendMode: 'live', missing: [], waiting: { email: 0, other: 0 }, whatsapp: false,
+  sender: { replyTo: 'hello@shop.example', company: { kind: 'company', name: 'Shop Ticaret A.Ş.', number: '0265017991000011', address: null } },
   rules: {
     limit: { capMinor: 150_000, spentMinor: 22_400, currency: 'TRY', reached: false, renewsOn: '2027-01-01' }, price: { unitMinor: 5, currency: 'TRY' },
     quiet: { start: '21:00', end: '09:00', now: false }, often: { max: 3, windowHours: 168 }, timezone: 'Europe/Istanbul',

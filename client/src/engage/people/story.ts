@@ -27,6 +27,7 @@ const WHY: Record<string, string> = {
   budget_exceeded: 'Your spending limit for the month was reached',
   not_allowlisted: 'Sending was in test mode, and this address was not on the test list',
   sender_identity_mismatch: 'Your sender name was not the same everywhere',
+  company_missing: 'It did not say which company it was from, or how to reach you',
   gate_error: 'The checks before sending did not work, so it was held back',
   template_not_approved: 'WhatsApp had not approved this message',
   template_status_unknown: 'WhatsApp did not know this message',
