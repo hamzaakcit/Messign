@@ -134,10 +134,29 @@ export interface ShopPeople {
   people: ShopPerson[];
   /** False: no such email can leave yet, so the page must not promise one. */
   canWrite: boolean;
+  /** An admin adds and removes people here (LW-10). Missing: a server from before. */
+  manage?: boolean;
+  /** Who was invited and has not joined yet; only an admin gets them. */
+  invitations?: OpenInvitation[];
 }
+export type TeamRole = ShopPerson['role'];
+export interface OpenInvitation { id: string; email: string; role: TeamRole; invitedAt: string; expiresAt: string; over: boolean }
+/** The one answer that holds the secret of a link. Nothing else ever shows it again. */
+export interface InvitationLink { id: string; email: string; token: string; expiresAt: string; mailed: boolean }
+export interface Invited { link: InvitationLink; people: ShopPeople }
 export const getPeople = (): Promise<ShopPeople> => fetchAPI<ShopPeople>('/engage/settings/people');
 export const setAlerts = (id: string, on: boolean): Promise<ShopPeople> =>
   fetchAPI<ShopPeople>(`/engage/settings/people/${encodeURIComponent(id)}/alerts`, { method: 'PUT', body: JSON.stringify({ on }) });
+
+/** Adding people, their role, and removing them (LW-10). Mirrors server/src/engage/settings/team.ts. */
+const PEOPLE = '/engage/settings/people';
+const PERSON = (id: string): string => `${PEOPLE}/${encodeURIComponent(id)}`;
+const INVITATION = (id: string): string => `${PEOPLE}/invitations/${encodeURIComponent(id)}`;
+export const invitePerson = (email: string, role: TeamRole): Promise<Invited> => fetchAPI<Invited>(`${PEOPLE}/invitations`, { method: 'POST', body: JSON.stringify({ email, role }) });
+export const inviteAgain = (id: string): Promise<Invited> => fetchAPI<Invited>(`${INVITATION(id)}/again`, { method: 'POST' });
+export const takeInvitationBack = (id: string): Promise<ShopPeople> => fetchAPI<ShopPeople>(INVITATION(id), { method: 'DELETE' });
+export const changePerson = (id: string, change: { role: TeamRole; alerts?: boolean }): Promise<ShopPeople> => fetchAPI<ShopPeople>(PERSON(id), { method: 'PUT', body: JSON.stringify(change) });
+export const removePerson = (id: string): Promise<ShopPeople> => fetchAPI<ShopPeople>(PERSON(id), { method: 'DELETE' });
 
 /** What changed, and who did it (LW-09). Mirrors server/src/engage/settings/records.ts; the words are in state/records.ts. */
 export type RecordKind = 'changes' | 'signins';

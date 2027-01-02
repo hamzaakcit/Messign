@@ -129,6 +129,7 @@ for (const [width, height] of [[1024, 768], [390, 844], [320, 640]] as const) {
     await expect(page.getByTestId('group-count')).toContainText('get your emails');
     await page.getByTestId('group-when').selectOption('-365');
     await page.getByTestId('group-spent').selectOption('10000');
+    await expect(page.getByTestId('group-count'), 'the number is pale only while it is counted again').not.toHaveClass(/lw-size-old/);
     await checkFits(page, 'make a group');
     await shot(page, `groups-${width}-make`);
     await checkAccess(page, '.lw-dialog');

@@ -33,7 +33,7 @@ describe('Messign on messign.com', () => {
     expect(document.querySelectorAll('#messign-loader')).toHaveLength(1);
   });
 
-  it.each(['/login', '/signup', '/u/token', '/dashboard', '/marketing', '/admin'])('stays off %s', (path) => {
+  it.each(['/login', '/signup', '/join', '/u/token', '/dashboard', '/marketing', '/admin'])('stays off %s', (path) => {
     open(path, 'mpk_test');
     expect(isMessignPage(path)).toBe(false);
     expect(document.getElementById('messign-loader')).toBeNull();

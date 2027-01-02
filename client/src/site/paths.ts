@@ -25,6 +25,7 @@ const EXACT = new Set([
   '/company',
   '/contact',
   '/signup',
+  '/join',
 ]);
 
 /** Public address spaces that show the not-found page. They render without the dev sign-in screen as well. */
@@ -32,7 +33,7 @@ const PUBLIC_PREFIXES = ['/engage', '/developers', '/company', '/contact', '/inf
 
 /**
  * Routes that must render during local auto-login instead of the sign-in screen.
- * Includes the marketing site, the sign-up notice, and the public unsubscribe link. A locale segment, published or
+ * Includes the marketing site, the sign-up notice, the public unsubscribe link and the page of an invitation. A locale segment, published or
  * planned, is part of the public address space, so the check applies to the path after it.
  */
 export function skipsDevLoginScreen(pathname: string): boolean {

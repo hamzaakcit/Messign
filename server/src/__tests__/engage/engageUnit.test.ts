@@ -104,7 +104,7 @@ describe('requireEngageUser (no fallback organization)', () => {
     expect(r.status).toHaveBeenCalledWith(403);
     expect(n).not.toHaveBeenCalled();
   });
-  it('403 for a non-engage organization and for an unprovisioned user', async () => {
+  it('403 for a non-engage organization, and 401 for a user who is not there (any more), so that the browser signs them out', async () => {
     poolQuery.mockResolvedValueOnce({ rows: [userRow({ org_product: 'workspace' })] });
     const r = res(); const n = vi.fn() as NextFunction;
     await requireEngageUser(req({ userId: 'au1', jwtOrganizationId: ORG_A }), r, n);
@@ -112,7 +112,7 @@ describe('requireEngageUser (no fallback organization)', () => {
     poolQuery.mockResolvedValueOnce({ rows: [] });
     const r2 = res();
     await requireEngageUser(req({ userId: 'au1', jwtOrganizationId: ORG_A }), r2, n);
-    expect(r2.status).toHaveBeenCalledWith(403);
+    expect(r2.status).toHaveBeenCalledWith(401);
     expect(n).not.toHaveBeenCalled();
   });
   it('allows the platform organization once its product is all (ADR-016); any other product is refused', async () => {

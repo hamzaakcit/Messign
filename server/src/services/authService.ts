@@ -381,7 +381,8 @@ export async function login(
   });
 
   const [, badges] = await Promise.all([
-    ensureReimbursementUserForAuth(authUserId, user.email, user.name).catch((e) => {
+    // Never for a shop's account: somebody removed from the shop at this moment would be written into the default organization.
+    org.isEngage ? undefined : ensureReimbursementUserForAuth(authUserId, user.email, user.name).catch((e) => {
       console.warn('[authService.login] ensureReimbursementUserForAuth:', e);
     }),
     getBadgesForUser(user.id),

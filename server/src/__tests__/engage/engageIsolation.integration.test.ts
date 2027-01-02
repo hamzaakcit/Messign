@@ -88,6 +88,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
           WHERE p.prosecdef AND has_function_privilege('messign_engage', p.oid, 'EXECUTE') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
           ORDER BY 1`);
       expect(r.rows).toEqual([
+        { proname: 'account_exists', result: 'boolean' }, // migration 187: whether an address signs in somewhere; an admin's invitation asks, thirty an hour
         { proname: 'audit_append', result: 'bigint' }, // migration 158: checks the caller's tenant matches p_org (or has none, an operator) before appending
         { proname: 'claim_message', result: 'boolean' }, // claims one message of the given tenant
         { proname: 'drop_old_website_events', result: 'text' }, // migration 183: drops a month of website events that is older than 401 days, returns its name
@@ -103,15 +104,20 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'ensure_event_partition', result: 'void' }, // migration 114: creates event partitions only
         { proname: 'ensure_website_event_partition', result: 'void' }, // migration 148: creates website_events partitions only
         { proname: 'erase_profile', result: 'jsonb' }, // migration 170: deletes one customer's data in the current tenant, returns counts
+        { proname: 'invitation_of', result: 'TABLE(shop text, email text, role text, invited_by text)' }, // migration 187: one invitation, only for the hash of its secret
         { proname: 'iys_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 134: ids only
+        { proname: 'join_shop', result: 'TABLE(outcome text, sign_in_with text)' }, // migration 187: uses one invitation up, only for the hash of its secret
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only
         { proname: 'organization_name', result: 'text' }, // migration 186: the name of the current tenant
         { proname: 'pending_trigger_work', result: 'TABLE(organization_id uuid, outbox_id bigint)' }, // migration 121: ids only
         { proname: 'prune_event_keys', result: 'integer' }, // migration 183: deletes keys written 410 days ago, returns how many
+        { proname: 'prune_team', result: 'integer' }, // migration 187: old invitations and the names of people who left, returns how many
         { proname: 'prune_trigger_outbox', result: 'TABLE(last_id bigint, removed integer, more boolean)' }, // migration 183: deletes triggers handled a week ago, returns how many
         { proname: 'publish_website_consent_policy', result: 'integer' }, // migration 145: one draft of the current tenant
+        { proname: 'remove_person', result: 'text' }, // migration 187: one person of the current tenant, never the one who asks, asked by an admin of it
         { proname: 'set_app_tenant', result: 'void' }, // legacy baseline: sets a setting, reads nothing
+        { proname: 'set_person_role', result: 'text' }, // migration 187: one person of the current tenant, asked by an admin of it, who cannot be the last one to go
         { proname: 'team_members', result: 'TABLE(user_id uuid, full_name text, email text, role text, can_sign_in boolean)' }, // migration 186: the users of the current tenant only
         { proname: 'visitor_retention_work', result: 'TABLE(organization_id uuid)' }, // migration 142: ids only
         { proname: 'website_events_rollup_work', result: 'TABLE(organization_id uuid)' }, // migration 149: ids only
@@ -128,6 +134,10 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       expect(r.rows).toEqual([]);
     });
   });
+
+  /** Only a function of the database writes these (migration 187), so the role is stopped before row-level security is asked. */
+  const WRITTEN_BY_FUNCTIONS = new Set(['former_people']);
+  const refused = (table: string): RegExp => (WRITTEN_BY_FUNCTIONS.has(table) ? /permission denied/ : /row-level security|audit entry (outside the current tenant|without a tenant)/);
 
   describe('test 1: cross-tenant access, per table', () => {
     it('for every engage table, A cannot read, update, delete, move or insert B rows', async () => {
@@ -153,7 +163,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         await expect(f.engage.withEngageTenant(A, (c) =>
           c.query(`UPDATE engage.${table} SET organization_id = $1 WHERE organization_id = $2`, [B, A]),
         ), `${table} move A row to B`).rejects.toThrow(/row-level security|permission denied/);
-        await expect(f.engage.withEngageTenant(A, async (c) => SEEDERS[table]!(c, C)), `${table} insert for another org`).rejects.toThrow(/row-level security|audit entry (outside the current tenant|without a tenant)/);
+        await expect(f.engage.withEngageTenant(A, async (c) => SEEDERS[table]!(c, C)), `${table} insert for another org`).rejects.toThrow(refused(table));
         const bRows = await f.admin.query(`SELECT count(*)::int AS n FROM engage.${table} WHERE organization_id = $1`, [B]);
         expect(bRows.rows[0].n, `${table} B rows intact`).toBeGreaterThan(0);
       }
@@ -167,7 +177,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         expect((await pool.query(`SELECT 1 FROM engage.${table}`)).rowCount, table).toBe(0);
         const client = await pool.connect();
         try {
-          await expect(SEEDERS[table]!(client, f.A.organization.id), `${table} write without tenant`).rejects.toThrow(/row-level security|audit entry (outside the current tenant|without a tenant)/);
+          await expect(SEEDERS[table]!(client, f.A.organization.id), `${table} write without tenant`).rejects.toThrow(refused(table));
         } finally { client.release(); }
       }
     });
@@ -311,6 +321,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       // CORS is not that check.
       const { requireWebhookAccount } = await import('../../engage/webhookRoutes.js');
       const { requireUnsubscribeToken } = await import('../../engage/unsubscribeRoutes.js');
+      const { requireInvitationLink } = await import('../../engage/joinRoutes.js');
       const { handleWebsiteResolve } = await import('../../engage/website/resolve.js');
       const { handleWebsiteVisitor } = await import('../../engage/website/visitors.js');
       const { handleWebsiteConsent, handleWebsiteConsentPolicy } = await import('../../engage/website/consent.js');
@@ -322,6 +333,8 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         const ok = guards.includes(r.first as never)
           || (r.first === requireWebhookAccount && r.path === '(nested)/:accountId')
           || (r.first === requireUnsubscribeToken && r.path === '(nested)/:token')
+          // Joining a shop (LW-10): the secret of the invitation, in the body. The two /join routes only.
+          || (r.first === requireInvitationLink && ['(nested)/', '(nested)/look'].includes(r.path))
           || (r.first === handleWebsiteResolve && r.path === '(nested)/resolve')
           || (r.first === handleWebsiteVisitor && r.path === '(nested)/visitors')
           || (r.first === handleWebsiteConsentPolicy && r.path === '(nested)/consent/policy')
@@ -349,6 +362,7 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
       }
       expect(found.filter((r) => r.first === requireWebhookAccount)).toHaveLength(2); // POST (signed delivery) and GET (handshake)
       expect(found.filter((r) => r.first === requireUnsubscribeToken)).toHaveLength(2); // GET and POST
+      expect(found.filter((r) => r.first === requireInvitationLink)).toHaveLength(2); // look and join
       expect(found.filter((r) => r.first === handleWebsiteResolve)).toHaveLength(1);
       expect(found.filter((r) => r.first === handleWebsiteVisitor)).toHaveLength(1);
       expect(found.filter((r) => r.first === handleWebsiteEvents)).toHaveLength(1);

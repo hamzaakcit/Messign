@@ -34,7 +34,7 @@ export function publicResponse(pathname: string): PublicResponse {
     return { kind: 'page', id: 'home', locale: RELEASE_SOURCE, canonical: releasePath('/', RELEASE_SOURCE), source: 'neutral' };
   }
   const [, first = '', ...rest] = rawPath.split('/');
-  if (['api', 'sdk', 'u', 'login', 'signup', 'uploads', 'socket.io', 'assets'].includes(first.toLowerCase())) {
+  if (['api', 'sdk', 'u', 'login', 'signup', 'join', 'uploads', 'socket.io', 'assets'].includes(first.toLowerCase())) {
     return { kind: 'outside' };
   }
   const knownLocale = findLocaleBySegment(first);

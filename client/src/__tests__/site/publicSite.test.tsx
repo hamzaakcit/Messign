@@ -122,6 +122,7 @@ describe('public site: routing', () => {
     expect(skipsDevLoginScreen('/engage')).toBe(true);
     expect(skipsDevLoginScreen('/solutions/wholesale')).toBe(true);
     expect(skipsDevLoginScreen('/u/token')).toBe(true);
+    expect(skipsDevLoginScreen('/join')).toBe(true);
     expect(skipsDevLoginScreen('/login')).toBe(false);
     expect(skipsDevLoginScreen('/dashboard')).toBe(false);
     expect(skipsDevLoginScreen('/marketing')).toBe(false);

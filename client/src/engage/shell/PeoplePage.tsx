@@ -145,6 +145,8 @@ function List({ part, group, groupName, total, onEveryone, onOpen }: {
     placeholderData: keepPreviousData,
   });
   const rows = query.data?.pages.flatMap((p) => p.profiles) ?? [];
+  /** The rows of the question before stay until the answer is here; nothing may say they answer the new one. */
+  const looking = query.isPlaceholderData;
   const words = PARTS.find((p) => p.id === part);
   /** The whole number is known for a group and for a part of the list. A search counts what it found so far. */
   const n = q || total === undefined ? rows.length : total;
@@ -162,7 +164,7 @@ function List({ part, group, groupName, total, onEveryone, onOpen }: {
       </div>
       {(part || q || group) && query.data && (
         <div className="lw-filter">
-          <span role="status" data-testid="people-found">{who}</span>
+          <span role="status" data-testid="people-found">{looking ? 'Looking…' : who}</span>
           <button type="button" className="lw-link" onClick={() => { setInput(''); setQ(''); onEveryone(); }}>Show everyone</button>
         </div>
       )}
@@ -170,8 +172,8 @@ function List({ part, group, groupName, total, onEveryone, onOpen }: {
       {query.isError && (
         <div className="lw-notice lw-notice-bad" role="alert"><p><b>I could not load your customers.</b> Nothing is lost.</p><LwButton onClick={() => void query.refetch()}>Try again</LwButton></div>
       )}
-      {query.data && rows.length === 0 && <p className="lw-quiet">Nobody here.{q ? ' Try a part of the name, the email address or the phone number.' : ''}</p>}
-      {rows.length > 0 && <ul className={query.isPlaceholderData ? 'lw-rows lw-rows-busy' : 'lw-rows'} data-testid="people">{rows.map((c) => <Row key={c.id} c={c} onOpen={onOpen} />)}</ul>}
+      {query.data && !looking && rows.length === 0 && <p className="lw-quiet">Nobody here.{q ? ' Try a part of the name, the email address or the phone number.' : ''}</p>}
+      {rows.length > 0 && <ul className={looking ? 'lw-rows lw-rows-busy' : 'lw-rows'} data-testid="people">{rows.map((c) => <Row key={c.id} c={c} onOpen={onOpen} />)}</ul>}
       {query.hasNextPage && (
         <LwButton className="lw-rows-more" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>{query.isFetchingNextPage ? 'Loading…' : 'Show more people'}</LwButton>
       )}

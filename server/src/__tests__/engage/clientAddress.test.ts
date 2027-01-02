@@ -65,6 +65,14 @@ describe('two visitors who arrive through the same proxy', () => {
     expect(await call(MEHMET)).toBe(200);
   });
 
+  it('the number of the browser tests changes nothing in production', async () => {
+    vi.stubEnv('E2E_LOGIN_LIMIT', '12');
+    const live = await start(createLoginLimiter(false));
+    expect(await allowedBeforeRefusal(() => live(AYSE), 14)).toBe(10);
+    const tests = await start(createLoginLimiter(true));
+    expect(await allowedBeforeRefusal(() => tests(AYSE), 14)).toBe(12);
+  });
+
   it('each have their own bucket in the general limits', async () => {
     for (const limiter of [createFloodLimiter({ ...PRODUCTION_LIMITS, flood: 3 }), createApiLimiter({ ...PRODUCTION_LIMITS, anonymous: 3 })]) {
       const call = await start((req, res, next) => { req.originalUrl = '/api/auth/me'; limiter(req, res, next); });

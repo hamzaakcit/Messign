@@ -13,6 +13,8 @@ import { getPeople, setAlerts } from './settings/people.js';
 import { listRecords } from './settings/records.js';
 import { setCompany, setReplyTo } from './settings/senderDetails.js';
 import { getState } from './settings/state.js';
+import { changePerson, invite, inviteAgain, removePerson, takeBack, TeamError } from './settings/team.js';
+import { createKeyRateLimiter } from './rateLimit.js';
 import { attentionWithAlerts, getDeliveryHealth } from './ops/health.js';
 import { listAudit, verifyAuditChain } from './audit.js';
 import './types.js';
@@ -27,6 +29,7 @@ export const settingsRouter = Router();
 
 function fail(res: Response, err: unknown): void {
   if (err instanceof EmailDomainError) return void res.status(err.status).json({ error: err.message, code: err.code, issues: err.issues });
+  if (err instanceof TeamError) return void res.status(err.status).json({ error: err.message, code: err.code });
   if (err instanceof SettingsInputError) return void res.status(400).json({ error: err.message, issues: err.issues });
   if (err instanceof SettingsNotReadyError) return void res.status(409).json({ error: err.message, problems: err.problems });
   if (err instanceof SettingsNotFoundError) return void res.status(404).json({ error: err.message });
@@ -84,9 +87,8 @@ settingsRouter.get('/records', requireEngageUser, requireEngageAdmin, async (req
 /** Who works here, and who hears when something breaks (LW-09). For everybody in the shop. */
 settingsRouter.get('/people', requireEngageUser, async (req, res) => {
   try {
-    const u = req.engageUser!;
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await getPeople(u.organizationId, u.userId));
+    res.json(await getPeople(req.engageUser!));
   } catch (err) { fail(res, err); }
 });
 
@@ -95,9 +97,62 @@ settingsRouter.put('/people/:id/alerts', requireEngageUser, async (req, res) => 
   const u = req.engageUser!;
   if (u.role !== 'admin' && u.userId !== req.params.id) return void res.status(403).json({ error: 'Admin role required' });
   try {
-    await setAlerts(u.organizationId, u.userId, req.params.id!, body(req.body).on);
+    await setAlerts(u, req.params.id!, body(req.body).on);
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await getPeople(u.organizationId, u.userId));
+    res.json(await getPeople(u));
+  } catch (err) { fail(res, err); }
+});
+
+/** Per shop: an invitation is an email to an address somebody typed in, and its answer says whether the address has an account. */
+const invitationLimit = createKeyRateLimiter({
+  limit: Number(process.env.ENGAGE_INVITATION_RATE_LIMIT) > 0 ? Number(process.env.ENGAGE_INVITATION_RATE_LIMIT) : 30,
+  windowMs: 3_600_000, key: (req) => req.engageUser?.organizationId, message: 'Too many invitations in one hour',
+});
+
+/** Adding people, their role, and removing them (LW-10, ADR-069). The link is in the answer once, for an admin to pass on. */
+settingsRouter.post('/people/invitations', requireEngageUser, requireEngageAdmin, invitationLimit, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    const link = await invite(u, body(req.body));
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ link, people: await getPeople(u) });
+  } catch (err) { fail(res, err); }
+});
+
+settingsRouter.post('/people/invitations/:id/again', requireEngageUser, requireEngageAdmin, invitationLimit, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    const link = await inviteAgain(u, req.params.id!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ link, people: await getPeople(u) });
+  } catch (err) { fail(res, err); }
+});
+
+settingsRouter.delete('/people/invitations/:id', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    await takeBack(u, req.params.id!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPeople(u));
+  } catch (err) { fail(res, err); }
+});
+
+settingsRouter.put('/people/:id', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    await changePerson(u, req.params.id!, body(req.body));
+    res.setHeader('Cache-Control', 'no-store');
+    // Whoever gives up their own role is a member in the answer already.
+    res.json(await getPeople(u.userId === req.params.id!.toLowerCase() ? { ...u, role: String(body(req.body).role) } : u));
+  } catch (err) { fail(res, err); }
+});
+
+settingsRouter.delete('/people/:id', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    await removePerson(u, req.params.id!);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPeople(u));
   } catch (err) { fail(res, err); }
 });
 

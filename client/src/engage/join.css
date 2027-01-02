@@ -1,0 +1,38 @@
+/* The page behind an invitation (LW-10): who invites on the left, the three fields on the right. On a phone one below the other. */
+.lw-join { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; background: #fff; color: var(--lw-ink); font-size: 16px; font-weight: 500; line-height: 1.5; }
+.lw-join > header { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; margin: 16px 0 16px 16px; padding: 32px 48px 56px; border-radius: 36px; background: var(--lw-lilac); }
+.lw-join-logo { display: flex; align-items: center; gap: 9px; margin-left: -6px; font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
+.lw-join h1 { max-width: 12ch; font-size: clamp(44px, 5.4vw, 84px); font-weight: 700; line-height: 1; letter-spacing: -.045em; overflow-wrap: anywhere; text-wrap: balance; }
+.lw-join header div p { max-width: 34ch; margin-top: 22px; color: #4d4a70; font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
+.lw-join > section { align-self: center; justify-self: center; width: min(100%, 508px); padding: 48px; }
+.lw-join h2 { font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
+.lw-join-text { color: #4d4a70; font-size: 17px; overflow-wrap: anywhere; text-wrap: pretty; }
+.lw-join :is(h2, .lw-join-text) + .lw-join-text { margin-top: 12px; }
+.lw-join .lw-side-do { margin-top: 30px; }
+.lw-join .lw-btn { min-height: 56px; max-width: 100%; font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
+.lw-join .lw-label { margin: 24px 0 7px; font-size: 15.5px; }
+.lw-join form > .lw-label:first-child { margin-top: 0; }
+.lw-join .lw-input { min-height: 54px; margin: 0; }
+.lw-join-email { font-size: 18px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.lw-join-password { position: relative; }
+.lw-join-password .lw-input { padding-right: 56px; }
+.lw-join-password button { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; color: var(--lw-muted); }
+.lw-join-password button:hover { background: var(--lw-soft); color: var(--lw-ink); }
+.lw-join-rules { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; }
+.lw-join-rules li { display: flex; align-items: center; gap: 7px; color: var(--lw-muted); font-size: 14.5px; }
+.lw-join-rules li > span[aria-hidden] { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1.5px solid #8b8ea8; border-radius: 50%; }
+.lw-join-rules .lw-met { color: #1f6b41; font-weight: 600; }
+.lw-join-rules .lw-met > span[aria-hidden] { border-color: #1f6b41; background: #1f6b41; color: #fff; }
+.lw-join :is(button, .lw-input):focus-visible { outline: 2px solid var(--lw-blue); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .lw-join { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .lw-join > header { gap: 34px; margin: 10px 10px 0; padding: 20px 22px 28px; border-radius: 28px; }
+  .lw-join-logo { font-size: 18px; }
+  .lw-join h1 { max-width: none; font-size: clamp(36px, 10.5vw, 56px); }
+  .lw-join header div p { margin-top: 12px; font-size: 17px; }
+  .lw-join > section { align-self: start; padding: 30px 32px 40px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lw-join > :is(header div, section) { animation: lw-in .3s cubic-bezier(.2, .8, .2, 1); }
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { API_ORIGIN } from '@/lib/apiCore';
+import { useUnlisted } from '@/lib/useUnlisted';
 import { TEXT, pickLang } from './unsubscribeText';
 
 /**
@@ -25,13 +26,7 @@ export function UnsubscribePage(): JSX.Element {
   const t = useMemo(() => TEXT[pickLang(typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [])], []);
   const [view, setView] = useState<View>({ kind: 'loading' });
 
-  // The link carries the credential: keep it out of search results and out of Referer headers.
-  useEffect(() => {
-    const robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex, nofollow';
-    const referrer = document.createElement('meta'); referrer.name = 'referrer'; referrer.content = 'no-referrer';
-    document.head.append(robots, referrer);
-    return () => { robots.remove(); referrer.remove(); };
-  }, []);
+  useUnlisted();
 
   const load = useCallback(async () => {
     setView({ kind: 'loading' });
