@@ -33,6 +33,8 @@ interface EmailStudioPageProps {
   exportLabel?: string;
   /** Emails can be opened and copied, but not created, changed or published (the server refuses it, too). */
   readOnly?: boolean;
+  /** Why it is read-only, when it is not engage's admin rule. */
+  readOnlyMessage?: string;
 }
 
 export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
@@ -40,6 +42,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
   onExportHtmlToCampaign,
   exportLabel = 'Use in Campaign',
   readOnly = false,
+  readOnlyMessage = 'Only an admin can create, change or publish emails. You can open the designs below and look at every version.',
 }) => {
   const liveSocket = socket ?? getSocket();
   const [copiedHtml, setCopiedHtml] = React.useState(false);
@@ -137,7 +140,7 @@ export const EmailStudioPage: React.FC<EmailStudioPageProps> = ({
 
         {readOnly && (
           <p className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 text-sm leading-relaxed text-zinc-300" data-testid="email-studio-read-only">
-            Only an admin can create, change or publish emails. You can open the designs below and look at every version.
+            {readOnlyMessage}
           </p>
         )}
 

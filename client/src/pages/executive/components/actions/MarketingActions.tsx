@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Loader2, Pause, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { marketingAPI } from '@/lib/api';
+import { useCanWriteMarketing } from '@/pages/marketing/lib/marketingWrite';
 
 interface Campaign {
   id: string;
@@ -18,6 +19,7 @@ interface MarketingActionsProps {
 }
 
 export function MarketingActions({ userId, onSuccess }: MarketingActionsProps): JSX.Element {
+  const canWrite = useCanWriteMarketing();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export function MarketingActions({ userId, onSuccess }: MarketingActionsProps): 
             </div>
           </div>
           <div className="flex items-center gap-1.5 ml-3">
-            {(c.status === 'active' || c.status === 'running') && (
+            {canWrite && (c.status === 'active' || c.status === 'running') && (
               <button
                 onClick={() => handlePause(c.id)}
                 disabled={acting === c.id}
@@ -107,7 +109,7 @@ export function MarketingActions({ userId, onSuccess }: MarketingActionsProps): 
                 Pause
               </button>
             )}
-            {(c.status === 'paused' || c.status === 'draft') && (
+            {canWrite && (c.status === 'paused' || c.status === 'draft') && (
               <button
                 onClick={() => handleLaunch(c.id)}
                 disabled={acting === c.id}

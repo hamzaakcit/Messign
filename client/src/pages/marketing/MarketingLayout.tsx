@@ -14,6 +14,8 @@ import { BrandProfileManager } from './components/BrandProfileManager';
 import { TenantContentSetupPanel } from './components/TenantContentSetupPanel';
 import { EmailCampaignDetailPanel } from './components/EmailCampaignDetailPanel';
 import { MarketingWorkspaceSecondaryAlerts } from './components/MarketingWorkspaceSecondaryAlerts';
+import { MarketingReadOnlyNote } from './components/MarketingReadOnlyNote';
+import { useCanWriteMarketing } from './lib/marketingWrite';
 import { HelpDrawer } from '@/components/ui/HelpDrawer';
 
 // ---------------------------------------------------------------------------
@@ -82,6 +84,13 @@ function CalendarRoute(): JSX.Element {
         </Suspense>
       </ErrorBoundary>
     </div>
+  );
+}
+
+/** Lucy Studio makes offers, so it opens only for a role that may. */
+function NewOfferRoute(): JSX.Element {
+  return useCanWriteMarketing() ? <LucyStudioPage /> : (
+    <div className="min-h-0 flex-1 bg-[#f4efe8] p-6"><MarketingReadOnlyNote className="mx-auto max-w-xl" /></div>
   );
 }
 
@@ -228,7 +237,7 @@ function MarketingRouter(): JSX.Element {
       <Route path="/marketing">
         {/* Hub — exact /marketing (handles ?panel= legacy too) */}
         <Route index element={<LegacyPanelRedirect />} />
-        <Route path="offer/new" element={<LucyStudioPage />} />
+        <Route path="offer/new" element={<NewOfferRoute />} />
         <Route path="reels" element={<ReelLibraryPage />} />
         <Route
           path="email-studio"

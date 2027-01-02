@@ -16,6 +16,11 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+const auth = vi.hoisted(() => ({ role: 'manager' }));
+vi.mock('@/stores/authStore', () => ({
+  useAuthStore: (selector: (s: unknown) => unknown) => selector({ user: { role: auth.role } }),
+}));
+
 describe('MarketingActions', () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -41,6 +46,20 @@ describe('MarketingActions', () => {
       expect(screen.getByText('Spring Sale')).toBeInTheDocument();
       expect(screen.getByText('Summer Promo')).toBeInTheDocument();
     });
+  });
+
+  it('offers another role no way to pause or launch', async () => {
+    auth.role = 'member';
+    mockList.mockResolvedValue({
+      data: [
+        { id: 'c1', name: 'Running', status: 'active', budget_eur: 1 },
+        { id: 'c2', name: 'Waiting', status: 'draft', budget_eur: 1 },
+      ],
+    });
+    render(<MarketingActions userId="u1" onSuccess={vi.fn()} />);
+    expect(await screen.findByText('Running')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    auth.role = 'manager';
   });
 
   it('pauses an active campaign', async () => {

@@ -21,6 +21,8 @@ import { useContentTenant } from '../lib/contentTenant';
 import { resolveCampaignId } from '../lib/offerCampaign';
 import { readStudioSheet } from '../lib/offerSheetForm';
 import type { ImageEngine } from '../lib/imageEngine';
+import { useCanWriteMarketing } from '../lib/marketingWrite';
+import { ContentReadOnlyView } from './ContentReadOnlyView';
 
 interface ContentDetailPanelProps {
   contentId: string;
@@ -33,6 +35,7 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
   const { user } = useAuthStore();
   const { openDetail, approvalItems = [], approveItem, campaigns = [], invalidateWorkspace } = useMarketingContext();
   const { setup: contentTenant } = useContentTenant();
+  const canWrite = useCanWriteMarketing();
   const userId = user?.authUserId || user?.id || '';
   const [content, setContent] = useState<ContentItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -176,8 +179,6 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
     }
   };
 
-  const canApprove = user?.role === 'manager' || user?.role === 'admin';
-
   const handleOfferApprove = async (childId: string) => {
     setSubmittingReview(true);
     try {
@@ -229,6 +230,8 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
     );
   }
 
+  if (!canWrite) return <ContentReadOnlyView content={content} related={offerChildren} />;
+
   const isInstagram = (content.channel ?? '').toLowerCase() === 'instagram';
   const isEmail = (content.channel ?? '').toLowerCase() === 'email';
 
@@ -245,7 +248,7 @@ export function ContentDetailPanel({ contentId, onUpdated, refreshKey = 0 }: Con
         email={email}
         onLooksGood={(childId) => void handleOfferLooksGood(childId)}
         onApprove={(childId) => void handleOfferApprove(childId)}
-        canApprove={canApprove}
+        canApprove={canWrite}
         submitting={submittingReview}
         onOpenChild={(childId) => openDetail({ type: 'content', id: childId })}
         onBackToDraft={(childId) => void handleBackToDraft(childId)}

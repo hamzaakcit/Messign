@@ -11,6 +11,8 @@ import { marketingAPI, type EmailCampaign } from '@/lib/marketingApi';
 import { ROUTES } from '@/lib/routes';
 import { UnlayerEditor, type UnlayerEditorHandle } from '../components/UnlayerEditor';
 import { CampaignMetricsPanel } from '../components/CampaignMetricsPanel';
+import { MarketingReadOnlyNote } from '../components/MarketingReadOnlyNote';
+import { useCanWriteMarketing } from '../lib/marketingWrite';
 
 type User = { id?: string; name?: string; email?: string } | null;
 
@@ -26,6 +28,7 @@ export function BuilderSection(): JSX.Element {
   const [items, setItems] = useState<EmailCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<EmailCampaign | null>(null);
+  const canWrite = useCanWriteMarketing();
 
   const fetchAll = useCallback(async () => {
     if (!userId) return;
@@ -68,18 +71,22 @@ export function BuilderSection(): JSX.Element {
     <>
       <DoraInsightBar module="marketing" />
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-        <p className="text-sm text-app-muted">
-          Edit campaigns in Unlayer, or generate production HTML in AI Email Studio and bring it back here.
-        </p>
-        <Link
-          to={ROUTES.MARKETING_EMAIL_STUDIO}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1c1917] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#292524]"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          Open AI Email Studio
-        </Link>
-      </div>
+      {canWrite ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className="text-sm text-app-muted">
+            Edit campaigns in Unlayer, or generate production HTML in AI Email Studio and bring it back here.
+          </p>
+          <Link
+            to={ROUTES.MARKETING_EMAIL_STUDIO}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1c1917] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#292524]"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Open AI Email Studio
+          </Link>
+        </div>
+      ) : (
+        <MarketingReadOnlyNote className="mb-3" />
+      )}
 
       <DataTable
         data={items}
@@ -90,8 +97,9 @@ export function BuilderSection(): JSX.Element {
         onRowClick={(row) => setSelected(row)}
       />
 
-      <SlideOverPanel isOpen={!!selected} onClose={() => setSelected(null)} title="Edit email" width={1200}>
-        {selected && (
+      <SlideOverPanel isOpen={!!selected} onClose={() => setSelected(null)} title={canWrite ? 'Edit email' : 'Email'} width={1200}>
+        {selected && !canWrite ? <EmailPreview item={selected} /> : null}
+        {selected && canWrite && (
           <EmailDetailPanel
             item={selected}
             userId={userId}
@@ -102,6 +110,21 @@ export function BuilderSection(): JSX.Element {
         )}
       </SlideOverPanel>
     </>
+  );
+}
+
+/** A saved email for a role that may not change it. */
+function EmailPreview({ item }: { item: EmailCampaign }): JSX.Element {
+  return (
+    <div className="space-y-3 p-6">
+      <h2 className="text-lg font-semibold text-app-text">{item.name}</h2>
+      <p className="text-sm text-app-muted">{item.subject || 'No subject'}</p>
+      {item.body_html?.trim() ? (
+        <iframe title="Email preview" sandbox="" srcDoc={item.body_html} className="h-[560px] w-full rounded-xl border border-app-border bg-white" />
+      ) : (
+        <p className="text-sm text-app-muted">This email has no design yet.</p>
+      )}
+    </div>
   );
 }
 
