@@ -248,6 +248,28 @@ export async function deactivateJourney(orgId: string, userId: string, journeyId
   });
 }
 
+/**
+ * Turns a journey on again after it was turned off (LW-11). A version that was retired stays retired (the database holds to
+ * that), so what ran last becomes a new version, approved and activated by this person in one step: the same content a person
+ * already approved. Somebody who wrote something newer since has to say which of the two is meant, so that is refused.
+ */
+export async function activateJourneyAgain(orgId: string, userId: string, journeyId: string): Promise<JourneyVersionView> {
+  return withEngageTenant(orgId, async (c) => {
+    await requireJourney(c, orgId, journeyId);
+    await lockJourney(c, orgId, journeyId);
+    const campaign = await c.query(`SELECT 1 FROM engage.campaigns WHERE organization_id = $1 AND journey_id = $2`, [orgId, journeyId]);
+    if (campaign.rowCount) throw new JourneyConflictError('An email that was sent once is not turned on again');
+    const last = (await c.query<{ version: number; definition: unknown; activated_at: Date | null; deactivated_at: Date | null }>(
+      `SELECT version, definition, activated_at, deactivated_at FROM engage.journey_versions WHERE organization_id = $1 AND journey_id = $2 ORDER BY version DESC LIMIT 1`,
+      [orgId, journeyId])).rows[0]!;
+    if (last.activated_at && !last.deactivated_at) return loadVersion(c, orgId, journeyId, last.version); // pressed twice
+    if (!last.activated_at) throw new JourneyConflictError('There is a newer version that was never turned on');
+    const next = await insertVersion(c, orgId, journeyId, userId, await checkDefinition(c, orgId, last.definition));
+    await approveJourneyVersionOn(c, orgId, userId, journeyId, next.version);
+    return activateJourneyVersionOn(c, orgId, userId, journeyId, next.version);
+  });
+}
+
 export async function listJourneys(orgId: string): Promise<JourneyView[]> {
   return withEngageTenant(orgId, async (c) => (await c.query(
     `SELECT j.id, j.key, j.name, j.created_at, MAX(v.version) AS latest,

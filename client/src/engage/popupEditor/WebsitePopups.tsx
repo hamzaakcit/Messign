@@ -143,18 +143,27 @@ function EditorLoadError({ error, onBack }: { error: unknown; onBack: () => void
   );
 }
 
-export function WebsitePopups({ installation, onDirtyChange }: {
+export function WebsitePopups({ installation, onDirtyChange, start, onDone }: {
   installation: WebsiteInstallation; onDirtyChange?: (dirty: boolean) => void;
+  /** Opened for one pop-up from the list of everything (LW-11): its design, or its state and numbers. */
+  start?: { id: string; results?: boolean };
+  /** Where leaving the editor leads then; without it, to the list here. */
+  onDone?: () => void;
 }): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [writingWithAi, setWritingWithAi] = useState(false);
   const [browsingTemplates, setBrowsingTemplates] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingVariantId, setEditingVariantId] = useState<string | undefined>(undefined);
-  const [resultsId, setResultsId] = useState<string | null>(null);
-  const [showAnalyticsSummary, setShowAnalyticsSummary] = useState(false);
   const qc = useQueryClient();
   const listKey = ['engage', 'website', 'popup-campaigns', installation.id];
+  const [editingId, setEditingId] = useState<string | null>(() => {
+    if (!start || start.results) return null;
+    qc.removeQueries({ queryKey: [...listKey, start.id], exact: true }); // see openEditor
+    return start.id;
+  });
+  const [editingVariantId, setEditingVariantId] = useState<string | undefined>(undefined);
+  const [resultsId, setResultsId] = useState<string | null>(start?.results ? start.id : null);
+  const [showAnalyticsSummary, setShowAnalyticsSummary] = useState(false);
+  const back = start?.results ? undefined : onDone;
 
   const list = useQuery({ queryKey: listKey, queryFn: () => listPopupCampaigns(installation.id) });
   const editing = useQuery({
@@ -178,9 +187,10 @@ export function WebsitePopups({ installation, onDirtyChange }: {
     setEditingId(id);
   }
   function exitEditor(): void {
+    void qc.invalidateQueries({ queryKey: listKey });
+    if (back) { back(); return; }
     setEditingId(null);
     setEditingVariantId(undefined);
-    void qc.invalidateQueries({ queryKey: listKey });
   }
   function afterSave(updated: PopupCampaign): void {
     qc.setQueryData([...listKey, editingId], updated);
@@ -191,7 +201,7 @@ export function WebsitePopups({ installation, onDirtyChange }: {
       return <div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>;
     }
     if (editing.isError || !editing.data) {
-      return <EditorLoadError error={editing.error ?? new Error('Not found')} onBack={() => setEditingId(null)} />;
+      return <EditorLoadError error={editing.error ?? new Error('Not found')} onBack={back ?? (() => setEditingId(null))} />;
     }
     return (
       <Suspense fallback={<div className="p-6 text-sm text-app-muted" aria-busy="true" data-testid="popup-editor-loading">Loading campaign…</div>}>

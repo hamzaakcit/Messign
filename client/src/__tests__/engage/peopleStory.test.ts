@@ -188,7 +188,8 @@ describe('the short answer', () => {
 
 describe('days and money', () => {
   it('counts calendar days, not 24 hours', () => {
-    expect([dayOf('2026-06-15T00:05:00'), dayOf('2026-06-14T23:55:00'), dayOf('2026-06-16T00:05:00'), dayOf('2026-06-13T12:00:00'), dayOf('2025-12-31T12:00:00')]).toEqual(['Today', 'Yesterday', 'Tomorrow', '13 June', '31 December 2025']);
+    expect([dayOf('2026-06-15T00:05:00'), dayOf('2026-06-14T23:55:00'), dayOf('2026-06-16T00:05:00'), dayOf('2026-06-13T12:00:00'), dayOf('2025-12-31T12:00:00'), dayOf('2025-12-01T12:00:00')])
+      .toEqual(['Today', 'Yesterday', 'Tomorrow', '13 June', '31 December', '1 December 2025']);
     expect([onDay('2026-06-15T00:05:00'), onDay('2026-06-13T12:00:00')]).toEqual(['today', 'on 13 June']);
     expect(['2026-06-15T01:00:00', '2026-06-14T12:00:00', '2026-06-10T12:00:00', '2026-05-15T12:00:00', '2026-01-15T12:00:00', '2025-05-15T12:00:00', '2023-05-15T12:00:00'].map((d) => ago(d)))
       .toEqual(['today', 'yesterday', '5 days ago', '4 weeks ago', '5 months ago', 'over a year ago', 'over two years ago']);

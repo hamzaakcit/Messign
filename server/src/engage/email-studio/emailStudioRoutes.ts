@@ -145,6 +145,17 @@ emailStudioRouter.get('/projects/:projectId', requireEngageUser, async (req, res
   }
 });
 
+emailStudioRouter.delete('/projects/:projectId', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const done = await AiEmailRepository.deleteProject(req.engageUser!.organizationId, ProjectIdSchema.parse(req.params.projectId));
+    if (done === 'missing') return void res.status(404).json({ error: 'AI Email Studio project not found.' });
+    if (done === 'busy') return void res.status(409).json({ error: 'Lucy is still working on this design.', code: 'generating' });
+    res.json({ deleted: true });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
 emailStudioRouter.post('/projects/:projectId/revise', requireEngageUser, requireEngageAdmin, async (req, res) => {
   try {
     const projectId = ProjectIdSchema.parse(req.params.projectId);

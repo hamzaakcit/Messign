@@ -19,11 +19,12 @@ export const PAGES: readonly PlacePage[] = [
   },
   {
     id: 'campaigns', label: 'Campaigns', icon: Send, text: 'Everything you make, and how it is doing.',
+    // One list of everything (LW-11). The screens of one kind each are behind it until they have their new design.
     views: [
-      { tab: 'campaigns', label: 'Emails' },
-      { tab: 'journeys', label: 'Automatic messages' },
-      { tab: 'site-popups', label: 'Pop-ups and notifications', adminOnly: true },
-      { tab: 'templates', label: 'Email designs' },
+      { tab: 'campaigns', label: 'Campaigns' },
+      { tab: 'journeys', label: 'Automatic messages', behind: 'campaigns', text: 'They go out by themselves, for example when somebody leaves a cart.' },
+      { tab: 'site-popups', label: 'Pop-ups and notifications', adminOnly: true, behind: 'campaigns', text: 'What visitors see on your website, and what reaches them in their browser.' },
+      { tab: 'templates', label: 'Email designs', behind: 'campaigns', text: 'The designs your emails are made from.' },
     ],
   },
   {

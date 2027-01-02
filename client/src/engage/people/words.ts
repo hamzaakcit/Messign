@@ -10,12 +10,16 @@ const midnight = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.
 /** Whole calendar days from that moment to now: 0 today, 1 yesterday, -1 tomorrow. */
 const daysAgo = (at: string, now: Date): number => Math.round((midnight(now) - midnight(new Date(at))) / DAY);
 
-/** "Today", "Yesterday", "14 March", and with the year when it is another one. */
+/** Within half a year of today a day without its year can only be one day. */
+const NEAR_DAYS = 180;
+/** "Today", "Yesterday", "14 March", and with the year when it is another one and not near. */
 export function dayOf(at: string, now = new Date()): string {
-  const near = { '-1': 'Tomorrow', 0: 'Today', 1: 'Yesterday' }[String(daysAgo(at, now))];
+  const days = daysAgo(at, now);
+  const near = { '-1': 'Tomorrow', 0: 'Today', 1: 'Yesterday' }[String(days)];
   if (near) return near;
   const d = new Date(at);
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+  const year = d.getFullYear() !== now.getFullYear() && Math.abs(days) > NEAR_DAYS;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) });
 }
 /** The same inside a sentence: "today", "yesterday", "on 14 March". */
 export function onDay(at: string, now = new Date()): string {

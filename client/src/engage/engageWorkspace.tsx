@@ -18,7 +18,9 @@ import { CopyDraftsPanel } from './CopyDraftsView';
 import { SettingsSection } from './SettingsView';
 import { useAttention } from './useAttention';
 import { allowEngageLeave } from './leaveGuard';
-import { VisitorDetail, WebsiteSection, type WebsiteArea } from './WebsiteView';
+import { VisitorDetail, WebsiteSection, type SiteStart, type WebsiteArea } from './WebsiteView';
+import { useInFrame } from './shell/frameContext';
+import type { WorkRef } from './work/workApi';
 import { LucyMessagesView } from './LucyMessagesView';
 
 export { useEngageAccess, type EngageAccess } from './engageAccess';
@@ -53,6 +55,8 @@ export type Panel =
   | { kind: 'template-new' }
   | { kind: 'copy-drafts' }
   | { kind: 'visitor'; id: string }
+  /** One of the things on the Campaigns page of the new frame, which draws it itself (shell/WorkPanel.tsx). */
+  | { kind: 'work'; of: WorkRef }
   | null;
 
 export const SECTIONS: Array<{ id: Section; label: string; icon: typeof Users; tint: string }> = [
@@ -74,7 +78,8 @@ export function sectionsFor(isAdmin: boolean): Array<{ id: Section; label: strin
   return isAdmin ? [...SECTIONS, ...ADMIN_SECTIONS] : SECTIONS;
 }
 
-const TITLES: Record<Exclude<Panel, null>['kind'], string> = {
+type SlidePanel = Exclude<Panel, null | { kind: 'work' }>;
+const TITLES: Record<SlidePanel['kind'], string> = {
   customer: 'Customer',
   'customer-new': 'Add a customer',
   journey: 'Journey',
@@ -90,7 +95,7 @@ const TITLES: Record<Exclude<Panel, null>['kind'], string> = {
   'copy-drafts': 'AI copy drafts',
   visitor: 'Visitor',
 };
-const PANEL_WIDTH: Record<Exclude<Panel, null>['kind'], number> = {
+const PANEL_WIDTH: Record<SlidePanel['kind'], number> = {
   customer: 900, 'customer-new': 760, journey: 900, 'journey-new': 960, 'journey-version': 960, 'code-lists': 760, campaign: 900, 'campaign-new': 860, segment: 900, 'segment-new': 900, template: 900, 'template-new': 800, 'copy-drafts': 860, visitor: 760,
 };
 
@@ -109,6 +114,9 @@ export interface EngageWorkspace {
   show: (tab: Tab, panel: Panel) => void;
   open: (panel: Panel) => void;
   close: () => void;
+  /** Opens one pop-up or notification on its page (new frame). */
+  openSite: (start: SiteStart) => void;
+  siteStart: SiteStart | null;
 }
 
 export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorkspace {
@@ -116,8 +124,11 @@ export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorksp
   const [panel, setPanel] = useState<Panel>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const deepLinkConsumed = useRef(false);
-  const goTo = useCallback((t: Tab) => { if (!allowEngageLeave(t)) return false; setTab(t); setPanel(null); return true; }, []);
-  const show = useCallback((t: Tab, p: Panel) => { if (!allowEngageLeave(t)) return; setTab(t); setPanel(p); }, []);
+  const [siteStart, setSiteStart] = useState<SiteStart | null>(null);
+  const move = useCallback((t: Tab, p: Panel, start: SiteStart | null) => { if (!allowEngageLeave(t)) return false; setTab(t); setPanel(p); setSiteStart(start); return true; }, []);
+  const goTo = useCallback((t: Tab) => move(t, null, null), [move]);
+  const show = useCallback((t: Tab, p: Panel) => { move(t, p, null); }, [move]);
+  const openSite = useCallback((start: SiteStart) => { move('site-popups', null, start); }, [move]);
   const close = useCallback(() => setPanel(null), []);
 
   useEffect(() => {
@@ -153,7 +164,7 @@ export function useEngageWorkspace(initial: Tab, isAdmin: boolean): EngageWorksp
     }
   }, [isAdmin, searchParams, setSearchParams]);
 
-  return { tab, panel, isAdmin, goTo, show, open: setPanel, close };
+  return { tab, panel, isAdmin, goTo, show, open: setPanel, close, openSite, siteStart };
 }
 
 /** The tab row. `withLucy` puts the marketing home first (the Lucy page); the engage hub has none. */
@@ -209,7 +220,7 @@ export function EngageSectionBody({ workspace }: { workspace: EngageWorkspace })
     const place = tab as keyof typeof WEBSITE_PARTS;
     return (
       <WebsiteSection
-        key={place} place={place} areas={WEBSITE_PARTS[place]}
+        key={place} place={place} areas={WEBSITE_PARTS[place]} start={place === 'site-popups' ? workspace.siteStart ?? undefined : undefined}
         onOpen={(id) => open({ kind: 'visitor', id })} onHubLeave={workspace.goTo} onSetUp={() => workspace.goTo('site-setup')}
       />
     );
@@ -260,7 +271,9 @@ export function EngageQuickActions({ workspace }: { workspace: EngageWorkspace }
 /** The panel over the page for a record or an editor. */
 export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX.Element {
   const qc = useQueryClient();
-  const { panel, show, close } = workspace;
+  const { show, close } = workspace;
+  const inFrame = useInFrame();
+  const panel = workspace.panel?.kind === 'work' ? null : workspace.panel;
   const refreshAll = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['engage', 'customers'] }),
     qc.invalidateQueries({ queryKey: ['engage', 'journeys'] }),
@@ -268,9 +281,10 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
     qc.invalidateQueries({ queryKey: ['engage', 'segments'] }),
     qc.invalidateQueries({ queryKey: ['engage', 'templates'] }),
     qc.invalidateQueries({ queryKey: ['engage', 'website'] }),
+    qc.invalidateQueries({ queryKey: ['engage', 'work', 'list'] }),
   ]);
 
-  const render = (p: NonNullable<Panel>): JSX.Element => {
+  const render = (p: SlidePanel): JSX.Element => {
     switch (p.kind) {
       case 'customer': return <CustomerDetailPage id={p.id} isAdmin={workspace.isAdmin} />;
       case 'customer-new': return <NewCustomerPanel onSaved={(id) => { void refreshAll(); show('customers', { kind: 'customer', id }); }} />;
@@ -285,7 +299,7 @@ export function EngagePanels({ workspace }: { workspace: EngageWorkspace }): JSX
           key={`${p.templateId}|${p.segmentId}`}
           initialTemplateId={p.templateId}
           initialSegmentId={p.segmentId}
-          onSent={(id) => { void refreshAll(); show('campaigns', { kind: 'campaign', id }); }}
+          onSent={(id) => { void refreshAll(); show('campaigns', inFrame ? { kind: 'work', of: { kind: 'email', id } } : { kind: 'campaign', id }); }}
         />
       );
       case 'segment': return <SegmentPanel id={p.id} />;
