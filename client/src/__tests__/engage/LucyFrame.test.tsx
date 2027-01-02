@@ -31,6 +31,7 @@ function mockApi({ me, sites = [], attention = [] }: Server = {}): void {
     if (url.endsWith('/engage/journeys')) return json({ journeys: [] });
     if (url.endsWith('/engage/templates')) return json({ templates: [] });
     if (url.endsWith('/engage/campaigns')) return json({ campaigns: [] });
+    if (url.endsWith('/engage/work')) return json({ items: [], pushHold: null, more: false });
     if (url.includes('/engage/settings/attention') || url.endsWith('/engage/attention')) return json({ items: attention });
     if (url.includes('/installations') && !url.includes(SITE.id)) return json({ installations: sites, environment: 'production' });
     return json({}, 404);
@@ -128,9 +129,13 @@ describe('the six places', () => {
     mockApi({ sites: [SITE] });
     show('/marketing?section=campaigns');
     await title('Campaigns');
-    for (const [view, testId] of [['journeys', 'hub-journeys'], ['templates', 'hub-templates'], ['site-popups', 'hub-website']] as const) {
-      fireEvent.click(screen.getByTestId(`view-${view}`));
+    for (const [view, name, testId] of [['journeys', 'Automatic messages', 'hub-journeys'], ['templates', 'Email designs', 'hub-templates'], ['site-popups', 'Pop-ups and notifications', 'hub-website']] as const) {
+      fireEvent.click(await screen.findByTestId(`view-${view}`));
       expect(await screen.findByTestId(testId)).toBeInTheDocument();
+      expect(await title(name)).toHaveFocus();
+      expect(menu('campaigns')).toHaveAttribute('aria-current', 'page');
+      fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Campaigns' }));
+      await title('Campaigns');
     }
   });
 
@@ -246,7 +251,7 @@ describe('the first page', () => {
       act(() => { void navigate('/marketing?engageTab=templates&engagePanel=template-new'); });
       expect(await screen.findByTestId('hub-panel')).toBeInTheDocument();
       await waitFor(() => expect(address).toBe('/marketing?section=templates'));
-      expect(await screen.findByRole('heading', { level: 1, name: 'Campaigns' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Email designs' })).toBeInTheDocument();
       act(() => { void navigate('/marketing/email-studio'); });
       await screen.findByTestId('email-studio-route');
     }
@@ -262,6 +267,7 @@ describe('a member', () => {
     expect(screen.queryByTestId('make-send')).toBeNull();
     fireEvent.click(menu('campaigns'));
     await title('Campaigns');
+    expect(await screen.findByTestId('view-journeys')).toBeInTheDocument();
     expect(screen.queryByTestId('view-site-popups')).toBeNull();
     for (const id of ['results', 'brand']) {
       fireEvent.click(menu(id));

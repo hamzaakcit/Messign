@@ -22,7 +22,8 @@ interface SiteState { id: string; environment: WebsiteEnvironment; mode: Install
 
 const STATE_SQL = `SELECT id, environment, mode, status, verification_expires_at FROM engage.website_installations WHERE organization_id = $1`;
 
-function siteHold(site: SiteState | undefined, now: Date): Exclude<PushCampaignHold, WebPushHold> | null {
+export type WebsiteHold = Exclude<PushCampaignHold, WebPushHold>;
+function siteHold(site: SiteState | undefined, now: Date): WebsiteHold | null {
   if (!site || site.status !== 'active') return 'website_off';
   if (!verificationOpen(site.verification_expires_at, now)) return 'website_unverified';
   // The process environment gates the public endpoints, not the dispatcher, so it is not part of this decision.
@@ -40,9 +41,12 @@ export async function pushCampaignHold(c: PoolClient, orgId: string, installatio
   return siteHold(site, new Date());
 }
 
+/** Every website of the tenant, and what keeps its visitors from getting anything. Its pop-ups wait for the same. */
+export async function websiteHolds(c: PoolClient, orgId: string, now = new Date()): Promise<Map<string, WebsiteHold | null>> {
+  return new Map((await c.query<SiteState>(STATE_SQL, [orgId])).rows.map((site) => [site.id, siteHold(site, now)]));
+}
+
 /** The tenant's websites whose campaigns may go out now. The dispatcher claims sends of these only. */
 export async function deliverableInstallations(c: PoolClient, orgId: string): Promise<string[]> {
-  const now = new Date();
-  const sites = (await c.query<SiteState>(STATE_SQL, [orgId])).rows;
-  return sites.filter((site) => siteHold(site, now) === null).map((site) => site.id);
+  return [...await websiteHolds(c, orgId)].flatMap(([id, hold]) => (hold === null ? [id] : []));
 }

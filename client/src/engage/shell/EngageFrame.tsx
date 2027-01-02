@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Building2, CalendarDays, Clapperboard, LayoutTemplate, MoreHorizontal, Plus, Store, Tag, type LucideIcon } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ROUTES } from '@/lib/routes';
@@ -19,9 +19,11 @@ import { HomePage } from './HomePage';
 import { LwButton, Notice, PageHead } from './parts';
 import { GroupsPage, useGroups } from './GroupsPage';
 import { PeoplePage, usePeopleCounts } from './PeoplePage';
+import { PlaceLink } from './PlaceLink';
 import { SettingsPage } from './SettingsPage';
 import { firstTab, hrefOf, pageOf, PAGES, tabInAddress, viewsFor, type PlacePage } from './places';
 import { useFrameAddress } from './useFrameAddress';
+import { WorkPage } from './WorkPage';
 import './frame.css';
 
 /**
@@ -46,27 +48,6 @@ const COMPANY_LINKS: readonly Extra[] = [
   { id: 'shop', label: 'Shop settings', icon: Store, to: ROUTES.MARKETING_SHOP },
   { id: 'workspace', label: 'Company workspace', icon: Building2, to: ROUTES.DASHBOARD },
 ];
-
-/** A real link (it can be opened in a new tab) that moves inside the page on a plain click. */
-function PlaceLink({ to, onGo, current, className, testId, children }: {
-  to: string; onGo: () => void; current?: boolean; className?: string; testId?: string; children: ReactNode;
-}): JSX.Element {
-  return (
-    <Link
-      to={to}
-      className={className}
-      data-testid={testId}
-      aria-current={current ? 'page' : undefined}
-      onClick={(e) => {
-        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        onGo();
-      }}
-    >
-      {children}
-    </Link>
-  );
-}
 
 export function EngageFrame({ access, lucy, emailStudio }: { access: EngageAccess; lucy: ReactNode; emailStudio: ReactNode }): JSX.Element {
   const { pathname, search } = useLocation();
@@ -149,7 +130,7 @@ export function EngageFrame({ access, lucy, emailStudio }: { access: EngageAcces
         <main ref={mainRef} id="main-content" className={wide ? 'lw-main lw-wide' : 'lw-main'} tabIndex={-1}>
           <ErrorBoundary resetKey={`${pathname}-${tab}`}>
             {isEmailStudio ? emailStudio : !page ? lucy : (
-              tab === 'lucy' ? <HomePage isAdmin={access.isAdmin} held={held} attention={attention.length} go={go} show={workspace.show} />
+              tab === 'lucy' ? <HomePage isAdmin={access.isAdmin} held={held} attention={attention.length} go={go} show={workspace.show} openSite={workspace.openSite} />
                 : <Place page={page} tab={tab} access={access} go={go} workspace={workspace} />
             )}
           </ErrorBoundary>
@@ -196,12 +177,14 @@ function Place({ page, tab, access, go, workspace }: {
         {tab === 'customers-add' && allowed ? <AddCustomersPage onAdded={(list) => { setSentList(list); go('customers'); }} /> : (
           <>
             <PageHead title={view.label} text={view.text} />
+            {tab === 'journeys' && <HoldNotice isAdmin={access.isAdmin} go={go} quiet />}
             {allowed ? <div className="lw-old"><EngageSectionBody workspace={workspace} /></div> : adminOnly}
           </>
         )}
       </>
     );
   }
+  if (tab === 'campaigns') return <WorkPage workspace={workspace} go={go} />;
   return (
     <>
       <PageHead title={page.label} text={page.text} action={canAdd ? <LwButton onClick={() => setAdding(true)} testId="new-customer"><Plus size={19} aria-hidden />Add people</LwButton>
@@ -213,7 +196,6 @@ function Place({ page, tab, access, go, workspace }: {
           ))}
         </nav>
       )}
-      {(tab === 'campaigns' || tab === 'journeys') && <HoldNotice isAdmin={access.isAdmin} go={go} quiet />}
       {!allowed ? adminOnly
         : tab === 'brand' ? <BrandPage onSetUp={() => go('site-setup')} />
           : tab === 'settings' || tab === 'account' ? <SettingsPage isAdmin={access.isAdmin} go={go} />

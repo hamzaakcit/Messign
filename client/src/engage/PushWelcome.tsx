@@ -10,13 +10,13 @@ const SUGGESTED = {
   English: { title: 'Welcome', body: 'You will be the first to hear about new products and offers.' },
 };
 
-export function PushWelcome({ installation }: { installation: WebsiteInstallation }): JSX.Element | null {
+export function PushWelcome({ installation, start }: { installation: WebsiteInstallation; start?: boolean }): JSX.Element | null {
   const q = useQuery({ queryKey: welcomePushKey(installation.id), queryFn: () => getWelcomePush(installation.id) });
   if (q.isError) return <ErrorLine error={q.error} />;
   if (!q.data) return null;
   const { on, content, simple } = q.data;
   return (
-    <ReadyPushCard installation={installation} id="push-welcome" title="Welcome push" data={q.data} queryKey={welcomePushKey(installation.id)} suggested={SUGGESTED}
+    <ReadyPushCard start={start} installation={installation} id="push-welcome" title="Welcome push" data={q.data} queryKey={welcomePushKey(installation.id)} suggested={SUGGESTED}
       summary={on && content ? <>Every new subscriber gets &ldquo;{content.title}&rdquo;{simple ? ' right after subscribing.' : ' and what else its journey says.'}</>
         : 'One push that every new subscriber gets by itself, right after subscribing.'}
       stopTitle="Turn off the welcome push?" stopText="New subscribers get nothing any more, and what still waits is not sent. The text is kept."

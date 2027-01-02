@@ -29,6 +29,8 @@ export function audienceOf(def: SegmentDefinition, channel: CampaignChannel = 'e
   return { where: { all: [def.where, ...channelAsks(channel)] } };
 }
 
+/** Before every id there is. */
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 /** What the channel asks of a customer on top of the segment. */
 const channelAsks = (channel: CampaignChannel): SegmentCondition[] => (channel === 'whatsapp'
   ? [{ field: 'consent.whatsapp', op: 'eq', value: 'granted' }, { field: 'contact.phone', op: 'exists' }]
@@ -90,12 +92,14 @@ export async function advanceCampaign(orgId: string, campaignId: string, opts: A
       return 'read';
     }
 
+    // In two steps, each straight by the key from the cursor on. As one statement the database could choose to read the whole list
+    // for every chunk until it had counted the table. This campaign's row is locked, so nobody takes anything in between.
     const taken = (await c.query<{ profile_id: string }>(
-      `DELETE FROM engage.campaign_audience
-        WHERE organization_id = $1 AND campaign_id = $2 AND profile_id IN (
-          SELECT profile_id FROM engage.campaign_audience
-           WHERE organization_id = $1 AND campaign_id = $2 AND ($3::uuid IS NULL OR profile_id > $3::uuid) ORDER BY profile_id LIMIT $4)
-       RETURNING profile_id`, [orgId, campaignId, k.last_profile_id, chunk])).rows.map((r) => r.profile_id).sort();
+      `SELECT profile_id FROM engage.campaign_audience
+        WHERE organization_id = $1 AND campaign_id = $2 AND profile_id > $3::uuid ORDER BY profile_id LIMIT $4`,
+      [orgId, campaignId, k.last_profile_id ?? NOBODY, chunk])).rows.map((r) => r.profile_id);
+    await c.query(
+      `DELETE FROM engage.campaign_audience WHERE organization_id = $1 AND campaign_id = $2 AND profile_id = ANY($3::uuid[])`, [orgId, campaignId, taken]);
     // Who withdrew the consent (or lost the phone number) or had their data deleted since the read is not enrolled; they
     // are counted as skipped.
     const still = compileCondition({ all: channelAsks(k.channel) }, 3);

@@ -181,6 +181,23 @@ export class AiEmailRepository {
   }
 
   /**
+   * Deletes a design with all its versions (LW-11). A template made from it is a record of its own and stays. Not while Lucy is
+   * still at it: her result would have nowhere to go. After 30 minutes nobody is at it any more.
+   */
+  static async deleteProject(organizationId: string, projectId: string): Promise<'deleted' | 'busy' | 'missing'> {
+    return withEngageTenant(organizationId, async (client: pg.PoolClient) => {
+      const gone = await client.query(
+        `DELETE FROM engage.ai_email_projects WHERE organization_id = $1 AND id = $2
+            AND NOT (latest_status IN ('queued', 'generating') AND updated_at > now() - interval '30 minutes')`,
+        [organizationId, projectId],
+      );
+      if (gone.rowCount) return 'deleted';
+      const there = await client.query('SELECT 1 FROM engage.ai_email_projects WHERE organization_id = $1 AND id = $2', [organizationId, projectId]);
+      return there.rowCount ? 'busy' : 'missing';
+    });
+  }
+
+  /**
    * Lists recent projects for the tenant.
    */
   static async listProjects(organizationId: string, limit = 30): Promise<AiEmailProjectRow[]> {

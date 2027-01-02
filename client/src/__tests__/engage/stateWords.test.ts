@@ -70,7 +70,7 @@ describe('the one sentence', () => {
 
   it('works, with something to look at', () => {
     const ending = site({ state: 'wait', reason: 'proof_ending', proof: { code: 'absent', method: 'dns', endsAt: at(4, 9, 0, 0).replace('2026', '2027') } });
-    expect(say(shop({}, { website: { state: 'wait', sites: [ending] } }))).toMatchObject({ tone: 'calm', title: 'Your emails go out', text: 'The proof that www.shop.example is yours ends on 4 January 2027. Then your pop-ups stop.', action: { do: 'website' } });
+    expect(say(shop({}, { website: { state: 'wait', sites: [ending] } }))).toMatchObject({ tone: 'calm', title: 'Your emails go out', text: 'The proof that www.shop.example is yours ends on 4 January. Then your pop-ups stop.', action: { do: 'website' } });
     expect(say(shop({}, { iys: { state: 'wait', data: { pullStatus: 'stale' } } }))).toMatchObject({ text: 'İYS: no answer for a while.', action: { do: 'iys' } });
     expect(say(shop({}, { store: { state: 'wait', reason: 'quiet', lastOrderAt: at(12, 9), lastCartAt: null } })).text).toBe('Your store has sent nothing since 12 December.');
     expect(say(shop({}, { store: { state: 'wait', reason: 'no_order', lastOrderAt: null } })).text).toMatch(/A reminder could reach somebody who already bought/);

@@ -3,7 +3,7 @@ import { requireEngageAdmin, requireEngageUser } from './middleware/auth.js';
 import { errorFields, logError, logInfo } from './log.js';
 import {
   JourneyConflictError, JourneyInputError, JourneyNotFoundError,
-  activateJourneyVersion, addJourneyVersion, approveJourneyVersion, checkJourneyDefinition, createJourney, deactivateJourney,
+  activateJourneyAgain, activateJourneyVersion, addJourneyVersion, approveJourneyVersion, checkJourneyDefinition, createJourney, deactivateJourney,
   getJourney, listJourneys,
 } from './journeys/journeys.js';
 import { listSegmentRuns } from './segments/runs.js';
@@ -103,5 +103,14 @@ journeyRouter.post('/:id/deactivate', requireEngageUser, requireEngageAdmin, asy
     const out = await deactivateJourney(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!);
     logInfo('journey deactivated', { journeyId: req.params.id, retiredVersion: out.retiredVersion });
     res.json(out);
+  } catch (err) { fail(res, err); }
+});
+
+/** Turns it on again as it last ran (LW-11). 409 when a newer version waits: then a person chooses between the two. */
+journeyRouter.post('/:id/activate-again', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  try {
+    const v = await activateJourneyAgain(req.engageUser!.organizationId, req.engageUser!.userId, req.params.id!);
+    logInfo('journey activated again', { journeyId: req.params.id, version: v.version });
+    res.json({ version: v });
   } catch (err) { fail(res, err); }
 });

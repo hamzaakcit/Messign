@@ -12,8 +12,9 @@ interface Seed { email: string; password: string }
 const seed = (): Seed => JSON.parse(readFileSync('e2e-engage/.auth/seed.json', 'utf8')) as Seed;
 const SHOTS = process.env.LUCY_SHOTS;
 
-const PLACES: ReadonlyArray<{ id: string; title: string; views: readonly string[] }> = [
-  { id: 'campaigns', title: 'Campaigns', views: ['campaigns', 'journeys', 'site-popups', 'templates'] },
+/** `behind` are pages that a link of the place opens, with a way back instead of a switch. */
+const PLACES: ReadonlyArray<{ id: string; title: string; views: readonly string[]; behind?: ReadonlyArray<readonly [view: string, title: string]> }> = [
+  { id: 'campaigns', title: 'Campaigns', views: [], behind: [['journeys', 'Automatic messages'], ['site-popups', 'Pop-ups and notifications'], ['templates', 'Email designs']] },
   { id: 'customers', title: 'Customers', views: ['customers', 'segments'] },
   { id: 'results', title: 'Results', views: [] },
   { id: 'brand', title: 'Brand', views: [] },
@@ -57,6 +58,15 @@ async function openParts(page: Page, place: (typeof PLACES)[number], width: numb
   if (place.views.length) return;
   await checkFits(page, `${place.id} at ${width}`);
   await shot(page, `${width}-${place.id}`);
+  for (const [view, title] of place.behind ?? []) {
+    await page.getByTestId(`view-${view}`).click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`section=${view}$`));
+    await checkFits(page, `${view} at ${width}`);
+    await shot(page, `${width}-${view}`);
+    await page.getByRole('main').getByRole('link', { name: place.title, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: place.title })).toBeVisible();
+  }
 }
 
 test('the new look: off by default, six places with an address each, on a computer', async ({ page }) => {

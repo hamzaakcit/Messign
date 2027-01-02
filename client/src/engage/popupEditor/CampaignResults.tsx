@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  activatePopupCampaign, archivePopupCampaign, createPopupPreviewLink, createPopupVariant, getPopupCampaignStats,
+  activatePopupCampaign, archivePopupCampaign, createPopupVariant, getPopupCampaignStats,
   getPopupCampaignTimeseries, listPopupLeads,
   pausePopupCampaign, pausePopupVariant, publishPopupDraft, resumePopupVariant, schedulePopupCampaign, selectPopupVariantWinner,
   unschedulePopupCampaign, updatePopupVariant,
@@ -9,6 +9,7 @@ import {
 } from '../websiteApi';
 import { DesignAdvice, LiveProblems } from './DesignAdvice';
 import { PUBLISHED_TEXT, hasChanges, shownWhen, waitingText, waitingToPublish } from './liveChanges';
+import { openAsVisitor } from './visitorPreview';
 import { PopupDisplaySettings } from './PopupDisplaySettings';
 import { SignupCodeCard } from './SignupCodeCard';
 import { Button, Empty, ErrorLine, Field, formatTime, inputClass } from '../ui';
@@ -133,25 +134,7 @@ function CampaignLifecycle({ installation, campaign }: { installation: WebsiteIn
     mutationFn: () => archivePopupCampaign(installation.id, campaign.id),
     onSuccess: async () => { setConfirmingArchive(false); await invalidate(); },
   });
-  // Opens a blank tab synchronously, in the same click handler tick, so the browser's popup blocker sees a
-  // direct user gesture rather than a tab opened after an awaited fetch resolves; the link URL is filled in
-  // once the mutation returns. Not with 'noopener': the browser then returns null, and the tab stays blank for ever.
-  // The link back to this page is cut by hand instead.
-  const preview = useMutation({
-    mutationFn: async () => {
-      const tab = window.open('', '_blank');
-      if (!tab) throw new Error('Your browser blocked the new tab. Allow pop-ups for this page, then try again.');
-      try {
-        tab.opener = null;
-        const { url } = await createPopupPreviewLink(installation.id, campaign.id);
-        tab.location.href = url;
-        return url;
-      } catch (err) {
-        tab.close();
-        throw err;
-      }
-    },
-  });
+  const preview = useMutation({ mutationFn: () => openAsVisitor(installation.id, campaign.id) });
 
   if (campaign.status === 'archived') {
     return <p className="text-sm text-app-muted" data-testid="popup-lifecycle">This campaign is archived.</p>;

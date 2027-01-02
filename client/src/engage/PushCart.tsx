@@ -14,14 +14,14 @@ const WAITS = [{ minutes: 30, label: '30 minutes' }, { minutes: 60, label: '1 ho
 const waitText = (minutes: number | null): string => WAITS.find((w) => w.minutes === minutes)?.label ?? `${minutes ?? 60} minutes`;
 const WEEK = 7 * 86_400_000;
 
-export function PushCart({ installation }: { installation: WebsiteInstallation }): JSX.Element | null {
+export function PushCart({ installation, start }: { installation: WebsiteInstallation; start?: boolean }): JSX.Element | null {
   const q = useQuery({ queryKey: cartReminderKey(installation.id), queryFn: () => getCartReminder(installation.id) });
   if (q.isError) return <ErrorLine error={q.error} />;
   if (!q.data) return null;
-  return <Reminder installation={installation} data={q.data} again={() => void q.refetch()} looking={q.isFetching} />;
+  return <Reminder start={start} installation={installation} data={q.data} again={() => void q.refetch()} looking={q.isFetching} />;
 }
 
-function Reminder({ installation, data, again, looking }: { installation: WebsiteInstallation; data: CartReminder; again: () => void; looking: boolean }): JSX.Element {
+function Reminder({ start, installation, data, again, looking }: { start?: boolean; installation: WebsiteInstallation; data: CartReminder; again: () => void; looking: boolean }): JSX.Element {
   const { on, content, simple, reports, closedFirst } = data;
   const [chosen, setChosen] = useState<number | null>(null);
   const afterMinutes = chosen ?? data.afterMinutes ?? 60;
@@ -29,7 +29,7 @@ function Reminder({ installation, data, again, looking }: { installation: Websit
   // A shop that changes its order page can lose the report without noticing, and then buyers are reminded.
   const quiet = on && (reports.order === null || Date.now() - new Date(reports.order).getTime() > WEEK);
   return (
-    <ReadyPushCard installation={installation} id="push-cart" title="Cart reminder" data={data} queryKey={cartReminderKey(installation.id)} suggested={SUGGESTED}
+    <ReadyPushCard start={start} installation={installation} id="push-cart" title="Cart reminder" data={data} queryKey={cartReminderKey(installation.id)} suggested={SUGGESTED}
       summary={on && content ? <>A subscriber who leaves something in the cart gets &ldquo;{content.title}&rdquo; {waitText(data.afterMinutes)} after their last visit{simple ? '' : ', and what else its journey says'}. An order cancels it.</>
         : 'One push for a subscriber who left something in the cart. An order cancels it.'}
       figures={closedFirst > 0 ? `${closedFirst.toLocaleString('en')} ordered or emptied the cart first` : undefined}

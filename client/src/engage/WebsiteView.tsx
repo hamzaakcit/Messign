@@ -146,17 +146,20 @@ type PendingMove =
   | { kind: 'section'; area: WebsiteArea; installationId: string }
   | { kind: 'hub'; tab: EngageLeaveTab };
 
+/** One pop-up or notification that the list of everything opens here (LW-11). Without `id`: a new notification. */
+export interface SiteStart { area: 'popups' | 'push'; installationId?: string; id?: string; results?: boolean; again?: boolean; ready?: 'welcome' | 'cart' }
+
 /**
  * The Website section: installation cards, filters, and the visitor table. The new frame (ADR-062) shows its parts on
  * different pages: `areas` are the parts for one of them, `place` is that page's name for the unsaved-work check, and
  * `onSetUp` leads to the page with the setup.
  */
-export function WebsiteSection({ onOpen, onHubLeave, areas, place = 'website', onSetUp }: {
+export function WebsiteSection({ onOpen, onHubLeave, areas, place = 'website', onSetUp, start }: {
   onOpen: (id: string) => void; onHubLeave?: (tab: EngageLeaveTab) => void;
-  areas?: readonly WebsiteArea[]; place?: EngageLeaveTab; onSetUp?: () => void;
+  areas?: readonly WebsiteArea[]; place?: EngageLeaveTab; onSetUp?: () => void; start?: SiteStart;
 }): JSX.Element {
-  const [installationId, setInstallationId] = useState('');
-  const [area, setArea] = useState<WebsiteArea>(areas?.[0] ?? 'visitors');
+  const [installationId, setInstallationId] = useState(start?.installationId ?? '');
+  const [area, setArea] = useState<WebsiteArea>(start?.area ?? areas?.[0] ?? 'visitors');
   const [consentDirty, setConsentDirty] = useState(false);
   const [popupsDirty, setPopupsDirty] = useState(false);
   const [pushDirty, setPushDirty] = useState(false);
@@ -229,6 +232,10 @@ export function WebsiteSection({ onOpen, onHubLeave, areas, place = 'website', o
     setInstallationId(pendingMove.installationId);
     setPendingMove(null);
   }
+
+  /** What was opened from the list leads back to it. It asked about unsaved work itself, so nothing else has to. */
+  const isStart = (a: WebsiteArea): boolean => start !== undefined && a === start.area && (!start.installationId || start.installationId === selectedSite?.id);
+  const backToList = (): void => { setEngageLeaveGuard(null); onHubLeave?.('campaigns'); };
 
   useEffect(() => {
     if (!areaDirty) {
@@ -357,7 +364,7 @@ export function WebsiteSection({ onOpen, onHubLeave, areas, place = 'website', o
         <p className="mt-4 text-sm text-app-muted" data-testid="push-choose-installation">Select an installation to manage its push campaigns.</p>
       )}
       {area === 'push' && selectedSite && (
-        <div className="mt-4"><WebsitePush key={selectedSite.id} installation={selectedSite} onDirtyChange={setPushDirty} /></div>
+        <div className="mt-4"><WebsitePush key={selectedSite.id} installation={selectedSite} onDirtyChange={setPushDirty} {...(isStart('push') && { start, onDone: backToList })} /></div>
       )}
 
       {area === 'popups' && sites.length > 0 && !selectedSite && (
@@ -368,7 +375,10 @@ export function WebsiteSection({ onOpen, onHubLeave, areas, place = 'website', o
           {selectedSite.status === 'active' && selectedSite.mode === 'test' && (
             <p className="mb-3 text-sm text-amber-800" data-testid="popups-test-mode">This website is in test mode: active pop-ups show only in your test browsers. Go live in Setup when you are ready.</p>
           )}
-          <WebsitePopups key={selectedSite.id} installation={selectedSite} onDirtyChange={setPopupsDirty} />
+          <WebsitePopups
+            key={selectedSite.id} installation={selectedSite} onDirtyChange={setPopupsDirty}
+            {...(isStart('popups') && start?.id && { start: { id: start.id, results: start.results }, onDone: backToList })}
+          />
         </div>
       )}
 

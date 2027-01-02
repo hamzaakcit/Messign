@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBrandLook, type ReadyPush, type ReadyPushInput, type WebsiteInstallation } from './websiteApi';
 import { PageField, TextLink } from './PushComposer';
@@ -33,6 +33,8 @@ export interface ReadyPushCardProps<T extends ReadyPush> {
   /** Shown instead of the button that opens the form. */
   blocked?: ReactNode;
   children?: ReactNode;
+  /** Opened for this one from the list of everything (LW-11): its form is open and in sight. */
+  start?: boolean;
   save: (content: ReadyPushInput) => Promise<T>;
   stop: () => Promise<T>;
 }
@@ -40,7 +42,9 @@ export interface ReadyPushCardProps<T extends ReadyPush> {
 export function ReadyPushCard<T extends ReadyPush>(props: ReadyPushCardProps<T>): JSX.Element {
   const { id, title, data, queryKey, stopTitle, stopText } = props;
   const qc = useQueryClient();
-  const [open, setOpen] = useState<'edit' | 'stop' | null>(null);
+  const [open, setOpen] = useState<'edit' | 'stop' | null>(props.start && data.simple && !props.blocked ? 'edit' : null);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => { if (props.start) card.current?.scrollIntoView?.({ block: 'start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (next: T): void => {
     qc.setQueryData(queryKey, next);
     void qc.invalidateQueries({ queryKey: ['engage', 'journeys'] });
@@ -51,7 +55,7 @@ export function ReadyPushCard<T extends ReadyPush>(props: ReadyPushCardProps<T>)
   const { on, simple, results, heldReason } = data;
   const ever = results.waiting + results.sent + results.notSent > 0 || Boolean(props.figures);
   return (
-    <section aria-labelledby={`${id}-heading`} className="space-y-3 rounded-lg border border-app-border bg-app-card p-3" data-testid={id}>
+    <section ref={card} aria-labelledby={`${id}-heading`} className="scroll-mt-4 space-y-3 rounded-lg border border-app-border bg-app-card p-3" data-testid={id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 id={`${id}-heading`} className="text-sm font-medium text-app-text">

@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Clock, FileText, Mail, MousePointerClick, PenLine, type LucideIcon } from 'lucide-react';
+import { Bell, Clock, FileText, Mail, MousePointerClick, PenLine, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/lib/routes';
 import { useAuthStore } from '@/stores/authStore';
 import type { Panel, Tab } from '../engageWorkspace';
 import { HoldNotice } from './HoldNotice';
+import type { SiteStart } from '../WebsiteView';
 import { LwButton, Notice, PageHead } from './parts';
 
 /**
@@ -15,8 +16,8 @@ function greeting(hour: number): string {
   return hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-export function HomePage({ isAdmin, held, attention, go, show }: {
-  isAdmin: boolean; held: boolean; attention: number; go: (tab: Tab) => void; show: (tab: Tab, panel: Panel) => void;
+export function HomePage({ isAdmin, held, attention, go, show, openSite }: {
+  isAdmin: boolean; held: boolean; attention: number; go: (tab: Tab) => void; show: (tab: Tab, panel: Panel) => void; openSite: (start: SiteStart) => void;
 }): JSX.Element {
   const navigate = useNavigate();
   const name = useAuthStore((s) => s.user?.name)?.trim().split(/\s+/)[0];
@@ -39,6 +40,7 @@ export function HomePage({ isAdmin, held, attention, go, show }: {
     { id: 'send', icon: Mail, title: 'Send an email', text: 'Choose a design and a group. You see who gets it before it goes out.', onClick: () => show('campaigns', { kind: 'campaign-new' }) },
     { id: 'automatic', icon: Clock, title: 'Set up an automatic message', text: 'It goes out by itself, for example when somebody leaves a cart.', onClick: () => show('journeys', { kind: 'journey-new' }) },
     { id: 'popup', icon: MousePointerClick, title: 'Make a pop-up', text: 'For your website: collect sign-ups or announce something.', onClick: () => go('site-popups') },
+    { id: 'notification', icon: Bell, title: 'Send a notification', text: 'A short message on the screen of everybody who allowed it on your website.', onClick: () => openSite({ area: 'push' }) },
     { id: 'text', icon: FileText, title: 'Write one message for every channel', text: 'Lucy drafts it for email, SMS and WhatsApp. You copy it.', onClick: () => go('lucy-messages') },
   ];
   return (

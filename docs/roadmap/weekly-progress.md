@@ -2,6 +2,25 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-02 · One list of everything the shop makes (LW-11)
+- **Why:** emails, automatic messages, pop-ups, notifications and designs each had a screen and words of their own. Nobody could see in one place what still needs them, what is running and how it went.
+- **Done (ADR-070):** the Campaigns page of the new look is one list. On top, as cards, what waits for somebody, with one button that goes on with it. Then what is running, then what is finished. Each thing has its picture, one line for where it stands, and one number.
+- **The picture is the thing itself,** small: the email, the pop-up as the website draws it, the notification.
+- **Something that reaches nobody does not say "on".** It says what holds it, for example that all emails are stopped or that the website is in test mode, and leads to where that is changed.
+- **How it went:** an email that left some people out on purpose says whether it helped, with both groups side by side. In the first three days it says that it is too early. An email that went to everybody shows how many got it and claims nothing.
+- **Beside the list:** one thing with its numbers and what can be done now: change it, pause it, turn it off or on again, stop it, use it again, look at it as a visitor. Whatever cannot be taken back is asked about first.
+- **Deleting:** a design, pop-up or notification that nobody has got or seen. Everything else is finished and stays.
+- **After sending,** the person is back on this page with the email open beside it, and the page follows it until everybody has it.
+- **The first page** has a sixth way to begin: a notification.
+- **The old screens** are behind three links at the bottom, and the old look is as it was.
+- **Found on the way:** taking customers out of a big audience read the whole list for every step until the database had counted the table; it is two quick steps now. Pictures were only asked for once they were in sight, not shortly before, because the page scrolls inside its own box. The list did not notice when something was turned on in a panel over it.
+- **Dates** within half a year are written without their year in the whole new look.
+- **Checked:** Client, all 2,701 tests. Server, in the full run on fresh databases, 4,057 passed and one failed: that test read the answer to a delete by the wrong name; corrected, it passes. All 93 browser tests with a real server have passed: 92 in the full run, and the last one after the new test stopped writing to a customer that the other one reads. The new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. Type-checks and release builds are clean. 18 rules broken on purpose: a test noticed 17, and the last one has a test now. With 100,000 customers the list takes 6 to 8 ms in the database's own time, and one number up to 0.6 seconds.
+- **Not verified:** a real phone, a real screen reader, a design made by the real Lucy (the test puts one into the database).
+- **Not done:** since when a pop-up is live (needs the migration of LW-14); the new design of the screens behind the list (LW-12 and later).
+- **Owner steps:** none. There is no migration.
+- **Next:** LW-12, the last check before something goes out.
+
 ## 2027-01-02 · Adding somebody, their role, and removing them (LW-10)
 - **Why:** only Messign could add somebody to a shop, with a script and a temporary password. A shop has to do that itself, on the day somebody starts or leaves.
 - **Done (ADR-069):** in Settings under People, in the new look, for an admin.

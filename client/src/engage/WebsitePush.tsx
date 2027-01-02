@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bell, ChevronDown, Pause, Play, Plus } from 'lucide-react';
@@ -247,9 +247,14 @@ function CampaignRow({ installation, campaign, expanded, onToggle }: {
 
 type Writing = { draftId?: string; start?: PushForm };
 
+/** Opened from the list of everything (LW-11): a new one, one that is there, a new one that starts like one that is there, or one of the ready ones. */
+export interface PushStart { id?: string; again?: boolean; ready?: 'welcome' | 'cart' }
+
 /** The Push area for one installation: the composer, or the list of campaigns with their figures. */
-export function WebsitePush({ installation, onDirtyChange }: { installation: WebsiteInstallation; onDirtyChange?: (dirty: boolean) => void }): JSX.Element {
-  const [writing, setWriting] = useState<Writing | null>(null);
+export function WebsitePush({ installation, onDirtyChange, start, onDone }: {
+  installation: WebsiteInstallation; onDirtyChange?: (dirty: boolean) => void; start?: PushStart; onDone?: () => void;
+}): JSX.Element {
+  const [writing, setWriting] = useState<Writing | null>(start && !start.id && !start.ready ? {} : null);
   const [note, setNote] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const q = useQuery({
@@ -257,13 +262,25 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
     queryFn: () => listPushCampaigns(installation.id),
   });
 
-  function open(campaign: PushCampaign): void {
+  function open(campaign: PushCampaign, again = false): void {
     setNote(null);
-    if (campaign.status !== 'draft') { setExpandedId(expandedId === campaign.id ? null : campaign.id); return; }
-    const start = formFromDraft(campaign, installation.origin);
-    if (start) setWriting({ draftId: campaign.id, start });
-    else setNote('This draft has an audience that this screen cannot show, so it can only be changed where it was made.');
+    if (campaign.status !== 'draft' && !again) { setExpandedId(expandedId === campaign.id ? null : campaign.id); return; }
+    const form = formFromDraft(campaign, installation.origin);
+    if (!form) setNote(`${again ? 'This notification' : 'This draft'} has an audience that this screen cannot show, so it can only be changed where it was made.`);
+    else if (again) setWriting({ start: { ...form, later: false, at: '', visitorTime: false } });
+    else setWriting({ draftId: campaign.id, start: form });
   }
+  const asked = useQuery({
+    queryKey: ['engage', 'website', 'push-campaigns', installation.id, start?.id], queryFn: () => getPushCampaign(installation.id, start!.id!),
+    enabled: start?.id !== undefined, refetchOnMount: 'always', refetchOnWindowFocus: false,
+  });
+  /** Once: from then on the page is the person's. */
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !asked.data || asked.isFetching) return;
+    opened.current = true;
+    open(asked.data, start?.again);
+  }, [asked.data, asked.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
   function sent({ recipients, quiet, at, visitorTime, testFirst }: SentPush): void {
     setWriting(null);
     const rest = testFirst ? ' The test goes first, and the others get it after the result.' : '';
@@ -276,10 +293,11 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
   if (writing) {
     return (
       <div data-testid="website-push">
-        <PushComposer installation={installation} {...writing} onClose={() => setWriting(null)} onSent={sent} onDirtyChange={onDirtyChange} />
+        <PushComposer installation={installation} {...writing} onClose={onDone ?? (() => setWriting(null))} onSent={sent} onDirtyChange={onDirtyChange} />
       </div>
     );
   }
+  if (start?.id && asked.isPending) return <p className="text-sm text-app-muted" aria-busy="true" data-testid="push-opening">Loading…</p>;
   return (
     <div className="space-y-4" data-testid="website-push">
       <div className="flex items-center justify-between gap-3">
@@ -291,8 +309,8 @@ export function WebsitePush({ installation, onDirtyChange }: { installation: Web
       {note && <p role="status" className="rounded-md border border-app-border bg-app-card p-3 text-sm text-app-text" data-testid="push-note">{note}</p>}
 
       <PushOptIn installation={installation} />
-      <PushWelcome installation={installation} />
-      <PushCart installation={installation} />
+      <PushWelcome installation={installation} start={start?.ready === 'welcome'} />
+      <PushCart installation={installation} start={start?.ready === 'cart'} />
       <PushLimits installation={installation} />
 
       {q.isPending && (
