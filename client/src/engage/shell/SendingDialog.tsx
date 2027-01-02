@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { problemsOf, setSendEnabled, type ShopState } from '../settingsApi';
 import { missingWords } from '../state/words';
+import { RECORDS_KEY } from '../state/useRecords';
 import { STATE_KEY } from '../state/useShopState';
 import { plural } from '../people/words';
 import { LwButton } from './parts';
@@ -81,6 +82,7 @@ function Ask({ what, s, onClose, onDone }: { what: SendingChange; s: ShopState; 
       qc.setQueryData(['engage', 'settings'], settings);
       await qc.invalidateQueries({ queryKey: STATE_KEY });
       void qc.invalidateQueries({ queryKey: ['engage', 'campaigns'] });
+      void qc.invalidateQueries({ queryKey: RECORDS_KEY });
       onDone();
     },
   });

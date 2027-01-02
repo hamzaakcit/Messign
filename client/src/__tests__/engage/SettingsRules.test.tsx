@@ -235,11 +235,11 @@ describe('around the rules', () => {
     const { rules, ...before } = GOOD;
     state = before as ShopState;
     show();
-    const again = await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 });
-    expect(screen.getByTestId('state-failed')).toHaveTextContent('Your emails and pop-ups are not affected by this.');
+    const failed = await screen.findByTestId('state-failed', {}, { timeout: 4000 });
+    expect(failed).toHaveTextContent('Your emails and pop-ups are not affected by this.');
     expect(screen.getByTestId('settings-rules')).toBeInTheDocument();
     state = { ...before, rules };
-    fireEvent.click(again);
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('rule-limit')).toBeInTheDocument();
   });
 

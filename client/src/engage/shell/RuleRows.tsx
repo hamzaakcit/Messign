@@ -4,6 +4,7 @@ import { setBudgetCap, updateGateSettings } from '../settingsApi';
 import {
   amount, city, emailsFor, hourChoices, left, limitProblem, limitText, nextMonth, oftenChoices, oftenText, oftenWords, parseAmount, quietText,
 } from '../state/rules';
+import { useWrittenTo } from '../state/useRecords';
 import { Frame, Rule, useRuleSave, Wrong, type FormProps, type RowProps } from './RuleRow';
 
 /** The three rules of every email as rows of Settings (LW-07). The server checks every value again, and the send gate applies it. */
@@ -30,6 +31,7 @@ function LimitForm({ s, done, cancel }: FormProps): JSX.Element {
   const save = useRuleSave((m: number) => setBudgetCap('email', m, currency), () => done('Your monthly limit is saved.'));
   const emails = minor === null ? null : emailsFor(minor, price, currency);
   const rest = limit ? left(limit) : 0;
+  const writtenTo = useWrittenTo();
   const restEmails = limit ? emailsFor(rest, price, limit.currency) : null;
   return (
     <Frame save="Save the limit" failed={save.isError && !problem} busy={save.isPending} cancel={cancel}
@@ -58,7 +60,7 @@ function LimitForm({ s, done, cancel }: FormProps): JSX.Element {
       <p className="lw-hint lw-rule-is" id="rule-limit-is" aria-live="polite" data-testid="limit-is">
         {minor ? `${amount(minor, currency)} a month.${emails ? ` That is about ${emails} emails.` : ''}` : ' '}
       </p>
-      <p className="lw-hint">At the limit no more emails go out until the next month. What was due by then is not sent later.{price ? '' : ' The price of an email is not set yet, so I cannot say how many emails that is.'}</p>
+      <p className="lw-hint">{writtenTo && `When four fifths are used, I write to ${writtenTo === 'you' ? 'you' : 'the people you chose below'}. `}At the limit no more emails go out until the next month. What was due by then is not sent later.{price ? '' : ' The price of an email is not set yet, so I cannot say how many emails that is.'}</p>
     </Frame>
   );
 }

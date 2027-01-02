@@ -1,4 +1,5 @@
 import type { AttentionItem } from '../settings/attention.js';
+import type { EmailLimit } from '../settings/limit.js';
 
 /**
  * What the ops check measures for one tenant (WP-29, ADR-024). Counts, rates, codes and ids only: nothing here can hold an
@@ -61,6 +62,8 @@ export interface Snapshot {
   queue: QueueStats;
   /** The tenant's own attention items (email domain lost, İYS sync): the same facts the Settings screen shows. */
   attention: AttentionItem[];
+  /** The monthly limit for emails (LW-09). Null: none is set. Absent in older snapshots. */
+  limit?: EmailLimit | null;
   /** The audit log's hash chain (WP-31). Absent in older snapshots; a broken chain is always critical. */
   auditChain?: { ok: boolean; entries: number; firstBadSeq: number | null };
 }

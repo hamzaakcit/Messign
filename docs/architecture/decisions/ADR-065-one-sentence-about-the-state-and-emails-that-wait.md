@@ -22,6 +22,6 @@ Settings had eleven technical cards. A shop owner could not tell whether emails 
 
 - + A record that is gone for an hour costs a delay of an hour, not the emails.
 - + "Do my emails go out?" has the same answer in Settings, on the first page and on Campaigns.
-- − A shop that does not look for a day still loses what waited. There is no email to the admin yet (LW-09).
+- − A shop that does not look for a day still loses what waited. An email tells the admin (ADR-068), once Messign's own address is set up.
 - − The server cannot see whether a store had no orders or stopped sending them. After 14 quiet days the page says when the last one came, and that this may be a fault.
 - − The last visit of a website is the last one whose visitor agreed to be counted.

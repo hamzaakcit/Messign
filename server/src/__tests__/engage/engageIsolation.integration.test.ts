@@ -106,11 +106,13 @@ describe.skipIf(!adminUrl)('engage tenant isolation (real Postgres, non-bypass r
         { proname: 'iys_sync_work', result: 'TABLE(organization_id uuid)' }, // migration 134: ids only
         { proname: 'lookup_user', result: 'TABLE(user_id uuid, role text, organization_id uuid, org_slug text, org_product text)' }, // migration 111: sign-in lookup
         { proname: 'ops_work', result: 'TABLE(organization_id uuid)' }, // migration 136: ids only
+        { proname: 'organization_name', result: 'text' }, // migration 186: the name of the current tenant
         { proname: 'pending_trigger_work', result: 'TABLE(organization_id uuid, outbox_id bigint)' }, // migration 121: ids only
         { proname: 'prune_event_keys', result: 'integer' }, // migration 183: deletes keys written 410 days ago, returns how many
         { proname: 'prune_trigger_outbox', result: 'TABLE(last_id bigint, removed integer, more boolean)' }, // migration 183: deletes triggers handled a week ago, returns how many
         { proname: 'publish_website_consent_policy', result: 'integer' }, // migration 145: one draft of the current tenant
         { proname: 'set_app_tenant', result: 'void' }, // legacy baseline: sets a setting, reads nothing
+        { proname: 'team_members', result: 'TABLE(user_id uuid, full_name text, email text, role text, can_sign_in boolean)' }, // migration 186: the users of the current tenant only
         { proname: 'visitor_retention_work', result: 'TABLE(organization_id uuid)' }, // migration 142: ids only
         { proname: 'website_events_rollup_work', result: 'TABLE(organization_id uuid)' }, // migration 149: ids only
         { proname: 'website_popup_count_work', result: 'TABLE(organization_id uuid, installation_id uuid)' }, // migration 183: ids only

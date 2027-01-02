@@ -1,19 +1,21 @@
 import { withEngageScheduler } from '../db.js';
 import { errorFields, logError, logInfo } from '../log.js';
+import { currentSendMode } from '../messaging/gate.js';
 import { markNotified, pendingNotices, reconcileAlerts, type Notice } from './alerts.js';
 import { describeCondition } from './describe.js';
 import { captureError, drainErrorNotices } from './errors.js';
 import { pingHeartbeat, sendToOperators } from './notify.js';
 import { failedEngageJobs, platformConditions, type PlatformCondition } from './platform.js';
 import { evaluateRules } from './rules.js';
+import { tellShop, type ShopAlertDeps } from './shopAlerts.js';
 import { takeSnapshot } from './snapshot.js';
 import { loadThresholds, type Thresholds } from './thresholds.js';
 import type { Condition } from './types.js';
 
 /**
  * The ops check (WP-29, ADR-024): every few minutes, for every tenant that can be sending, measure, apply the rules, keep the
- * stored alerts in line, and tell the operators what is new in one message. Nothing it reads can fail a send, and nothing it
- * does can send anything to a customer: it only reads ledgers and writes `engage.ops_alerts`.
+ * stored alerts in line, and tell the operators what is new in one message and the people of the shop in an email. Nothing it
+ * reads can fail a send, and nothing it does can send anything to a customer: it only reads ledgers and writes `engage.ops_alerts`.
  */
 
 export interface OpsDeps {
@@ -23,6 +25,8 @@ export interface OpsDeps {
   orgLabel?: (orgId: string) => Promise<string>;
   queueFailures?: () => Promise<Record<string, number>>;
   send?: typeof sendToOperators;
+  /** How the people of a shop are written to. Default: staffMail.ts, which is off until it is set up. */
+  shop?: ShopAlertDeps;
   /** Narrow a run to some tenants (an operator script, parallel tests); the database does the narrowing. */
   onlyOrganizations?: string[];
   limit?: number;
@@ -38,6 +42,8 @@ export interface OpsRunSummary {
   resolved: number;
   open: number;
   told: number;
+  /** People of the shops who were written to (LW-09). */
+  shopPeople: number;
   /** Was there a webhook, and did it take the message? */
   webhook: 'none' | 'sent' | 'failed';
   errors: number;
@@ -61,7 +67,7 @@ export async function runOpsCheck(deps: OpsDeps = {}): Promise<OpsRunSummary> {
   const t = deps.thresholds ?? loadThresholds();
   const persist = deps.persist !== false;
   const label = deps.orgLabel ?? defaultLabel;
-  const summary: OpsRunSummary = { tenants: 0, conditions: 0, opened: 0, resolved: 0, open: 0, told: 0, webhook: 'none', errors: 0, platform: [], found: [] };
+  const summary: OpsRunSummary = { tenants: 0, conditions: 0, opened: 0, resolved: 0, open: 0, told: 0, shopPeople: 0, webhook: 'none', errors: 0, platform: [], found: [] };
 
   const orgs = (await withEngageScheduler((c) => c.query<{ organization_id: string }>(
     'SELECT organization_id FROM engage.ops_work($1, $2::uuid[])', [deps.limit ?? 1000, deps.onlyOrganizations ?? null]))).rows.map((r) => r.organization_id);
@@ -90,6 +96,7 @@ export async function runOpsCheck(deps: OpsDeps = {}): Promise<OpsRunSummary> {
           structured.push({ kind: n.kind, tenant, organizationId: orgId, rule: n.alert.rule, subject: n.alert.subject, severity: n.alert.severity, since: n.alert.openedAt, text });
         }
       }
+      summary.shopPeople += await tellShop(orgId, { mode: currentSendMode(), sendingOn: snap.queue.sendingOn, now }, deps.shop);
     } catch (err) {
       summary.errors++;
       captureError('ops_check', err, now);
@@ -140,6 +147,6 @@ export async function runOpsCheck(deps: OpsDeps = {}): Promise<OpsRunSummary> {
     if (summary.errors === 0 && deps.heartbeat !== false) await pingHeartbeat();
   }
 
-  logInfo('ops check', { tenants: summary.tenants, conditions: summary.conditions, opened: summary.opened, resolved: summary.resolved, open: summary.open, told: summary.told, webhook: summary.webhook, errors: summary.errors });
+  logInfo('ops check', { tenants: summary.tenants, conditions: summary.conditions, opened: summary.opened, resolved: summary.resolved, open: summary.open, told: summary.told, shopPeople: summary.shopPeople, webhook: summary.webhook, errors: summary.errors });
   return summary;
 }

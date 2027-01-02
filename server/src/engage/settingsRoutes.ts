@@ -9,6 +9,8 @@ import { EmailDomainError, getEmailDomain, runEmailDomainCheck } from './setting
 import { listAccounts } from './credentials.js';
 import { checkConnection } from './iys/connection.js';
 import { iysSlaReport } from './iys/report.js';
+import { getPeople, setAlerts } from './settings/people.js';
+import { listRecords } from './settings/records.js';
 import { setCompany, setReplyTo } from './settings/senderDetails.js';
 import { getState } from './settings/state.js';
 import { attentionWithAlerts, getDeliveryHealth } from './ops/health.js';
@@ -16,8 +18,8 @@ import { listAudit, verifyAuditChain } from './audit.js';
 import './types.js';
 
 /**
- * Tenant settings (WP-22). Only a tenant admin reads or changes them, except the state (LW-06), which everybody in the
- * shop may read. The settings show the channel accounts, the readiness and the caps, and every write is one the send gate
+ * Tenant settings (WP-22). Only a tenant admin reads or changes them, except the state (LW-06) and who works here (LW-09),
+ * which everybody in the shop may read. The settings show the channel accounts, the readiness and the caps, and every write is one the send gate
  * depends on. Writes answer with the whole settings view, so the screen never shows a stale state. Turning sending on is refused with the reasons while readiness is missing.
  * Channel accounts are managed by /api/engage/channel-accounts (secrets never pass through the browser).
  */
@@ -62,6 +64,40 @@ settingsRouter.get('/audit', requireEngageUser, requireEngageAdmin, async (req, 
     const [entries, chain] = await Promise.all([listAudit(orgId, { limit, beforeSeq }), verifyAuditChain(orgId)]);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ entries, chain });
+  } catch (err) { fail(res, err); }
+});
+
+/** The same log for the page (LW-09): with the names of people and things, and the sign-ins apart from the changes. */
+settingsRouter.get('/records', requireEngageUser, requireEngageAdmin, async (req, res) => {
+  const { limit, beforeSeq, kind = 'changes' } = req.query;
+  const number = (v: unknown): number | undefined => (v === undefined ? undefined : typeof v === 'string' && /^\d{1,15}$/.test(v) ? Number(v) : NaN);
+  const [max, before] = [number(limit), number(beforeSeq)];
+  if (Number.isNaN(max) || Number.isNaN(before)) return void res.status(400).json({ error: 'limit and beforeSeq must be numbers' });
+  if (kind !== 'changes' && kind !== 'signins') return void res.status(400).json({ error: 'kind must be changes or signins' });
+  try {
+    const u = req.engageUser!;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await listRecords(u.organizationId, u.userId, { kind, limit: max, beforeSeq: before }));
+  } catch (err) { fail(res, err); }
+});
+
+/** Who works here, and who hears when something breaks (LW-09). For everybody in the shop. */
+settingsRouter.get('/people', requireEngageUser, async (req, res) => {
+  try {
+    const u = req.engageUser!;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPeople(u.organizationId, u.userId));
+  } catch (err) { fail(res, err); }
+});
+
+/** An admin chooses for everybody. Anybody may choose for themselves, so nobody gets emails they cannot stop. */
+settingsRouter.put('/people/:id/alerts', requireEngageUser, async (req, res) => {
+  const u = req.engageUser!;
+  if (u.role !== 'admin' && u.userId !== req.params.id) return void res.status(403).json({ error: 'Admin role required' });
+  try {
+    await setAlerts(u.organizationId, u.userId, req.params.id!, body(req.body).on);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await getPeople(u.organizationId, u.userId));
   } catch (err) { fail(res, err); }
 });
 

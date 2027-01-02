@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import type pg from 'pg';
 
 /**
@@ -125,6 +126,12 @@ export const SEEDERS: Record<string, Seeder> = {
   },
   tenant_readiness: async (c, org) => {
     await c.query(`INSERT INTO engage.tenant_readiness (organization_id, channel, item, value) VALUES ($1, 'email', 'seed-${org}', 'v')`, [org]);
+  },
+  alert_choices: async (c, org) => {
+    // The engage role cannot read the users: where it has to be refused, any id will do.
+    const sees = (await c.query<{ ok: boolean }>(`SELECT has_table_privilege('public.reimbursement_users', 'SELECT') AS ok`)).rows[0]!.ok;
+    const user = sees ? (await c.query<{ id: string }>(`SELECT id FROM public.reimbursement_users WHERE organization_id = $1 LIMIT 1`, [org])).rows[0]!.id : randomUUID();
+    await c.query(`INSERT INTO engage.alert_choices (organization_id, user_id, wants) VALUES ($1, $2, true)`, [org, user]);
   },
   api_keys: async (c, org) => {
     await c.query(

@@ -53,7 +53,7 @@ describe('the state', () => {
     expect(within(screen.getByTestId('state')).getAllByRole('button').map((b) => b.textContent)).toEqual([
       expect.stringMatching(/^Your websiteLast visit/), expect.stringMatching(/^Your storeLast order/), expect.stringMatching(/^Your sending addressChecked/), 'İYSEverything is reported',
     ]);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Everything works', 'Emails', 'Website', 'You']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Everything works', 'Emails', 'Website', 'People', 'Records', 'You']);
     fireEvent.click(screen.getByTestId('settings-rules'));
     fireEvent.click(screen.getByTestId('settings-website'));
     expect(go.mock.calls).toEqual([['settings-rules'], ['site-setup']]);
@@ -66,7 +66,7 @@ describe('the state', () => {
     expect(await screen.findByTestId('state-failed')).toHaveTextContent('I could not look just now');
     expect(screen.queryByTestId('stop-emails')).toBeNull();
     broken = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(within(screen.getByTestId('state-failed')).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('state')).toBeInTheDocument();
   });
 

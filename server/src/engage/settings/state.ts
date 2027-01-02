@@ -2,11 +2,12 @@ import { withEngageTenant } from '../db.js';
 import { readinessOn, type ReadinessProblem } from '../campaigns/campaigns.js';
 import { iysSlaReport } from '../iys/report.js';
 import { SENDER_DETAILS_COLS, senderDetailsOf, type SenderDetails, type SenderDetailsRow } from '../messaging/senderDetails.js';
-import { currentSendMode, emailDomainProven, priceOn, spentThisMonth, type SendMode } from '../messaging/gate.js';
+import { currentSendMode, emailDomainProven, type SendMode } from '../messaging/gate.js';
 import { verificationOpen } from '../website/audience.js';
 import { processWebsiteEnvironment } from '../website/environment.js';
 import { websitesLosingVerification } from '../website/verificationAttention.js';
 import { getEmailDomain } from './emailDomain.js';
+import { emailLimitOn, type EmailLimit } from './limit.js';
 
 /**
  * Whether emails go out, how the four connections of a shop are doing (LW-06), and the rules every email follows (LW-07): the
@@ -38,8 +39,7 @@ export interface StateView {
   /** Where answers go and who an email is from (LW-08). It stands in every email, so everybody may see it. */
   sender: SenderDetails;
   rules: {
-    /** In minor units. `reached`: the next campaign email does not fit any more. `renewsOn`: the first day of the next month, in the shop's time zone. */
-    limit: { capMinor: number; spentMinor: number; currency: string; reached: boolean; renewsOn: string } | null;
+    limit: EmailLimit | null;
     /** What one campaign email costs. */
     price: { unitMinor: number; currency: string } | null;
     /** `now`: it is quiet at this moment, so campaigns and reminders wait until `end`. */
@@ -83,23 +83,14 @@ async function sendingOn(c: Tx, orgId: string, userId: string): Promise<Pick<Sta
   return { sending: 'stopped', stopped: { at: off.occurred_at.toISOString(), by } };
 }
 
-/** The three rules, and how much of the month is used. The sums are the gate's own (gate.ts). */
+/** The three rules, and how much of the month is used (limit.ts). */
 async function rulesOn(c: Tx, orgId: string, emailConfig: Record<string, unknown> | undefined, now: Date): Promise<StateView['rules']> {
-  const s = (await c.query<{ timezone: string; start: string | null; end: string | null; max: number; hours: number; quiet_now: boolean; renews: string }>(
+  const s = (await c.query<{ timezone: string; start: string | null; end: string | null; max: number; hours: number; quiet_now: boolean }>(
     `SELECT timezone, to_char(quiet_hours_start, 'HH24:MI') AS start, to_char(quiet_hours_end, 'HH24:MI') AS "end", frequency_cap_max AS max, frequency_cap_window_hours AS hours,
-            engage.quiet_hours_end($2::timestamptz, timezone, quiet_hours_start, quiet_hours_end) IS NOT NULL AS quiet_now,
-            to_char(date_trunc('month', $2::timestamptz AT TIME ZONE timezone) + interval '1 month', 'YYYY-MM-DD') AS renews
+            engage.quiet_hours_end($2::timestamptz, timezone, quiet_hours_start, quiet_hours_end) IS NOT NULL AS quiet_now
        FROM engage.tenant_settings WHERE organization_id = $1`, [orgId, now])).rows[0]!;
-  const cap = (await c.query<{ cap: string; currency: string }>(
-    `SELECT monthly_cap_minor::text AS cap, currency FROM engage.budget_caps WHERE organization_id = $1 AND channel = 'email'`, [orgId])).rows[0];
-  const price = await priceOn(c, orgId, 'email', 'marketing', emailConfig, now);
-  const spentMinor = cap ? await spentThisMonth(c, orgId, 'email', cap.currency, s.timezone, now) : 0;
   return {
-    limit: cap ? {
-      capMinor: Number(cap.cap), spentMinor, currency: cap.currency, renewsOn: s.renews,
-      reached: price?.currency === cap.currency && spentMinor + Number(price.unit_cost_minor) > Number(cap.cap),
-    } : null,
-    price: price ? { unitMinor: Number(price.unit_cost_minor), currency: price.currency } : null,
+    ...await emailLimitOn(c, orgId, emailConfig, now),
     quiet: s.start && s.end ? { start: s.start, end: s.end, now: s.quiet_now } : null,
     often: { max: s.max, windowHours: s.hours }, timezone: s.timezone,
   };

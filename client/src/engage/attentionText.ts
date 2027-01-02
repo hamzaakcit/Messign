@@ -1,4 +1,5 @@
 import type { AttentionItem } from './settingsApi';
+import { amount } from './state/rules';
 import { formatTime } from './ui';
 import { CHECK_ERROR_TEXT, META_STATUS_TEXT } from './whatsappText';
 
@@ -78,6 +79,11 @@ function opsAlertText(item: AttentionItem): { title: string; detail: string } | 
       return { title: 'Messages are waiting longer than expected', detail: `${num(d.overdue)} messages are past their send time (the oldest for ${num(d.oldestMinutes)} minutes) and ${num(d.staleSending)} are stuck while sending. If this does not clear by itself, contact your Messign contact.` };
     case 'trigger_outbox_stuck':
       return { title: 'Journey triggers are not being processed', detail: `${num(d.pending)} events are waiting to start journeys${num(d.failed) ? ` and ${num(d.failed)} failed` : ''}. If this does not clear by itself, contact your Messign contact.` };
+    case 'limit_near': case 'limit_reached': {
+      const [spent, cap] = [d.spentMinor, d.capMinor].map((v) => amount(num(v), String(d.currency)));
+      return item.code === 'limit_near' ? { title: 'Most of the monthly limit is used', detail: `${spent} of ${cap}. At the limit no more emails go out until the next month.` }
+        : { title: 'The monthly limit is reached', detail: `${spent} of ${cap} are used. No email goes out until the next month, and what is due before then is not sent later.` };
+    }
     case 'whatsapp_frequency_limited':
       return { title: 'Meta is holding back WhatsApp marketing messages', detail: `Meta did not deliver ${num(d.limited)} of ${num(d.sent)} WhatsApp messages in the last 24 hours (${pct(d.rate)}), to keep customers from getting too many marketing messages from businesses. These customers were not opted out. Send less often, or make the content more relevant; trying again at once does not help.` };
     case 'whatsapp_pacing_holding':

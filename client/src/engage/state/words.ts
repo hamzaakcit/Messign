@@ -150,8 +150,8 @@ function notYet(has: Record<'website' | 'store' | 'email', boolean>): string {
   return `${all[0]!.toUpperCase()}${all.slice(1)} not connected yet.`;
 }
 
-/** `critical`: how many other things need an admin, listed under the sentence. */
-export function sentenceOf(s: ShopState, critical = 0, now = new Date()): Sentence {
+/** `critical`: how many other things need an admin, listed under the sentence. `byEmail`: this person also gets an email when something breaks. */
+export function sentenceOf(s: ShopState, critical = 0, now = new Date(), byEmail = false): Sentence {
   const hold = holdOf(s, now);
   if (hold) return hold;
   const { website, iys } = s.connections;
@@ -174,7 +174,7 @@ export function sentenceOf(s: ShopState, critical = 0, now = new Date()): Senten
   const see = look(s, now);
   if (see) return { tone: 'calm', title: 'Your emails go out', text: see.text, action: { label: 'Show me', do: see.what } };
   if (n < 3) return { tone: 'good', title: 'Your emails go out', text: `${notYet(has)} That is fine.` };
-  return { tone: 'good', title: 'Everything works', text: 'I check this all day. If something breaks, I tell you here.' };
+  return { tone: 'good', title: 'Everything works', text: `I check this all day. If something breaks, I tell you here${byEmail ? ' and by email' : ''}.` };
 }
 
 /** With more than one website the one that needs somebody speaks, then the one that works. */
@@ -307,6 +307,6 @@ export function iysHelp(d: Record<string, unknown> | null): string[] {
   return out;
 }
 
-/** What a tile already says is not said again in the list below it. */
-const ON_A_TILE = ['email_domain_lost', 'iys_sync', 'website_verification_lapsing'];
+/** What a tile or the sentence already says is not said again in the list below it. */
+const ON_A_TILE = ['email_domain_lost', 'iys_sync', 'website_verification_lapsing', 'limit_near', 'limit_reached'];
 export const otherAttention = (items: AttentionItem[]): AttentionItem[] => items.filter((i) => !ON_A_TILE.includes(i.code));

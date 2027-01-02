@@ -2,6 +2,21 @@
 
 Append one entry per session: date · session · WP · done · remaining · next · blockers. Newest on top.
 
+## 2027-01-02 · What changed, who did it, and who hears when something breaks (LW-09)
+- **Why:** the log has known who changed what for a long time, but no screen showed it. And when something broke, a shop only found out by opening Settings. A shop that does not look for a day loses the emails that waited.
+- **Done (ADR-068):** two more parts of Settings, in the new look: People and Records.
+- **People:** everybody in the shop with what they may do. An admin chooses who gets an email when something breaks, and everybody may choose for themselves. By default an admin gets them and a member does not. If nobody does, the page says so in red.
+- **Records, for an admin:** what changed and who did it, one plain sentence for each entry, by day, and a second list for signing in. Also the day of the agreement about the customers' data. If an entry was changed after it was written, the page says so.
+- **More is written down:** pop-ups, websites, customer lists and notifications were not in the log. A new monthly limit now says what it was before.
+- **The email:** once when something breaks, once more after three days if nobody repaired it, and for some things when it is over. New: when four fifths of the monthly limit are used, and when it is reached. Everything there is to say at one moment is one email. Nobody hears about something only an operator can repair.
+- **These emails come from Messign's own address,** not from a shop's, and do not go through the send gate: they go to the people of the shop, never to a customer. They have a switch of their own, which is off until the owner has set up that address. Until then the page says that these emails are not switched on yet.
+- **Found on the way:** the check of LW-08 on GitHub hung twice, until its time limit. Removing the test shop with 150,000 customers never ended, because the database planned for empty tables. Fixed in hamzaakcit/Messign#284, with the cause proven on a local database.
+- **Checked:** server: in the full run on fresh databases 3,991 tests passed and two failed. Both are guards that speak up when something new is allowed: a route a member may use for themselves, and a second place that sends email. Both are now named there, with a stricter rule for the second, and pass. Client: all 2,622. All 76 browser tests with a real server, the new ones at 320, 390, 1024 and 1440 pixels, without sideways scrolling, with the automatic accessibility check. Type-checks and release builds are clean. 34 rules broken on purpose: 33 noticed by a test, and the last one was a call that did nothing, which is gone. The email to a shop was looked at in a browser at two widths, not in a mail program.
+- **Not verified:** a real phone, a real screen reader, a real email through Amazon SES.
+- **Not done:** adding and removing people (LW-10).
+- **Owner steps:** migration 186, before this is merged. Messign's own address at Amazon SES (docs/runbooks/ops-monitoring.md), after the new look is the default and before the first live shop.
+- **Next:** LW-10, adding somebody, their role, and removing them.
+
 ## 2027-01-02 · Where answers go, and the company under every email (LW-08)
 - **Why:** an answer to an email went to the address it was sent from, which often nobody reads. And nothing made sure that an email says which company it is from; that was left to whoever wrote the template.
 - **Done (ADR-067):** two more rows in Settings, in the new look. An admin opens and changes them, a member reads them. The old look has one card for both.
