@@ -28,5 +28,5 @@ Starting with quiet nights showed a second problem. An automation ends when its 
 - − Existing shops keep what they have, also when that is no quiet hours at all.
 - − What waited through the night leaves from 09:00 on, all at once, as fast as the sending pace allows.
 - − When the hours are changed during the night, what already waits keeps its time. The row says so.
-- − The message at four fifths is only on the screen. An email to the admin comes with LW-09.
+- + The message at four fifths also goes to the people of the shop by email (ADR-068).
 - − Limits for SMS and WhatsApp, and the prices, are still on the old page behind Settings.

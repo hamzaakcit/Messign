@@ -128,6 +128,28 @@ export const getShopState = async (): Promise<ShopState> => {
   return { ...s, rules: s.rules, sender: s.sender };
 };
 
+/** Who works in the shop, and who of them gets an email when something breaks (LW-09). Mirrors server/src/engage/settings/people.ts. */
+export interface ShopPerson { id: string; name: string | null; email: string; role: 'admin' | 'member'; canSignIn: boolean; alerts: boolean; you: boolean }
+export interface ShopPeople {
+  people: ShopPerson[];
+  /** False: no such email can leave yet, so the page must not promise one. */
+  canWrite: boolean;
+}
+export const getPeople = (): Promise<ShopPeople> => fetchAPI<ShopPeople>('/engage/settings/people');
+export const setAlerts = (id: string, on: boolean): Promise<ShopPeople> =>
+  fetchAPI<ShopPeople>(`/engage/settings/people/${encodeURIComponent(id)}/alerts`, { method: 'PUT', body: JSON.stringify({ on }) });
+
+/** What changed, and who did it (LW-09). Mirrors server/src/engage/settings/records.ts; the words are in state/records.ts. */
+export type RecordKind = 'changes' | 'signins';
+export interface ShopRecord {
+  seq: number; at: string; action: string; details: Record<string, unknown>;
+  who: { kind: 'you' | 'person' | 'gone' | 'store' | 'messign'; name: string | null };
+  about: string | null; people?: number;
+}
+export interface ShopRecords { records: ShopRecord[]; more: boolean; first?: { intact: boolean; agreement: string | null } }
+export const getRecords = (kind: RecordKind, beforeSeq?: number): Promise<ShopRecords> =>
+  fetchAPI<ShopRecords>(`/engage/settings/records?kind=${kind}${beforeSeq === undefined ? '' : `&beforeSeq=${beforeSeq}`}`);
+
 /** What needs an admin's attention (the email domain lost by the scheduled re-check, the İYS sync late or stale). */
 export interface AttentionItem {
   /** Derived by server/src/engage/settings/attention.ts, or the rule of an open ops alert (WP-29). */

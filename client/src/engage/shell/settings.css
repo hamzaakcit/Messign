@@ -34,7 +34,7 @@
 .lw-set { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; padding: 13px 4px; text-align: left; }
 button.lw-set:hover b { color: var(--lw-violet); }
 .lw-set > svg { color: var(--lw-muted); }
-.lw-set b { display: block; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
+.lw-set b { display: block; overflow-wrap: anywhere; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
 .lw-set small { display: block; max-width: 72ch; color: var(--lw-muted); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
 .lw-set .lw-btn { min-height: 44px; }
 .lw-set .lw-btn-red { color: #a4343a; }
@@ -143,3 +143,18 @@ button.lw-set:hover b { color: var(--lw-violet); }
   .lw-hours > div { flex: 1 1 110px; }
   .lw .lw-hours select { width: 100%; }
 }
+
+/* who works here, and what changed (LW-09) */
+.lw-set > .lw-face { width: 46px; height: 46px; }
+.lw-set-plain { grid-template-columns: minmax(0, 1fr) auto; }
+.lw-people-wait { height: 73px; }
+.lw-part > ul > li.lw-set-words { border: 0; }
+.lw-set-words { display: grid; gap: 6px; padding: 14px 4px 0; }
+.lw-set-words .lw-hint { margin: 0; }
+.lw-nobody-hears { display: flex; gap: 9px; color: #a4343a; font-size: 15px; font-weight: 700; line-height: 1.45; }
+.lw-nobody-hears svg { flex: none; margin-top: 2px; }
+.lw-rule-address { overflow-wrap: anywhere; }
+.lw-records .lw-views { display: inline-flex; margin: 0 0 4px; padding: 4px; border-radius: 14px; } /* also on a phone, where the switch of a page is as wide as the screen */
+.lw-records h3 { margin-top: 22px; font-size: 17px; letter-spacing: -.015em; }
+.lw-records .lw-story { margin-top: 12px; }
+.lw-records-wait { height: 320px; margin-top: 22px; border-radius: 18px; background: #f6f4fb; }

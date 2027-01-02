@@ -1,14 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, StopCircle, Globe, Lock, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { attentionText } from '../attentionText';
 import type { Tab } from '../engageWorkspace';
 import type { ShopState } from '../settingsApi';
 import { CONNECTIONS, otherAttention, sentenceOf, stateOf, tileText, type ConnectionId, type Sentence } from '../state/words';
+import { PEOPLE_KEY, RECORDS_KEY, useWrittenTo } from '../state/useRecords';
 import { useShopState } from '../state/useShopState';
 import { useAttention } from '../useAttention';
 import { AccountPage } from './AccountPage';
 import { CONNECTION_ICON, ConnectionPanel, STATE_ICON } from './ConnectionPanel';
 import { LwButton } from './parts';
+import { PeopleRows } from './PeopleRows';
+import { RecordsRows } from './RecordsRows';
 import { RuleRows } from './RuleRows';
 import type { RowProps, RuleId } from './RuleRow';
 import { SenderRows } from './SenderRows';
@@ -19,9 +23,11 @@ import './settings.css';
 
 /**
  * Settings of the new look: the state of the shop in one sentence and its four connections (LW-06), the three rules of every
- * email (LW-07), where answers go and who an email is from (LW-08), and the button that stops all emails. What has no row yet is on a page behind this one.
+ * email (LW-07), where answers go and who an email is from (LW-08), the button that stops all emails, who works here and what
+ * changed (LW-09). What has no row yet is on a page behind this one.
  */
 export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab) => void }): JSX.Element {
+  const qc = useQueryClient();
   const query = useShopState(true);
   const others = otherAttention(useAttention(isAdmin).data ?? []);
   const [open, setOpen] = useState<ConnectionId | null>(null);
@@ -37,8 +43,12 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
     field?.focus({ preventScroll: true });
   }, [sentTo]);
   const s = query.data;
-  const rows = (state: ShopState): RowProps => ({ s: state, isAdmin, open: rule, setOpen: setRule, onSaved: setSaid });
-  const sentence = s && sentenceOf(s, others.filter((o) => o.severity === 'critical').length);
+  const row = { isAdmin, open: rule, setOpen: setRule, onSaved: setSaid };
+  const rows = (state: ShopState): RowProps => ({ s: state, ...row });
+  const byEmail = useWrittenTo() === 'you';
+  const sentence = s && sentenceOf(s, others.filter((o) => o.severity === 'critical').length, new Date(), byEmail);
+  /** When one thing could not be read, the others usually could not either. */
+  const again = (): void => { void query.refetch(); for (const queryKey of [PEOPLE_KEY, RECORDS_KEY]) void qc.invalidateQueries({ queryKey }); };
   const act = (a: NonNullable<Sentence['action']>): void => {
     if (a.do === 'rules') go('settings-rules');
     else if (a.do === 'limit' || a.do === 'reply' || a.do === 'company') { setRule(a.do); setSentTo({ id: a.do }); }
@@ -50,7 +60,7 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
       {!isAdmin && <p className="lw-lock"><Lock size={19} aria-hidden />Only an admin can change the settings.</p>}
       {s && sentence ? <State s={s} sentence={sentence} isAdmin={isAdmin} act={act} open={setOpen} /> : query.isError ? (
         <section className="lw-state" data-testid="state-failed">
-          <div className="lw-state-head"><div><h2>I could not look just now</h2><p>Your emails and pop-ups are not affected by this.</p></div><LwButton onClick={() => void query.refetch()}>Try again</LwButton></div>
+          <div className="lw-state-head"><div><h2>I could not look just now</h2><p>Your emails and pop-ups are not affected by this.</p></div><LwButton onClick={again}>Try again</LwButton></div>
         </section>
       ) : <div className="lw-state lw-state-wait" role="status" aria-label="Looking at your connections" />}
       <p className="sr-only" role="status">{said}</p>
@@ -83,6 +93,8 @@ export function SettingsPage({ isAdmin, go }: { isAdmin: boolean; go: (tab: Tab)
           <Row icon={Globe} title="Set up your website" text="The address, the code for your pages, and what visitors are asked" onOpen={() => go('site-setup')} testId="settings-website" />
         </Part>
       )}
+      <Part id="people" title="People" text="Who works with you here."><PeopleRows {...row} /></Part>
+      {isAdmin && <Part id="records" title="Records" text="For the day somebody asks."><RecordsRows /></Part>}
       <Part id="you" title="You" text="Your own account."><li className="lw-set-you"><AccountPage /></li></Part>
 
       {s && <ConnectionPanel open={open} state={s} isAdmin={isAdmin} onClose={() => setOpen(null)} onSetUp={() => { setOpen(null); go('site-setup'); }} />}

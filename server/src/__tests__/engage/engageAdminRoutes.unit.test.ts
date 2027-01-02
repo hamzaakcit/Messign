@@ -24,6 +24,8 @@ const READS_WITH_A_BODY = [
 ];
 /** Asks the video service how an ordered video is doing. Nothing is ordered. */
 const STATUS_CHECKS = ['POST /reel-videos/:contentId/:jobId/refresh'];
+/** What everybody may choose for themselves. The route itself refuses a member who names somebody else (engageRecords.integration.test.ts). */
+const FOR_ONESELF = ['PUT /settings/people/:id/alerts'];
 /** Called by visitors' browsers, mail programs and providers: each has its own proof (site key, link token, signature). */
 const PUBLIC = [/^POST \/website\/v1\//, /^POST \/unsubscribe\//, /^POST \/webhooks\//];
 
@@ -68,7 +70,7 @@ describe('who may change something in engage', () => {
       .filter((r) => !r.handlers.some((h) => h === requireEngageAdmin || h === requirePlatformAdmin || h === requireApiKey))
       .map((r) => r.name)
       .filter((name) => !isPublic(name));
-    expect(open.sort()).toEqual([...READS_WITH_A_BODY, ...STATUS_CHECKS].sort());
+    expect(open.sort()).toEqual([...READS_WITH_A_BODY, ...STATUS_CHECKS, ...FOR_ONESELF].sort());
   });
 
   it('knows who is asking before it asks for an admin', () => {
@@ -81,7 +83,7 @@ describe('who may change something in engage', () => {
   });
 
   it('lets a signed-in user of the organization read, and nobody else, wherever the exception list applies', () => {
-    for (const name of [...READS_WITH_A_BODY, ...STATUS_CHECKS]) {
+    for (const name of [...READS_WITH_A_BODY, ...STATUS_CHECKS, ...FOR_ONESELF]) {
       expect(writes.find((r) => r.name === name)?.handlers, name).toContain(requireEngageUser);
     }
   });

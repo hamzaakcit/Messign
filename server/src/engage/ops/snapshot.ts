@@ -2,6 +2,7 @@ import { withEngageTenant } from '../db.js';
 import { expectsDeliveryReports } from '../messaging/index.js';
 import { currentSendMode } from '../messaging/gate.js';
 import { getAttention } from '../settings/attention.js';
+import { emailLimitOn } from '../settings/limit.js';
 import { verifyAuditChain } from '../audit.js';
 import { pacingStateOn, type PacingState } from '../whatsapp/operate.js';
 import type { Thresholds } from './thresholds.js';
@@ -81,7 +82,8 @@ export async function takeSnapshot(orgId: string, t: Thresholds, now: Date = new
          FROM engage.trigger_outbox WHERE organization_id = $1 AND status IN ('pending', 'failed')`, [orgId, overdueCutoff, now, dayStart])).rows[0]!;
     const pacing = new Map<string, PacingState>();
     for (const a of accounts) if (a.channel === 'whatsapp') pacing.set(a.id, await pacingStateOn(c, orgId, a.id, a.config ?? {}, now));
-    return { accounts, short, codes, day, waiting, denials, settings, overdue, stale, outbox, pacing };
+    const { limit } = await emailLimitOn(c, orgId, accounts.find((a) => a.channel === 'email')?.config, now);
+    return { accounts, short, codes, day, waiting, denials, settings, overdue, stale, outbox, pacing, limit };
   });
 
   const by = <T extends { account_id: string }>(rows: T[]): Map<string, T> => new Map(rows.map((r) => [r.account_id, r]));
@@ -114,5 +116,5 @@ export async function takeSnapshot(orgId: string, t: Thresholds, now: Date = new
   };
 
   const chain = await verifyAuditChain(orgId);
-  return { at: now, accounts, denials: { byCode }, queue, attention, auditChain: { ok: chain.ok, entries: chain.entries, firstBadSeq: chain.firstBadSeq } };
+  return { at: now, accounts, denials: { byCode }, queue, attention, limit: m.limit, auditChain: { ok: chain.ok, entries: chain.entries, firstBadSeq: chain.firstBadSeq } };
 }

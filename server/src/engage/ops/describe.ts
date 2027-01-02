@@ -33,6 +33,8 @@ export function describeCondition(c: Pick<Condition, 'rule' | 'subject' | 'data'
     case 'website_verification_lapsing': return `the domain proof of website ${s(c.subject)} ${d.closed === true ? 'has expired and its pop-ups are off' : 'closes within 7 days and could not be renewed'} (${s(d.reason)})`;
     case 'whatsapp_frequency_limited': return `${via}: Meta held back ${n(d.limited)} of ${n(d.sent)} WhatsApp messages in 24 hours (131049, ${pct(d.rate)})`;
     case 'whatsapp_pacing_holding': return `${via}: ${n(d.overADay)} WhatsApp messages held over a day by the daily limit of ${n(d.limit)} new customers (${n(d.waiting)} waiting)`;
+    case 'limit_near': return `${n(d.spentMinor)} of ${n(d.capMinor)} ${s(d.currency)} (minor units) of the shop's monthly email limit are used`;
+    case 'limit_reached': return `the shop's monthly email limit is reached: ${n(d.spentMinor)} of ${n(d.capMinor)} ${s(d.currency)} (minor units); it starts again on ${s(d.renewsOn)}`;
     case 'audit_chain_broken': return `the audit log no longer verifies (first problem at entry ${n(d.firstBadSeq)} of ${n(d.entries)}); an entry was changed or removed, treat it as a security incident`;
     default: return c.rule;
   }

@@ -15,6 +15,12 @@ export const SYSTEMIC_DENIALS: ReadonlySet<string> = new Set([
 /** Refusals that the shop or its customer wanted (ADR-066): however many there are, nothing is wrong. */
 const WANTED_DENIALS: ReadonlySet<string> = new Set(['no_longer_needed', 'journey_stopped']);
 
+/** From this part of the monthly limit on the shop is told. The page has the same figure (client/src/engage/state/rules.ts). */
+export const LIMIT_NEAR = 0.8;
+
+/** What only the shop itself is told: reaching its own limit is its own choice, and nothing for an operator to do (ADR-068). */
+export const SHOP_ONLY: ReadonlySet<string> = new Set(['limit_near', 'limit_reached']);
+
 /** A provider refusing our credentials, as the adapters name it. */
 const AUTH_FAILURE = /^(wa_190|ses_(unrecognized_client|invalid_signature|expired_token|access_denied|invalid_client_token|signature_does_not_match|missing_authentication|credentials_missing)[a-z_]*)$/;
 export const isAuthFailure = (code: string): boolean => AUTH_FAILURE.test(code);
@@ -93,6 +99,12 @@ export function evaluateRules(s: Snapshot, t: Thresholds): Condition[] {
   if (q.outboxPending > 0 || q.outboxFailed > 0) {
     out.push({ rule: 'trigger_outbox_stuck', subject: '', severity: q.outboxFailed > 0 ? 'critical' : 'warning',
       data: { pending: q.outboxPending, failed: q.outboxFailed, oldestMinutes: Math.floor(q.oldestOutboxSeconds / 60) } });
+  }
+
+  // A limit of nothing is a way to send nothing, and a shop that sends nothing has no limit to reach.
+  if (s.limit && s.limit.capMinor > 0 && q.sendingOn && (s.limit.reached || s.limit.spentMinor >= s.limit.capMinor * LIMIT_NEAR)) {
+    const { reached, ...data } = s.limit;
+    out.push({ rule: reached ? 'limit_reached' : 'limit_near', subject: '', severity: 'warning', data });
   }
 
   // The audit log is evidence that ordinary changes were recorded; a chain that no longer verifies means an entry was edited or removed.

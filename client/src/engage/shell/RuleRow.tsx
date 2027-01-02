@@ -2,20 +2,23 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import type { ShopState, TenantSettings } from '../settingsApi';
+import { RECORDS_KEY } from '../state/useRecords';
 import { STATE_KEY } from '../state/useShopState';
 import { LwButton } from './parts';
 
 /**
  * One rule of every email as a row of Settings: it says the rule in one line; an admin opens it, changes it and is back at the
- * same row. One is open at a time. The rules themselves are in RuleRows.tsx (LW-07) and SenderRows.tsx (LW-08).
+ * same row. One is open at a time. The rules themselves are in RuleRows.tsx (LW-07) and SenderRows.tsx (LW-08); the people of the
+ * shop are rows of the same kind (PeopleRows.tsx, LW-09).
  */
-export type RuleId = 'limit' | 'quiet' | 'often' | 'reply' | 'company';
+export type RuleId = 'limit' | 'quiet' | 'often' | 'reply' | 'company' | `person-${string}`;
 export interface RowProps { s: ShopState; isAdmin: boolean; open: RuleId | null; setOpen: (id: RuleId | null) => void; onSaved: (said: string) => void }
 
-export interface FormProps { s: ShopState; done: (said: string) => void; cancel: () => void }
+export interface FormProps<S = ShopState> { s: S; done: (said: string) => void; cancel: () => void }
 
-export function Rule({ s, isAdmin, open, setOpen, onSaved, id, icon: Icon, title, text, tag = 'Change', red = false, form: Form }: RowProps & {
-  id: RuleId; icon: LucideIcon; title: string; text: string; tag?: string; red?: boolean; form: (p: FormProps) => JSX.Element;
+/** `isAdmin`: this person may open the row. `mark` stands in the place of the icon. */
+export function Rule<S = ShopState>({ s, isAdmin, open, setOpen, onSaved, id, icon: Icon, mark, title, text, tag = 'Change', red = false, form: Form }: Omit<RowProps, 's'> & {
+  s: S; id: RuleId; icon?: LucideIcon; mark?: ReactNode; title: string; text: string; tag?: string; red?: boolean; form: (p: FormProps<S>) => JSX.Element;
 }): JSX.Element {
   const button = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(false);
@@ -29,7 +32,7 @@ export function Rule({ s, isAdmin, open, setOpen, onSaved, id, icon: Icon, title
   const back = (): void => { setOpen(null); button.current?.focus(); };
   const line = (
     <>
-      <span className="lw-set-icon" aria-hidden><Icon size={22} strokeWidth={1.8} /></span>
+      {Icon ? <span className="lw-set-icon" aria-hidden><Icon size={22} strokeWidth={1.8} /></span> : mark}
       <span><b>{title}</b><small>{text}</small></span>
     </>
   );
@@ -58,6 +61,7 @@ export function useRuleSave<A>(run: (input: A) => Promise<TenantSettings>, done:
     mutationFn: run,
     onSuccess: async (settings) => {
       qc.setQueryData(['engage', 'settings'], settings);
+      void qc.invalidateQueries({ queryKey: RECORDS_KEY });
       await qc.invalidateQueries({ queryKey: STATE_KEY });
       done();
     },

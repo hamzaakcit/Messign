@@ -18,7 +18,7 @@ function sources(dir: string): string[] {
 }
 
 describe('send boundary', () => {
-  it('only dispatch.ts calls an adapter send(), and only the messaging module resolves adapters', () => {
+  it('only dispatch.ts sends to customers, staffMail.ts to the people of a shop, and only the messaging module resolves adapters', () => {
     const callers: string[] = [];
     const resolvers: string[] = [];
     for (const f of sources(ENGAGE)) {
@@ -27,8 +27,17 @@ describe('send boundary', () => {
       if (/\badapter\.send\s*\(/.test(text)) callers.push(rel);
       if (/\bgetAdapter\s*\(/.test(text) && rel !== 'messaging/adapter.ts') resolvers.push(rel);
     }
-    expect(callers).toEqual(['messaging/dispatch.ts']);
+    expect(callers.sort()).toEqual(['messaging/dispatch.ts', 'ops/staffMail.ts']);
     expect(resolvers.sort()).toEqual(['messaging/dispatch.ts', 'messaging/index.ts', 'messaging/messages.ts']);
+  });
+
+  it('the emails outside the gate go to the people of a shop only: one file sends them, its addresses come from the team, and it reads no customer (ADR-068)', () => {
+    const all = sources(ENGAGE).map((f) => ({ rel: relative(ENGAGE, f).replace(/\\/g, '/'), text: readFileSync(f, 'utf8') }));
+    expect(all.filter(({ rel, text }) => rel !== 'ops/staffMail.ts' && /\bstaffMail\s*\(/.test(text)).map(({ rel }) => rel)).toEqual(['ops/shopAlerts.ts']);
+    const { text } = all.find(({ rel }) => rel === 'ops/shopAlerts.ts')!;
+    expect(text.match(/\bmail\(/g)).toHaveLength(1);
+    expect(text).toMatch(/for \(const person of team\) \{\s*if \(await mail\(person\.email,/);
+    expect(text).not.toMatch(/engage\.(profiles|identifiers|messages|events)\b/);
   });
 
   it('only the gate writes send decisions', () => {
